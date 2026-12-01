@@ -1,0 +1,53 @@
+{
+  "name": "ATLAS-82",
+  "texture": {
+    "width": 64,
+    "height": 512,
+    "columns": 4,
+    "rows": 32,
+    "cellPx": 16
+  },
+  "sizeClasses": {
+    "XS": { "cellPx": 32, "maxMeters": 0.75 },
+    "S": { "cellPx": 48, "maxMeters": 1.25 },
+    "M": { "cellPx": 64, "maxMeters": 1.75 },
+    "L": { "cellPx": 96, "maxMeters": 2.75 },
+    "XL": { "cellPx": 128, "maxMeters": 3.75 },
+    "XXL": { "cellPx": 192, "maxMeters": 5.75 },
+    "Colossal": { "cellPx": 256, "maxMeters": 7.75 }
+  },
+  "familias": {
+    "ardosia": { "row": 0, "passos": ["#0e1116", "#151922", "#1c1f26", "#2a354d"] },
+    "pedra": { "row": 1, "passos": ["#5b524a", "#8a8478", "#aea99d", "#cac9c3"] },
+    "madeira": { "row": 2, "passos": ["#592918", "#8b5a34", "#a78356", "#b6a68f"] },
+    "terra": { "row": 3, "passos": ["#2d150f", "#5b4130", "#796550", "#8e8479"] },
+    "ferro": { "row": 4, "passos": ["#191b28", "#3f4756", "#5d6976", "#7f868c"] },
+    "latao": { "row": 5, "passos": ["#986021", "#c49a45", "#e6c277", "#f2e8c2"] },
+    "linho": { "row": 6, "passos": ["#9f8a74", "#cfc2a3", "#f6e9cd", "#f9f5e6"] },
+    "musgo": { "row": 7, "passos": ["#2c5b31", "#6f8a4b", "#a3aa6b", "#c5c6a7"] },
+    "folha": { "row": 8, "passos": ["#016e58", "#3fa66b", "#8ac780", "#c4ddb7"] },
+    "agua": { "row": 9, "passos": ["#19637d", "#3e9aa8", "#70c0c0", "#b4d9d5"] },
+    "safira": { "row": 10, "passos": ["#3a419a", "#3b7dd8", "#46abf2", "#97c9ea"] },
+    "rubi": { "row": 11, "passos": ["#840136", "#c83e3b", "#e97248", "#e4a98e"] },
+    "ambar": { "row": 12, "passos": ["#a6501b", "#d98a2b", "#f0ba5c", "#f8e2b5"] },
+    "arcano": { "row": 13, "passos": ["#4436a2", "#8f5cd6", "#c57ee7", "#d8afe1"] }
+  },
+  "peles": {
+    "pele-1": { "row": 14, "passos": ["#d5a186", "#f1c9a5", "#fee4c2"] },
+    "pele-2": { "row": 15, "passos": ["#c67f5c", "#e0a878", "#eec390"] },
+    "pele-3": { "row": 16, "passos": ["#af6341", "#c98b5b", "#d7a672"] },
+    "pele-4": { "row": 17, "passos": ["#8a4327", "#a56a3f", "#b38455"] },
+    "pele-5": { "row": 18, "passos": ["#5f2715", "#7a4a2c", "#89623f"] },
+    "pele-6": { "row": 19, "passos": ["#330f07", "#4e2e1d", "#5e432e"] }
+  },
+  "especiais": {
+    "tinta": { "row": 20, "col": 0, "hex": "#16121c" },
+    "marfim": { "row": 20, "col": 1, "hex": "#f3ede0" },
+    "marfim-mudo": { "row": 20, "col": 2, "hex": "#a7a091" },
+    "sol": { "row": 20, "col": 3, "hex": "#ffe5b4" },
+    "rim-frio": { "row": 21, "col": 0, "hex": "#7fa8e0" },
+    "ouro-sagrado": { "row": 21, "col": 1, "hex": "#e4be67" },
+    "painel-quente": { "row": 21, "col": 2, "hex": "#25221e" },
+    "pergaminho-escuro": { "row": 21, "col": 3, "hex": "#241f1a" }
+  }
+}

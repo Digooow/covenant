@@ -1,0 +1,45 @@
+<cov-cenarios-backdrop />
+
+<div class="app-shell">
+  @if (!isTitleScreen()) {
+    <cov-hud-topbar />
+  }
+
+  <main id="main-content" class="app-main" tabindex="-1" covMainLandmark>
+    <router-outlet />
+  </main>
+
+  @if (!privacy.hasSavedChoice()) {
+    <cov-privacy-notice-banner />
+  }
+
+  <footer class="app-footer" aria-label="Créditos, cookies e aviso legal">
+    <span class="app-footer__copy">
+      Covenant · Atlas Vivo &amp; Sandbox MMO (100% Autoral)
+    </span>
+    <span class="app-footer__sep" aria-hidden="true">·</span>
+    <button type="button" class="app-footer__link" (click)="apiCredits.openDialog()">
+      Créditos &amp; Engines
+    </button>
+    <span class="app-footer__sep" aria-hidden="true">·</span>
+    <button type="button" class="app-footer__link" (click)="privacy.openDialog()">
+      Cookies &amp; LGPD
+    </button>
+  </footer>
+</div>
+
+@defer (when apiCredits.dialogOpen()) {
+  <cov-api-credits-dialog />
+}
+
+@defer (when auth.visitorPrompt() !== null) {
+  <cov-visitor-lock-dialog />
+}
+
+@defer (when auth.securityModalOpen()) {
+  <cov-security-settings-dialog />
+}
+
+@defer (when privacy.dialogOpen()) {
+  <cov-privacy-consent-dialog />
+}

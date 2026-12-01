@@ -1,0 +1,46 @@
+# 05 — Banco de Dados PostgreSQL e Prisma ORM — Covenant Engine
+
+## 1. Papel do PostgreSQL na Arquitetura
+
+O **PostgreSQL 16 (`pgvector/pgvector:pg16`)** é a fonte de verdade transacional (**ACID**) do **Covenant Engine** para contas (`Account`), sessões de refresh token, MFA (`MfaBackupCode`), vínculos OAuth (`AccountOAuthAccount`), WebAuthn Passkeys (`AccountPasskey`), eventos confiáveis (`OutboxEvent`), auditoria imutável (`AuditLog`), personagens (*classless*) (`Character` e `CharacterAttribute`) e threads/base RAG do Devkit IA (`DevkitAgentThread` e `DevkitKnowledgeChunk`).
+
+```mermaid
+erDiagram
+  ACCOUNT ||--o{ REFRESH_TOKEN : "possui sessoes"
+  ACCOUNT ||--o{ MFA_BACKUP_CODE : "codigos MFA"
+  ACCOUNT ||--o{ ACCOUNT_OAUTH_ACCOUNT : "vinculos OAuth"
+  ACCOUNT ||--o{ ACCOUNT_PASSKEY : "passkeys FIDO2"
+  ACCOUNT ||--o{ CHARACTER : "cria ate 5 personagens"
+  CHARACTER ||--|| CHARACTER_ATTRIBUTE : "7 atributos base"
+  ACCOUNT ||--o{ DEVKIT_AGENT_THREAD : "threads LangGraph"
+```
+
+---
+
+## 2. Schema Oficial ([`schema.prisma`](../apps/api/prisma/schema.prisma))
+
+- **Versão instalada:** Prisma `6.19.3` (`11` modelos e `4` enums: `OutboxStatus`, `AccountRole`, `CharacterPresenceMode`, `DevkitThreadStatus`).
+- **Migração Inicial Única:** [`20261201000000_init_covenant_schema/migration.sql`](../apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql).
+
+### 2.1. Tabelas Principais
+
+| Modelo | Responsabilidade | Índices & Invariantes Críticos |
+| :--- | :--- | :--- |
+| **`Account`** | Identidade IAM, perfil de mapa e role (`PLAYER`, `MODERATOR`, `ADMIN`) | `username` e `email` únicos; cookies opacos em Redis (`SESSION_REPOSITORY`) |
+| **`RefreshToken`** | Rotação de refresh token por `familyId` | `tokenHash` único; `@@index([accountId, revokedAt, expiresAt])` |
+| **`MfaBackupCode`** | Códigos reserva HMAC de recuperação TOTP | `@@index([accountId, usedAt])` |
+| **`AccountOAuthAccount`** | Vínculo Google OAuth2 / OIDC | `@@unique([provider, providerAccountId])`, `@@index([accountId])` |
+| **`AccountPasskey`** | Credenciais WebAuthn FIDO2 | `credentialId` único, `@@index([accountId])` |
+| **`OutboxEvent`** | Fila transacional outbox para Kafka/Redpanda | Índice parcial `"idx_outbox_pending"` em `("createdAt" ASC) WHERE "status" = 'PENDING'` + *atomic lease* CTE `UPDATE ... RETURNING` |
+| **`AuditLog`** | Trilha de auditoria append-only (`REQ-SEC-35`) | Trigger PostgreSQL `prevent_audit_log_mutation()` bloqueia `UPDATE`/`DELETE` |
+| **`Character` & `CharacterAttribute`** | Até 5 personagens por conta, vitais e 7 atributos base | `normalizedName` único; `@@index([accountId, createdAt(sort: Desc), id])`; alocação atômica `availableAttributePoints >= totalPoints` |
+| **`DevkitAgentThread`** | Histórico persistido + estado HITL (`pendingApproval`) do `/devkit` | `@@index([accountId, updatedAt(sort: Desc), id])` + tabelas de checkpoint `PostgresSaver` |
+| **`DevkitKnowledgeChunk`** | Chunks de docs/tokens/MCP Resources para RAG híbrido | `@@unique([sourcePath, chunkIndex])`, índice GIN FTS (`tsvector`) e suporte `pgvector` |
+
+---
+
+## 3. Regras Obrigatórias de Persistência e Performance
+
+1. **Zero Efeito Externo Pré-Constraint (`P2002`):** mutações no Redis (ex.: códigos OTP) só ocorrem após o PostgreSQL confirmar `INSERT`/`UPDATE`.
+2. **Transações Ultracurtas:** chamadas externas (Gemini/OAuth/SMTP), S3/MinIO ou publicações Kafka nunca ocorrem dentro de `prisma.$transaction()`.
+3. **Projeção Estrita & Zero N+1:** repositórios isolados (`account.repository.ts`, `character.repository.ts`, `devkit-thread.repository.ts`, `outbox-event.repository.ts`) utilizam `select`/`include` explícitos e paginação validada por DTO Zod (`@covenant/shared`).

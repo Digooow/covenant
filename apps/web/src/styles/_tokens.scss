@@ -1,0 +1,260 @@
+@layer reset, base, components, utilities;
+
+:root {
+  color-scheme: light dark;
+
+  --game-canvas: oklch(14% 0.025 255);
+  --game-surface: oklch(19% 0.028 255 / 0.9);
+  --game-surface-solid: oklch(20% 0.026 255);
+  --game-surface-elevated: oklch(25% 0.032 255 / 0.95);
+  --game-surface-paper: oklch(97% 0.008 95);
+
+  --game-ink-primary: oklch(96% 0.01 250);
+  --game-ink-muted: oklch(78% 0.022 250);
+  --game-ink-on-light: oklch(20% 0.025 255);
+  --game-ink-on-accent: oklch(99% 0.005 0);
+
+  --game-border-subtle: oklch(42% 0.03 255 / 0.45);
+  --game-border-strong: oklch(60% 0.04 255 / 0.65);
+  --game-border-gold: oklch(80% 0.16 86);
+  --game-ring-focus: oklch(83% 0.17 85);
+
+  --game-crimson: oklch(53% 0.21 25);
+  --game-crimson-deep: oklch(39% 0.17 25);
+  --game-sapphire: oklch(73% 0.15 232);
+  --game-amber: oklch(81% 0.16 84);
+  --game-emerald: oklch(69% 0.17 152);
+  --game-danger: oklch(62% 0.21 25);
+  --game-cyan: oklch(86.5% 0.127 207);
+  --game-border-focus: var(--game-ring-focus);
+
+  --game-space-1: 0.25rem;
+  --game-space-2: 0.5rem;
+  --game-space-3: 0.75rem;
+  --game-space-4: 1rem;
+  --game-space-5: 1.5rem;
+  --game-space-6: 2rem;
+
+  --game-radius-xs: 0.375rem;
+  --game-radius-sm: 0.5rem;
+  --game-radius-md: 0.875rem;
+  --game-radius-lg: 1.25rem;
+  --game-radius-pill: 999px;
+
+  --game-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --game-font-mono: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+
+  --game-z-backdrop: 0;
+  --game-z-stage: 10;
+  --game-z-hud: 40;
+  --game-z-modal: 80;
+  --game-z-skip: 100;
+
+  --game-glass-bg: oklch(17% 0.026 255 / 0.88);
+  --game-glass-bg-blur: oklch(17% 0.026 255 / 0.84);
+  --game-glass-bg-lite: oklch(18% 0.024 255 / 0.95);
+  --game-backdrop-scrim: oklch(8% 0.02 255 / 0.72);
+  --game-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.42);
+  --game-shadow-dialog: 0 24px 60px oklch(0% 0 0 / 0.65);
+  --game-shadow-dialog-strong: 0 24px 60px oklch(0% 0 0 / 0.7);
+  --game-shadow-hero: 0 24px 64px oklch(0% 0 0 / 0.55);
+
+  --game-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --game-motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --game-motion-tactile-ms: 110ms;
+  --game-motion-fast-ms: 140ms;
+  --game-motion-normal-ms: 220ms;
+  --game-motion-hinge-open-ms: 280ms;
+  --game-motion-hinge-close-ms: 210ms;
+
+  --game-hud-bar-bg: rgba(9, 17, 30, 0.86);
+  --game-hud-bar-bg-blur: rgba(9, 17, 30, 0.72);
+  --game-hud-bar-bg-lite: rgba(9, 17, 30, 0.94);
+  --game-hud-border: rgba(148, 163, 184, 0.34);
+  --game-hud-brand-bg: rgba(15, 23, 42, 0.55);
+  --game-hud-brand-bg-hover: rgba(30, 41, 59, 0.78);
+  --game-hud-brand-border: rgba(148, 163, 184, 0.24);
+  --game-hud-crest-bg: oklch(18% 0.03 255);
+  --game-hud-crest-ring: oklch(78% 0.14 205);
+  --game-hud-crest-facet: oklch(42% 0.12 228);
+  --game-hud-crest-edge: oklch(82% 0.15 84);
+  --game-hud-crest-core: oklch(76% 0.16 205);
+  --game-hud-crest-spark: oklch(97% 0.02 90);
+  --game-hud-pill-bg: rgba(30, 41, 59, 0.85);
+  --game-hud-pill-bg-hover: #334155;
+  --game-hud-pill-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(2, 6, 23, 0.35),
+    0 2px 0 rgba(2, 6, 23, 0.78),
+    0 4px 10px rgba(2, 6, 23, 0.35);
+  --game-hud-pill-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(2, 6, 23, 0.3),
+    0 2px 0 rgba(2, 6, 23, 0.78),
+    0 6px 14px rgba(2, 6, 23, 0.42);
+  --game-hud-pill-shadow-active:
+    inset 0 2px 5px rgba(0, 0, 0, 0.68),
+    0 0 0 rgba(2, 6, 23, 0.78);
+  --game-hud-item-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 2px 0 rgba(2, 6, 23, 0.55);
+  --game-hud-item-shadow-active:
+    inset 0 2px 4px rgba(0, 0, 0, 0.62),
+    0 0 0 rgba(2, 6, 23, 0.55);
+  --game-hud-dock-active-border: rgba(255, 255, 255, 0.85);
+  --game-hud-dock-active-bg: linear-gradient(180deg, oklch(54% 0.19 25), oklch(42% 0.19 25));
+  --game-hud-key-bg: oklch(14% 0.02 255 / 0.86);
+  --game-hud-key-border: rgba(148, 163, 184, 0.28);
+  --game-hud-ok-surface: oklch(24% 0.05 155 / 0.42);
+  --game-hud-ok-border: rgba(52, 211, 153, 0.45);
+  --game-hud-ok-ink: oklch(90.5% 0.093 164.1);
+  --game-hud-visitor-border: rgba(250, 204, 21, 0.48);
+  --game-hud-visitor-ink: oklch(92.4% 0.12 95.7);
+  --game-hud-account-border: rgba(52, 211, 153, 0.52);
+  --game-hud-account-bg: rgba(6, 78, 59, 0.52);
+  --game-hud-account-ink: oklch(97.9% 0.021 166.1);
+  --game-hud-warn-bg: oklch(34% 0.09 80 / 0.72);
+  --game-hud-warn-ink: oklch(96.2% 0.059 95.6);
+  --game-hud-error-ink: oklch(88.5% 0.062 18.3);
+  --game-hud-popover-bg: oklch(14% 0.025 255 / 0.96);
+  --game-hud-popover-shadow: 0 18px 40px oklch(0% 0 0 / 0.55);
+  --game-hud-item-hover: oklch(25% 0.032 255 / 0.95);
+  --game-hud-divider: rgba(148, 163, 184, 0.22);
+  --game-hud-danger-bg: oklch(26% 0.09 25 / 0.65);
+  --game-hud-danger-border: rgba(248, 113, 113, 0.45);
+
+  --game-status-ok-bg: oklch(24% 0.05 155 / 0.45);
+  --game-status-error-bg: oklch(25% 0.08 25 / 0.4);
+  --game-status-danger-box-bg: oklch(22% 0.06 25 / 0.55);
+  --game-panel-inset-bg: oklch(15% 0.02 255 / 0.85);
+  --game-filter-chip-bg: oklch(24% 0.03 255);
+  --game-filter-chip-ink: oklch(92% 0.015 250);
+  --game-filter-chip-active-bg: oklch(34% 0.11 232);
+  --game-filter-chip-active-border: oklch(76% 0.15 225);
+  --game-filter-chip-active-ink: oklch(98% 0.01 230);
+  --game-filter-btn-active-bg: oklch(34% 0.11 84);
+  --game-filter-btn-active-ink: oklch(98% 0.02 90);
+
+  --game-uc-card-bg: var(--game-glass-bg);
+  --game-uc-card-bg-blur: var(--game-glass-bg-blur);
+  --game-uc-card-bg-lite: var(--game-glass-bg-lite);
+  --game-uc-card-shadow: 0 24px 64px rgba(2, 6, 23, 0.58);
+  --game-uc-pill-bg: oklch(14% 0.025 255 / 0.85);
+  --game-uc-progress-bg: oklch(14% 0.022 255 / 0.78);
+  --game-uc-track-bg: oklch(26% 0.03 255);
+  --game-uc-spec-bg: oklch(21% 0.028 255 / 0.72);
+  --game-uc-tab-bg: oklch(22% 0.03 255 / 0.72);
+  --game-uc-tab-current-bg: oklch(27% 0.04 255 / 0.9);
+  --game-uc-cta-border: rgba(255, 255, 255, 0.16);
+  --game-uc-cta-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  --game-uc-cta-sec-bg: oklch(24% 0.035 255 / 0.85);
+  --game-uc-diorama-bg: radial-gradient(
+    circle at 50% 35%,
+    oklch(28% 0.06 245 / 0.68),
+    oklch(13% 0.02 255 / 0.92) 72%
+  );
+  --game-uc-diorama-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --game-uc-ring-outer: rgba(103, 232, 249, 0.34);
+  --game-uc-ring-inner: rgba(251, 191, 36, 0.24);
+  --game-uc-drop-lg: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.68));
+  --game-uc-drop-md: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.68));
+  --game-uc-fallback-bg: oklch(18% 0.03 255 / 0.9);
+  --game-uc-pedestal-bg: radial-gradient(
+    ellipse at center,
+    rgba(56, 189, 248, 0.38),
+    rgba(56, 189, 248, 0.06) 65%,
+    transparent 75%
+  );
+  --game-uc-plaque-bg: oklch(14% 0.02 255 / 0.88);
+
+  --game-stage-bg: radial-gradient(
+    circle at 50% 42%,
+    oklch(26% 0.07 232 / 0.72),
+    oklch(11% 0.022 255 / 0.96) 74%
+  );
+  --game-stage-pedestal-glow: oklch(68% 0.17 220 / 0.4);
+  --game-stage-ring: oklch(76% 0.14 215 / 0.65);
+  --game-stage-badge-bg: oklch(14% 0.025 255 / 0.9);
+  --game-stage-control-bg: oklch(21% 0.03 255 / 0.92);
+
+  --game-holo-surface: oklch(14% 0.032 228 / 0.9);
+  --game-holo-surface-deep: oklch(11% 0.028 232 / 0.94);
+  --game-holo-border: oklch(78% 0.14 210 / 0.85);
+  --game-holo-glow: oklch(72% 0.16 210 / 0.34);
+  --game-holo-beam-core: oklch(76% 0.15 208 / 0.32);
+  --game-holo-beam-edge: oklch(68% 0.14 215 / 0);
+  --game-holo-scanline: oklch(82% 0.12 208 / 0.045);
+
+  --game-char-portrait-bg: radial-gradient(
+    circle at 50% 34%,
+    oklch(28% 0.05 245 / 0.85),
+    oklch(13% 0.022 255 / 0.96) 76%
+  );
+  --game-char-portrait-ring: oklch(72% 0.14 218 / 0.55);
+  --game-char-ink-outline: oklch(16% 0.025 255);
+  --game-vital-track-bg: oklch(14% 0.02 252);
+  --game-vital-hp: oklch(64% 0.19 25);
+  --game-vital-stamina: oklch(72% 0.17 152);
+  --game-vital-mana: oklch(68% 0.16 238);
+  --game-vital-hunger: oklch(78% 0.15 78);
+  --game-vital-thirst: oklch(74% 0.14 205);
+  --game-vital-fatigue: oklch(68% 0.13 305);
+  --game-rpg-brass: oklch(78% 0.14 82);
+  --game-rpg-radar-grid: oklch(54% 0.05 230 / 0.35);
+  --game-rpg-radar-axis: oklch(62% 0.06 225 / 0.45);
+  --game-rpg-radar-fill: oklch(72% 0.16 205 / 0.28);
+  --game-rpg-radar-stroke: oklch(82% 0.14 202);
+  --game-rpg-skill-xp: oklch(74% 0.15 208);
+  --game-rpg-attr-xp: oklch(80% 0.16 84);
+  --game-rpg-bazaar-fee: oklch(78% 0.14 68);
+  --game-rpg-bazaar-net: oklch(74% 0.17 152);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --game-stage-bg: Canvas;
+    --game-stage-pedestal-glow: Highlight;
+    --game-stage-ring: CanvasText;
+    --game-stage-badge-bg: Canvas;
+    --game-stage-control-bg: ButtonFace;
+
+    --game-holo-surface: Canvas;
+    --game-holo-surface-deep: Canvas;
+    --game-holo-border: Highlight;
+    --game-holo-glow: Highlight;
+    --game-holo-beam-core: Highlight;
+    --game-holo-beam-edge: transparent;
+    --game-holo-scanline: transparent;
+
+    --game-glass-bg: Canvas;
+    --game-glass-bg-blur: Canvas;
+    --game-glass-bg-lite: Canvas;
+    --game-filter-chip-bg: ButtonFace;
+    --game-filter-chip-ink: ButtonText;
+    --game-filter-chip-active-bg: Highlight;
+    --game-filter-chip-active-border: HighlightText;
+    --game-filter-chip-active-ink: HighlightText;
+    --game-filter-btn-active-bg: Highlight;
+    --game-filter-btn-active-ink: HighlightText;
+
+    --game-char-portrait-bg: Canvas;
+    --game-char-portrait-ring: CanvasText;
+    --game-char-ink-outline: CanvasText;
+    --game-vital-track-bg: Canvas;
+    --game-vital-hp: Highlight;
+    --game-vital-stamina: Highlight;
+    --game-vital-mana: Highlight;
+    --game-vital-hunger: Highlight;
+    --game-vital-thirst: Highlight;
+    --game-vital-fatigue: Highlight;
+    --game-rpg-brass: Highlight;
+    --game-rpg-radar-grid: CanvasText;
+    --game-rpg-radar-axis: CanvasText;
+    --game-rpg-radar-fill: Highlight;
+    --game-rpg-radar-stroke: Highlight;
+    --game-rpg-skill-xp: Highlight;
+    --game-rpg-attr-xp: Highlight;
+    --game-rpg-bazaar-fee: Highlight;
+    --game-rpg-bazaar-net: Highlight;
+  }
+}

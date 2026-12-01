@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+
+const BOUNDARY_TARGETS = [
+  'packages/shared/src',
+  'apps/mcp/src',
+  'apps/api/src',
+  'apps/api/prisma/schema.prisma',
+  'apps/web/src',
+  'apps/web/e2e',
+  'apps/web/public/_headers',
+  'scripts',
+  'infra',
+  '.github',
+  '.vscode',
+  '.agents',
+  'docs',
+  'AGENTS.md',
+  'README.md',
+  'package.json',
+  '.env.example',
+  '.sonarcloud.properties',
+  '.gitleaks.toml',
+];
+
+const IGNORED_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'coverage',
+  '.angular',
+  'privado',
+]);
+
+const IGNORED_FILES = new Set([
+  'scripts/audit-game-boundaries.mjs',
+]);
+
+const FORBIDDEN_IP_RE = new RegExp(
+  [
+    ['pok[eé]', '(?:dex|api|mon|ball|verse)'].join(''),
+    ['(?:', ['kanto', 'johto', 'hoenn', 'pallet', 'pikachu', 'charizard', 'bulbasaur', 'squirtle', 'mewtwo', 'holocron'].join('|'), ')'].join(''),
+  ]
+    .map((p) => (p.startsWith('pok') ? p : `\\b${p}\\b`))
+    .join('|'),
+  'i',
+);
+
+const LEGACY_TOKEN_RE = new RegExp(
+  [
+    ['-', '-pv-'].join(''),
+    ['POKE', 'VERSE_'].join(''),
+    ['Audit', 'Trainer'].join(''),
+    '\\bpv-[a-z]',
+  ].join('|'),
+  'g',
+);
+
+function collectTargetFiles(relPath, out = []) {
+  const abs = path.join(REPO_ROOT, relPath);
+  if (!fs.existsSync(abs)) {
+    return out;
+  }
+  const stat = fs.statSync(abs);
+  if (stat.isFile()) {
+    if (!IGNORED_FILES.has(relPath)) {
+      out.push({ relPath, abs });
+    }
+    return out;
+  }
+  for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+    if (IGNORED_DIRS.has(entry.name)) {
+      continue;
+    }
+    const childRel = `${relPath}/${entry.name}`.replaceAll('\\', '/');
+    if (IGNORED_FILES.has(childRel)) {
+      continue;
+    }
+    if (
+      childRel.startsWith('apps/web/public/assets/draco/') ||
+      childRel.startsWith('apps/web/public/assets/havok/')
+    ) {
+      continue;
+    }
+    if (entry.isDirectory()) {
+      collectTargetFiles(childRel, out);
+    } else if (/\.(?:ts|html|scss|css|py|mjs|js|json|yml|yaml|prisma|md|toml|properties|example|Dockerfile)$/.test(entry.name) || entry.name.startsWith('.env')) {
+      out.push({ relPath: childRel, abs: path.join(abs, entry.name) });
+    }
+  }
+  return out;
+}
+
+export function auditGameBoundaries() {
+  const files = BOUNDARY_TARGETS.flatMap((root) => collectTargetFiles(root));
+  const violations = [];
+
+  for (const file of files) {
+    const content = fs.readFileSync(file.abs, 'utf8');
+    const lines = content.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (FORBIDDEN_IP_RE.test(line) || LEGACY_TOKEN_RE.test(line)) {
+        violations.push(`${file.relPath}:${idx + 1}: ${line.trim()}`);
+      }
+      LEGACY_TOKEN_RE.lastIndex = 0;
+    });
+  }
+
+  return {
+    filesScanned: files.length,
+    violations,
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const report = auditGameBoundaries();
+  console.log(
+    `[audit:boundaries] Escaneados ${report.filesScanned} arquivos do Covenant.`,
+  );
+  console.log(
+    `[audit:boundaries] Violações de fronteira / Anti-IP encontradas: ${report.violations.length}`,
+  );
+  for (const violation of report.violations) {
+    console.log(`  - ${violation}`);
+  }
+  if (report.violations.length > 0) {
+    process.exitCode = 1;
+  }
+}

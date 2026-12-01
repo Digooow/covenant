@@ -1,0 +1,91 @@
+@let mod = module();
+
+<section class="uc-shell" [attr.data-accent]="mod.accentHue" aria-labelledby="main-heading">
+  <article class="uc-card">
+    <div class="uc-info">
+      <div class="uc-badge-row">
+        <span class="uc-status-pill">
+          <span class="uc-status-dot" aria-hidden="true"></span>
+          <span>{{ mod.badge }}</span>
+        </span>
+      </div>
+
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="uc-title">{{ mod.title }}</h1>
+      <p class="uc-subtitle">{{ mod.subtitle }}</p>
+
+      <div class="uc-progress-box" aria-label="Progresso do módulo">
+        <div class="uc-progress-head">
+          <span class="uc-progress-label">{{ mod.milestoneLabel }}</span>
+          <span class="uc-progress-pct tabular-nums">{{ mod.progressPercent }}%</span>
+        </div>
+        <div class="uc-progress-track" aria-hidden="true">
+          <div class="uc-progress-fill" [style.width.%]="mod.progressPercent"></div>
+        </div>
+      </div>
+
+      <ul class="uc-specs" aria-label="Recursos previstos neste módulo">
+        @for (spec of mod.specs; track spec.title) {
+          <li class="uc-spec-item">
+            <strong class="uc-spec-title">{{ spec.title }}</strong>
+            <span class="uc-spec-detail">{{ spec.detail }}</span>
+          </li>
+        }
+      </ul>
+
+      <nav class="uc-tabs" aria-label="Explorar outros módulos em construção">
+        @for (tab of tabs; track tab.id) {
+          @if (tab.requiresAccount && !auth.isAuthenticated()) {
+            <button
+              type="button"
+              class="uc-tab"
+              [covRequiresAccount]="tab.tabLabel"
+              [lockedDescription]="tab.subtitle"
+              [lockedRoute]="tab.route"
+            >
+              {{ tab.tabLabel }}
+            </button>
+          } @else {
+            <a
+              [routerLink]="tab.route"
+              class="uc-tab"
+              [class.is-current]="tab.id === mod.id"
+              [attr.aria-current]="tab.id === mod.id ? 'page' : null"
+            >
+              {{ tab.tabLabel }}
+            </a>
+          }
+        }
+      </nav>
+
+      <div class="uc-actions">
+        <a routerLink="/personagem" class="uc-cta uc-cta--primary">
+          Abrir Forja de Personagem
+        </a>
+        <a routerLink="/devkit" class="uc-cta uc-cta--secondary">
+          Abrir Assistente Devkit IA
+        </a>
+      </div>
+    </div>
+
+    <aside class="uc-diorama" aria-label="Diorama holográfico do módulo">
+      <div class="uc-stage">
+        <div class="uc-ring uc-ring--outer" aria-hidden="true"></div>
+        <div class="uc-ring uc-ring--inner" aria-hidden="true"></div>
+
+        <div class="uc-emblem-core">
+          <cov-crest-mark [size]="96" svgClass="uc-crest-mark" />
+        </div>
+
+        <div class="uc-pedestal" aria-hidden="true"></div>
+      </div>
+
+      <div class="uc-plaque">
+        <div class="uc-plaque-top">
+          <span class="uc-plaque-code tabular-nums">{{ mod.realmCode }}</span>
+          <strong class="uc-plaque-name">{{ mod.realmName }}</strong>
+        </div>
+        <span class="uc-plaque-role">{{ mod.realmRole }}</span>
+      </div>
+    </aside>
+  </article>
+</section>

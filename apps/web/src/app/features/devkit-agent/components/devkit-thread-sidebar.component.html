@@ -1,0 +1,127 @@
+<aside class="cov-glass-card devkit-sidebar" aria-label="Runtime e histórico do LangGraph">
+  <section class="sidebar-block" aria-labelledby="devkit-runtime-heading">
+    <div class="sidebar-block__head">
+      <h2 id="devkit-runtime-heading" class="sidebar-block__title">Runtime LangGraph &amp; MCP</h2>
+      <span class="sidebar-pill tabular-nums">
+        {{ catalog().checkpointerMode === 'postgres' ? 'PostgreSQL' : 'Memória' }}
+      </span>
+    </div>
+
+    <dl class="runtime-metrics">
+      <div class="runtime-metric">
+        <dt>Provedor LLM</dt>
+        <dd class="tabular-nums">
+          {{ catalog().provider === 'gemini' ? 'Google Gemini' : 'Fallback Determinístico' }}
+        </dd>
+      </div>
+      <div class="runtime-metric">
+        <dt>Modelo</dt>
+        <dd class="tabular-nums">{{ catalog().modelName }}</dd>
+      </div>
+      <div class="runtime-metric">
+        <dt>Transporte MCP</dt>
+        <dd>{{ catalog().mcpTransport }}</dd>
+      </div>
+      <div class="runtime-metric">
+        <dt>Orçamento Diário</dt>
+        <dd class="tabular-nums">
+          {{ catalog().dailyTokensRemaining }} / {{ catalog().dailyTokenBudget }}
+        </dd>
+      </div>
+      @if (catalog().rag; as rag) {
+        <div class="runtime-metric">
+          <dt>RAG Híbrido</dt>
+          <dd class="tabular-nums">
+            {{ rag.backend }} ({{ rag.chunkCount }} chunks / {{ rag.sourceCount }} docs)
+          </dd>
+        </div>
+        <div class="runtime-metric">
+          <dt>Embeddings</dt>
+          <dd>{{ rag.embeddingMode }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  <section class="sidebar-block" aria-labelledby="devkit-threads-heading">
+    <div class="sidebar-block__head">
+      <h2 id="devkit-threads-heading" class="sidebar-block__title">Threads Persistidas</h2>
+      <button
+        type="button"
+        class="cov-btn cov-btn--secondary sidebar-new-btn"
+        [disabled]="mutating()"
+        (click)="newThreadRequested.emit()"
+      >
+        + Nova
+      </button>
+    </div>
+
+    @if (threads().length === 0) {
+      <p class="sidebar-empty">Nenhuma execução registrada ainda.</p>
+    } @else {
+      <ul class="thread-list">
+        @for (item of threads(); track item.threadId) {
+          <li class="thread-row">
+            <button
+              type="button"
+              class="thread-select-btn"
+              [class.is-active]="activeThreadId() === item.threadId"
+              [attr.aria-current]="activeThreadId() === item.threadId ? 'true' : null"
+              [disabled]="mutating()"
+              (click)="threadSelected.emit(item.threadId)"
+            >
+              <span class="thread-select-btn__title">{{ item.title }}</span>
+              <span class="thread-select-btn__meta tabular-nums">
+                {{ item.status }} · {{ item.totalTokensUsed }} tok
+              </span>
+            </button>
+            <button
+              type="button"
+              class="thread-delete-btn"
+              [attr.aria-label]="'Excluir thread ' + item.title"
+              [disabled]="mutating()"
+              (click)="threadDeleted.emit(item.threadId)"
+            >
+              ×
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="sidebar-block" aria-labelledby="devkit-tools-heading">
+    <h2 id="devkit-tools-heading" class="sidebar-block__title">
+      Ferramentas &#64;covenant/mcp ({{ catalog().tools.length }})
+    </h2>
+    <ul class="tool-catalog">
+      @for (tool of catalog().tools; track tool.name) {
+        <li class="tool-item">
+          <div class="tool-item__top">
+            <code class="tool-item__name">{{ tool.name }}</code>
+            @if (tool.requiresApproval) {
+              <span class="tool-item__hitl">HITL</span>
+            }
+          </div>
+          <p class="tool-item__desc">{{ tool.title }}</p>
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (catalog().resourceDetails?.length) {
+    <section class="sidebar-block" aria-labelledby="devkit-resources-heading">
+      <h2 id="devkit-resources-heading" class="sidebar-block__title">
+        Resources MCP ({{ catalog().resourceDetails!.length }})
+      </h2>
+      <ul class="tool-catalog">
+        @for (res of catalog().resourceDetails!; track res.uri) {
+          <li class="tool-item">
+            <code class="tool-item__name">{{ res.uri }}</code>
+            <p class="tool-item__desc">{{ res.title }}</p>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</aside>

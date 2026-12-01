@@ -1,0 +1,80 @@
+groups:
+  - name: covenant-slo-alerts
+    rules:
+      - alert: CovenantHigh5xxErrorRate
+        expr: |
+          (
+            sum(rate(http_server_errors_5xx_total[5m]))
+            /
+            clamp_min(sum(rate(http_server_request_duration_milliseconds_count[5m])), 1)
+          ) > 0.005
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Taxa de erros HTTP 5xx acima do SLO (< 0.5%)
+          description: A API NestJS ultrapassou 0.5% de respostas 5xx nos ultimos 5 minutos.
+
+      - alert: CovenantHighHttpLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_server_request_duration_milliseconds_bucket[5m]))
+          ) > 350
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Latencia HTTP p95 acima de 350 ms
+          description: A latencia p95 da covenant-api superou o orcamento maximo de 350 ms.
+
+      - alert: CovenantKafkaDlqMessagesDetected
+        expr: increase(messaging_kafka_published_total{dlq="true"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Mensagens enviadas para Dead Letter Queue (covenant.dlq.v1)
+          description: Foram detectadas falhas persistentes no processamento Outbox/Kafka encaminhadas para a DLQ.
+
+      - alert: CovenantLowRedisCacheHitRatio
+        expr: |
+          (
+            sum(rate(cache_covenant_outcomes_total{outcome="hit"}[10m]))
+            /
+            clamp_min(sum(rate(cache_covenant_outcomes_total[10m])), 0.001)
+          ) < 0.80
+          and sum(rate(cache_covenant_outcomes_total[10m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Cache Hit Ratio do Redis abaixo de 80%
+          description: O cache Redis de dominio esta com taxa de acerto abaixo de 80% sob trafego ativo.
+
+      - alert: CovenantPostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL inacessivel no postgres-exporter
+          description: O banco relacional PostgreSQL parou de responder ao exporter.
+
+      - alert: CovenantRedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Redis inacessivel no redis-exporter
+          description: A instancia Redis de sessoes BFF e cache parou de responder ao exporter.
+
+      - alert: CovenantClientCrashSpike
+        expr: increase(client_ui_errors_total[5m]) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Pico de excecoes nao tratadas no front-end Angular
+          description: Cinco ou mais crashes de interface foram reportados via /api/v1/telemetry/errors em 5 minutos.

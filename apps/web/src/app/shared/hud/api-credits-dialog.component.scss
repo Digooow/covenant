@@ -1,0 +1,78 @@
+.credits-dialog {
+  inline-size: min(44rem, calc(100vw - 1.5rem));
+  max-block-size: 90dvh;
+  overflow: hidden;
+}
+
+.credits-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.credits-dialog__card {
+  max-block-size: 90dvh;
+}
+
+.credits-dialog__title {
+  font-size: 1.15rem;
+}
+
+.credits-panel {
+  display: grid;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+  border-radius: var(--game-radius-md);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-elevated);
+}
+
+.credits-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+}
+
+.credits-panel__title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.credits-tag {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--game-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.credits-tag--ok {
+  border: 1px solid var(--game-emerald);
+  background: var(--game-status-ok-bg);
+  color: var(--game-emerald);
+}
+
+.credits-muted {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--game-ink-muted);
+}
+
+.credits-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--game-ink-muted);
+}
+
+.credits-list code,
+.credits-muted code {
+  font-family: var(--game-font-mono);
+  font-size: 0.78rem;
+  color: var(--game-ink-primary);
+}

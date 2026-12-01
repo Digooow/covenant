@@ -1,0 +1,110 @@
+.start-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: calc(100dvh - 5rem);
+  padding: var(--game-space-4) var(--game-space-3);
+}
+
+.start-card {
+  position: relative;
+  z-index: var(--game-z-stage);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--game-space-3);
+  inline-size: min(29rem, 100%);
+  padding: var(--game-space-6) var(--game-space-5);
+  border-radius: var(--game-radius-lg);
+  border: 2px solid var(--game-border-gold);
+  background: var(--game-glass-bg);
+  box-shadow: var(--game-shadow-hero);
+}
+
+.start-card__emblem {
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+}
+
+.start-card__eyebrow {
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-panel-inset-bg);
+  color: var(--game-border-gold);
+  font-family: var(--game-font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.start-card__title {
+  margin: 0;
+  font-size: clamp(2.25rem, 6vw, 3.35rem);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  color: var(--game-ink-primary);
+}
+
+.start-card__subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--game-ink-muted);
+  max-inline-size: 34ch;
+}
+
+.start-card__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: min(14rem, 100%);
+  min-block-size: 3.125rem;
+  padding: 0.75rem 1.75rem;
+  margin-top: var(--game-space-1);
+  border-radius: var(--game-radius-sm);
+  border: 2px solid var(--game-border-gold);
+  background: var(--game-crimson);
+  color: var(--game-ink-on-accent);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: var(--game-hud-pill-shadow);
+  transition:
+    background-color var(--game-motion-fast-ms) ease,
+    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
+}
+
+.start-card__cta:hover {
+  background: var(--game-crimson-deep);
+}
+
+.start-card__cta:active {
+  transform: translateY(2px);
+}
+
+.start-card__prompt {
+  font-family: var(--game-font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--game-cyan);
+  animation: start-blink 1.5s ease-in-out infinite;
+}
+
+@keyframes start-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-card__prompt {
+    animation: none;
+  }
+}

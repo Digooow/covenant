@@ -1,0 +1,296 @@
+.sheet-wrap {
+  display: grid;
+  gap: var(--game-space-4);
+}
+
+.sheet-preview-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-3);
+  padding: var(--game-space-3) var(--game-space-4);
+  border-color: var(--game-border-gold);
+}
+
+.sheet-preview-banner__copy {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.875rem;
+  color: var(--game-ink-primary);
+}
+
+.sheet-preview-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.sheet-hero {
+  display: grid;
+  gap: var(--game-space-4);
+  padding: var(--game-space-4);
+  align-items: center;
+}
+
+@media (min-width: 56rem) {
+  .sheet-hero {
+    grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+  }
+}
+
+.sheet-hero__right {
+  display: grid;
+  gap: var(--game-space-3);
+  min-inline-size: 0;
+}
+
+.sheet-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--game-space-2);
+  margin: 0;
+}
+
+.sheet-meta-item,
+.tactical-stat,
+.starter-kit-item {
+  display: grid;
+  gap: 0.2rem;
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+}
+
+.sheet-meta-item dt,
+.tactical-stat dt {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.sheet-meta-item dd,
+.tactical-stat dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--game-ink-primary);
+}
+
+.sheet-columns {
+  display: grid;
+  gap: var(--game-space-4);
+  align-items: start;
+}
+
+@media (min-width: 56rem) {
+  .sheet-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sheet-card {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+}
+
+.sheet-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.sheet-card__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  color: var(--game-ink-primary);
+}
+
+.sheet-kit-weight {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--game-ink-muted);
+}
+
+.vital-list,
+.sheet-attr-list,
+.starter-kit-grid {
+  display: grid;
+  gap: var(--game-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vital-item {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.vital-item__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.vital-track {
+  block-size: 0.625rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--game-vital-track-bg);
+  border: 1px solid var(--game-border-subtle);
+  overflow: hidden;
+}
+
+.vital-fill {
+  block-size: 100%;
+  border-radius: var(--game-radius-pill);
+  transition: inline-size var(--game-motion-normal-ms) var(--game-motion-ease-out);
+}
+
+.vital-fill[data-tone='hp'] {
+  background: var(--game-vital-hp);
+}
+.vital-fill[data-tone='stamina'] {
+  background: var(--game-vital-stamina);
+}
+.vital-fill[data-tone='mana'] {
+  background: var(--game-vital-mana);
+}
+.vital-fill[data-tone='hunger'] {
+  background: var(--game-vital-hunger);
+}
+.vital-fill[data-tone='thirst'] {
+  background: var(--game-vital-thirst);
+}
+.vital-fill[data-tone='fatigue'] {
+  background: var(--game-vital-fatigue);
+}
+
+.tactical-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--game-space-2);
+  margin: 0;
+}
+
+.sheet-attr-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+}
+
+.sheet-attr-row__copy {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  flex: 1 1 12rem;
+}
+
+.sheet-attr-row__name {
+  font-size: 0.875rem;
+  color: var(--game-ink-primary);
+}
+
+.sheet-attr-row__short {
+  font-family: var(--game-font-mono);
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.sheet-attr-row__impact {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.attr-train-bar {
+  display: grid;
+  gap: 0.2rem;
+  margin-block-start: 0.25rem;
+}
+
+.attr-train-track {
+  block-size: 0.35rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--game-vital-track-bg);
+  overflow: hidden;
+}
+
+.attr-train-fill {
+  block-size: 100%;
+  background: var(--game-rpg-attr-xp);
+  transition: inline-size var(--game-motion-fast-ms) ease;
+}
+
+.attr-train-label {
+  font-size: 0.68rem;
+  color: var(--game-ink-muted);
+}
+
+.sheet-attr-row__right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.sheet-attr-row__value {
+  min-inline-size: 2rem;
+  text-align: end;
+  font-size: 1.0625rem;
+  color: var(--game-ink-primary);
+}
+
+.sheet-attr-steppers {
+  display: inline-flex;
+  gap: var(--game-space-1);
+}
+
+.sheet-step-btn {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0.25rem;
+}
+
+.sheet-alloc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.sheet-alloc-actions .cov-btn:disabled {
+  opacity: 1;
+  background: var(--game-surface-solid);
+  border-color: var(--game-border-subtle);
+  color: var(--game-ink-muted);
+}
+
+.starter-kit-grid {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.starter-kit-item strong {
+  font-size: 0.875rem;
+  color: var(--game-ink-primary);
+}
+
+.starter-kit-item span {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vital-fill,
+  .attr-train-fill {
+    transition: none;
+  }
+}

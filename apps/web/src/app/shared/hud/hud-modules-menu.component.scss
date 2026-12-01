@@ -1,0 +1,157 @@
+@use './hud-controls' as hud;
+
+.hud-menu-wrap {
+  @include hud.popover-wrap;
+}
+
+.hud-pill {
+  @include hud.pill-button;
+}
+
+.hud-menu-key {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  border-radius: 0.25rem;
+  background: var(--game-hud-key-bg);
+  border: 1px solid var(--game-hud-key-border);
+  font-size: 0.6875rem;
+  font-weight: 800;
+}
+
+.hud-menu-label {
+  white-space: nowrap;
+}
+
+.hud-menu-chevron {
+  @include hud.menu-chevron;
+}
+
+.hud-popover {
+  @include hud.popover-panel(min(23rem, calc(100vw - 1.5rem)), 'start');
+  gap: var(--game-space-2);
+}
+
+.hud-popover__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  padding-block-end: var(--game-space-1);
+  border-block-end: 1px solid var(--game-hud-divider);
+}
+
+.hud-popover__title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--game-ink-primary);
+}
+
+.hud-popover__hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--game-ink-muted);
+}
+
+.hud-menu-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-popover__footer {
+  display: grid;
+  gap: 0.35rem;
+  padding-block-start: var(--game-space-2);
+  border-block-start: 1px solid var(--game-hud-divider);
+}
+
+.hud-menu-item,
+.hud-menu-utility {
+  @include hud.tactile-item;
+  inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-hud-divider);
+  background-color: var(--game-hud-pill-bg);
+  color: var(--game-ink-primary);
+  text-decoration: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hud-menu-item:hover,
+.hud-menu-utility:hover {
+  background-color: var(--game-hud-item-hover);
+  border-color: var(--game-cyan);
+}
+
+.hud-menu-item.is-active,
+.hud-menu-utility.is-active {
+  background: var(--game-hud-dock-active-bg);
+  border-color: var(--game-hud-dock-active-border);
+  color: var(--game-ink-on-accent);
+}
+
+.hud-menu-item--locked {
+  opacity: 0.92;
+}
+
+.hud-menu-item__key {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 0.35rem;
+  background-color: var(--game-hud-key-bg);
+  border: 1px solid var(--game-hud-key-border);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.hud-menu-item__body {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.hud-menu-item__title {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.hud-menu-item__desc {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: var(--game-ink-muted);
+}
+
+.hud-menu-item.is-active .hud-menu-item__desc,
+.hud-menu-utility.is-active .hud-menu-item__desc {
+  color: var(--game-ink-on-accent);
+}
+
+.hud-menu-item__badge {
+  flex: 0 0 auto;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-hud-dock-active-border);
+  background-color: var(--game-hud-key-bg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.hud-menu-item__lock {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--game-ink-muted);
+}

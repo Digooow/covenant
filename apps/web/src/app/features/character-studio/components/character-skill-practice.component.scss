@@ -1,0 +1,200 @@
+.practice-card {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+}
+
+.practice-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--game-space-3);
+}
+
+.practice-head__copy {
+  display: grid;
+  gap: var(--game-space-1);
+  max-inline-size: 38rem;
+}
+
+.practice-head__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  color: var(--game-ink-primary);
+}
+
+.practice-head__sub,
+.practice-pillar-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--game-ink-muted);
+}
+
+.practice-archetype {
+  display: grid;
+  gap: 0.15rem;
+  max-inline-size: 22rem;
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-rpg-brass);
+  background: var(--game-surface-solid);
+}
+
+.practice-archetype__tag {
+  font-family: var(--game-font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--game-rpg-brass);
+}
+
+.practice-archetype__name {
+  font-size: 0.95rem;
+  color: var(--game-ink-primary);
+}
+
+.practice-archetype__desc {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.practice-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.practice-feed {
+  display: grid;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-holo-border);
+  background: var(--game-holo-surface);
+}
+
+.practice-feed__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+  font-size: 0.875rem;
+  color: var(--game-ink-primary);
+}
+
+.practice-feed__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-1);
+}
+
+.practice-feed__pill,
+.practice-feed__attr {
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+  font-size: 0.72rem;
+  color: var(--game-ink-primary);
+}
+
+.practice-feed__attr {
+  border-color: var(--game-rpg-brass);
+}
+
+.practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
+  gap: var(--game-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.practice-row {
+  display: grid;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+}
+
+.practice-row__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--game-space-2);
+}
+
+.practice-row__title-wrap {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.practice-row__name {
+  font-size: 0.9375rem;
+  color: var(--game-ink-primary);
+}
+
+.practice-row__chain {
+  font-size: 0.72rem;
+  color: var(--game-cyan);
+  overflow-wrap: anywhere;
+}
+
+.practice-row__mod {
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-border-strong);
+  font-family: var(--game-font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--game-rpg-brass);
+}
+
+.practice-row__desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--game-ink-muted);
+}
+
+.practice-row__meter {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.practice-row__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--game-ink-muted);
+}
+
+.practice-row__track {
+  block-size: 0.5rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--game-vital-track-bg);
+  border: 1px solid var(--game-border-subtle);
+  overflow: hidden;
+}
+
+.practice-row__fill {
+  block-size: 100%;
+  background: var(--game-rpg-skill-xp);
+  transition: inline-size var(--game-motion-fast-ms) ease;
+}
+
+.skill-train-btn {
+  min-block-size: 2.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-row__fill {
+    transition: none;
+  }
+}

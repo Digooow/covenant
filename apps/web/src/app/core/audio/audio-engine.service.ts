@@ -1,0 +1,92 @@
+import { isPlatformBrowser } from '@angular/common';
+import { Injectable, OnDestroy, PLATFORM_ID, inject } from '@angular/core';
+import { AudioStore } from '../stores/audio.store';
+import { QualityStore } from '../stores/quality.store';
+
+export type UiToneKind = 'click' | 'confirm' | 'portal' | 'levelup' | 'rune';
+
+interface ToneProfile {
+  readonly startHz: number;
+  readonly endHz: number;
+  readonly durationSec: number;
+  readonly peakGain: number;
+  readonly wave: OscillatorType;
+}
+
+const UI_TONE_PROFILES: Readonly<Record<UiToneKind, ToneProfile>> = {
+  click: { startHz: 660, endHz: 880, durationSec: 0.045, peakGain: 0.035, wave: 'triangle' },
+  confirm: { startHz: 520, endHz: 780, durationSec: 0.08, peakGain: 0.045, wave: 'sine' },
+  portal: { startHz: 240, endHz: 520, durationSec: 0.11, peakGain: 0.045, wave: 'sine' },
+  levelup: { startHz: 460, endHz: 920, durationSec: 0.13, peakGain: 0.05, wave: 'sine' },
+  rune: { startHz: 420, endHz: 960, durationSec: 0.12, peakGain: 0.05, wave: 'triangle' },
+};
+
+@Injectable({ providedIn: 'root' })
+export class AudioEngineService implements OnDestroy {
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly audioStore = inject(AudioStore);
+  private readonly quality = inject(QualityStore);
+
+  private audioCtx: AudioContext | null = null;
+
+  playUiTone(kind: UiToneKind): void {
+    if (
+      !this.isBrowser ||
+      this.audioStore.muted() ||
+      !this.audioStore.sfxEnabled() ||
+      this.quality.tier() === 'lite' ||
+      this.quality.reducedMotion()
+    ) {
+      return;
+    }
+
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+
+    const profile = UI_TONE_PROFILES[kind];
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = profile.wave;
+      osc.frequency.setValueAtTime(profile.startHz, now);
+      osc.frequency.exponentialRampToValueAtTime(profile.endHz, now + profile.durationSec);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(profile.peakGain, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + profile.durationSec);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + profile.durationSec + 0.01);
+    } catch {
+      return;
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.audioCtx) {
+      void this.audioCtx.close().catch(() => undefined);
+      this.audioCtx = null;
+    }
+  }
+
+  private ensureAudioContext(): AudioContext | null {
+    if (!this.isBrowser) return null;
+    if (this.audioCtx) {
+      if (this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => undefined);
+      }
+      return this.audioCtx;
+    }
+    const Ctor =
+      globalThis.AudioContext ??
+      (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (typeof Ctor !== 'function') return null;
+    try {
+      this.audioCtx = new Ctor();
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+}

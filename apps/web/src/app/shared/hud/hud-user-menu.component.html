@@ -1,0 +1,90 @@
+<div class="hud-user-wrap">
+  @if (auth.account(); as account) {
+    <button
+      type="button"
+      class="hud-pill hud-pill--account tabular-nums"
+      [attr.aria-expanded]="open()"
+      aria-haspopup="menu"
+      aria-controls="cov-user-popover"
+      (click)="toggled.emit()"
+    >
+      <span>{{ account.username }} · {{ account.role }}</span>
+      @if (auth.isMfaPending() || !account.emailVerifiedAt) {
+        <span class="hud-user-alert-dot" aria-label="Ação pendente na conta"></span>
+      }
+      <svg
+        class="hud-menu-chevron"
+        [class.is-open]="open()"
+        width="12"
+        height="12"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 6l4 4 4-4" />
+      </svg>
+    </button>
+
+    <section
+      id="cov-user-popover"
+      class="hud-popover hud-popover--end"
+      [class.is-open]="open()"
+      [attr.aria-hidden]="!open()"
+      [attr.inert]="!open() ? '' : null"
+      aria-label="Painel da Conta Covenant"
+    >
+      <div class="hud-user-card">
+        <div class="hud-user-card__identity">
+          <strong class="hud-user-card__name">{{ account.username }}</strong>
+          <span class="hud-user-card__email">{{ account.email }}</span>
+        </div>
+        <div class="hud-user-card__stats">
+          <span class="hud-user-chip">{{ account.role }}</span>
+          <span class="hud-user-chip">{{ account.lastMapId }}</span>
+          <span
+            class="hud-user-chip"
+            [class.is-ok]="account.mfaEnabled"
+            [class.is-warn]="!account.mfaEnabled"
+          >
+            {{ account.mfaEnabled ? '2FA: Ativo' : '2FA: Inativo' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="hud-user-actions">
+        @if (auth.isMfaPending()) {
+          <button type="button" class="hud-user-action hud-user-action--warn" (click)="openMfaChallenge()">
+            Concluir verificação 2FA
+          </button>
+        } @else {
+          @if (!account.emailVerifiedAt) {
+            <button
+              type="button"
+              class="hud-user-action hud-user-action--warn"
+              (click)="openVerifyEmail(account.email)"
+            >
+              Verificar E-mail (OTP)
+            </button>
+          }
+          <button type="button" class="hud-user-action" (click)="openSecuritySettings()">
+            Segurança, 2FA &amp; Dados da Conta
+          </button>
+        }
+
+        <hr class="hud-user-divider" />
+
+        <button type="button" class="hud-user-action hud-user-action--danger" (click)="logout()">
+          Sair da conta
+        </button>
+      </div>
+    </section>
+  } @else {
+    <button type="button" class="hud-pill hud-pill--visitor" (click)="openVisitorInfo()">
+      Modo Visitante • Entrar
+    </button>
+  }
+</div>

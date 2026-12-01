@@ -1,0 +1,9 @@
+Game Assets Credits & Licenses (Atlas Vivo Estilizado)
+=======================================================
+
+Palette: ATLAS-82 (project-authored procedural OKLCH ramps)
+Textures:
+- textures/atlas-paleta.png (64x512 UV color atlas, project-authored)
+
+Add credits below for every external asset integrated under apps/web/public/assets/game/
+(e.g., Quaternius CC0, KayKit CC0, Kenney CC0, Game-Icons.net CC BY 3.0, Fraunces/Inter/JetBrains Mono OFL).

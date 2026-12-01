@@ -1,0 +1,231 @@
+@use './hud-controls' as hud;
+
+.hud-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--game-z-hud);
+  background-color: var(--game-hud-bar-bg);
+  border-block-end: 1px solid var(--game-hud-border);
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .hud-topbar {
+    background-color: var(--game-hud-bar-bg-blur);
+    backdrop-filter: blur(8px);
+  }
+}
+
+:host-context(html[data-perf-tier='lite']) .hud-topbar {
+  backdrop-filter: none;
+  background-color: var(--game-hud-bar-bg-lite);
+}
+
+.hud-topbar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0.42rem clamp(0.75rem, 1.8vw, 1.5rem);
+}
+
+.hud-topbar__left,
+.hud-topbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+
+.hud-topbar__center {
+  order: 3;
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+@media (max-width: 959px) {
+  .hud-topbar__center:empty {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .hud-topbar__inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: var(--game-space-3);
+  }
+
+  .hud-topbar__left {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .hud-topbar__center {
+    grid-column: 2;
+    order: 0;
+    flex: initial;
+    justify-self: center;
+  }
+
+  .hud-topbar__right {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+
+.hud-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.125rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--game-radius-md);
+  text-decoration: none;
+  color: var(--game-ink-primary);
+  font-weight: 800;
+  font-size: 0.9rem;
+  letter-spacing: -0.015em;
+  background: var(--game-hud-brand-bg);
+  border: 1px solid var(--game-hud-brand-border);
+  box-shadow: var(--game-hud-pill-shadow);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out),
+    box-shadow var(--game-motion-tactile-ms) ease;
+
+  &:hover {
+    border-color: var(--game-cyan);
+    background: var(--game-hud-brand-bg-hover);
+    transform: translateY(-0.5px);
+    box-shadow: var(--game-hud-pill-shadow-hover);
+  }
+
+  &:active {
+    transform: translateY(2px) scale(0.985);
+    box-shadow: var(--game-hud-pill-shadow-active);
+  }
+}
+
+.hud-brand__crest {
+  flex: 0 0 auto;
+  display: block;
+  transition: transform 220ms var(--game-motion-ease-out);
+}
+
+.hud-brand:hover .hud-brand__crest {
+  transform: rotate(-18deg) scale(1.06);
+}
+
+.hud-brand:active .hud-brand__crest {
+  transform: rotate(8deg) scale(0.94);
+}
+
+.hud-pill {
+  @include hud.pill-button;
+}
+
+.hud-cloud-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.hud-ticker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--game-space-2);
+  min-inline-size: 0;
+  max-inline-size: min(24rem, 100%);
+  margin: 0;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-hud-ok-border);
+  background: var(--game-hud-ok-surface);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--game-ink-primary);
+  animation: hud-ticker-enter 280ms var(--game-motion-ease-out) both;
+  transition:
+    opacity 260ms var(--game-motion-ease-in),
+    transform 260ms var(--game-motion-ease-in);
+}
+
+.hud-ticker.is-exiting {
+  opacity: 0;
+  transform: translateY(-0.45rem) scale(0.95);
+}
+
+@keyframes hud-ticker-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-0.55rem) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hud-ticker__dot {
+  flex: 0 0 auto;
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: var(--game-emerald);
+}
+
+.hud-ticker__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-pill.is-ok {
+  border-color: var(--game-hud-ok-border);
+  color: var(--game-hud-ok-ink);
+}
+
+.hud-pill.is-error {
+  border-color: var(--game-danger);
+  color: var(--game-hud-error-ink);
+}
+
+.skip-link:focus {
+  position: fixed;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 100;
+  padding: 0.65rem 1rem;
+  border-radius: var(--game-radius-sm);
+  background: var(--game-crimson);
+  color: var(--game-ink-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-brand,
+  .hud-brand__crest,
+  .hud-ticker {
+    animation: none;
+    transition: none;
+  }
+
+  .hud-brand:hover,
+  .hud-brand:active,
+  .hud-brand:hover .hud-brand__crest,
+  .hud-brand:active .hud-brand__crest,
+  .hud-ticker.is-exiting {
+    transform: none;
+  }
+}

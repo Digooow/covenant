@@ -1,0 +1,221 @@
+.bazaar-wrap {
+  display: grid;
+  gap: var(--game-space-4);
+}
+
+.bazaar-hero {
+  display: grid;
+  gap: var(--game-space-4);
+  padding: var(--game-space-4);
+}
+
+@media (min-width: 56rem) {
+  .bazaar-hero {
+    grid-template-columns: minmax(0, 1.3fr) minmax(18rem, 1fr);
+    align-items: center;
+  }
+}
+
+.bazaar-hero__copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--game-space-2);
+}
+
+.bazaar-hero__title {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--game-ink-primary);
+}
+
+.bazaar-hero__sub {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--game-ink-muted);
+}
+
+.bazaar-sell-box {
+  display: grid;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+  border-radius: var(--game-radius-md);
+  border: 1px solid var(--game-rpg-brass);
+  background: var(--game-surface-solid);
+}
+
+.bazaar-sell-box__field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.bazaar-sell-box__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.bazaar-sell-box__input {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-border-strong);
+  background: var(--game-panel-inset-bg);
+  color: var(--game-ink-primary);
+}
+
+.bazaar-fee-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--game-space-2);
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.bazaar-fee-grid dt {
+  font-size: 0.72rem;
+  color: var(--game-ink-muted);
+}
+
+.bazaar-fee-grid dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.bazaar-fee {
+  color: var(--game-rpg-bazaar-fee);
+}
+
+.bazaar-net {
+  color: var(--game-rpg-bazaar-net);
+}
+
+.bazaar-feedback {
+  margin: 0;
+  padding: var(--game-space-3) var(--game-space-4);
+  border-color: var(--game-emerald);
+  color: var(--game-hud-ok-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.bazaar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3) var(--game-space-4);
+}
+
+.bazaar-empty {
+  padding: var(--game-space-4);
+  color: var(--game-ink-muted);
+}
+
+.bazaar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: var(--game-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bazaar-card {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+}
+
+.bazaar-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--game-space-2);
+}
+
+.bazaar-card__name {
+  margin: var(--game-space-1) 0 0;
+  font-size: 1.0625rem;
+  color: var(--game-ink-primary);
+}
+
+.bazaar-card__arch {
+  font-size: 0.78rem;
+  color: var(--game-cyan);
+}
+
+.bazaar-card__price {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+  color: var(--game-rpg-brass);
+}
+
+.bazaar-card__price small {
+  font-size: 0.72rem;
+  color: var(--game-ink-muted);
+}
+
+.bazaar-card__history {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--game-ink-muted);
+}
+
+.bazaar-card__skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-1);
+}
+
+.bazaar-skill-pill {
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.bazaar-attr-mini {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.bazaar-attr-cell {
+  display: grid;
+  justify-items: center;
+  padding: 0.25rem 0.15rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+}
+
+.bazaar-attr-cell dt {
+  font-family: var(--game-font-mono);
+  font-size: 0.65rem;
+  color: var(--game-ink-muted);
+}
+
+.bazaar-attr-cell dd {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--game-ink-primary);
+}
+
+.bazaar-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.bazaar-card__seller {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}

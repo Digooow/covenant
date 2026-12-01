@@ -1,0 +1,122 @@
+.priv-dialog {
+  inline-size: min(42rem, calc(100vw - 1.5rem));
+  max-block-size: 90dvh;
+  overflow: hidden;
+}
+
+.priv-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.priv-dialog__card {
+  max-block-size: 90dvh;
+}
+
+.priv-dialog__title {
+  font-size: 1.2rem;
+}
+
+.priv-panel {
+  display: grid;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+  border-radius: var(--game-radius-md);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-elevated);
+}
+
+.priv-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+}
+
+.priv-panel__title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.priv-tag {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--game-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.priv-tag--ok {
+  border: 1px solid var(--game-emerald);
+  background: var(--game-status-ok-bg);
+  color: var(--game-emerald);
+}
+
+.priv-muted {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--game-ink-muted);
+}
+
+.priv-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--game-ink-muted);
+}
+
+.priv-list code,
+.priv-muted code {
+  font-family: var(--game-font-mono);
+  font-size: 0.78rem;
+  color: var(--game-ink-primary);
+}
+
+.priv-toggle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--game-space-3);
+  cursor: pointer;
+}
+
+.priv-toggle__copy {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.priv-checkbox {
+  flex: 0 0 auto;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  margin-block-start: 0.15rem;
+  accent-color: var(--game-crimson);
+  cursor: pointer;
+}
+
+.priv-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.priv-msg {
+  display: block;
+  margin: 0;
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.priv-msg--ok {
+  border: 1px solid var(--game-emerald);
+  background: var(--game-status-ok-bg);
+  color: var(--game-emerald);
+}

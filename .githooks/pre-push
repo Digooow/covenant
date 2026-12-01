@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+
+echo "[pre-push] Running parallel CI-parity verification (full static gates + unit/E2E + build + UI + Docker)..."
+npm run verify:push

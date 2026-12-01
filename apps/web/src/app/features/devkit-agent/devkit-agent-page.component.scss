@@ -1,0 +1,65 @@
+.devkit-page {
+  display: grid;
+  gap: var(--game-space-4);
+  inline-size: min(76rem, 100%);
+  margin-inline: auto;
+  padding: var(--game-space-4) var(--game-space-3);
+}
+
+.devkit-hero {
+  padding: var(--game-space-4);
+}
+
+.devkit-hero__copy {
+  display: grid;
+  gap: var(--game-space-2);
+}
+
+.devkit-hero__title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.8vw, 2rem);
+  color: var(--game-ink-primary);
+}
+
+.devkit-hero__subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--game-ink-muted);
+}
+
+.devkit-state {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+  justify-items: start;
+}
+
+.devkit-state__msg {
+  margin: 0;
+  color: var(--game-ink-primary);
+}
+
+.devkit-skeleton {
+  inline-size: 100%;
+  block-size: 1.15rem;
+  border-radius: var(--game-radius-xs);
+  background: var(--game-surface-elevated);
+}
+
+.devkit-skeleton--title {
+  inline-size: 48%;
+  block-size: 1.5rem;
+}
+
+.devkit-layout {
+  display: grid;
+  gap: var(--game-space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 62rem) {
+  .devkit-layout {
+    grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}

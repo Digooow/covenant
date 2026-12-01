@@ -1,0 +1,94 @@
+<dialog
+  #creditsDialogEl
+  class="cov-dialog credits-dialog"
+  aria-labelledby="cov-credits-title"
+  closedby="any"
+  (close)="onNativeClose()"
+>
+  @if (apiCredits.dialogOpen()) {
+    <div class="cov-dialog__card credits-dialog__card">
+      <div class="cov-dialog__header credits-dialog__head">
+        <div>
+          <span class="cov-badge credits-dialog__badge" aria-hidden="true">FONTES &amp; ATRIBUIÇÕES</span>
+          <h2 id="cov-credits-title" class="cov-dialog__title credits-dialog__title">
+            Créditos de Engines, Assets &amp; Licenças Open-Source
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="cov-btn cov-btn--ghost credits-btn credits-btn--ghost"
+          (click)="apiCredits.closeDialog()"
+        >
+          Fechar
+        </button>
+      </div>
+
+      <div class="cov-dialog__body credits-dialog__body">
+        <section class="credits-panel" aria-labelledby="cov-credits-engine-heading">
+          <div class="credits-panel__head">
+            <h3 id="cov-credits-engine-heading" class="credits-panel__title">
+              1. Motor 3D, Física WebAssembly &amp; Ativos Autorais
+            </h3>
+            <span class="credits-tag credits-tag--ok">100% Auto-Hospedado</span>
+          </div>
+          <p class="credits-muted">
+            O palco 3D e os hologramas do criador de personagens executam inteiramente no
+            navegador com assets auto-hospedados e decodificadores WebAssembly próprios:
+          </p>
+          <ul class="credits-list">
+            <li>
+              <strong>Babylon.js</strong> (<code>Apache-2.0</code>) — Renderizador WebGL2 / ACES
+              Tone Mapping com suporte a câmera orbital e animações esqueléticas <code>.glb</code>.
+            </li>
+            <li>
+              <strong>Havok Physics WASM</strong> — Simulação determinística de cápsulas e colisões
+              para mecânicas de exploração e combate.
+            </li>
+            <li>
+              <strong>Draco glTF Decoder Auto-Hospedado</strong> (<code>Apache-2.0</code>) —
+              Decodificação local em WebAssembly sem dependências de CDN externo em runtime.
+            </li>
+            <li>
+              <strong>Modelos &amp; Texturas</strong> — Modelos <code>adventurer-male.glb</code> /
+              <code>adventurer-female.glb</code> (Quaternius CC0) e direção de arte original
+              <strong>Atlas Vivo Estilizado</strong>.
+            </li>
+          </ul>
+        </section>
+
+        <section class="credits-panel" aria-labelledby="cov-credits-ai-heading">
+          <h3 id="cov-credits-ai-heading" class="credits-panel__title">
+            2. Orquestração IA (Devkit MCP), Dados &amp; Telemetria
+          </h3>
+          <p class="credits-muted">
+            O fluxo de assistente técnico integra <strong>LangChain / LangGraph</strong> com
+            checkpointer PostgreSQL e aprovação humana (HITL), <strong>RAG híbrido</strong>
+            (<code>pgvector</code> + FTS GIN) e servidor <code>@covenant/mcp</code>, além de
+            instrumentação distribuída via <strong>OpenTelemetry</strong> e <strong>Sentry</strong>.
+          </p>
+        </section>
+
+        <section class="credits-panel" aria-labelledby="cov-credits-legal-heading">
+          <h3 id="cov-credits-legal-heading" class="credits-panel__title">
+            3. Propriedade Intelectual Original
+          </h3>
+          <p class="credits-muted">
+            O <strong>Covenant</strong> é um universo sandbox MMORPG original e independente,
+            construído sem vínculo ou propriedade intelectual de terceiros. Consulte
+            <code>public/assets/*/CREDITS.txt</code> para atribuições detalhadas de cada ativo CC0.
+          </p>
+        </section>
+      </div>
+
+      <div class="cov-dialog__footer credits-footer">
+        <button
+          type="button"
+          class="cov-btn cov-btn--primary credits-btn credits-btn--primary"
+          (click)="apiCredits.closeDialog()"
+        >
+          Entendi
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

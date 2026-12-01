@@ -1,0 +1,60 @@
+<section class="devkit-page" aria-labelledby="main-heading">
+  <header class="cov-glass-card devkit-hero">
+    <div class="devkit-hero__copy">
+      <span class="cov-badge">LANGCHAIN · LANGGRAPH · &#64;COVENANT/MCP</span>
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="devkit-hero__title">
+        Assistente Devkit MCP &amp; Orquestração LangGraph
+      </h1>
+      <p class="devkit-hero__subtitle">
+        Orquestra ferramentas do devkit (GLB, texturas, física Havok, Babylon.js, blueprints e
+        tokens HUD) via Google Gemini e checkpoints PostgreSQL com aprovação humana (HITL).
+      </p>
+    </div>
+  </header>
+
+  @switch (store.state().status) {
+    @case ('loading') {
+      <div class="cov-glass-card devkit-state" aria-busy="true">
+        <div class="devkit-skeleton devkit-skeleton--title"></div>
+        <div class="devkit-skeleton devkit-skeleton--row"></div>
+        <div class="devkit-skeleton devkit-skeleton--row"></div>
+      </div>
+    }
+    @case ('error') {
+      <div class="cov-glass-card devkit-state" role="alert">
+        <p class="devkit-state__msg">
+          {{ store.loadError() ?? 'Erro ao carregar workspace do Assistente Devkit.' }}
+        </p>
+        <button type="button" class="cov-btn cov-btn--primary" (click)="store.loadWorkspace()">
+          Tentar novamente
+        </button>
+      </div>
+    }
+    @case ('success') {
+      @if (store.catalog(); as catalog) {
+        <div class="devkit-layout">
+          <cov-devkit-thread-sidebar
+            [catalog]="catalog"
+            [threads]="store.threads()"
+            [activeThreadId]="store.activeThread()?.threadId ?? null"
+            [mutating]="store.mutating()"
+            (newThreadRequested)="store.startNewThread()"
+            (threadSelected)="store.selectThread($event)"
+            (threadDeleted)="store.removeThread($event)"
+          />
+
+          <cov-devkit-chat-panel
+            [catalog]="catalog"
+            [activeThread]="store.activeThread()"
+            [mutating]="store.mutating()"
+            [mutationError]="store.mutationError()"
+            [aiConsentAccepted]="store.aiConsentAccepted()"
+            (consentChanged)="store.setAiConsent($event)"
+            (promptSubmitted)="store.sendPrompt($event.prompt, $event.preferredTool)"
+            (approvalResolved)="store.resolveApproval($event.approved, $event.note)"
+          />
+        </div>
+      }
+    }
+  }
+</section>

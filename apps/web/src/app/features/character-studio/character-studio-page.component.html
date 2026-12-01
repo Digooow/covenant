@@ -1,0 +1,103 @@
+<section class="studio-page" aria-labelledby="main-heading">
+  <header class="cov-glass-card studio-header">
+    <div class="studio-header__copy">
+      <span class="cov-badge">ESTÚDIO HOLOGRÁFICO · EVOLUÇÃO SEM NÍVEL</span>
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="studio-header__title">
+        Criação, Prática &amp; Bazar de Personagem
+      </h1>
+      <p class="studio-header__subtitle">
+        Visualize seu modelo 3D no estúdio holográfico, distribua os 7 atributos iniciais, evolua
+        sem nível pela prática de skills e negocie personagens veteranos no Bazar.
+      </p>
+    </div>
+
+    <div class="studio-header__tabs">
+      <button
+        type="button"
+        class="cov-btn"
+        [class.cov-btn--primary]="store.activeTab() === 'create'"
+        [class.cov-btn--secondary]="store.activeTab() !== 'create'"
+        (click)="store.openCreateTab()"
+      >
+        Criar Personagem
+      </button>
+      <button
+        type="button"
+        class="cov-btn"
+        [class.cov-btn--primary]="store.activeTab() === 'sheet'"
+        [class.cov-btn--secondary]="store.activeTab() !== 'sheet'"
+        [disabled]="!store.activeSheet()"
+        (click)="store.openSheetTab()"
+      >
+        Ficha &amp; Prática
+      </button>
+      <button
+        type="button"
+        class="cov-btn"
+        [class.cov-btn--primary]="store.activeTab() === 'bazaar'"
+        [class.cov-btn--secondary]="store.activeTab() !== 'bazaar'"
+        (click)="store.openBazaarTab()"
+      >
+        Bazar de Chars
+      </button>
+    </div>
+  </header>
+
+  @if (auth.isAuthenticated()) {
+    @switch (store.charactersState().status) {
+      @case ('loading') {
+        <div class="cov-glass-card studio-state" aria-busy="true">
+          <div class="studio-skeleton studio-skeleton--title"></div>
+          <div class="studio-skeleton studio-skeleton--row"></div>
+          <div class="studio-skeleton studio-skeleton--row"></div>
+        </div>
+      }
+      @case ('error') {
+        <div class="cov-glass-card studio-state" role="alert">
+          <p class="studio-state__msg">
+            {{ store.loadErrorMessage() ?? 'Erro ao carregar personagens.' }}
+          </p>
+          <button type="button" class="cov-btn cov-btn--primary" (click)="store.loadCharacters()">
+            Tentar novamente
+          </button>
+        </div>
+      }
+      @case ('success') {
+        @if (store.savedCharacters().length > 0) {
+          <nav class="cov-glass-card studio-roster" aria-label="Personagens salvos na conta">
+            <span class="studio-roster__label">Seus personagens:</span>
+            <div class="studio-roster__items">
+              @for (item of store.savedCharacters(); track item.id) {
+                <button
+                  type="button"
+                  class="cov-chip"
+                  [attr.aria-pressed]="
+                    store.activeTab() === 'sheet' && store.activeSheet()?.id === item.id
+                  "
+                  (click)="store.selectCharacter(item.id)"
+                >
+                  {{ item.name }} · {{ item.appearance.bodyModel === 'female' ? 'Fem' : 'Masc' }}
+                </button>
+              }
+            </div>
+          </nav>
+        } @else if (store.activeTab() === 'sheet') {
+          <div class="cov-glass-card studio-state">
+            <p class="studio-state__msg">Você ainda não criou nenhum personagem nesta conta.</p>
+            <button type="button" class="cov-btn cov-btn--primary" (click)="store.openCreateTab()">
+              Criar Primeiro Personagem
+            </button>
+          </div>
+        }
+      }
+    }
+  }
+
+  @if (store.activeTab() === 'bazaar') {
+    <cov-character-bazaar-panel />
+  } @else if (store.activeTab() === 'sheet' && store.activeSheet(); as sheet) {
+    <cov-character-sheet-view [character]="sheet" [isPreview]="store.isShowingPreview()" />
+  } @else {
+    <cov-character-creator-form />
+  }
+</section>

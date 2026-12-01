@@ -1,0 +1,94 @@
+<section class="cov-glass-card practice-card" aria-label="Árvore de habilidades e evolução sem nível">
+  <header class="practice-head">
+    <div class="practice-head__copy">
+      <h2 class="practice-head__title">Árvore em Cascata &amp; Evolução Sem Nível</h2>
+      <p class="practice-head__sub">
+        Pratique qualquer arma, magia ou profissão: a folha propaga XP aos troncos pais
+        (100% → 65% → 45% → ...) e evolui os atributos vinculados automaticamente.
+      </p>
+    </div>
+
+    <div class="practice-archetype">
+      <span class="practice-archetype__tag">Classe Livre Emergente</span>
+      <strong class="practice-archetype__name">{{ training().emergentArchetype.label }}</strong>
+      <span class="practice-archetype__desc">{{ training().emergentArchetype.roleSummary }}</span>
+    </div>
+  </header>
+
+  <nav class="practice-tabs" aria-label="Pilares de habilidades">
+    @for (pillar of pillars; track pillar.key) {
+      <button
+        type="button"
+        class="cov-chip"
+        [attr.aria-pressed]="activePillar() === pillar.key"
+        (click)="selectPillar(pillar.key)"
+      >
+        {{ pillar.label }}
+      </button>
+    }
+  </nav>
+
+  <p class="practice-pillar-hint">{{ activePillarHint() }}</p>
+
+  @if (lastResult(); as result) {
+    <div class="practice-feed" aria-live="polite">
+      <div class="practice-feed__head">
+        <strong>Última prática: {{ result.trainedSkillLabel }}</strong>
+        <span class="cov-badge tabular-nums">Modificador: {{ result.chainModifier }}×</span>
+      </div>
+      <div class="practice-feed__chips">
+        @for (gain of result.skillGains; track gain.skillId) {
+          <span class="practice-feed__pill tabular-nums">
+            {{ gain.label }} +{{ gain.xpAdded }} XP
+            @if (gain.ranksGained > 0) {
+              <strong>(Rank {{ gain.newRank }}!)</strong>
+            }
+          </span>
+        }
+        @for (attrGain of result.attributeGains; track attrGain.attributeKey) {
+          <span class="practice-feed__attr tabular-nums">
+            {{ attrLabel(attrGain.attributeKey) }} +{{ attrGain.xpAdded }} prática
+            @if (attrGain.pointsGained > 0) {
+              <strong>(+{{ attrGain.pointsGained }} Atributo!)</strong>
+            }
+          </span>
+        }
+      </div>
+    </div>
+  }
+
+  <ul class="practice-grid">
+    @for (row of skillRows(); track row.node.id) {
+      <li class="practice-row">
+        <div class="practice-row__head">
+          <div class="practice-row__title-wrap">
+            <strong class="practice-row__name">{{ row.node.label }}</strong>
+            <span class="practice-row__chain">{{ row.chainLabel }}</span>
+          </div>
+          <span class="practice-row__mod tabular-nums">{{ row.chainModifier }}×</span>
+        </div>
+
+        <p class="practice-row__desc">{{ row.node.description }}</p>
+
+        <div class="practice-row__meter">
+          <div class="practice-row__meta tabular-nums">
+            <span>Prática {{ row.rank }}</span>
+            <span>{{ row.attrPairLabel }}</span>
+            <span>{{ row.xp }} / {{ row.xpToNext }} XP</span>
+          </div>
+          <div class="practice-row__track">
+            <div class="practice-row__fill" [style.inline-size.%]="row.xpPercent"></div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="cov-btn cov-btn--secondary skill-train-btn"
+          (click)="onTrainSkill(row.node.id)"
+        >
+          Praticar (+32 XP)
+        </button>
+      </li>
+    }
+  </ul>
+</section>

@@ -1,0 +1,302 @@
+<dialog
+  #secDialogEl
+  class="sec-dialog"
+  aria-labelledby="cov-sec-title"
+  closedby="any"
+  (close)="onNativeClose()"
+>
+  @if (auth.securityModalOpen()) {
+    <div class="sec-dialog__card">
+      <div class="sec-dialog__head">
+        <div>
+          <span class="sec-dialog__badge" aria-hidden="true">IAM ENTERPRISE</span>
+          <h2 id="cov-sec-title" class="sec-dialog__title">Segurança da Conta e 2FA</h2>
+        </div>
+        <button type="button" class="sec-btn sec-btn--ghost" (click)="iam.closeDialog()">
+          Fechar
+        </button>
+      </div>
+
+      @if (iam.feedback(); as fb) {
+        @if (fb.tone === 'error') {
+          <p class="sec-msg sec-msg--error" role="alert">{{ fb.text }}</p>
+        } @else {
+          <output class="sec-msg sec-msg--ok" aria-live="polite">{{ fb.text }}</output>
+        }
+      }
+
+      @let overview = iam.overviewState();
+      @if (overview.status === 'loading') {
+        <p class="sec-muted">Carregando configurações de autenticação...</p>
+      } @else if (overview.status === 'error') {
+        <div class="sec-panel">
+          <p class="sec-msg sec-msg--error" role="alert">{{ overview.message }}</p>
+          <button type="button" class="sec-btn" (click)="iam.loadOverview()">Tentar novamente</button>
+        </div>
+      } @else if (overview.status === 'ready') {
+        @let data = overview.data;
+        @let totp = iam.totpState();
+
+        <section class="sec-panel" aria-labelledby="cov-totp-heading">
+          <h3 id="cov-totp-heading" class="sec-panel__title">
+            Authenticator App (TOTP RFC 6238)
+          </h3>
+
+          @if (!data.mfaEnabled) {
+            @if (totp.status === 'idle' || totp.status === 'error') {
+              <p class="sec-muted">
+                Proteja sua conta com códigos TOTP de 6 dígitos (Google Authenticator, 1Password, Authy) e 8 códigos de backup de uso único.
+              </p>
+              <button
+                type="button"
+                class="sec-btn sec-btn--primary"
+                [disabled]="iam.busyAction() !== null"
+                (click)="iam.startTotpSetup()"
+              >
+                Ativar 2FA (Gerar QR Code)
+              </button>
+            } @else if (totp.status === 'loading') {
+              <p class="sec-muted">Gerando segredo criptográfico AES-256-GCM e QR Code...</p>
+            } @else if (totp.status === 'qr-ready') {
+              <div class="sec-qr-row">
+                <img
+                  class="sec-qr-img"
+                  [src]="totp.data.qrDataUrl"
+                  width="180"
+                  height="180"
+                  alt="QR Code para cadastrar no aplicativo Authenticator"
+                />
+                <div class="sec-qr-meta">
+                  <p class="sec-muted">Escaneie no app ou use a chave manual:</p>
+                  <code class="sec-code">{{ totp.data.secretBase32 }}</code>
+                </div>
+              </div>
+              <form class="sec-inline-form" (submit)="onEnableTotp($event)">
+                <label for="cov-totp-enable-code" class="visually-hidden">Código TOTP de 6 dígitos</label>
+                <input
+                  id="cov-totp-enable-code"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="6"
+                  class="sec-input tabular-nums"
+                  placeholder="Código 6 dígitos"
+                  [value]="totpCode()"
+                  (input)="onInputChange('totpCode', $event)"
+                  required
+                />
+                <button
+                  type="submit"
+                  class="sec-btn sec-btn--primary"
+                  [disabled]="iam.busyAction() !== null"
+                >
+                  Confirmar Ativação
+                </button>
+              </form>
+            }
+          } @else {
+            <p class="sec-pill-ok">2FA TOTP ativo e protegido por AES-256-GCM</p>
+            <form class="sec-inline-form" (submit)="onDisableTotp($event)">
+              <label for="cov-totp-disable" class="visually-hidden">Senha atual ou código TOTP/backup</label>
+              <input
+                id="cov-totp-disable"
+                type="password"
+                class="sec-input"
+                placeholder="Senha atual ou código 2FA/backup"
+                [value]="disableCredential()"
+                (input)="onInputChange('disableCredential', $event)"
+                required
+              />
+              <button
+                type="submit"
+                class="sec-btn"
+                [disabled]="iam.busyAction() !== null"
+              >
+                Desativar 2FA
+              </button>
+            </form>
+          }
+
+          @if (totp.status === 'enabled') {
+            <div class="sec-backup-box">
+              <p class="sec-backup-box__title">
+                Guarde estes 8 códigos de backup (exibidos uma única vez):
+              </p>
+              <ul class="sec-backup-grid tabular-nums">
+                @for (code of totp.backupCodes; track code) {
+                  <li><code>{{ code }}</code></li>
+                }
+              </ul>
+              <button type="button" class="sec-btn" (click)="copyBackupCodes(totp.backupCodes)">
+                {{ copiedCodes() ? 'Copiados!' : 'Copiar códigos de backup' }}
+              </button>
+            </div>
+          }
+        </section>
+
+        <section class="sec-panel" aria-labelledby="cov-passkeys-heading">
+          <h3 id="cov-passkeys-heading" class="sec-panel__title">Passkeys (WebAuthn / FIDO2)</h3>
+          <form class="sec-inline-form" (submit)="onAddPasskey($event)">
+            <label for="cov-pk-label" class="visually-hidden">Nome da Passkey</label>
+            <input
+              id="cov-pk-label"
+              type="text"
+              maxlength="60"
+              class="sec-input"
+              [value]="passkeyLabel()"
+              (input)="onInputChange('passkeyLabel', $event)"
+              placeholder="Ex.: Windows Hello / iPhone"
+            />
+            <button
+              type="submit"
+              class="sec-btn sec-btn--primary"
+              [disabled]="iam.busyAction() !== null"
+            >
+              Cadastrar Passkey
+            </button>
+          </form>
+
+          @if (data.passkeys.length === 0) {
+            <p class="sec-muted">Nenhuma Passkey cadastrada ainda.</p>
+          } @else {
+            <ul class="sec-list">
+              @for (pk of data.passkeys; track pk.id) {
+                <li class="sec-list__item">
+                  <span>
+                    <strong>{{ pk.label }}</strong> ({{ pk.deviceType }})
+                  </span>
+                  <button
+                    type="button"
+                    class="sec-btn"
+                    [disabled]="iam.busyAction() !== null"
+                    (click)="iam.removePasskey(pk.id)"
+                  >
+                    Remover
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="sec-panel" aria-labelledby="cov-google-heading">
+          <h3 id="cov-google-heading" class="sec-panel__title">Conta Google (OAuth 2.0 PKCE)</h3>
+          @if (data.providers.googleLinked) {
+            <div class="sec-list__item">
+              <span>Vinculada: <strong>{{ data.providers.googleEmail }}</strong></span>
+              <button
+                type="button"
+                class="sec-btn"
+                [disabled]="iam.busyAction() !== null"
+                (click)="iam.unlinkGoogle()"
+              >
+                Desvincular
+              </button>
+            </div>
+          } @else if (data.providers.googleEnabled) {
+            <button type="button" class="sec-btn sec-btn--primary" (click)="iam.linkGoogle()">
+              Vincular Conta Google
+            </button>
+          } @else {
+            <p class="sec-muted">
+              Defina <code>GOOGLE_CLIENT_ID</code> e <code>GOOGLE_CLIENT_SECRET</code> no <code>.env</code> para habilitar login/vínculo OIDC com Google.
+            </p>
+          }
+        </section>
+
+        <section class="sec-panel" aria-labelledby="cov-sessions-heading">
+          <h3 id="cov-sessions-heading" class="sec-panel__title">Sessões e Cookies Ativos</h3>
+          @let sessionsState = iam.sessionsState();
+          @if (sessionsState.status === 'loading') {
+            <p class="sec-muted">Consultando sessões ativas...</p>
+          } @else if (sessionsState.status === 'error') {
+            <div class="sec-inline-form">
+              <p class="sec-muted">{{ sessionsState.message }}</p>
+              <button type="button" class="sec-btn" (click)="iam.loadSessions()">Atualizar</button>
+            </div>
+          } @else if (sessionsState.status === 'ready') {
+            @if (sessionsState.sessions.length === 0) {
+              <p class="sec-muted">Nenhuma família de refresh token persistida no momento.</p>
+            } @else {
+              <ul class="sec-list">
+                @for (sess of sessionsState.sessions; track sess.familyId) {
+                  <li class="sec-list__item">
+                    <span>
+                      <strong>{{ sess.isCurrent ? 'Sessão atual' : 'Outro dispositivo' }}</strong>
+                      · iniciada em {{ formatDate(sess.createdAt) }}
+                    </span>
+                    <span class="sec-muted">expira {{ formatDate(sess.expiresAt) }}</span>
+                  </li>
+                }
+              </ul>
+              @if (hasOtherSessions(sessionsState.sessions)) {
+                <button
+                  type="button"
+                  class="sec-btn"
+                  [disabled]="iam.busyAction() !== null"
+                  (click)="iam.revokeOtherSessions()"
+                >
+                  Encerrar outras sessões
+                </button>
+              }
+            }
+          }
+        </section>
+
+        <section class="sec-panel" aria-labelledby="cov-lgpd-heading">
+          <h3 id="cov-lgpd-heading" class="sec-panel__title">Privacidade e Dados (LGPD)</h3>
+          <p class="sec-muted">
+            Exporte uma cópia legível dos seus dados da conta, vínculos e personagens salvos, ajuste preferências de cookies ou elimine sua conta.
+          </p>
+          <div class="sec-inline-form">
+            <button
+              type="button"
+              class="sec-btn sec-btn--primary"
+              [disabled]="iam.busyAction() !== null"
+              (click)="iam.exportAccountData()"
+            >
+              Exportar meus dados (JSON)
+            </button>
+            <button type="button" class="sec-btn" (click)="openPrivacyCenter()">
+              Preferências de Cookies
+            </button>
+            @if (!confirmingDelete()) {
+              <button
+                type="button"
+                class="sec-btn sec-btn--danger"
+                [disabled]="iam.busyAction() !== null"
+                (click)="requestDeleteAccount()"
+              >
+                Excluir conta
+              </button>
+            }
+          </div>
+          @if (confirmingDelete()) {
+            <div class="sec-danger-box" role="alert">
+              <p class="sec-muted">
+                Esta ação é irreversível: sua conta, sessões, Passkeys e personagens salvos serão eliminados permanentemente.
+              </p>
+              <div class="sec-inline-form">
+                <button
+                  type="button"
+                  class="sec-btn sec-btn--danger"
+                  [disabled]="iam.busyAction() !== null"
+                  (click)="confirmDeleteAccount()"
+                >
+                  Confirmar exclusão definitiva
+                </button>
+                <button
+                  type="button"
+                  class="sec-btn"
+                  [disabled]="iam.busyAction() !== null"
+                  (click)="cancelDeleteAccount()"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }
+</dialog>

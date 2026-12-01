@@ -1,0 +1,131 @@
+import { expect, test } from './bff-e2e-fixture';
+
+test.describe('Covenant Real Browser E2E Journeys', () => {
+  test('starts on Press Start screen, enters Home Hub, authenticates via BFF, and unlocks Arena & Guildas', async ({
+    page,
+    bff,
+  }) => {
+    await page.goto(`${bff.baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#main-heading')).toContainText('Covenant');
+    await expect(page.locator('.hud-topbar')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Apenas essenciais' }).click();
+    await page.locator('#btn-iniciar-jogo').click();
+
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.locator('.hud-topbar')).toBeVisible();
+
+    await page.locator('.hud-modules-trigger').click();
+    const lockedCombatBtn = page.locator('button.hud-menu-item--locked', {
+      hasText: 'Arena & Guildas',
+    });
+    await expect(lockedCombatBtn).toBeVisible();
+    await expect(lockedCombatBtn).toHaveAttribute('aria-disabled', 'true');
+    await lockedCombatBtn.focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.locator('dialog.visitor-dialog');
+    await expect(dialog).toBeVisible();
+
+    await page.locator('.visitor-dialog__btn-primary').click();
+    await expect(page.locator('#cov-auth-error')).toBeVisible();
+
+    await page.locator('#cov-auth-email').fill('kael@covenant.dev');
+    await page.locator('#cov-auth-password').fill('Password1234!');
+    await page.locator('.visitor-dialog__btn-primary').click();
+
+    await expect(page).toHaveURL(/\/combate$/);
+    await expect(page.locator('.hud-pill--account')).toContainText('KaelNorte');
+    await expect(page.locator('h1#main-heading')).toContainText('Arena & Guildas');
+
+    const cookies = await page.context().cookies();
+    expect(cookies.some((c) => c.name === 'covenant_session' && c.httpOnly)).toBe(true);
+    expect(bff.consoleErrors).toEqual([]);
+  });
+
+  test('creates a classless character on /personagem, preserves draft across login, persists across reload, and allocates points', async ({
+    page,
+    bff,
+  }) => {
+    await page.goto(`${bff.baseUrl}/personagem`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#main-heading')).toContainText('Criação');
+    await expect(page.locator('.creator-classless-banner')).toContainText('Sem Classes');
+
+    await page.locator('#char-name').fill('Kael Norte');
+    await page.locator('.creator-model-card', { hasText: 'Aventureira' }).click();
+    await page.locator('.creator-origin-card', { hasText: 'Aprendiz de Porto' }).click();
+    await page.locator('.creator-submit-btn').click();
+
+    await expect(page.locator('dialog.visitor-dialog')).toBeVisible();
+    await page.locator('#cov-auth-email').fill('kael@covenant.dev');
+    await page.locator('#cov-auth-password').fill('Password1234!');
+    await page.locator('.visitor-dialog__btn-primary').click();
+
+    await expect(page.locator('#char-name')).toHaveValue('Kael Norte');
+    await page.locator('.creator-submit-btn').click();
+
+    await expect(page.locator('.sheet-hero')).toBeVisible();
+    await expect(page.locator('.char-portrait__name')).toContainText('Kael Norte');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.char-portrait__name')).toContainText('Kael Norte');
+
+    await page.locator('button[aria-label="Adicionar ponto em Percepção"]').click();
+    await page.getByRole('button', { name: /Confirmar Alocação/ }).click();
+    await expect(page.locator('.sheet-card__head .cov-badge')).toContainText('Pontos livres: 0');
+
+    await page.locator('.skill-train-btn').first().click();
+    await expect(page.locator('.practice-feed')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Bazar de Chars' }).click();
+    await expect(page.locator('.bazaar-card').first()).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    expect(bff.consoleErrors).toEqual([]);
+  });
+
+  test('authenticates into /devkit, checks LGPD opt-in, executes LangGraph MCP run and HITL approval on desktop and mobile', async ({
+    page,
+    bff,
+  }) => {
+    await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Apenas essenciais' }).click();
+    const devkitCta = page.getByRole('button', { name: 'Assistente Devkit IA' });
+    await expect(devkitCta).toHaveAttribute('aria-disabled', 'true');
+    await devkitCta.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('dialog.visitor-dialog')).toBeVisible();
+    await page.locator('#cov-auth-email').fill('kael@covenant.dev');
+    await page.locator('#cov-auth-password').fill('Password1234!');
+    await page.locator('.visitor-dialog__btn-primary').click();
+
+    await expect(page).toHaveURL(/\/devkit$/);
+    await expect(page.locator('#main-heading')).toContainText('Assistente Devkit MCP');
+    await expect(page.locator('.devkit-sidebar')).toContainText('Google Gemini');
+    await expect(page.locator('.devkit-sidebar')).toContainText('PostgreSQL');
+
+    await page.locator('#devkit-ai-consent').check();
+    await page.locator('#devkit-tool-select').selectOption('run_workspace_check');
+    await page.locator('#devkit-prompt-input').fill('Validar typecheck:mcp no workspace');
+    await page.getByRole('button', { name: 'Executar no LangGraph' }).click();
+
+    await expect(page.locator('.devkit-hitl-card')).toBeVisible();
+    await page.locator('#devkit-hitl-note').fill('Aprovado no E2E');
+    await page.getByRole('button', { name: 'Aprovar Execução' }).click();
+
+    await expect(page.locator('.devkit-hitl-card')).toHaveCount(0);
+    await expect(page.locator('.devkit-messages')).toContainText('typecheck:mcp concluído');
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    expect(bff.consoleErrors).toEqual([]);
+  });
+});

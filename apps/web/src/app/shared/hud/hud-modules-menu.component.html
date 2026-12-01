@@ -1,0 +1,161 @@
+<div class="hud-menu-wrap">
+  <button
+    type="button"
+    class="hud-pill hud-menu-trigger hud-modules-trigger"
+    [attr.aria-expanded]="open()"
+    aria-haspopup="menu"
+    aria-controls="cov-modules-popover"
+    (click)="toggled.emit()"
+  >
+    <svg
+      class="hud-menu-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2" y="2" width="5" height="5" rx="1" />
+      <rect x="9" y="2" width="5" height="5" rx="1" />
+      <rect x="2" y="9" width="5" height="5" rx="1" />
+      <rect x="9" y="9" width="5" height="5" rx="1" />
+    </svg>
+    <span class="hud-menu-key tabular-nums" aria-hidden="true">{{ activeModule().shortcut }}</span>
+    <span class="hud-menu-label">{{ activeModule().label }}</span>
+    <svg
+      class="hud-menu-chevron"
+      [class.is-open]="open()"
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  </button>
+
+  <nav
+    id="cov-modules-popover"
+    class="hud-popover hud-popover--start"
+    [class.is-open]="open()"
+    [attr.aria-hidden]="!open()"
+    [attr.inert]="!open() ? '' : null"
+    aria-label="Funcionalidades do Covenant"
+  >
+    <div class="hud-popover__head">
+      <span class="hud-popover__title">Módulos do Covenant</span>
+      <span class="hud-popover__hint">Teclas 1–3</span>
+    </div>
+
+    <ul class="hud-menu-list">
+      @for (mod of modules; track mod.id) {
+        <li>
+          @if (mod.requiresAccount && !auth.isAuthenticated()) {
+            <button
+              type="button"
+              class="hud-menu-item hud-menu-item--locked"
+              [covRequiresAccount]="mod.label"
+              [lockedDescription]="mod.summary"
+              [lockedRoute]="mod.route"
+              (click)="onLockedModuleSelected()"
+            >
+              <span class="hud-menu-item__key tabular-nums" aria-hidden="true">{{ mod.shortcut }}</span>
+              <span class="hud-menu-item__body">
+                <span class="hud-menu-item__title">{{ mod.label }}</span>
+                <span class="hud-menu-item__desc">{{ mod.summary }}</span>
+              </span>
+              <span class="hud-menu-item__lock" aria-hidden="true">
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="7" width="10" height="7" rx="1.5" />
+                  <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+                </svg>
+              </span>
+            </button>
+          } @else {
+            <a
+              [routerLink]="mod.route"
+              class="hud-menu-item"
+              [class.is-active]="isModuleActive(mod.route)"
+              [attr.aria-current]="isModuleActive(mod.route) ? 'page' : null"
+              (click)="closed.emit()"
+            >
+              <span class="hud-menu-item__key tabular-nums" aria-hidden="true">{{ mod.shortcut }}</span>
+              <span class="hud-menu-item__body">
+                <span class="hud-menu-item__title">{{ mod.label }}</span>
+                <span class="hud-menu-item__desc">{{ mod.summary }}</span>
+              </span>
+              @if (isModuleActive(mod.route)) {
+                <span class="hud-menu-item__badge">Ativo</span>
+              }
+            </a>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="hud-popover__footer">
+      <a
+        routerLink="/inicio"
+        class="hud-menu-utility"
+        [class.is-active]="isModuleActive('/inicio')"
+        [attr.aria-current]="isModuleActive('/inicio') ? 'page' : null"
+        (click)="closed.emit()"
+      >
+        <span class="hud-menu-item__key" aria-hidden="true">0</span>
+        <span class="hud-menu-item__body">
+          <span class="hud-menu-item__title">Tela Inicial</span>
+          <span class="hud-menu-item__desc">Central de módulos e atalhos da conta.</span>
+        </span>
+      </a>
+
+      @if (auth.isAuthenticated()) {
+        <a
+          routerLink="/devkit"
+          class="hud-menu-utility"
+          [class.is-active]="isModuleActive('/devkit')"
+          [attr.aria-current]="isModuleActive('/devkit') ? 'page' : null"
+          (click)="closed.emit()"
+        >
+          <span class="hud-menu-item__key" aria-hidden="true">AI</span>
+          <span class="hud-menu-item__body">
+            <span class="hud-menu-item__title">Assistente Devkit MCP</span>
+            <span class="hud-menu-item__desc">LangChain + LangGraph + Gemini + &#64;covenant/mcp.</span>
+          </span>
+        </a>
+      } @else {
+        <button
+          type="button"
+          class="hud-menu-utility hud-menu-item--locked"
+          covRequiresAccount="Assistente Devkit MCP"
+          lockedDescription="Orquestra ferramentas @covenant/mcp via LangGraph e Gemini com aprovação humana (HITL)."
+          lockedRoute="/devkit"
+          (click)="onLockedModuleSelected()"
+        >
+          <span class="hud-menu-item__key" aria-hidden="true">AI</span>
+          <span class="hud-menu-item__body">
+            <span class="hud-menu-item__title">Assistente Devkit MCP</span>
+            <span class="hud-menu-item__desc">LangChain + LangGraph + Gemini (Conta Covenant).</span>
+          </span>
+        </button>
+      }
+    </div>
+  </nav>
+</div>

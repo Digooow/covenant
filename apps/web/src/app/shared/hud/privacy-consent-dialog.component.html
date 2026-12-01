@@ -1,0 +1,142 @@
+<dialog
+  #privDialogEl
+  class="cov-dialog priv-dialog"
+  aria-labelledby="cov-priv-title"
+  closedby="any"
+  (close)="onNativeClose()"
+>
+  @if (privacy.dialogOpen()) {
+    <div class="cov-dialog__card priv-dialog__card">
+      <div class="cov-dialog__header priv-dialog__head">
+        <div>
+          <span class="cov-badge priv-dialog__badge" aria-hidden="true">PRIVACIDADE &amp; LGPD</span>
+          <h2 id="cov-priv-title" class="cov-dialog__title priv-dialog__title">
+            Cookies, Dados Locais e Transparência
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="cov-btn cov-btn--ghost priv-btn priv-btn--ghost"
+          (click)="privacy.closeDialog()"
+        >
+          Fechar
+        </button>
+      </div>
+
+      <div class="cov-dialog__body priv-dialog__body">
+        @if (localClearedMsg(); as cleared) {
+          <output class="priv-msg priv-msg--ok" aria-live="polite">{{ cleared }}</output>
+        }
+
+        <section class="priv-panel" aria-labelledby="cov-cookies-essential-heading">
+          <div class="priv-panel__head">
+            <h3 id="cov-cookies-essential-heading" class="priv-panel__title">
+              1. Cookies Estritamente Necessários
+            </h3>
+            <span class="priv-tag priv-tag--ok">Sempre ativos</span>
+          </div>
+          <p class="priv-muted">
+            Utilizamos sessão opaca no servidor (zero JWT em JavaScript), com proteção CSRF e proxy same-origin:
+          </p>
+          <ul class="priv-list">
+            <li>
+              <code>__Host-covenant_session</code> — <code>HttpOnly</code>, <code>Path=/</code>, TTL 15 min (identifica sessão autenticada/2FA no Redis).
+            </li>
+            <li>
+              <code>__Secure-covenant_refresh</code> — <code>HttpOnly</code>, <code>Path=/api/v1/auth</code>, TTL 7 dias (rotação atômica no PostgreSQL).
+            </li>
+            <li>
+              <code>__Secure-covenant_oauth_bind</code> — <code>HttpOnly</code>, 5 min (anti-CSRF no retorno do Google OAuth 2.0 PKCE).
+            </li>
+            <li>
+              <code>covenant_consent</code> — 180 dias (registra sua escolha de privacidade abaixo).
+            </li>
+          </ul>
+        </section>
+
+        <section class="priv-panel" aria-labelledby="cov-cookies-functional-heading">
+          <label class="priv-toggle" for="cov-toggle-functional">
+            <span class="priv-toggle__copy">
+              <strong id="cov-cookies-functional-heading">2. Preferências Locais (localStorage)</strong>
+              <span class="priv-muted">
+                Salva nível de desempenho gráfico (<code>covenant_perf_pref</code>), cenário de fundo ativo e preferências de áudio no navegador.
+              </span>
+            </span>
+            <input
+              id="cov-toggle-functional"
+              type="checkbox"
+              class="priv-checkbox"
+              [checked]="functionalPref()"
+              (change)="onToggleFunctional($event)"
+            />
+          </label>
+          <div class="priv-inline-actions">
+            <button type="button" class="cov-btn cov-btn--secondary priv-btn" (click)="onClearLocalStorage()">
+              Limpar dados locais agora
+            </button>
+          </div>
+        </section>
+
+        <section class="priv-panel" aria-labelledby="cov-cookies-telemetry-heading">
+          <label class="priv-toggle" for="cov-toggle-telemetry">
+            <span class="priv-toggle__copy">
+              <strong id="cov-cookies-telemetry-heading">3. Telemetria de Diagnóstico Opcional</strong>
+              <span class="priv-muted">
+                Nenhum rastreador de terceiros ou cookie de marketing está ativo neste ambiente. Ativar apenas registra preferência para diagnósticos opt-in (RUM &amp; Web Vitals).
+              </span>
+            </span>
+            <input
+              id="cov-toggle-telemetry"
+              type="checkbox"
+              class="priv-checkbox"
+              [checked]="telemetryPref()"
+              (change)="onToggleTelemetry($event)"
+            />
+          </label>
+        </section>
+
+        <section class="priv-panel" aria-labelledby="cov-lgpd-info-heading">
+          <h3 id="cov-lgpd-info-heading" class="priv-panel__title">
+            4. Direitos do Titular, Ativos &amp; Infraestrutura (LGPD)
+          </h3>
+          <p class="priv-muted">
+            Para contas autenticadas no Covenant, seus dados (perfil, personagens, Passkeys e vínculo Google opcional) são armazenados em PostgreSQL (Neon / pgvector), Redis (Upstash), Kafka (Aiven) e e-mails transacionais OTP via Resend, com senhas em Argon2id e segredos 2FA cifrados em AES-256-GCM.
+          </p>
+          <p class="priv-muted">
+            Os modelos 3D, texturas e decodificador WebAssembly executam 100% em assets auto-hospedados (<code>self</code>), sem envio de dados pessoais para terceiros sem seu consentimento explícito.
+          </p>
+          <div class="priv-inline-actions">
+            <button type="button" class="cov-btn cov-btn--secondary priv-btn" (click)="openThirdPartyCredits()">
+              Ver Créditos &amp; Engines
+            </button>
+            @if (auth.isAuthenticated()) {
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary priv-btn"
+                (click)="openAccountSecurityAndExport()"
+              >
+                Gerenciar Sessões &amp; Exportar Dados (JSON)
+              </button>
+            }
+          </div>
+        </section>
+      </div>
+
+      <div class="cov-dialog__footer priv-footer">
+        <button type="button" class="cov-btn cov-btn--secondary priv-btn" (click)="privacy.acceptEssentialOnly()">
+          Apenas essenciais
+        </button>
+        <button type="button" class="cov-btn cov-btn--secondary priv-btn" (click)="onSaveCustom()">
+          Salvar preferências
+        </button>
+        <button
+          type="button"
+          class="cov-btn cov-btn--primary priv-btn priv-btn--primary"
+          (click)="privacy.acceptAll()"
+        >
+          Aceitar tudo
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

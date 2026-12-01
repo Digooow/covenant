@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+
+echo "[pre-commit] Running fast commit checks (secrets + staged Prettier/Sonar parity + conditional Prisma)..."
+npm run verify:commit

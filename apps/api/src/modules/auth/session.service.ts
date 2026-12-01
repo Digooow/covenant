@@ -1,0 +1,267 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  type AccountProfile,
+  AccountProfileSchema,
+  type AccountRole,
+  type AuthSessionResponse,
+  AuthSessionResponseSchema,
+  type MfaMethod,
+  type SessionAuthState,
+} from '@covenant/shared';
+import type { ApiEnvConfig } from '../../config/env.schema';
+import { CryptoService } from '../../common/security/crypto.service';
+import {
+  SESSION_REPOSITORY,
+  type SessionRepository,
+} from './auth-storage.ports';
+
+export interface SessionAccountRecord {
+  readonly id: string;
+  readonly username: string;
+  readonly email: string;
+  readonly emailVerifiedAt: Date | null;
+  readonly mfaEnabled: boolean;
+  readonly role?: AccountRole;
+  readonly passwordHash: string | null;
+  readonly lastMapId: string;
+  readonly lastX: number;
+  readonly lastY: number;
+  readonly createdAt: Date;
+}
+
+export interface ActiveRedisSession {
+  readonly sidHash: string;
+  readonly accountId: string;
+  readonly username: string;
+  readonly role?: AccountRole;
+  readonly familyId: string;
+  readonly state: SessionAuthState;
+  readonly mfaMethods: readonly MfaMethod[];
+  readonly createdAt: string;
+}
+
+@Injectable()
+export class SessionService {
+  constructor(
+    @Inject(SESSION_REPOSITORY)
+    private readonly redis: SessionRepository,
+    private readonly crypto: CryptoService,
+    private readonly config: ConfigService<ApiEnvConfig, true>,
+  ) {}
+
+  getCookieNames(): {
+    readonly sessionCookieName: string;
+    readonly refreshCookieName: string;
+    readonly oauthBindCookieName: string;
+    readonly secure: boolean;
+    readonly sameSite: 'lax' | 'strict' | 'none';
+    readonly domain?: string;
+  } {
+    const rawSecure = this.config.get('COOKIE_SECURE', { infer: true });
+    const rawSameSite = this.config.get('COOKIE_SAMESITE', { infer: true });
+    const sameSite =
+      rawSameSite === 'none' || rawSameSite === 'strict' ? rawSameSite : 'lax';
+    const rawDomain = (
+      this.config.get('COOKIE_DOMAIN', { infer: true }) ?? ''
+    ).trim();
+    const secure = rawSecure || sameSite === 'none';
+    const domain = rawDomain.length > 0 ? rawDomain : undefined;
+
+    const useHostPrefix = secure && !domain && sameSite !== 'none';
+
+    return {
+      sessionCookieName: useHostPrefix
+        ? '__Host-covenant_session'
+        : 'covenant_session',
+      refreshCookieName: secure
+        ? '__Secure-covenant_refresh'
+        : 'covenant_refresh',
+      oauthBindCookieName: secure
+        ? '__Secure-covenant_oauth_bind'
+        : 'covenant_oauth_bind',
+      secure,
+      sameSite,
+      ...(domain ? { domain } : {}),
+    };
+  }
+
+  getSessionTtlSec(): number {
+    return this.config.get('SESSION_TTL_SEC', { infer: true });
+  }
+
+  getRefreshTtlDays(): number {
+    return this.config.get('REFRESH_TTL_DAYS', { infer: true });
+  }
+
+  async createSession(input: {
+    readonly accountId: string;
+    readonly username: string;
+    readonly role?: AccountRole;
+    readonly familyId: string;
+    readonly state: SessionAuthState;
+    readonly mfaMethods: readonly MfaMethod[];
+  }): Promise<{
+    readonly rawSid: string;
+    readonly session: ActiveRedisSession;
+  }> {
+    const rawSid = randomBytes(32).toString('base64url');
+    const sidHash = this.crypto.sha256Hex(rawSid);
+    const ttlSec = this.getSessionTtlSec();
+
+    const session: ActiveRedisSession = {
+      sidHash,
+      accountId: input.accountId,
+      username: input.username,
+      role: input.role ?? 'PLAYER',
+      familyId: input.familyId,
+      state: input.state,
+      mfaMethods: input.mfaMethods,
+      createdAt: new Date().toISOString(),
+    };
+
+    await this.redis.setJsonEx(this.sessionKey(sidHash), ttlSec, session);
+    await this.redis.addToSetWithTtl(
+      this.accountSessionsKey(input.accountId),
+      sidHash,
+      ttlSec + 60,
+    );
+
+    return { rawSid, session };
+  }
+
+  getSessionByRawSid(
+    rawSid: string | undefined,
+  ): Promise<ActiveRedisSession | null> {
+    if (!rawSid || rawSid.length < 20) {
+      return Promise.resolve(null);
+    }
+
+    const sidHash = this.crypto.sha256Hex(rawSid);
+    return this.redis.getJson<ActiveRedisSession>(this.sessionKey(sidHash));
+  }
+
+  toAccountProfile(row: SessionAccountRecord): AccountProfile {
+    return AccountProfileSchema.parse({
+      id: row.id,
+      username: row.username,
+      email: row.email,
+      emailVerifiedAt: row.emailVerifiedAt?.toISOString() ?? null,
+      mfaEnabled: row.mfaEnabled,
+      hasPassword: row.passwordHash !== null,
+      role: row.role ?? 'PLAYER',
+      lastMapId: row.lastMapId,
+      lastX: row.lastX,
+      lastY: row.lastY,
+      createdAt: row.createdAt.toISOString(),
+    });
+  }
+
+  buildAuthSessionResponse(
+    account: SessionAccountRecord,
+    sessionState: SessionAuthState,
+    mfaMethods: readonly MfaMethod[],
+  ): AuthSessionResponse {
+    return AuthSessionResponseSchema.parse({
+      authenticated: true,
+      sessionState,
+      mfaMethods: [...mfaMethods],
+      expiresInSec: this.getSessionTtlSec(),
+      account: this.toAccountProfile(account),
+    });
+  }
+
+  async promoteToAuthenticated(
+    rawSid: string,
+  ): Promise<(ActiveRedisSession & { readonly rawSid?: string }) | null> {
+    const current = await this.getSessionByRawSid(rawSid);
+    if (!current) {
+      return null;
+    }
+
+    const nextRawSid = randomBytes(32).toString('base64url');
+    const nextSidHash = this.crypto.sha256Hex(nextRawSid);
+    const promoted: ActiveRedisSession = {
+      ...current,
+      sidHash: nextSidHash,
+      state: 'AUTHENTICATED',
+    };
+    const ttlSec = this.getSessionTtlSec();
+
+    await this.redis.delKeys(this.sessionKey(current.sidHash));
+    if (typeof this.redis.removeSetMembers === 'function') {
+      await this.redis.removeSetMembers(
+        this.accountSessionsKey(current.accountId),
+        current.sidHash,
+      );
+    }
+    await this.redis.setJsonEx(this.sessionKey(nextSidHash), ttlSec, promoted);
+    await this.redis.addToSetWithTtl(
+      this.accountSessionsKey(current.accountId),
+      nextSidHash,
+      ttlSec + 60,
+    );
+    return { ...promoted, rawSid: nextRawSid };
+  }
+
+  async revokeByRawSid(rawSid: string | undefined): Promise<void> {
+    if (!rawSid || rawSid.length < 20) {
+      return;
+    }
+    const sidHash = this.crypto.sha256Hex(rawSid);
+    await this.redis.delKeys(this.sessionKey(sidHash));
+  }
+
+  async revokeAllForAccount(accountId: string): Promise<void> {
+    const indexKey = this.accountSessionsKey(accountId);
+    const sidHashes = await this.redis.getSetMembers(indexKey);
+    const keysToDelete = sidHashes.map((sidHash) => this.sessionKey(sidHash));
+    keysToDelete.push(indexKey);
+    await this.redis.delKeys(...keysToDelete);
+  }
+
+  async revokeOtherSessionsForAccount(
+    accountId: string,
+    currentFamilyId: string,
+  ): Promise<number> {
+    const indexKey = this.accountSessionsKey(accountId);
+    const sidHashes = await this.redis.getSetMembers(indexKey);
+    const keysToDelete: string[] = [];
+    const membersToRemove: string[] = [];
+    let revokedCount = 0;
+
+    const entries = await Promise.all(
+      sidHashes.map(async (sidHash) => ({
+        sidHash,
+        session: await this.redis.getJson<ActiveRedisSession>(
+          this.sessionKey(sidHash),
+        ),
+      })),
+    );
+
+    for (const { sidHash, session } of entries) {
+      if (!session) {
+        membersToRemove.push(sidHash);
+        continue;
+      }
+      if (session.familyId !== currentFamilyId) {
+        keysToDelete.push(this.sessionKey(sidHash));
+        membersToRemove.push(sidHash);
+        revokedCount += 1;
+      }
+    }
+
+    await this.redis.delKeys(...keysToDelete);
+    await this.redis.removeSetMembers?.(indexKey, ...membersToRemove);
+    return revokedCount;
+  }
+
+  private sessionKey(sidHash: string): string {
+    return `sess:${sidHash}`;
+  }
+
+  private accountSessionsKey(accountId: string): string {
+    return `account_sessions:${accountId}`;
+  }
+}

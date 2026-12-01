@@ -1,0 +1,104 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
+
+@Component({
+  selector: 'cov-privacy-notice-banner',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <aside class="privacy-banner" aria-label="Aviso de Cookies e Privacidade">
+      <p class="privacy-banner__text">
+        <strong>Cookies &amp; LGPD:</strong>
+        usamos cookies estritamente necessários de sessão segura (HttpOnly) e armazenamento local
+        para suas preferências. Nenhum rastreador de terceiros está ativo.
+      </p>
+      <div class="privacy-banner__actions">
+        <button type="button" class="privacy-banner__btn" (click)="privacy.acceptEssentialOnly()">
+          Apenas essenciais
+        </button>
+        <button type="button" class="privacy-banner__btn" (click)="privacy.openDialog()">
+          Configurar
+        </button>
+        <button
+          type="button"
+          class="privacy-banner__btn privacy-banner__btn--primary"
+          (click)="privacy.acceptAll()"
+        >
+          Aceitar tudo
+        </button>
+      </div>
+    </aside>
+  `,
+  styles: [
+    `
+      .privacy-banner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--game-space-3);
+        inline-size: min(76rem, calc(100vw - 1.5rem));
+        margin: 0 auto var(--game-space-2);
+        padding: var(--game-space-3) var(--game-space-4);
+        border-radius: var(--game-radius-md);
+        border: 1px solid var(--game-border-strong);
+        background: var(--game-surface-solid);
+        color: var(--game-ink-primary);
+        box-shadow: var(--game-shadow-md);
+      }
+
+      .privacy-banner__text {
+        flex: 1 1 20rem;
+        margin: 0;
+        min-inline-size: 0;
+        font-size: 0.8125rem;
+        line-height: 1.45;
+        color: var(--game-ink-muted);
+      }
+
+      .privacy-banner__text strong {
+        color: var(--game-ink-primary);
+      }
+
+      .privacy-banner__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--game-space-2);
+      }
+
+      .privacy-banner__btn {
+        min-block-size: 2.5rem;
+        padding: 0.4rem 0.85rem;
+        border-radius: var(--game-radius-sm);
+        border: 1px solid var(--game-border-strong);
+        background: var(--game-surface-solid);
+        color: var(--game-ink-primary);
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          border-color 150ms ease,
+          background-color 150ms ease;
+      }
+
+      .privacy-banner__btn:hover {
+        border-color: var(--game-cyan);
+        background: var(--game-surface-elevated);
+      }
+
+      .privacy-banner__btn--primary {
+        border-color: var(--game-crimson);
+        background: var(--game-crimson);
+        color: var(--game-ink-on-accent);
+      }
+
+      .privacy-banner__btn--primary:hover {
+        border-color: var(--game-border-gold);
+        background: var(--game-crimson-deep);
+      }
+    `,
+  ],
+})
+export class PrivacyNoticeBannerComponent {
+  readonly privacy = inject(PrivacyConsentStore);
+}

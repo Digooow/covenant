@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+enum AccountRole {
+  PLAYER
+  MODERATOR
+  ADMIN
+}
+
+enum CharacterPresenceMode {
+  ONLINE
+  OFFLINE_ROUTINE
+  OFFLINE_SHOP
+  OFFLINE_GUARD
+}
+
+enum DevkitThreadStatus {
+  IDLE
+  AWAITING_APPROVAL
+  COMPLETED
+  REJECTED
+  FAILED
+}
+
+model Account {
+  id                  String      @id @default(uuid()) @db.Uuid
+  username            String      @unique @db.VarChar(32)
+  email               String      @unique @db.VarChar(255)
+  passwordHash        String?     @db.Text
+  emailVerifiedAt     DateTime?   @db.Timestamptz(6)
+  mfaEnabled          Boolean     @default(false)
+  totpSecretEncrypted String?     @db.Text
+  role                AccountRole @default(PLAYER)
+  avatarConfig        Json        @default("{}")
+  lastMapId           String      @default("covenant-haven") @db.VarChar(64)
+  lastX               Int         @default(400)
+  lastY               Int         @default(320)
+  createdAt           DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(6)
+
+  refreshTokens  RefreshToken[]
+  mfaBackupCodes MfaBackupCode[]
+  oauthAccounts  AccountOAuthAccount[]
+  passkeys       AccountPasskey[]
+  characters     Character[]
+  devkitThreads  DevkitAgentThread[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  accountId String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  familyId  String    @db.Uuid
+  expiresAt DateTime  @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, revokedAt, expiresAt])
+}
+
+model MfaBackupCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  accountId String    @db.Uuid
+  codeHash  String    @db.VarChar(64)
+  usedAt    DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, usedAt])
+}
+
+model AccountOAuthAccount {
+  id                String   @id @default(uuid()) @db.Uuid
+  accountId         String   @db.Uuid
+  provider          String   @db.VarChar(32)
+  providerAccountId String   @db.VarChar(191)
+  email             String   @db.VarChar(255)
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([accountId])
+}
+
+model AccountPasskey {
+  id           String    @id @default(uuid()) @db.Uuid
+  accountId    String    @db.Uuid
+  credentialId String    @unique @db.VarChar(255)
+  publicKey    String    @db.Text
+  counter      Int       @default(0)
+  deviceType   String    @db.VarChar(32)
+  backedUp     Boolean   @default(false)
+  transports   String[]  @db.VarChar(32)
+  label        String    @default("Dispositivo") @db.VarChar(80)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  lastUsedAt   DateTime? @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  aggregateType String       @db.VarChar(48)
+  aggregateId   String       @db.VarChar(64)
+  eventType     String       @db.VarChar(80)
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  retryCount    Int          @default(0)
+  lastError     String?      @db.Text
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  processedAt   DateTime?    @db.Timestamptz(6)
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorAccountId String?  @db.Uuid
+  actorRole      String   @db.VarChar(24)
+  action         String   @db.VarChar(80)
+  resource       String   @db.VarChar(120)
+  outcome        String   @db.VarChar(24)
+  ipHash         String?  @db.VarChar(64)
+  traceId        String?  @db.VarChar(64)
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([actorAccountId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+}
+
+model Character {
+  id                       String                @id @default(uuid()) @db.Uuid
+  accountId                String                @db.Uuid
+  name                     String                @db.VarChar(24)
+  normalizedName           String                @unique @db.VarChar(24)
+  originKey                String                @db.VarChar(32)
+  appearance               Json
+  level                    Int                   @default(1) @db.SmallInt
+  totalSkillMilestones     BigInt                @default(0)
+  availableAttributePoints Int                   @default(0) @db.SmallInt
+  hpCurrent                Int                   @db.SmallInt
+  staminaCurrent           Int                   @db.SmallInt
+  manaCurrent              Int                   @db.SmallInt
+  hungerCurrent            Int                   @default(100) @db.SmallInt
+  thirstCurrent            Int                   @default(100) @db.SmallInt
+  fatigueCurrent           Int                   @default(0) @db.SmallInt
+  hexQ                     Int                   @default(0)
+  hexR                     Int                   @default(0)
+  hexZ                     Int                   @default(0)
+  presenceMode             CharacterPresenceMode @default(ONLINE)
+  createdAt                DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime              @updatedAt @db.Timestamptz(6)
+
+  account    Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  attributes CharacterAttribute?
+
+  @@index([accountId, createdAt(sort: Desc), id])
+}
+
+model CharacterAttribute {
+  characterId String   @id @db.Uuid
+  physique    Int      @default(5) @db.SmallInt
+  dexterity   Int      @default(5) @db.SmallInt
+  stamina     Int      @default(5) @db.SmallInt
+  magic       Int      @default(5) @db.SmallInt
+  perception  Int      @default(5) @db.SmallInt
+  willpower   Int      @default(5) @db.SmallInt
+  handling    Int      @default(5) @db.SmallInt
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+}
+
+model DevkitAgentThread {
+  id              String             @id @default(uuid()) @db.Uuid
+  accountId       String             @db.Uuid
+  title           String             @db.VarChar(120)
+  status          DevkitThreadStatus @default(IDLE)
+  provider        String             @default("deterministic-fallback") @db.VarChar(32)
+  modelName       String             @default("gemini-2.5-flash") @db.VarChar(80)
+  promptVersion   String             @default("devkit-graph-v1") @db.VarChar(40)
+  lastNode        String?            @db.VarChar(64)
+  totalTokensUsed Int                @default(0)
+  pendingApproval Json?
+  messages        Json               @default("[]")
+  createdAt       DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, updatedAt(sort: Desc), id])
+}
+
+model DevkitKnowledgeChunk {
+  id             String   @id @default(uuid()) @db.Uuid
+  sourcePath     String   @db.VarChar(200)
+  title          String   @db.VarChar(160)
+  section        String   @db.VarChar(160)
+  chunkIndex     Int      @db.SmallInt
+  content        String   @db.Text
+  contentHash    String   @db.Char(64)
+  embeddingModel String   @db.VarChar(64)
+  embedding      Float[]
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([sourcePath, chunkIndex])
+  @@index([sourcePath])
+}

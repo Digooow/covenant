@@ -1,0 +1,325 @@
+name: CI Verification & Docker Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Lint, Typecheck, Security & Unit/Edge Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Secret scanning with Gitleaks
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.21.2 detect \
+            --source=/repo --no-git --redact --verbose
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit production dependencies (high and critical gate)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Enforce Anti-IP and domain boundary gate
+        run: npm run audit:boundaries
+
+      - name: Generate Prisma Client & build shared/mcp packages
+        run: |
+          npm run build:shared
+          npm run build:mcp
+          npx --workspace=covenant-api prisma generate
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Lint & enforce complexity/size guardrails across all workspaces
+        run: npm run lint
+
+      - name: Verify Prettier formatting across all workspaces
+        run: npm run format:check
+
+      - name: Check code duplication gate (0% CPD tolerance)
+        run: npm run audit:duplication
+
+      - name: Run unit tests across all workspaces
+        run: npm run test
+
+      - name: Run API HTTP edge E2E tests (mocked infra)
+        env:
+          NODE_ENV: test
+          API_PORT: 3000
+          CORS_ORIGINS: http://localhost:4200,http://127.0.0.1:4200
+          APP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow
+          SESSION_TTL_SEC: 900
+          REFRESH_TTL_DAYS: 7
+          OTP_TTL_SEC: 600
+          OTP_MAX_ATTEMPTS: 3
+          COOKIE_SECURE: 'false'
+          COOKIE_SAMESITE: lax
+          MAIL_TRANSPORT: smtp
+          SMTP_HOST: 127.0.0.1
+          SMTP_PORT: 1025
+          SMTP_SECURE: 'false'
+          DATABASE_URL: postgresql://mock:mock@127.0.0.1:5432/mock
+          DATABASE_URL_UNPOOLED: postgresql://mock:mock@127.0.0.1:5432/mock
+          REDIS_URL: redis://127.0.0.1:6379
+          KAFKA_BROKERS: 127.0.0.1:19092
+          S3_ENABLED: 'false'
+        run: npm run test:e2e --workspace=covenant-api
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Run UI Quality Gate (Contrast, Text Fit & Typography)
+        run: npm run audit:ui
+
+      - name: Run Playwright Frontend E2E user journeys
+        run: npm run test:e2e:web
+
+      - name: Validate production API Docker image build
+        run: docker build -f infra/docker/api.Dockerfile -t covenant-api:ci .
+
+      - name: Scan production API Docker image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: covenant-api:ci
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Generate CycloneDX SBOM (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: cyclonedx
+          output: sbom-cyclonedx.json
+
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: covenant-sbom-cyclonedx
+          path: sbom-cyclonedx.json
+          retention-days: 30
+
+  sonarqube:
+    name: SonarQube Cloud Quality Gate (Zero Issues & Zero Duplication)
+    needs: [verify]
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies (for Sonar gate CLI)
+        run: npm ci
+
+      - name: Check Sonar CI scan configuration
+        id: sonar-scan-cfg
+        if: vars.SONAR_CI_SCAN == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "::error::SONAR_CI_SCAN=true exige o secret SONAR_TOKEN configurado."
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run SonarSource CI scan (optional when SONAR_CI_SCAN=true)
+        if: steps.sonar-scan-cfg.outputs.enabled == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >
+            -Dproject.settings=.sonarcloud.properties
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION || 'digooow' }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY || 'Digooow_covenant' }}
+            -Dsonar.qualitygate.wait=true
+
+      - name: Enforce SonarQube zero-issue and zero-duplication gate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        run: |
+          ARGS="--mode=remote --sha=${{ github.event.pull_request.head.sha || github.sha }}"
+          if [ -n "${{ github.event.pull_request.number }}" ]; then
+            ARGS="$ARGS --pr=${{ github.event.pull_request.number }}"
+          fi
+          if [ "${{ vars.SONAR_CI_SCAN }}" != "true" ]; then
+            ARGS="$ARGS --wait --timeout-sec=420 --poll-sec=15"
+          fi
+          node scripts/sonar-quality-gate.mjs $ARGS
+
+  sast:
+    name: SAST Security Scan (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'
+
+  integration-e2e:
+    name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci_ephemeral_password
+          POSTGRES_DB: covenant_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d covenant_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      kafka:
+        image: apache/kafka:3.9.2
+        env:
+          CLUSTER_ID: Mk3OEYBSD3TuVPWCGVJR9g
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:19092,CONTROLLER://0.0.0.0:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:19092
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+          KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+          KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+        ports:
+          - 19092:19092
+        options: >-
+          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:19092 || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 15s
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client & build shared/mcp packages
+        run: |
+          npm run build:shared
+          npm run build:mcp
+          npx --workspace=covenant-api prisma generate
+
+      - name: Apply Prisma migrations to real PostgreSQL
+        env:
+          DATABASE_URL: postgresql://ci:ci_ephemeral_password@127.0.0.1:5432/covenant_ci?schema=public
+          DATABASE_URL_UNPOOLED: postgresql://ci:ci_ephemeral_password@127.0.0.1:5432/covenant_ci?schema=public
+        run: npx --workspace=covenant-api prisma migrate deploy
+
+      - name: Start ephemeral S3-compatible storage (pgsty/silo)
+        run: |
+          docker run -d --name covenant-ci-s3 -p 9000:9000 \
+            -e MINIO_ROOT_USER=ci_minio_admin \
+            -e MINIO_ROOT_PASSWORD=ci_minio_ephemeral_secret \
+            pgsty/silo:RELEASE.2026-11-12T00-00-00Z server /data
+          for i in $(seq 1 30); do
+            if docker exec covenant-ci-s3 mc ready local >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec covenant-ci-s3 mc ready local
+
+      - name: Run real backing services integration E2E tests
+        env:
+          NODE_ENV: test
+          API_PORT: 3000
+          CORS_ORIGINS: http://localhost:4200,http://127.0.0.1:4200
+          APP_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow
+          SESSION_TTL_SEC: 900
+          REFRESH_TTL_DAYS: 7
+          OTP_TTL_SEC: 600
+          OTP_MAX_ATTEMPTS: 3
+          COOKIE_SECURE: 'false'
+          COOKIE_SAMESITE: lax
+          MAIL_TRANSPORT: smtp
+          SMTP_HOST: 127.0.0.1
+          SMTP_PORT: 1025
+          SMTP_SECURE: 'false'
+          DATABASE_URL: postgresql://ci:ci_ephemeral_password@127.0.0.1:5432/covenant_ci?schema=public
+          DATABASE_URL_UNPOOLED: postgresql://ci:ci_ephemeral_password@127.0.0.1:5432/covenant_ci?schema=public
+          REDIS_URL: redis://127.0.0.1:6379
+          KAFKA_BROKERS: 127.0.0.1:19092
+          S3_ENABLED: 'true'
+          S3_ENDPOINT: http://127.0.0.1:9000
+          MINIO_ROOT_USER: ci_minio_admin
+          MINIO_ROOT_PASSWORD: ci_minio_ephemeral_secret # gitleaks:allow
+          S3_BUCKET_ASSETS: covenant-assets
+          S3_BUCKET_SAVES: covenant-saves
+        run: npm run test:integration --workspace=covenant-api

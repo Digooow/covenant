@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "style": "Atlas Vivo Estilizado",
+  "palette": {
+    "name": "ATLAS-82",
+    "texture": "textures/atlas-paleta.png",
+    "colorCount": 82
+  },
+  "scale": {
+    "atomsPerMeter": 32,
+    "sizeClasses": {
+      "XS": { "cellPx": 32, "maxMeters": 0.75 },
+      "S": { "cellPx": 48, "maxMeters": 1.25 },
+      "M": { "cellPx": 64, "maxMeters": 1.75 },
+      "L": { "cellPx": 96, "maxMeters": 2.75 },
+      "XL": { "cellPx": 128, "maxMeters": 3.75 },
+      "XXL": { "cellPx": 192, "maxMeters": 5.75 },
+      "Colossal": { "cellPx": 256, "maxMeters": 7.75 }
+    }
+  },
+  "assets": []
+}

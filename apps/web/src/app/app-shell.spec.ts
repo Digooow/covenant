@@ -1,0 +1,247 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { App } from './app';
+import { routes } from './app.routes';
+import { ApiCreditsStore } from './core/stores/api-credits.store';
+import { AuthStore } from './core/stores/auth.store';
+import { PrivacyConsentStore } from './core/stores/privacy-consent.store';
+import { QualityStore } from './core/stores/quality.store';
+import { ScenarioStore } from './core/stores/scenario.store';
+import { UnderConstructionComponent } from './features/under-construction/under-construction.component';
+import {
+  createAccountFixture,
+  flushInitialRequests,
+  resetBrowserPreferencesState,
+} from './testing/test-fixtures.spec-helper';
+
+describe('Covenant Shell', () => {
+  beforeEach(async () => {
+    resetBrowserPreferencesState();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    resetBrowserPreferencesState();
+  });
+
+  it('renders Start Screen without HUD topbar on / and mounts HUD on /inicio', async () => {
+    const router = TestBed.inject(Router);
+    const httpMock = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(httpMock);
+
+    await router.navigateByUrl('/');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.hud-topbar')).toBeNull();
+    expect(compiled.querySelector('#btn-iniciar-jogo')?.textContent).toContain('Iniciar Aventura');
+
+    await router.navigateByUrl('/inicio');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.hud-topbar')).not.toBeNull();
+    expect(compiled.querySelector('.hud-brand')?.getAttribute('href')).toBe('/inicio');
+    expect(compiled.querySelector('.hud-brand__name')?.textContent).toContain('Covenant');
+    expect(compiled.querySelector('.hud-brand__crest')).not.toBeNull();
+
+    const modulesPopover = compiled.querySelector('#cov-modules-popover') as HTMLElement;
+    const settingsPopover = compiled.querySelector('#cov-settings-popover') as HTMLElement;
+    expect(modulesPopover.classList.contains('is-open')).toBe(false);
+    expect(modulesPopover.hasAttribute('inert')).toBe(true);
+    expect(settingsPopover.classList.contains('is-open')).toBe(false);
+    expect(settingsPopover.hasAttribute('inert')).toBe(true);
+
+    const cloudBtn = compiled.querySelector('.hud-topbar__right .hud-pill--cloud');
+    expect(cloudBtn).not.toBeNull();
+    expect(cloudBtn?.textContent).toMatch(/Nuvem|Modo Offline/);
+
+    const modulesTrigger = compiled.querySelector('.hud-modules-trigger') as HTMLButtonElement;
+    modulesTrigger.click();
+    fixture.detectChanges();
+
+    expect(modulesPopover.classList.contains('is-open')).toBe(true);
+    expect(modulesPopover.hasAttribute('inert')).toBe(false);
+    expect(compiled.querySelectorAll('#cov-modules-popover .hud-menu-item')).toHaveLength(3);
+    expect(
+      compiled.querySelectorAll('#cov-modules-popover .hud-menu-list button.hud-menu-item--locked'),
+    ).toHaveLength(2);
+
+    const lockedButtons = compiled.querySelectorAll('button.hud-menu-item--locked');
+    expect(lockedButtons).toHaveLength(3);
+    expect(lockedButtons[0]?.getAttribute('aria-disabled')).toBe('true');
+    expect(lockedButtons[2]?.textContent).toContain('Assistente Devkit MCP');
+
+    const auth = TestBed.inject(AuthStore);
+    (lockedButtons[0] as HTMLButtonElement).click();
+    expect(auth.visitorPrompt()?.title).toBe('Mundo Vivo');
+  });
+
+  it('focuses #main-heading in place when activating the skip link', async () => {
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(TestBed.inject(HttpTestingController));
+
+    await router.navigateByUrl('/personagem');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/personagem');
+    const heading = fixture.nativeElement.querySelector('#main-heading') as HTMLHeadingElement;
+    expect(heading).not.toBeNull();
+    const skipLink = fixture.nativeElement.querySelector('a.skip-link') as HTMLAnchorElement;
+    const focusSpy = vi.spyOn(heading, 'focus');
+    skipLink.click();
+
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('manages scenarios, auto-rotation, and hardware quality from the topbar Settings menu', async () => {
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(TestBed.inject(HttpTestingController));
+    await router.navigateByUrl('/inicio');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const scenarioStore = TestBed.inject(ScenarioStore);
+    const quality = TestBed.inject(QualityStore);
+
+    const settingsTrigger = compiled.querySelector('.hud-settings-trigger') as HTMLButtonElement;
+    settingsTrigger.click();
+    fixture.detectChanges();
+
+    const scenarioButtons = Array.from(
+      compiled.querySelectorAll('#cov-settings-popover .hud-settings-option'),
+    ) as HTMLButtonElement[];
+    const cidadeBtn = scenarioButtons.find((btn) => btn.textContent?.trim() === 'Cidade Central');
+    cidadeBtn?.click();
+    fixture.detectChanges();
+    expect(scenarioStore.activeScenario()).toBe('cidade');
+    expect(scenarioStore.autoEnabled()).toBe(false);
+
+    const autoBtn = compiled.querySelector('.hud-settings-toggle') as HTMLButtonElement;
+    autoBtn.click();
+    fixture.detectChanges();
+    expect(scenarioStore.autoEnabled()).toBe(true);
+
+    const liteBtn = scenarioButtons.find((btn) => btn.textContent?.trim() === 'Lite');
+    liteBtn?.click();
+    fixture.detectChanges();
+    expect(quality.tier()).toBe('lite');
+  });
+
+  it('keeps account panel and security/logout actions inside the right-side User menu', async () => {
+    const httpMock = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(httpMock);
+
+    await router.navigateByUrl('/personagem');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const ucFixture = TestBed.createComponent(UnderConstructionComponent);
+    ucFixture.detectChanges();
+    expect(ucFixture.nativeElement.querySelector('.uc-crest-mark')).not.toBeNull();
+
+    const modulesTrigger = compiled.querySelector('.hud-modules-trigger') as HTMLButtonElement;
+    modulesTrigger.click();
+    fixture.detectChanges();
+
+    const activeLinks = compiled.querySelectorAll('#cov-modules-popover .hud-menu-item.is-active');
+    expect(activeLinks).toHaveLength(1);
+    expect(activeLinks[0]?.textContent).toContain('Personagem');
+
+    const auth = TestBed.inject(AuthStore);
+    const lockedCombat = compiled.querySelectorAll(
+      'button.hud-menu-item--locked',
+    )[1] as HTMLButtonElement;
+    lockedCombat.click();
+    expect(auth.visitorPrompt()?.targetRoute).toBe('/combate');
+
+    auth.login({ email: 'kael@covenant.dev', password: 'Password1234!' });
+    httpMock.expectOne('/api/v1/auth/login').flush({
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: [],
+      expiresInSec: 900,
+      account: createAccountFixture({ emailVerifiedAt: new Date().toISOString() }),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/combate');
+    expect(compiled.querySelector('h1#main-heading')?.textContent).toContain('Arena & Guildas');
+    expect(compiled.querySelector('.uc-plaque-name')?.textContent).toContain('Cidadela do Pacto');
+
+    const rightControls = compiled.querySelector('.hud-topbar__right');
+    const userTrigger = rightControls?.querySelector('.hud-pill--account') as HTMLButtonElement;
+    expect(userTrigger.textContent).toContain('KaelNorte · PLAYER');
+
+    userTrigger.click();
+    fixture.detectChanges();
+
+    const userPopover = compiled.querySelector('#cov-user-popover');
+    expect(userPopover?.textContent).toContain('Segurança, 2FA & Dados da Conta');
+    expect(userPopover?.textContent).toContain('Sair da conta');
+  });
+
+  it('renders compact footer with Credits & Engines and Cookies & LGPD dialogs', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const footer = compiled.querySelector('.app-footer');
+    expect(footer).not.toBeNull();
+    const footerText = footer?.textContent ?? '';
+    expect(footerText).toContain('Covenant');
+    expect(footerText).toContain('Atlas Vivo');
+
+    const footerButtons = Array.from(
+      compiled.querySelectorAll('.app-footer__link'),
+    ) as HTMLButtonElement[];
+    const creditsBtn = footerButtons.find((btn) => btn.textContent?.includes('Créditos & Engines'));
+    const cookiesBtn = footerButtons.find((btn) => btn.textContent?.includes('Cookies & LGPD'));
+    expect(creditsBtn).toBeDefined();
+    expect(cookiesBtn).toBeDefined();
+
+    creditsBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const apiCredits = TestBed.inject(ApiCreditsStore);
+    expect(apiCredits.dialogOpen()).toBe(true);
+    const dialogText = compiled.querySelector('.credits-dialog')?.textContent ?? '';
+    expect(dialogText).toContain('Babylon.js');
+    expect(dialogText).toContain('Havok Physics WASM');
+    expect(dialogText).toContain('LangChain / LangGraph');
+
+    apiCredits.closeDialog();
+    cookiesBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const privacy = TestBed.inject(PrivacyConsentStore);
+    expect(privacy.dialogOpen()).toBe(true);
+  });
+});

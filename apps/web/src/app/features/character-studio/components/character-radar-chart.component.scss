@@ -1,0 +1,59 @@
+.radar-card {
+  display: grid;
+  gap: var(--game-space-1);
+  margin: 0;
+  padding: var(--game-space-3);
+  border-radius: var(--game-radius-md);
+  border: 1px solid var(--game-border-subtle);
+  background: var(--game-surface-solid);
+}
+
+.radar-card__title {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--game-ink-primary);
+  text-align: center;
+}
+
+.radar-card__svg {
+  inline-size: min(16.25rem, 100%);
+  block-size: auto;
+  margin-inline: auto;
+}
+
+.radar-ring {
+  fill: none;
+  stroke: var(--game-rpg-radar-grid);
+  stroke-width: 1;
+}
+
+.radar-axis {
+  stroke: var(--game-rpg-radar-axis);
+  stroke-width: 1;
+}
+
+.radar-fill {
+  fill: var(--game-rpg-radar-fill);
+  stroke: var(--game-rpg-radar-stroke);
+  stroke-width: 2;
+  transition: all var(--game-motion-fast-ms) ease;
+}
+
+.radar-dot {
+  fill: var(--game-rpg-brass);
+  stroke: var(--game-surface-solid);
+  stroke-width: 1.5;
+}
+
+.radar-label {
+  fill: var(--game-ink-primary);
+  font-family: var(--game-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-fill {
+    transition: none;
+  }
+}

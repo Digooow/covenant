@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "covenant-devkit": {
+      "command": "node",
+      "args": ["${workspaceFolder}/apps/mcp/dist/index.js"],
+      "env": {
+        "COVENANT_REPO_ROOT": "${workspaceFolder}"
+      }
+    },
+    "blender": {
+      "command": "uvx",
+      "args": ["mcp-for-blender"]
+    }
+  }
+}

@@ -1,0 +1,132 @@
+@use './hud-controls' as hud;
+
+.hud-user-wrap {
+  @include hud.popover-wrap;
+}
+
+.hud-pill {
+  @include hud.pill-button;
+}
+
+.hud-pill--visitor {
+  border-color: var(--game-hud-visitor-border);
+  color: var(--game-hud-visitor-ink);
+}
+
+.hud-pill--account {
+  border-color: var(--game-hud-account-border);
+  background: var(--game-hud-account-bg);
+  color: var(--game-hud-account-ink);
+}
+
+.hud-user-alert-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background-color: var(--game-amber);
+}
+
+.hud-menu-chevron {
+  @include hud.menu-chevron;
+}
+
+.hud-popover {
+  @include hud.popover-panel(min(20rem, calc(100vw - 1.5rem)), 'end');
+  gap: var(--game-space-2);
+}
+
+.hud-user-card {
+  display: grid;
+  gap: var(--game-space-2);
+  padding-block-end: var(--game-space-2);
+  border-block-end: 1px solid var(--game-hud-divider);
+}
+
+.hud-user-card__identity {
+  display: grid;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+.hud-user-card__name {
+  font-size: 0.9rem;
+  color: var(--game-ink-primary);
+}
+
+.hud-user-card__email {
+  font-size: 0.72rem;
+  color: var(--game-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.hud-user-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hud-user-chip {
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-hud-border);
+  background-color: var(--game-hud-pill-bg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.hud-user-chip.is-ok {
+  border-color: var(--game-hud-ok-border);
+  color: var(--game-hud-ok-ink);
+}
+
+.hud-user-chip.is-warn {
+  border-color: var(--game-hud-visitor-border);
+  color: var(--game-hud-visitor-ink);
+}
+
+.hud-user-actions {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.hud-user-action {
+  @include hud.tactile-item;
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-hud-divider);
+  background-color: var(--game-hud-pill-bg);
+  color: var(--game-ink-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hud-user-action:hover {
+  background-color: var(--game-hud-item-hover);
+  border-color: var(--game-cyan);
+}
+
+.hud-user-action--warn {
+  border-color: var(--game-amber);
+  background-color: var(--game-hud-warn-bg);
+  color: var(--game-hud-warn-ink);
+}
+
+.hud-user-action--danger {
+  border-color: var(--game-hud-danger-border);
+  background-color: var(--game-hud-danger-bg);
+  color: var(--game-hud-error-ink);
+}
+
+.hud-user-divider {
+  inline-size: 100%;
+  block-size: 1px;
+  border: 0;
+  background-color: var(--game-hud-divider);
+  margin-block: 0.1rem;
+  margin-inline: 0;
+}

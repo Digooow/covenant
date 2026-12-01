@@ -1,0 +1,215 @@
+<section class="cov-glass-card devkit-chat" aria-label="Conversa e orquestração LangGraph">
+  <header class="devkit-chat__head">
+    <div class="devkit-chat__title-wrap">
+      <h2 class="devkit-chat__title">
+        @if (activeThread(); as thread) {
+          {{ thread.title }}
+        } @else {
+          Nova Sessão LangGraph + &#64;covenant/mcp
+        }
+      </h2>
+      @if (activeThread(); as thread) {
+        <span class="devkit-status-badge tabular-nums">
+          {{ thread.status }} · Nó: {{ thread.lastNode ?? 'inicial' }}
+        </span>
+      }
+    </div>
+
+    <div class="devkit-consent-box">
+      <input
+        id="devkit-ai-consent"
+        type="checkbox"
+        class="devkit-consent-box__check"
+        [checked]="aiConsentAccepted()"
+        (change)="onConsentToggle($event)"
+      />
+      <label for="devkit-ai-consent" class="devkit-consent-box__label">
+        Opt-in LGPD: autorizo processamento de prompts técnicos (com mascaramento de PII) pelo
+        orquestrador LangGraph / Gemini.
+      </label>
+    </div>
+  </header>
+
+  @if (mutationError(); as errMsg) {
+    <div class="devkit-alert" role="alert">
+      <p class="devkit-alert__text">{{ errMsg }}</p>
+    </div>
+  }
+
+  @if (activeThread()?.pendingApproval; as approval) {
+    <section class="devkit-hitl-card" aria-labelledby="devkit-hitl-heading">
+      <div class="devkit-hitl-card__head">
+        <span class="cov-badge">APROVAÇÃO HUMANA (HITL)</span>
+        <h3 id="devkit-hitl-heading" class="devkit-hitl-card__title">
+          Ferramenta sensível pausada no checkpoint PostgreSQL:
+          <code>{{ approval.toolName }}</code>
+        </h3>
+      </div>
+      <p class="devkit-hitl-card__reason">{{ approval.reason }}</p>
+      @if (approval.pendingCalls?.length) {
+        <ul class="devkit-trace-list">
+          @for (call of approval.pendingCalls!; track $index) {
+            <li class="devkit-trace-item tabular-nums">
+              <code>{{ call.toolName }}</code>
+              <span>{{ call.requiresApproval ? 'HITL obrigatório' : 'Leitura' }}</span>
+            </li>
+          }
+        </ul>
+      }
+      <pre class="devkit-hitl-card__args">{{ formatArgsPreview(approval.argsPreview) }}</pre>
+
+      <div class="devkit-hitl-card__controls">
+        <label for="devkit-hitl-note" class="devkit-field__label">
+          Nota da decisão (opcional)
+        </label>
+        <input
+          id="devkit-hitl-note"
+          type="text"
+          class="devkit-input"
+          placeholder="Ex.: Aprovado após conferir mudanças"
+          [value]="approvalNote()"
+          [disabled]="mutating()"
+          (input)="onApprovalNoteChange($event)"
+        />
+        <div class="devkit-hitl-card__actions">
+          <button
+            type="button"
+            class="cov-btn cov-btn--primary"
+            [disabled]="mutating()"
+            (click)="resolveApproval(true)"
+          >
+            Aprovar Execução
+          </button>
+          <button
+            type="button"
+            class="cov-btn cov-btn--secondary"
+            [disabled]="mutating()"
+            (click)="resolveApproval(false)"
+          >
+            Rejeitar
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  <div class="devkit-timeline" aria-live="polite" [attr.aria-busy]="mutating()">
+    @if (!activeThread() || activeThread()!.messages.length === 0) {
+      <div class="devkit-empty">
+        <p class="devkit-empty__lead">
+          Escolha um atalho abaixo ou descreva uma tarefa para o grafo LangGraph acionar as
+          ferramentas do <code>&#64;covenant/mcp</code>.
+        </p>
+        <div class="devkit-starters">
+          @for (starter of starterPrompts; track starter.label) {
+            <button
+              type="button"
+              class="cov-chip devkit-starter-chip"
+              (click)="applyStarter(starter.tool, starter.prompt)"
+            >
+              {{ starter.label }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      <ul class="devkit-messages">
+        @for (msg of activeThread()!.messages; track msg.id) {
+          <li class="devkit-msg" [class.devkit-msg--user]="msg.role === 'user'">
+            <div class="devkit-msg__meta">
+              <strong>
+                {{
+                  msg.role === 'user'
+                    ? 'Você'
+                    : msg.role === 'system'
+                      ? 'Checkpoint HITL'
+                      : 'Agente Devkit'
+                }}
+              </strong>
+              @if (msg.toolCalls?.length) {
+                <span class="devkit-msg__tools tabular-nums">
+                  {{ msg.toolCalls!.length }} tool(s) MCP
+                </span>
+              }
+            </div>
+            <pre class="devkit-msg__body">{{ msg.content }}</pre>
+            @if (msg.ragSources?.length) {
+              <ul class="devkit-rag-list" aria-label="Fontes RAG recuperadas">
+                @for (src of msg.ragSources!; track src.sourcePath + src.section) {
+                  <li class="devkit-rag-item tabular-nums">
+                    <strong>{{ src.sourcePath }} · {{ src.section }}</strong>
+                    <span>{{ src.matchType }} · score {{ src.score }}</span>
+                  </li>
+                }
+              </ul>
+            }
+            @if (msg.toolCalls?.length) {
+              <ul class="devkit-trace-list">
+                @for (trace of msg.toolCalls!; track trace.toolName + trace.durationMs) {
+                  <li class="devkit-trace-item tabular-nums">
+                    <code>{{ trace.toolName }}</code>
+                    <span>{{ trace.status }} · {{ trace.durationMs }}ms</span>
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <form class="devkit-composer" (submit)="submitPrompt($event)">
+    <div class="devkit-composer__row">
+      <div class="devkit-field">
+        <label for="devkit-tool-select" class="devkit-field__label">
+          Ferramenta MCP Preferencial
+        </label>
+        <select
+          id="devkit-tool-select"
+          class="devkit-select"
+          [value]="preferredTool()"
+          [disabled]="mutating()"
+          (change)="onToolChange($event)"
+        >
+          <option value="auto">Automática (Roteador LangGraph / Gemini)</option>
+          @for (tool of catalog().tools; track tool.name) {
+            <option [value]="tool.name">{{ tool.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="devkit-field">
+      <label for="devkit-prompt-input" class="devkit-field__label">
+        Prompt Técnico para o Grafo Agêntico
+      </label>
+      <textarea
+        id="devkit-prompt-input"
+        rows="3"
+        class="devkit-textarea"
+        placeholder="Ex.: Inspecione adventurer-male.glb ou simule física Havok em 60Hz..."
+        [value]="promptText()"
+        [disabled]="mutating() || activeThread()?.status === 'AWAITING_APPROVAL'"
+        (input)="onPromptChange($event)"
+      ></textarea>
+    </div>
+
+    <div class="devkit-composer__footer">
+      <span class="devkit-composer__hint">
+        Prompt {{ catalog().promptVersion }} · Camada Onda 5 (PII + EDoS + HITL) ativa
+      </span>
+      <button
+        type="submit"
+        class="cov-btn cov-btn--primary"
+        [disabled]="
+          mutating() ||
+          promptText().trim().length < 2 ||
+          activeThread()?.status === 'AWAITING_APPROVAL'
+        "
+      >
+        {{ mutating() ? 'Executando Grafo...' : 'Executar no LangGraph' }}
+      </button>
+    </div>
+  </form>
+</section>

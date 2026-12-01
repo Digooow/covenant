@@ -1,0 +1,85 @@
+# 01 — Arquitetura do Monorepo e Padrões de Engenharia
+
+## 1. Estrutura de Diretórios (`covenant`)
+
+```text
+covenant/ (Monorepo Covenant Engine)
+├── apps/
+│   ├── web/                               # Front-end Angular 22 Zoneless + Babylon.js 9 + Havok WASM
+│   │   ├── public/assets/                 # draco/, havok/, game/ (manifesto ATLAS-82), models/characters/
+│   │   └── src/app/
+│   │       ├── core/                      # AuthGuard, Interceptors, Telemetry, Engine Ports (Babylon/Havok), Signal Stores
+│   │       ├── shared/                    # Design System HUD (--game-* / .cov-*), diálogos, diretivas ([covRequiresAccount])
+│   │       └── features/
+│   │           ├── title-screen/          # Tela Inicial (/) sem barra superior
+│   │           ├── home-hub/              # Hub Inicial (/inicio)
+│   │           ├── character-studio/      # Estúdio de Personagem (/personagem) + Holograma 3D + Prática + Bazar
+│   │           ├── devkit-agent/          # Assistente Devkit IA (/devkit) — LangGraph + RAG + MCP HITL
+│   │           └── under-construction/    # Pré-visualizações protegidas de /mundo e /combate
+│   │
+│   ├── api/                               # Back-end NestJS 11 (REST + WebSockets + Outbox Workers)
+│   │   ├── prisma/                        # schema.prisma (11 modelos, 4 enums) e migração inicial limpa
+│   │   └── src/
+│   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel/Sentry
+│   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter
+│   │       └── modules/
+│   │           ├── auth/                  # BFF Sessão opaca Redis, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth, LGPD
+│   │           ├── characters/            # CRUD personagens livres + alocação atômica + vitais
+│   │           ├── devkit-agent/          # StateGraph LangGraph + RAG pgvector/FTS + bridge @covenant/mcp
+│   │           ├── events/                # OutboxRelay (atomic lease) + Consumidores Kafka idempotentes
+│   │           ├── health/                # /health/live e /health/ready
+│   │           ├── notifications/         # Adapter SMTP/Resend para OTP cifrado via Kafka
+│   │           ├── system/                # /api/v1/system/bootstrap, telemetria RUM/errors e snapshot admin
+│   │           └── world/                 # WorldGateway (/ws/world) para ticker em tempo real
+│   │
+│   └── mcp/                               # Servidor MCP Devkit (@covenant/mcp, stdio / InMemoryTransport)
+│       └── src/
+│           ├── services/                  # GLB Inspector, Texture Toolkit, Babylon/Havok Scaffold, HUD/WCAG, Runner
+│           ├── tools/                     # 10 tools tipadas (Zod v4) incluindo RAG + verify:*
+│           ├── resources/                 # 5 recursos covenant://devkit/* para arquitetura, tokens e assets
+│           └── prompts/                   # 3 prompts guiados (Blender -> Babylon.js, criação de cena, auditoria UI)
+│
+├── packages/
+│   └── shared/                            # Contratos únicos (@covenant/shared — Zod v4 + Domínio puro)
+│       └── src/
+│           ├── constants/                 # platform.constants.ts (rotas, cenários e escopos)
+│           ├── domain/                    # character-{bazaar,domain,presets,progression,rules,skill-catalog}.ts
+│           ├── schemas/                   # auth, character, devkit-agent, environment, events, health, rbac, telemetry
+│           └── types/                     # AsyncState e helpers tipados
+│
+├── art-source/ & assets/krita-imagens/    # Fontes-mestre 3D/2D & Krita preservadas fora do runtime web
+├── docs/                                  # Documentação arquitetural e guias técnicos IA/MCP/Blender
+├── infra/                                 # docker/ (Compose, Dockerfile multi-stage) e observability/
+├── scripts/                               # Portões quality-gate, ui-quality-gate, audit:boundaries, assets:gate, blender/
+├── .vscode/mcp.json & .mcp.json           # Registro MCP (covenant-devkit + blender)
+└── AGENTS.md / README.md
+```
+
+---
+
+## 2. Fronteira Anti-IP & Qualidade Estética (`--game-*` / `ATLAS-82`)
+
+1. **Namespaces Exclusivos:** toda a UI do front-end utiliza exclusivamente variáveis `--game-*` em [`_tokens.scss`](../apps/web/src/styles/_tokens.scss) e classes `.cov-*` em [`_primitives.scss`](../apps/web/src/styles/_primitives.scss).
+2. **Gate Automatizado (`npm run audit:boundaries`):** valida `packages/`, `apps/`, `scripts/`, `infra/`, `.github/`, `.vscode/`, `.agents/` e `docs/` garantindo zero importações, tokens ou terminologia de propriedade intelectual externa.
+3. **Gate de Assets (`npm run assets:gate`):** valida a paleta oficial `ATLAS-82` em texturas/sprites e conformidade de licenças CC0/autorais no manifesto [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json).
+
+---
+
+## 3. Fluxo de Compartilhamento de Contratos (`packages/shared`)
+
+```mermaid
+flowchart LR
+  Zod["@covenant/shared (Schemas Zod v4 + Regras Puras)"] --> Web["covenant-web (Angular Signals & Forms)"]
+  Zod --> API["covenant-api (NestJS ZodValidationPipe)"]
+  Zod --> MCP["@covenant/mcp (Tools & Resources)"]
+  API -->|"Persiste via Repositórios"| DB[("PostgreSQL + pgvector")]
+  API -->|"Emite Outbox / Streams"| Kafka[["Redpanda / WebSockets"]]
+```
+
+A fonte única da verdade (**Single Source of Truth**) reside em `@covenant/shared`: qualquer evolução em contratos de conta (`Account`), personagem (`Character`), RAG/MCP (`DevkitAgent`) ou telemetria é propagada com segurança em tempo de compilação para API, Web e servidor MCP.
+
+---
+
+## 4. Padrões Inegociáveis de Código e Qualidade
+
+Todas as regras de SOLID (SRP `<= 300`/`<= 200` linhas, OCP, LSP, ISP, DIP), trava anti-corrida (Redis Lua atômico, rollback de idempotência Kafka, *atomic lease* Outbox), SonarQube zero issues/CPD e verificação visual no browser seguem o contrato normativo em [`ARCHITECTURE.md`](ARCHITECTURE.md) e [`AGENTS.md`](../AGENTS.md).

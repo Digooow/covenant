@@ -992,6 +992,14 @@ test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Co
   assert.equal(bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)), false);
   assert.equal(bgFiles.includes('atlas-bosque-alvor.svg'), true);
   assert.equal(bgFiles.includes('atlas-cidade-central.svg'), true);
+  for (const variant of ['portrait', '1280', '1920']) {
+    const variantPath = path.join(bgDir, `covenant-cidadela-costeira-${variant}.webp`);
+    assert.equal(fs.existsSync(variantPath), true, `Variante ausente: ${variant}`);
+  }
+  const portraitBytes = fs.statSync(
+    path.join(bgDir, 'covenant-cidadela-costeira-portrait.webp'),
+  ).size;
+  assert.equal(portraitBytes <= 150 * 1024, true, 'Variante mobile deve pesar no máximo 150 KiB');
 
   const faviconSvg = fs.readFileSync(
     path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'favicon.svg'),

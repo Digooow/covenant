@@ -52,6 +52,7 @@
     "audit:boundaries": "node scripts/audit-game-boundaries.mjs",
     "blender:setup": "node scripts/game-assets-gate.mjs setup-blender",
     "assets:quantize": "node scripts/game-assets-gate.mjs quantize",
+    "assets:backdrops": "node scripts/generate-backdrop-variants.mjs",
     "assets:verify-palette": "node scripts/game-assets-gate.mjs verify-palette",
     "assets:gate": "node scripts/game-assets-gate.mjs verify-manifest",
     "verify:commit": "node scripts/verify-commit-fast.mjs",

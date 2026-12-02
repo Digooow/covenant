@@ -25,6 +25,7 @@
     transition: opacity 900ms var(--game-motion-ease-out);
   }
 
+  .cenario-imagem[data-cenario-id='cidadela'],
   .cenario-imagem[data-cenario-id='cidade'],
   .cenario-imagem[data-cenario-id='floresta'] {
     object-position: center center;
@@ -37,8 +38,6 @@
   .cenario-vinheta {
     position: absolute;
     inset: 0;
-    background:
-      radial-gradient(circle at center, rgba(9, 17, 30, 0.04) 0%, rgba(9, 17, 30, 0.34) 100%),
-      linear-gradient(180deg, rgba(9, 17, 30, 0.18) 0%, transparent 24%, rgba(9, 17, 30, 0.28) 100%);
+    background: linear-gradient(180deg, rgba(9, 17, 30, 0.1) 0%, transparent 18%, transparent 100%);
   }
 }

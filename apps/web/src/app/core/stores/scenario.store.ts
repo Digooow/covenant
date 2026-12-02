@@ -9,24 +9,35 @@ export { ScenarioIdSchema, type ScenarioId } from '@covenant/shared';
 export interface ScenarioDefinition {
   readonly id: ScenarioId;
   readonly label: string;
+  /** Variante completa (até 1920 px de largura) para telas largas e densas. */
   readonly desktopSrc: string;
-  readonly mobileSrc: string;
+  /** Variante compacta (1280 px) para tablets, telas médias e perfil LITE. */
+  readonly compactSrc: string;
+  /** Recorte retrato leve para celulares em pé. */
+  readonly portraitSrc: string;
 }
+
+const DEFAULT_SCENARIO_ID: ScenarioId = 'cidadela';
 
 export const SCENARIOS_CATALOG: readonly ScenarioDefinition[] = [
   {
-    id: 'floresta',
-    label: 'Floresta Real',
-    desktopSrc: '/assets/backgrounds/atlas-bosque-alvor.svg',
-    mobileSrc: '/assets/backgrounds/atlas-bosque-alvor.svg',
-  },
-  {
-    id: 'cidade',
-    label: 'Cidade Central',
-    desktopSrc: '/assets/backgrounds/atlas-cidade-central.svg',
-    mobileSrc: '/assets/backgrounds/atlas-cidade-central.svg',
+    id: 'cidadela',
+    label: 'Cidadela Costeira',
+    desktopSrc: '/assets/backgrounds/covenant-cidadela-costeira-1920.webp',
+    compactSrc: '/assets/backgrounds/covenant-cidadela-costeira-1280.webp',
+    portraitSrc: '/assets/backgrounds/covenant-cidadela-costeira-portrait.webp',
   },
 ];
+
+function resolveCatalogScenarioId(raw: unknown): ScenarioId {
+  const parsed = ScenarioIdSchema.safeParse(raw);
+  if (!parsed.success) {
+    return DEFAULT_SCENARIO_ID;
+  }
+  return SCENARIOS_CATALOG.some((item) => item.id === parsed.data)
+    ? parsed.data
+    : DEFAULT_SCENARIO_ID;
+}
 
 const SCENARIO_ROTATION_MS = 12000;
 const INACTIVE_CLEANUP_MS = 960;
@@ -48,7 +59,7 @@ export class ScenarioStore implements OnDestroy {
   readonly activeScenarioLabel = computed(
     () =>
       SCENARIOS_CATALOG.find((item) => item.id === this.activeScenarioSignal())?.label ??
-      'Floresta Real',
+      'Cidadela Costeira',
   );
   readonly autoEnabled = this.autoEnabledSignal.asReadonly();
   readonly keepInactiveAttached = this.transitioningToCleanupSignal.asReadonly();
@@ -67,8 +78,7 @@ export class ScenarioStore implements OnDestroy {
   }
 
   selectScenario(id: ScenarioId, manualInteraction = true): void {
-    const parsed = ScenarioIdSchema.safeParse(id);
-    const validId: ScenarioId = parsed.success ? parsed.data : 'floresta';
+    const validId = resolveCatalogScenarioId(id);
     this.activeScenarioSignal.set(validId);
     this.saveStorage(STORAGE_SCENARIO_KEY, validId);
     this.scheduleInactiveCleanup();
@@ -103,7 +113,7 @@ export class ScenarioStore implements OnDestroy {
     }
     const ids = SCENARIOS_CATALOG.map((item) => item.id);
     const currentIdx = ids.indexOf(this.activeScenarioSignal());
-    const nextId = ids[(currentIdx + 1) % ids.length] ?? 'floresta';
+    const nextId = ids[(currentIdx + 1) % ids.length] ?? DEFAULT_SCENARIO_ID;
     this.activeScenarioSignal.set(nextId);
     this.saveStorage(STORAGE_SCENARIO_KEY, nextId);
     this.scheduleInactiveCleanup();
@@ -114,7 +124,12 @@ export class ScenarioStore implements OnDestroy {
       clearInterval(this.rotationTimer);
       this.rotationTimer = null;
     }
-    if (!this.isBrowser || !this.autoEnabledSignal() || document.hidden) {
+    if (
+      !this.isBrowser ||
+      !this.autoEnabledSignal() ||
+      document.hidden ||
+      SCENARIOS_CATALOG.length <= 1
+    ) {
       return;
     }
     this.rotationTimer = setInterval(() => {
@@ -140,14 +155,13 @@ export class ScenarioStore implements OnDestroy {
 
   private loadInitialScenario(): ScenarioId {
     if (!this.isBrowser || !this.privacy.canPersistFunctionalPreferences()) {
-      return 'floresta';
+      return DEFAULT_SCENARIO_ID;
     }
     try {
       const saved = window.localStorage.getItem(STORAGE_SCENARIO_KEY);
-      const parsed = ScenarioIdSchema.safeParse(saved);
-      return parsed.success ? parsed.data : 'floresta';
+      return resolveCatalogScenarioId(saved);
     } catch {
-      return 'floresta';
+      return DEFAULT_SCENARIO_ID;
     }
   }
 

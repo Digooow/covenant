@@ -3,6 +3,8 @@
 
 **Plataforma e RPG autoral estilizado ("Atlas Vivo") construída em arquitetura full-stack distribuída:** interface **Angular 22 (Standalone + Signals + Zoneless)**, renderização 3D em **Babylon.js 9 + Havok Physics WASM**, contratos **Zod v4** em [`@covenant/shared`](packages/shared/README.md), servidor MCP [`@covenant/mcp`](apps/mcp/README.md) integrado ao **Blender**, orquestração **LangChain + LangGraph + Gemini + RAG Híbrido (`pgvector` + FTS)** e back-end **NestJS 11** BFF stateless sobre PostgreSQL 16, Redis 7, Kafka/Redpanda e MinIO/S3.
 
+> **Ambiente online (Produção):** [`https://covenant-game.pages.dev`](https://covenant-game.pages.dev) (Cloudflare Pages + proxy same-origin -> Azure Container Apps `covenant-api` em `rg-covenant-prod`, Neon Postgres, Upstash Redis, Aiven Kafka e Resend; detalhes em [Infraestrutura e Deploy](docs/10-infraestrutura-docker-ci-cd-e-deploy.md)).
+
 ---
 
 ## Sumário
@@ -21,7 +23,7 @@
 
 | Módulo | Rota | Acesso | Estado |
 | :--- | :--- | :---: | :--- |
-| **Tela Inicial & Hub** | `/` e `/inicio` | Público | **Ativo** (`TitleScreenComponent` sem topbar → `HomeHubComponent`) |
+| **Tela Inicial & Hub** | `/` e `/inicio` | Público | **Ativo** (`TitleScreenComponent` sem topbar → `HomeHubComponent` com background oficial em variantes WebP responsivas `covenant-cidadela-costeira-{portrait,1280,1920}.webp` (≈79/124/263 KiB; geradas por `npm run assets:backdrops` a partir do master em `art-source/backgrounds/`)) |
 | **Estúdio de Personagem 3D** | `/personagem` | Público (prévia) / Conta (salvar) | **Ativo** (Holograma 3D Babylon.js 9 + Havok WASM, radar heptagonal, prática sem nível, classes emergentes, 15 profissões e Bazar) |
 | **Assistente Devkit IA** | `/devkit` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Ativo** (`StateGraph` LangGraph + Gemini/fallback + `@covenant/mcp/server` + `PostgresSaver` + RAG híbrido `pgvector`/FTS) |
 | **Mundo & Combate** | `/mundo` e `/combate` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Em construção** (pré-visualizações de status e contratos base) |

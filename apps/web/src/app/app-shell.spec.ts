@@ -119,6 +119,15 @@ describe('Covenant Shell', () => {
     const scenarioStore = TestBed.inject(ScenarioStore);
     const quality = TestBed.inject(QualityStore);
 
+    const activeBackdrop = compiled.querySelector(
+      'img.cenario-imagem.is-active',
+    ) as HTMLImageElement | null;
+    expect(activeBackdrop).not.toBeNull();
+    expect(activeBackdrop?.getAttribute('data-cenario-id')).toBe('cidadela');
+    expect(activeBackdrop?.getAttribute('src')).toMatch(
+      /\/assets\/backgrounds\/covenant-cidadela-costeira-(1920|1280|portrait)\.webp$/,
+    );
+
     const settingsTrigger = compiled.querySelector('.hud-settings-trigger') as HTMLButtonElement;
     settingsTrigger.click();
     fixture.detectChanges();
@@ -126,10 +135,13 @@ describe('Covenant Shell', () => {
     const scenarioButtons = Array.from(
       compiled.querySelectorAll('#cov-settings-popover .hud-settings-option'),
     ) as HTMLButtonElement[];
-    const cidadeBtn = scenarioButtons.find((btn) => btn.textContent?.trim() === 'Cidade Central');
-    cidadeBtn?.click();
+    const cidadelaBtn = scenarioButtons.find(
+      (btn) => btn.textContent?.trim() === 'Cidadela Costeira',
+    );
+    expect(cidadelaBtn).toBeDefined();
+    cidadelaBtn?.click();
     fixture.detectChanges();
-    expect(scenarioStore.activeScenario()).toBe('cidade');
+    expect(scenarioStore.activeScenario()).toBe('cidadela');
     expect(scenarioStore.autoEnabled()).toBe(false);
 
     const autoBtn = compiled.querySelector('.hud-settings-toggle') as HTMLButtonElement;

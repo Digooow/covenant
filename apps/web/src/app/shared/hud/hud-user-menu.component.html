@@ -8,25 +8,18 @@
       aria-controls="cov-user-popover"
       (click)="toggled.emit()"
     >
+      <img
+        src="/assets/icons/icon-friends.png"
+        width="14"
+        height="14"
+        alt=""
+        aria-hidden="true"
+      />
       <span>{{ account.username }} · {{ account.role }}</span>
       @if (auth.isMfaPending() || !account.emailVerifiedAt) {
         <span class="hud-user-alert-dot" aria-label="Ação pendente na conta"></span>
       }
-      <svg
-        class="hud-menu-chevron"
-        [class.is-open]="open()"
-        width="12"
-        height="12"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M4 6l4 4 4-4" />
-      </svg>
+      <span class="hud-menu-chevron" [class.is-open]="open()" aria-hidden="true">▾</span>
     </button>
 
     <section
@@ -84,7 +77,14 @@
     </section>
   } @else {
     <button type="button" class="hud-pill hud-pill--visitor" (click)="openVisitorInfo()">
-      Modo Visitante • Entrar
+      <img
+        src="/assets/icons/icon-friends.png"
+        width="14"
+        height="14"
+        alt=""
+        aria-hidden="true"
+      />
+      <span>Modo Visitante • Entrar</span>
     </button>
   }
 </div>

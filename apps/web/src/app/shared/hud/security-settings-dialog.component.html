@@ -1,21 +1,31 @@
 <dialog
   #secDialogEl
-  class="sec-dialog"
+  class="cov-dialog sec-dialog"
   aria-labelledby="cov-sec-title"
   closedby="any"
   (close)="onNativeClose()"
 >
   @if (auth.securityModalOpen()) {
-    <div class="sec-dialog__card">
-      <div class="sec-dialog__head">
-        <div>
-          <span class="sec-dialog__badge" aria-hidden="true">IAM ENTERPRISE</span>
-          <h2 id="cov-sec-title" class="sec-dialog__title">Segurança da Conta e 2FA</h2>
+    <div class="cov-dialog__card sec-dialog__card">
+      <div class="cov-dialog__header sec-dialog__head">
+        <div class="sec-dialog__title-wrap">
+          <img src="/assets/icons/icon-2fa.png" width="24" height="24" alt="" aria-hidden="true" />
+          <div>
+            <span class="cov-badge sec-dialog__badge" aria-hidden="true">IAM ENTERPRISE</span>
+            <h2 id="cov-sec-title" class="cov-dialog__title sec-dialog__title">
+              Segurança da Conta e 2FA
+            </h2>
+          </div>
         </div>
-        <button type="button" class="sec-btn sec-btn--ghost" (click)="iam.closeDialog()">
-          Fechar
-        </button>
+        <button
+          type="button"
+          class="cov-close-btn"
+          aria-label="Fechar segurança da conta"
+          (click)="iam.closeDialog()"
+        ></button>
       </div>
+
+      <hr class="cov-divider" />
 
       @if (iam.feedback(); as fb) {
         @if (fb.tone === 'error') {
@@ -29,18 +39,23 @@
       @if (overview.status === 'loading') {
         <p class="sec-muted">Carregando configurações de autenticação...</p>
       } @else if (overview.status === 'error') {
-        <div class="sec-panel">
+        <div class="cov-panel-secondary sec-panel">
           <p class="sec-msg sec-msg--error" role="alert">{{ overview.message }}</p>
-          <button type="button" class="sec-btn" (click)="iam.loadOverview()">Tentar novamente</button>
+          <button type="button" class="cov-btn cov-btn--ghost" (click)="iam.loadOverview()">
+            Tentar novamente
+          </button>
         </div>
       } @else if (overview.status === 'ready') {
         @let data = overview.data;
         @let totp = iam.totpState();
 
-        <section class="sec-panel" aria-labelledby="cov-totp-heading">
-          <h3 id="cov-totp-heading" class="sec-panel__title">
-            Authenticator App (TOTP RFC 6238)
-          </h3>
+        <section class="cov-panel-secondary sec-panel" aria-labelledby="cov-totp-heading">
+          <div class="sec-panel__head">
+            <img src="/assets/icons/icon-lock.png" width="16" height="16" alt="" aria-hidden="true" />
+            <h3 id="cov-totp-heading" class="sec-panel__title">
+              Authenticator App (TOTP RFC 6238)
+            </h3>
+          </div>
 
           @if (!data.mfaEnabled) {
             @if (totp.status === 'idle' || totp.status === 'error') {
@@ -49,7 +64,7 @@
               </p>
               <button
                 type="button"
-                class="sec-btn sec-btn--primary"
+                class="cov-btn cov-btn--primary sec-btn"
                 [disabled]="iam.busyAction() !== null"
                 (click)="iam.startTotpSetup()"
               >
@@ -86,7 +101,7 @@
                 />
                 <button
                   type="submit"
-                  class="sec-btn sec-btn--primary"
+                  class="cov-btn cov-btn--primary sec-btn"
                   [disabled]="iam.busyAction() !== null"
                 >
                   Confirmar Ativação
@@ -108,7 +123,7 @@
               />
               <button
                 type="submit"
-                class="sec-btn"
+                class="cov-btn cov-btn--ghost sec-btn"
                 [disabled]="iam.busyAction() !== null"
               >
                 Desativar 2FA
@@ -126,15 +141,22 @@
                   <li><code>{{ code }}</code></li>
                 }
               </ul>
-              <button type="button" class="sec-btn" (click)="copyBackupCodes(totp.backupCodes)">
+              <button
+                type="button"
+                class="cov-btn cov-btn--ghost sec-btn"
+                (click)="copyBackupCodes(totp.backupCodes)"
+              >
                 {{ copiedCodes() ? 'Copiados!' : 'Copiar códigos de backup' }}
               </button>
             </div>
           }
         </section>
 
-        <section class="sec-panel" aria-labelledby="cov-passkeys-heading">
-          <h3 id="cov-passkeys-heading" class="sec-panel__title">Passkeys (WebAuthn / FIDO2)</h3>
+        <section class="cov-panel-secondary sec-panel" aria-labelledby="cov-passkeys-heading">
+          <div class="sec-panel__head">
+            <img src="/assets/icons/icon-passkey.png" width="16" height="16" alt="" aria-hidden="true" />
+            <h3 id="cov-passkeys-heading" class="sec-panel__title">Passkeys (WebAuthn / FIDO2)</h3>
+          </div>
           <form class="sec-inline-form" (submit)="onAddPasskey($event)">
             <label for="cov-pk-label" class="visually-hidden">Nome da Passkey</label>
             <input
@@ -144,11 +166,11 @@
               class="sec-input"
               [value]="passkeyLabel()"
               (input)="onInputChange('passkeyLabel', $event)"
-              placeholder="Ex.: Windows Hello / iPhone"
+              placeholder="Nome do dispositivo (Ex.: Windows Hello)"
             />
             <button
               type="submit"
-              class="sec-btn sec-btn--primary"
+              class="cov-btn cov-btn--ghost sec-btn"
               [disabled]="iam.busyAction() !== null"
             >
               Cadastrar Passkey
@@ -166,7 +188,7 @@
                   </span>
                   <button
                     type="button"
-                    class="sec-btn"
+                    class="cov-btn cov-btn--ghost sec-btn"
                     [disabled]="iam.busyAction() !== null"
                     (click)="iam.removePasskey(pk.id)"
                   >
@@ -178,14 +200,17 @@
           }
         </section>
 
-        <section class="sec-panel" aria-labelledby="cov-google-heading">
-          <h3 id="cov-google-heading" class="sec-panel__title">Conta Google (OAuth 2.0 PKCE)</h3>
+        <section class="cov-panel-secondary sec-panel" aria-labelledby="cov-google-heading">
+          <div class="sec-panel__head">
+            <img src="/assets/icons/icon-google.png" width="16" height="16" alt="" aria-hidden="true" />
+            <h3 id="cov-google-heading" class="sec-panel__title">Conta Google (OAuth 2.0 PKCE)</h3>
+          </div>
           @if (data.providers.googleLinked) {
             <div class="sec-list__item">
               <span>Vinculada: <strong>{{ data.providers.googleEmail }}</strong></span>
               <button
                 type="button"
-                class="sec-btn"
+                class="cov-btn cov-btn--ghost sec-btn"
                 [disabled]="iam.busyAction() !== null"
                 (click)="iam.unlinkGoogle()"
               >
@@ -193,7 +218,7 @@
               </button>
             </div>
           } @else if (data.providers.googleEnabled) {
-            <button type="button" class="sec-btn sec-btn--primary" (click)="iam.linkGoogle()">
+            <button type="button" class="cov-btn cov-btn--primary sec-btn" (click)="iam.linkGoogle()">
               Vincular Conta Google
             </button>
           } @else {
@@ -203,15 +228,20 @@
           }
         </section>
 
-        <section class="sec-panel" aria-labelledby="cov-sessions-heading">
-          <h3 id="cov-sessions-heading" class="sec-panel__title">Sessões e Cookies Ativos</h3>
+        <section class="cov-panel-secondary sec-panel" aria-labelledby="cov-sessions-heading">
+          <div class="sec-panel__head">
+            <img src="/assets/icons/icon-settings.png" width="16" height="16" alt="" aria-hidden="true" />
+            <h3 id="cov-sessions-heading" class="sec-panel__title">Sessões e Cookies Ativos</h3>
+          </div>
           @let sessionsState = iam.sessionsState();
           @if (sessionsState.status === 'loading') {
             <p class="sec-muted">Consultando sessões ativas...</p>
           } @else if (sessionsState.status === 'error') {
             <div class="sec-inline-form">
               <p class="sec-muted">{{ sessionsState.message }}</p>
-              <button type="button" class="sec-btn" (click)="iam.loadSessions()">Atualizar</button>
+              <button type="button" class="cov-btn cov-btn--ghost sec-btn" (click)="iam.loadSessions()">
+                Atualizar
+              </button>
             </div>
           } @else if (sessionsState.status === 'ready') {
             @if (sessionsState.sessions.length === 0) {
@@ -231,7 +261,7 @@
               @if (hasOtherSessions(sessionsState.sessions)) {
                 <button
                   type="button"
-                  class="sec-btn"
+                  class="cov-btn cov-btn--ghost sec-btn"
                   [disabled]="iam.busyAction() !== null"
                   (click)="iam.revokeOtherSessions()"
                 >
@@ -242,27 +272,34 @@
           }
         </section>
 
-        <section class="sec-panel" aria-labelledby="cov-lgpd-heading">
-          <h3 id="cov-lgpd-heading" class="sec-panel__title">Privacidade e Dados (LGPD)</h3>
+        <section class="cov-panel-secondary sec-panel" aria-labelledby="cov-lgpd-heading">
+          <div class="sec-panel__head">
+            <img src="/assets/icons/icon-info.png" width="16" height="16" alt="" aria-hidden="true" />
+            <h3 id="cov-lgpd-heading" class="sec-panel__title">Privacidade e Dados (LGPD)</h3>
+          </div>
           <p class="sec-muted">
             Exporte uma cópia legível dos seus dados da conta, vínculos e personagens salvos, ajuste preferências de cookies ou elimine sua conta.
           </p>
           <div class="sec-inline-form">
             <button
               type="button"
-              class="sec-btn sec-btn--primary"
+              class="cov-btn cov-btn--ghost sec-btn"
               [disabled]="iam.busyAction() !== null"
               (click)="iam.exportAccountData()"
             >
               Exportar meus dados (JSON)
             </button>
-            <button type="button" class="sec-btn" (click)="openPrivacyCenter()">
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost sec-btn"
+              (click)="openPrivacyCenter()"
+            >
               Preferências de Cookies
             </button>
             @if (!confirmingDelete()) {
               <button
                 type="button"
-                class="sec-btn sec-btn--danger"
+                class="cov-btn cov-btn--danger sec-btn"
                 [disabled]="iam.busyAction() !== null"
                 (click)="requestDeleteAccount()"
               >
@@ -278,7 +315,7 @@
               <div class="sec-inline-form">
                 <button
                   type="button"
-                  class="sec-btn sec-btn--danger"
+                  class="cov-btn cov-btn--danger sec-btn"
                   [disabled]="iam.busyAction() !== null"
                   (click)="confirmDeleteAccount()"
                 >
@@ -286,7 +323,7 @@
                 </button>
                 <button
                   type="button"
-                  class="sec-btn"
+                  class="cov-btn cov-btn--ghost sec-btn"
                   [disabled]="iam.busyAction() !== null"
                   (click)="cancelDeleteAccount()"
                 >

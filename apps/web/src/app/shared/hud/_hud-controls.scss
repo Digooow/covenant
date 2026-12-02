@@ -1,36 +1,33 @@
 @mixin pill-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-block-size: 2rem;
-  padding: 0.22rem 0.65rem;
-  border-radius: 0.45rem;
-  border: 1px solid var(--game-hud-border);
+  gap: 0.4rem;
+  min-block-size: 2.15rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
   background-color: var(--game-hud-pill-bg);
   color: var(--game-ink-primary);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   cursor: pointer;
   box-shadow: var(--game-hud-pill-shadow);
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
     color 150ms ease,
-    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out),
-    box-shadow var(--game-motion-tactile-ms) ease;
+    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
 
   &:hover,
   &[aria-expanded='true'] {
     background-color: var(--game-hud-pill-bg-hover);
-    border-color: var(--game-cyan);
-    color: var(--game-ink-on-accent);
-    transform: translateY(-0.5px);
-    box-shadow: var(--game-hud-pill-shadow-hover);
+    border-color: var(--game-border-gold);
+    color: var(--game-ink-gold);
   }
 
   &:active {
-    transform: translateY(2px) scale(0.985);
-    box-shadow: var(--game-hud-pill-shadow-active);
+    transform: translateY(1px) scale(0.985);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -50,16 +47,14 @@
     background-color 140ms ease,
     border-color 140ms ease,
     color 140ms ease,
-    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out),
-    box-shadow var(--game-motion-tactile-ms) ease;
+    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
 
   &:hover {
     transform: translateY(-0.5px);
   }
 
   &:active {
-    transform: translateY(1.5px) scale(0.985);
-    box-shadow: var(--game-hud-item-shadow-active);
+    transform: translateY(1px) scale(0.985);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -91,16 +86,18 @@
   z-index: var(--game-z-modal);
   inline-size: $width;
   padding: var(--game-space-3);
-  border-radius: var(--game-radius-md);
-  border: 1px solid var(--game-hud-border);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-gold-soft);
+  border-image: url('/assets/ui-kit/panel-modal.png') 30 / 15px / 0 stretch;
   background-color: var(--game-hud-popover-bg);
+  background-clip: padding-box;
   box-shadow: var(--game-hud-popover-shadow);
   display: grid;
   transform-origin: top center;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: perspective(900px) translateY(-0.4rem) rotateX(-16deg) scale(0.97);
+  transform: perspective(900px) translateY(-0.4rem) rotateX(-12deg) scale(0.97);
   transition:
     opacity var(--game-motion-hinge-close-ms) var(--game-motion-ease-in),
     transform var(--game-motion-hinge-close-ms) var(--game-motion-ease-in),

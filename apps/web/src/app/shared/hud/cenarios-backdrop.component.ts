@@ -8,8 +8,16 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { AuthStore } from '../../core/stores/auth.store';
 import { QualityStore } from '../../core/stores/quality.store';
-import { type ScenarioDefinition, ScenarioStore } from '../../core/stores/scenario.store';
+import {
+  type ScenarioDefinition,
+  ScenarioStore,
+  resolveRouteScenarioId,
+} from '../../core/stores/scenario.store';
 
 const DEFAULT_VIEWPORT_WIDTH_PX = 1280;
 const DEFAULT_VIEWPORT_HEIGHT_PX = 720;
@@ -25,15 +33,15 @@ interface ViewportMetrics {
   selector: 'cov-cenarios-backdrop',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="cenarios-fundo" aria-hidden="true">
-      @for (item of scenarioStore.scenarios; track item.id) {
+    <div class="cenarios-fundo" [class.is-modal-dimmed]="hasOverlayModal()" aria-hidden="true">
+      @for (item of scenarioStore.concreteScenarios; track item.id) {
         <img
           [attr.src]="resolveSrc(item)"
           [attr.data-cenario-id]="item.id"
-          [attr.fetchpriority]="item.id === scenarioStore.activeScenario() ? 'high' : 'low'"
+          [attr.fetchpriority]="item.id === effectiveScenarioId() ? 'high' : 'low'"
           alt=""
           class="cenario-imagem"
-          [class.is-active]="item.id === scenarioStore.activeScenario()"
+          [class.is-active]="item.id === effectiveScenarioId()"
           decoding="async"
         />
       }
@@ -44,9 +52,27 @@ interface ViewportMetrics {
 export class CenariosBackdropComponent implements OnDestroy {
   readonly scenarioStore = inject(ScenarioStore);
   private readonly quality = inject(QualityStore);
+  private readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly viewport = signal<ViewportMetrics>(this.readViewport());
+  private readonly currentUrl = signal(this.router.url);
+
+  readonly hasOverlayModal = computed(
+    () => this.auth.securityModalOpen() || this.auth.visitorPrompt() !== null,
+  );
+
+  readonly effectiveScenarioId = computed(() => {
+    const selected = this.scenarioStore.activeScenario();
+    if (selected !== 'contextual') {
+      return selected;
+    }
+    if (this.auth.securityModalOpen()) {
+      return 'crepusculo';
+    }
+    return resolveRouteScenarioId(this.currentUrl());
+  });
 
   private readonly variant = computed<'portrait' | 'compact' | 'full'>(() => {
     const { width, height, pixelRatio } = this.viewport();
@@ -64,13 +90,22 @@ export class CenariosBackdropComponent implements OnDestroy {
   };
 
   constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects);
+      });
+
     if (this.isBrowser) {
       window.addEventListener('resize', this.onResize, { passive: true });
     }
   }
 
   resolveSrc(item: ScenarioDefinition): string | null {
-    const isActive = item.id === this.scenarioStore.activeScenario();
+    const isActive = item.id === this.effectiveScenarioId();
     const shouldAttach =
       isActive || this.quality.tier() === 'ultra' || this.scenarioStore.keepInactiveAttached();
     if (!shouldAttach) {

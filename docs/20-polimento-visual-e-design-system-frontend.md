@@ -1,6 +1,6 @@
-﻿# 20 — Polimento Visual e Design System Front-end — Covenant Engine
+# 20 — Polimento Visual e Design System Front-end — Covenant Engine
 
-> **Identidade Visual ("Atlas Vivo Estilizado"):** O **Covenant Engine** utiliza linguagem tátil inspirada em ferro escovado, latão envelhecido, pergaminho e pedra escura sobre tokens exclusivos **`--game-*`** em [`_tokens.scss`](../apps/web/src/styles/_tokens.scss) e classes base **`.cov-*`** em [`_primitives.scss`](../apps/web/src/styles/_primitives.scss).
+> **Identidade Visual ("Obsidian Glass & Champagne Gold"):** O **Covenant Engine** combina vidro fosco translúcido (`#12161E` sobre canvas `#0B0D11` com `backdrop-filter: blur`), filetes de dourado champanhe (`#D4AF37`) e prata (`#9AA6B2`) em painéis 9-slice reais (`apps/web/public/assets/ui-kit/`), tipografia editorial/UI auto-hospedada (`Cinzel`, `Plus Jakarta Sans`, `JetBrains Mono` em `fonts/`), 36 ícones line-art (`icons/`) e emblemas (`brand/`), tudo sob tokens exclusivos **`--game-*`** em [`_tokens.scss`](../apps/web/src/styles/_tokens.scss) e classes base **`.cov-*`** em [`_primitives.scss`](../apps/web/src/styles/_primitives.scss).
 
 ---
 
@@ -8,9 +8,10 @@
 
 | Arquivo | Escopo | Regras Duras |
 | :--- | :--- | :--- |
-| [`apps/web/src/styles/_tokens.scss`](../apps/web/src/styles/_tokens.scss) | Paleta semântica `--game-*` (superfícies, tinta, bordas chanfradas, acentos `#crimson` e `--game-sacred-gold`, paleta `stage-*` e HUD) | Zero hex/rgb literal avulso fora de `_tokens.scss`. |
-| [`apps/web/src/styles/_primitives.scss`](../apps/web/src/styles/_primitives.scss) | Botões `.cov-btn*`, cartões `.cov-card`, chips `.cov-chip`, badges `.cov-badge` e diálogos `.cov-dialog*` | Chanfros táteis, estado `:active` e `prefers-reduced-motion`. |
-| [`apps/web/src/styles/_backdrop.scss`](../apps/web/src/styles/_backdrop.scss) | Background oficial atual do site (cidadela, variantes WebP responsivas `covenant-cidadela-costeira-{portrait,1280,1920}.webp` (≈79/124/263 KiB; geradas por `npm run assets:backdrops` a partir do master em `art-source/backgrounds/`)), preservando os SVGs autorais `atlas-bosque-alvor.svg` e `atlas-cidade-central.svg` no diretório de backgrounds com vinheta mínima só no topo para legibilidade do HUD | Respeita perfil `LITE` e seleção do jogador (`ScenarioStore`). |
+| [`apps/web/src/styles/_tokens.scss`](../apps/web/src/styles/_tokens.scss) | Paleta semântica `--game-*` (superfícies glass, tinta `#ECEAE4`/`#CFD5DE`/`#F0D896`, bordas chanfradas douradas/prata, acentos `--game-crimson` e `--game-gold*`, variáveis de HUD e fontes) | Zero hex/rgb literal avulso fora de `_tokens.scss`. |
+| [`apps/web/src/styles/_fonts.scss`](../apps/web/src/styles/_fonts.scss) | Registro `@font-face` auto-hospedado (`latin` + `latin-ext`) para `Cinzel`, `Plus Jakarta Sans` e `JetBrains Mono` em `apps/web/public/assets/fonts/` | Aderência estrita ao `_headers` CSP (`font-src 'self' data:`) sem CDNs externos. |
+| [`apps/web/src/styles/_primitives.scss`](../apps/web/src/styles/_primitives.scss) | Painéis `.cov-glass-card` / `.cov-panel-secondary` / `.cov-panel-card`, botões `.cov-btn*` (âmbar-dourado primário, ghost, perigo), `.cov-chip` (`tab-active`/`tab-inactive`), `.cov-divider`, `.cov-dialog*` e `.cov-close-btn` em `border-image` 9-slice (`/assets/ui-kit/*.png`) | Chanfros arquiteturais nítidos, estado `:active` e `prefers-reduced-motion`. |
+| [`apps/web/src/styles/_backdrop.scss`](../apps/web/src/styles/_backdrop.scss) | Cenários contextuais em variantes WebP responsivas (`covenant-{title,portal,character-creation,hud,account,cidadela-costeira}-{portrait,1280,1920}.webp` geradas por `npm run assets:backdrops` a partir de `art-source/backgrounds/`), preservando os SVGs `atlas-bosque-alvor.svg` e `atlas-cidade-central.svg` | Modo padrão `contextual` por rota/modal; respeita perfil `LITE` e seleção em `ScenarioStore`. |
 | [`scripts/blender/atlas-palette.json`](../scripts/blender/atlas-palette.json) | Paleta `ATLAS-82` usada por texturas/sprites/Blender e validada via `npm run assets:gate` | Sem preto puro (`#000000`) nem branco puro (`#FFFFFF`). |
 
 ---

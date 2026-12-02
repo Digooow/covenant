@@ -1,3 +1,8 @@
+:host {
+  display: block;
+  inline-size: 100%;
+}
+
 .devkit-page {
   display: grid;
   gap: var(--game-space-4);
@@ -17,7 +22,10 @@
 
 .devkit-hero__title {
   margin: 0;
-  font-size: clamp(1.35rem, 2.8vw, 2rem);
+  font-family: var(--game-font-serif);
+  font-size: clamp(1.35rem, 2.8vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--game-ink-primary);
 }
 

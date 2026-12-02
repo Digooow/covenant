@@ -8,10 +8,13 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PLATFORM_MODULES } from '@covenant/shared';
+import { AuthStore } from '../../core/stores/auth.store';
 import { SystemStatusStore } from '../../core/stores/system-status.store';
 import { WorldTickerStore } from '../../core/stores/world-ticker.store';
-import { MainLandmarkFocusService } from '../directives/main-heading.directive';
 import { CovenantCrestMarkComponent } from '../components/covenant-crest-mark.component';
+import { MainLandmarkFocusService } from '../directives/main-heading.directive';
+import { RequiresAccountDirective } from '../directives/requires-account.directive';
 import { HudModulesMenuComponent } from './hud-modules-menu.component';
 import { HudSettingsMenuComponent } from './hud-settings-menu.component';
 import { HudUserMenuComponent } from './hud-user-menu.component';
@@ -26,14 +29,17 @@ export type HudTopbarMenuId = 'modules' | 'user' | 'settings';
     HudModulesMenuComponent,
     HudUserMenuComponent,
     HudSettingsMenuComponent,
+    RequiresAccountDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hud-topbar.component.html',
   styleUrl: './hud-topbar.component.scss',
 })
 export class HudTopbarComponent {
+  readonly auth = inject(AuthStore);
   readonly systemStatus = inject(SystemStatusStore);
   readonly ticker = inject(WorldTickerStore);
+  readonly modules = PLATFORM_MODULES;
   private readonly hostRef = inject(ElementRef<HTMLElement>);
   private readonly mainLandmark = inject(MainLandmarkFocusService);
 

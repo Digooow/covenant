@@ -22,22 +22,28 @@
     object-fit: cover;
     object-position: center;
     opacity: 0;
-    transition: opacity 900ms var(--game-motion-ease-out);
-  }
-
-  .cenario-imagem[data-cenario-id='cidadela'],
-  .cenario-imagem[data-cenario-id='cidade'],
-  .cenario-imagem[data-cenario-id='floresta'] {
-    object-position: center center;
+    transition:
+      opacity 900ms var(--game-motion-ease-out),
+      filter 300ms ease;
   }
 
   .cenario-imagem.is-active {
     opacity: 1;
   }
 
+  .cenarios-fundo.is-modal-dimmed .cenario-imagem.is-active {
+    filter: brightness(0.72) saturate(0.9);
+  }
+
   .cenario-vinheta {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(9, 17, 30, 0.1) 0%, transparent 18%, transparent 100%);
+    background: linear-gradient(
+      180deg,
+      rgba(11, 13, 17, 0.22) 0%,
+      transparent 16%,
+      transparent 88%,
+      rgba(11, 13, 17, 0.28) 100%
+    );
   }
 }

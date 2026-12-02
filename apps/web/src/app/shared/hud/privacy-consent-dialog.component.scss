@@ -93,11 +93,17 @@
 
 .priv-checkbox {
   flex: 0 0 auto;
-  inline-size: 1.35rem;
-  block-size: 1.35rem;
-  margin-block-start: 0.15rem;
-  accent-color: var(--game-crimson);
+  appearance: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-block-start: 0.1rem;
+  border: 0;
+  background: transparent url('/assets/ui-kit/checkbox-off.png') center / contain no-repeat;
   cursor: pointer;
+}
+
+.priv-checkbox:checked {
+  background-image: url('/assets/ui-kit/checkbox-on.png');
 }
 
 .priv-inline-actions {

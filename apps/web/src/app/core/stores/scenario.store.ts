@@ -15,19 +15,61 @@ export interface ScenarioDefinition {
   readonly compactSrc: string;
   /** Recorte retrato leve para celulares em pé. */
   readonly portraitSrc: string;
+  readonly isContextual?: boolean;
 }
 
-const DEFAULT_SCENARIO_ID: ScenarioId = 'cidadela';
+const DEFAULT_SCENARIO_ID: ScenarioId = 'contextual';
+
+type ConcreteScenarioTuple = readonly [
+  id: Exclude<ScenarioId, 'contextual' | 'floresta' | 'cidade'>,
+  label: string,
+  slug: string,
+];
+
+const CONCRETE_SCENARIO_TUPLES: readonly ConcreteScenarioTuple[] = [
+  ['portal', 'Terraço do Portal', 'covenant-portal'],
+  ['titulo', 'Mirante da Cidadela', 'covenant-title'],
+  ['criacao', 'Pavilhão da Forja', 'covenant-character-creation'],
+  ['vale', 'Vale de Aurel', 'covenant-hud'],
+  ['cidadela', 'Cidadela Costeira', 'covenant-cidadela-costeira'],
+  ['crepusculo', 'Porto ao Crepúsculo', 'covenant-account'],
+];
+
+export const CONCRETE_SCENARIOS: readonly ScenarioDefinition[] = CONCRETE_SCENARIO_TUPLES.map(
+  ([id, label, slug]) => ({
+    id,
+    label,
+    desktopSrc: `/assets/backgrounds/${slug}-1920.webp`,
+    compactSrc: `/assets/backgrounds/${slug}-1280.webp`,
+    portraitSrc: `/assets/backgrounds/${slug}-portrait.webp`,
+  }),
+);
 
 export const SCENARIOS_CATALOG: readonly ScenarioDefinition[] = [
   {
-    id: 'cidadela',
-    label: 'Cidadela Costeira',
-    desktopSrc: '/assets/backgrounds/covenant-cidadela-costeira-1920.webp',
-    compactSrc: '/assets/backgrounds/covenant-cidadela-costeira-1280.webp',
-    portraitSrc: '/assets/backgrounds/covenant-cidadela-costeira-portrait.webp',
+    id: 'contextual',
+    label: 'Por Tela (Oficial)',
+    desktopSrc: '/assets/backgrounds/covenant-portal-1920.webp',
+    compactSrc: '/assets/backgrounds/covenant-portal-1280.webp',
+    portraitSrc: '/assets/backgrounds/covenant-portal-portrait.webp',
+    isContextual: true,
   },
+  ...CONCRETE_SCENARIOS,
 ];
+
+export function resolveRouteScenarioId(url: string): Exclude<ScenarioId, 'contextual'> {
+  const cleanUrl = url.split('?')[0] ?? '/';
+  if (cleanUrl === '' || cleanUrl === '/') {
+    return 'titulo';
+  }
+  if (cleanUrl.startsWith('/personagem')) {
+    return 'criacao';
+  }
+  if (cleanUrl.startsWith('/mundo') || cleanUrl.startsWith('/combate')) {
+    return 'vale';
+  }
+  return 'portal';
+}
 
 function resolveCatalogScenarioId(raw: unknown): ScenarioId {
   const parsed = ScenarioIdSchema.safeParse(raw);
@@ -55,11 +97,12 @@ export class ScenarioStore implements OnDestroy {
   private readonly transitioningToCleanupSignal = signal(false);
 
   readonly scenarios = SCENARIOS_CATALOG;
+  readonly concreteScenarios = CONCRETE_SCENARIOS;
   readonly activeScenario = this.activeScenarioSignal.asReadonly();
   readonly activeScenarioLabel = computed(
     () =>
       SCENARIOS_CATALOG.find((item) => item.id === this.activeScenarioSignal())?.label ??
-      'Cidadela Costeira',
+      'Por Tela (Oficial)',
   );
   readonly autoEnabled = this.autoEnabledSignal.asReadonly();
   readonly keepInactiveAttached = this.transitioningToCleanupSignal.asReadonly();
@@ -111,7 +154,7 @@ export class ScenarioStore implements OnDestroy {
     if (this.isBrowser && document.hidden) {
       return;
     }
-    const ids = SCENARIOS_CATALOG.map((item) => item.id);
+    const ids = CONCRETE_SCENARIOS.map((item) => item.id);
     const currentIdx = ids.indexOf(this.activeScenarioSignal());
     const nextId = ids[(currentIdx + 1) % ids.length] ?? DEFAULT_SCENARIO_ID;
     this.activeScenarioSignal.set(nextId);
@@ -127,8 +170,9 @@ export class ScenarioStore implements OnDestroy {
     if (
       !this.isBrowser ||
       !this.autoEnabledSignal() ||
+      this.activeScenarioSignal() === 'contextual' ||
       document.hidden ||
-      SCENARIOS_CATALOG.length <= 1
+      CONCRETE_SCENARIOS.length <= 1
     ) {
       return;
     }
@@ -167,10 +211,10 @@ export class ScenarioStore implements OnDestroy {
 
   private loadInitialAuto(): boolean {
     if (!this.isBrowser) {
-      return true;
+      return false;
     }
     if (!this.privacy.canPersistFunctionalPreferences()) {
-      return !this.quality.reducedMotion() && this.quality.tier() !== 'lite';
+      return false;
     }
     try {
       const saved = window.localStorage.getItem(STORAGE_AUTO_KEY);
@@ -178,9 +222,9 @@ export class ScenarioStore implements OnDestroy {
         return saved === 'true';
       }
     } catch {
-      return !this.quality.reducedMotion() && this.quality.tier() !== 'lite';
+      return false;
     }
-    return !this.quality.reducedMotion() && this.quality.tier() !== 'lite';
+    return false;
   }
 
   private saveStorage(key: string, value: string): void {

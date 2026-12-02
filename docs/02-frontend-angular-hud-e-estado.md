@@ -1,6 +1,6 @@
-﻿# 02 — Front-end Angular, HUD de Jogo e Gerenciamento de Estado
+# 02 — Front-end Angular, HUD de Jogo e Gerenciamento de Estado
 
-> **Arquitetura Atual (`covenant-web`):** Angular 22 **Standalone + Signals + Zoneless** (`provideZonelessChangeDetection()`), sessão BFF opaca no Redis + cookies `HttpOnly`, tokens visuais táticos exclusivos **`--game-*`** (estética *Atlas Vivo Estilizado*), primitivos **`.cov-*`** e renderização 3D em **Babylon.js 9 + Havok Physics WASM**.
+> **Arquitetura Atual (`covenant-web`):** Angular 22 **Standalone + Signals + Zoneless** (`provideZonelessChangeDetection()`), sessão BFF opaca no Redis + cookies `HttpOnly`, tokens visuais exclusivos **`--game-*`** (vidro fosco Obsidian & Dourado Champanhe `#D4AF37`, UI kit 9-slice em `apps/web/public/assets/ui-kit/`, 36 ícones em `icons/`, selos em `brand/` e fontes `.woff2` OFL auto-hospedadas `Cinzel`, `Plus Jakarta Sans` e `JetBrains Mono`), primitivos **`.cov-*`** e renderização 3D em **Babylon.js 9 + Havok Physics WASM**.
 
 ## 1. Papel do Angular na Plataforma
 
@@ -46,7 +46,7 @@ flowchart TD
 | **`PrivacyConsentStore`** | Consentimento LGPD no cookie `covenant_consent` e governança de chaves opcionais em `localStorage` | Cookie first-party + `BroadcastChannel` |
 | **`WorldTickerStore`** | Notificações globais via Socket.IO lazy (`/ws/world`) | WebSocket `/ws/world` |
 | **`AudioStore` & `AudioEngineService`** | Controles de mudo/SFX (`covenant_audio_muted`, `covenant_audio_sfx`) e síntese tátil via Web Audio respeitando `LITE`/`reduced-motion` | Web Audio API + opt-in LGPD |
-| **`QualityStore` & `ScenarioStore`** | Detecção `ULTRA`/`BALANCED`/`LITE` (`covenant_perf_pref`) e background oficial ativo do site (cidadela, variantes WebP responsivas `covenant-cidadela-costeira-{portrait,1280,1920}.webp` (≈79/124/263 KiB; geradas por `npm run assets:backdrops` a partir do master em `art-source/backgrounds/`); o ackdrop escolhe retrato em telas em pé, 1280 px em telas médias/LITE e 1920 px em telas largas/densas; com suporte de catálogo em `ScenarioIdSchema` incluindo `floresta`/`cidade` e preservação dos SVGs `atlas-bosque-alvor.svg` e `atlas-cidade-central.svg`) (`covenant_cenario_*`) | Hardware probe + `_backdrop.scss` |
+| **`QualityStore` & `ScenarioStore`** | Detecção `ULTRA`/`BALANCED`/`LITE` (`covenant_perf_pref`) e cenários contextuais WebP responsivos (`contextual` padrão alternando automaticamente entre `titulo` `/`, `portal` `/inicio` & `/devkit`, `criacao` `/personagem`, `vale` `/mundo` & `/combate` e `crepusculo` modal de conta, além de `cidadela`, `floresta` e `cidade` em `{portrait,1280,1920}.webp` gerados por `npm run assets:backdrops` a partir de `art-source/backgrounds/`, preservando os SVGs `atlas-bosque-alvor.svg` e `atlas-cidade-central.svg`) (`covenant_cenario_*`) | Hardware probe + `_backdrop.scss` |
 | **`SystemStatusStore`** | Health check visual (`/health/ready`) e fase dinâmica (`COVENANT_PHASE`) | `covenant-api` `/health/ready` e `/api/v1/system/bootstrap` |
 | **`CharacterStudioStore` & `CharacterApiClient`** | Criação livre sem classe no `/personagem`, 7 atributos, skill practice sem nível, classes emergentes, bazar e Holograma 3D | `covenant-api` `/api/v1/characters/*` + `@covenant/shared` |
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |
@@ -55,5 +55,5 @@ flowchart TD
 
 ## 4. Design System, Estados de UI e Acessibilidade (WCAG 2.2 AA)
 
-- **Tokens Exclusivos `--game-*`:** cores de superfície (`--game-surface-*`), ferro/latão/pergaminho, textos (`--game-ink-*`) e acentos (`--game-crimson*`, `--game-sacred-gold`) vivem em [`_tokens.scss`](../apps/web/src/styles/_tokens.scss), sem nenhum hex solto nos componentes.
+- **Tokens Exclusivos `--game-*`:** cores de superfície (`--game-canvas`, `--game-surface*`, `--game-glass-*`), textos (`--game-ink-*`), bordas/acentos (`--game-gold*`, `--game-silver`, `--game-crimson*`) e fontes (`--game-font-{serif,sans,mono}`) vivem em [`_tokens.scss`](../apps/web/src/styles/_tokens.scss), sem nenhum hex solto nos componentes.
 - **Estados Completos & Teclado:** toda visualização assíncrona trata *loading*, *empty*, *error* (com retry), *success* e *mutating*, com foco visível, `prefers-reduced-motion` e zero overflow horizontal validados pelo `npm run audit:ui` em `1440×900` e `375×812`.

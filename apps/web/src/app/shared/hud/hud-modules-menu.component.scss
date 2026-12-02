@@ -96,7 +96,7 @@
 .hud-menu-utility.is-active {
   background: var(--game-hud-dock-active-bg);
   border-color: var(--game-hud-dock-active-border);
-  color: var(--game-ink-on-accent);
+  color: var(--game-ink-gold);
 }
 
 .hud-menu-item--locked {
@@ -137,7 +137,7 @@
 
 .hud-menu-item.is-active .hud-menu-item__desc,
 .hud-menu-utility.is-active .hud-menu-item__desc {
-  color: var(--game-ink-on-accent);
+  color: var(--game-ink-primary);
 }
 
 .hud-menu-item__badge {

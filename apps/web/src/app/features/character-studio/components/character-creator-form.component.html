@@ -1,22 +1,75 @@
-<div class="creator-grid">
-  <aside class="creator-aside" aria-label="Holograma 3D e radar de atributos">
-    <cov-character-avatar-preview
-      [appearance]="store.draftAppearance()"
-      [displayName]="store.draftName()"
-      [originKey]="store.draftOriginKey()"
-      archetypeLabel="Viajante Livre"
-    />
+<form class="creator-layout" (submit)="onSubmit($event)" novalidate>
+  <!-- Left Panel: Identity, Body Model, Origin & Initial Vitals -->
+  <section class="cov-glass-card creator-panel creator-panel--left" aria-label="Identidade e Origem">
+    <div class="creator-panel__head">
+      <img src="/assets/icons/icon-helmet.png" width="18" height="18" alt="" aria-hidden="true" />
+      <h2 class="creator-legend">Identidade &amp; Origem</h2>
+    </div>
 
-    <cov-character-radar-chart
-      [attributes]="store.draftAttributes()"
-      caption="Radar dos 7 Atributos"
-    />
+    <fieldset class="creator-appearance-group">
+      <legend class="creator-sublabel">Modelo Base no Pavilhão 3D</legend>
+      <div class="creator-models">
+        @for (model of bodyModels; track model.key) {
+          <button
+            type="button"
+            class="creator-model-card"
+            [class.is-selected]="store.draftAppearance().bodyModel === model.key"
+            [attr.aria-pressed]="store.draftAppearance().bodyModel === model.key"
+            (click)="onBodyModelSelect(model.key)"
+          >
+            <strong class="creator-model-card__title">{{ model.label }}</strong>
+            <span class="creator-model-card__sub">{{ model.subtitle }}</span>
+          </button>
+        }
+      </div>
+    </fieldset>
 
-    <section class="cov-glass-card creator-preview-card" aria-label="HUD vital inicial">
-      <h2 class="creator-card-title">HUD Vital Inicial (Sem Nível)</h2>
+    <fieldset class="creator-appearance-group">
+      <legend class="creator-sublabel">Origem de Largada (Cosmética)</legend>
+      <div class="creator-origins">
+        @for (origin of origins; track origin.key) {
+          <button
+            type="button"
+            class="creator-origin-card"
+            [class.is-selected]="store.draftOriginKey() === origin.key"
+            [attr.aria-pressed]="store.draftOriginKey() === origin.key"
+            (click)="onOriginSelect(origin.key)"
+          >
+            <strong class="creator-origin-card__title">{{ origin.label }}</strong>
+            <span class="creator-origin-card__region">{{ origin.startingRegionName }}</span>
+            <span class="creator-origin-card__desc">{{ origin.summary }}</span>
+          </button>
+        }
+      </div>
+    </fieldset>
+
+    <div class="creator-field">
+      <label for="char-name" class="creator-label">
+        Nome do personagem ({{ minNameLength }}–{{ maxNameLength }} caracteres)
+      </label>
+      <input
+        id="char-name"
+        type="text"
+        class="creator-input"
+        autocomplete="off"
+        [attr.maxlength]="maxNameLength"
+        [value]="store.draftName()"
+        [attr.aria-invalid]="store.mutationState().status === 'error'"
+        placeholder="Ex.: Kael Vance"
+        (input)="onNameInput($event)"
+      />
+    </div>
+
+    <hr class="cov-divider" />
+
+    <div class="creator-kit">
+      <div class="creator-kit__head">
+        <span class="creator-sublabel">Vitais &amp; Kit Inicial</span>
+        <span class="tabular-nums creator-kit__weight">{{ store.draftStarterKitWeightKg() }} kg</span>
+      </div>
       <dl class="creator-metrics">
         <div class="creator-metric">
-          <dt>HP Máximo</dt>
+          <dt>HP</dt>
           <dd class="tabular-nums">{{ store.draftVitals().hpMax }}</dd>
         </div>
         <div class="creator-metric">
@@ -28,233 +81,29 @@
           <dd class="tabular-nums">{{ store.draftVitals().manaMax }}</dd>
         </div>
         <div class="creator-metric">
-          <dt>Carga Máxima</dt>
+          <dt>Carga</dt>
           <dd class="tabular-nums">{{ store.draftVitals().carryCapacityKg }} kg</dd>
         </div>
-        <div class="creator-metric">
-          <dt>Esquiva Base</dt>
-          <dd class="tabular-nums">{{ store.draftVitals().baseDodgeRating }}</dd>
-        </div>
-        <div class="creator-metric">
-          <dt>Auxiliares</dt>
-          <dd class="tabular-nums">Até {{ store.draftVitals().companionSlots }}</dd>
-        </div>
       </dl>
-
-      <div class="creator-kit">
-        <div class="creator-kit__head">
-          <h3 class="creator-kit__title">Kit Rudimentar de Largada</h3>
-          <span class="tabular-nums">{{ store.draftStarterKitWeightKg() }} kg</span>
-        </div>
-        <ul class="creator-kit__list">
-          @for (item of store.draftOrigin().starterKit; track item.key) {
-            <li class="creator-kit__item">
-              <span>{{ item.name }} ×{{ item.quantity }}</span>
-              <span class="tabular-nums">{{ item.weightKg }} kg</span>
-            </li>
-          }
-        </ul>
-      </div>
-    </section>
-  </aside>
-
-  <form class="cov-glass-card creator-form" (submit)="onSubmit($event)" novalidate>
-    <div class="creator-classless-banner">
-      <strong>Sistema 100% Sem Classes &amp; Sem Nível Geral:</strong>
-      <span>
-        Todos começam com potencial aberto. Seus atributos e habilidades evoluem organicamente
-        conforme você treina e pratica no mundo.
-      </span>
-    </div>
-
-    <fieldset class="creator-fieldset">
-      <legend class="creator-legend">1. Identidade &amp; Modelo 3D</legend>
-      <div class="creator-field">
-        <label for="char-name" class="creator-label">
-          Nome único do personagem ({{ minNameLength }}–{{ maxNameLength }} caracteres)
-        </label>
-        <input
-          id="char-name"
-          type="text"
-          class="creator-input"
-          autocomplete="off"
-          [attr.maxlength]="maxNameLength"
-          [value]="store.draftName()"
-          [attr.aria-invalid]="store.mutationState().status === 'error'"
-          placeholder="Ex.: Kael Vance"
-          (input)="onNameInput($event)"
-        />
-      </div>
-
-      <fieldset class="creator-appearance-group">
-        <legend class="creator-sublabel">Modelo Base no Holograma (2 Modelos)</legend>
-        <div class="creator-models">
-          @for (model of bodyModels; track model.key) {
-            <button
-              type="button"
-              class="creator-model-card"
-              [class.is-selected]="store.draftAppearance().bodyModel === model.key"
-              [attr.aria-pressed]="store.draftAppearance().bodyModel === model.key"
-              (click)="onBodyModelSelect(model.key)"
-            >
-              <strong class="creator-model-card__title">{{ model.label }}</strong>
-              <span class="creator-model-card__sub">{{ model.subtitle }}</span>
-            </button>
-          }
-        </div>
-      </fieldset>
-    </fieldset>
-
-    <fieldset class="creator-fieldset">
-      <legend class="creator-legend">2. Origem de Largada (Cosmética — Sem Bônus Oculto)</legend>
-      <div class="creator-origins">
-        @for (origin of origins; track origin.key) {
-          <button
-            type="button"
-            class="creator-origin-card"
-            [class.is-selected]="store.draftOriginKey() === origin.key"
-            [attr.aria-pressed]="store.draftOriginKey() === origin.key"
-            (click)="onOriginSelect(origin.key)"
-          >
-            <strong class="creator-origin-card__title">{{ origin.label }}</strong>
-            <span class="creator-origin-card__region">Região: {{ origin.startingRegionName }}</span>
-            <span class="creator-origin-card__desc">{{ origin.summary }}</span>
-          </button>
-        }
-      </div>
-    </fieldset>
-
-    <fieldset class="creator-fieldset">
-      <legend class="creator-legend">
-        3. Os 7 Atributos Iniciais ({{ initialPool }} Pontos · Base {{ baseAttributeValue }})
-      </legend>
-
-      <div class="creator-pool-bar">
-        <span class="creator-pool-count tabular-nums">
-          Pontos restantes: <strong>{{ store.remainingInitialPoints() }}</strong> / {{ initialPool }}
-        </span>
-        <div class="creator-presets">
-          @for (preset of presets; track preset.key) {
-            <button
-              type="button"
-              class="cov-chip"
-              [title]="preset.hint"
-              (click)="store.applyInitialPreset(preset.key)"
-            >
-              {{ preset.label }}
-            </button>
-          }
-          <button type="button" class="cov-chip" (click)="store.resetInitialAllocation()">
-            Zerar
-          </button>
-        </div>
-      </div>
-
-      <ul class="creator-attr-list">
-        @for (meta of attributesMeta; track meta.key) {
-          <li class="creator-attr-row">
-            <div class="creator-attr-row__info">
-              <strong class="creator-attr-row__name">
-                {{ meta.label }} <span class="creator-attr-row__short">({{ meta.shortLabel }})</span>
-              </strong>
-              <span class="creator-attr-row__desc">{{ meta.mechanicalImpact }}</span>
-            </div>
-
-            <div class="creator-attr-row__controls">
-              <button
-                type="button"
-                class="cov-btn cov-btn--secondary creator-step-btn"
-                [attr.aria-label]="'Diminuir ' + meta.label"
-                [disabled]="store.draftAllocation()[meta.key] <= 0"
-                (click)="onStepAttribute(meta.key, -1)"
-              >
-                −
-              </button>
-              <span class="creator-attr-row__value tabular-nums">
-                {{ store.draftAttributes()[meta.key] }}
-                <small>(+{{ store.draftAllocation()[meta.key] }})</small>
-              </span>
-              <button
-                type="button"
-                class="cov-btn cov-btn--secondary creator-step-btn"
-                [attr.aria-label]="'Aumentar ' + meta.label"
-                [disabled]="store.remainingInitialPoints() <= 0"
-                (click)="onStepAttribute(meta.key, 1)"
-              >
-                +
-              </button>
-            </div>
+      <ul class="creator-kit__list">
+        @for (item of store.draftOrigin().starterKit; track item.key) {
+          <li class="creator-kit__item">
+            <span>{{ item.name }} ×{{ item.quantity }}</span>
+            <span class="tabular-nums">{{ item.weightKg }} kg</span>
           </li>
         }
       </ul>
-    </fieldset>
+    </div>
+  </section>
 
-    <section class="creator-fieldset" aria-label="Mapa de classes livres, profissões e skills">
-      <div class="creator-ref-head">
-        <h2 class="creator-legend">4. Caminhos Livres, Profissões &amp; Árvore de Skills</h2>
-        <nav class="creator-ref-tabs" aria-label="Categorias de evolução">
-          <button
-            type="button"
-            class="cov-chip"
-            [attr.aria-pressed]="activeRefTab() === 'archetypes'"
-            (click)="setRefTab('archetypes')"
-          >
-            Classes Livres ({{ archetypes.length }})
-          </button>
-          <button
-            type="button"
-            class="cov-chip"
-            [attr.aria-pressed]="activeRefTab() === 'professions'"
-            (click)="setRefTab('professions')"
-          >
-            Profissões (15)
-          </button>
-          <button
-            type="button"
-            class="cov-chip"
-            [attr.aria-pressed]="activeRefTab() === 'skills'"
-            (click)="setRefTab('skills')"
-          >
-            Skills ({{ skillPreviewNodes.length }})
-          </button>
-        </nav>
-      </div>
-
-      @switch (activeRefTab()) {
-        @case ('archetypes') {
-          <ul class="creator-ref-grid">
-            @for (arch of archetypes; track arch.key) {
-              <li class="creator-ref-item">
-                <strong>{{ arch.label }}</strong>
-                <span>{{ arch.roleSummary }}</span>
-              </li>
-            }
-          </ul>
-        }
-        @case ('professions') {
-          <ul class="creator-ref-grid">
-            @for (group of professionGroups; track group.key) {
-              <li class="creator-ref-item">
-                <strong>{{ group.label }}</strong>
-                <span>{{ group.summary }}</span>
-                <div class="creator-ref-pills">
-                  @for (id of group.skillIds; track id) {
-                    <span class="creator-mini-pill">{{ skillLabel(id) }}</span>
-                  }
-                </div>
-              </li>
-            }
-          </ul>
-        }
-        @case ('skills') {
-          <div class="creator-ref-pills">
-            @for (node of skillPreviewNodes; track node.id) {
-              <span class="creator-mini-pill">{{ node.label }}</span>
-            }
-          </div>
-        }
-      }
-    </section>
+  <!-- Center Open Pavilion Stage: 3D Avatar + Submit Actions -->
+  <section class="creator-center" aria-label="Palco 3D e Ações de Criação">
+    <cov-character-avatar-preview
+      [appearance]="store.draftAppearance()"
+      [displayName]="store.draftName()"
+      [originKey]="store.draftOriginKey()"
+      archetypeLabel="Viajante Livre"
+    />
 
     @if (store.mutationState(); as mut) {
       @if (mut.status === 'error') {
@@ -264,7 +113,9 @@
       }
     }
 
-    <div class="creator-actions">
+    <div class="cov-panel-secondary creator-actions">
+      <a routerLink="/inicio" class="cov-btn cov-btn--ghost">Voltar</a>
+
       @if (auth.isAuthenticated()) {
         <button
           type="submit"
@@ -278,7 +129,7 @@
           @if (store.isSubmitting()) {
             Salvando personagem...
           } @else if (!store.canCreateMore()) {
-            Limite de personagens atingido
+            Limite atingido
           } @else {
             Criar Personagem
           }
@@ -293,10 +144,10 @@
         </button>
         <button
           type="button"
-          class="cov-btn cov-btn--secondary"
+          class="cov-btn cov-btn--ghost"
           (click)="store.requestCloudSaveLogin()"
         >
-          Entrar para Salvar na Nuvem
+          Salvar na Nuvem
         </button>
       } @else {
         <button type="submit" class="cov-btn cov-btn--primary creator-submit-btn">
@@ -304,13 +155,163 @@
         </button>
         <button
           type="button"
-          class="cov-btn cov-btn--secondary"
+          class="cov-btn cov-btn--ghost"
           [disabled]="store.remainingInitialPoints() !== 0"
           (click)="store.openVisitorPreview()"
         >
-          Abrir Ficha &amp; Treinar em Prévia
+          Prévia &amp; Treino
         </button>
       }
     </div>
-  </form>
-</div>
+  </section>
+
+  <!-- Right Panel: Attributes, Radar & Initial Skills -->
+  <section class="cov-glass-card creator-panel creator-panel--right" aria-label="Atributos e Habilidades">
+    <div class="creator-classless-banner">
+      <strong>Sistema 100% Sem Classes &amp; Sem Nível Geral:</strong>
+      <span>Atributos e habilidades evoluem organicamente conforme você pratica no mundo.</span>
+    </div>
+
+    <div class="creator-pool-bar">
+      <div class="creator-panel__head">
+        <img src="/assets/icons/icon-sword.png" width="18" height="18" alt="" aria-hidden="true" />
+        <h2 class="creator-legend">Atributos ({{ initialPool }} Pontos)</h2>
+      </div>
+      <span class="creator-pool-count tabular-nums">
+        Pontos livres: <strong>{{ store.remainingInitialPoints() }}</strong>
+      </span>
+    </div>
+
+    <div class="creator-presets">
+      @for (preset of presets; track preset.key) {
+        <button
+          type="button"
+          class="cov-chip"
+          [title]="preset.hint"
+          (click)="store.applyInitialPreset(preset.key)"
+        >
+          {{ preset.label }}
+        </button>
+      }
+      <button type="button" class="cov-chip" (click)="store.resetInitialAllocation()">
+        Zerar
+      </button>
+    </div>
+
+    <ul class="creator-attr-list">
+      @for (meta of attributesMeta; track meta.key) {
+        <li class="creator-attr-row">
+          <div class="creator-attr-row__info">
+            <strong class="creator-attr-row__name">
+              {{ meta.label }} <span class="creator-attr-row__short">({{ meta.shortLabel }})</span>
+            </strong>
+            <div class="creator-attr-track" aria-hidden="true">
+              <div
+                class="creator-attr-fill"
+                [style.inline-size.%]="Math.min(100, store.draftAttributes()[meta.key] * 7)"
+              ></div>
+            </div>
+            <span class="creator-attr-row__desc">{{ meta.mechanicalImpact }}</span>
+          </div>
+
+          <div class="creator-attr-row__controls">
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost creator-step-btn"
+              [attr.aria-label]="'Diminuir ' + meta.label"
+              [disabled]="store.draftAllocation()[meta.key] <= 0"
+              (click)="onStepAttribute(meta.key, -1)"
+            >
+              −
+            </button>
+            <span class="creator-attr-row__value tabular-nums">
+              {{ store.draftAttributes()[meta.key] }}
+              <small>(+{{ store.draftAllocation()[meta.key] }})</small>
+            </span>
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost creator-step-btn"
+              [attr.aria-label]="'Aumentar ' + meta.label"
+              [disabled]="store.remainingInitialPoints() <= 0"
+              (click)="onStepAttribute(meta.key, 1)"
+            >
+              +
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+
+    <hr class="cov-divider" />
+
+    <cov-character-radar-chart
+      [attributes]="store.draftAttributes()"
+      caption="Radar dos 7 Atributos"
+    />
+
+    <div class="creator-ref-head">
+      <h2 class="creator-legend">Habilidades &amp; Caminhos</h2>
+      <nav class="creator-ref-tabs" aria-label="Categorias de evolução">
+        <button
+          type="button"
+          class="cov-chip"
+          [attr.aria-pressed]="activeRefTab() === 'archetypes'"
+          (click)="setRefTab('archetypes')"
+        >
+          Livres ({{ archetypes.length }})
+        </button>
+        <button
+          type="button"
+          class="cov-chip"
+          [attr.aria-pressed]="activeRefTab() === 'professions'"
+          (click)="setRefTab('professions')"
+        >
+          Ofícios (15)
+        </button>
+        <button
+          type="button"
+          class="cov-chip"
+          [attr.aria-pressed]="activeRefTab() === 'skills'"
+          (click)="setRefTab('skills')"
+        >
+          Skills ({{ skillPreviewNodes.length }})
+        </button>
+      </nav>
+    </div>
+
+    @switch (activeRefTab()) {
+      @case ('archetypes') {
+        <ul class="creator-ref-grid">
+          @for (arch of archetypes; track arch.key) {
+            <li class="creator-ref-item">
+              <strong>{{ arch.label }}</strong>
+              <span>{{ arch.roleSummary }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @case ('professions') {
+        <ul class="creator-ref-grid">
+          @for (group of professionGroups; track group.key) {
+            <li class="creator-ref-item">
+              <strong>{{ group.label }}</strong>
+              <span>{{ group.summary }}</span>
+              <div class="creator-ref-pills">
+                @for (id of group.skillIds; track id) {
+                  <span class="creator-mini-pill">{{ skillLabel(id) }}</span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+      @case ('skills') {
+        <div class="creator-ref-pills">
+          @for (node of skillPreviewNodes; track node.id) {
+            <span class="creator-mini-pill">{{ node.label }}</span>
+          }
+        </div>
+      }
+    }
+  </section>
+</form>

@@ -123,9 +123,9 @@ describe('Covenant Shell', () => {
       'img.cenario-imagem.is-active',
     ) as HTMLImageElement | null;
     expect(activeBackdrop).not.toBeNull();
-    expect(activeBackdrop?.getAttribute('data-cenario-id')).toBe('cidadela');
+    expect(activeBackdrop?.getAttribute('data-cenario-id')).toBe('portal');
     expect(activeBackdrop?.getAttribute('src')).toMatch(
-      /\/assets\/backgrounds\/covenant-cidadela-costeira-(1920|1280|portrait)\.webp$/,
+      /\/assets\/backgrounds\/covenant-portal-(1920|1280|portrait)\.webp$/,
     );
 
     const settingsTrigger = compiled.querySelector('.hud-settings-trigger') as HTMLButtonElement;
@@ -143,6 +143,13 @@ describe('Covenant Shell', () => {
     fixture.detectChanges();
     expect(scenarioStore.activeScenario()).toBe('cidadela');
     expect(scenarioStore.autoEnabled()).toBe(false);
+    const cidadelaBackdrop = compiled.querySelector(
+      'img.cenario-imagem.is-active',
+    ) as HTMLImageElement | null;
+    expect(cidadelaBackdrop?.getAttribute('data-cenario-id')).toBe('cidadela');
+    expect(cidadelaBackdrop?.getAttribute('src')).toMatch(
+      /\/assets\/backgrounds\/covenant-cidadela-costeira-(1920|1280|portrait)\.webp$/,
+    );
 
     const autoBtn = compiled.querySelector('.hud-settings-toggle') as HTMLButtonElement;
     autoBtn.click();

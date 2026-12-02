@@ -36,12 +36,14 @@ import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
         align-items: center;
         justify-content: space-between;
         gap: var(--game-space-3);
-        inline-size: min(76rem, calc(100vw - 1.5rem));
+        inline-size: min(68rem, calc(100vw - 1.5rem));
         margin: 0 auto var(--game-space-2);
         padding: var(--game-space-3) var(--game-space-4);
-        border-radius: var(--game-radius-md);
-        border: 1px solid var(--game-border-strong);
+        border-radius: var(--game-radius-xs);
+        border: 1px solid var(--game-border-gold-soft);
+        border-image: url('/assets/ui-kit/panel-secondary.png') 24 / 12px / 0 stretch;
         background: var(--game-surface-solid);
+        background-clip: padding-box;
         color: var(--game-ink-primary);
         box-shadow: var(--game-shadow-md);
       }
@@ -56,7 +58,7 @@ import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
       }
 
       .privacy-banner__text strong {
-        color: var(--game-ink-primary);
+        color: var(--game-ink-gold);
       }
 
       .privacy-banner__actions {
@@ -68,33 +70,44 @@ import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
 
       .privacy-banner__btn {
         min-block-size: 2.5rem;
-        padding: 0.4rem 0.85rem;
-        border-radius: var(--game-radius-sm);
-        border: 1px solid var(--game-border-strong);
-        background: var(--game-surface-solid);
+        padding: 0.4rem 0.9rem;
+        border-radius: var(--game-radius-xs);
+        border: 1px solid var(--game-border-silver-soft);
+        background: var(--game-ghost-bg);
         color: var(--game-ink-primary);
-        font-size: 0.78rem;
-        font-weight: 700;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
         cursor: pointer;
         transition:
           border-color 150ms ease,
+          color 150ms ease,
           background-color 150ms ease;
       }
 
       .privacy-banner__btn:hover {
-        border-color: var(--game-cyan);
-        background: var(--game-surface-elevated);
+        border-color: var(--game-border-gold);
+        color: var(--game-ink-gold);
+        background: var(--game-ghost-bg-hover);
       }
 
       .privacy-banner__btn--primary {
-        border-color: var(--game-crimson);
-        background: var(--game-crimson);
-        color: var(--game-ink-on-accent);
+        border-color: var(--game-border-gold);
+        background: var(--game-gold-btn-bg);
+        color: var(--game-gold-btn-ink);
       }
 
       .privacy-banner__btn--primary:hover {
         border-color: var(--game-border-gold);
-        background: var(--game-crimson-deep);
+        background: var(--game-gold-btn-hover);
+        color: var(--game-gold-btn-ink);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .privacy-banner__btn {
+          transition: none;
+        }
       }
     `,
   ],

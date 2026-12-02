@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { AuthStore } from '../../core/stores/auth.store';
+import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { CharacterBazaarPanelComponent } from './components/character-bazaar-panel.component';
 import { CharacterCreatorFormComponent } from './components/character-creator-form.component';
@@ -10,6 +11,7 @@ import { CharacterStudioStore } from './services/character-studio.store';
   selector: 'cov-character-studio-page',
   imports: [
     CovMainHeadingDirective,
+    CovenantCrestMarkComponent,
     CharacterCreatorFormComponent,
     CharacterSheetViewComponent,
     CharacterBazaarPanelComponent,

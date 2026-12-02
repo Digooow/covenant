@@ -1,19 +1,25 @@
 <section class="start-screen" aria-labelledby="main-heading">
-  <div class="start-card">
-    <cov-crest-mark [size]="72" svgClass="start-card__emblem" />
+  <div class="cov-glass-card start-card">
+    <cov-crest-mark variant="crest" [size]="156" svgClass="start-card__emblem" />
 
-    <span class="start-card__eyebrow">COVENANT · ATLAS VIVO &amp; SANDBOX</span>
     <h1 id="main-heading" tabindex="-1" covMainHeading class="start-card__title">
       Covenant
     </h1>
-    <p class="start-card__subtitle">
-      Pressione Enter ou clique abaixo para forjar seu personagem e explorar os módulos do mundo.
-    </p>
+    <p class="start-card__eyebrow">Atlas Vivo &amp; Sandbox</p>
 
-    <a routerLink="/inicio" id="btn-iniciar-jogo" class="start-card__cta">
+    <a
+      routerLink="/inicio"
+      id="btn-iniciar-jogo"
+      class="cov-btn cov-btn--primary start-card__cta"
+    >
       Iniciar Aventura
     </a>
 
     <span class="start-card__prompt">PRESS START</span>
+  </div>
+
+  <div class="cov-panel-secondary start-status">
+    <span class="start-status__dot" aria-hidden="true"></span>
+    <span>v0.9.2 · Servidor Atlas · Online</span>
   </div>
 </section>

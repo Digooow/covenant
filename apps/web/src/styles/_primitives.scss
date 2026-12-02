@@ -1,94 +1,156 @@
 @layer components {
   .cov-glass-card {
-    border-radius: var(--game-radius-md);
-    border: 1px solid var(--game-border-strong);
+    position: relative;
+    border-radius: var(--game-radius-xs);
+    border: 1px solid var(--game-border-gold-soft);
+    border-image: url('/assets/ui-kit/panel-primary.png') 30 / 15px / 0 stretch;
     background: var(--game-glass-bg);
+    background-clip: padding-box;
     box-shadow: var(--game-shadow-md);
   }
 
+  .cov-panel-secondary {
+    position: relative;
+    border-radius: var(--game-radius-xs);
+    border: 1px solid var(--game-border-silver-soft);
+    border-image: url('/assets/ui-kit/panel-secondary.png') 24 / 12px / 0 stretch;
+    background: var(--game-glass-card-bg);
+    background-clip: padding-box;
+  }
+
+  .cov-panel-card {
+    position: relative;
+    border-radius: var(--game-radius-xs);
+    border: 1px solid var(--game-border-silver-soft);
+    border-image: url('/assets/ui-kit/card.png') 26 / 13px / 0 stretch;
+    background: var(--game-glass-card-bg);
+    background-clip: padding-box;
+  }
+
   @supports (backdrop-filter: blur(12px)) {
-    .cov-glass-card {
+    .cov-glass-card,
+    .cov-panel-secondary,
+    .cov-panel-card {
       background: var(--game-glass-bg-blur);
       backdrop-filter: blur(12px);
     }
   }
 
-  html[data-perf-tier='lite'] .cov-glass-card {
+  html[data-perf-tier='lite'] .cov-glass-card,
+  html[data-perf-tier='lite'] .cov-panel-secondary,
+  html[data-perf-tier='lite'] .cov-panel-card {
     backdrop-filter: none;
     background: var(--game-glass-bg-lite);
+  }
+
+  .cov-divider {
+    display: block;
+    inline-size: 100%;
+    block-size: 0.75rem;
+    border: 0;
+    margin: 0;
+    background: url('/assets/ui-kit/divider.png') center / 100% 100% no-repeat;
   }
 
   .cov-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--game-space-1);
+    gap: var(--game-space-2);
     min-block-size: 2.75rem;
-    padding: 0.45rem 0.9rem;
-    border-radius: var(--game-radius-sm);
-    border: 1px solid var(--game-border-subtle);
-    background: var(--game-surface-elevated);
-    color: var(--game-ink-primary);
+    padding: 0.5rem 1.25rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--game-border-silver-soft);
+    border-image: url('/assets/ui-kit/button-ghost-normal.png') 38 fill / 16px / 0 stretch;
+    background-color: var(--game-ghost-bg);
+    background-clip: padding-box;
+    color: var(--game-ink-gold);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
     cursor: pointer;
     transition:
-      background-color var(--game-motion-fast-ms) ease,
-      border-color var(--game-motion-fast-ms) ease,
+      filter var(--game-motion-fast-ms) ease,
+      color var(--game-motion-fast-ms) ease,
       transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
   }
 
   .cov-btn:hover:not(:disabled) {
-    border-color: var(--game-border-strong);
+    border-image-source: url('/assets/ui-kit/button-ghost-hover.png');
+    background-color: var(--game-ghost-bg-hover);
+    color: var(--game-ink-primary);
   }
 
   .cov-btn:active:not(:disabled) {
-    transform: translateY(1px) scale(0.985);
+    border-image-source: url('/assets/ui-kit/button-ghost-pressed.png');
+    transform: translateY(1px) scale(0.988);
   }
 
   .cov-btn:disabled {
-    opacity: 0.55;
+    border-image-source: url('/assets/ui-kit/button-ghost-disabled.png');
+    opacity: 0.6;
     cursor: not-allowed;
   }
 
   .cov-btn--primary {
     border-color: var(--game-border-gold);
-    background: var(--game-crimson);
-    color: var(--game-ink-on-accent);
+    border-image-source: url('/assets/ui-kit/button-primary-normal.png');
+    background-color: var(--game-gold-btn-bg);
+    color: var(--game-gold-btn-ink);
   }
 
   .cov-btn--primary:hover:not(:disabled) {
-    background: var(--game-crimson-deep);
+    border-image-source: url('/assets/ui-kit/button-primary-hover.png');
+    background-color: var(--game-gold-btn-hover);
+    color: var(--game-gold-btn-ink);
   }
 
-  .cov-btn--secondary {
-    border-color: var(--game-border-subtle);
-    background: var(--game-surface-elevated);
-    color: var(--game-ink-primary);
+  .cov-btn--primary:active:not(:disabled) {
+    border-image-source: url('/assets/ui-kit/button-primary-pressed.png');
+    background-color: var(--game-gold-btn-pressed);
+    color: var(--game-gold-btn-ink);
+  }
+
+  .cov-btn--primary:disabled {
+    border-image-source: url('/assets/ui-kit/button-primary-disabled.png');
+    background-color: var(--game-surface-elevated);
+    color: var(--game-ink-muted);
+  }
+
+  .cov-btn--secondary,
+  .cov-btn--ghost {
+    border-image-source: url('/assets/ui-kit/button-ghost-normal.png');
+    background-color: var(--game-ghost-bg);
+    color: var(--game-ink-gold);
   }
 
   .cov-btn--danger {
     border-color: var(--game-danger);
-    background: var(--game-crimson-deep);
+    border-image-source: url('/assets/ui-kit/button-danger-normal.png');
+    background-color: var(--game-crimson);
     color: var(--game-ink-on-accent);
   }
 
-  .cov-btn--ghost {
-    border-color: var(--game-border-strong);
-    background: transparent;
-    color: var(--game-ink-primary);
+  .cov-btn--danger:hover:not(:disabled) {
+    border-image-source: url('/assets/ui-kit/button-danger-hover.png');
+    background-color: var(--game-crimson-deep);
+    color: var(--game-ink-on-accent);
   }
 
   .cov-chip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: var(--game-space-1);
     min-block-size: 2.25rem;
-    padding: 0.25rem 0.65rem;
-    border-radius: var(--game-radius-pill);
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--game-radius-xs);
     border: 1px solid var(--game-border-subtle);
-    background: var(--game-filter-chip-bg);
+    border-image: url('/assets/ui-kit/tab-inactive.png') 16 fill / 8px / 0 stretch;
+    background-color: var(--game-filter-chip-bg);
     color: var(--game-filter-chip-ink);
     font: inherit;
     font-size: 0.75rem;
@@ -97,29 +159,42 @@
   }
 
   .cov-chip[aria-pressed='true'] {
-    background: var(--game-filter-chip-active-bg);
+    border-image-source: url('/assets/ui-kit/tab-active.png');
+    background-color: var(--game-filter-chip-active-bg);
     border-color: var(--game-filter-chip-active-border);
     color: var(--game-filter-chip-active-ink);
   }
 
   .cov-badge {
-    display: inline-block;
-    padding: 0.2rem 0.6rem;
-    border-radius: var(--game-radius-pill);
-    border: 1px solid var(--game-border-gold);
-    color: var(--game-border-gold);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: var(--game-radius-xs);
+    border: 1px solid var(--game-border-gold-soft);
+    background: var(--game-panel-inset-bg);
+    color: var(--game-ink-gold);
     font-size: 0.75rem;
     font-weight: 700;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .cov-dialog {
     padding: 0;
-    border: 1px solid var(--game-border-gold);
-    border-radius: var(--game-radius-lg);
+    border: 1px solid var(--game-border-gold-soft);
+    border-image: url('/assets/ui-kit/panel-modal.png') 30 / 15px / 0 stretch;
+    border-radius: var(--game-radius-xs);
     background: var(--game-surface-solid);
     color: var(--game-ink-primary);
     box-shadow: var(--game-shadow-dialog);
+  }
+
+  @supports (backdrop-filter: blur(14px)) {
+    .cov-dialog {
+      background: rgba(13, 17, 23, 0.9);
+      backdrop-filter: blur(14px);
+    }
   }
 
   .cov-dialog:not([open]) {
@@ -131,20 +206,27 @@
     flex-direction: column;
     gap: var(--game-space-3);
     min-block-size: 0;
-    padding: var(--game-space-4);
+    padding: var(--game-space-5);
   }
 
   .cov-dialog__header {
     flex: 0 0 auto;
     display: flex;
-    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--game-space-2);
   }
 
+  .cov-dialog__header > :first-child {
+    min-inline-size: 0;
+    flex: 1 1 auto;
+  }
+
   .cov-dialog__title {
-    margin: var(--game-space-2) 0 0;
+    margin: 0;
+    font-family: var(--game-font-serif);
+    font-weight: 600;
+    letter-spacing: 0.03em;
     color: var(--game-ink-primary);
   }
 
@@ -153,7 +235,7 @@
     min-block-size: 0;
     overflow-y: auto;
     display: grid;
-    gap: var(--game-space-2);
+    gap: var(--game-space-3);
     padding-inline-end: 0.25rem;
   }
 
@@ -163,12 +245,33 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--game-space-2);
-    border-block-start: 1px solid var(--game-border-subtle);
+    border-block-start: 1px solid var(--game-border-silver-soft);
     padding-block-start: var(--game-space-3);
   }
 
+  .cov-close-btn {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: var(--game-ghost-bg) url('/assets/ui-kit/close-normal.png') center / 2.25rem 2.25rem
+      no-repeat;
+    border-radius: var(--game-radius-xs);
+    color: var(--game-ink-primary);
+    cursor: pointer;
+    transition: background-image var(--game-motion-fast-ms) ease;
+  }
+
+  .cov-close-btn:hover {
+    background-image: url('/assets/ui-kit/close-hover.png');
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .cov-btn {
+    .cov-btn,
+    .cov-close-btn {
       transition: none;
     }
 

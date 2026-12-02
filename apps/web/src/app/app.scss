@@ -13,7 +13,7 @@
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: var(--game-space-2);
   inline-size: 100%;
   min-block-size: 0;
@@ -37,9 +37,9 @@
   inline-size: fit-content;
   max-inline-size: calc(100vw - 1.5rem);
   margin: 0 auto var(--game-space-2);
-  padding: 0.3rem 0.75rem;
-  border-radius: var(--game-radius-md);
-  border: 1px solid var(--game-hud-border);
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-gold-soft);
   background-color: var(--game-hud-bar-bg);
   color: var(--game-ink-muted);
   font-size: 0.75rem;
@@ -60,9 +60,9 @@
   padding: 0.15rem 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--game-cyan);
+  color: var(--game-ink-gold);
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;

@@ -1,0 +1,40 @@
+{
+ "name": "COVENANT UI",
+ "scale": "assets drawn at 2x; use scale 0.5 in Babylon idealWidth 1920 or set idealWidth 3840",
+ "colors": {
+  "glass": "#12161EB8",
+  "glassModal": "#0E1118E0",
+  "gold": "#D4AF37",
+  "goldLight": "#F0D896",
+  "silver": "#C0C0C8",
+  "text": "#E8E6E0",
+  "textMuted": "#A8A69E",
+  "danger": "#B02E2E",
+  "health": "#D24A4E",
+  "mana": "#3C78D0",
+  "stamina": "#D8A040",
+  "cyanAccent": "#4FD2E8"
+ },
+ "fonts": {
+  "brand": "Cinzel (fallback: Cormorant SC)",
+  "ui": "Inter (fallback: Montserrat)",
+  "weights": {
+   "ui": [
+    300,
+    400,
+    600
+   ],
+   "button": 600
+  }
+ },
+ "button": {
+  "letterSpacing": "0.12em",
+  "textTransform": "uppercase",
+  "primaryTextColor": "#2A2112",
+  "ghostTextColor": "#F0D896"
+ },
+ "notes": [
+  "Babylon GUI has no backdrop blur: panels are translucent only.",
+  "9-slice margins are in slices.json (pixels of the 2x PNG)."
+ ]
+}

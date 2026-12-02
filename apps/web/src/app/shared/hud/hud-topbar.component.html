@@ -11,7 +11,7 @@
   <div class="hud-topbar__inner">
     <div class="hud-topbar__left">
       <a routerLink="/inicio" class="hud-brand" (click)="closeMenus()">
-        <cov-crest-mark [size]="18" svgClass="hud-brand__crest" />
+        <cov-crest-mark [size]="22" svgClass="hud-brand__crest" />
         <span class="hud-brand__name">Covenant</span>
       </a>
 
@@ -23,6 +23,41 @@
     </div>
 
     <div class="hud-topbar__center">
+      <nav class="hud-portal-nav" aria-label="Navegação rápida">
+        @for (mod of modules; track mod.id) {
+          @if (mod.requiresAccount && !auth.canAccessProtectedFeatures()) {
+            <button
+              type="button"
+              class="hud-nav-link"
+              [covRequiresAccount]="mod.label"
+              [lockedDescription]="mod.summary"
+              [lockedRoute]="mod.route"
+              (click)="closeMenus()"
+            >
+              {{ mod.label }}
+            </button>
+          } @else {
+            <a [routerLink]="mod.route" class="hud-nav-link" (click)="closeMenus()">
+              {{ mod.label }}
+            </a>
+          }
+        }
+        @if (auth.canAccessProtectedFeatures()) {
+          <a routerLink="/devkit" class="hud-nav-link" (click)="closeMenus()">Devkit IA</a>
+        } @else {
+          <button
+            type="button"
+            class="hud-nav-link"
+            covRequiresAccount="Assistente Devkit MCP"
+            lockedDescription="Orquestra ferramentas @covenant/mcp via LangGraph e Gemini com aprovação humana (HITL)."
+            lockedRoute="/devkit"
+            (click)="closeMenus()"
+          >
+            Devkit IA
+          </button>
+        }
+      </nav>
+
       @if (ticker.activeNotification(); as liveEvent) {
         <p
           class="hud-ticker"
@@ -59,6 +94,10 @@
         <span class="hud-cloud-dot" aria-hidden="true"></span>
         <span>{{ statusBadge().label }}</span>
       </button>
+
+      <a routerLink="/personagem" class="cov-btn cov-btn--primary hud-play-cta" (click)="closeMenus()">
+        Jogar
+      </a>
     </div>
   </div>
 </header>

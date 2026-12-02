@@ -1,28 +1,31 @@
 <section class="hub-page" aria-labelledby="main-heading">
   <header class="cov-glass-card hub-hero">
-    <div class="hub-hero__copy">
-      <span class="cov-badge hub-hero__tag">CENTRAL COVENANT · SANDBOX MMORPG</span>
-      <h1 id="main-heading" tabindex="-1" covMainHeading class="hub-hero__title">
-        @if (auth.account(); as account) {
-          Bem-vindo, {{ account.username }}
-        } @else {
-          Central do Aventureiro
-        }
-      </h1>
-      <p class="hub-hero__subtitle">
-        Crie seu personagem sem classes com prévia 3D Babylon.js + Havok, evolua habilidades em
-        cascata, simule negociações no Bazar e orquestre ferramentas via Devkit IA.
-      </p>
+    <div class="hub-hero__brand">
+      <cov-crest-mark [size]="20" svgClass="hub-hero__seal" />
+      <span class="hub-hero__brand-label">Central Covenant</span>
     </div>
+
+    <h1 id="main-heading" tabindex="-1" covMainHeading class="hub-hero__title">
+      @if (auth.account(); as account) {
+        Bem-vindo, {{ account.username }}
+      } @else {
+        Central do Aventureiro
+      }
+    </h1>
+
+    <p class="hub-hero__subtitle">
+      Crie seu personagem sem classes com prévia 3D Babylon.js + Havok, evolua habilidades em
+      cascata, simule negociações no Bazar e orquestre ferramentas via Devkit IA.
+    </p>
 
     <div class="hub-hero__actions">
       <a routerLink="/personagem" class="cov-btn cov-btn--primary">Criar Personagem</a>
       @if (auth.canAccessProtectedFeatures()) {
-        <a routerLink="/devkit" class="cov-btn cov-btn--secondary">Assistente Devkit IA</a>
+        <a routerLink="/devkit" class="cov-btn cov-btn--ghost">Assistente Devkit IA</a>
       } @else {
         <button
           type="button"
-          class="cov-btn cov-btn--secondary"
+          class="cov-btn cov-btn--ghost"
           covRequiresAccount="Assistente Devkit MCP"
           lockedDescription="Orquestra ferramentas @covenant/mcp via LangGraph e Gemini com aprovação humana (HITL)."
           lockedRoute="/devkit"
@@ -31,42 +34,60 @@
         </button>
       }
       @if (!auth.isAuthenticated()) {
-        <button type="button" class="cov-btn cov-btn--secondary" (click)="requestAccountLogin()">
+        <button type="button" class="cov-btn cov-btn--ghost" (click)="requestAccountLogin()">
           Entrar / Criar Conta
         </button>
       }
-      <a routerLink="/" class="cov-btn cov-btn--secondary">Tela de Título</a>
+      <a routerLink="/" class="cov-btn cov-btn--ghost">Tela de Título</a>
     </div>
   </header>
 
   <ul class="hub-grid" aria-label="Módulos disponíveis">
     @for (mod of modules; track mod.id) {
-      <li class="cov-glass-card hub-card">
+      <li class="cov-panel-card hub-card">
         <div class="hub-card__head">
-          <span class="hub-card__key tabular-nums">{{ mod.shortcut }}</span>
-          <span class="hub-card__access">
-            {{ mod.requiresAccount ? (auth.devFeaturesUnlocked() ? 'Livre em Dev' : 'Conta Covenant') : 'Público' }}
-          </span>
+          <img
+            class="hub-card__icon"
+            [src]="moduleIconSrc(mod.id)"
+            width="28"
+            height="28"
+            alt=""
+            aria-hidden="true"
+          />
+          <div class="hub-card__meta">
+            <span class="hub-card__access">
+              {{
+                mod.requiresAccount
+                  ? auth.devFeaturesUnlocked()
+                    ? 'Livre em Dev'
+                    : 'Conta Covenant'
+                  : 'Público'
+              }}
+            </span>
+            <span class="hub-card__key tabular-nums">{{ mod.shortcut }}</span>
+          </div>
         </div>
 
         <h2 class="hub-card__title">{{ mod.label }}</h2>
         <p class="hub-card__desc">{{ mod.summary }}</p>
 
-        @if (mod.requiresAccount && !auth.canAccessProtectedFeatures()) {
-          <button
-            type="button"
-            class="cov-btn cov-btn--secondary hub-card__cta"
-            [covRequiresAccount]="mod.label"
-            [lockedDescription]="mod.summary"
-            [lockedRoute]="mod.route"
-          >
-            Desbloquear {{ mod.label }}
-          </button>
-        } @else {
-          <a [routerLink]="mod.route" class="cov-btn cov-btn--primary hub-card__cta">
-            Acessar {{ mod.label }} →
-          </a>
-        }
+        <div class="hub-card__footer">
+          @if (mod.requiresAccount && !auth.canAccessProtectedFeatures()) {
+            <button
+              type="button"
+              class="hub-card__link"
+              [covRequiresAccount]="mod.label"
+              [lockedDescription]="mod.summary"
+              [lockedRoute]="mod.route"
+            >
+              Desbloquear {{ mod.label }} →
+            </button>
+          } @else {
+            <a [routerLink]="mod.route" class="hub-card__link">
+              Acessar {{ mod.label }} →
+            </a>
+          }
+        </div>
       </li>
     }
   </ul>

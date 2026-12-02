@@ -1,31 +1,32 @@
 <section class="studio-page" aria-labelledby="main-heading">
   <header class="cov-glass-card studio-header">
     <div class="studio-header__copy">
-      <span class="cov-badge">ESTÚDIO HOLOGRÁFICO · EVOLUÇÃO SEM NÍVEL</span>
+      <div class="studio-header__eyebrow">
+        <cov-crest-mark [size]="18" svgClass="studio-header__seal" />
+        <span>Forja Covenant · Evolução Sem Nível</span>
+      </div>
       <h1 id="main-heading" tabindex="-1" covMainHeading class="studio-header__title">
-        Criação, Prática &amp; Bazar de Personagem
+        Criação de Personagem
       </h1>
       <p class="studio-header__subtitle">
-        Visualize seu modelo 3D no estúdio holográfico, distribua os 7 atributos iniciais, evolua
-        sem nível pela prática de skills e negocie personagens veteranos no Bazar.
+        Prévia 3D Babylon.js + Havok no Pavilhão da Forja, 7 atributos iniciais, evolução em cascata
+        e Bazar de veteranos.
       </p>
     </div>
 
     <div class="studio-header__tabs">
       <button
         type="button"
-        class="cov-btn"
-        [class.cov-btn--primary]="store.activeTab() === 'create'"
-        [class.cov-btn--secondary]="store.activeTab() !== 'create'"
+        class="cov-chip"
+        [attr.aria-pressed]="store.activeTab() === 'create'"
         (click)="store.openCreateTab()"
       >
         Criar Personagem
       </button>
       <button
         type="button"
-        class="cov-btn"
-        [class.cov-btn--primary]="store.activeTab() === 'sheet'"
-        [class.cov-btn--secondary]="store.activeTab() !== 'sheet'"
+        class="cov-chip"
+        [attr.aria-pressed]="store.activeTab() === 'sheet'"
         [disabled]="!store.activeSheet()"
         (click)="store.openSheetTab()"
       >
@@ -33,9 +34,8 @@
       </button>
       <button
         type="button"
-        class="cov-btn"
-        [class.cov-btn--primary]="store.activeTab() === 'bazaar'"
-        [class.cov-btn--secondary]="store.activeTab() !== 'bazaar'"
+        class="cov-chip"
+        [attr.aria-pressed]="store.activeTab() === 'bazaar'"
         (click)="store.openBazaarTab()"
       >
         Bazar de Chars
@@ -64,7 +64,7 @@
       }
       @case ('success') {
         @if (store.savedCharacters().length > 0) {
-          <nav class="cov-glass-card studio-roster" aria-label="Personagens salvos na conta">
+          <nav class="cov-panel-secondary studio-roster" aria-label="Personagens salvos na conta">
             <span class="studio-roster__label">Seus personagens:</span>
             <div class="studio-roster__items">
               @for (item of store.savedCharacters(); track item.id) {

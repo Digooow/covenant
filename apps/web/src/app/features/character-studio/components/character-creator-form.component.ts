@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   CHARACTER_ATTRIBUTES_META,
   CHARACTER_BASE_ATTRIBUTE,
@@ -24,12 +25,13 @@ type ReferenceTab = 'archetypes' | 'professions' | 'skills';
 
 @Component({
   selector: 'cov-character-creator-form',
-  imports: [CharacterAvatarPreviewComponent, CharacterRadarChartComponent],
+  imports: [RouterLink, CharacterAvatarPreviewComponent, CharacterRadarChartComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './character-creator-form.component.html',
   styleUrl: './character-creator-form.component.scss',
 })
 export class CharacterCreatorFormComponent {
+  readonly Math = Math;
   readonly store = inject(CharacterStudioStore);
   readonly auth = inject(AuthStore);
 

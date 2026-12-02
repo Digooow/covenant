@@ -3,42 +3,36 @@
   gap: var(--game-space-3);
   margin: 0;
   padding: var(--game-space-3);
-  border-radius: var(--game-radius-md);
-  border: 1px solid var(--game-holo-border);
-  background: var(--game-holo-surface);
-  box-shadow: 0 0 24px var(--game-holo-glow);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-gold-soft);
+  background: rgba(12, 15, 22, 0.38);
 }
 
 .char-holo.is-compact {
   gap: var(--game-space-2);
+  background: var(--game-holo-surface);
 }
 
 .char-holo__viewport {
   position: relative;
   display: grid;
   place-items: center;
-  min-block-size: 18.5rem;
-  border-radius: var(--game-radius-md);
+  min-block-size: 22rem;
+  border-radius: var(--game-radius-xs);
   border: 1px solid var(--game-stage-ring);
   background: var(--game-stage-bg);
   overflow: hidden;
 }
 
 .char-holo.is-compact .char-holo__viewport {
-  min-block-size: 15.5rem;
+  min-block-size: 16rem;
 }
 
 .char-holo__scanlines {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--game-holo-scanline) 0,
-    var(--game-holo-scanline) 1px,
-    transparent 1px,
-    transparent 4px
-  );
+  background: radial-gradient(circle at 50% 82%, rgba(212, 175, 55, 0.14), transparent 58%);
 }
 
 .char-holo__mode,
@@ -46,18 +40,18 @@
   position: absolute;
   inset-block-start: var(--game-space-2);
   z-index: 2;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--game-radius-pill);
-  border: 1px solid var(--game-border-subtle);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-gold-soft);
   background: var(--game-stage-badge-bg);
   font-family: var(--game-font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .char-holo__mode {
   inset-inline-start: var(--game-space-2);
-  color: var(--game-cyan);
+  color: var(--game-ink-gold);
 }
 
 .char-holo__loading {
@@ -68,14 +62,14 @@
 .char-holo__canvas {
   display: block;
   inline-size: 100%;
-  block-size: 18.5rem;
+  block-size: 22rem;
   cursor: grab;
   touch-action: pan-y;
 }
 
 .char-holo.is-compact .char-holo__canvas,
 .char-holo.is-compact .char-holo__fallback {
-  block-size: 15.5rem;
+  block-size: 16rem;
 }
 
 .char-holo__canvas:active {
@@ -87,14 +81,14 @@
   display: grid;
   place-items: center;
   inline-size: 100%;
-  block-size: 18.5rem;
+  block-size: 22rem;
   padding: var(--game-space-4);
 }
 
 .char-holo__beam {
   position: absolute;
-  inset-inline: 18%;
-  inset-block: 14% 22%;
+  inset-inline: 22%;
+  inset-block: 16% 24%;
   background: linear-gradient(180deg, var(--game-holo-beam-edge), var(--game-holo-beam-core));
   clip-path: polygon(16% 0%, 84% 0%, 100% 100%, 0% 100%);
   pointer-events: none;
@@ -103,7 +97,7 @@
 .char-holo__pedestal {
   position: absolute;
   inset-block-end: 1.25rem;
-  inline-size: 10.5rem;
+  inline-size: 11rem;
   block-size: 2.2rem;
   border-radius: var(--game-radius-pill);
   border: 1px solid var(--game-stage-ring);
@@ -117,17 +111,17 @@
   justify-items: center;
   gap: 0.25rem;
   padding: var(--game-space-3) var(--game-space-4);
-  border-radius: var(--game-radius-md);
-  border: 1px solid var(--game-holo-border);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-gold-soft);
   background: var(--game-holo-surface-deep);
   text-align: center;
 }
 
 .char-holo__emblem-tag {
   font-family: var(--game-font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: var(--game-cyan);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--game-ink-gold);
 }
 
 .char-holo__emblem-title {
@@ -144,6 +138,7 @@
 .char-holo__controls {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--game-space-1);
   margin: 0;
   padding: 0;
@@ -153,13 +148,13 @@
 
 .char-holo__clip-btn,
 .char-holo__ctrl-btn {
-  border-radius: var(--game-radius-sm);
-  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
   background: var(--game-stage-control-bg);
   color: var(--game-ink-primary);
   font: inherit;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color var(--game-motion-fast-ms) ease,
@@ -168,12 +163,12 @@
 
 .char-holo__clip-btn {
   min-block-size: 2rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.65rem;
 }
 
 .char-holo__ctrl-btn {
   min-block-size: 2.5rem;
-  padding: 0.3rem 0.68rem;
+  padding: 0.3rem 0.75rem;
 }
 
 .char-holo__clip-btn[aria-pressed='true'],
@@ -187,6 +182,10 @@
   display: grid;
   gap: var(--game-space-1);
   min-inline-size: 0;
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-glass-bg);
 }
 
 .char-portrait__badges {
@@ -199,16 +198,18 @@
 .char-portrait__classless {
   display: inline-block;
   padding: 0.15rem 0.55rem;
-  border-radius: var(--game-radius-pill);
-  border: 1px solid var(--game-sapphire);
-  background: var(--game-surface-elevated);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-panel-inset-bg);
   color: var(--game-ink-primary);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .char-portrait__name {
+  font-family: var(--game-font-serif);
   font-size: 1.125rem;
+  letter-spacing: 0.04em;
   color: var(--game-ink-primary);
   overflow-wrap: anywhere;
 }

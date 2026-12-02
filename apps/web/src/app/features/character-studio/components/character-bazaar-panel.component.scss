@@ -24,7 +24,10 @@
 
 .bazaar-hero__title {
   margin: 0;
+  font-family: var(--game-font-serif);
   font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--game-ink-primary);
 }
 

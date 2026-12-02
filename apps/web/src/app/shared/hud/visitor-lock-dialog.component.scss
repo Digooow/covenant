@@ -1,11 +1,12 @@
 .visitor-dialog {
   padding: 0;
-  border: 1px solid var(--game-border-gold);
-  border-radius: var(--game-radius-lg);
+  border: 1px solid var(--game-border-gold-soft);
+  border-image: url('/assets/ui-kit/panel-modal.png') 30 / 15px / 0 stretch;
+  border-radius: var(--game-radius-xs);
   background: var(--game-surface-solid);
   color: var(--game-ink-primary);
-  inline-size: min(30rem, calc(100vw - 2rem));
-  max-block-size: calc(100dvh - 2rem);
+  inline-size: min(31rem, calc(100vw - 1.5rem));
+  max-block-size: calc(100dvh - 1.5rem);
   overflow-y: auto;
   box-shadow: var(--game-shadow-dialog);
 }
@@ -22,32 +23,36 @@
 
 .visitor-dialog__badge {
   justify-self: start;
-  padding: 0.25rem 0.625rem;
-  border-radius: var(--game-radius-pill);
-  border: 1px solid var(--game-border-gold);
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-gold-soft);
+  background: var(--game-panel-inset-bg);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--game-border-gold);
+  letter-spacing: 0.1em;
+  color: var(--game-ink-gold);
 }
 
 .visitor-dialog__title {
   margin: 0;
-  font-size: 1.25rem;
+  font-family: var(--game-font-serif);
+  font-size: 1.3rem;
+  font-weight: 600;
   line-height: 1.25;
+  color: var(--game-ink-primary);
 }
 
 .visitor-dialog__desc,
 .visitor-dialog__meta,
 .auth-field__hint {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   color: var(--game-ink-muted);
 }
 
 .visitor-dialog__meta code {
   font-family: var(--game-font-mono);
-  color: var(--game-ink-primary);
+  color: var(--game-ink-gold);
 }
 
 .auth-tabs {
@@ -61,17 +66,24 @@
 }
 
 .auth-tabs__btn {
-  min-block-size: 2.75rem;
-  border-radius: var(--game-radius-sm);
-  border: 1px solid var(--game-border-subtle);
-  background: var(--game-surface-elevated);
+  min-block-size: 2.65rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  border-image: url('/assets/ui-kit/tab-inactive.png') 16 fill / 8px / 0 stretch;
+  background: var(--game-filter-chip-bg);
+  color: var(--game-ink-muted);
+  font-size: 0.78rem;
   font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .auth-tabs__btn.is-active {
   border-color: var(--game-border-gold);
-  background: var(--game-crimson);
+  border-image-source: url('/assets/ui-kit/tab-active.png');
+  background: var(--game-filter-chip-active-bg);
+  color: var(--game-ink-gold);
 }
 
 .auth-form,
@@ -81,17 +93,22 @@
 }
 
 .auth-field__label {
-  font-size: 0.875rem;
-  font-weight: 700;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--game-ink-primary);
 }
 
 .auth-field__input {
   min-block-size: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border-radius: var(--game-radius-sm);
-  border: 1px solid var(--game-border-subtle);
-  background: var(--game-surface-paper);
-  color: var(--game-ink-on-light);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-panel-inset-bg);
+  color: var(--game-ink-primary);
+}
+
+.auth-field__input:focus {
+  border-color: var(--game-border-gold);
 }
 
 .auth-field__input[aria-invalid='true'] {
@@ -102,23 +119,23 @@
 .auth-form__error {
   margin: 0;
   padding: var(--game-space-2) var(--game-space-3);
-  border-radius: var(--game-radius-sm);
+  border-radius: var(--game-radius-xs);
   border: 1px solid var(--game-danger);
   background: var(--game-status-error-bg);
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--game-amber);
+  color: var(--game-hud-error-ink);
 }
 
 .auth-form__success {
   margin: 0;
   padding: var(--game-space-2) var(--game-space-3);
-  border-radius: var(--game-radius-sm);
+  border-radius: var(--game-radius-xs);
   border: 1px solid var(--game-emerald);
   background: var(--game-status-ok-bg);
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--game-emerald);
+  color: var(--game-hud-ok-ink);
 }
 
 .auth-links {
@@ -129,11 +146,11 @@
 }
 
 .auth-links__btn {
-  min-block-size: 2.75rem;
+  min-block-size: 2.5rem;
   padding: 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--game-border-gold);
+  color: var(--game-ink-gold);
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: underline;
@@ -163,7 +180,7 @@
 
 .auth-sso__hint code {
   font-family: var(--game-font-mono);
-  color: var(--game-ink-primary);
+  color: var(--game-ink-gold);
 }
 
 .visitor-dialog__actions {
@@ -177,20 +194,25 @@
 .visitor-dialog__btn-primary,
 .visitor-dialog__btn-secondary {
   min-block-size: 2.75rem;
-  padding: 0.625rem 1.125rem;
-  border-radius: var(--game-radius-sm);
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--game-radius-xs);
+  font-size: 0.78rem;
   font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .visitor-dialog__btn-primary {
-  border: 0;
-  background: var(--game-crimson);
-  color: var(--game-ink-on-accent);
+  border: 1px solid var(--game-border-gold);
+  border-image: url('/assets/ui-kit/button-primary-normal.png') 38 fill / 16px / 0 stretch;
+  background: var(--game-gold-btn-bg);
+  color: var(--game-gold-btn-ink);
 }
 
 .visitor-dialog__btn-primary:hover:not(:disabled) {
-  background: var(--game-crimson-deep);
+  border-image-source: url('/assets/ui-kit/button-primary-hover.png');
+  background: var(--game-gold-btn-hover);
 }
 
 .visitor-dialog__btn-primary:disabled {
@@ -199,8 +221,10 @@
 }
 
 .visitor-dialog__btn-secondary {
-  border: 1px solid var(--game-border-subtle);
-  background: transparent;
+  border: 1px solid var(--game-border-silver-soft);
+  border-image: url('/assets/ui-kit/button-ghost-normal.png') 38 fill / 16px / 0 stretch;
+  background: var(--game-ghost-bg);
+  color: var(--game-ink-gold);
 }
 
 .visitor-dialog__btn-secondary:disabled {

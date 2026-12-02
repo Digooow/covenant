@@ -23,7 +23,7 @@
 
 | Módulo | Rota | Acesso | Estado |
 | :--- | :--- | :---: | :--- |
-| **Tela Inicial & Hub** | `/` e `/inicio` | Público | **Ativo** (`TitleScreenComponent` sem topbar → `HomeHubComponent` com background oficial em variantes WebP responsivas `covenant-cidadela-costeira-{portrait,1280,1920}.webp` (≈79/124/263 KiB; geradas por `npm run assets:backdrops` a partir do master em `art-source/backgrounds/`)) |
+| **Tela Inicial & Hub** | `/` e `/inicio` | Público | **Ativo** (`TitleScreenComponent` sem topbar → `HomeHubComponent` com identidade visual Obsidian & Champagne Gold (`#0B0D11` / `#12161E` frosted glass + `#D4AF37`), fontes OFL auto-hospedadas (`Cinzel`, `Plus Jakarta Sans`, `JetBrains Mono`), UI kit 9-slice em `ui-kit/`, 36 ícones em `icons/`, selos em `brand/` e cenários contextuais WebP responsivos gerados por `npm run assets:backdrops` a partir de `art-source/backgrounds/`) |
 | **Estúdio de Personagem 3D** | `/personagem` | Público (prévia) / Conta (salvar) | **Ativo** (Holograma 3D Babylon.js 9 + Havok WASM, radar heptagonal, prática sem nível, classes emergentes, 15 profissões e Bazar) |
 | **Assistente Devkit IA** | `/devkit` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Ativo** (`StateGraph` LangGraph + Gemini/fallback + `@covenant/mcp/server` + `PostgresSaver` + RAG híbrido `pgvector`/FTS) |
 | **Mundo & Combate** | `/mundo` e `/combate` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Em construção** (pré-visualizações de status e contratos base) |
@@ -36,7 +36,7 @@
   - `@covenant/shared` (`packages/shared`) — Contratos Zod v4 (`AccountProfileSchema`, `AccountRoleSchema`, `Character*`, `DevkitAgent*`, `events.schemas`, `rbac.schemas`, `telemetry.schemas`, `platform.constants`) e domínio puro.
   - `@covenant/mcp` (`apps/mcp`) — Servidor MCP (`stdio` e `InMemoryTransport`) com `10` ferramentas, `5` resources (`covenant://devkit/*`) e `3` prompts.
   - `covenant-api` (`apps/api`) — API NestJS 11 BFF stateless com cookies `HttpOnly`, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth2 PKCE, LGPD (`AccountGdprService`), `CharactersModule`, `DevkitAgentModule`, `EventsModule` (Outbox *atomic lease* -> Kafka -> `/ws/world`) e `11` modelos / `4` enums no [`schema.prisma`](apps/api/prisma/schema.prisma) ([migração inicial](apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql)).
-  - `covenant-web` (`apps/web`) — SPA Angular 22 Zoneless com tokens exclusivos `--game-*`, classes `.cov-*` e CSP estrita (`'self'`, `blob:`, `'wasm-unsafe-eval'`).
+  - `covenant-web` (`apps/web`) — SPA Angular 22 Zoneless com tokens exclusivos `--game-*`, primitivos `.cov-*` (9-slice em `apps/web/public/assets/ui-kit/`), 36 ícones line-art (`icons/`), emblemas (`brand/`), fontes `.woff2` OFL em `fonts/` e CSP estrita (`'self'`, `blob:`, `'wasm-unsafe-eval'`).
 
 ---
 

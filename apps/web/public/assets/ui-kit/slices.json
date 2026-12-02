@@ -1,0 +1,420 @@
+{
+ "panel-primary": {
+  "size": [
+   256,
+   256
+  ],
+  "slice": {
+   "left": 30,
+   "top": 30,
+   "right": 30,
+   "bottom": 30
+  }
+ },
+ "panel-secondary": {
+  "size": [
+   256,
+   256
+  ],
+  "slice": {
+   "left": 24,
+   "top": 24,
+   "right": 24,
+   "bottom": 24
+  }
+ },
+ "panel-modal": {
+  "size": [
+   256,
+   256
+  ],
+  "slice": {
+   "left": 30,
+   "top": 30,
+   "right": 30,
+   "bottom": 30
+  }
+ },
+ "card": {
+  "size": [
+   256,
+   256
+  ],
+  "slice": {
+   "left": 26,
+   "top": 26,
+   "right": 26,
+   "bottom": 26
+  }
+ },
+ "tooltip": {
+  "size": [
+   128,
+   128
+  ],
+  "slice": {
+   "left": 20,
+   "top": 20,
+   "right": 20,
+   "bottom": 20
+  }
+ },
+ "button-primary-normal": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-primary-hover": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-primary-pressed": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-primary-disabled": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-ghost-normal": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-ghost-hover": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-ghost-pressed": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-ghost-disabled": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "bar-frame": {
+  "size": [
+   512,
+   36
+  ],
+  "slice": {
+   "left": 14,
+   "top": 14,
+   "right": 14,
+   "bottom": 14
+  }
+ },
+ "bar-fill-health": {
+  "size": [
+   500,
+   24
+  ],
+  "slice": {
+   "left": 10,
+   "top": 10,
+   "right": 10,
+   "bottom": 10
+  },
+  "insetInFrame": 6
+ },
+ "bar-fill-mana": {
+  "size": [
+   500,
+   24
+  ],
+  "slice": {
+   "left": 10,
+   "top": 10,
+   "right": 10,
+   "bottom": 10
+  },
+  "insetInFrame": 6
+ },
+ "bar-fill-stamina": {
+  "size": [
+   500,
+   24
+  ],
+  "slice": {
+   "left": 10,
+   "top": 10,
+   "right": 10,
+   "bottom": 10
+  },
+  "insetInFrame": 6
+ },
+ "bar-fill-xp": {
+  "size": [
+   500,
+   24
+  ],
+  "slice": {
+   "left": 10,
+   "top": 10,
+   "right": 10,
+   "bottom": 10
+  },
+  "insetInFrame": 6
+ },
+ "slot-normal": {
+  "size": [
+   128,
+   128
+  ]
+ },
+ "slot-hover": {
+  "size": [
+   128,
+   128
+  ]
+ },
+ "slot-selected": {
+  "size": [
+   128,
+   128
+  ]
+ },
+ "slot-locked": {
+  "size": [
+   128,
+   128
+  ]
+ },
+ "hotbar-slot-normal": {
+  "size": [
+   120,
+   120
+  ]
+ },
+ "hotbar-slot-active": {
+  "size": [
+   120,
+   120
+  ]
+ },
+ "hotbar-tray": {
+  "size": [
+   1200,
+   160
+  ],
+  "slice": {
+   "left": 28,
+   "top": 28,
+   "right": 28,
+   "bottom": 28
+  }
+ },
+ "compass-ring": {
+  "size": [
+   320,
+   320
+  ]
+ },
+ "compass-needle": {
+  "size": [
+   64,
+   64
+  ],
+  "pivot": "center"
+ },
+ "divider": {
+  "size": [
+   1024,
+   24
+  ],
+  "stretch": "horizontal"
+ },
+ "tab-inactive": {
+  "size": [
+   240,
+   72
+  ],
+  "slice": {
+   "left": 16,
+   "top": 16,
+   "right": 16,
+   "bottom": 16
+  }
+ },
+ "tab-active": {
+  "size": [
+   240,
+   72
+  ],
+  "slice": {
+   "left": 16,
+   "top": 16,
+   "right": 16,
+   "bottom": 16
+  }
+ },
+ "checkbox-off": {
+  "size": [
+   48,
+   48
+  ]
+ },
+ "checkbox-on": {
+  "size": [
+   48,
+   48
+  ]
+ },
+ "toggle-off": {
+  "size": [
+   104,
+   56
+  ]
+ },
+ "toggle-on": {
+  "size": [
+   104,
+   56
+  ]
+ },
+ "input-normal": {
+  "size": [
+   480,
+   88
+  ],
+  "slice": {
+   "left": 18,
+   "top": 18,
+   "right": 18,
+   "bottom": 18
+  }
+ },
+ "input-focus": {
+  "size": [
+   480,
+   88
+  ],
+  "slice": {
+   "left": 18,
+   "top": 18,
+   "right": 18,
+   "bottom": 18
+  }
+ },
+ "input-error": {
+  "size": [
+   480,
+   88
+  ],
+  "slice": {
+   "left": 18,
+   "top": 18,
+   "right": 18,
+   "bottom": 18
+  }
+ },
+ "close-normal": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "close-hover": {
+  "size": [
+   64,
+   64
+  ]
+ },
+ "button-danger-normal": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ },
+ "button-danger-hover": {
+  "size": [
+   480,
+   128
+  ],
+  "slice": {
+   "left": 38,
+   "top": 38,
+   "right": 38,
+   "bottom": 38
+  },
+  "contentPadding": 20
+ }
+}

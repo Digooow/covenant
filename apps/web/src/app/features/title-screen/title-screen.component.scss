@@ -1,8 +1,13 @@
+:host {
+  display: block;
+  inline-size: 100%;
+}
+
 .start-screen {
   position: relative;
   display: grid;
   place-items: center;
-  min-block-size: calc(100dvh - 5rem);
+  min-block-size: calc(100dvh - 4.5rem);
   padding: var(--game-space-4) var(--game-space-3);
 }
 
@@ -13,84 +18,81 @@
   justify-items: center;
   text-align: center;
   gap: var(--game-space-3);
-  inline-size: min(29rem, 100%);
-  padding: var(--game-space-6) var(--game-space-5);
-  border-radius: var(--game-radius-lg);
-  border: 2px solid var(--game-border-gold);
-  background: var(--game-glass-bg);
+  inline-size: min(25.5rem, 100%);
+  padding: clamp(2rem, 4vw, 2.75rem) clamp(1.5rem, 3.5vw, 2.5rem);
   box-shadow: var(--game-shadow-hero);
 }
 
 .start-card__emblem {
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
-}
-
-.start-card__eyebrow {
-  padding: 0.25rem 0.75rem;
-  border-radius: var(--game-radius-pill);
-  border: 1px solid var(--game-border-subtle);
-  background: var(--game-panel-inset-bg);
-  color: var(--game-border-gold);
-  font-family: var(--game-font-mono);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  inline-size: clamp(7.5rem, 20vw, 9.75rem);
+  block-size: auto;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
 }
 
 .start-card__title {
-  margin: 0;
-  font-size: clamp(2.25rem, 6vw, 3.35rem);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
-  color: var(--game-ink-primary);
+  margin: var(--game-space-1) 0 0;
+  font-family: var(--game-font-serif);
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-transform: uppercase;
+  color: var(--game-ink-gold);
 }
 
-.start-card__subtitle {
+.start-card__eyebrow {
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.5;
   color: var(--game-ink-muted);
-  max-inline-size: 34ch;
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
 .start-card__cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: min(14rem, 100%);
-  min-block-size: 3.125rem;
-  padding: 0.75rem 1.75rem;
-  margin-top: var(--game-space-1);
-  border-radius: var(--game-radius-sm);
-  border: 2px solid var(--game-border-gold);
-  background: var(--game-crimson);
-  color: var(--game-ink-on-accent);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  box-shadow: var(--game-hud-pill-shadow);
-  transition:
-    background-color var(--game-motion-fast-ms) ease,
-    transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
-}
-
-.start-card__cta:hover {
-  background: var(--game-crimson-deep);
-}
-
-.start-card__cta:active {
-  transform: translateY(2px);
+  min-inline-size: min(16.5rem, 100%);
+  min-block-size: 3.15rem;
+  margin-block-start: var(--game-space-2);
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
 }
 
 .start-card__prompt {
-  font-family: var(--game-font-mono);
+  font-family: var(--game-font-sans);
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  color: var(--game-cyan);
-  animation: start-blink 1.5s ease-in-out infinite;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: var(--game-ink-muted);
+  animation: start-blink 2.2s ease-in-out infinite;
+}
+
+.start-status {
+  position: fixed;
+  inset-block-start: var(--game-space-3);
+  inset-inline-start: var(--game-space-3);
+  z-index: var(--game-z-stage);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.start-status__dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: var(--game-emerald);
+}
+
+@media (max-width: 720px) {
+  .start-status {
+    position: static;
+    margin-block-start: var(--game-space-3);
+  }
 }
 
 @keyframes start-blink {
@@ -99,7 +101,7 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.55;
   }
 }
 

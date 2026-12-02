@@ -7,40 +7,16 @@
     aria-controls="cov-modules-popover"
     (click)="toggled.emit()"
   >
-    <svg
-      class="hud-menu-icon"
+    <img
+      src="/assets/icons/icon-compass.png"
       width="14"
       height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      alt=""
       aria-hidden="true"
-    >
-      <rect x="2" y="2" width="5" height="5" rx="1" />
-      <rect x="9" y="2" width="5" height="5" rx="1" />
-      <rect x="2" y="9" width="5" height="5" rx="1" />
-      <rect x="9" y="9" width="5" height="5" rx="1" />
-    </svg>
+    />
     <span class="hud-menu-key tabular-nums" aria-hidden="true">{{ activeModule().shortcut }}</span>
     <span class="hud-menu-label">{{ activeModule().label }}</span>
-    <svg
-      class="hud-menu-chevron"
-      [class.is-open]="open()"
-      width="12"
-      height="12"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 6l4 4 4-4" />
-    </svg>
+    <span class="hud-menu-chevron" [class.is-open]="open()" aria-hidden="true">▾</span>
   </button>
 
   <nav
@@ -74,19 +50,7 @@
                 <span class="hud-menu-item__desc">{{ mod.summary }}</span>
               </span>
               <span class="hud-menu-item__lock" aria-hidden="true">
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="7" width="10" height="7" rx="1.5" />
-                  <path d="M5 7V5a3 3 0 0 1 6 0v2" />
-                </svg>
+                <img src="/assets/icons/icon-lock.png" width="14" height="14" alt="" />
               </span>
             </button>
           } @else {

@@ -1,27 +1,128 @@
 @let mod = module();
 
-<section class="uc-shell" [attr.data-accent]="mod.accentHue" aria-labelledby="main-heading">
-  <article class="uc-card">
-    <div class="uc-info">
-      <div class="uc-badge-row">
-        <span class="uc-status-pill">
-          <span class="uc-status-dot" aria-hidden="true"></span>
-          <span>{{ mod.badge }}</span>
+<section class="uc-hud-shell" [attr.data-accent]="mod.accentHue" aria-labelledby="main-heading">
+  <div class="uc-hud-top">
+    <aside class="cov-panel-secondary uc-vitals-panel" aria-label="Status vital do aventureiro">
+      <div class="uc-vital-row">
+        <img src="/assets/icons/icon-health.png" width="16" height="16" alt="" aria-hidden="true" />
+        <div class="uc-bar-track">
+          <div class="uc-bar-fill uc-bar-fill--hp"></div>
+        </div>
+        <span class="uc-bar-val tabular-nums">1.560 / 2.000</span>
+      </div>
+      <div class="uc-vital-row">
+        <img src="/assets/icons/icon-mana.png" width="16" height="16" alt="" aria-hidden="true" />
+        <div class="uc-bar-track">
+          <div class="uc-bar-fill uc-bar-fill--mana"></div>
+        </div>
+        <span class="uc-bar-val tabular-nums">880 / 950</span>
+      </div>
+      <div class="uc-vital-row">
+        <img src="/assets/icons/icon-stamina.png" width="16" height="16" alt="" aria-hidden="true" />
+        <div class="uc-bar-track">
+          <div class="uc-bar-fill uc-bar-fill--stamina"></div>
+        </div>
+        <span class="uc-bar-val tabular-nums">60%</span>
+      </div>
+      <div class="uc-vital-foot">
+        <span class="uc-vital-char">
+          {{ auth.account()?.username ?? 'Viajante Livre' }} · Sem Nível
         </span>
+        <div class="uc-xp-track" aria-hidden="true">
+          <div class="uc-xp-fill" [style.width.%]="mod.progressPercent"></div>
+        </div>
+      </div>
+    </aside>
+
+    <aside class="cov-panel-secondary uc-quest-panel" aria-label="Missão ativa do módulo">
+      <div class="uc-quest-head">
+        <img src="/assets/icons/icon-quest.png" width="16" height="16" alt="" aria-hidden="true" />
+        <span class="uc-quest-tag">Missão Ativa · {{ mod.realmCode }}</span>
+      </div>
+      <strong class="uc-quest-title">{{ mod.milestoneLabel }}</strong>
+      <div class="uc-progress-head">
+        <span class="uc-progress-label">Progresso do Módulo</span>
+        <span class="uc-progress-pct tabular-nums">{{ mod.progressPercent }}%</span>
+      </div>
+    </aside>
+  </div>
+
+  <div class="uc-hud-stage">
+    <aside class="uc-compass-wrap" aria-label="Bússola e região do mapa">
+      <div class="uc-compass" aria-hidden="true">
+        <img
+          src="/assets/ui-kit/compass-ring.png"
+          width="148"
+          height="148"
+          alt=""
+          class="uc-compass__ring"
+        />
+        <img
+          src="/assets/ui-kit/compass-needle.png"
+          width="36"
+          height="36"
+          alt=""
+          class="uc-compass__needle"
+        />
       </div>
 
-      <h1 id="main-heading" tabindex="-1" covMainHeading class="uc-title">{{ mod.title }}</h1>
+      <div class="cov-panel-secondary uc-plaque">
+        <div class="uc-plaque-top">
+          <span class="uc-plaque-code tabular-nums">{{ mod.realmCode }}</span>
+          <strong class="uc-plaque-name">{{ mod.realmName }}</strong>
+        </div>
+        <span class="uc-plaque-role">{{ mod.realmRole }}</span>
+      </div>
+    </aside>
+
+    <article class="cov-glass-card uc-drawer">
+      <div class="uc-drawer__head">
+        <div class="uc-drawer__title-group">
+          <span class="uc-status-pill">
+            <img
+              src="/assets/icons/icon-inventory.png"
+              width="14"
+              height="14"
+              alt=""
+              aria-hidden="true"
+            />
+            <span>{{ mod.badge }}</span>
+          </span>
+          <h1 id="main-heading" tabindex="-1" covMainHeading class="uc-title">
+            {{ mod.title }}
+          </h1>
+        </div>
+        <a routerLink="/inicio" class="cov-close-btn" aria-label="Voltar ao Portal Inicial"></a>
+      </div>
+
+      <hr class="cov-divider" />
+
+      <div class="uc-equip-showcase" aria-label="Equipamento e brasão do módulo">
+        <ul class="uc-slot-col">
+          @for (slot of gearLeft; track slot.key) {
+            <li class="uc-slot" [title]="slot.label">
+              <img [src]="'/assets/icons/' + slot.icon + '.png'" width="28" height="28" alt="" />
+            </li>
+          }
+        </ul>
+
+        <div class="uc-emblem-center">
+          <div class="uc-emblem-core">
+            <cov-crest-mark variant="crest" [size]="84" svgClass="uc-crest-mark" />
+          </div>
+          <span class="uc-power-label tabular-nums">{{ mod.realmCode }} · Poder Base</span>
+        </div>
+
+        <ul class="uc-slot-col">
+          @for (slot of gearRight; track slot.key) {
+            <li class="uc-slot" [title]="slot.label">
+              <img [src]="'/assets/icons/' + slot.icon + '.png'" width="28" height="28" alt="" />
+            </li>
+          }
+        </ul>
+      </div>
+
       <p class="uc-subtitle">{{ mod.subtitle }}</p>
-
-      <div class="uc-progress-box" aria-label="Progresso do módulo">
-        <div class="uc-progress-head">
-          <span class="uc-progress-label">{{ mod.milestoneLabel }}</span>
-          <span class="uc-progress-pct tabular-nums">{{ mod.progressPercent }}%</span>
-        </div>
-        <div class="uc-progress-track" aria-hidden="true">
-          <div class="uc-progress-fill" [style.width.%]="mod.progressPercent"></div>
-        </div>
-      </div>
 
       <ul class="uc-specs" aria-label="Recursos previstos neste módulo">
         @for (spec of mod.specs; track spec.title) {
@@ -37,7 +138,7 @@
           @if (tab.requiresAccount && !auth.canAccessProtectedFeatures()) {
             <button
               type="button"
-              class="uc-tab"
+              class="cov-chip"
               [covRequiresAccount]="tab.tabLabel"
               [lockedDescription]="tab.subtitle"
               [lockedRoute]="tab.route"
@@ -47,8 +148,8 @@
           } @else {
             <a
               [routerLink]="tab.route"
-              class="uc-tab"
-              [class.is-current]="tab.id === mod.id"
+              class="cov-chip uc-tab-link"
+              [attr.aria-pressed]="tab.id === mod.id"
               [attr.aria-current]="tab.id === mod.id ? 'page' : null"
             >
               {{ tab.tabLabel }}
@@ -58,34 +159,36 @@
       </nav>
 
       <div class="uc-actions">
-        <a routerLink="/personagem" class="uc-cta uc-cta--primary">
+        <a routerLink="/personagem" class="cov-btn cov-btn--primary">
           Abrir Forja de Personagem
         </a>
-        <a routerLink="/devkit" class="uc-cta uc-cta--secondary">
+        <a routerLink="/devkit" class="cov-btn cov-btn--ghost">
           Abrir Assistente Devkit IA
         </a>
       </div>
-    </div>
+    </article>
+  </div>
 
-    <aside class="uc-diorama" aria-label="Diorama holográfico do módulo">
-      <div class="uc-stage">
-        <div class="uc-ring uc-ring--outer" aria-hidden="true"></div>
-        <div class="uc-ring uc-ring--inner" aria-hidden="true"></div>
-
-        <div class="uc-emblem-core">
-          <cov-crest-mark [size]="96" svgClass="uc-crest-mark" />
-        </div>
-
-        <div class="uc-pedestal" aria-hidden="true"></div>
-      </div>
-
-      <div class="uc-plaque">
-        <div class="uc-plaque-top">
-          <span class="uc-plaque-code tabular-nums">{{ mod.realmCode }}</span>
-          <strong class="uc-plaque-name">{{ mod.realmName }}</strong>
-        </div>
-        <span class="uc-plaque-role">{{ mod.realmRole }}</span>
-      </div>
-    </aside>
-  </article>
+  <nav class="uc-hotbar" aria-label="Barra rápida de habilidades">
+    @for (slot of hotbarSlots; track slot.key) {
+      <button
+        type="button"
+        class="uc-hotbar__slot"
+        [class.is-active]="activeHotbarKey() === slot.key"
+        [attr.aria-pressed]="activeHotbarKey() === slot.key"
+        [attr.aria-label]="slot.key + ' — ' + slot.label"
+        [title]="slot.label"
+        (click)="selectHotbarSlot(slot.key)"
+      >
+        <span class="uc-hotbar__key tabular-nums" aria-hidden="true">{{ slot.key }}</span>
+        <img
+          [src]="'/assets/icons/' + slot.icon + '.png'"
+          width="24"
+          height="24"
+          alt=""
+          aria-hidden="true"
+        />
+      </button>
+    }
+  </nav>
 </section>

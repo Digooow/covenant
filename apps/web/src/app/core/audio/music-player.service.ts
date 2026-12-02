@@ -90,6 +90,9 @@ export class MusicPlayerService implements OnDestroy {
 
   constructor() {
     if (this.isBrowser) {
+      if (this.hasBrowserActivation()) {
+        this.unlockedSignal.set(true);
+      }
       this.doc.addEventListener('visibilitychange', this.onVisibilityChange);
       this.bindGestureUnlockListeners();
     }
@@ -136,7 +139,7 @@ export class MusicPlayerService implements OnDestroy {
       return;
     }
 
-    if (!this.unlockedSignal() && !this.hasBrowserActivation()) {
+    if (!this.unlockedSignal()) {
       this.playbackStatusSignal.set('awaiting-gesture');
       return;
     }

@@ -555,7 +555,7 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
             {
               id: '550e8400-e29b-41d4-a716-446655440011',
               name: 'Kael',
-              originKey: 'wanderer',
+              originKey: 'highlands',
               level: 1,
               createdAt: new Date('2026-11-20T10:00:00.000Z'),
             },

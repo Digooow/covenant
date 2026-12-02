@@ -9,6 +9,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page.locator('#main-heading')).toContainText('Covenant');
     await expect(page.locator('.hud-topbar')).toHaveCount(0);
 
+    await expect(page.locator('.start-audio-pill')).toContainText('Ativar Trilha Sonora');
     await page.locator('.start-audio-pill').click();
     await expect(page.locator('.start-audio-pill')).toContainText('Theme da Tela Inicial');
 

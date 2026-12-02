@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { ESLint } from 'eslint';
@@ -9,6 +10,8 @@ import {
   scanRepositorySecrets,
   scanSecretsContent,
   validateApiDockerfileBuildContext,
+  validateCiWorkflowCodeqlGate,
+  validateCodeqlSarifDirectory,
   validateDeployWorkflowAndEdgeConfig,
   validatePrismaSchema,
 } from './ci-parity-checks.mjs';
@@ -544,6 +547,61 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     'needs: [verify]',
   ]) {
     assert.ok(ciYml.includes(requiredStep), `Missing CI gate invariant: ${requiredStep}`);
+  }
+
+  assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
+
+  const sarifTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-sarif-gate-'));
+  try {
+    fs.writeFileSync(
+      path.join(sarifTmpDir, 'clean.sarif'),
+      JSON.stringify({
+        runs: [
+          {
+            results: [
+              { ruleId: 'js/note-only', level: 'note', message: { text: 'Info only' } },
+              {
+                ruleId: 'js/suppressed',
+                level: 'error',
+                suppressions: [{ kind: 'inSource' }],
+                message: { text: 'Suppressed' },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.deepEqual(validateCodeqlSarifDirectory(sarifTmpDir), []);
+
+    fs.writeFileSync(
+      path.join(sarifTmpDir, 'finding.sarif'),
+      JSON.stringify({
+        runs: [
+          {
+            results: [
+              {
+                ruleId: 'js/sql-injection',
+                level: 'error',
+                message: { text: 'Unsafe SQL query' },
+                locations: [
+                  {
+                    physicalLocation: {
+                      artifactLocation: { uri: 'apps/api/src/example.ts' },
+                      region: { startLine: 42 },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const findings = validateCodeqlSarifDirectory(sarifTmpDir);
+    assert.equal(findings.length, 1);
+    assert.match(findings[0], /js\/sql-injection.*apps\/api\/src\/example\.ts:42/);
+  } finally {
+    fs.rmSync(sarifTmpDir, { recursive: true, force: true });
   }
 
   const uiGate = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');

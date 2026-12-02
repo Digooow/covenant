@@ -1,11 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { CHARACTER_INITIAL_PRESETS } from '@covenant/shared';
 import { OutboxStatus } from '@prisma/client';
 import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApiApp } from '../src/app.setup';
+import { validateApiEnv } from '../src/config/env.schema';
 import { CryptoService } from '../src/common/security/crypto.service';
 import { OpenTelemetryService } from '../src/common/telemetry/opentelemetry.service';
 import { PrismaService } from '../src/infra/prisma.service';
@@ -67,9 +70,13 @@ describe('Covenant API Integration E2E (Real Postgres + Redis + Kafka)', () => {
   beforeAll(async () => {
     backingHandle = await startIntegrationBackingServices();
 
+    const runtimeConfig = new ConfigService(validateApiEnv(process.env));
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(ConfigService)
+      .useValue(runtimeConfig)
+      .compile();
 
     app = moduleRef.createNestApplication({ bodyParser: false });
     configureApiApp(app);
@@ -178,28 +185,23 @@ describe('Covenant API Integration E2E (Real Postgres + Redis + Kafka)', () => {
     expect(dbTokens).toHaveLength(2);
     expect(dbTokens.filter((t) => t.revokedAt !== null)).toHaveLength(1);
 
+    const balancedPreset = CHARACTER_INITIAL_PRESETS[0];
+    if (!balancedPreset) {
+      throw new Error('Missing balanced character preset.');
+    }
+
     const characterPayload = {
       name: `Kael_${suffix.slice(0, 6)}`,
-      originKey: 'wanderer',
+      originKey: 'highlands',
       appearance: {
-        bodyType: 'masculine',
-        heightCm: 176,
-        build: 'athletic',
-        skinTone: '#d4a373',
+        bodyModel: 'male',
+        skinTone: 'ochre',
         hairStyle: 'short',
-        hairColor: '#2b2d42',
-        eyeColor: '#457b9d',
-        armorPalette: 'slate',
+        hairColor: 'obsidian',
+        outfitStyle: 'tunic',
+        outfitColor: 'slate',
       },
-      initialAttributes: {
-        physique: 3,
-        dexterity: 2,
-        stamina: 2,
-        magic: 1,
-        perception: 2,
-        willpower: 1,
-        handling: 1,
-      },
+      initialAttributes: balancedPreset.allocation,
     };
 
     const createCharacter = (expectedStatus: number) =>

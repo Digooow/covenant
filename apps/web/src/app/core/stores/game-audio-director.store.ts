@@ -46,7 +46,11 @@ export class GameAudioDirectorStore {
   readonly contextLabel = computed(() => this.resolution().contextLabel);
   readonly playbackStatus = this.musicPlayer.playbackStatus;
   readonly unlocked = this.musicPlayer.unlocked;
-  readonly isAwaitingGesture = computed(() => this.playbackStatus() === 'awaiting-gesture');
+  readonly isAwaitingGesture = computed(
+    () =>
+      this.playbackStatus() === 'awaiting-gesture' ||
+      (!this.unlocked() && this.playbackStatus() === 'idle'),
+  );
   readonly history = this.historySignal.asReadonly();
 
   constructor() {

@@ -218,6 +218,17 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     titleFixture.detectChanges();
     expect(titlePill.textContent).toContain('Theme da Tela Inicial');
 
+    titlePill.click();
+    TestBed.tick();
+    titleFixture.detectChanges();
+    expect(titlePill.textContent).toContain('Música: Desativada');
+
+    titlePill.click();
+    TestBed.tick();
+    await Promise.resolve();
+    titleFixture.detectChanges();
+    expect(titlePill.textContent).toContain('Theme da Tela Inicial');
+
     await router.navigateByUrl('/mundo');
     expect(router.url).toBe('/mundo');
     const panelFixture = TestBed.createComponent(WorldAudioPanelComponent);

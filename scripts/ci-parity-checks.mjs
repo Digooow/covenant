@@ -560,8 +560,83 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
   return errors;
 }
 
+function collectSarifFindingErrors(sarifFileName, parsed) {
+  const errors = [];
+  const runs = Array.isArray(parsed?.runs) ? parsed.runs : [];
+  for (const run of runs) {
+    const results = Array.isArray(run?.results) ? run.results : [];
+    for (const result of results) {
+      if (Array.isArray(result?.suppressions) && result.suppressions.length > 0) {
+        continue;
+      }
+      if (result?.kind === 'informational' || result?.kind === 'pass') {
+        continue;
+      }
+      const level = result?.level ?? 'warning';
+      if (level !== 'error' && level !== 'warning') {
+        continue;
+      }
+      const ruleId = result?.ruleId ?? 'codeql-rule';
+      const loc = result?.locations?.[0]?.physicalLocation;
+      const uri = loc?.artifactLocation?.uri ?? 'unknown-file';
+      const line = loc?.region?.startLine ?? '?';
+      const message = result?.message?.text ?? 'CodeQL security finding';
+      errors.push(`${sarifFileName} [${level}] ${ruleId} at ${uri}:${line} -> ${message}`);
+    }
+  }
+  return errors;
+}
+
+export function validateCodeqlSarifDirectory(sarifDir) {
+  if (!fs.existsSync(sarifDir)) {
+    return [`CodeQL SARIF directory not found: ${sarifDir}`];
+  }
+  const sarifFiles = fs
+    .readdirSync(sarifDir)
+    .filter((name) => name.toLowerCase().endsWith('.sarif'))
+    .sort();
+  if (sarifFiles.length === 0) {
+    return [`No .sarif files found in ${sarifDir}`];
+  }
+
+  const errors = [];
+  for (const fileName of sarifFiles) {
+    const fullPath = path.join(sarifDir, fileName);
+    try {
+      const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      errors.push(...collectSarifFindingErrors(fileName, parsed));
+    } catch (error) {
+      errors.push(`Invalid SARIF JSON in ${fileName}: ${error?.message ?? error}`);
+    }
+  }
+  return errors;
+}
+
+export function validateCiWorkflowCodeqlGate(repoRoot) {
+  const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
+  if (!fs.existsSync(ciPath)) {
+    return ['Missing .github/workflows/ci.yml.'];
+  }
+  const ciYml = fs.readFileSync(ciPath, 'utf8');
+  const errors = [];
+  for (const token of [
+    'github/codeql-action/init@v4',
+    'github/codeql-action/analyze@v4',
+    'output: codeql-results',
+    'ENABLE_CODEQL_UPLOAD',
+    'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',
+  ]) {
+    if (!ciYml.includes(token)) {
+      errors.push(`ci.yml missing CodeQL SAST gate invariant: ${token}`);
+    }
+  }
+  return errors;
+}
+
 function runCli() {
-  const args = new Set(process.argv.slice(2));
+  const rawArgs = process.argv.slice(2);
+  const args = new Set(rawArgs);
+  const sarifArg = rawArgs.find((arg) => arg.startsWith('--codeql-sarif='));
   const runAll = args.size === 0 || args.has('--all');
   const failures = [];
 
@@ -600,6 +675,16 @@ function runCli() {
       failures.push(...deployErrors.map((e) => `[deploy-config] ${e}`));
     } else {
       console.log('[ci-parity:deploy] PASSED: deploy.yml & Cloudflare edge headers/routes valid.');
+    }
+  }
+
+  if (sarifArg) {
+    const sarifDir = path.resolve(REPO_ROOT, sarifArg.slice('--codeql-sarif='.length));
+    const sarifErrors = validateCodeqlSarifDirectory(sarifDir);
+    if (sarifErrors.length > 0) {
+      failures.push(...sarifErrors.map((e) => `[codeql-sarif] ${e}`));
+    } else {
+      console.log(`[ci-parity:codeql-sarif] PASSED: 0 CodeQL error/warning findings in ${sarifDir}.`);
     }
   }
 

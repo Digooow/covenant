@@ -193,14 +193,29 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: '/language:javascript-typescript'
+          output: codeql-results
+          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}
+          upload-database: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'true' || 'false' }}
+
+      - name: Enforce CodeQL SARIF zero-finding gate
+        run: node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results
+
+      - name: Upload CodeQL SARIF report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: covenant-codeql-sarif
+          path: codeql-results/*.sarif
+          if-no-files-found: error
+          retention-days: 30
 
   integration-e2e:
     name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)

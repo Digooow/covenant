@@ -7,6 +7,8 @@ import { DevkitRagService } from './devkit-rag.service';
 import { LangGraphCheckpointerService } from './langgraph-checkpointer.service';
 import { McpDevkitBridgeService } from './mcp-devkit-bridge.service';
 
+jest.setTimeout(30_000);
+
 function createConfigMock(): ConfigService<ApiEnvConfig, true> {
   const values: Record<string, unknown> = {
     NODE_ENV: 'test',

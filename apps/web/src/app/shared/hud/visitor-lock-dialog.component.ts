@@ -11,6 +11,7 @@ import {
 import { type AuthDialogMode, AuthStore } from '../../core/stores/auth.store';
 import { DialogLightDismissDirective } from '../directives/dialog-light-dismiss.directive';
 import {
+  type AuthValidationField,
   validateAuthDialogSubmission,
   validateForgotPasswordEmail,
   validateResendVerificationEmail,
@@ -35,6 +36,7 @@ export class VisitorLockDialogComponent {
   readonly useBackupCode = signal(false);
   readonly resetCodeRequested = signal(false);
   readonly localValidationError = signal<string | null>(null);
+  readonly invalidField = signal<AuthValidationField | null>(null);
 
   readonly isSubmitting = computed(() => this.auth.mutationState().status === 'submitting');
   readonly activeErrorMessage = computed(() => {
@@ -58,6 +60,7 @@ export class VisitorLockDialogComponent {
         return;
       }
       this.localValidationError.set(null);
+      this.invalidField.set(null);
       this.mode.set(prompt.initialMode ?? 'login');
       const loggedAccount = this.auth.account();
       if (loggedAccount && !this.email()) this.email.set(loggedAccount.email);
@@ -65,9 +68,16 @@ export class VisitorLockDialogComponent {
     });
   }
 
+  isFieldInvalid(field: AuthValidationField): boolean {
+    const explicitField = this.invalidField();
+    if (explicitField !== null) return explicitField === field;
+    return this.activeErrorMessage() !== null;
+  }
+
   switchMode(nextMode: AuthDialogMode): void {
     this.mode.set(nextMode);
     this.localValidationError.set(null);
+    this.invalidField.set(null);
     this.otpCode.set('');
     this.auth.clearMutationFeedback();
   }
@@ -75,6 +85,7 @@ export class VisitorLockDialogComponent {
   onInputChange(field: 'username' | 'email' | 'password' | 'otpCode', event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.localValidationError.set(null);
+    this.invalidField.set(null);
     this.auth.clearMutationFeedback();
     if (field === 'username') this.username.set(value);
     else if (field === 'email') this.email.set(value);
@@ -92,6 +103,7 @@ export class VisitorLockDialogComponent {
     if (this.isSubmitting()) return;
     const result = validateResendVerificationEmail(this.email());
     if (!result.ok) {
+      this.invalidField.set(result.field);
       this.localValidationError.set(result.error);
       return;
     }
@@ -102,6 +114,7 @@ export class VisitorLockDialogComponent {
     if (this.isSubmitting()) return;
     const result = validateForgotPasswordEmail(this.email());
     if (!result.ok) {
+      this.invalidField.set(result.field);
       this.localValidationError.set(result.error);
       return;
     }
@@ -123,9 +136,11 @@ export class VisitorLockDialogComponent {
       resetCodeRequested: this.resetCodeRequested(),
     });
     if (!result.ok) {
+      this.invalidField.set(result.field ?? null);
       this.localValidationError.set(result.error);
       return;
     }
+    this.invalidField.set(null);
 
     const { command } = result;
     switch (command.kind) {
@@ -155,6 +170,7 @@ export class VisitorLockDialogComponent {
     const dialog = this.dialogRef()?.nativeElement;
     if (dialog) dialog.returnValue = '';
     this.localValidationError.set(null);
+    this.invalidField.set(null);
     this.password.set('');
     this.otpCode.set('');
     this.auth.dismissVisitorPrompt();

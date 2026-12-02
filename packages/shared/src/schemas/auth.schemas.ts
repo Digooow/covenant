@@ -24,7 +24,10 @@ export const RegisterAccountSchema = z
       .trim()
       .min(3, 'Nome de jogador deve ter ao menos 3 caracteres.')
       .max(24, 'Nome de jogador deve ter no máximo 24 caracteres.')
-      .regex(/^[a-zA-Z0-9_-]+$/, 'Use apenas letras, números, "_" ou "-".'),
+      .regex(
+        /^[a-zA-Z0-9_-]+$/,
+        'Nome de jogador: use apenas letras sem acento, números, "_" ou "-" (sem espaços).',
+      ),
     email: NormalizedEmailSchema,
     password: PasswordSchema,
   })

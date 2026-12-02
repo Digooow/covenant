@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="glade-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0e1116" />
+      <stop offset="48%" stop-color="#151922" />
+      <stop offset="82%" stop-color="#1c1f26" />
+      <stop offset="100%" stop-color="#2c5b31" />
+    </linearGradient>
+    <linearGradient id="sun-beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.28" />
+      <stop offset="55%" stop-color="#e6c277" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#151922" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="lantern-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#d98a2b" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#151922" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#glade-sky)" />
+
+  <polygon points="0,510 260,340 530,450 840,295 1140,430 1400,320 1600,400 1600,660 0,660" fill="#1c1f26" />
+  <polygon points="0,585 210,480 430,550 720,445 1030,545 1320,455 1600,535 1600,720 0,720" fill="#2a354d" opacity="0.65" />
+
+  <polygon points="0,0 420,0 1040,900 460,900" fill="url(#sun-beam)" />
+  <polygon points="180,0 560,0 1260,900 840,900" fill="url(#sun-beam)" opacity="0.7" />
+
+  <g fill="#19637d" opacity="0.32">
+    <ellipse cx="420" cy="610" rx="520" ry="90" />
+    <ellipse cx="1180" cy="635" rx="460" ry="78" />
+  </g>
+
+  <g stroke="#16121c" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="100,670 185,375 270,670" fill="#2c5b31" />
+    <polygon points="195,670 295,315 395,670" fill="#016e58" />
+    <polygon points="1185,675 1295,330 1405,675" fill="#016e58" />
+    <polygon points="1310,675 1415,380 1520,675" fill="#2c5b31" />
+  </g>
+
+  <g stroke="#16121c" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="685,650 725,445 785,445 810,650" fill="#5b524a" />
+    <polygon points="895,650 920,445 980,445 1020,650" fill="#5b524a" />
+    <polygon points="710,445 852,380 995,445 965,482 740,482" fill="#8a8478" />
+    <rect x="838" y="492" width="28" height="42" rx="4" fill="#151922" />
+    <circle cx="852" cy="513" r="10" fill="#f0ba5c" />
+  </g>
+
+  <circle cx="852" cy="513" r="165" fill="url(#lantern-halo)" />
+
+  <g stroke="#16121c" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="360,720 620,645 980,645 1240,720 1120,785 480,785" fill="#6f8a4b" />
+    <polygon points="480,785 1120,785 1060,900 540,900" fill="#5b4130" />
+    <polygon points="0,715 410,675 560,765 390,900 0,900" fill="#2c5b31" />
+    <polygon points="1190,675 1600,710 1600,900 1210,900 1040,765" fill="#2c5b31" />
+    <polygon points="560,765 800,720 1040,765 980,900 620,900" fill="#796550" />
+  </g>
+
+  <g fill="#f0ba5c" opacity="0.65">
+    <circle cx="670" cy="560" r="3" />
+    <circle cx="745" cy="595" r="2.5" />
+    <circle cx="945" cy="580" r="3" />
+    <circle cx="1015" cy="545" r="2.2" />
+    <circle cx="810" cy="465" r="2.5" />
+  </g>
+</svg>

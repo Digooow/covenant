@@ -12,7 +12,7 @@ const BOUNDARY_TARGETS = [
   'apps/api/prisma/schema.prisma',
   'apps/web/src',
   'apps/web/e2e',
-  'apps/web/public/_headers',
+  'apps/web/public',
   'scripts',
   'infra',
   '.github',
@@ -60,6 +60,35 @@ const LEGACY_TOKEN_RE = new RegExp(
   'g',
 );
 
+const LEGACY_BACKGROUND_FILE_RE = /(?:floresta-sol|cidade-anime)/i;
+const POKEBALL_FAVICON_COLORS_RE = /#dc2626[\s\S]*#f8fafc[\s\S]*#0f172a/i;
+
+function isScannableFile(entryName) {
+  return (
+    /\.(?:ts|html|scss|css|svg|py|mjs|js|json|yml|yaml|prisma|md|toml|properties|example|Dockerfile)$/.test(
+      entryName,
+    ) || entryName.startsWith('.env')
+  );
+}
+
+function auditPublicVisualBoundaries(violations) {
+  const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
+  if (fs.existsSync(bgDir)) {
+    for (const fileName of fs.readdirSync(bgDir)) {
+      if (LEGACY_BACKGROUND_FILE_RE.test(fileName)) {
+        violations.push(`apps/web/public/assets/backgrounds/${fileName}: legacy third-party IP background filename`);
+      }
+    }
+  }
+  const faviconSvgPath = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'favicon.svg');
+  if (fs.existsSync(faviconSvgPath)) {
+    const svgContent = fs.readFileSync(faviconSvgPath, 'utf8');
+    if (POKEBALL_FAVICON_COLORS_RE.test(svgContent)) {
+      violations.push('apps/web/public/assets/favicon.svg: legacy third-party IP favicon motif detected');
+    }
+  }
+}
+
 function collectTargetFiles(relPath, out = []) {
   const abs = path.join(REPO_ROOT, relPath);
   if (!fs.existsSync(abs)) {
@@ -88,7 +117,7 @@ function collectTargetFiles(relPath, out = []) {
     }
     if (entry.isDirectory()) {
       collectTargetFiles(childRel, out);
-    } else if (/\.(?:ts|html|scss|css|py|mjs|js|json|yml|yaml|prisma|md|toml|properties|example|Dockerfile)$/.test(entry.name) || entry.name.startsWith('.env')) {
+    } else if (isScannableFile(entry.name)) {
       out.push({ relPath: childRel, abs: path.join(abs, entry.name) });
     }
   }
@@ -109,6 +138,7 @@ export function auditGameBoundaries() {
       LEGACY_TOKEN_RE.lastIndex = 0;
     });
   }
+  auditPublicVisualBoundaries(violations);
 
   return {
     filesScanned: files.length,

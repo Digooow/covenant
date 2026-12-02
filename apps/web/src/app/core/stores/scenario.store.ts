@@ -17,14 +17,14 @@ export const SCENARIOS_CATALOG: readonly ScenarioDefinition[] = [
   {
     id: 'floresta',
     label: 'Floresta Real',
-    desktopSrc: '/assets/backgrounds/floresta-sol-desktop.webp',
-    mobileSrc: '/assets/backgrounds/floresta-sol-mobile.webp',
+    desktopSrc: '/assets/backgrounds/atlas-bosque-alvor.svg',
+    mobileSrc: '/assets/backgrounds/atlas-bosque-alvor.svg',
   },
   {
     id: 'cidade',
     label: 'Cidade Central',
-    desktopSrc: '/assets/backgrounds/cidade-anime-desktop.webp',
-    mobileSrc: '/assets/backgrounds/cidade-anime-mobile.webp',
+    desktopSrc: '/assets/backgrounds/atlas-cidade-central.svg',
+    mobileSrc: '/assets/backgrounds/atlas-cidade-central.svg',
   },
 ];
 

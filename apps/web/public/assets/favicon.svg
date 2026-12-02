@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M 4 32 A 28 28 0 0 1 60 32 Z" fill="#dc2626" />
-  <path d="M 14 22 A 19 19 0 0 1 28 10" fill="none" stroke="#fca5a5" stroke-width="3.5" stroke-linecap="round" />
-  <path d="M 4 32 A 28 28 0 0 0 60 32 Z" fill="#f8fafc" />
-  <line x1="5" y1="32" x2="59" y2="32" stroke="#0f172a" stroke-width="6" />
-  <circle cx="32" cy="32" r="28" fill="none" stroke="#0f172a" stroke-width="4" />
-  <circle cx="32" cy="32" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" />
-  <circle cx="32" cy="32" r="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
+  <circle cx="32" cy="32" r="29" fill="#151922" stroke="#16121c" stroke-width="2" />
+  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#70c0c0" stroke-width="3.2" />
+  <polygon
+    points="32,8.5 50.5,32 32,55.5 13.5,32"
+    fill="#3b7dd8"
+    stroke="#e6c277"
+    stroke-width="2.8"
+    stroke-linejoin="round"
+  />
+  <polygon points="32,16.5 42,32 32,47.5 22,32" fill="#46abf2" />
+  <polygon points="32,16.5 42,32 32,32" fill="#97c9ea" opacity="0.45" />
+  <circle cx="32" cy="32" r="3.6" fill="#f6e9cd" stroke="#16121c" stroke-width="1.2" />
 </svg>

@@ -16,6 +16,8 @@ import {
 } from '@covenant/shared';
 import type { AuthDialogMode } from '../../core/stores/auth.store';
 
+export type AuthValidationField = 'username' | 'email' | 'password' | 'otpCode';
+
 export interface AuthDialogDraft {
   readonly mode: AuthDialogMode;
   readonly username: string;
@@ -36,28 +38,40 @@ export type AuthDialogCommand =
 
 export type AuthDialogValidationResult =
   | { readonly ok: true; readonly command: AuthDialogCommand }
-  | { readonly ok: false; readonly error: string };
+  | { readonly ok: false; readonly error: string; readonly field?: AuthValidationField };
+
+const ISSUE_PATH_TO_FIELD: Readonly<Record<string, AuthValidationField>> = {
+  username: 'username',
+  email: 'email',
+  password: 'password',
+  newPassword: 'password',
+  code: 'otpCode',
+};
+
+function resolveValidationField(pathSegment: unknown): AuthValidationField | undefined {
+  return typeof pathSegment === 'string' ? ISSUE_PATH_TO_FIELD[pathSegment] : undefined;
+}
 
 export function validateResendVerificationEmail(
   email: string,
 ):
   | { readonly ok: true; readonly data: ResendEmailOtpInput }
-  | { readonly ok: false; readonly error: string } {
+  | { readonly ok: false; readonly error: string; readonly field: 'email' } {
   const parsed = ResendEmailOtpSchema.safeParse({ email });
   return parsed.success
     ? { ok: true, data: parsed.data }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? 'E-mail inválido.' };
+    : { ok: false, error: parsed.error.issues[0]?.message ?? 'E-mail inválido.', field: 'email' };
 }
 
 export function validateForgotPasswordEmail(
   email: string,
 ):
   | { readonly ok: true; readonly data: ForgotPasswordInput }
-  | { readonly ok: false; readonly error: string } {
+  | { readonly ok: false; readonly error: string; readonly field: 'email' } {
   const parsed = ForgotPasswordSchema.safeParse({ email });
   return parsed.success
     ? { ok: true, data: parsed.data }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? 'E-mail inválido.' };
+    : { ok: false, error: parsed.error.issues[0]?.message ?? 'E-mail inválido.', field: 'email' };
 }
 
 export function validateAuthDialogSubmission(draft: AuthDialogDraft): AuthDialogValidationResult {
@@ -69,7 +83,12 @@ interface SafeParseSchema<T> {
     | { readonly success: true; readonly data: T }
     | {
         readonly success: false;
-        readonly error: { readonly issues: ReadonlyArray<{ readonly message?: string }> };
+        readonly error: {
+          readonly issues: ReadonlyArray<{
+            readonly message?: string;
+            readonly path?: ReadonlyArray<unknown>;
+          }>;
+        };
       };
 }
 
@@ -80,9 +99,15 @@ function parseDialogCommand<T>(
   toCommand: (data: T) => AuthDialogCommand,
 ): AuthDialogValidationResult {
   const parsed = schema.safeParse(payload);
-  return parsed.success
-    ? { ok: true, command: toCommand(parsed.data) }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? fallbackError };
+  if (parsed.success) {
+    return { ok: true, command: toCommand(parsed.data) };
+  }
+  const firstIssue = parsed.error.issues[0];
+  return {
+    ok: false,
+    error: firstIssue?.message ?? fallbackError,
+    field: resolveValidationField(firstIssue?.path?.[0]),
+  };
 }
 
 const DIALOG_VALIDATORS: Readonly<

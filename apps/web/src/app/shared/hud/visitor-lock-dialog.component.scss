@@ -92,6 +92,11 @@
   color: var(--game-ink-on-light);
 }
 
+.auth-field__input[aria-invalid='true'] {
+  border-color: var(--game-danger);
+  box-shadow: 0 0 0 1px var(--game-danger);
+}
+
 .auth-form__error {
   margin: 0;
   padding: var(--game-space-2) var(--game-space-3);
@@ -148,6 +153,17 @@
   flex: 1 1 10rem;
 }
 
+.auth-sso__hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--game-ink-muted);
+}
+
+.auth-sso__hint code {
+  font-family: var(--game-font-mono);
+  color: var(--game-ink-primary);
+}
+
 .visitor-dialog__actions {
   display: flex;
   flex-wrap: wrap;
@@ -183,4 +199,9 @@
 .visitor-dialog__btn-secondary {
   border: 1px solid var(--game-border-subtle);
   background: transparent;
+}
+
+.visitor-dialog__btn-secondary:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
 }

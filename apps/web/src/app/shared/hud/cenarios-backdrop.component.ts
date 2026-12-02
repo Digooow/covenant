@@ -21,6 +21,7 @@ const MOBILE_MAX_PX = 879;
       @for (item of scenarioStore.scenarios; track item.id) {
         <img
           [attr.src]="resolveSrc(item)"
+          [attr.data-cenario-id]="item.id"
           [attr.fetchpriority]="item.id === scenarioStore.activeScenario() ? 'high' : 'low'"
           alt=""
           class="cenario-imagem"

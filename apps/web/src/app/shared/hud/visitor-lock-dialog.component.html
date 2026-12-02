@@ -58,7 +58,7 @@
               autocomplete="one-time-code"
               [placeholder]="useBackupCode() ? 'ABCD-EFGH' : '000000'"
               required
-              [attr.aria-invalid]="activeErrorMessage() !== null"
+              [attr.aria-invalid]="isFieldInvalid('otpCode')"
               (input)="onInputChange('otpCode', $event)"
             />
           </div>
@@ -86,6 +86,9 @@
           @if (mode() === 'register') {
             <div class="auth-field">
               <label for="cov-auth-username" class="auth-field__label">Nome de Jogador</label>
+              <span id="cov-auth-username-hint" class="auth-field__hint">
+                3 a 24 caracteres: letras sem acento, números, "_" ou "-" (sem espaços).
+              </span>
               <input
                 id="cov-auth-username"
                 type="text"
@@ -94,7 +97,8 @@
                 autocomplete="username"
                 placeholder="Ex.: Kael_Norte"
                 required
-                [attr.aria-invalid]="activeErrorMessage() !== null"
+                [attr.aria-invalid]="isFieldInvalid('username')"
+                aria-describedby="cov-auth-username-hint cov-auth-error"
                 (input)="onInputChange('username', $event)"
               />
             </div>
@@ -111,7 +115,7 @@
               autocomplete="email"
               placeholder="aventura@covenant.dev"
               required
-              [attr.aria-invalid]="activeErrorMessage() !== null"
+              [attr.aria-invalid]="isFieldInvalid('email')"
               aria-describedby="cov-auth-error"
               (input)="onInputChange('email', $event)"
             />
@@ -131,7 +135,7 @@
                 autocomplete="one-time-code"
                 placeholder="000000"
                 required
-                [attr.aria-invalid]="activeErrorMessage() !== null"
+                [attr.aria-invalid]="isFieldInvalid('otpCode')"
                 (input)="onInputChange('otpCode', $event)"
               />
             </div>
@@ -143,7 +147,9 @@
                 {{ mode() === 'forgot' ? 'Nova Senha' : 'Senha' }}
               </label>
               @if (mode() === 'register' || mode() === 'forgot') {
-                <span id="cov-auth-pwd-hint" class="auth-field__hint">Mínimo de 8 caracteres.</span>
+                <span id="cov-auth-pwd-hint" class="auth-field__hint">
+                  Mínimo de 8 caracteres — aceita maiúsculas, minúsculas, números e símbolos (!&#64;#$%...).
+                </span>
               }
               <input
                 id="cov-auth-password"
@@ -152,7 +158,7 @@
                 [value]="password()"
                 [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
                 required
-                [attr.aria-invalid]="activeErrorMessage() !== null"
+                [attr.aria-invalid]="isFieldInvalid('password')"
                 [attr.aria-describedby]="mode() === 'register' || mode() === 'forgot' ? 'cov-auth-pwd-hint cov-auth-error' : 'cov-auth-error'"
                 (input)="onInputChange('password', $event)"
               />
@@ -189,26 +195,34 @@
           <output class="auth-form__success" aria-live="polite">{{ okMsg }}</output>
         }
 
-        @if (mode() === 'login') {
+        @if (mode() === 'login' || mode() === 'register') {
           <div class="auth-sso">
-            <button
-              type="button"
-              class="visitor-dialog__btn-secondary"
-              [disabled]="isSubmitting()"
-              (click)="onPasskeySignIn()"
-            >
-              Entrar com Passkey
-            </button>
-            @if (auth.providers().googleEnabled) {
+            @if (mode() === 'login') {
               <button
                 type="button"
                 class="visitor-dialog__btn-secondary"
-                (click)="auth.signInWithGoogle()"
+                [disabled]="isSubmitting()"
+                (click)="onPasskeySignIn()"
               >
-                Entrar com Google
+                Entrar com Passkey
               </button>
             }
+            <button
+              type="button"
+              class="visitor-dialog__btn-secondary"
+              [disabled]="isSubmitting() || !auth.providers().googleEnabled"
+              [attr.aria-describedby]="!auth.providers().googleEnabled ? 'cov-auth-google-hint' : null"
+              (click)="auth.signInWithGoogle()"
+            >
+              {{ mode() === 'register' ? 'Criar conta com Google' : 'Entrar com Google' }}
+            </button>
           </div>
+          @if (!auth.providers().googleEnabled) {
+            <p id="cov-auth-google-hint" class="auth-sso__hint">
+              Google OAuth (PKCE): defina <code>GOOGLE_CLIENT_ID</code> e
+              <code>GOOGLE_CLIENT_SECRET</code> no <code>.env</code> da API para habilitar.
+            </p>
+          }
         }
 
         <div class="visitor-dialog__actions">

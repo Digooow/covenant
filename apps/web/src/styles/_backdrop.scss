@@ -25,10 +25,7 @@
     transition: opacity 900ms var(--game-motion-ease-out);
   }
 
-  .cenario-imagem[data-cenario-id='cidade'] {
-    object-position: center 62%;
-  }
-
+  .cenario-imagem[data-cenario-id='cidade'],
   .cenario-imagem[data-cenario-id='floresta'] {
     object-position: center center;
   }

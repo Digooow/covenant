@@ -7,7 +7,7 @@ const SAFE_INTERNAL_ROUTE = /^\/[a-zA-Z0-9/_-]*$/;
 
 export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthStore);
-  if (auth.isAuthenticated()) {
+  if (auth.canAccessProtectedFeatures()) {
     return true;
   }
 

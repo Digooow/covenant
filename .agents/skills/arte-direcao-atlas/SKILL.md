@@ -22,11 +22,12 @@ Fonte de verdade: `docs/direcao-de-arte/privado/` (privado, nunca citar em READM
 ## Roteamento
 | Tarefa | Skill / doc |
 | :--- | :--- |
-| Criatura/monstro/pet | `arte-criar-criatura` (doc 04) |
-| HUD, janela, botão, ícone, fonte | `arte-ui-hud-game` (doc 07) |
-| Prompt de imagem/IA | `arte-prompts-ia` (doc 09) |
-| Revisar/aprovar asset | `arte-portao-de-qualidade` (doc 10) |
-| Personagem/roupa/arma | doc 05 · Textura/item/VFX/animação: doc 08 |
+| Key Art / Site / Tela Inicial AAA (fotorrealismo) | `arte-keyart-aaa` (Trilha A, banco `ancoras-aaa/`) |
+| Criatura/monstro/pet (in-game) | `arte-criar-criatura` (doc 04) |
+| HUD, janela, botão, ícone, fonte (in-game) | `arte-ui-hud-game` (doc 07) |
+| Prompt de conceito estilizado (in-game) | `arte-prompts-ia` (doc 09) |
+| Revisar/aprovar asset (in-game) | `arte-portao-de-qualidade` (doc 10) |
+| Personagem/roupa/arma (in-game) | doc 05 · Textura/item/VFX/animação: doc 08 |
 
 ## Procedimento
 1. Confirme a categoria, a classe de tamanho (XS–Colossal) e o bioma/ofício.

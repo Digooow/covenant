@@ -3,7 +3,9 @@ name: arte-prompts-ia
 description: Use para montar prompts de geração de imagem (conceito, mood, ícones, UI, ambientes) que mantenham o estilo Atlas Vivo Estilizado, usando o bloco de estilo fixo, o bloco negativo e modelos de assunto, e registrando o prompt. IA é só conceito; nunca asset final.
 ---
 
-# Prompts de IA (Atlas)
+# Prompts de IA — Trilha B (Assets In-Game Atlas)
+
+> **Roteamento rápido:** se o pedido for **Key Art cinematográfica, background de site ou tela inicial fotorrealista AAA**, **NÃO** use esta skill — roteie imediatamente para `arte-keyart-aaa`.
 
 Leia `docs/direcao-de-arte/privado/09-ia-generativa-prompts-e-travas-de-consistencia.md`.
 

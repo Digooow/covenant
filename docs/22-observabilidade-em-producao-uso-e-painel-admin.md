@@ -33,14 +33,14 @@ Mesmo antes de implementar a tela `/admin`, **você já consegue ver todos os da
 
 ### 2.1. Visitantes e Tráfego do Site (Cloudflare Pages)
 
-1. Acesse o **Cloudflare Dashboard** → **Workers & Pages** → projeto **`covenant`** (`https://covenant.pages.dev`).
+1. Acesse o **Cloudflare Dashboard** → **Workers & Pages** → projeto **`covenant`** (`https://covenant-c54.pages.dev`).
 2. Na aba **Analytics & Logs** → **Web Analytics**, clique em **Enable Web Analytics** (gratuito, *privacy-first*, sem cookies e compatível com a LGPD).
    - *Atenção ao CSP:* o projeto possui `Content-Security-Policy` estrito em [`apps/web/public/_headers`](../apps/web/public/_headers). Caso o Cloudflare injete script externo (`static.cloudflareinsights.com`), valide no Console do navegador se há bloqueio de CSP; se houver, adicione `https://static.cloudflareinsights.com` em `script-src` e `https://cloudflareinsights.com` em `connect-src` de `_headers` (ou use medição *first-party* no back-end).
 3. Na aba **Functions**, acompanhe quantas chamadas passaram pelo proxy `/api/*`, `/health/*` e `/socket.io/*` e se houve erros `5xx`/`502`.
 
 ### 2.2. Contas Criadas, Slots, Outbox e Auditoria (Neon PostgreSQL)
 
-1. Acesse o console do **Neon** → projeto **`covenant`** (`weathered-tooth-28070740`) → branch **`production`** → **SQL Editor**.
+1. Acesse o console do **Neon** → projeto **`covenant`** (`floral-heart-71252126`) → branch **`production`** → **SQL Editor**.
 2. Execute os blocos **somente leitura** abaixo (nunca leia `passwordHash` ou `totpSecretEncrypted`):
 
 ```sql
@@ -144,12 +144,12 @@ az containerapp logs show \
 3. **Endpoint protegido já existente (`GET /api/v1/system/telemetry`):**
    - Já implementado em [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts), exigindo `@Roles('MODERATOR', 'ADMIN')` e `@Scopes('ops:audit')`.
    - Para consultar com sua própria conta em produção:
-     1. Crie sua conta normalmente em `https://covenant.pages.dev/`, verifique o e-mail e ative o **MFA (TOTP ou Passkey)**.
+     1. Crie sua conta normalmente em `https://covenant-c54.pages.dev/`, verifique o e-mail e ative o **MFA (TOTP ou Passkey)**.
      2. Promova apenas a **sua** conta no SQL Editor do Neon (bootstrap administrativo seguro, sem rota HTTP pública):
         ```sql
         UPDATE "Account" SET role = 'ADMIN' WHERE username = 'seu_username';
         ```
-     3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `https://covenant.pages.dev/api/v1/system/telemetry` autenticado no navegador.
+     3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `https://covenant-c54.pages.dev/api/v1/system/telemetry` autenticado no navegador.
 
 ### 2.6. Entregabilidade de E-mails (Resend)
 
@@ -165,7 +165,7 @@ Hoje o `GET /api/v1/system/telemetry` retorna contadores **em memória da répli
 
 1. **Ativar Sentry em Produção:** criar projeto gratuito no Sentry (`Node.js`), pegar o `SENTRY_DSN` e salvar como segredo no Azure Container Apps (`covenant-api`). Tanto exceções `5xx` da API quanto crashes do Angular (via `/api/v1/telemetry/errors`, com opt-in LGPD) passarão a gerar alerta imediato no seu e-mail/Discord.
 2. **Conectar OTLP ao Grafana Cloud Free:** apontar `OTEL_EXPORTER_OTLP_ENDPOINT` (e cabeçalho de autenticação quando adicionado ao `env.schema.ts` / `otel-sdk.bootstrap.ts`) para o **Grafana Cloud Free Tier**, mantendo histórico persistente de métricas, logs e traces na nuvem fora do container efêmero.
-3. **Monitor de Uptime Externo:** configurar check gratuito (Better Stack / UptimeRobot) em `https://covenant.pages.dev/health/ready` a cada `5 minutos` com alerta em caso de falha de Postgres, Redis ou Kafka.
+3. **Monitor de Uptime Externo:** configurar check gratuito (Better Stack / UptimeRobot) em `https://covenant-c54.pages.dev/health/ready` a cada `5 minutos` com alerta em caso de falha de Postgres, Redis ou Kafka.
 
 ### 3.2. Novas Métricas de Negócio para Instrumentar no Código (`MEL-08`)
 

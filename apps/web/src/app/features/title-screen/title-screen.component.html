@@ -22,4 +22,14 @@
     <span class="start-status__dot" aria-hidden="true"></span>
     <span>v0.9.2 · Servidor Atlas · Online</span>
   </div>
+
+  <button
+    type="button"
+    class="cov-panel-secondary start-audio-pill"
+    [class.is-active]="!audio.muted() && audio.musicEnabled() && !audioDirector.isAwaitingGesture()"
+    [attr.aria-pressed]="!audio.muted() && audio.musicEnabled()"
+    (click)="toggleTitleAudio()"
+  >
+    {{ audioActionLabel() }}
+  </button>
 </section>

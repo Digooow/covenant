@@ -1,0 +1,173 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import {
+  type CharacterOriginKey,
+  type CityId,
+  type GameAudioEvent,
+  type GameMusicState,
+  INITIAL_GAME_MUSIC_STATE,
+  type RegionId,
+  type WorldTimeOfDay,
+  applyGameAudioEvent,
+  mapRouteUrlToScreenContext,
+  resolveActiveMusicResolution,
+} from '@covenant/shared';
+import { filter } from 'rxjs';
+import { AudioEngineService } from '../audio/audio-engine.service';
+import { MusicPlayerService } from '../audio/music-player.service';
+import { AudioStore } from './audio.store';
+
+export interface AudioTransitionLogEntry {
+  readonly id: number;
+  readonly trackTitle: string;
+  readonly contextLabel: string;
+  readonly reason: string;
+  readonly occurredAt: string;
+}
+
+const MAX_AUDIO_HISTORY = 8;
+
+@Injectable({ providedIn: 'root' })
+export class GameAudioDirectorStore {
+  private readonly router = inject(Router);
+  private readonly audioStore = inject(AudioStore);
+  private readonly audioEngine = inject(AudioEngineService);
+  private readonly musicPlayer = inject(MusicPlayerService);
+
+  private readonly stateSignal = signal<GameMusicState>(INITIAL_GAME_MUSIC_STATE);
+  private readonly historySignal = signal<readonly AudioTransitionLogEntry[]>([]);
+  private nextEntryId = 1;
+
+  readonly state = this.stateSignal.asReadonly();
+  readonly resolution = computed(() => resolveActiveMusicResolution(this.stateSignal()));
+  readonly activeTrack = computed(() => this.resolution().track);
+  readonly transitionReason = computed(() => this.resolution().reason);
+  readonly contextLabel = computed(() => this.resolution().contextLabel);
+  readonly playbackStatus = this.musicPlayer.playbackStatus;
+  readonly unlocked = this.musicPlayer.unlocked;
+  readonly isAwaitingGesture = computed(() => this.playbackStatus() === 'awaiting-gesture');
+  readonly history = this.historySignal.asReadonly();
+
+  constructor() {
+    this.dispatch({
+      type: 'screen.changed',
+      screen: mapRouteUrlToScreenContext(this.router.url),
+    });
+
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        this.dispatch({
+          type: 'screen.changed',
+          screen: mapRouteUrlToScreenContext(event.urlAfterRedirects),
+        });
+      });
+
+    effect(() => {
+      const current = this.resolution();
+      this.musicPlayer.syncTrack({
+        track: current.track,
+        enabled: this.audioStore.musicEnabled(),
+        muted: this.audioStore.muted(),
+        masterVolume: this.audioStore.musicVolume(),
+      });
+    });
+  }
+
+  dispatch(event: GameAudioEvent): void {
+    const previousResolution = resolveActiveMusicResolution(this.stateSignal());
+    const nextState = applyGameAudioEvent(this.stateSignal(), event);
+    this.stateSignal.set(nextState);
+    const nextResolution = resolveActiveMusicResolution(nextState);
+
+    if (event.type === 'player.attacked') {
+      this.audioEngine.playUiTone('alert');
+    } else if (event.type === 'war.started') {
+      this.audioEngine.playUiTone('war');
+    }
+
+    if (
+      previousResolution.track.id !== nextResolution.track.id ||
+      previousResolution.reason !== nextResolution.reason
+    ) {
+      this.recordTransition(
+        nextResolution.track.title,
+        nextResolution.contextLabel,
+        nextResolution.reason,
+      );
+    }
+  }
+
+  unlockFromUserGesture(): void {
+    this.musicPlayer.unlockFromUserGesture();
+  }
+
+  previewOrigin(originKey: CharacterOriginKey): void {
+    this.dispatch({ type: 'origin.previewed', originKey });
+  }
+
+  enterWorld(params: {
+    readonly regionId: RegionId;
+    readonly cityId?: CityId | null;
+    readonly timeOfDay?: WorldTimeOfDay;
+    readonly inSubterraneanLayer?: boolean;
+  }): void {
+    this.dispatch({ type: 'world.entered', ...params });
+  }
+
+  enterRegion(regionId: RegionId): void {
+    this.dispatch({ type: 'region.entered', regionId });
+  }
+
+  enterCity(cityId: CityId): void {
+    this.dispatch({ type: 'city.entered', cityId });
+  }
+
+  exitCity(): void {
+    this.dispatch({ type: 'city.exited' });
+  }
+
+  setTimeOfDay(timeOfDay: WorldTimeOfDay): void {
+    this.dispatch({ type: 'time.changed', timeOfDay });
+  }
+
+  setSubterraneanLayer(inSubterraneanLayer: boolean): void {
+    this.dispatch({ type: 'layer.changed', inSubterraneanLayer });
+  }
+
+  enterPvp(): void {
+    this.dispatch({ type: 'pvp.entered' });
+  }
+
+  exitPvp(): void {
+    this.dispatch({ type: 'pvp.exited' });
+  }
+
+  notifyAttackedByPlayer(attackerName?: string): void {
+    this.dispatch({ type: 'player.attacked', attackerName });
+  }
+
+  setWarActive(active: boolean, zoneName?: string): void {
+    this.dispatch(active ? { type: 'war.started', zoneName } : { type: 'war.ended' });
+  }
+
+  clearCombat(): void {
+    this.dispatch({ type: 'combat.ended' });
+  }
+
+  private recordTransition(trackTitle: string, contextLabel: string, reason: string): void {
+    const entry: AudioTransitionLogEntry = {
+      id: this.nextEntryId,
+      trackTitle,
+      contextLabel,
+      reason,
+      occurredAt: new Date().toISOString(),
+    };
+    this.nextEntryId += 1;
+    this.historySignal.update((prev) => [entry, ...prev].slice(0, MAX_AUDIO_HISTORY));
+  }
+}

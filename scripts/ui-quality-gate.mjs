@@ -34,6 +34,7 @@ const MIME_TYPES = {
   '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
 };
 
 function findBrowserExecutable() {

@@ -9,6 +9,9 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page.locator('#main-heading')).toContainText('Covenant');
     await expect(page.locator('.hud-topbar')).toHaveCount(0);
 
+    await page.locator('.start-audio-pill').click();
+    await expect(page.locator('.start-audio-pill')).toContainText('Theme da Tela Inicial');
+
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     await page.locator('#btn-iniciar-jogo').click();
 
@@ -37,6 +40,17 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page).toHaveURL(/\/combate$/);
     await expect(page.locator('.hud-pill--account')).toContainText('KaelNorte');
     await expect(page.locator('h1#main-heading')).toContainText('Arena & Guildas');
+    await expect(page.locator('#wac-heading')).toContainText('A Blade Upon the Threshold');
+
+    await page.getByRole('button', { name: 'Guerra de Guildas' }).click();
+    await expect(page.locator('#wac-heading')).toContainText('Vow of the Iron Crown');
+
+    await page.getByRole('button', { name: 'Porto Alvor' }).click();
+    await page.getByRole('button', { name: 'Paz' }).click();
+    await expect(page.locator('#wac-heading')).toContainText('Bells at the Orchard Gate');
+
+    await page.getByRole('button', { name: 'Noite' }).click();
+    await expect(page.locator('#wac-heading')).toContainText('A Kingdom Silent Vigil');
 
     const cookies = await page.context().cookies();
     expect(cookies.some((c) => c.name === 'covenant_session' && c.httpOnly)).toBe(true);

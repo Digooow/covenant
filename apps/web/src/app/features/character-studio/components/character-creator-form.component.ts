@@ -16,7 +16,9 @@ import {
   type CharacterBodyModel,
   type CharacterOriginKey,
 } from '@covenant/shared';
+import { AudioEngineService } from '../../../core/audio/audio-engine.service';
 import { AuthStore } from '../../../core/stores/auth.store';
+import { GameAudioDirectorStore } from '../../../core/stores/game-audio-director.store';
 import { CharacterStudioStore } from '../services/character-studio.store';
 import { CharacterAvatarPreviewComponent } from './character-avatar-preview.component';
 import { CharacterRadarChartComponent } from './character-radar-chart.component';
@@ -34,6 +36,8 @@ export class CharacterCreatorFormComponent {
   readonly Math = Math;
   readonly store = inject(CharacterStudioStore);
   readonly auth = inject(AuthStore);
+  private readonly audioDirector = inject(GameAudioDirectorStore);
+  private readonly audioEngine = inject(AudioEngineService);
 
   readonly minNameLength = CHARACTER_NAME_MIN_LENGTH;
   readonly maxNameLength = CHARACTER_NAME_MAX_LENGTH;
@@ -59,10 +63,13 @@ export class CharacterCreatorFormComponent {
 
   onOriginSelect(originKey: CharacterOriginKey): void {
     this.store.setDraftOrigin(originKey);
+    this.audioDirector.previewOrigin(originKey);
+    this.audioEngine.playUiTone('confirm');
   }
 
   onStepAttribute(key: CharacterAttributeKey, delta: number): void {
     this.store.adjustInitialPoint(key, delta);
+    this.audioEngine.playUiTone('click');
   }
 
   setRefTab(tab: ReferenceTab): void {

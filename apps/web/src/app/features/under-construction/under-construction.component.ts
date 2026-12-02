@@ -5,6 +5,7 @@ import { AuthStore } from '../../core/stores/auth.store';
 import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { RequiresAccountDirective } from '../../shared/directives/requires-account.directive';
+import { WorldAudioPanelComponent } from '../../shared/hud/world-audio-panel.component';
 import {
   UNDER_CONSTRUCTION_MODULES,
   UNDER_CONSTRUCTION_TABS,
@@ -64,6 +65,7 @@ function resolveModuleId(raw: unknown): UnderConstructionModuleId {
     RequiresAccountDirective,
     CovMainHeadingDirective,
     CovenantCrestMarkComponent,
+    WorldAudioPanelComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './under-construction.component.html',

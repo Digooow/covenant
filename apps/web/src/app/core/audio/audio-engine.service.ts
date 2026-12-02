@@ -1,9 +1,9 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, inject } from '@angular/core';
 import { AudioStore } from '../stores/audio.store';
 import { QualityStore } from '../stores/quality.store';
 
-export type UiToneKind = 'click' | 'confirm' | 'portal' | 'levelup' | 'rune';
+export type UiToneKind = 'click' | 'confirm' | 'portal' | 'levelup' | 'rune' | 'alert' | 'war';
 
 interface ToneProfile {
   readonly startHz: number;
@@ -19,15 +19,33 @@ const UI_TONE_PROFILES: Readonly<Record<UiToneKind, ToneProfile>> = {
   portal: { startHz: 240, endHz: 520, durationSec: 0.11, peakGain: 0.045, wave: 'sine' },
   levelup: { startHz: 460, endHz: 920, durationSec: 0.13, peakGain: 0.05, wave: 'sine' },
   rune: { startHz: 420, endHz: 960, durationSec: 0.12, peakGain: 0.05, wave: 'triangle' },
+  alert: { startHz: 540, endHz: 270, durationSec: 0.16, peakGain: 0.06, wave: 'sawtooth' },
+  war: { startHz: 180, endHz: 360, durationSec: 0.22, peakGain: 0.065, wave: 'sawtooth' },
 };
 
 @Injectable({ providedIn: 'root' })
 export class AudioEngineService implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly doc = inject(DOCUMENT);
   private readonly audioStore = inject(AudioStore);
   private readonly quality = inject(QualityStore);
 
   private audioCtx: AudioContext | null = null;
+
+  private readonly onVisibilityChange = () => {
+    if (!this.audioCtx) {
+      return;
+    }
+    if (this.doc.hidden && this.audioCtx.state === 'running') {
+      void this.audioCtx.suspend().catch(() => undefined);
+    }
+  };
+
+  constructor() {
+    if (this.isBrowser) {
+      this.doc.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
+  }
 
   playUiTone(kind: UiToneKind): void {
     if (
@@ -64,6 +82,9 @@ export class AudioEngineService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.isBrowser) {
+      this.doc.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
     if (this.audioCtx) {
       void this.audioCtx.close().catch(() => undefined);
       this.audioCtx = null;

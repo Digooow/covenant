@@ -12,3 +12,13 @@ Add credits below for every external asset integrated under apps/web/public/asse
   - JetBrains Mono (JetBrains, SIL Open Font License 1.1)
 - Project-authored Covenant Brand, UI-Kit, Icons & Scenic Backdrops:
   - apps/web/public/assets/brand/, apps/web/public/assets/ui-kit/, apps/web/public/assets/icons/, apps/web/public/assets/backgrounds/
+- Project-authored Covenant Adaptive Soundtrack (apps/web/public/assets/game/audio/):
+  - mus_screen_title-theme.mp3 (Tela Inicial)
+  - mus_hub_prelude-to-the-ascent.mp3 (Portal, Estúdio & Passos Serranos)
+  - mus_region_morning-in-the-high-meadow.mp3 (Região Inicial / Planícies & Vales — Dia)
+  - mus_region_oaths-of-the-rising-sun.mp3 (Enseada / Costa — Dia)
+  - mus_city_bells-at-the-orchard-gate.mp3 (Cidades & Portões — Dia)
+  - mus_night_a-kingdoms-silent-vigil.mp3 (Vigília Noturna — Cidades & Regiões)
+  - mus_night_flute-among-the-fallen.mp3 (Noite Selvagem, Cidadela Noturna & Subsolo)
+  - mus_combat_a-blade-upon-the-threshold.mp3 (PvP, Emboscada & Ataque de Jogadores)
+  - mus_war_vow-of-the-iron-crown.mp3 (Guerra, Cerco & Arena de Guildas)

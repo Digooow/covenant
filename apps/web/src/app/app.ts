@@ -11,6 +11,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { ApiCreditsStore } from './core/stores/api-credits.store';
 import { AuthStore } from './core/stores/auth.store';
+import { GameAudioDirectorStore } from './core/stores/game-audio-director.store';
 import { PrivacyConsentStore } from './core/stores/privacy-consent.store';
 import { SystemStatusStore } from './core/stores/system-status.store';
 import { WorldTickerStore } from './core/stores/world-ticker.store';
@@ -47,6 +48,7 @@ export class App implements OnInit {
   private readonly router = inject(Router);
   private readonly systemStatus = inject(SystemStatusStore);
   private readonly ticker = inject(WorldTickerStore);
+  private readonly audioDirector = inject(GameAudioDirectorStore);
 
   private readonly currentUrl = signal(this.router.url);
   readonly isTitleScreen = computed(() => {

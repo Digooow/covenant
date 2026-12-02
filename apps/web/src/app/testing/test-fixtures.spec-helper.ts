@@ -7,6 +7,8 @@ const TEST_STORAGE_KEYS = [
   'covenant_cenario_auto',
   'covenant_audio_muted',
   'covenant_audio_sfx',
+  'covenant_audio_music',
+  'covenant_audio_music_volume',
 ] as const;
 
 export function resetBrowserPreferencesState(): void {

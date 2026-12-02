@@ -33,10 +33,10 @@
 ## Arquitetura e modelo de dados
 
 - **Monorepo npm Workspaces (`4` workspaces):**
-  - `@covenant/shared` (`packages/shared`) — Contratos Zod v4 (`AccountProfileSchema`, `AccountRoleSchema`, `Character*`, `DevkitAgent*`, `events.schemas`, `rbac.schemas`, `telemetry.schemas`, `platform.constants`) e domínio puro.
+  - `@covenant/shared` (`packages/shared`) — Contratos Zod v4 (`AccountProfileSchema`, `AccountRoleSchema`, `Character*`, `DevkitAgent*`, `audio.schemas`, `events.schemas`, `rbac.schemas`, `telemetry.schemas`, `platform.constants`) e domínio puro (incluindo catálogo e resolvedor adaptativo de trilha sonora em `soundtrack-{catalog,director}.ts`).
   - `@covenant/mcp` (`apps/mcp`) — Servidor MCP (`stdio` e `InMemoryTransport`) com `10` ferramentas, `5` resources (`covenant://devkit/*`) e `3` prompts.
   - `covenant-api` (`apps/api`) — API NestJS 11 BFF stateless com cookies `HttpOnly`, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth2 PKCE, LGPD (`AccountGdprService`), `CharactersModule`, `DevkitAgentModule`, `EventsModule` (Outbox *atomic lease* -> Kafka -> `/ws/world`) e `11` modelos / `4` enums no [`schema.prisma`](apps/api/prisma/schema.prisma) ([migração inicial](apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql)).
-  - `covenant-web` (`apps/web`) — SPA Angular 22 Zoneless com tokens exclusivos `--game-*`, primitivos `.cov-*` (9-slice em `apps/web/public/assets/ui-kit/`), 36 ícones line-art (`icons/`), emblemas (`brand/`), fontes `.woff2` OFL em `fonts/` e CSP estrita (`'self'`, `blob:`, `'wasm-unsafe-eval'`).
+  - `covenant-web` (`apps/web`) — SPA Angular 22 Zoneless com tokens exclusivos `--game-*`, primitivos `.cov-*` (9-slice em `apps/web/public/assets/ui-kit/`), 36 ícones line-art (`icons/`), emblemas (`brand/`), fontes `.woff2` OFL em `fonts/`, motor musical dual-deck (`MusicPlayerService` + `GameAudioDirectorStore` com 9 temas em `apps/web/public/assets/game/audio/`) e CSP estrita (`'self'`, `blob:`, `'wasm-unsafe-eval'`).
 
 ---
 

@@ -105,3 +105,27 @@
   font-size: 0.7rem;
   color: var(--game-ink-muted);
 }
+
+.hud-settings-volume {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-hud-divider);
+  background-color: var(--game-hud-pill-bg);
+}
+
+.hud-settings-volume__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.hud-settings-range {
+  inline-size: 100%;
+  accent-color: var(--game-gold);
+  cursor: pointer;
+}

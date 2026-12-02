@@ -18,7 +18,7 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
    - `npm run blender:setup`: instala/atualiza o add-on no Blender local e gera a cena-mestre em `art-source/` (pasta ignorada pelo Git).
    - `npm run assets:quantize -- <arquivo.png>`: converte cores de PNGs para a cor mais próxima da paleta ATLAS-82 usando distância perceptual Oklab e alpha binário (0 ou 255).
    - `npm run assets:verify-palette -- <arquivo.png>`: valida que `100%` dos pixels pertencem à paleta ATLAS-82.
-   - `npm run assets:gate`: audita o [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json), convenção de nomes (`chr_`, `crt_`, `itm_`, `ico_`, `env_`, `ui_`, `vfx_`, `tex_`, `fnt_`) e bloqueia licenças copyleft incompatíveis (`GPL`, `AGPL`, `CC-BY-SA`).
+   - `npm run assets:gate`: audita o [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json), convenção de nomes (`chr_`, `crt_`, `itm_`, `ico_`, `env_`, `ui_`, `vfx_`, `tex_`, `fnt_`, `mus_`) e bloqueia licenças copyleft incompatíveis (`GPL`, `AGPL`, `CC-BY-SA`).
 4. **Blender via MCP (`mcp-for-blender`):**
    - Configurado em [`.mcp.json`](../.mcp.json) via `uvx mcp-for-blender` (requer [`uv`](https://docs.astral.sh/uv/) no `PATH` e add-on ativo dentro do Blender). Permite que o agente de IDE inspecione a cena, ajuste materiais/câmera e execute scripts no Blender ao vivo.
 5. **Regras de Ouro de Versionamento:**
@@ -36,7 +36,7 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
 | **Babylon.js 9 (`@babylonjs/core`, `@babylonjs/loaders`)** | Motor 3D WebGL2/WebGPU para personagens, cenários e shaders | [`babylon-stage.util.ts`](../apps/web/src/app/core/engine-ports/babylon-stage.util.ts) |
 | **Havok Physics WASM (`@babylonjs/havok`)** | Simulação física em WebAssembly auto-hospedada em `/assets/havok/` (compatível com CSP) | [`babylon-physics.util.ts`](../apps/web/src/app/core/engine-ports/babylon-physics.util.ts) |
 | **Draco Decoder & `gltfpack`** | Descompressão/otimização de malhas `.glb` auto-hospedada em `/assets/draco/` | [`sync-draco-assets.mjs`](../scripts/sync-draco-assets.mjs) |
-| **Web Audio API (`AudioEngineService`)** | Síntese de feedback tátil e analisador espectral em tempo real | `apps/web/src/app/core/audio/` |
+| **Web Audio API & Dual-Deck (`AudioEngineService` + `MusicPlayerService`)** | Síntese de feedback tátil e streaming adaptativo de trilhas MP3 com crossfade e troca por região/cidade/dia/noite/PvP/guerra | `apps/web/src/app/core/audio/` |
 
 ### 2.2. Back-end, Dados, Mensageria & IA
 

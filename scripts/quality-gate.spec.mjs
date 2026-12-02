@@ -981,6 +981,18 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
 
   const manifestErrors = validateGameAssetsManifest();
   assert.deepEqual(manifestErrors, []);
+
+  const audioDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game', 'audio');
+  const audioFiles = fs.readdirSync(audioDir).filter((f) => f.endsWith('.mp3'));
+  assert.equal(audioFiles.length, 9, 'Todos os 9 temas MP3 autorais devem estar em assets/game/audio/');
+
+  const uiGateSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
+  const e2eFixtureSource = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'web', 'e2e', 'bff-e2e-fixture.ts'),
+    'utf8',
+  );
+  assert.equal(uiGateSource.includes("'.mp3': 'audio/mpeg'"), true);
+  assert.equal(e2eFixtureSource.includes("'.mp3': 'audio/mpeg'"), true);
 });
 
 test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Covenant Favicon)', () => {

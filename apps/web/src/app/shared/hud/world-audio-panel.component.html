@@ -1,0 +1,125 @@
+@let audioState = director.state();
+@let activeTrack = director.activeTrack();
+
+<section class="cov-panel-secondary wac-panel" aria-labelledby="wac-heading">
+  <div class="wac-head">
+    <div>
+      <span class="wac-eyebrow">TRILHA ADAPTATIVA POR EVENTO</span>
+      <h2 id="wac-heading" class="wac-title">{{ activeTrack.title }}</h2>
+    </div>
+    <button
+      type="button"
+      class="wac-status-btn"
+      [class.is-playing]="director.playbackStatus() === 'playing'"
+      (click)="director.unlockFromUserGesture()"
+    >
+      {{ playbackBadge() }}
+    </button>
+  </div>
+
+  <p class="wac-reason">
+    <strong>{{ director.contextLabel() }}</strong> · {{ director.transitionReason() }}
+  </p>
+
+  <div class="wac-group">
+    <span class="wac-label">Região</span>
+    <div class="wac-chips">
+      @for (reg of regions; track reg.id) {
+        <button
+          type="button"
+          class="wac-chip"
+          [class.is-active]="audioState.regionId === reg.id && audioState.cityId === null"
+          [attr.aria-pressed]="audioState.regionId === reg.id && audioState.cityId === null"
+          (click)="selectRegion(reg.id)"
+        >
+          {{ reg.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="wac-group">
+    <span class="wac-label">Cidade</span>
+    <div class="wac-chips">
+      <button
+        type="button"
+        class="wac-chip"
+        [class.is-active]="audioState.cityId === null"
+        [attr.aria-pressed]="audioState.cityId === null"
+        (click)="selectCity(null)"
+      >
+        Campo Aberto
+      </button>
+      @for (city of cities; track city.id) {
+        <button
+          type="button"
+          class="wac-chip"
+          [class.is-active]="audioState.cityId === city.id"
+          [attr.aria-pressed]="audioState.cityId === city.id"
+          (click)="selectCity(city.id)"
+        >
+          {{ city.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="wac-group">
+    <span class="wac-label">Ciclo Dia / Noite</span>
+    <div class="wac-chips">
+      @for (phase of timeOptions; track phase.id) {
+        <button
+          type="button"
+          class="wac-chip"
+          [class.is-active]="audioState.timeOfDay === phase.id"
+          [attr.aria-pressed]="audioState.timeOfDay === phase.id"
+          (click)="selectTimeOfDay(phase.id)"
+        >
+          {{ phase.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="wac-group">
+    <span class="wac-label">Eventos de PvP &amp; Guerra</span>
+    <div class="wac-chips">
+      <button
+        type="button"
+        class="wac-chip"
+        [class.is-active]="audioState.combatState === 'none' && !audioState.warActive"
+        [attr.aria-pressed]="audioState.combatState === 'none' && !audioState.warActive"
+        (click)="triggerCombatState('peace')"
+      >
+        Paz
+      </button>
+      <button
+        type="button"
+        class="wac-chip"
+        [class.is-danger]="audioState.combatState === 'pvp-engaged' && !audioState.warActive"
+        [attr.aria-pressed]="audioState.combatState === 'pvp-engaged'"
+        (click)="triggerCombatState('pvp')"
+      >
+        Entrar em PvP
+      </button>
+      <button
+        type="button"
+        class="wac-chip"
+        [class.is-danger]="audioState.underAttackByPlayer && !audioState.warActive"
+        [attr.aria-pressed]="audioState.underAttackByPlayer"
+        (click)="triggerCombatState('attacked')"
+      >
+        Atacado por Player
+      </button>
+      <button
+        type="button"
+        class="wac-chip"
+        [class.is-danger]="audioState.warActive"
+        [attr.aria-pressed]="audioState.warActive"
+        (click)="triggerCombatState('war')"
+      >
+        Guerra de Guildas
+      </button>
+    </div>
+  </div>
+</section>

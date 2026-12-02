@@ -133,6 +133,8 @@
         }
       </ul>
 
+      <cov-world-audio-panel />
+
       <nav class="uc-tabs" aria-label="Explorar outros módulos em construção">
         @for (tab of tabs; track tab.id) {
           @if (tab.requiresAccount && !auth.canAccessProtectedFeatures()) {

@@ -18,5 +18,96 @@
       "Colossal": { "cellPx": 256, "maxMeters": 7.75 }
     }
   },
-  "assets": []
+  "assets": [
+    {
+      "id": "mus_screen_title-theme",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_screen_title-theme.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_hub_prelude-to-the-ascent",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_hub_prelude-to-the-ascent.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_region_morning-in-the-high-meadow",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_region_morning-in-the-high-meadow.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_region_oaths-of-the-rising-sun",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_region_oaths-of-the-rising-sun.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_city_bells-at-the-orchard-gate",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_city_bells-at-the-orchard-gate.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_night_a-kingdoms-silent-vigil",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_night_a-kingdoms-silent-vigil.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_night_flute-among-the-fallen",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_night_flute-among-the-fallen.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_combat_a-blade-upon-the-threshold",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_combat_a-blade-upon-the-threshold.mp3"],
+      "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_war_vow-of-the-iron-crown",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_vow-of-the-iron-crown.mp3"],
+      "createdAt": "2026-12-02"
+    }
+  ]
 }

@@ -12,6 +12,12 @@ export const WorldEventTypeSchema = z.enum([
   'account.registered',
   'character.created',
   'character.updated',
+  'world.war.started',
+  'world.war.ended',
+  'world.time.changed',
+  'pvp.engaged',
+  'pvp.attacked',
+  'pvp.ended',
 ]);
 
 export type WorldEventType = z.infer<typeof WorldEventTypeSchema>;

@@ -4,8 +4,10 @@ import {
   type WorldTickerEvent,
   WorldTickerEventListSchema,
   WorldTickerEventSchema,
+  mapWorldTickerToAudioEvents,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
+import { GameAudioDirectorStore } from './game-audio-director.store';
 
 const MAX_TICKER_HISTORY = 12;
 export const TICKER_NOTIFICATION_TTL_MS = 6_000;
@@ -15,6 +17,7 @@ const RECENT_EVENT_MAX_AGE_MS = 30_000;
 @Injectable({ providedIn: 'root' })
 export class WorldTickerStore implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly audioDirector = inject(GameAudioDirectorStore);
   private socket: Socket | null = null;
   private connecting = false;
   private destroyed = false;
@@ -101,6 +104,9 @@ export class WorldTickerStore implements OnDestroy {
       return [parsed.data, ...deduped].slice(0, MAX_TICKER_HISTORY);
     });
     this.showTemporaryNotification(parsed.data);
+    for (const audioEvent of mapWorldTickerToAudioEvents(parsed.data)) {
+      this.audioDirector.dispatch(audioEvent);
+    }
   }
 
   dismissNotification(): void {

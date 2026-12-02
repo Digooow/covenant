@@ -23,6 +23,7 @@ A plataforma adota arquitetura **BFF (Backend-for-Frontend)** com **zero JWT ou 
 | :--- | :--- | :--- | :--- |
 | **`covenant_perf_pref`** | [quality.store.ts](../apps/web/src/app/core/stores/quality.store.ts) | Preferência de tier gráfico (`auto \| ultra \| balanced \| lite`) | Não é gravada; limpeza imediata ao revogar preferências locais. |
 | **`covenant_cenario_ativo` / `covenant_cenario_auto`** | [scenario.store.ts](../apps/web/src/app/core/stores/scenario.store.ts) | Cenário selecionado (`cidadela` ativo por padrão; `ScenarioIdSchema` também aceita `floresta` e `cidade` legados) e rotação automática | Não são gravadas; limpeza imediata ao revogar preferências locais. |
+| **`covenant_audio_*`** (`muted`, `sfx`, `music`, `music_volume`) | [audio.store.ts](../apps/web/src/app/core/stores/audio.store.ts) | Preferências de áudio (mudo global, efeitos táteis, música do jogo e volume da trilha) | Não são gravadas; limpeza imediata ao revogar preferências locais. |
 
 ---
 

@@ -22,6 +22,7 @@ const ALLOWED_ASSET_PREFIXES = new Set([
   'vfx',
   'tex',
   'fnt',
+  'mus',
 ]);
 const FORBIDDEN_LICENSES = new Set(['gpl', 'gpl-3.0', 'agpl', 'agpl-3.0', 'cc-by-sa']);
 const ASSET_FILENAME_RE = /^[a-z0-9]+_[a-z0-9]+_[a-z0-9-]+(?:_[a-z0-9-]+)*\.[a-z0-9]+$/;

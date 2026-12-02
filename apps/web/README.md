@@ -4,8 +4,8 @@ Interface **Angular 22** (Standalone Components, Signals e Zoneless) do universo
 
 ## Diretórios Principais
 
-- `src/app/core/`: stores reativas (`AuthStore`, `QualityStore`, `ScenarioStore`, `PrivacyConsentStore`, `WorldTickerStore`, `AudioStore`), portas 3D Babylon/Draco/Havok (`core/engine-ports/`), guards, interceptors e telemetria RUM (`WebTelemetryService`).
-- `src/app/shared/`: topbar HUD, menus de módulos/conta/configurações, diálogos modais (`VisitorLockDialog`, `SecuritySettingsDialog`, `PrivacyConsentDialog`, `ApiCreditsDialog`), emblema autoral (`CovenantCrestMarkComponent`) e diretivas (`CovMainHeadingDirective`, `RequiresAccountDirective`, `DialogLightDismissDirective`).
+- `src/app/core/`: stores reativas (`AuthStore`, `QualityStore`, `ScenarioStore`, `PrivacyConsentStore`, `WorldTickerStore`, `AudioStore`, `GameAudioDirectorStore`), motor musical dual-deck + Web Audio (`core/audio/music-player.service.ts` e `audio-engine.service.ts`), portas 3D Babylon/Draco/Havok (`core/engine-ports/`), guards, interceptors e telemetria RUM (`WebTelemetryService`).
+- `src/app/shared/`: topbar HUD, menus de módulos/conta/configurações, painel adaptativo de eventos sonoros (`WorldAudioPanelComponent`), diálogos modais (`VisitorLockDialog`, `SecuritySettingsDialog`, `PrivacyConsentDialog`, `ApiCreditsDialog`), emblema autoral (`CovenantCrestMarkComponent`) e diretivas (`CovMainHeadingDirective`, `RequiresAccountDirective`, `DialogLightDismissDirective`).
 - `src/app/features/`:
   - `title-screen`: tela inicial Press Start (`/`).
   - `home-hub`: central do aventureiro e atalhos dos módulos (`/inicio`).

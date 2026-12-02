@@ -107,6 +107,38 @@
       <button
         type="button"
         class="hud-settings-toggle"
+        [class.is-active]="!audio.muted() && audio.musicEnabled()"
+        [attr.aria-pressed]="audio.musicEnabled()"
+        [disabled]="audio.muted()"
+        (click)="onToggleMusic()"
+      >
+        <span>Música do Jogo</span>
+        <span class="hud-settings-toggle__state">
+          {{ audio.musicEnabled() ? 'ON' : 'OFF' }}
+        </span>
+      </button>
+      <div class="hud-settings-volume">
+        <label for="cov-music-volume" class="hud-settings-volume__label">
+          <span>Volume da Música</span>
+          <span class="hud-settings-toggle__state tabular-nums">
+            {{ Math.round(audio.musicVolume() * 100) }}%
+          </span>
+        </label>
+        <input
+          id="cov-music-volume"
+          type="range"
+          class="hud-settings-range"
+          min="0"
+          max="100"
+          step="5"
+          [value]="Math.round(audio.musicVolume() * 100)"
+          [disabled]="audio.muted() || !audio.musicEnabled()"
+          (input)="onMusicVolumeInput($event)"
+        />
+      </div>
+      <button
+        type="button"
+        class="hud-settings-toggle"
         [class.is-active]="!audio.muted() && audio.sfxEnabled()"
         [attr.aria-pressed]="audio.sfxEnabled()"
         [disabled]="audio.muted()"
@@ -117,6 +149,9 @@
           {{ audio.sfxEnabled() ? 'ON' : 'OFF' }}
         </span>
       </button>
+      <p class="hud-settings-note">
+        Trilha: {{ audioDirector.activeTrack().title }} · {{ audioDirector.contextLabel() }}
+      </p>
     </section>
   </section>
 </div>

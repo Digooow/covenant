@@ -8,8 +8,8 @@ description: Aplique ao criar, alterar ou revisar qualquer visual do Covenant �
 Antes de produzir ou aprovar qualquer visual do **Covenant**, identifique a trilha correta (privado — nunca citar `docs/direcao-de-arte/privado/` em `README.md`/docs públicos, commits ou issues):
 
 ## Trilha A — Key Art, Background de Site e Tela Inicial AAA
-- **Quando usar:** imagens promocionais, capas, hero de site e backgrounds cinematográficos em fotorrealismo 2026 (*Crimson Desert / Horizon / God of War*).
-- **Skill obrigatória:** `arte-keyart-aaa` (sem leitura burocrática de docs, usa `ancoras-aaa/` e crítica obrigatória do agente `keyart-critic`).
+- **Quando usar:** imagens promocionais, capas, hero de site e backgrounds cinematográficos em Alta Fantasia Mágica & Luminosa AAA 2026 (castelos de torres esguias com vilas vivas, céus limpos, montanhas nítidas, águas turquesa luminosas, flora vibrante e primeiro plano com propósito).
+- **Skill obrigatória:** `arte-keyart-aaa` (consulta `ancoras-aaa/` + `biblioteca-elementos/` e passa por crítica obrigatória do agente `keyart-critic`).
 
 ## Trilha B — Assets In-Game ("Atlas Vivo Estilizado")
 - **Quando usar:** criaturas, personagens, itens, ícones, texturas, sprites, molduras, HUD e modelos 3D do runtime.

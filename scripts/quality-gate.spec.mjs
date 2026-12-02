@@ -11,10 +11,12 @@ import {
   scanSecretsContent,
   validateApiDockerfileBuildContext,
   validateCiWorkflowCodeqlGate,
+  validateCiWorkflowSonarGate,
   validateCodeqlSarifDirectory,
   validateDeployWorkflowAndEdgeConfig,
   validatePrismaSchema,
 } from './ci-parity-checks.mjs';
+import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
 import {
   getAllStagesForMode,
 } from './run-verify-suite.mjs';
@@ -550,6 +552,24 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   }
 
   assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
+  assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
+
+  const missingTokenErr = enrichRemoteSonarError(
+    new Error('HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn\'t exist'),
+    'https://sonarcloud.io',
+    'Digooow_covenant',
+    '',
+  );
+  assert.match(missingTokenErr.message, /SONAR_TOKEN/);
+  assert.match(missingTokenErr.message, /50k private LOC/);
+
+  const withTokenErr = enrichRemoteSonarError(
+    new Error('HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn\'t exist'),
+    'https://sonarcloud.io',
+    'Digooow_covenant',
+    'token-present',
+  );
+  assert.match(withTokenErr.message, /Browse permission/);
 
   const sarifTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-sarif-gate-'));
   try {
@@ -654,6 +674,9 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   assert.match(sonarProps, /apps\/api\/prisma\/migrations\/\*\*/);
   assert.match(sonarProps, /apps\/web\/public\/assets\/draco\/\*\*/);
   assert.match(sonarProps, /apps\/web\/public\/assets\/havok\/\*\*/);
+  assert.match(sonarProps, /sonar\.test\.inclusions=.*apps\/api\/test\/\*\*\/\*\.ts/);
+  assert.match(sonarProps, /sonar\.test\.inclusions=.*apps\/web\/e2e\/\*\*\/\*\.ts/);
+  assert.match(sonarProps, /sonar\.test\.inclusions=.*spec-helper\.ts/);
   assert.match(sonarProps, /sonar\.cpd\.exclusions=.*\*\*\/\*\.spec\.ts/);
   assert.match(sonarProps, /sonar\.cpd\.exclusions=.*\*\*\/\*\.e2e-spec\.ts/);
 

@@ -54,7 +54,7 @@
   - `npm run audit:boundaries` — Scanner Anti-IP e fronteira limpa (`0` violações permitidas).
   - `npm run assets:gate` — Valida paleta `ATLAS-82` e [`asset-manifest.json`](apps/web/public/assets/game/asset-manifest.json).
   - `npm run audit:sonar:local` — Paridade local SonarCloud (ESLint + SonarJS + HTML/SCSS/TS + CPD Type-1 & Type-2 `0%`).
-  - `npm run format:check`, `npm run audit:secrets`, `npm run audit:prisma`, `npm run audit:ui` (Desktop `1440×900` & Mobile `375×812` sem erros de console ou overflow), SAST CodeQL (`--codeql-sarif`) e `npm run verify:push`.
+  - `npm run format:check`, `npm run audit:secrets`, `npm run audit:prisma`, `npm run audit:ui` (Desktop `1440×900` & Mobile `375×812` sem erros de console ou overflow), SAST CodeQL (`--codeql-sarif`), `npm run audit:sonar` ([`.sonarcloud.properties`](.sonarcloud.properties) com isolamento completo de suítes unitárias, integração, E2E e `spec-helper.ts`) e `npm run verify:push`.
 
 ---
 

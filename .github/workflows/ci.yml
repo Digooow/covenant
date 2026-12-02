@@ -131,6 +131,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && 0 || 1 }}
+
+      - name: Validate SonarCloud token requirement on private repositories
+        if: github.event.repository.private == true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "::error::Repositório privado exige o secret SONAR_TOKEN configurado no GitHub Actions para consultar ou analisar o projeto no SonarCloud."
+            exit 1
+          fi
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4

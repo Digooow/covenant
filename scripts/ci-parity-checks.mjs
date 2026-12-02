@@ -612,6 +612,35 @@ export function validateCodeqlSarifDirectory(sarifDir) {
   return errors;
 }
 
+export function validateCiWorkflowSonarGate(repoRoot) {
+  const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
+  if (!fs.existsSync(ciPath)) {
+    return ['Missing .github/workflows/ci.yml.'];
+  }
+  const ciYml = fs.readFileSync(ciPath, 'utf8');
+  const errors = [];
+  for (const token of [
+    "fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && 0 || 1 }}",
+    'if: github.event.repository.private == true',
+    '-Dproject.settings=.sonarcloud.properties',
+    "vars.SONAR_ORGANIZATION || 'digooow'",
+    "vars.SONAR_PROJECT_KEY || 'Digooow_covenant'",
+    'node scripts/sonar-quality-gate.mjs $ARGS',
+  ]) {
+    if (!ciYml.includes(token)) {
+      errors.push(`ci.yml missing SonarQube gate invariant: ${token}`);
+    }
+  }
+  for (const line of ciYml.split(/\r?\n/)) {
+    if (/^\s*if:/.test(line) && line.includes('secrets.')) {
+      errors.push(
+        `ci.yml must not reference secrets.* inside an if: condition -> ${line.trim()}`,
+      );
+    }
+  }
+  return errors;
+}
+
 export function validateCiWorkflowCodeqlGate(repoRoot) {
   const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
   if (!fs.existsSync(ciPath)) {

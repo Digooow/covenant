@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runJscpd } from 'jscpd';
 import {
   formatSonarCpdClone,
@@ -617,26 +618,54 @@ function printOpenFindings(openIssues, openHotspots) {
   }
 }
 
+export function enrichRemoteSonarError(
+  error,
+  hostUrl,
+  projectKey,
+  sonarToken = process.env.SONAR_TOKEN,
+) {
+  const message = String(error?.message ?? error);
+  if (!/\bHTTP (?:401|403|404)\b/.test(message)) {
+    return error instanceof Error ? error : new Error(message);
+  }
+  const hasToken = Boolean(sonarToken?.trim());
+  const hint = hasToken
+    ? `Verify that project "${projectKey}" exists on ${hostUrl} and that SONAR_TOKEN has Browse permission.`
+    : `Project "${projectKey}" was not accessible anonymously on ${hostUrl}. For private repositories (or unlinked projects), import "${projectKey}" in SonarCloud (Free up to 50k private LOC) and configure SONAR_TOKEN.`;
+  return new Error(`${message} | Hint: ${hint}`);
+}
+
 async function runRemoteSonarGate(options, props) {
   const hostUrl = resolveHostUrl(options.host);
   const projectKey = resolveProjectKey(options.project, props.projectKey);
   const headers = buildSonarHeaders();
 
-  if (!options.wait) {
-    printUnpushedWarning();
-  } else {
-    await waitForRemoteAnalysis(
+  let snapshot;
+  const scopeQuery = buildScopeQuery(options);
+  try {
+    if (!options.wait) {
+      printUnpushedWarning();
+    } else {
+      await waitForRemoteAnalysis(
+        hostUrl,
+        projectKey,
+        options,
+        props.sources,
+        headers,
+      );
+    }
+
+    snapshot = await fetchRemoteSnapshot(
       hostUrl,
       projectKey,
-      options,
-      props.sources,
+      scopeQuery,
       headers,
     );
+  } catch (error) {
+    throw enrichRemoteSonarError(error, hostUrl, projectKey);
   }
 
-  const scopeQuery = buildScopeQuery(options);
-  const { qualityGate, issues, hotspots, measures } =
-    await fetchRemoteSnapshot(hostUrl, projectKey, scopeQuery, headers);
+  const { qualityGate, issues, hotspots, measures } = snapshot;
 
   const gateStatus = qualityGate?.projectStatus?.status ?? 'UNKNOWN';
   const openIssues = Array.isArray(issues?.issues) ? issues.issues : [];
@@ -711,7 +740,12 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  console.error('[sonar-gate] Fatal error:', error?.message ?? error);
-  process.exitCode = 1;
-});
+if (
+  process.argv[1] &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
+) {
+  main().catch((error) => {
+    console.error('[sonar-gate] Fatal error:', error?.message ?? error);
+    process.exitCode = 1;
+  });
+}

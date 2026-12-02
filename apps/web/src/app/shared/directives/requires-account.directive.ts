@@ -15,17 +15,17 @@ export class RequiresAccountDirective {
 
   @HostBinding('attr.aria-disabled')
   get ariaDisabled(): 'true' | null {
-    return this.auth.isAuthenticated() ? null : 'true';
+    return this.auth.canAccessProtectedFeatures() ? null : 'true';
   }
 
   @HostBinding('class.is-account-locked')
   get isLocked(): boolean {
-    return !this.auth.isAuthenticated();
+    return !this.auth.canAccessProtectedFeatures();
   }
 
   @HostListener('click', ['$event'])
   onClick(event: Event): void {
-    if (this.auth.isAuthenticated()) {
+    if (this.auth.canAccessProtectedFeatures()) {
       return;
     }
     event.preventDefault();

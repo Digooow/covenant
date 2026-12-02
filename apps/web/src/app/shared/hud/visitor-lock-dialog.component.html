@@ -50,6 +50,7 @@
             </label>
             <input
               id="cov-auth-otp"
+              name="otpCode"
               type="text"
               [attr.inputmode]="useBackupCode() ? 'text' : 'numeric'"
               [attr.maxlength]="useBackupCode() ? 16 : 6"
@@ -85,20 +86,22 @@
         } @else {
           @if (mode() === 'register') {
             <div class="auth-field">
-              <label for="cov-auth-username" class="auth-field__label">Nome de Jogador</label>
-              <span id="cov-auth-username-hint" class="auth-field__hint">
-                3 a 24 caracteres: letras sem acento, números, "_" ou "-" (sem espaços).
+              <label for="cov-auth-player-name" class="auth-field__label">Nome de Jogador</label>
+              <span id="cov-auth-player-name-hint" class="auth-field__hint">
+                3 a 24 caracteres: letras sem acento, números, espaços simples, "_" ou "-".
               </span>
               <input
-                id="cov-auth-username"
+                id="cov-auth-player-name"
+                name="playerName"
                 type="text"
                 class="auth-field__input"
                 [value]="username()"
-                autocomplete="username"
-                placeholder="Ex.: Kael_Norte"
+                autocomplete="nickname"
+                spellcheck="false"
+                placeholder="Ex.: Kael Norte"
                 required
                 [attr.aria-invalid]="isFieldInvalid('username')"
-                aria-describedby="cov-auth-username-hint cov-auth-error"
+                aria-describedby="cov-auth-player-name-hint cov-auth-error"
                 (input)="onInputChange('username', $event)"
               />
             </div>
@@ -108,11 +111,13 @@
             <label for="cov-auth-email" class="auth-field__label">E-mail</label>
             <input
               id="cov-auth-email"
+              name="email"
               type="email"
               inputmode="email"
               class="auth-field__input"
               [value]="email()"
-              autocomplete="email"
+              [autocomplete]="mode() === 'verify-email' ? 'email' : 'username'"
+              spellcheck="false"
               placeholder="aventura@covenant.dev"
               required
               [attr.aria-invalid]="isFieldInvalid('email')"
@@ -127,6 +132,7 @@
               <span class="auth-field__hint">Válido por 10 minutos • máximo de 3 tentativas.</span>
               <input
                 id="cov-auth-otp"
+                name="otpCode"
                 type="text"
                 inputmode="numeric"
                 maxlength="6"
@@ -153,6 +159,7 @@
               }
               <input
                 id="cov-auth-password"
+                name="password"
                 type="password"
                 class="auth-field__input"
                 [value]="password()"

@@ -17,7 +17,7 @@
 
     <div class="hub-hero__actions">
       <a routerLink="/personagem" class="cov-btn cov-btn--primary">Criar Personagem</a>
-      @if (auth.isAuthenticated()) {
+      @if (auth.canAccessProtectedFeatures()) {
         <a routerLink="/devkit" class="cov-btn cov-btn--secondary">Assistente Devkit IA</a>
       } @else {
         <button
@@ -45,14 +45,14 @@
         <div class="hub-card__head">
           <span class="hub-card__key tabular-nums">{{ mod.shortcut }}</span>
           <span class="hub-card__access">
-            {{ mod.requiresAccount ? 'Conta Covenant' : 'Público' }}
+            {{ mod.requiresAccount ? (auth.devFeaturesUnlocked() ? 'Livre em Dev' : 'Conta Covenant') : 'Público' }}
           </span>
         </div>
 
         <h2 class="hub-card__title">{{ mod.label }}</h2>
         <p class="hub-card__desc">{{ mod.summary }}</p>
 
-        @if (mod.requiresAccount && !auth.isAuthenticated()) {
+        @if (mod.requiresAccount && !auth.canAccessProtectedFeatures()) {
           <button
             type="button"
             class="cov-btn cov-btn--secondary hub-card__cta"

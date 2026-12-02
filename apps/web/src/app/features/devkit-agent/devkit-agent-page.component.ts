@@ -23,4 +23,12 @@ export class DevkitAgentPageComponent {
       }
     });
   }
+
+  requestAccountLogin(): void {
+    this.auth.requestAccountAccess(
+      'Assistente Devkit MCP',
+      'Entre ou crie sua conta Covenant para executar agentes LangGraph/Gemini com persistência no PostgreSQL.',
+      '/devkit',
+    );
+  }
 }

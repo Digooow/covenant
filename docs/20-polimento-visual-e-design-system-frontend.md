@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | [`apps/web/src/styles/_tokens.scss`](../apps/web/src/styles/_tokens.scss) | Paleta semântica `--game-*` (superfícies, tinta, bordas chanfradas, acentos `#crimson` e `--game-sacred-gold`, paleta `stage-*` e HUD) | Zero hex/rgb literal avulso fora de `_tokens.scss`. |
 | [`apps/web/src/styles/_primitives.scss`](../apps/web/src/styles/_primitives.scss) | Botões `.cov-btn*`, cartões `.cov-card`, chips `.cov-chip`, badges `.cov-badge` e diálogos `.cov-dialog*` | Chanfros táteis, estado `:active` e `prefers-reduced-motion`. |
-| [`apps/web/src/styles/_backdrop.scss`](../apps/web/src/styles/_backdrop.scss) | Cenários autorais (`floresta` e `cidade`) com vinheta adaptativa | Respeita perfil `LITE` e seleção do jogador (`ScenarioStore`). |
+| [`apps/web/src/styles/_backdrop.scss`](../apps/web/src/styles/_backdrop.scss) | Cenários autorais Atlas (`atlas-bosque-alvor.svg` e `atlas-cidade-central.svg`, IDs `floresta`/`cidade`) com vinheta adaptativa | Respeita perfil `LITE` e seleção do jogador (`ScenarioStore`). |
 | [`scripts/blender/atlas-palette.json`](../scripts/blender/atlas-palette.json) | Paleta `ATLAS-82` usada por texturas/sprites/Blender e validada via `npm run assets:gate` | Sem preto puro (`#000000`) nem branco puro (`#FFFFFF`). |
 
 ---

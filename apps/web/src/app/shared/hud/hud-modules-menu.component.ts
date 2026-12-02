@@ -100,7 +100,7 @@ export class HudModulesMenuComponent {
 
     event.preventDefault();
     this.closed.emit();
-    if (matched.requiresAccount && !this.auth.isAuthenticated()) {
+    if (matched.requiresAccount && !this.auth.canAccessProtectedFeatures()) {
       this.auth.requestAccountAccess(matched.label, matched.summary, matched.route);
       return;
     }

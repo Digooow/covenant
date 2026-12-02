@@ -128,4 +128,44 @@ describe('auth-dialog-validator.util', () => {
       }).ok,
     ).toBe(false);
   });
+
+  it('allows spaced player names and strong passwords while targeting username errors accurately', () => {
+    const spacedRegister = validateAuthDialogSubmission({
+      mode: 'register',
+      username: 'Arka Exorzi',
+      email: 'digo@covenant.dev',
+      password: 'Arka!@#2026$%^&*()-_=+[]{}|;:,<>?/~',
+      otpCode: '',
+      useBackupCode: false,
+      resetCodeRequested: false,
+    });
+    expect(spacedRegister).toEqual({
+      ok: true,
+      command: {
+        kind: 'register',
+        data: {
+          username: 'Arka Exorzi',
+          email: 'digo@covenant.dev',
+          password: 'Arka!@#2026$%^&*()-_=+[]{}|;:,<>?/~',
+        },
+      },
+    });
+
+    for (const badUsername of ['Arka  Exorzi', 'Arka@Exorzi', '   ']) {
+      const invalidUser = validateAuthDialogSubmission({
+        mode: 'register',
+        username: badUsername,
+        email: 'digo@covenant.dev',
+        password: 'Arka!@#2026$%^&*()',
+        otpCode: '',
+        useBackupCode: false,
+        resetCodeRequested: false,
+      });
+      expect(invalidUser.ok).toBe(false);
+      if (!invalidUser.ok) {
+        expect(invalidUser.field).toBe('username');
+        expect(invalidUser.error).toContain('Nome de jogador');
+      }
+    }
+  });
 });

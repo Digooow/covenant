@@ -13,6 +13,17 @@
   </header>
 
   @switch (store.state().status) {
+    @case ('idle') {
+      <div class="cov-glass-card devkit-state">
+        <p class="devkit-state__msg">
+          Rota liberada em modo desenvolvimento. Para executar prompts com persistência PostgreSQL
+          (LangGraph + Gemini + &#64;covenant/mcp), entre ou crie uma conta Covenant quando quiser.
+        </p>
+        <button type="button" class="cov-btn cov-btn--primary" (click)="requestAccountLogin()">
+          Entrar / Criar Conta Covenant
+        </button>
+      </div>
+    }
     @case ('loading') {
       <div class="cov-glass-card devkit-state" aria-busy="true">
         <div class="devkit-skeleton devkit-skeleton--title"></div>

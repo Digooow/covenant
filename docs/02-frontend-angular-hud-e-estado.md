@@ -30,8 +30,8 @@ flowchart TD
 
 ### Guards e Diretivas Compartilhadas
 
-- **`authGuard` (`apps/web/src/app/core/guards/auth.guard.ts`):** protege `/devkit`, `/mundo` e `/combate`. Visitantes são redirecionados para `/inicio` com abertura contextual do diálogo de autenticação.
-- **`RequiresAccountDirective` (`[covRequiresAccount]` em `apps/web/src/app/shared/directives/requires-account.directive.ts`):** mantém focabilidade via `aria-disabled="true"` e intercepta ações exclusivas de conta autenticada, abrindo `VisitorLockDialogComponent` preservando rascunhos locais.
+- **`authGuard` (`apps/web/src/app/core/guards/auth.guard.ts`) + `AUTH_ACCESS_POLICY`:** protege `/devkit`, `/mundo` e `/combate` em produção (`environment.ts`: `unlockGameFeaturesWithoutLogin: false`). Em desenvolvimento local (`npm run dev:web` com `environment.development.ts`), todas as rotas e a prévia local do Estúdio ficam desbloqueadas sem travas de login.
+- **`RequiresAccountDirective` (`[covRequiresAccount]` em `apps/web/src/app/shared/directives/requires-account.directive.ts`):** mantém focabilidade via `aria-disabled="true"` e intercepta ações exclusivas de conta autenticada em produção, abrindo `VisitorLockDialogComponent` preservando rascunhos locais (com opção Google OAuth visível tanto em `Entrar` quanto em `Criar Conta`, validação direcionada por campo, suporte a espaços simples no `Nome de Jogador` e semântica explícita de autofill `nickname` vs. `username` no e-mail).
 - **`DialogLightDismissDirective` (`dialog[covDialogLightDismiss]` em `apps/web/src/app/shared/directives/dialog-light-dismiss.directive.ts`):** fecha diálogos nativos ao clicar fora da caixa delimitadora de forma acessível.
 - **`MainHeadingDirective` (`[covMainHeading]` / `[covMainLandmark]` em `apps/web/src/app/shared/directives/main-heading.directive.ts`):** gerencia foco inicial acessível após transições de rota.
 
@@ -46,7 +46,7 @@ flowchart TD
 | **`PrivacyConsentStore`** | Consentimento LGPD no cookie `covenant_consent` e governança de chaves opcionais em `localStorage` | Cookie first-party + `BroadcastChannel` |
 | **`WorldTickerStore`** | Notificações globais via Socket.IO lazy (`/ws/world`) | WebSocket `/ws/world` |
 | **`AudioStore` & `AudioEngineService`** | Controles de mudo/SFX (`covenant_audio_muted`, `covenant_audio_sfx`) e síntese tátil via Web Audio respeitando `LITE`/`reduced-motion` | Web Audio API + opt-in LGPD |
-| **`QualityStore` & `ScenarioStore`** | Detecção `ULTRA`/`BALANCED`/`LITE` (`covenant_perf_pref`) e seleção de cenários autorais `floresta` / `cidade` (`covenant_cenario_*`) | Hardware probe + `_backdrop.scss` |
+| **`QualityStore` & `ScenarioStore`** | Detecção `ULTRA`/`BALANCED`/`LITE` (`covenant_perf_pref`) e seleção dos cenários autorais Atlas `atlas-bosque-alvor.svg` (`floresta`) / `atlas-cidade-central.svg` (`cidade`) (`covenant_cenario_*`) | Hardware probe + `_backdrop.scss` |
 | **`SystemStatusStore`** | Health check visual (`/health/ready`) e fase dinâmica (`COVENANT_PHASE`) | `covenant-api` `/health/ready` e `/api/v1/system/bootstrap` |
 | **`CharacterStudioStore` & `CharacterApiClient`** | Criação livre sem classe no `/personagem`, 7 atributos, skill practice sem nível, classes emergentes, bazar e Holograma 3D | `covenant-api` `/api/v1/characters/*` + `@covenant/shared` |
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |

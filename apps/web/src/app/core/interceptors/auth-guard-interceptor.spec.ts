@@ -8,6 +8,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
 import { authGuard } from '../guards/auth.guard';
 import { AuthStore } from '../stores/auth.store';
 import { createAccountFixture } from '../../testing/test-fixtures.spec-helper';
@@ -112,5 +113,25 @@ describe('authGuard & authInterceptor', () => {
       .expectOne('/api/v1/auth/refresh')
       .flush({ message: 'Invalid refresh' }, { status: 401, statusText: 'Unauthorized' });
     await expect(protectedFailPromise).rejects.toThrow();
+  });
+
+  it('unlocks protected feature routes in authGuard when dev access policy enables unlockGameFeaturesWithoutLogin', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AUTH_ACCESS_POLICY, useValue: { unlockGameFeaturesWithoutLogin: true } },
+      ],
+    }).compileComponents();
+
+    const auth = TestBed.inject(AuthStore);
+    const route = {} as ActivatedRouteSnapshot;
+    const allowedInDev = TestBed.runInInjectionContext(() =>
+      authGuard(route, { url: '/combate' } as RouterStateSnapshot),
+    );
+    expect(allowedInDev).toBe(true);
+    expect(auth.visitorPrompt()).toBeNull();
   });
 });

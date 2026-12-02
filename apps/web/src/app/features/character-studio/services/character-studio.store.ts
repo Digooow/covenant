@@ -2,7 +2,6 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   type AsyncState,
   CHARACTER_INITIAL_ATTRIBUTE_POOL,
-  CHARACTER_INITIAL_PRESETS,
   CHARACTER_MAX_PER_ACCOUNT,
   type CharacterAppearance,
   type CharacterAttributeAllocation,
@@ -13,7 +12,6 @@ import {
   type CharacterTrainingState,
   DEFAULT_EMERGENT_ARCHETYPE,
   type SkillTrainingResult,
-  ZERO_ATTRIBUTE_ALLOCATION,
   applySkillTrainingAction,
   buildInitialAttributes,
   computeCharacterDerivedVitals,
@@ -26,24 +24,21 @@ import { extractApiErrorMessage } from '../../../core/http/api-error.util';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { CharacterApiClient } from './character-api.client';
 import {
+  CLOUD_SAVE_PROMPT,
+  type CharacterMutationState,
+  type CharacterStudioTab,
   DEFAULT_CHARACTER_APPEARANCE,
+  DEFAULT_PRESET_ALLOCATION,
   adjustAllocationPoint,
   buildVisitorPreviewSheet,
   computeTrainingEffectiveVitals,
+  createZeroAllocation,
+  resolveInitialPresetAllocation,
   resolveSheetTrainingState,
   validateCharacterDraftPayload,
 } from './character-studio.constants';
 
-export type CharacterStudioTab = 'create' | 'sheet' | 'bazaar';
-
-export type CharacterMutationState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'submitting' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'success'; readonly message: string };
-
-const DEFAULT_PRESET_ALLOCATION: CharacterAttributeAllocation = CHARACTER_INITIAL_PRESETS[0]
-  ?.allocation ?? { ...ZERO_ATTRIBUTE_ALLOCATION };
+export type { CharacterMutationState, CharacterStudioTab } from './character-studio.constants';
 
 @Injectable({ providedIn: 'root' })
 export class CharacterStudioStore {
@@ -179,26 +174,22 @@ export class CharacterStudioStore {
   }
 
   adjustInitialPoint(key: CharacterAttributeKey, delta: number): void {
+    const remainingPool = this.remainingInitialPoints();
     this.draftAllocationSignal.update((current) =>
-      adjustAllocationPoint({
-        current,
-        key,
-        delta,
-        remainingPool: this.remainingInitialPoints(),
-      }),
+      adjustAllocationPoint({ current, key, delta, remainingPool }),
     );
     this.clearFeedback();
   }
 
   applyInitialPreset(presetKey: 'balanced' | 'vanguard' | 'arcanist'): void {
-    const preset = CHARACTER_INITIAL_PRESETS.find((item) => item.key === presetKey);
-    if (!preset) return;
-    this.draftAllocationSignal.set({ ...preset.allocation });
+    const allocation = resolveInitialPresetAllocation(presetKey);
+    if (!allocation) return;
+    this.draftAllocationSignal.set(allocation);
     this.clearFeedback();
   }
 
   resetInitialAllocation(): void {
-    this.draftAllocationSignal.set({ ...ZERO_ATTRIBUTE_ALLOCATION });
+    this.draftAllocationSignal.set(createZeroAllocation());
     this.clearFeedback();
   }
 
@@ -239,30 +230,34 @@ export class CharacterStudioStore {
     this.lastTrainingSignal.set(result);
   }
 
-  openVisitorPreview(): void {
-    const parsed = this.validateDraft(false);
+  openVisitorPreview(requireName = false): void {
+    const parsed = this.validateDraft(requireName);
     if (!parsed.valid) {
       this.mutationSignal.set({ status: 'error', message: parsed.message });
       return;
     }
-    this.visitorPreviewSignal.set(
-      buildVisitorPreviewSheet({
-        ...parsed.payload,
-        allocation: parsed.payload.initialAttributes,
-      }),
-    );
+    const { initialAttributes: allocation, ...rest } = parsed.payload;
+    this.visitorPreviewSignal.set(buildVisitorPreviewSheet({ ...rest, allocation }));
     this.activeTabSignal.set('sheet');
     this.clearFeedback();
+  }
+
+  requestCloudSaveLogin(): void {
+    this.auth.requestAccountAccess(
+      CLOUD_SAVE_PROMPT.title,
+      CLOUD_SAVE_PROMPT.description,
+      CLOUD_SAVE_PROMPT.route,
+    );
   }
 
   submitCreate(): void {
     if (this.isSubmitting()) return;
     if (!this.auth.isAuthenticated()) {
-      this.auth.requestAccountAccess(
-        'Salvar Personagem na Conta',
-        'Entre ou crie sua conta para gravar seu personagem no PostgreSQL. Seu rascunho atual será preservado.',
-        '/personagem',
-      );
+      if (this.auth.devFeaturesUnlocked()) {
+        this.openVisitorPreview(true);
+        return;
+      }
+      this.requestCloudSaveLogin();
       return;
     }
     const parsed = this.validateDraft(true);

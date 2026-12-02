@@ -35,11 +35,34 @@ describe('shared schemas boundary validation', () => {
     const reg = RegisterAccountSchema.safeParse({
       username: 'Kael_Vance',
       email: 'KAEL@EXAMPLE.COM ',
-      password: 'strong-password-123',
+      password: 'Arka!@#2026$%^&*()-_=+[]{}|;:,<>?/~',
     });
     expect(reg.success).toBe(true);
     if (reg.success) {
       expect(reg.data.email).toBe('kael@example.com');
+    }
+
+    const spacedUsername = RegisterAccountSchema.safeParse({
+      username: '  Arka Exorzi  ',
+      email: 'arka@example.com',
+      password: 'Arka!@#2026$%^&*()-_=+',
+    });
+    expect(spacedUsername.success).toBe(true);
+    if (spacedUsername.success) {
+      expect(spacedUsername.data.username).toBe('Arka Exorzi');
+    }
+
+    for (const invalidName of ['Arka  Exorzi', '   ', 'Arka@Exorzi']) {
+      const invalidUser = RegisterAccountSchema.safeParse({
+        username: invalidName,
+        email: 'arka@example.com',
+        password: 'Arka!@#2026$%^&*()-_=+',
+      });
+      expect(invalidUser.success).toBe(false);
+      if (!invalidUser.success) {
+        expect(invalidUser.error.issues[0]?.path[0]).toBe('username');
+        expect(invalidUser.error.issues[0]?.message).toContain('Nome de jogador');
+      }
     }
 
     const badPass = RegisterAccountSchema.safeParse({

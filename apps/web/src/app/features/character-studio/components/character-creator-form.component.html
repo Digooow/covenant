@@ -283,6 +283,21 @@
             Criar Personagem
           }
         </button>
+      } @else if (auth.devFeaturesUnlocked()) {
+        <button
+          type="submit"
+          class="cov-btn cov-btn--primary creator-submit-btn"
+          [disabled]="store.remainingInitialPoints() !== 0"
+        >
+          Criar Personagem (Prévia Dev)
+        </button>
+        <button
+          type="button"
+          class="cov-btn cov-btn--secondary"
+          (click)="store.requestCloudSaveLogin()"
+        >
+          Entrar para Salvar na Nuvem
+        </button>
       } @else {
         <button type="submit" class="cov-btn cov-btn--primary creator-submit-btn">
           Entrar para Salvar Personagem

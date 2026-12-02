@@ -274,7 +274,11 @@ export class SecurityIamStore {
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = objectUrl;
-        link.download = `covenant-dados-${parsed.data.account.username.toLowerCase()}.json`;
+        const safeFileUsername = parsed.data.account.username
+          .trim()
+          .toLowerCase()
+          .replaceAll(/\s+/g, '-');
+        link.download = `covenant-dados-${safeFileUsername}.json`;
         document.body.appendChild(link);
         link.click();
         link.remove();

@@ -1,4 +1,5 @@
 import {
+  CHARACTER_INITIAL_PRESETS,
   type CharacterAppearance,
   type CharacterAttributeAllocation,
   type CharacterAttributeKey,
@@ -9,6 +10,7 @@ import {
   type CharacterTrainingState,
   type CreateCharacterInput,
   CreateCharacterSchema,
+  ZERO_ATTRIBUTE_ALLOCATION,
   buildCharacterVitalsState,
   buildInitialAttributes,
   computeCharacterDerivedVitals,
@@ -16,6 +18,17 @@ import {
   getCharacterOriginByKey,
   sanitizeCharacterDisplayName,
 } from '@covenant/shared';
+
+export type CharacterStudioTab = 'create' | 'sheet' | 'bazaar';
+
+export type CharacterMutationState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'submitting' }
+  | { readonly status: 'error'; readonly message: string }
+  | { readonly status: 'success'; readonly message: string };
+
+export const DEFAULT_PRESET_ALLOCATION: CharacterAttributeAllocation = CHARACTER_INITIAL_PRESETS[0]
+  ?.allocation ?? { ...ZERO_ATTRIBUTE_ALLOCATION };
 
 export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
   bodyModel: 'male',
@@ -138,6 +151,24 @@ export function resolveSheetTrainingState(
     trainingMap[sheet.id] ??
     createInitialTrainingState(sheet.attributes, sheet.totalSkillMilestones)
   );
+}
+
+export const CLOUD_SAVE_PROMPT = {
+  title: 'Salvar Personagem na Conta',
+  description:
+    'Entre ou crie sua conta para gravar seu personagem no PostgreSQL. Seu rascunho atual será preservado.',
+  route: '/personagem',
+} as const;
+
+export function resolveInitialPresetAllocation(
+  presetKey: 'balanced' | 'vanguard' | 'arcanist',
+): CharacterAttributeAllocation | null {
+  const preset = CHARACTER_INITIAL_PRESETS.find((item) => item.key === presetKey);
+  return preset ? { ...preset.allocation } : null;
+}
+
+export function createZeroAllocation(): CharacterAttributeAllocation {
+  return { ...ZERO_ATTRIBUTE_ALLOCATION };
 }
 
 export function computeTrainingEffectiveVitals(

@@ -982,3 +982,37 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
   const manifestErrors = validateGameAssetsManifest();
   assert.deepEqual(manifestErrors, []);
 });
+
+test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Covenant Favicon)', () => {
+  const report = auditGameBoundaries();
+  assert.equal(report.violations.length, 0, `Boundary violations: ${report.violations.join('; ')}`);
+
+  const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
+  const bgFiles = fs.readdirSync(bgDir);
+  assert.equal(bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)), false);
+  assert.equal(bgFiles.includes('atlas-bosque-alvor.svg'), true);
+  assert.equal(bgFiles.includes('atlas-cidade-central.svg'), true);
+
+  const faviconSvg = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'favicon.svg'),
+    'utf8',
+  );
+  assert.equal(/#dc2626[\s\S]*#f8fafc[\s\S]*#0f172a/i.test(faviconSvg), false);
+  assert.equal(faviconSvg.includes('#3b7dd8'), true);
+});
+
+test('Suite 11 — Auth Autofill Semantics & Unit Test Environment Isolation Guard', () => {
+  const angularJson = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'apps', 'web', 'angular.json'), 'utf8'),
+  );
+  const webArchitect = angularJson.projects['covenant-web'].architect;
+  assert.equal(webArchitect.test.options.buildTarget, 'covenant-web:build:test');
+  assert.equal(webArchitect.build.configurations.test.fileReplacements, undefined);
+
+  const authDialogHtml = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'web', 'src', 'app', 'shared', 'hud', 'visitor-lock-dialog.component.html'),
+    'utf8',
+  );
+  assert.match(authDialogHtml, /id="cov-auth-player-name"[\s\S]*?autocomplete="nickname"/);
+  assert.match(authDialogHtml, /id="cov-auth-email"[\s\S]*?\[autocomplete\]="mode\(\) === 'verify-email' \? 'email' : 'username'"/);
+});

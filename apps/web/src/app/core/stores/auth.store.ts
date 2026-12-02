@@ -15,6 +15,7 @@ import type {
   VerifyEmailOtpInput,
 } from '@covenant/shared';
 import type { Observable } from 'rxjs';
+import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
 import {
   AuthCrossTabSyncService,
   type OAuthCallbackParams,
@@ -37,6 +38,7 @@ export class AuthStore implements OnDestroy {
   private readonly router = inject(Router);
   private readonly recovery = inject(AuthRecoveryService);
   private readonly crossTabSync = inject(AuthCrossTabSyncService);
+  private readonly accessPolicy = inject(AUTH_ACCESS_POLICY);
 
   private readonly sessionSignal = signal<AuthSessionResponse | null>(null);
   private readonly visitorPromptSignal = signal<VisitorPromptContext | null>(null);
@@ -57,6 +59,10 @@ export class AuthStore implements OnDestroy {
   );
   readonly isMfaPending = computed(() => this.sessionState() === 'MFA_PENDING');
   readonly isAuthenticated = computed(() => this.sessionState() === 'AUTHENTICATED');
+  readonly devFeaturesUnlocked = computed(() => this.accessPolicy.unlockGameFeaturesWithoutLogin);
+  readonly canAccessProtectedFeatures = computed(
+    () => this.isAuthenticated() || this.accessPolicy.unlockGameFeaturesWithoutLogin,
+  );
   readonly accessMode = computed<AccessMode>(() =>
     this.isAuthenticated() ? 'account' : 'visitor',
   );
@@ -122,7 +128,10 @@ export class AuthStore implements OnDestroy {
     this.handleSessionOutcome(outcome);
   }
 
-  signInWithGoogle = () => globalThis.location.assign('/api/v1/auth/google/start');
+  signInWithGoogle = () => {
+    if (!this.providersSignal().googleEnabled) return;
+    globalThis.location.assign('/api/v1/auth/google/start');
+  };
 
   verifyEmailOtp(input: VerifyEmailOtpInput): void {
     if (!this.beginSubmitting()) return;

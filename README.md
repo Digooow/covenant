@@ -23,8 +23,8 @@
 | :--- | :--- | :---: | :--- |
 | **Tela Inicial & Hub** | `/` e `/inicio` | Público | **Ativo** (`TitleScreenComponent` sem topbar → `HomeHubComponent`) |
 | **Estúdio de Personagem 3D** | `/personagem` | Público (prévia) / Conta (salvar) | **Ativo** (Holograma 3D Babylon.js 9 + Havok WASM, radar heptagonal, prática sem nível, classes emergentes, 15 profissões e Bazar) |
-| **Assistente Devkit IA** | `/devkit` | Conta autenticada (`authGuard` + opt-in LGPD + HITL) | **Ativo** (`StateGraph` LangGraph + Gemini/fallback + `@covenant/mcp/server` + `PostgresSaver` + RAG híbrido `pgvector`/FTS) |
-| **Mundo & Combate** | `/mundo` e `/combate` | Conta autenticada (`authGuard`) | **Em construção** (pré-visualizações de status e contratos base) |
+| **Assistente Devkit IA** | `/devkit` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Ativo** (`StateGraph` LangGraph + Gemini/fallback + `@covenant/mcp/server` + `PostgresSaver` + RAG híbrido `pgvector`/FTS) |
+| **Mundo & Combate** | `/mundo` e `/combate` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Em construção** (pré-visualizações de status e contratos base) |
 
 ---
 

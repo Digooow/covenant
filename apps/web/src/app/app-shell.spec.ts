@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AUTH_ACCESS_POLICY } from './core/config/auth-access-policy';
 import { ApiCreditsStore } from './core/stores/api-credits.store';
 import { AuthStore } from './core/stores/auth.store';
 import { PrivacyConsentStore } from './core/stores/privacy-consent.store';
@@ -243,5 +244,98 @@ describe('Covenant Shell', () => {
 
     const privacy = TestBed.inject(PrivacyConsentStore);
     expect(privacy.dialogOpen()).toBe(true);
+  });
+
+  it('shows Google OAuth in login and register modes and targets field errors cleanly in VisitorLockDialog', async () => {
+    const httpMock = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(httpMock);
+
+    const auth = TestBed.inject(AuthStore);
+    auth.requestAccountAccess('Conta Covenant', 'Teste Google e validação.');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const dialog = compiled.querySelector('dialog.visitor-dialog') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('Entrar com Google');
+    expect(dialog.querySelector('#cov-auth-google-hint')).not.toBeNull();
+
+    const tabs = Array.from(dialog.querySelectorAll('.auth-tabs__btn')) as HTMLButtonElement[];
+    const registerTab = tabs.find((btn) => btn.textContent?.includes('Criar Conta'));
+    registerTab?.click();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Criar conta com Google');
+
+    const usernameInput = dialog.querySelector('#cov-auth-player-name') as HTMLInputElement;
+    const emailInput = dialog.querySelector('#cov-auth-email') as HTMLInputElement;
+    const passwordInput = dialog.querySelector('#cov-auth-password') as HTMLInputElement;
+    expect(usernameInput.getAttribute('autocomplete')).toBe('nickname');
+    expect(emailInput.getAttribute('autocomplete')).toBe('username');
+
+    usernameInput.value = 'Arka  Exorzi';
+    usernameInput.dispatchEvent(new Event('input'));
+    emailInput.value = 'arka@covenant.dev';
+    emailInput.dispatchEvent(new Event('input'));
+    passwordInput.value = 'Forte!@#2026$%';
+    passwordInput.dispatchEvent(new Event('input'));
+    (dialog.querySelector('form.auth-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('#cov-auth-error')?.textContent).toContain('Nome de jogador');
+    expect(usernameInput.getAttribute('aria-invalid')).toBe('true');
+    expect(passwordInput.getAttribute('aria-invalid')).toBe('false');
+
+    usernameInput.value = 'Arka Exorzi';
+    usernameInput.dispatchEvent(new Event('input'));
+    (dialog.querySelector('form.auth-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('#cov-auth-error')).toBeNull();
+    const registerReq = httpMock.expectOne('/api/v1/auth/register');
+    expect(registerReq.request.body).toEqual({
+      username: 'Arka Exorzi',
+      email: 'arka@covenant.dev',
+      password: 'Forte!@#2026$%',
+    });
+    registerReq.flush({
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: [],
+      expiresInSec: 900,
+      account: createAccountFixture({ username: 'Arka Exorzi', email: 'arka@covenant.dev' }),
+    });
+    fixture.detectChanges();
+  });
+
+  it('unlocks all Hub & HUD module routes without login locks when dev policy is active', async () => {
+    TestBed.resetTestingModule();
+    resetBrowserPreferencesState();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AUTH_ACCESS_POLICY, useValue: { unlockGameFeaturesWithoutLogin: true } },
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(TestBed.inject(HttpTestingController));
+
+    await router.navigateByUrl('/combate');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/combate');
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1#main-heading')?.textContent).toContain('Arena & Guildas');
+    expect(compiled.querySelectorAll('button.hud-menu-item--locked')).toHaveLength(0);
   });
 });

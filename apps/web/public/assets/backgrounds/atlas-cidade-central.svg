@@ -1,94 +1,85 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="citadel-sky" x1="0.2" y1="0" x2="0.8" y2="1">
+    <linearGradient id="citadel-sky-bg" x1="0.2" y1="0" x2="0.8" y2="1">
       <stop offset="0%" stop-color="#0e1116" />
-      <stop offset="52%" stop-color="#151922" />
-      <stop offset="86%" stop-color="#2a354d" />
-      <stop offset="100%" stop-color="#19637d" stop-opacity="0.78" />
+      <stop offset="50%" stop-color="#151922" />
+      <stop offset="85%" stop-color="#2a354d" />
+      <stop offset="100%" stop-color="#19637d" stop-opacity="0.65" />
     </linearGradient>
-    <radialGradient id="citadel-beacon" cx="0.72" cy="0.3" r="0.45">
-      <stop offset="0%" stop-color="#7fa8e0" stop-opacity="0.26" />
-      <stop offset="55%" stop-color="#3b7dd8" stop-opacity="0.1" />
+    <radialGradient id="moon-rim" cx="0.76" cy="0.24" r="0.46">
+      <stop offset="0%" stop-color="#7fa8e0" stop-opacity="0.22" />
+      <stop offset="48%" stop-color="#3b7dd8" stop-opacity="0.08" />
       <stop offset="100%" stop-color="#151922" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="harbor-torch" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.72" />
-      <stop offset="48%" stop-color="#d98a2b" stop-opacity="0.24" />
+    <radialGradient id="beacon-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.5" />
+      <stop offset="45%" stop-color="#d98a2b" stop-opacity="0.16" />
       <stop offset="100%" stop-color="#d98a2b" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="harbor-water" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#19637d" />
-      <stop offset="65%" stop-color="#151922" />
+    <linearGradient id="harbor-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#19637d" stop-opacity="0.52" />
+      <stop offset="55%" stop-color="#151922" stop-opacity="0.88" />
       <stop offset="100%" stop-color="#0e1116" />
     </linearGradient>
+    <pattern id="citadel-hex" width="96" height="83.14" patternUnits="userSpaceOnUse">
+      <polygon
+        points="48,2 94,25 94,58 48,81.14 2,58 2,25"
+        fill="none"
+        stroke="#7fa8e0"
+        stroke-opacity="0.03"
+        stroke-width="1"
+      />
+    </pattern>
   </defs>
 
-  <rect width="1600" height="900" fill="url(#citadel-sky)" />
-  <rect width="1600" height="900" fill="url(#citadel-beacon)" />
+  <rect width="1600" height="900" fill="url(#citadel-sky-bg)" />
+  <rect width="1600" height="900" fill="url(#moon-rim)" />
+  <rect width="1600" height="900" fill="url(#citadel-hex)" />
 
-  <!-- Crisp geometric stars (ATLAS linho/safira) -->
-  <g fill="#f6e9cd" opacity="0.55">
-    <circle cx="190" cy="140" r="1.6" />
-    <circle cx="340" cy="95" r="1.2" />
-    <circle cx="520" cy="185" r="1.8" />
-    <circle cx="710" cy="110" r="1.3" />
-    <circle cx="940" cy="160" r="1.6" />
-    <circle cx="1180" cy="90" r="1.4" />
-    <circle cx="1430" cy="150" r="1.7" />
+  <!-- Subtle stars -->
+  <g fill="#f6e9cd" opacity="0.45">
+    <circle cx="180" cy="135" r="1.4" />
+    <circle cx="360" cy="90" r="1.1" />
+    <circle cx="540" cy="175" r="1.5" />
+    <circle cx="760" cy="105" r="1.2" />
+    <circle cx="980" cy="155" r="1.5" />
+    <circle cx="1210" cy="88" r="1.2" />
+    <circle cx="1440" cy="145" r="1.4" />
   </g>
 
-  <!-- Distant citadel mountains -->
-  <polygon
-    points="0,585 210,465 420,520 650,415 890,515 1130,405 1380,485 1600,420 1600,720 0,720"
+  <!-- Distant mountain silhouette -->
+  <path
+    d="M0,585 Q280,475 560,525 T1140,465 T1600,515 L1600,720 L0,720 Z"
     fill="#191b28"
-    stroke="#16121c"
-    stroke-width="2"
+    opacity="0.8"
   />
 
-  <!-- Citadel walls & faceted towers (ferro, pedra, latao roofs) -->
-  <g stroke="#16121c" stroke-width="2.4" stroke-linejoin="round">
-    <!-- Left Bastion -->
-    <polygon points="150,690 150,475 245,450 245,690" fill="#3f4756" />
-    <polygon points="245,690 245,450 315,478 315,690" fill="#1c1f26" />
-    <polygon points="138,478 228,405 326,478 245,456" fill="#986021" />
-    <rect x="188" y="515" width="20" height="32" fill="#f0ba5c" />
-    <rect x="188" y="575" width="20" height="32" fill="#e6c277" />
-
-    <!-- Center Grand Guild Keep -->
-    <polygon points="620,695 620,420 770,385 770,695" fill="#5d6976" />
-    <polygon points="770,695 770,385 890,425 890,695" fill="#3f4756" />
-    <polygon points="605,425 755,320 905,425 770,392" fill="#c49a45" />
-    <!-- Keep banner & arched windows -->
-    <polygon points="682,535 712,535 712,625 697,608 682,625" fill="#840136" />
-    <rect x="676" y="455" width="26" height="40" fill="#f0ba5c" />
-    <rect x="720" y="455" width="26" height="40" fill="#f8e2b5" />
-    <rect x="815" y="470" width="22" height="36" fill="#d98a2b" />
-
-    <!-- Right Harbor Lighthouse & Watchtower -->
-    <polygon points="1180,700 1195,435 1275,415 1290,700" fill="#8a8478" />
-    <polygon points="1275,415 1320,438 1335,700 1290,700" fill="#5b524a" />
-    <polygon points="1185,438 1265,365 1330,438" fill="#3e9aa8" />
-    <rect x="1222" y="388" width="28" height="24" fill="#ffe5b4" />
+  <!-- Soft atmospheric harbor citadel skyline -->
+  <g fill="#151922" opacity="0.94">
+    <polygon points="110,700 110,505 185,480 250,508 250,700" />
+    <polygon points="250,700 250,565 410,565 410,700" />
+    <polygon points="620,700 620,460 725,405 825,460 825,700" />
+    <polygon points="825,700 825,550 1010,550 1010,700" />
+    <polygon points="1180,700 1198,440 1245,395 1292,440 1310,700" />
+    <polygon points="1310,700 1310,560 1520,560 1520,700" />
   </g>
 
-  <!-- Harbor water & hexagonal stone piers -->
-  <rect y="695" width="1600" height="205" fill="url(#harbor-water)" />
-  <g stroke="#16121c" stroke-width="2.4" stroke-linejoin="round">
-    <polygon points="0,710 380,685 520,735 450,820 0,835" fill="#5b524a" />
-    <polygon points="1040,735 1220,690 1600,710 1600,840 1120,820" fill="#5b524a" />
-    <polygon points="560,765 760,735 960,765 920,845 600,845" fill="#8a8478" />
-  </g>
+  <!-- Harbor water & atmospheric reflections -->
+  <rect y="690" width="1600" height="210" fill="url(#harbor-sea)" />
 
-  <!-- Warm harbor lantern glows & water reflections -->
-  <circle cx="695" cy="480" r="110" fill="url(#harbor-torch)" />
-  <circle cx="1236" cy="400" r="135" fill="url(#harbor-torch)" />
-  <g fill="#f0ba5c" opacity="0.28">
-    <rect x="665" y="740" width="90" height="6" />
-    <rect x="680" y="760" width="60" height="5" />
-    <rect x="1205" y="730" width="84" height="6" />
-    <rect x="1220" y="750" width="54" height="5" />
+  <!-- Subtle warm lantern windows & lighthouse beacon -->
+  <circle cx="725" cy="495" r="145" fill="url(#beacon-glow)" opacity="0.55" />
+  <circle cx="1245" cy="435" r="175" fill="url(#beacon-glow)" opacity="0.6" />
+  <g fill="#f0ba5c" opacity="0.72">
+    <rect x="170" y="545" width="10" height="16" rx="2" />
+    <rect x="700" y="485" width="12" height="22" rx="2" />
+    <rect x="735" y="485" width="12" height="22" rx="2" />
+    <rect x="1236" y="425" width="18" height="16" rx="3" fill="#ffe5b4" />
   </g>
-
-  <!-- Subtle dark vignette base -->
-  <rect y="835" width="1600" height="65" fill="#0e1116" opacity="0.85" />
+  <g fill="#e6c277" opacity="0.16">
+    <rect x="695" y="732" width="64" height="4" rx="2" />
+    <rect x="708" y="750" width="38" height="3" rx="1.5" />
+    <rect x="1216" y="726" width="62" height="4" rx="2" />
+    <rect x="1228" y="746" width="36" height="3" rx="1.5" />
+  </g>
 </svg>

@@ -59,7 +59,7 @@
     <ul class="hud-menu-list">
       @for (mod of modules; track mod.id) {
         <li>
-          @if (mod.requiresAccount && !auth.isAuthenticated()) {
+          @if (mod.requiresAccount && !auth.canAccessProtectedFeatures()) {
             <button
               type="button"
               class="hud-menu-item hud-menu-item--locked"
@@ -126,7 +126,7 @@
         </span>
       </a>
 
-      @if (auth.isAuthenticated()) {
+      @if (auth.canAccessProtectedFeatures()) {
         <a
           routerLink="/devkit"
           class="hud-menu-utility"

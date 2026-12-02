@@ -1,66 +1,92 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="glade-sky" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="sky-bg" x1="0.15" y1="0" x2="0.85" y2="1">
       <stop offset="0%" stop-color="#0e1116" />
-      <stop offset="48%" stop-color="#151922" />
-      <stop offset="82%" stop-color="#1c1f26" />
-      <stop offset="100%" stop-color="#2c5b31" />
+      <stop offset="52%" stop-color="#151922" />
+      <stop offset="84%" stop-color="#1c1f26" />
+      <stop offset="100%" stop-color="#2c5b31" stop-opacity="0.55" />
     </linearGradient>
-    <linearGradient id="sun-beam" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.28" />
-      <stop offset="55%" stop-color="#e6c277" stop-opacity="0.08" />
-      <stop offset="100%" stop-color="#151922" stop-opacity="0" />
-    </linearGradient>
-    <radialGradient id="lantern-halo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.72" />
-      <stop offset="45%" stop-color="#d98a2b" stop-opacity="0.26" />
+    <radialGradient id="dawn-halo" cx="0.22" cy="0.26" r="0.55">
+      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.2" />
+      <stop offset="40%" stop-color="#e6c277" stop-opacity="0.08" />
       <stop offset="100%" stop-color="#151922" stop-opacity="0" />
     </radialGradient>
+    <radialGradient id="mist-teal" cx="0.72" cy="0.58" r="0.48">
+      <stop offset="0%" stop-color="#3e9aa8" stop-opacity="0.14" />
+      <stop offset="55%" stop-color="#19637d" stop-opacity="0.07" />
+      <stop offset="100%" stop-color="#0e1116" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="warm-wisp" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#d98a2b" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#d98a2b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sun-ray" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#ffe5b4" stop-opacity="0.12" />
+      <stop offset="65%" stop-color="#f0ba5c" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#151922" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="valley-fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7fa8e0" stop-opacity="0" />
+      <stop offset="50%" stop-color="#2a354d" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#0e1116" stop-opacity="0.92" />
+    </linearGradient>
+    <pattern id="atlas-hex" width="96" height="83.14" patternUnits="userSpaceOnUse">
+      <polygon
+        points="48,2 94,25 94,58 48,81.14 2,58 2,25"
+        fill="none"
+        stroke="#70c0c0"
+        stroke-opacity="0.035"
+        stroke-width="1"
+      />
+    </pattern>
   </defs>
 
-  <rect width="1600" height="900" fill="url(#glade-sky)" />
+  <rect width="1600" height="900" fill="url(#sky-bg)" />
+  <rect width="1600" height="900" fill="url(#dawn-halo)" />
+  <rect width="1600" height="900" fill="url(#mist-teal)" />
+  <rect width="1600" height="900" fill="url(#atlas-hex)" />
 
-  <polygon points="0,510 260,340 530,450 840,295 1140,430 1400,320 1600,400 1600,660 0,660" fill="#1c1f26" />
-  <polygon points="0,585 210,480 430,550 720,445 1030,545 1320,455 1600,535 1600,720 0,720" fill="#2a354d" opacity="0.65" />
+  <!-- Soft volumetric dawn beams -->
+  <polygon points="0,0 340,0 920,900 380,900" fill="url(#sun-ray)" />
+  <polygon points="220,0 480,0 1160,900 760,900" fill="url(#sun-ray)" opacity="0.65" />
 
-  <polygon points="0,0 420,0 1040,900 460,900" fill="url(#sun-beam)" />
-  <polygon points="180,0 560,0 1260,900 840,900" fill="url(#sun-beam)" opacity="0.7" />
+  <!-- Distant atmospheric ridges (no hard cartoon outlines) -->
+  <path
+    d="M0,560 Q220,445 430,505 T860,445 T1280,480 T1600,430 L1600,900 L0,900 Z"
+    fill="#191b28"
+    opacity="0.72"
+  />
+  <path
+    d="M0,625 Q260,540 520,585 T1040,540 T1460,575 L1600,555 L1600,900 L0,900 Z"
+    fill="#1c1f26"
+    opacity="0.86"
+  />
 
-  <g fill="#19637d" opacity="0.32">
-    <ellipse cx="420" cy="610" rx="520" ry="90" />
-    <ellipse cx="1180" cy="635" rx="460" ry="78" />
-  </g>
+  <!-- Misty pine & moss canopy silhouettes -->
+  <path
+    d="M0,705 L65,645 L110,685 L165,610 L215,678 L275,625 L335,695 L420,655 L520,705 L740,680 L960,715 L1140,650 L1210,692 L1275,605 L1335,682 L1395,628 L1460,690 L1535,638 L1600,685 L1600,900 L0,900 Z"
+    fill="#151922"
+    opacity="0.92"
+  />
+  <path
+    d="M0,745 Q320,695 680,745 T1340,730 L1600,748 L1600,900 L0,900 Z"
+    fill="#2c5b31"
+    opacity="0.38"
+  />
 
-  <g stroke="#16121c" stroke-width="2.5" stroke-linejoin="round">
-    <polygon points="100,670 185,375 270,670" fill="#2c5b31" />
-    <polygon points="195,670 295,315 395,670" fill="#016e58" />
-    <polygon points="1185,675 1295,330 1405,675" fill="#016e58" />
-    <polygon points="1310,675 1415,380 1520,675" fill="#2c5b31" />
-  </g>
+  <!-- Soft valley mist & grounding -->
+  <rect y="500" width="1600" height="400" fill="url(#valley-fog)" />
 
-  <g stroke="#16121c" stroke-width="2.5" stroke-linejoin="round">
-    <polygon points="685,650 725,445 785,445 810,650" fill="#5b524a" />
-    <polygon points="895,650 920,445 980,445 1020,650" fill="#5b524a" />
-    <polygon points="710,445 852,380 995,445 965,482 740,482" fill="#8a8478" />
-    <rect x="838" y="492" width="28" height="42" rx="4" fill="#151922" />
-    <circle cx="852" cy="513" r="10" fill="#f0ba5c" />
-  </g>
-
-  <circle cx="852" cy="513" r="165" fill="url(#lantern-halo)" />
-
-  <g stroke="#16121c" stroke-width="2.5" stroke-linejoin="round">
-    <polygon points="360,720 620,645 980,645 1240,720 1120,785 480,785" fill="#6f8a4b" />
-    <polygon points="480,785 1120,785 1060,900 540,900" fill="#5b4130" />
-    <polygon points="0,715 410,675 560,765 390,900 0,900" fill="#2c5b31" />
-    <polygon points="1190,675 1600,710 1600,900 1210,900 1040,765" fill="#2c5b31" />
-    <polygon points="560,765 800,720 1040,765 980,900 620,900" fill="#796550" />
-  </g>
-
-  <g fill="#f0ba5c" opacity="0.65">
-    <circle cx="670" cy="560" r="3" />
-    <circle cx="745" cy="595" r="2.5" />
-    <circle cx="945" cy="580" r="3" />
-    <circle cx="1015" cy="545" r="2.2" />
-    <circle cx="810" cy="465" r="2.5" />
+  <!-- Subtle warm sanctuary lantern glow & fireflies -->
+  <circle cx="320" cy="655" r="140" fill="url(#warm-wisp)" opacity="0.45" />
+  <circle cx="1275" cy="625" r="160" fill="url(#warm-wisp)" opacity="0.4" />
+  <g fill="#f0ba5c" opacity="0.55">
+    <circle cx="318" cy="655" r="2.6" />
+    <circle cx="495" cy="590" r="1.8" />
+    <circle cx="660" cy="630" r="1.5" />
+    <circle cx="1090" cy="610" r="1.7" />
+    <circle cx="1275" cy="625" r="2.8" />
+    <circle cx="1410" cy="585" r="1.6" />
   </g>
 </svg>

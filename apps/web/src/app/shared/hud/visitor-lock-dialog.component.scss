@@ -5,6 +5,8 @@
   background: var(--game-surface-solid);
   color: var(--game-ink-primary);
   inline-size: min(30rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  overflow-y: auto;
   box-shadow: var(--game-shadow-dialog);
 }
 

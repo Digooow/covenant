@@ -1,0 +1,66 @@
+<section class="cov-glass-card sheet-card" aria-label="Habilidades e caminhos emergentes">
+  <div class="paths-head">
+    <h2 class="sheet-card__title">Habilidades &amp; Caminhos Sem Classe</h2>
+    <nav class="paths-tabs" aria-label="Categorias de evolução">
+      <button
+        type="button"
+        class="cov-chip"
+        [attr.aria-pressed]="activeTab() === 'archetypes'"
+        (click)="setTab('archetypes')"
+      >
+        Livres ({{ archetypes.length }})
+      </button>
+      <button
+        type="button"
+        class="cov-chip"
+        [attr.aria-pressed]="activeTab() === 'professions'"
+        (click)="setTab('professions')"
+      >
+        Ofícios (15)
+      </button>
+      <button
+        type="button"
+        class="cov-chip"
+        [attr.aria-pressed]="activeTab() === 'skills'"
+        (click)="setTab('skills')"
+      >
+        Skills ({{ skillPreviewNodes.length }})
+      </button>
+    </nav>
+  </div>
+
+  @switch (activeTab()) {
+    @case ('archetypes') {
+      <ul class="paths-grid">
+        @for (arch of archetypes; track arch.key) {
+          <li class="paths-item">
+            <strong>{{ arch.label }}</strong>
+            <span>{{ arch.roleSummary }}</span>
+          </li>
+        }
+      </ul>
+    }
+    @case ('professions') {
+      <ul class="paths-grid">
+        @for (group of professionGroups; track group.key) {
+          <li class="paths-item">
+            <strong>{{ group.label }}</strong>
+            <span>{{ group.summary }}</span>
+            <div class="paths-pills">
+              @for (id of group.skillIds; track id) {
+                <span class="paths-mini-pill">{{ skillLabel(id) }}</span>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+    @case ('skills') {
+      <div class="paths-pills">
+        @for (node of skillPreviewNodes; track node.id) {
+          <span class="paths-mini-pill">{{ node.label }}</span>
+        }
+      </div>
+    }
+  }
+</section>

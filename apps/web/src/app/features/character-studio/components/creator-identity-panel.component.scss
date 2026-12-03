@@ -1,0 +1,210 @@
+@use './creator-panel-shared';
+
+.creator-fieldset {
+  display: grid;
+  gap: 0.4rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.creator-fieldset.creator-hairline {
+  padding-block-end: 0.55rem;
+}
+
+.creator-section-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--game-ink-muted);
+}
+
+.creator-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--game-studio-divider-strong);
+  border-radius: var(--game-radius-xs);
+  overflow: hidden;
+}
+
+.creator-model-card {
+  min-block-size: 2.125rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--game-ink-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color var(--game-motion-fast-ms) ease,
+    background-color var(--game-motion-fast-ms) ease;
+}
+
+.creator-model-card + .creator-model-card {
+  border-inline-start: 1px solid var(--game-studio-divider);
+}
+
+.creator-model-card.is-selected {
+  background: var(--game-studio-active-tint);
+  color: var(--game-ink-gold);
+  box-shadow: inset 0 -2px 0 var(--game-gold);
+}
+
+.creator-origin-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.creator-origin-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: 2.35rem;
+  padding: 0.4rem 0.25rem;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  color: var(--game-ink-primary);
+  cursor: pointer;
+  transition: background-color var(--game-motion-fast-ms) ease;
+}
+
+.creator-origin-card:hover {
+  background: var(--game-studio-hover-tint);
+}
+
+.creator-origin-card__marker {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border: 1px solid var(--game-studio-divider-strong);
+  transform: rotate(45deg);
+  transition:
+    background-color var(--game-motion-fast-ms) ease,
+    border-color var(--game-motion-fast-ms) ease;
+}
+
+.creator-origin-card.is-selected .creator-origin-card__marker {
+  border-color: var(--game-gold-light);
+  background: var(--game-gold);
+}
+
+.creator-origin-card__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--game-ink-primary);
+}
+
+.creator-origin-card.is-selected .creator-origin-card__title {
+  color: var(--game-ink-gold);
+}
+
+.creator-origin-card__region {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.creator-name-field {
+  display: grid;
+  gap: 0.2rem;
+  padding-block-end: 0.45rem;
+}
+
+.creator-underline-input {
+  inline-size: 100%;
+  min-block-size: 2.15rem;
+  padding: 0.25rem 0;
+  border: 0;
+  border-block-end: 1px solid var(--game-studio-divider-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--game-ink-primary);
+  font-size: 0.875rem;
+  transition: border-color var(--game-motion-fast-ms) ease;
+}
+
+.creator-underline-input::placeholder {
+  color: var(--game-ink-muted);
+  opacity: 0.7;
+}
+
+.creator-underline-input:focus-visible {
+  outline: none;
+  border-block-end: 2px solid var(--game-ring-focus);
+  box-shadow: 0 2px 0 0 var(--game-studio-active-tint);
+}
+
+.creator-vitals {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.creator-vitals__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.creator-vitals__weight {
+  font-family: var(--game-font-mono);
+  font-size: 0.75rem;
+  color: var(--game-ink-gold);
+}
+
+.creator-vitals__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block-start: 1px solid var(--game-studio-divider);
+}
+
+.creator-vital-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.35rem 0.45rem;
+  border-block-end: 1px solid var(--game-studio-divider);
+}
+
+.creator-vital-cell:nth-child(odd) {
+  border-inline-end: 1px solid var(--game-studio-divider);
+}
+
+.creator-vital-cell dt {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.creator-vital-cell dd {
+  margin: 0;
+  font-family: var(--game-font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.creator-tooltip-kit-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creator-model-card,
+  .creator-origin-card,
+  .creator-origin-card__marker,
+  .creator-underline-input {
+    transition: none;
+  }
+}

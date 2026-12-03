@@ -632,6 +632,9 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     "'.wasm': 'application/wasm'",
     'readProductionCspHeader',
     "'Content-Security-Policy'",
+    'isStudioFullscreenRoute',
+    'hasBackdropBlur',
+    'hasScenicTextShadow',
   ]) {
     assert.ok(uiGate.includes(symbol), `ui-quality-gate.mjs missing safeguard: ${symbol}`);
   }

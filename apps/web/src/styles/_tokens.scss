@@ -209,6 +209,22 @@
   --game-rpg-attr-xp: #d4af37;
   --game-rpg-bazaar-fee: #f0c665;
   --game-rpg-bazaar-net: #54d19a;
+
+  --game-studio-glass-bg: rgba(16, 20, 28, 0.42);
+  --game-studio-glass-bg-lite: rgba(16, 20, 28, 0.88);
+  --game-studio-border: rgba(212, 175, 55, 0.25);
+  --game-studio-divider: rgba(255, 255, 255, 0.1);
+  --game-studio-divider-strong: rgba(236, 234, 228, 0.28);
+  --game-studio-hover-tint: rgba(212, 175, 55, 0.1);
+  --game-studio-active-tint: rgba(212, 175, 55, 0.18);
+  --game-studio-tooltip-bg: rgba(12, 15, 22, 0.94);
+  --game-studio-cta-bg: rgba(212, 175, 55, 0.24);
+  --game-studio-cta-bg-hover: rgba(212, 175, 55, 0.36);
+  --game-studio-cta-border: rgba(240, 216, 150, 0.62);
+  --game-studio-cta-glow: 0 0 24px rgba(212, 175, 55, 0.24);
+  --game-studio-text-shadow: 0 2px 10px rgba(8, 10, 14, 0.88);
+  --game-studio-track-bg: rgba(255, 255, 255, 0.12);
+  --game-studio-disabled-ink: #9aa6b2;
 }
 
 @media (forced-colors: active) {
@@ -257,5 +273,21 @@
     --game-rpg-attr-xp: Highlight;
     --game-rpg-bazaar-fee: Highlight;
     --game-rpg-bazaar-net: Highlight;
+
+    --game-studio-glass-bg: Canvas;
+    --game-studio-glass-bg-lite: Canvas;
+    --game-studio-border: CanvasText;
+    --game-studio-divider: CanvasText;
+    --game-studio-divider-strong: CanvasText;
+    --game-studio-hover-tint: ButtonFace;
+    --game-studio-active-tint: Highlight;
+    --game-studio-tooltip-bg: Canvas;
+    --game-studio-cta-bg: ButtonFace;
+    --game-studio-cta-bg-hover: Highlight;
+    --game-studio-cta-border: Highlight;
+    --game-studio-cta-glow: none;
+    --game-studio-text-shadow: none;
+    --game-studio-track-bg: CanvasText;
+    --game-studio-disabled-ink: GrayText;
   }
 }

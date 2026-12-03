@@ -13,7 +13,6 @@ import { AuthStore } from '../../core/stores/auth.store';
 import { SystemStatusStore } from '../../core/stores/system-status.store';
 import { WorldTickerStore } from '../../core/stores/world-ticker.store';
 import { CovenantCrestMarkComponent } from '../components/covenant-crest-mark.component';
-import { MainLandmarkFocusService } from '../directives/main-heading.directive';
 import { RequiresAccountDirective } from '../directives/requires-account.directive';
 import { HudModulesMenuComponent } from './hud-modules-menu.component';
 import { HudSettingsMenuComponent } from './hud-settings-menu.component';
@@ -41,7 +40,6 @@ export class HudTopbarComponent {
   readonly ticker = inject(WorldTickerStore);
   readonly modules = PLATFORM_MODULES;
   private readonly hostRef = inject(ElementRef<HTMLElement>);
-  private readonly mainLandmark = inject(MainLandmarkFocusService);
 
   readonly activeMenu = signal<HudTopbarMenuId | null>(null);
 
@@ -72,12 +70,6 @@ export class HudTopbarComponent {
 
   closeMenus(): void {
     this.activeMenu.set(null);
-  }
-
-  jumpToMainContent(event: Event): void {
-    event.preventDefault();
-    this.closeMenus();
-    this.mainLandmark.focusMainHeading();
   }
 
   @HostListener('document:click', ['$event'])

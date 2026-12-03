@@ -1,0 +1,102 @@
+<section class="creator-panel creator-panel--left" aria-label="Identidade e Origem">
+  <cov-studio-panel-corners />
+
+  <div class="creator-panel__header creator-hairline">
+    <h2 class="creator-panel__title">Identidade &amp; Origem</h2>
+  </div>
+
+  <fieldset class="creator-fieldset creator-hairline">
+    <legend class="visually-hidden">Modelo Base no Pavilhão 3D</legend>
+    <div class="creator-segmented">
+      @for (model of bodyModels; track model.key) {
+        <button
+          type="button"
+          class="creator-model-card"
+          [class.is-selected]="store.draftAppearance().bodyModel === model.key"
+          [attr.aria-pressed]="store.draftAppearance().bodyModel === model.key"
+          (click)="onBodyModelSelect(model.key)"
+        >
+          {{ model.label }}
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  <fieldset class="creator-fieldset">
+    <legend class="creator-section-label">Origem de Largada (Cosmética)</legend>
+    <div class="creator-origin-list">
+      @for (origin of origins; track origin.key) {
+        <div class="creator-tooltip-host creator-hairline">
+          <button
+            type="button"
+            class="creator-origin-card"
+            [class.is-selected]="store.draftOriginKey() === origin.key"
+            [attr.aria-pressed]="store.draftOriginKey() === origin.key"
+            [attr.aria-describedby]="'origin-tip-' + origin.key"
+            (click)="onOriginSelect(origin.key)"
+          >
+            <span class="creator-origin-card__marker" aria-hidden="true"></span>
+            <span class="creator-origin-card__title">{{ origin.label }}</span>
+            <span class="creator-origin-card__region">{{ origin.startingRegionName }}</span>
+          </button>
+          <div role="tooltip" [id]="'origin-tip-' + origin.key" class="creator-hover-tooltip">
+            {{ origin.summary }}
+          </div>
+        </div>
+      }
+    </div>
+  </fieldset>
+
+  <div class="creator-name-field creator-hairline">
+    <label for="char-name" class="creator-section-label">Nome do personagem</label>
+    <input
+      id="char-name"
+      type="text"
+      class="creator-underline-input"
+      autocomplete="off"
+      [attr.minlength]="minNameLength"
+      [attr.maxlength]="maxNameLength"
+      [value]="store.draftName()"
+      [attr.aria-invalid]="store.mutationState().status === 'error'"
+      placeholder="Ex.: Kael Vance"
+      (input)="onNameInput($event)"
+    />
+  </div>
+
+  <div class="creator-vitals creator-tooltip-host">
+    <div class="creator-vitals__head">
+      <span class="creator-section-label">Vitais &amp; Kit Inicial</span>
+      <span class="creator-vitals__weight tabular-nums">
+        {{ store.draftStarterKitWeightKg() }} kg
+      </span>
+    </div>
+
+    <dl class="creator-vitals__grid">
+      <div class="creator-vital-cell">
+        <dt>HP</dt>
+        <dd class="tabular-nums">{{ store.draftVitals().hpMax }}</dd>
+      </div>
+      <div class="creator-vital-cell">
+        <dt>Fôlego</dt>
+        <dd class="tabular-nums">{{ store.draftVitals().staminaMax }}</dd>
+      </div>
+      <div class="creator-vital-cell">
+        <dt>Mana</dt>
+        <dd class="tabular-nums">{{ store.draftVitals().manaMax }}</dd>
+      </div>
+      <div class="creator-vital-cell">
+        <dt>Carga</dt>
+        <dd class="tabular-nums">{{ store.draftVitals().carryCapacityKg }} kg</dd>
+      </div>
+    </dl>
+
+    <div role="tooltip" class="creator-hover-tooltip">
+      @for (item of store.draftOrigin().starterKit; track item.key) {
+        <div class="creator-tooltip-kit-row">
+          <span>{{ item.name }} ×{{ item.quantity }}</span>
+          <span class="tabular-nums">{{ item.weightKg }} kg</span>
+        </div>
+      }
+    </div>
+  </div>
+</section>

@@ -15,6 +15,7 @@ import {
   adjustAllocationPoint,
 } from '../services/character-studio.constants';
 import { CharacterAvatarPreviewComponent } from './character-avatar-preview.component';
+import { CharacterPathsReferenceComponent } from './character-paths-reference.component';
 import { CharacterRadarChartComponent } from './character-radar-chart.component';
 import { CharacterSkillPracticeComponent } from './character-skill-practice.component';
 
@@ -36,6 +37,7 @@ function toPercent(current: number, max: number): number {
   selector: 'cov-character-sheet-view',
   imports: [
     CharacterAvatarPreviewComponent,
+    CharacterPathsReferenceComponent,
     CharacterRadarChartComponent,
     CharacterSkillPracticeComponent,
   ],

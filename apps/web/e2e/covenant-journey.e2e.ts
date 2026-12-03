@@ -64,7 +64,10 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
   }) => {
     await page.goto(`${bff.baseUrl}/personagem`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#main-heading')).toContainText('Criação');
-    await expect(page.locator('.creator-classless-banner')).toContainText('Sem Classes');
+    await expect(page.locator('.hud-topbar')).toHaveCount(0);
+    await expect(page.locator('.creator-panel--left')).toBeVisible();
+    await expect(page.locator('.creator-panel--right')).toBeVisible();
+    await expect(page.locator('.creator-attr-row')).toHaveCount(7);
 
     await page.locator('#char-name').fill('Kael Norte');
     await page.locator('.creator-model-card', { hasText: 'Aventureira' }).click();

@@ -1,0 +1,67 @@
+.sheet-card {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+}
+
+.sheet-card__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--game-ink-gold);
+}
+
+.paths-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.paths-tabs,
+.paths-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.paths-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--game-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paths-item {
+  display: grid;
+  gap: 0.2rem;
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-surface-solid);
+}
+
+.paths-item strong {
+  font-size: 0.875rem;
+  color: var(--game-ink-primary);
+}
+
+.paths-item span {
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.paths-mini-pill {
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-panel-inset-bg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--game-ink-primary);
+}

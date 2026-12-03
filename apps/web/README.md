@@ -9,7 +9,7 @@ Interface **Angular 22** (Standalone Components, Signals e Zoneless) do universo
 - `src/app/features/`:
   - `title-screen`: tela inicial Press Start (`/`).
   - `home-hub`: central do aventureiro e atalhos dos módulos (`/inicio`).
-  - `character-studio`: criação de personagem sem classes, holograma 3D com física Havok, árvore em cascata sem nível e Bazar P2P (`/personagem`).
+  - `character-studio`: criação de personagem sem classes em palco 3D tela cheia `100vw×100vh` sobre o Pavilhão da Forja (`CreatorIdentityPanelComponent`, `CreatorAttributesPanelComponent`, `StudioPanelCornersComponent`, `CharacterAvatarPreviewComponent` com física Havok), além de `Ficha & Prática` (`CharacterSheetViewComponent` + `CharacterPathsReferenceComponent`) e Bazar P2P (`/personagem`).
   - `devkit-agent`: orquestração LangGraph + Gemini + MCP com aprovação humana HITL (`/devkit`).
   - `under-construction`: prévias dos módulos `/mundo` (`world`) e `/combate` (`combat`).
 - `e2e/`: testes Playwright ponta a ponta com BFF mockado (`covenant-journey.e2e.ts`).

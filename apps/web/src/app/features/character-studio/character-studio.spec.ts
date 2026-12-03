@@ -9,7 +9,9 @@ import {
   computeCharacterDerivedVitals,
   getCharacterOriginByKey,
 } from '@covenant/shared';
+import { CHARACTER_HOLOGRAM_MOUNTER } from '../../core/engine-ports/avatar-stage.port';
 import { AuthStore } from '../../core/stores/auth.store';
+import { QualityStore } from '../../core/stores/quality.store';
 import { createAccountFixture } from '../../testing/test-fixtures.spec-helper';
 import { CharacterStudioPageComponent } from './character-studio-page.component';
 import { CharacterBazaarStore } from './services/character-bazaar.store';
@@ -89,11 +91,17 @@ describe('CharacterStudioPageComponent', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('.creator-classless-banner')?.textContent).toContain(
-      'Sem Classes',
+    expect(compiled.querySelector('.studio-floating-brand__title')?.textContent).toContain(
+      'Criação de Personagem',
+    );
+    expect(compiled.querySelector('.studio-floating-brand__seal')?.tagName.toLowerCase()).toBe(
+      'svg',
     );
     expect(compiled.querySelectorAll('.creator-model-card')).toHaveLength(2);
-    expect(compiled.querySelector('cov-character-radar-chart')).not.toBeNull();
+    expect(compiled.querySelectorAll('.creator-origin-card')).toHaveLength(3);
+    expect(compiled.querySelectorAll('.creator-attr-row')).toHaveLength(7);
+    expect(compiled.querySelector('.creator-underline-input')).not.toBeNull();
+    expect(compiled.querySelector('cov-character-radar-chart')).toBeNull();
 
     const store = TestBed.inject(CharacterStudioStore);
     store.setDraftName('Lyra Brisa');
@@ -103,6 +111,8 @@ describe('CharacterStudioPageComponent', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('.sheet-preview-banner')?.textContent).toContain('Prévia');
+    expect(compiled.querySelector('cov-character-radar-chart')).not.toBeNull();
+    expect(compiled.querySelector('.paths-tabs')).not.toBeNull();
     expect(compiled.querySelector('.char-portrait__name')?.textContent).toContain('Lyra Brisa');
     expect(compiled.querySelector('.char-portrait__origin')?.textContent).toContain('Aventureira');
 
@@ -209,5 +219,65 @@ describe('CharacterStudioPageComponent', () => {
     expect(compiled.querySelector('.sheet-card__head .cov-badge')?.textContent).toContain(
       'Pontos livres: 1',
     );
+  });
+
+  it('syncs bodyModel and originKey changes with the Babylon controller after async mounting', async () => {
+    const setBodyModel = vi.fn();
+    const setOriginKey = vi.fn();
+    const mockController = {
+      setBodyModel,
+      setOriginKey,
+      selectAnimation: vi.fn(),
+      setAutoRotate: vi.fn(),
+      setReducedMotion: vi.fn(),
+      nudgeOrbit: vi.fn(),
+      resetCamera: vi.fn(),
+      resize: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [CharacterStudioPageComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: CHARACTER_HOLOGRAM_MOUNTER,
+          useValue: () => Promise.resolve(() => mockController),
+        },
+      ],
+    }).compileComponents();
+
+    const quality = TestBed.inject(QualityStore);
+    vi.spyOn(quality, 'tier').mockReturnValue('balanced');
+    vi.spyOn(quality, 'profile').mockReturnValue({
+      ...quality.profile(),
+      tier: 'balanced',
+      webgl2Supported: true,
+    });
+
+    const fixture = TestBed.createComponent(CharacterStudioPageComponent);
+    fixture.detectChanges();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    (
+      Array.from(compiled.querySelectorAll('.creator-model-card')).find((el) =>
+        el.textContent?.includes('Aventureira'),
+      ) as HTMLButtonElement
+    ).click();
+    (
+      Array.from(compiled.querySelectorAll('.creator-origin-card')).find((el) =>
+        el.textContent?.includes('Aprendiz de Porto'),
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(setBodyModel).toHaveBeenCalledWith('female');
+    expect(setOriginKey).toHaveBeenCalledWith('harbor');
   });
 });

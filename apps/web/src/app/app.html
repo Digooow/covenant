@@ -1,11 +1,26 @@
 <cov-cenarios-backdrop />
 
 <div class="app-shell">
-  @if (!isTitleScreen()) {
+  <a
+    [routerLink]="[]"
+    fragment="main-heading"
+    class="skip-link visually-hidden"
+    (click)="jumpToMainContent($event)"
+  >
+    Pular para o conteúdo principal
+  </a>
+
+  @if (!hideTopbar()) {
     <cov-hud-topbar />
   }
 
-  <main id="main-content" class="app-main" tabindex="-1" covMainLandmark>
+  <main
+    id="main-content"
+    class="app-main"
+    [class.is-fullscreen-stage]="isCharacterStudio()"
+    tabindex="-1"
+    covMainLandmark
+  >
     <router-outlet />
   </main>
 
@@ -13,19 +28,21 @@
     <cov-privacy-notice-banner />
   }
 
-  <footer class="app-footer" aria-label="Créditos, cookies e aviso legal">
-    <span class="app-footer__copy">
-      Covenant · Atlas Vivo &amp; Sandbox MMO (100% Autoral)
-    </span>
-    <span class="app-footer__sep" aria-hidden="true">·</span>
-    <button type="button" class="app-footer__link" (click)="apiCredits.openDialog()">
-      Créditos &amp; Engines
-    </button>
-    <span class="app-footer__sep" aria-hidden="true">·</span>
-    <button type="button" class="app-footer__link" (click)="privacy.openDialog()">
-      Cookies &amp; LGPD
-    </button>
-  </footer>
+  @if (!hideFooter()) {
+    <footer class="app-footer" aria-label="Créditos, cookies e aviso legal">
+      <span class="app-footer__copy">
+        Covenant · Atlas Vivo &amp; Sandbox MMO (100% Autoral)
+      </span>
+      <span class="app-footer__sep" aria-hidden="true">·</span>
+      <button type="button" class="app-footer__link" (click)="apiCredits.openDialog()">
+        Créditos &amp; Engines
+      </button>
+      <span class="app-footer__sep" aria-hidden="true">·</span>
+      <button type="button" class="app-footer__link" (click)="privacy.openDialog()">
+        Cookies &amp; LGPD
+      </button>
+    </footer>
+  }
 </div>
 
 @defer (when apiCredits.dialogOpen()) {

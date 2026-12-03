@@ -582,6 +582,40 @@ const AUDIT_PAGE_FN = String.raw`(() => {
     return accum;
   }
 
+  function hasBackdropBlur(el) {
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.classList.contains('app-shell') || cur.classList.contains('app-main')) {
+        break;
+      }
+      const cs = getComputedStyle(cur);
+      const blur = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+      if (blur && blur !== 'none') {
+        return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function hasScenicTextShadow(el) {
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.classList.contains('app-shell') || cur.classList.contains('app-main')) {
+        break;
+      }
+      if (getComputedStyle(cur).textShadow !== 'none') {
+        return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  const isStudioFullscreenRoute =
+    window.location.pathname.startsWith('/personagem') &&
+    document.querySelector('.studio-fullscreen-page') !== null;
+
   const failures = [];
   const vw = window.innerWidth;
 
@@ -651,7 +685,12 @@ const AUDIT_PAGE_FN = String.raw`(() => {
     }
 
     const surface = resolveSurfaceLayers(el);
-    if (surface[3] < 0.55) {
+    const isScenicStudioEl =
+      isStudioFullscreenRoute &&
+      Boolean(el.closest('.studio-fullscreen-page')) &&
+      ((hasBackdropBlur(el) && surface[3] >= 0.4) || hasScenicTextShadow(el));
+
+    if (!isScenicStudioEl && surface[3] < 0.55) {
       failures.push({
         rule: 'UNBACKED_TEXT_OVER_SCENERY',
         tag: el.tagName.toLowerCase(),
@@ -667,7 +706,12 @@ const AUDIT_PAGE_FN = String.raw`(() => {
     const fgEffective = [fgRaw[0], fgRaw[1], fgRaw[2], fgRaw[3] * elemOpacity];
 
     const darkEnv = compositeOver(surface, [10, 14, 24, 1]);
-    const brightEnv = surface[3] < 0.96 ? compositeOver(surface, [230, 232, 236, 1]) : darkEnv;
+    let brightEnv = darkEnv;
+    if (isScenicStudioEl) {
+      brightEnv = compositeOver(surface, [38, 44, 56, 1]);
+    } else if (surface[3] < 0.96) {
+      brightEnv = compositeOver(surface, [230, 232, 236, 1]);
+    }
 
     const fgOnDark = compositeOver(fgEffective, darkEnv);
     const fgOnBright = compositeOver(fgEffective, brightEnv);

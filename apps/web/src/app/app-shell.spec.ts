@@ -86,7 +86,7 @@ describe('Covenant Shell', () => {
     expect(auth.visitorPrompt()?.title).toBe('Mundo Vivo');
   });
 
-  it('focuses #main-heading in place when activating the skip link', async () => {
+  it('focuses #main-heading in place when activating the skip link and hides chrome on /personagem', async () => {
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -97,9 +97,12 @@ describe('Covenant Shell', () => {
     fixture.detectChanges();
 
     expect(router.url).toBe('/personagem');
-    const heading = fixture.nativeElement.querySelector('#main-heading') as HTMLHeadingElement;
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.hud-topbar')).toBeNull();
+    expect(compiled.querySelector('.app-footer')).toBeNull();
+    const heading = compiled.querySelector('#main-heading') as HTMLHeadingElement;
     expect(heading).not.toBeNull();
-    const skipLink = fixture.nativeElement.querySelector('a.skip-link') as HTMLAnchorElement;
+    const skipLink = compiled.querySelector('a.skip-link') as HTMLAnchorElement;
     const focusSpy = vi.spyOn(heading, 'focus');
     skipLink.click();
 
@@ -170,7 +173,7 @@ describe('Covenant Shell', () => {
     fixture.detectChanges();
     flushInitialRequests(httpMock);
 
-    await router.navigateByUrl('/personagem');
+    await router.navigateByUrl('/inicio');
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -183,9 +186,11 @@ describe('Covenant Shell', () => {
     modulesTrigger.click();
     fixture.detectChanges();
 
-    const activeLinks = compiled.querySelectorAll('#cov-modules-popover .hud-menu-item.is-active');
+    const activeLinks = compiled.querySelectorAll(
+      '#cov-modules-popover .hud-menu-utility.is-active',
+    );
     expect(activeLinks).toHaveLength(1);
-    expect(activeLinks[0]?.textContent).toContain('Personagem');
+    expect(activeLinks[0]?.textContent).toContain('Tela Inicial');
 
     const auth = TestBed.inject(AuthStore);
     const lockedCombat = compiled.querySelectorAll(

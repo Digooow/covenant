@@ -1,0 +1,75 @@
+.creator-panel {
+  position: relative;
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--game-studio-border);
+  border-radius: var(--game-radius-xs);
+  background: var(--game-studio-glass-bg);
+  pointer-events: auto;
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  .creator-panel {
+    backdrop-filter: blur(12px);
+  }
+}
+
+:host-context(html[data-perf-tier='lite']) .creator-panel {
+  backdrop-filter: none;
+  background: var(--game-studio-glass-bg-lite);
+}
+
+.creator-hairline {
+  border-block-end: 1px solid var(--game-studio-divider);
+}
+
+.creator-panel__header {
+  padding-block-end: 0.5rem;
+  text-align: center;
+}
+
+.creator-panel__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--game-ink-gold);
+}
+
+.creator-tooltip-host {
+  position: relative;
+}
+
+.creator-hover-tooltip {
+  position: absolute;
+  inset-block-end: calc(100% + 0.35rem);
+  inset-inline: 0;
+  z-index: 30;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--game-studio-border);
+  border-radius: var(--game-radius-xs);
+  background: var(--game-studio-tooltip-bg);
+  color: var(--game-ink-primary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  box-shadow: var(--game-shadow-md);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--game-motion-fast-ms) ease;
+}
+
+.creator-tooltip-host:hover .creator-hover-tooltip,
+.creator-tooltip-host:focus-within .creator-hover-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creator-hover-tooltip {
+    transition: none;
+  }
+}

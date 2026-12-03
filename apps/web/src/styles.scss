@@ -84,4 +84,17 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  .skip-link:focus {
+    position: fixed;
+    inset-block-start: 0.5rem;
+    inset-inline-start: 0.5rem;
+    z-index: var(--game-z-skip);
+    padding: 0.65rem 1rem;
+    border-radius: var(--game-radius-xs);
+    background: var(--game-gold-btn-bg);
+    color: var(--game-gold-btn-ink);
+    font-weight: 700;
+    text-decoration: none;
+  }
 }

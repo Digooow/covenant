@@ -1,0 +1,82 @@
+<section class="creator-panel creator-panel--right" aria-label="Atributos iniciais">
+  <cov-studio-panel-corners />
+
+  <div class="creator-panel__header creator-panel__header--split creator-hairline">
+    <h2 class="creator-panel__title">Atributos</h2>
+    <span class="creator-points-badge tabular-nums">
+      {{ store.remainingInitialPoints() }} / {{ initialPool }} Pontos
+    </span>
+  </div>
+
+  <div class="creator-presets creator-hairline">
+    @for (preset of presets; track preset.key) {
+      <button
+        type="button"
+        class="creator-preset-btn"
+        [class.is-active]="isPresetActive(preset.key)"
+        [attr.aria-pressed]="isPresetActive(preset.key)"
+        [title]="preset.hint"
+        (click)="store.applyInitialPreset(preset.key)"
+      >
+        {{ preset.label }}
+      </button>
+    }
+    <button
+      type="button"
+      class="creator-preset-btn"
+      title="Zerar todos os pontos distribuídos"
+      (click)="store.resetInitialAllocation()"
+    >
+      Zerar
+    </button>
+  </div>
+
+  <ul class="creator-attr-list">
+    @for (meta of attributesMeta; track meta.key) {
+      <li class="creator-attr-row creator-tooltip-host creator-hairline">
+        <div class="creator-attr-row__top">
+          <span class="creator-attr-row__name" [attr.aria-describedby]="'attr-tip-' + meta.key">
+            {{ meta.label }}
+            <span class="creator-attr-row__short">({{ meta.shortLabel }})</span>
+          </span>
+
+          <div class="creator-attr-row__controls">
+            <button
+              type="button"
+              class="creator-circle-btn"
+              [attr.aria-label]="'Diminuir ' + meta.label"
+              [disabled]="store.draftAllocation()[meta.key] <= 0"
+              (click)="onStepAttribute(meta.key, -1)"
+            >
+              −
+            </button>
+            <span class="creator-attr-row__value tabular-nums">
+              {{ store.draftAttributes()[meta.key] }}
+              <small>(+{{ store.draftAllocation()[meta.key] }})</small>
+            </span>
+            <button
+              type="button"
+              class="creator-circle-btn"
+              [attr.aria-label]="'Aumentar ' + meta.label"
+              [disabled]="store.remainingInitialPoints() <= 0"
+              (click)="onStepAttribute(meta.key, 1)"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div class="creator-attr-track" aria-hidden="true">
+          <div
+            class="creator-attr-fill"
+            [style.inline-size.%]="Math.min(100, store.draftAttributes()[meta.key] * 7)"
+          ></div>
+        </div>
+
+        <div role="tooltip" [id]="'attr-tip-' + meta.key" class="creator-hover-tooltip">
+          <strong>{{ meta.subtitle }}:</strong> {{ meta.mechanicalImpact }}
+        </div>
+      </li>
+    }
+  </ul>
+</section>

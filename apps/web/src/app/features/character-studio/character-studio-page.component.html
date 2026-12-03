@@ -1,23 +1,23 @@
-<section class="studio-page" aria-labelledby="main-heading">
-  <header class="cov-glass-card studio-header">
-    <div class="studio-header__copy">
-      <div class="studio-header__eyebrow">
-        <cov-crest-mark [size]="18" svgClass="studio-header__seal" />
-        <span>Forja Covenant · Evolução Sem Nível</span>
+<section
+  class="studio-fullscreen-page"
+  [class.is-create-mode]="store.activeTab() === 'create'"
+  aria-labelledby="main-heading"
+>
+  <header class="studio-floating-chrome">
+    <div class="studio-floating-brand">
+      <cov-crest-mark variant="geometric" [size]="48" svgClass="studio-floating-brand__seal" />
+      <div class="studio-floating-brand__copy">
+        <span class="studio-floating-brand__eyebrow">Covenant</span>
+        <h1 id="main-heading" tabindex="-1" covMainHeading class="studio-floating-brand__title">
+          {{ pageTitle() }}
+        </h1>
       </div>
-      <h1 id="main-heading" tabindex="-1" covMainHeading class="studio-header__title">
-        Criação de Personagem
-      </h1>
-      <p class="studio-header__subtitle">
-        Prévia 3D Babylon.js + Havok no Pavilhão da Forja, 7 atributos iniciais, evolução em cascata
-        e Bazar de veteranos.
-      </p>
     </div>
 
-    <div class="studio-header__tabs">
+    <nav class="studio-floating-nav" aria-label="Modos do estúdio de personagem">
       <button
         type="button"
-        class="cov-chip"
+        class="studio-floating-tab"
         [attr.aria-pressed]="store.activeTab() === 'create'"
         (click)="store.openCreateTab()"
       >
@@ -25,7 +25,7 @@
       </button>
       <button
         type="button"
-        class="cov-chip"
+        class="studio-floating-tab"
         [attr.aria-pressed]="store.activeTab() === 'sheet'"
         [disabled]="!store.activeSheet()"
         (click)="store.openSheetTab()"
@@ -34,59 +34,66 @@
       </button>
       <button
         type="button"
-        class="cov-chip"
+        class="studio-floating-tab"
         [attr.aria-pressed]="store.activeTab() === 'bazaar'"
         (click)="store.openBazaarTab()"
       >
         Bazar de Chars
       </button>
-    </div>
+    </nav>
   </header>
 
   @if (auth.isAuthenticated()) {
     @switch (store.charactersState().status) {
       @case ('loading') {
-        <div class="cov-glass-card studio-state" aria-busy="true">
-          <div class="studio-skeleton studio-skeleton--title"></div>
-          <div class="studio-skeleton studio-skeleton--row"></div>
-          <div class="studio-skeleton studio-skeleton--row"></div>
+        <div class="studio-state-float">
+          <div class="cov-glass-card studio-state" aria-busy="true">
+            <div class="studio-skeleton studio-skeleton--title"></div>
+            <div class="studio-skeleton studio-skeleton--row"></div>
+          </div>
         </div>
       }
       @case ('error') {
-        <div class="cov-glass-card studio-state" role="alert">
-          <p class="studio-state__msg">
-            {{ store.loadErrorMessage() ?? 'Erro ao carregar personagens.' }}
-          </p>
-          <button type="button" class="cov-btn cov-btn--primary" (click)="store.loadCharacters()">
-            Tentar novamente
-          </button>
+        <div class="studio-state-float">
+          <div class="cov-glass-card studio-state" role="alert">
+            <p class="studio-state__msg">
+              {{ store.loadErrorMessage() ?? 'Erro ao carregar personagens.' }}
+            </p>
+            <button type="button" class="cov-btn cov-btn--primary" (click)="store.loadCharacters()">
+              Tentar novamente
+            </button>
+          </div>
         </div>
       }
       @case ('success') {
-        @if (store.savedCharacters().length > 0) {
-          <nav class="cov-panel-secondary studio-roster" aria-label="Personagens salvos na conta">
-            <span class="studio-roster__label">Seus personagens:</span>
-            <div class="studio-roster__items">
-              @for (item of store.savedCharacters(); track item.id) {
-                <button
-                  type="button"
-                  class="cov-chip"
-                  [attr.aria-pressed]="
-                    store.activeTab() === 'sheet' && store.activeSheet()?.id === item.id
-                  "
-                  (click)="store.selectCharacter(item.id)"
-                >
-                  {{ item.name }} · {{ item.appearance.bodyModel === 'female' ? 'Fem' : 'Masc' }}
-                </button>
-              }
+        @if (store.activeTab() !== 'create' && store.savedCharacters().length > 0) {
+          <div class="studio-subpage-wrap">
+            <nav class="cov-panel-secondary studio-roster" aria-label="Personagens salvos na conta">
+              <span class="studio-roster__label">Seus personagens:</span>
+              <div class="studio-roster__items">
+                @for (item of store.savedCharacters(); track item.id) {
+                  <button
+                    type="button"
+                    class="cov-chip"
+                    [attr.aria-pressed]="
+                      store.activeTab() === 'sheet' && store.activeSheet()?.id === item.id
+                    "
+                    (click)="store.selectCharacter(item.id)"
+                  >
+                    {{ item.name }} · {{ item.appearance.bodyModel === 'female' ? 'Fem' : 'Masc' }}
+                  </button>
+                }
+              </div>
+            </nav>
+          </div>
+        } @else if (store.savedCharacters().length === 0 && store.activeTab() === 'sheet') {
+          <div class="studio-state-float">
+            <div class="cov-glass-card studio-state">
+              <p class="studio-state__msg">Você ainda não criou nenhum personagem nesta conta.</p>
+              <button type="button" class="cov-btn cov-btn--primary" (click)="store.openCreateTab()">
+                Criar Primeiro Personagem
+              </button>
             </div>
-          </nav>
-        } @else if (store.activeTab() === 'sheet') {
-          <div class="cov-glass-card studio-state">
-            <p class="studio-state__msg">Você ainda não criou nenhum personagem nesta conta.</p>
-            <button type="button" class="cov-btn cov-btn--primary" (click)="store.openCreateTab()">
-              Criar Primeiro Personagem
-            </button>
           </div>
         }
       }
@@ -94,9 +101,13 @@
   }
 
   @if (store.activeTab() === 'bazaar') {
-    <cov-character-bazaar-panel />
+    <div class="studio-subpage-wrap">
+      <cov-character-bazaar-panel />
+    </div>
   } @else if (store.activeTab() === 'sheet' && store.activeSheet(); as sheet) {
-    <cov-character-sheet-view [character]="sheet" [isPreview]="store.isShowingPreview()" />
+    <div class="studio-subpage-wrap">
+      <cov-character-sheet-view [character]="sheet" [isPreview]="store.isShowingPreview()" />
+    </div>
   } @else {
     <cov-character-creator-form />
   }

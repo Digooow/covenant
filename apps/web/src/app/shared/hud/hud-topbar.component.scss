@@ -240,19 +240,6 @@
   color: var(--game-hud-error-ink);
 }
 
-.skip-link:focus {
-  position: fixed;
-  inset-block-start: 0.5rem;
-  inset-inline-start: 0.5rem;
-  z-index: 100;
-  padding: 0.65rem 1rem;
-  border-radius: var(--game-radius-xs);
-  background: var(--game-gold-btn-bg);
-  color: var(--game-gold-btn-ink);
-  font-weight: 700;
-  text-decoration: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hud-brand,
   .hud-nav-link,

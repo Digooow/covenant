@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { AuthStore } from '../../core/stores/auth.store';
 import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
@@ -23,6 +23,13 @@ import { CharacterStudioStore } from './services/character-studio.store';
 export class CharacterStudioPageComponent {
   readonly store = inject(CharacterStudioStore);
   readonly auth = inject(AuthStore);
+
+  readonly pageTitle = computed(() => {
+    const tab = this.store.activeTab();
+    if (tab === 'sheet') return 'Ficha & Prática';
+    if (tab === 'bazaar') return 'Bazar de Chars';
+    return 'Criação de Personagem';
+  });
 
   constructor() {
     effect(() => {

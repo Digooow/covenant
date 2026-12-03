@@ -16,7 +16,7 @@ Enquanto o **Babylon.js 9 + Havok WASM** renderiza os avatares e cenas 3D em `<c
 ```mermaid
 flowchart TD
   Root["/ (Tela Inicial — sem topbar)"] -->|"Iniciar"| HubRoute["/inicio (Home Hub — Covenant)"]
-  HubRoute -->|"Módulo Estúdio"| CharacterRoute["/personagem (Público: Prévia 3D / Conta: Salvar & Alocar)"]
+  HubRoute -->|"Módulo Estúdio"| CharacterRoute["/personagem (Palco 3D Fullscreen sem topbar/rodapé · Prévia / Salvar)"]
   HubRoute -->|"Entrar / Registrar"| LoginModal["Dialog /auth/login & /auth/register"]
 
   LoginModal -->|"Sessão BFF Válida"| AuthRoutes["Módulos Protegidos (authGuard)"]

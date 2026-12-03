@@ -117,29 +117,60 @@ export function createBabylonStageAndCamera(canvas: HTMLCanvasElement, tier: Har
   return { engine, scene, camera };
 }
 
-export function addBabylonStageLights(scene: Scene, primaryColor: number): PointLight {
+export function addBabylonStageLights(
+  scene: Scene,
+  primaryColor: number,
+  style: 'pavilion' | 'hologram' = 'hologram',
+): PointLight {
+  const isPavilion = style === 'pavilion';
   const hemi = new HemisphericLight('stage-hemi', new Vector3(0, 1, 0), scene);
-  hemi.diffuse = color3FromHexInt(0xe0f2fe);
-  hemi.groundColor = color3FromHexInt(0x1e293b);
-  hemi.intensity = 1.25;
+  hemi.diffuse = color3FromHexInt(isPavilion ? 0xfff8eb : 0xe0f2fe);
+  hemi.groundColor = color3FromHexInt(isPavilion ? 0x57534e : 0x1e293b);
+  hemi.intensity = isPavilion ? 1.15 : 1.25;
 
   const keyLight = new DirectionalLight('stage-key', new Vector3(-2.5, -4, -3).normalize(), scene);
-  keyLight.diffuse = Color3.White();
-  keyLight.intensity = 1.65;
+  keyLight.diffuse = isPavilion ? color3FromHexInt(0xfff1d6) : Color3.White();
+  keyLight.intensity = isPavilion ? 1.8 : 1.65;
 
   const fillLight = new DirectionalLight(
     'stage-fill',
     new Vector3(2.5, -2, 2.5).normalize(),
     scene,
   );
-  fillLight.diffuse = color3FromHexInt(0xbae6fd);
-  fillLight.intensity = 0.7;
+  fillLight.diffuse = color3FromHexInt(isPavilion ? 0xdbeafe : 0xbae6fd);
+  fillLight.intensity = isPavilion ? 0.65 : 0.7;
 
   const rimLight = new PointLight('stage-rim', new Vector3(0, -0.35, 1.2), scene);
   rimLight.diffuse = color3FromHexInt(primaryColor);
-  rimLight.intensity = 2.4;
+  rimLight.intensity = isPavilion ? 0.85 : 2.4;
   rimLight.range = 8;
   return rimLight;
+}
+
+const SHADOW_FRAGMENT_SHADER = `
+  precision highp float;
+  varying vec2 vUv;
+  void main() {
+    float dist = length(vUv - vec2(0.5)) * 2.0;
+    float alpha = 0.34 * (1.0 - smoothstep(0.15, 1.0, dist));
+    gl_FragColor = vec4(0.06, 0.07, 0.1, alpha);
+  }
+`;
+
+export function createPavilionContactShadow(scene: Scene): Mesh {
+  const mat = new ShaderMaterial(
+    'pavilion-shadow-shader',
+    scene,
+    { vertexSource: BEAM_VERTEX_SHADER, fragmentSource: SHADOW_FRAGMENT_SHADER },
+    { attributes: ['position', 'uv'], uniforms: ['worldViewProjection'], needAlphaBlending: true },
+  );
+  mat.backFaceCulling = false;
+  mat.disableDepthWrite = true;
+  const disc = CreateDisc('pavilion-contact-shadow', { radius: 0.44, tessellation: 32 }, scene);
+  disc.rotation.x = Math.PI / 2;
+  disc.position.y = -0.655;
+  disc.material = mat;
+  return disc;
 }
 
 export function createBabylonPedestal(scene: Scene, palette: StageHologramPalette) {
@@ -247,8 +278,8 @@ export function resizeBabylonCanvas(
   minHeight = 200,
 ): void {
   const parent = canvas.parentElement;
-  const width = Math.max(220, parent?.clientWidth ?? canvas.clientWidth ?? 320);
-  const height = Math.max(minHeight, parent?.clientHeight ?? canvas.clientHeight ?? 260);
+  const width = Math.max(220, canvas.clientWidth || parent?.clientWidth || 320);
+  const height = Math.max(minHeight, canvas.clientHeight || parent?.clientHeight || 260);
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;

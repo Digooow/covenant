@@ -12,6 +12,7 @@ import {
   createBabylonParticleField,
   createBabylonPedestal,
   createBabylonStageAndCamera,
+  createPavilionContactShadow,
   disposeBabylonStage,
   resizeBabylonCanvas,
 } from '../../../core/engine-ports/babylon-stage.util';
@@ -55,9 +56,38 @@ function resolvePalette(
   };
 }
 
+function resolveStageFraming(stageStyle: CharacterHologramSceneOptions['stageStyle']) {
+  const isPavilion = stageStyle === 'pavilion';
+  return {
+    isPavilion,
+    defaultPitch: isPavilion ? 0.08 : 0.14,
+    defaultRadius: isPavilion ? 5.15 : 3.45,
+    targetY: isPavilion ? 0.22 : 0.16,
+    minRadius: isPavilion ? 3.2 : 2.1,
+    maxRadius: isPavilion ? 6.8 : 4.8,
+  };
+}
+
 function buildStageObjects(scene: Scene, options: CharacterHologramSceneOptions) {
+  const isPavilion = options.stageStyle === 'pavilion';
   const palette = resolvePalette(options.bodyModel, options.originKey);
-  const rimLight = addBabylonStageLights(scene, palette.primary);
+  const rimLight = addBabylonStageLights(
+    scene,
+    palette.primary,
+    isPavilion ? 'pavilion' : 'hologram',
+  );
+  const modelAnchor = new TransformNode('char-model-anchor', scene);
+  if (isPavilion) {
+    createPavilionContactShadow(scene);
+    return {
+      isPavilion,
+      rimLight,
+      pedestal: null,
+      beamMat: null,
+      particles: null,
+      modelAnchor,
+    };
+  }
   const pedestal = createBabylonPedestal(scene, palette);
   const beamMat = createBabylonBeamCone(scene, palette);
   let count = 0;
@@ -65,8 +95,7 @@ function buildStageObjects(scene: Scene, options: CharacterHologramSceneOptions)
     count = options.tier === 'ultra' ? 110 : 54;
   }
   const particles = count > 0 ? createBabylonParticleField(scene, palette, count) : null;
-  const modelAnchor = new TransformNode('char-model-anchor', scene);
-  return { rimLight, pedestal, beamMat, particles, modelAnchor };
+  return { isPavilion, rimLight, pedestal, beamMat, particles, modelAnchor };
 }
 
 function createFrameRenderer(params: {
@@ -75,16 +104,22 @@ function createFrameRenderer(params: {
   readonly stage: ReturnType<typeof buildStageObjects>;
   readonly runtime: CharacterStageRuntime;
   readonly state: StageOrbitState;
+  readonly targetY: number;
   readonly onLowFps: () => void;
 }) {
-  const { scene, camera, stage, runtime, state, onLowFps } = params;
+  const { scene, camera, stage, runtime, state, targetY, onLowFps } = params;
   return (now: number) => {
     if (state.disposed) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameMs) / 1000));
     state.lastFrameMs = now;
-    stage.beamMat.setFloat('uTime', now * 0.001);
-    stage.beamMat.setFloat('uEnergy', 0.35);
-    if (!state.reducedMotion && state.autoRotate && !state.dragging) state.orbitAngle += dt * 0.58;
+    if (stage.beamMat) {
+      stage.beamMat.setFloat('uTime', now * 0.001);
+      stage.beamMat.setFloat('uEnergy', 0.35);
+    }
+    const orbitSpeed = stage.isPavilion ? 0.28 : 0.58;
+    if (!state.reducedMotion && state.autoRotate && !state.dragging) {
+      state.orbitAngle += dt * orbitSpeed;
+    }
     syncAnimationGroupsMotion(
       runtime.animationGroups,
       runtime.activeClipIndex,
@@ -94,7 +129,7 @@ function createFrameRenderer(params: {
     if (stage.particles && !state.reducedMotion) {
       stage.particles.mesh.rotation.y = state.orbitAngle * 0.65;
     }
-    applyCameraOrbit(camera, state, 0.16);
+    applyCameraOrbit(camera, state, targetY);
     scene.render();
     advanceStageFpsWatchdog(state, now, onLowFps);
   };
@@ -107,10 +142,12 @@ function applyStagePalette(
 ): void {
   const next = resolvePalette(body, origin);
   const primary = color3FromHexInt(next.primary);
-  stage.pedestal.ringMat.emissiveColor = primary;
-  stage.pedestal.innerMat.emissiveColor = color3FromHexInt(next.accent);
   stage.rimLight.diffuse = primary;
-  stage.beamMat.setColor3('uColor', primary);
+  if (stage.pedestal) {
+    stage.pedestal.ringMat.emissiveColor = primary;
+    stage.pedestal.innerMat.emissiveColor = color3FromHexInt(next.accent);
+  }
+  stage.beamMat?.setColor3('uColor', primary);
   if (stage.particles) {
     stage.particles.material.emissiveColor = color3FromHexInt(next.secondary);
   }
@@ -123,12 +160,25 @@ function buildController(params: {
   readonly stage: ReturnType<typeof buildStageObjects>;
   readonly runtime: CharacterStageRuntime;
   readonly state: StageOrbitState;
+  readonly defaultPitch: number;
+  readonly defaultRadius: number;
   readonly renderFrame: (now: number) => void;
   readonly cleanupListeners: () => void;
   readonly resize: () => void;
 }): CharacterHologramSceneController {
-  const { options, scene, engine, stage, runtime, state, renderFrame, cleanupListeners, resize } =
-    params;
+  const {
+    options,
+    scene,
+    engine,
+    stage,
+    runtime,
+    state,
+    defaultPitch,
+    defaultRadius,
+    renderFrame,
+    cleanupListeners,
+    resize,
+  } = params;
   let activeBody = options.bodyModel;
   let activeOrigin = options.originKey;
   return {
@@ -151,8 +201,8 @@ function buildController(params: {
     ...createBaseOrbitControls({
       state,
       renderFrame,
-      defaultPitch: 0.14,
-      defaultRadius: 3.45,
+      defaultPitch,
+      defaultRadius,
       resize,
     }),
     dispose() {
@@ -172,6 +222,9 @@ export function mountCharacterHologramScene(
   options: CharacterHologramSceneOptions,
 ): CharacterHologramSceneController {
   const { canvas } = options;
+  const framing = resolveStageFraming(options.stageStyle);
+  const { defaultPitch, defaultRadius, targetY, minRadius, maxRadius } = framing;
+
   const { engine, scene, camera } = createBabylonStageAndCamera(canvas, options.tier);
   if (options.enablePhysics) {
     void enableStageHavokPhysics(scene);
@@ -180,8 +233,8 @@ export function mountCharacterHologramScene(
   const state = createStageOrbitState({
     autoRotate: options.autoRotate,
     reducedMotion: options.reducedMotion,
-    orbitPitch: 0.14,
-    cameraRadius: 3.45,
+    orbitPitch: defaultPitch,
+    cameraRadius: defaultRadius,
   });
   const runtime = createCharacterStageRuntime(scene, stage.modelAnchor);
   const resize = () => resizeBabylonCanvas(canvas, engine, 240);
@@ -193,6 +246,7 @@ export function mountCharacterHologramScene(
     stage,
     runtime,
     state,
+    targetY,
     onLowFps: options.onLowFps,
   });
   const startLoop = startStageRafLoop({ state, renderFrame });
@@ -200,8 +254,8 @@ export function mountCharacterHologramScene(
   const cleanupListeners = bindStageCanvasListeners({
     canvas,
     state,
-    minRadius: 2.1,
-    maxRadius: 4.8,
+    minRadius,
+    maxRadius,
     onVisibilityResume: startLoop,
     onContextLost: options.onContextLost,
     onResize: resize,
@@ -220,6 +274,8 @@ export function mountCharacterHologramScene(
     stage,
     runtime,
     state,
+    defaultPitch,
+    defaultRadius,
     renderFrame,
     cleanupListeners: () => {
       engine.onContextLostObservable.remove(contextObs);

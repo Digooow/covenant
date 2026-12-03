@@ -24,7 +24,7 @@
 | Módulo | Rota | Acesso | Estado |
 | :--- | :--- | :---: | :--- |
 | **Tela Inicial & Hub** | `/` e `/inicio` | Público | **Ativo** (`TitleScreenComponent` sem topbar → `HomeHubComponent` com identidade visual Obsidian & Champagne Gold (`#0B0D11` / `#12161E` frosted glass + `#D4AF37`), fontes OFL auto-hospedadas (`Cinzel`, `Plus Jakarta Sans`, `JetBrains Mono`), UI kit 9-slice em `ui-kit/`, 36 ícones em `icons/`, selos em `brand/` e cenários contextuais WebP responsivos gerados por `npm run assets:backdrops` a partir de `art-source/backgrounds/`) |
-| **Estúdio de Personagem 3D** | `/personagem` | Público (prévia) / Conta (salvar) | **Ativo** (Holograma 3D Babylon.js 9 + Havok WASM, radar heptagonal, prática sem nível, classes emergentes, 15 profissões e Bazar) |
+| **Estúdio de Personagem 3D** | `/personagem` | Público (prévia) / Conta (salvar) | **Ativo** (Palco 3D em tela cheia `100vw×100vh` Babylon.js 9 + Havok WASM sobre o Pavilhão da Forja sem topbar/rodapé, selo SVG geométrico flutuante, dois painéis laterais translúcidos `320px` com cantos SVG, separadores finos, input sublinhado, barras `2px` e tooltips no hover; `Ficha & Prática` com radar heptagonal, prática sem nível e caminhos emergentes; `Bazar de Chars`) |
 | **Assistente Devkit IA** | `/devkit` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Ativo** (`StateGraph` LangGraph + Gemini/fallback + `@covenant/mcp/server` + `PostgresSaver` + RAG híbrido `pgvector`/FTS) |
 | **Mundo & Combate** | `/mundo` e `/combate` | Conta autenticada em produção (`authGuard`) / Livre em `dev:web` | **Em construção** (pré-visualizações de status e contratos base) |
 

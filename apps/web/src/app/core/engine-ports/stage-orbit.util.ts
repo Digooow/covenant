@@ -119,12 +119,17 @@ export function bindStageCanvasListeners(params: {
 
   canvas.addEventListener('webglcontextlost', handleContextLost);
   document.addEventListener('visibilitychange', onVisibilityChange);
+  globalThis.addEventListener('resize', onResize, { passive: true });
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
-  if (observer && canvas.parentElement) observer.observe(canvas.parentElement);
+  if (observer) {
+    observer.observe(canvas);
+    if (canvas.parentElement) observer.observe(canvas.parentElement);
+  }
 
   return () => {
     observer?.disconnect();
     unbindInput();
+    globalThis.removeEventListener('resize', onResize);
     canvas.removeEventListener('webglcontextlost', handleContextLost);
     document.removeEventListener('visibilitychange', onVisibilityChange);
   };

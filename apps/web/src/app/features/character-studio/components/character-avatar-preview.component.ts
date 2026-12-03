@@ -42,6 +42,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
   readonly originKey = input<CharacterOriginKey>('settler');
   readonly archetypeLabel = input<string>('Viajante Livre');
   readonly compact = input<boolean>(false);
+  readonly fullscreen = input<boolean>(false);
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('glCanvas');
   readonly autoRotate = signal(true);
@@ -53,7 +54,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
     activeAnimationIndex: -1,
   });
 
-  private controller: CharacterHologramSceneController | null = null;
+  private readonly controllerSignal = signal<CharacterHologramSceneController | null>(null);
   private mounting = false;
   private disposed = false;
 
@@ -99,29 +100,36 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
         untracked(() => this.disposeController());
         return;
       }
-      if (!this.controller && !this.mounting) {
+      if (!untracked(() => this.controllerSignal()) && !this.mounting) {
         untracked(() => void this.mountScene(canvas));
       }
     });
 
     effect(() => {
-      this.controller?.setBodyModel(this.bodyModel());
+      const ctrl = this.controllerSignal();
+      const bodyModel = this.bodyModel();
+      if (ctrl) ctrl.setBodyModel(bodyModel);
     });
 
     effect(() => {
-      this.controller?.setOriginKey(this.originKey());
+      const ctrl = this.controllerSignal();
+      const originKey = this.originKey();
+      if (ctrl) ctrl.setOriginKey(originKey);
     });
 
     effect(() => {
+      const ctrl = this.controllerSignal();
       const rotate = this.autoRotate();
       const reduced = this.quality.reducedMotion();
-      this.controller?.setAutoRotate(rotate);
-      this.controller?.setReducedMotion(reduced);
+      if (ctrl) {
+        ctrl.setAutoRotate(rotate);
+        ctrl.setReducedMotion(reduced);
+      }
     });
   }
 
   onNudge(delta: number): void {
-    this.controller?.nudgeOrbit(delta);
+    this.controllerSignal()?.nudgeOrbit(delta);
   }
 
   onToggleAutoRotate(): void {
@@ -129,12 +137,12 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
   }
 
   onResetCamera(): void {
-    this.controller?.resetCamera();
+    this.controllerSignal()?.resetCamera();
   }
 
   onSelectAnimation(index: number): void {
     this.mediaState.update((prev) => ({ ...prev, activeAnimationIndex: index }));
-    this.controller?.selectAnimation(index);
+    this.controllerSignal()?.selectAnimation(index);
   }
 
   ngOnDestroy(): void {
@@ -147,13 +155,16 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
     try {
       const mount = await this.loadSceneMounter();
       if (this.disposed || !this.canUseWebGl()) return;
-      this.controller = mount({
+      const isFullscreen = this.fullscreen();
+      const mounted = mount({
         canvas,
         tier: this.quality.tier(),
         reducedMotion: this.quality.reducedMotion(),
         autoRotate: this.autoRotate(),
         bodyModel: this.bodyModel(),
         originKey: this.originKey(),
+        stageStyle: isFullscreen ? 'pavilion' : 'hologram',
+        enablePhysics: isFullscreen,
         onMediaStateChange: (next) => {
           if (!this.disposed) this.mediaState.set(next);
         },
@@ -163,6 +174,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
         },
         onLowFps: () => this.quality.downgradeAutoTier(),
       });
+      this.controllerSignal.set(mounted);
     } catch {
       this.initFailed.set(true);
     } finally {
@@ -171,9 +183,10 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
   }
 
   private disposeController(): void {
-    if (this.controller) {
-      this.controller.dispose();
-      this.controller = null;
+    const ctrl = this.controllerSignal();
+    if (ctrl) {
+      ctrl.dispose();
+      this.controllerSignal.set(null);
     }
   }
 }

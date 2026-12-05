@@ -259,6 +259,27 @@ function parseCopyInstruction(rest) {
   return { fromStage, sources, dest };
 }
 
+const DOCKERFILE_INSTRUCTIONS = new Set([
+  'ADD', 'ARG', 'CMD', 'COPY', 'ENTRYPOINT', 'ENV', 'EXPOSE', 'FROM', 'HEALTHCHECK', 'LABEL',
+  'MAINTAINER', 'ONBUILD', 'RUN', 'SHELL', 'STOPSIGNAL', 'USER', 'VOLUME', 'WORKDIR',
+]);
+
+export function findUnknownDockerfileInstructions(dockerfileContent) {
+  const folded = dockerfileContent.replaceAll(/\\\r?\n/g, ' ');
+  const errors = [];
+  for (const rawLine of folded.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
+    const instruction = line.split(/\s/, 1)[0].toUpperCase();
+    if (!DOCKERFILE_INSTRUCTIONS.has(instruction)) {
+      errors.push(`api.Dockerfile has a line that is not a Dockerfile instruction: "${line}"`);
+    }
+  }
+  return errors;
+}
+
 export function parseDockerfileStages(dockerfileContent) {
   const folded = dockerfileContent.replaceAll(/\\\r?\n/g, ' ');
   const stages = [];
@@ -380,19 +401,6 @@ function simulateStageNpmLifecycle(repoRoot, stage, runEntry, packageJsonOverrid
   return stageErrors;
 }
 
-export function validateApiRuntimeImageHardening(dockerfileContent) {
-  const runner = parseDockerfileStages(dockerfileContent).find((stage) => stage.name === 'runner');
-  if (!runner) {
-    return [];
-  }
-  const removesBundledNpm = runner.runs.some((runEntry) =>
-    runEntry.command.includes('rm -rf /usr/local/lib/node_modules/npm'),
-  );
-  return removesBundledNpm
-    ? []
-    : ['api.Dockerfile runner stage must remove the base image bundled npm (Trivy CVE-2026-137199 cross-spawn).'];
-}
-
 export function validateApiDockerfileBuildContext(repoRoot, options = {}) {
   const dockerfilePath = path.join(repoRoot, 'infra', 'docker', 'api.Dockerfile');
   if (!fs.existsSync(dockerfilePath)) {
@@ -426,7 +434,7 @@ export function validateApiDockerfileBuildContext(repoRoot, options = {}) {
     }
   }
 
-  errors.push(...validateApiRuntimeImageHardening(fs.readFileSync(dockerfilePath, 'utf8')));
+  errors.push(...findUnknownDockerfileInstructions(fs.readFileSync(dockerfilePath, 'utf8')));
 
   for (const stage of stages) {
     for (const copyEntry of stage.copies) {

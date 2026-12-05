@@ -11,7 +11,7 @@ import {
   scanSecretsContent,
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
-  validateApiRuntimeImageHardening,
+  findUnknownDockerfileInstructions,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
   validateCodeqlSarifDirectory,
@@ -785,15 +785,20 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   );
 });
 
-test('Suite 6b — API runtime image drops bundled npm (Trivy CVE-2026-137199, run 47518990915)', () => {
+test('Suite 6b — api.Dockerfile has no orphan continuation lines (merge of PR #4, a75a14c)', () => {
   const realDockerfile = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'docker', 'api.Dockerfile'), 'utf8');
-  assert.deepEqual(validateApiRuntimeImageHardening(realDockerfile), []);
+  assert.deepEqual(findUnknownDockerfileInstructions(realDockerfile), []);
 
-  const brokenDockerfile = realDockerfile.replaceAll('rm -rf /usr/local/lib/node_modules/npm', 'true');
-  const errors = validateApiRuntimeImageHardening(brokenDockerfile);
+  const brokenDockerfile = [
+    'FROM node:22-slim AS runner',
+    'RUN rm -rf /usr/local/lib/node_modules/npm \\',
+    '  && rm -f /usr/local/bin/npm',
+    '    /usr/local/bin/npx',
+  ].join('\n');
+  const errors = findUnknownDockerfileInstructions(brokenDockerfile);
   assert.ok(
-    errors.some((msg) => msg.includes('bundled npm')),
-    `Expected runner stage without npm removal to be rejected, got: ${JSON.stringify(errors)}`,
+    errors.some((msg) => msg.includes('/usr/local/bin/npx')),
+    `Expected orphan continuation line to be rejected, got: ${JSON.stringify(errors)}`,
   );
 });
 

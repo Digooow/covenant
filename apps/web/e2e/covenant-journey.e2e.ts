@@ -6,12 +6,12 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     bff,
   }) => {
     await page.goto(`${bff.baseUrl}/`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#main-heading')).toContainText('Covenant');
+    await expect(page.locator('#main-heading')).toHaveAccessibleName('Covenant');
     await expect(page.locator('.hud-topbar')).toHaveCount(0);
 
-    await expect(page.locator('.start-audio-pill')).toContainText('Ativar Trilha Sonora');
+    await expect(page.locator('.start-audio-pill')).toContainText('Música: Desligada');
     await page.locator('.start-audio-pill').click();
-    await expect(page.locator('.start-audio-pill')).toContainText('Theme da Tela Inicial');
+    await expect(page.locator('.start-audio-pill')).toContainText('Música: Ligada');
 
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     await page.locator('#btn-iniciar-jogo').click();
@@ -41,7 +41,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page).toHaveURL(/\/combate$/);
     await expect(page.locator('.hud-pill--account')).toContainText('KaelNorte');
     await expect(page.locator('h1#main-heading')).toContainText('Arena & Guildas');
-    await expect(page.locator('#wac-heading')).toContainText('A Blade Upon the Threshold');
+    await expect(page.locator('#wac-heading')).toContainText('Iron Bites the Dark');
 
     await page.getByRole('button', { name: 'Guerra de Guildas' }).click();
     await expect(page.locator('#wac-heading')).toContainText('Vow of the Iron Crown');
@@ -51,7 +51,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page.locator('#wac-heading')).toContainText('Bells at the Orchard Gate');
 
     await page.getByRole('button', { name: 'Noite' }).click();
-    await expect(page.locator('#wac-heading')).toContainText('A Kingdom Silent Vigil');
+    await expect(page.locator('#wac-heading')).toContainText("The Merchant's Midnight Shelf");
 
     const cookies = await page.context().cookies();
     expect(cookies.some((c) => c.name === 'covenant_session' && c.httpOnly)).toBe(true);

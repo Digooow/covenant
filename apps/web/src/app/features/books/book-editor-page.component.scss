@@ -52,6 +52,8 @@
 .book-editor__title::placeholder,
 .book-editor__content::placeholder {
   color: var(--game-ink-muted);
+  font-variant: normal;
+  opacity: 0.75;
 }
 
 .book-editor__title:focus-visible,

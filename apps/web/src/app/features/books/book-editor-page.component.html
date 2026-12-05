@@ -1,13 +1,15 @@
 <section class="books-page" aria-labelledby="main-heading">
   <a class="cov-btn cov-btn--ghost books-back" routerLink="/biblioteca">← Voltar à biblioteca</a>
 
-  <header class="books-hero__copy">
-    <h1 id="main-heading" tabindex="-1" covMainHeading class="books-hero__title">
-      {{ bookId() ? 'Editar rascunho' : 'Novo livro' }}
-    </h1>
-    <p class="books-hero__subtitle">
-      O rascunho fica só com você. Ao assinar, o texto é selado com o nome do seu personagem.
-    </p>
+  <header class="cov-glass-card books-hero">
+    <div class="books-hero__copy">
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="books-hero__title">
+        {{ bookId() ? 'Editar rascunho' : 'Novo livro' }}
+      </h1>
+      <p class="books-hero__subtitle">
+        O rascunho fica só com você. Ao assinar, o texto é selado com o nome do seu personagem.
+      </p>
+    </div>
   </header>
 
   @if (isLoading()) {
@@ -31,7 +33,7 @@
           [maxLength]="titleMax"
           [value]="title()"
           (input)="updateTitle($event)"
-          placeholder="Crônica do Vale Silencioso"
+          placeholder="Dê um nome à sua crônica"
         />
       </label>
 
@@ -44,7 +46,7 @@
           [maxLength]="contentMax"
           [value]="content()"
           (input)="updateContent($event)"
-          placeholder="Era uma vez..."
+          placeholder="Comece a escrever sua história aqui."
         ></textarea>
       </label>
 

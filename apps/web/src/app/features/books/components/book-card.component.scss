@@ -1,5 +1,6 @@
 .book-card {
   display: grid;
+  grid-template-rows: auto auto 1fr auto;
   gap: var(--game-space-2);
   block-size: 100%;
   padding: var(--game-space-3);

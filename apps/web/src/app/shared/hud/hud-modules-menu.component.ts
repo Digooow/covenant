@@ -81,7 +81,6 @@ export class HudModulesMenuComponent {
 
   @HostListener('window:keydown', ['$event'])
   onShortcutKey(event: KeyboardEvent): void {
-    // `defaultPrevented`: uma camada de jogo (ex.: hotbar da HUD sandbox) já consumiu a tecla.
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }

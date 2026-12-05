@@ -69,7 +69,6 @@
   color: var(--game-ink-primary);
 }
 
-/* Cor + padrão: Vida sólida, Fôlego listrado, Mana pontilhada (leitura sem depender de cor). */
 .hud-vital[data-tone='hp'] {
   --hud-vital-color: var(--game-vital-hp);
 }

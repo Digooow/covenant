@@ -19,10 +19,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-/**
- * HUD sandbox sobreposta ao canvas Babylon. Monte dentro de um contêiner `position: relative`
- * que envolve o `<canvas>`: a camada usa `pointer-events: none` e só os painéis capturam clique.
- */
 @Component({
   selector: 'cov-sandbox-hud',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,7 +36,6 @@ export class SandboxHudComponent {
   readonly journal = input<readonly HudJournalEntry[]>([]);
   readonly characterName = input('');
 
-  /** Emite o índice do slot equipado para o mundo (ação, ferramenta, consumível). */
   readonly slotActivated = output<number>();
 
   readonly hotbarSlots = computed(() => buildHotbarSlots(this.items()));
@@ -65,7 +60,6 @@ export class SandboxHudComponent {
     const slotNumber = Number(event.key);
     if (!Number.isInteger(slotNumber) || slotNumber < 1 || slotNumber > HUD_HOTBAR_SLOT_COUNT)
       return;
-    // Dentro do mundo, 1–8 pertencem à hotbar: impede os atalhos globais de módulo da topbar.
     event.preventDefault();
     this.selectSlot(slotNumber - 1);
   }

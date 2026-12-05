@@ -32,7 +32,6 @@ export function buildVitalBars(vitals: HudVitalsSnapshot): readonly HudVitalBar[
   }));
 }
 
-/** Sobrevivência só aparece quando exige atenção: menos ruído visual no mundo. */
 export function buildSurvivalWarnings(vitals: HudVitalsSnapshot): readonly HudSurvivalWarning[] {
   const restedness = FULL_SURVIVAL_METER - vitals.fatigueCurrent;
   const meters: ReadonlyArray<readonly [HudSurvivalTone, string, number]> = [
@@ -53,7 +52,6 @@ export function buildHotbarSlots(items: readonly HudInventoryItem[]): readonly H
   }));
 }
 
-/** `weightKg` já representa a pilha inteira (mesma regra de `computeStarterKitWeightKg`). */
 export function totalCarriedWeightKg(items: readonly HudInventoryItem[]): number {
   const grams = items.reduce((acc, item) => acc + Math.round(item.weightKg * 1000), 0);
   return grams / 1000;

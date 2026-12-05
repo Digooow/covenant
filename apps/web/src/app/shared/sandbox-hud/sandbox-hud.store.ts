@@ -1,7 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { HUD_HOTBAR_SLOT_COUNT, type HudLedgerTab } from './sandbox-hud.models';
 
-/** Estado efêmero da HUD (escopo do componente, não global): slot ativo e janela aberta. */
 @Injectable()
 export class SandboxHudStore {
   private readonly activeSlotSignal = signal(0);

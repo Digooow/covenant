@@ -1,0 +1,39 @@
+<section class="cov-glass-card sign-panel" aria-labelledby="sign-panel-title">
+  <h2 id="sign-panel-title" class="sign-panel__title">Assinar livro</h2>
+  <p class="sign-panel__copy">
+    A assinatura sela o texto com o nome do personagem. Depois disso o livro não pode mais ser
+    editado, apenas publicado.
+  </p>
+
+  @if (characters(); as list) {
+    @if (list.length > 0) {
+      <div class="sign-panel__row">
+        <label class="sign-panel__field">
+          <span class="sign-panel__label">Assinar como</span>
+          <select class="sign-panel__select" name="characterId" (change)="pick($event)">
+            @for (character of list; track character.id) {
+              <option [value]="character.id" [selected]="character.id === selectedId()">
+                {{ character.name }}
+              </option>
+            }
+          </select>
+        </label>
+        <button
+          type="button"
+          class="cov-btn cov-btn--primary"
+          [disabled]="busy() || !selectedId()"
+          (click)="confirm()"
+        >
+          Assinar e selar
+        </button>
+      </div>
+    } @else {
+      <p class="sign-panel__copy">
+        Você precisa de um personagem para assinar.
+        <a routerLink="/personagem">Criar personagem</a>
+      </p>
+    }
+  } @else if (characters() === null) {
+    <p class="sign-panel__copy" role="alert">Não foi possível carregar seus personagens.</p>
+  }
+</section>

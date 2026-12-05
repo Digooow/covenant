@@ -9,7 +9,9 @@ import {
   parseGitleaksAllowlist,
   scanRepositorySecrets,
   scanSecretsContent,
+  findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
+  findUnknownDockerfileInstructions,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
   validateCodeqlSarifDirectory,
@@ -73,7 +75,7 @@ function assertHasRule(findings, ruleId) {
   );
 }
 
-test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S7763, S7758, S7765, S7766, S7727, S7770, S7649, S7781, S7780, suppression)', () => {
+test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S7763, S7758, S7765, S7766, S7727, S7776, S7770, S7649, S7781, S7780, suppression)', () => {
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.name === q) {}'),
     'typescript:S6582',
@@ -86,6 +88,12 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.x !== y) {}').length,
     0,
   );
+
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'return this.samples[this.samples.length - 1];'),
+    'typescript:S7755',
+  );
+  assert.equal(checkTypeScriptParity('apps/web/src/a.ts', 'return this.samples.at(-1);').length, 0);
 
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'for (const c of [...group.children]) {}'),
@@ -171,6 +179,21 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'const out = items.map(formatSkillLabel);'),
     'typescript:S7727',
+  );
+
+  assertHasRule(
+    checkTypeScriptParity(
+      'packages/shared/src/domain/book-rules.ts',
+      "const EDITABLE_STATUSES: readonly BookStatus[] = ['DRAFT'];\nconst ok = EDITABLE_STATUSES.includes(status);",
+    ),
+    'typescript:S7776',
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'packages/shared/src/domain/book-rules.ts',
+      "const EDITABLE_STATUSES: ReadonlySet<BookStatus> = new Set(['DRAFT']);\nconst ok = EDITABLE_STATUSES.has(status);",
+    ).length,
+    0,
   );
   assert.equal(
     checkTypeScriptParity(
@@ -287,6 +310,14 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     checkHtmlParity('apps/web/src/a.html', '<div role="region" aria-label="Calc"></div>'),
     'Web:S6819',
   );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<span role="meter" aria-valuenow="3"></span>'),
+    'Web:S6819',
+  );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<div role="progressbar" aria-valuenow="3"></div>'),
+    'Web:S6819',
+  );
   assert.equal(
     checkHtmlParity(
       'apps/web/src/a.html',
@@ -294,6 +325,12 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     ).length,
     0,
   );
+
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<p class="chip" role="status">Online</p>'),
+    'Web:S6819',
+  );
+  assert.equal(checkHtmlParity('apps/web/src/a.html', '<output class="chip">Online</output>').length, 0);
 
   assertHasRule(
     checkHtmlParity('apps/web/src/a.html', '<div class="backdrop" (click)="close()"></div>'),
@@ -748,6 +785,23 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   );
 });
 
+test('Suite 6b — api.Dockerfile has no orphan continuation lines (merge of PR #4, a75a14c)', () => {
+  const realDockerfile = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'docker', 'api.Dockerfile'), 'utf8');
+  assert.deepEqual(findUnknownDockerfileInstructions(realDockerfile), []);
+
+  const brokenDockerfile = [
+    'FROM node:22-slim AS runner',
+    'RUN rm -rf /usr/local/lib/node_modules/npm \\',
+    '  && rm -f /usr/local/bin/npm',
+    '    /usr/local/bin/npx',
+  ].join('\n');
+  const errors = findUnknownDockerfileInstructions(brokenDockerfile);
+  assert.ok(
+    errors.some((msg) => msg.includes('/usr/local/bin/npx')),
+    `Expected orphan continuation line to be rejected, got: ${JSON.stringify(errors)}`,
+  );
+});
+
 test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 45942849996 & 45942850091)', () => {
   const realPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const brokenPkg = {
@@ -766,6 +820,14 @@ test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
       (msg) => (msg.includes('builder') || msg.includes('prod-deps')) && msg.includes('prepare'),
     ),
     `Expected Docker lifecycle simulation to catch missing scripts/ in prepare hook, got: ${JSON.stringify(brokenErrors)}`,
+  );
+
+  assert.match(findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '', /bundled npm/);
+  assert.equal(
+    findRunnerBundledNpmError([
+      { command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm' },
+    ]),
+    null,
   );
 
   const realErrors = validateApiDockerfileBuildContext(REPO_ROOT);

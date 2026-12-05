@@ -1,0 +1,81 @@
+<dialog
+  #ledgerDialogEl
+  covDialogLightDismiss
+  class="cov-dialog hud-ledger"
+  aria-labelledby="cov-hud-ledger-title"
+  closedby="any"
+  (close)="onNativeClose()"
+>
+  @if (tab(); as activeTab) {
+    <div class="cov-dialog__card hud-ledger__card">
+      <header class="cov-dialog__header">
+        <h2 id="cov-hud-ledger-title" class="cov-dialog__title hud-ledger__title">
+          Bolsa &amp; Diário
+        </h2>
+        <button type="button" class="cov-btn cov-btn--ghost" (click)="closed.emit()">Fechar</button>
+      </header>
+
+      <div class="hud-ledger__tabs" role="tablist" aria-label="Seções">
+        @for (entry of tabs; track entry[0]) {
+          <button
+            type="button"
+            role="tab"
+            class="hud-ledger__tab"
+            [id]="'cov-hud-tab-' + entry[0]"
+            [attr.aria-selected]="activeTab === entry[0]"
+            [attr.aria-controls]="'cov-hud-panel-' + entry[0]"
+            (click)="tabChange.emit(entry[0])"
+          >
+            {{ entry[1] }}
+          </button>
+        }
+      </div>
+
+      <div
+        class="cov-dialog__body hud-ledger__body"
+        role="tabpanel"
+        [id]="'cov-hud-panel-' + activeTab"
+        [attr.aria-labelledby]="'cov-hud-tab-' + activeTab"
+      >
+        @if (activeTab === 'inventory') {
+          @if (items().length === 0) {
+            <p class="hud-ledger__empty">Sua bolsa está vazia.</p>
+          } @else {
+            <ul class="hud-ledger__grid">
+              @for (item of items(); track item.key) {
+                <li class="hud-item" [attr.data-category]="item.category">
+                  <span class="hud-item__name">{{ item.name }}</span>
+                  <span class="hud-item__meta"
+                    >{{ categoryLabels[item.category] }} · ×{{ item.quantity }}</span
+                  >
+                  <span class="hud-item__weight">{{ item.weightKg }} kg</span>
+                </li>
+              }
+            </ul>
+          }
+          <p class="hud-ledger__load" [class.hud-ledger__load--over]="overloaded()">
+            Carga <strong>{{ carriedKg() }} / {{ carryCapacityKg() }} kg</strong>
+          </p>
+        } @else {
+          @if (journal().length === 0) {
+            <p class="hud-ledger__empty">
+              Nenhuma anotação ainda. Suas descobertas aparecerão aqui.
+            </p>
+          } @else {
+            <ol class="hud-journal">
+              @for (entry of journal(); track entry.id) {
+                <li class="hud-journal__entry">
+                  <time class="hud-journal__date" [attr.datetime]="entry.recordedAt">{{
+                    formatDate(entry.recordedAt)
+                  }}</time>
+                  <h3 class="hud-journal__title">{{ entry.title }}</h3>
+                  <p class="hud-journal__summary">{{ entry.summary }}</p>
+                </li>
+              }
+            </ol>
+          }
+        }
+      </div>
+    </div>
+  }
+</dialog>

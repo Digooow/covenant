@@ -1,0 +1,84 @@
+@use './books-shared';
+
+.books-back {
+  justify-self: start;
+}
+
+.book-editor {
+  display: grid;
+  gap: var(--game-space-4);
+  padding: var(--game-space-4);
+}
+
+.book-editor__field {
+  display: grid;
+  gap: var(--game-space-2);
+}
+
+.book-editor__label {
+  color: var(--game-ink-muted);
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.book-editor__title,
+.book-editor__content {
+  inline-size: 100%;
+  border: 0;
+  border-block-end: 1px solid var(--game-studio-divider-strong);
+  background: transparent;
+  color: var(--game-ink-primary);
+  font: inherit;
+}
+
+.book-editor__title {
+  min-block-size: 2.5rem;
+  font-family: var(--game-font-serif);
+  font-size: 1.375rem;
+}
+
+.book-editor__content {
+  padding: var(--game-space-3);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-sm);
+  background: var(--game-panel-inset-bg);
+  font-family: var(--game-font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  resize: vertical;
+}
+
+.book-editor__title::placeholder,
+.book-editor__content::placeholder {
+  color: var(--game-ink-muted);
+  font-variant: normal;
+  opacity: 0.75;
+}
+
+.book-editor__title:focus-visible,
+.book-editor__content:focus-visible {
+  outline: 2px solid var(--game-ring-focus);
+  outline-offset: 2px;
+}
+
+.book-editor__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-3);
+}
+
+.book-editor__counter,
+.book-editor__hint {
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.875rem;
+}
+
+.book-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}

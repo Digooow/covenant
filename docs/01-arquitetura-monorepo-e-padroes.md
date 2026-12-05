@@ -18,7 +18,7 @@ covenant/ (Monorepo Covenant Engine)
 │   │           └── under-construction/    # Pré-visualizações protegidas de /mundo e /combate
 │   │
 │   ├── api/                               # Back-end NestJS 11 (REST + WebSockets + Outbox Workers)
-│   │   ├── prisma/                        # schema.prisma (11 modelos, 4 enums) e migração inicial limpa
+│   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e migrações (inicial + livros)
 │   │   └── src/
 │   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel/Sentry
 │   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter

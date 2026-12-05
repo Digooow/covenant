@@ -1,0 +1,67 @@
+:host {
+  display: block;
+  inline-size: 100%;
+}
+
+.books-page {
+  display: grid;
+  gap: var(--game-space-4);
+  inline-size: min(64rem, 100%);
+  margin-inline: auto;
+  padding: var(--game-space-4) var(--game-space-3);
+}
+
+.books-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+}
+
+.books-hero__copy {
+  display: grid;
+  gap: var(--game-space-2);
+  max-inline-size: 40rem;
+}
+
+.books-hero__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: clamp(1.35rem, 2.8vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--game-ink-primary);
+}
+
+.books-hero__subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--game-ink-muted);
+}
+
+.books-state {
+  display: grid;
+  gap: var(--game-space-3);
+  justify-items: start;
+  padding: var(--game-space-4);
+}
+
+.books-state__msg {
+  margin: 0;
+  color: var(--game-ink-primary);
+}
+
+.books-skeleton {
+  inline-size: 100%;
+  block-size: 1.15rem;
+  border-radius: var(--game-radius-xs);
+  background: var(--game-surface-elevated);
+}
+
+.books-error {
+  margin: 0;
+  color: var(--game-hud-error-ink);
+  font-size: 0.875rem;
+}

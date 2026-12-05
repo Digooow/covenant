@@ -127,6 +127,8 @@
   --game-hud-divider: rgba(142, 154, 166, 0.22);
   --game-hud-danger-bg: rgba(58, 18, 20, 0.8);
   --game-hud-danger-border: rgba(220, 88, 88, 0.5);
+  --game-hud-vital-pattern: rgba(11, 13, 17, 0.34);
+  --game-hud-slot-active-glow: 0 0 14px rgba(212, 175, 55, 0.32);
 
   --game-status-ok-bg: rgba(16, 52, 38, 0.65);
   --game-status-error-bg: rgba(62, 18, 22, 0.68);
@@ -279,6 +281,8 @@
     --game-holo-beam-core: Highlight;
     --game-holo-beam-edge: transparent;
     --game-holo-scanline: transparent;
+    --game-hud-vital-pattern: transparent;
+    --game-hud-slot-active-glow: none;
 
     --game-glass-bg: Canvas;
     --game-glass-bg-blur: Canvas;

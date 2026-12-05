@@ -97,7 +97,7 @@ As regras estáticas atuam em conjunto com **Gitleaks**, **CodeQL** e **SonarClo
 
 | Regra | Exigência | Errado | Certo |
 | :--- | :--- | :--- | :--- |
-| **`Web:S6819`** | Usar elemento semântico HTML nativo em vez de `role="..."` substituível | `<div role="region" aria-label="...">` | `<section aria-label="...">` (`<nav>`, `<button>`, `<img>`, `<fieldset>`, `<ul>/<li>`) |
+| **`Web:S6819`** | Usar elemento semântico HTML nativo em vez de `role="..."` substituível | `<div role="region" aria-label="...">` | `<section aria-label="...">` (`<nav>`, `<button>`, `<img>`, `<fieldset>`, `<ul>/<li>`, `<meter>`/`<progress>` no lugar de `role="meter"`/`role="progressbar"`) |
 | **`Web:S1082` / `MouseEventWithoutKeyboardEquivalentCheck`** | Todo elemento interativo com `(click)` exige equivalência de teclado — preferir `<button type="button">` nativo (inclusive em backdrops) | `<div class="backdrop" (click)="close()">` | `<button type="button" class="backdrop" aria-label="..." (click)="close()">` |
 | **`Web:S6825`** | Proibido `aria-hidden="true"` em elemento focável | `<canvas tabindex="0" aria-hidden="true">` ou `<button aria-hidden="true">` | Remover `aria-hidden` de elementos focáveis ou torná-los não focáveis |
 | **`Web:S6843`** | Proibido atribuir `role` não-interativo a elemento interativo | `<button role="presentation">` | Manter semântica nativa do controle |

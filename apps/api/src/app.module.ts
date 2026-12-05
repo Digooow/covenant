@@ -14,6 +14,7 @@ import { validateApiEnv } from './config/env.schema';
 import { InfraModule } from './infra/infra.module';
 import { RedisService } from './infra/redis.service';
 import { AuthModule } from './modules/auth/auth.module';
+import { BooksModule } from './modules/books/books.module';
 import { CharactersModule } from './modules/characters/characters.module';
 import { DevkitAgentModule } from './modules/devkit-agent/devkit-agent.module';
 import { EventsModule } from './modules/events/events.module';
@@ -52,6 +53,7 @@ import { WorldModule } from './modules/world/world.module';
     NotificationsModule,
     AuthModule,
     CharactersModule,
+    BooksModule,
     DevkitAgentModule,
     WorldModule,
     EventsModule,

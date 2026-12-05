@@ -1,0 +1,57 @@
+.sign-panel {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-4);
+}
+
+.sign-panel__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 1.125rem;
+  color: var(--game-ink-primary);
+}
+
+.sign-panel__copy {
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.9375rem;
+}
+
+.sign-panel__copy a {
+  color: var(--game-ink-gold);
+}
+
+.sign-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--game-space-3);
+}
+
+.sign-panel__field {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--game-space-1);
+}
+
+.sign-panel__label {
+  color: var(--game-ink-muted);
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sign-panel__select {
+  min-block-size: 2.5rem;
+  padding: 0 var(--game-space-2);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-sm);
+  background: var(--game-surface-solid);
+  color: var(--game-ink-primary);
+  font: inherit;
+}
+
+.sign-panel__select:focus-visible {
+  outline: 2px solid var(--game-ring-focus);
+  outline-offset: 2px;
+}

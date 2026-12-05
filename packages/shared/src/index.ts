@@ -13,3 +13,7 @@ export * from './domain/soundtrack-director';
 export * from './domain/soundtrack-selection';
 export * from './schemas/character.schemas';
 export * from './schemas/devkit-agent.schemas';
+export * from './domain/book-rules';
+export * from './schemas/book.schemas';
+export * from './schemas/world-sync.schemas';
+export * from './domain/world-movement-rules';

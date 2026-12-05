@@ -6,6 +6,8 @@ const SPEC_FILE_SUFFIXES = ['.spec.ts', '.e2e-spec.ts', '.spec-helper.ts'];
 
 const NATIVE_ROLE_REPLACEMENTS = new Set([
   'region',
+  'meter',
+  'progressbar',
   'group',
   'img',
   'button',
@@ -21,6 +23,7 @@ const NATIVE_ROLE_REPLACEMENTS = new Set([
   'complementary',
   'form',
   'search',
+  'status',
 ]);
 
 export function lineNumberAt(content, index) {
@@ -135,6 +138,22 @@ function checkStringRawCandidates(rel, content, findings) {
         file: rel,
         line: lineNumberAt(content, index),
         message: 'Prefer String.raw to avoid escaping backslashes.',
+      });
+    }
+  }
+}
+
+function checkConstantArrayMembership(rel, content, findings) {
+  const declarationRegex = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*\[/gm;
+  for (const declaration of content.matchAll(declarationRegex)) {
+    const name = declaration[1];
+    const membershipRegex = new RegExp(String.raw`\b${name}\.includes\(`, 'g');
+    for (const m of content.matchAll(membershipRegex)) {
+      findings.push({
+        rule: 'typescript:S7776',
+        file: rel,
+        line: lineNumberAt(content, m.index ?? 0),
+        message: `\`${name}\` should be a \`Set\`, and use \`${name}.has()\` to check existence or non-existence.`,
       });
     }
   }
@@ -257,6 +276,16 @@ export function checkTypeScriptParity(rel, content) {
     });
   }
 
+  const lengthIndexRegex = /\b([a-zA-Z_$][\w$.]*)\[\s*\1\.length\s*-\s*\d+\s*\]/g;
+  for (const m of content.matchAll(lengthIndexRegex)) {
+    findings.push({
+      rule: 'typescript:S7755',
+      file: rel,
+      line: lineNumberAt(content, m.index ?? 0),
+      message: 'Prefer `.at(-n)` over `[array.length - n]`.',
+    });
+  }
+
   const optionalChainRegex =
     /\bif\s*\(\s*([a-zA-Z_$][\w$]*)\s*&&\s*\1(?:\.[a-zA-Z_$][\w$]*)+(?:\([^)]*\))?\s*(?:===|==|>=|<=|>|<|\))/g;
   for (const m of content.matchAll(optionalChainRegex)) {
@@ -310,6 +339,7 @@ export function checkTypeScriptParity(rel, content) {
     });
   }
 
+  checkConstantArrayMembership(rel, content, findings);
   checkRegexReplaceAll(rel, content, findings);
   checkStringRawCandidates(rel, content, findings);
   checkSomePreferIncludes(rel, content, findings);

@@ -1,0 +1,82 @@
+import {
+  type AvatarLocomotion,
+  WORLD_SYNC_LIMITS,
+  type WorldAvatarState,
+  type WorldVector3,
+} from '@covenant/shared';
+import { normalizeAngle, shortestAngleDelta } from './chibi-locomotion.model';
+
+export interface RemoteAvatarSample {
+  readonly receivedAtMs: number;
+  readonly position: WorldVector3;
+  readonly yawRad: number;
+  readonly locomotion: AvatarLocomotion;
+}
+
+const MAX_BUFFERED_SAMPLES = 20;
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+export class RemoteAvatarBuffer {
+  private readonly samples: RemoteAvatarSample[] = [];
+  private lastSeq = -1;
+
+  constructor(private readonly delayMs: number = WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS) {}
+
+  push(state: WorldAvatarState, receivedAtMs: number): boolean {
+    if (state.seq <= this.lastSeq) {
+      return false;
+    }
+    this.lastSeq = state.seq;
+    this.samples.push({
+      receivedAtMs,
+      position: state.position,
+      yawRad: state.yawRad,
+      locomotion: state.locomotion,
+    });
+    if (this.samples.length > MAX_BUFFERED_SAMPLES) {
+      this.samples.splice(0, this.samples.length - MAX_BUFFERED_SAMPLES);
+    }
+    return true;
+  }
+
+  sample(nowMs: number): RemoteAvatarSample | null {
+    const first = this.samples[0];
+    if (!first) {
+      return null;
+    }
+    const renderAt = nowMs - this.delayMs;
+    if (renderAt <= first.receivedAtMs) {
+      return first;
+    }
+    for (let i = this.samples.length - 1; i > 0; i -= 1) {
+      const older = this.samples[i - 1];
+      const newer = this.samples[i];
+      if (older && newer && renderAt >= older.receivedAtMs) {
+        return renderAt >= newer.receivedAtMs ? newer : interpolate(older, newer, renderAt);
+      }
+    }
+    return this.samples.at(-1) ?? null;
+  }
+}
+
+function interpolate(
+  older: RemoteAvatarSample,
+  newer: RemoteAvatarSample,
+  renderAt: number,
+): RemoteAvatarSample {
+  const span = Math.max(1, newer.receivedAtMs - older.receivedAtMs);
+  const t = Math.min(1, Math.max(0, (renderAt - older.receivedAtMs) / span));
+  return {
+    receivedAtMs: renderAt,
+    position: {
+      x: lerp(older.position.x, newer.position.x, t),
+      y: lerp(older.position.y, newer.position.y, t),
+      z: lerp(older.position.z, newer.position.z, t),
+    },
+    yawRad: normalizeAngle(older.yawRad + shortestAngleDelta(older.yawRad, newer.yawRad) * t),
+    locomotion: t < 0.5 ? older.locomotion : newer.locomotion,
+  };
+}

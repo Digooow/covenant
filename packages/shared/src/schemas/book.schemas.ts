@@ -1,0 +1,87 @@
+import * as z from 'zod';
+import {
+  BOOK_CONTENT_MAX_LENGTH,
+  BOOK_CONTENT_MIN_LENGTH,
+  BOOK_LIST_DEFAULT_LIMIT,
+  BOOK_LIST_MAX_LIMIT,
+  BOOK_STATUSES,
+  BOOK_TITLE_MAX_LENGTH,
+  BOOK_TITLE_MIN_LENGTH,
+} from '../domain/book-rules';
+
+export const BookIdParamSchema = z.uuid('Identificador de livro inválido.');
+export const BookStatusSchema = z.enum(BOOK_STATUSES);
+
+export const BookTitleSchema = z
+  .string()
+  .trim()
+  .min(BOOK_TITLE_MIN_LENGTH, `O título precisa de ao menos ${BOOK_TITLE_MIN_LENGTH} caracteres.`)
+  .max(BOOK_TITLE_MAX_LENGTH, `O título aceita no máximo ${BOOK_TITLE_MAX_LENGTH} caracteres.`);
+
+export const BookContentSchema = z
+  .string()
+  .trim()
+  .min(BOOK_CONTENT_MIN_LENGTH, `Escreva ao menos ${BOOK_CONTENT_MIN_LENGTH} caracteres.`)
+  .max(BOOK_CONTENT_MAX_LENGTH, `O livro aceita no máximo ${BOOK_CONTENT_MAX_LENGTH} caracteres.`);
+
+export const CreateBookDraftSchema = z
+  .object({
+    title: BookTitleSchema,
+    content: BookContentSchema,
+  })
+  .strict();
+export type CreateBookDraftInput = z.infer<typeof CreateBookDraftSchema>;
+
+export const UpdateBookDraftSchema = z
+  .object({
+    title: BookTitleSchema,
+    content: BookContentSchema,
+    expectedRevision: z.number().int().min(1),
+  })
+  .strict();
+export type UpdateBookDraftInput = z.infer<typeof UpdateBookDraftSchema>;
+
+export const SignBookSchema = z
+  .object({
+    characterId: z.uuid('Escolha um personagem válido para assinar o livro.'),
+  })
+  .strict();
+export type SignBookInput = z.infer<typeof SignBookSchema>;
+
+export const ListBooksQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(BOOK_LIST_MAX_LIMIT).default(BOOK_LIST_DEFAULT_LIMIT),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
+export type ListBooksQuery = z.infer<typeof ListBooksQuerySchema>;
+
+export const BookSummarySchema = z.object({
+  bookId: z.uuid(),
+  title: z.string().min(1),
+  status: BookStatusSchema,
+  excerpt: z.string(),
+  wordCount: z.number().int().nonnegative(),
+  revision: z.number().int().min(1),
+  authorCharacterName: z.string().nullable(),
+  isOwner: z.boolean(),
+  signedAt: z.iso.datetime().nullable(),
+  publishedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type BookSummary = z.infer<typeof BookSummarySchema>;
+
+export const BookDetailSchema = BookSummarySchema.extend({
+  content: z.string(),
+  contentSha256: z.string().length(64),
+});
+export type BookDetail = z.infer<typeof BookDetailSchema>;
+
+export const BookListResponseSchema = z.object({
+  items: z.array(BookSummarySchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().min(1).max(BOOK_LIST_MAX_LIMIT),
+  offset: z.number().int().nonnegative(),
+});
+export type BookListResponse = z.infer<typeof BookListResponseSchema>;

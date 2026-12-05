@@ -21,6 +21,7 @@ flowchart TD
 
   LoginModal -->|"Sessão BFF Válida"| AuthRoutes["Módulos Protegidos (authGuard)"]
   AuthRoutes --> DevkitRoute["/devkit (Assistente Devkit IA + RAG + HITL)"]
+  AuthRoutes --> BooksRoute["/biblioteca (Livros dos Jogadores: estante, leitura, escrita e assinatura)"]
   AuthRoutes --> WorldRoute["/mundo (Explorável 3D — Em Construção)"]
   AuthRoutes --> CombatRoute["/combate (Combate Tático — Em Construção)"]
 
@@ -50,8 +51,19 @@ flowchart TD
 | **`SystemStatusStore`** | Health check visual (`/health/ready`) e fase dinâmica (`COVENANT_PHASE`) | `covenant-api` `/health/ready` e `/api/v1/system/bootstrap` |
 | **`ActiveCharacterStore` & `CharacterApiClient`** (`core/`) | Lista de personagens da conta e personagem ativo (`covenant_active_character`), compartilhados pelo seletor do menu da conta (Conta × Personagem Ativo, troca com um clique, `+ Criar Personagem` → `/personagem?criar=1`), Estúdio e HUD de `/mundo` | `covenant-api` `/api/v1/characters` |
 | **`CharacterStudioStore`** | Criação livre sem classe no `/personagem`, 7 atributos, skill practice sem nível, classes emergentes, bazar e Holograma 3D (delegando lista/seleção ao `ActiveCharacterStore`) | `covenant-api` `/api/v1/characters/*` + `@covenant/shared` |
+| **`BooksStore` & `BookApiClient`** | Estante pública/pessoal paginada, leitura com assinatura, editor com contador de palavras, salvamento com `expectedRevision`, assinatura por personagem e publicação em `/biblioteca` | `covenant-api` `/api/v1/books/*` + `@covenant/shared` (`BookDetailSchema`, `CreateBookDraftSchema`) |
 | **`HudLayoutStore`** | Fixação (`Pin`) da barra lateral retrátil de sistemas do gameplay (`covenant_systems_sidebar_pinned`) | `localStorage` com opt-in LGPD |
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |
+| **`SandboxHudStore`** (escopo de componente) | Slot ativo da hotbar (`1`–`8`) e janela aberta da HUD sandbox (`inventory` / `journal`, atalhos `I` / `J`) | Estado efêmero local de [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.ts) |
+
+### HUD Sandbox de Gameplay (`cov-sandbox-hud`)
+
+Camada Angular pronta para sobrepor o `<canvas>` Babylon.js de qualquer cena jogável ([`apps/web/src/app/shared/sandbox-hud/`](../apps/web/src/app/shared/sandbox-hud/)):
+
+- **Montagem:** coloque `<cov-sandbox-hud [vitals] [items] [journal] [characterName] (slotActivated)>` dentro do mesmo contêiner `position: relative` do canvas. O host usa `position: absolute; inset: 0; pointer-events: none` e apenas os painéis capturam clique, preservando câmera e controles do mundo.
+- **Contratos:** `vitals` aceita um recorte de `CharacterVitalsState` e `items` aceita diretamente `CharacterStarterItem[]` de `@covenant/shared` (sem duplicar schemas).
+- **Composição:** `HudVitalsComponent` (Vida sólida, Fôlego listrado e Mana pontilhada; Fome/Sede/Cansaço só aparecem abaixo de `30%` de reserva), `HudHotbarComponent` (8 slots + botões Inventário/Diário, 44 px de alvo no mobile) e `HudLedgerDialogComponent` (`<dialog>` nativo com abas Inventário/Diário, carga atual × capacidade e estados vazios).
+- **Teclado:** `1`–`8` selecionam o slot e chamam `preventDefault()`, o que faz o `HudModulesMenuComponent` ignorar seus atalhos numéricos globais enquanto a HUD está montada; `I`/`J` alternam as abas; `Esc` fecha. Teclas digitadas em `input`/`textarea`/`contenteditable` são ignoradas.
 
 ---
 

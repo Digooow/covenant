@@ -19,7 +19,7 @@ erDiagram
 
 ## 2. Schema Oficial ([`schema.prisma`](../apps/api/prisma/schema.prisma))
 
-- **Versão instalada:** Prisma `6.19.3` (`11` modelos e `4` enums: `OutboxStatus`, `AccountRole`, `CharacterPresenceMode`, `DevkitThreadStatus`).
+- **Versão instalada:** Prisma `6.19.3` (`12` modelos e `5` enums: `OutboxStatus`, `AccountRole`, `CharacterPresenceMode`, `BookStatus`, `DevkitThreadStatus`).
 - **Migração Inicial Única:** [`20261201000000_init_covenant_schema/migration.sql`](../apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql).
 
 ### 2.1. Tabelas Principais
@@ -34,6 +34,7 @@ erDiagram
 | **`OutboxEvent`** | Fila transacional outbox para Kafka/Redpanda | Índice parcial `"idx_outbox_pending"` em `("createdAt" ASC) WHERE "status" = 'PENDING'` + *atomic lease* CTE `UPDATE ... RETURNING` |
 | **`AuditLog`** | Trilha de auditoria append-only (`REQ-SEC-35`) | Trigger PostgreSQL `prevent_audit_log_mutation()` bloqueia `UPDATE`/`DELETE` |
 | **`Character` & `CharacterAttribute`** | Até 5 personagens por conta, vitais e 7 atributos base | `normalizedName` único; `@@index([accountId, createdAt(sort: Desc), id])`; alocação atômica `availableAttributePoints >= totalPoints` |
+| **`Book`** | Livros/crônicas dos jogadores (metadados; o texto vive no MinIO/S3 em `contentKey` com `contentSha256`) | `@@index([authorAccountId, updatedAt(sort: Desc), id])` (estante do autor), `@@index([status, publishedAt(sort: Desc), id])` (biblioteca pública), `CHECK` de assinatura obrigatória fora de `DRAFT` e `publishedAt` obrigatório em `PUBLISHED`; FK de personagem `ON DELETE SET NULL` preserva a assinatura congelada |
 | **`DevkitAgentThread`** | Histórico persistido + estado HITL (`pendingApproval`) do `/devkit` | `@@index([accountId, updatedAt(sort: Desc), id])` + tabelas de checkpoint `PostgresSaver` |
 | **`DevkitKnowledgeChunk`** | Chunks de docs/tokens/MCP Resources para RAG híbrido | `@@unique([sourcePath, chunkIndex])`, índice GIN FTS (`tsvector`) e suporte `pgvector` |
 

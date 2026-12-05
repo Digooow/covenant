@@ -1,0 +1,90 @@
+<section class="books-page" aria-labelledby="main-heading">
+  <a class="cov-btn cov-btn--ghost books-back" routerLink="/biblioteca">← Voltar à biblioteca</a>
+
+  <header class="cov-glass-card books-hero">
+    <div class="books-hero__copy">
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="books-hero__title">
+        {{ bookId() ? 'Editar rascunho' : 'Novo livro' }}
+      </h1>
+      <p class="books-hero__subtitle">
+        O rascunho fica só com você. Ao assinar, o texto é selado com o nome do seu personagem.
+      </p>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <div class="cov-glass-card books-state" aria-busy="true">
+      <div class="books-skeleton"></div>
+      <div class="books-skeleton"></div>
+    </div>
+  } @else if (store.book().status === 'error') {
+    <div class="cov-glass-card books-state" role="alert">
+      <p class="books-state__msg">Este rascunho não está disponível.</p>
+    </div>
+  } @else {
+    <form class="cov-glass-card book-editor" (submit)="$event.preventDefault(); save()">
+      <label class="book-editor__field">
+        <span class="book-editor__label">Título</span>
+        <input
+          class="book-editor__title"
+          type="text"
+          name="title"
+          autocomplete="off"
+          [maxLength]="titleMax"
+          [value]="title()"
+          (input)="updateTitle($event)"
+          placeholder="Dê um nome à sua crônica"
+        />
+      </label>
+
+      <label class="book-editor__field">
+        <span class="book-editor__label">Texto</span>
+        <textarea
+          class="book-editor__content"
+          name="content"
+          rows="16"
+          [maxLength]="contentMax"
+          [value]="content()"
+          (input)="updateContent($event)"
+          placeholder="Comece a escrever sua história aqui."
+        ></textarea>
+      </label>
+
+      <div class="book-editor__footer">
+        <p class="book-editor__counter" aria-live="polite">
+          {{ wordCount() }} palavras · {{ content().length }}/{{ contentMax }} caracteres
+        </p>
+        <div class="book-editor__actions">
+          @if (savedDraft()) {
+            <button
+              type="button"
+              class="cov-btn cov-btn--danger"
+              [disabled]="store.isSubmitting()"
+              (click)="discard()"
+            >
+              Descartar
+            </button>
+          }
+          <button
+            type="submit"
+            class="cov-btn cov-btn--primary"
+            [disabled]="store.isSubmitting() || !!validationMessage() || !hasUnsavedChanges()"
+          >
+            Salvar rascunho
+          </button>
+        </div>
+      </div>
+
+      @if (hasUnsavedChanges() && validationMessage(); as message) {
+        <p class="book-editor__hint">{{ message }}</p>
+      }
+      @if (store.mutationError(); as message) {
+        <p class="books-error" role="alert">{{ message }}</p>
+      }
+    </form>
+
+    @if (savedDraft() && !hasUnsavedChanges()) {
+      <cov-book-sign-panel [busy]="store.isSubmitting()" (signRequested)="sign($event)" />
+    }
+  }
+</section>

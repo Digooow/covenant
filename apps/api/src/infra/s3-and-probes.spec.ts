@@ -83,6 +83,10 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
         Metadata: { sha256: expectedSha },
       } as never)
       .mockRejectedValueOnce({ $metadata: { httpStatusCode: 404 } } as never)
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: () => Promise.resolve(payload) },
+      } as never)
+      .mockRejectedValueOnce({ name: 'NoSuchKey' } as never)
       .mockResolvedValueOnce({} as never)
       .mockRejectedValueOnce(new Error('NotFound') as never)
       .mockResolvedValueOnce({} as never)
@@ -107,11 +111,17 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     expect(
       await adapter.headObject('covenant-saves', 'saves/missing.sav'),
     ).toBeNull();
+    expect(
+      await adapter.getObject('covenant-saves', 'saves/account-1/slot-0.sav'),
+    ).toEqual(payload);
+    expect(
+      await adapter.getObject('covenant-saves', 'saves/missing.sav'),
+    ).toBeNull();
 
     await adapter.deleteObject('covenant-saves', 'saves/account-1/slot-0.sav');
     await adapter.ensureBucketsExist(['covenant-assets']);
     await adapter.verifyBucketsReachable(['covenant-assets'], 1000);
-    expect(sendSpy).toHaveBeenCalledTimes(7);
+    expect(sendSpy).toHaveBeenCalledTimes(9);
     adapter.onModuleDestroy();
   });
 

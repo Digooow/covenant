@@ -38,7 +38,6 @@ function matchesWhere(row: BookRow, where: Record<string, unknown>): boolean {
 function createInMemoryPrismaStub(books: Map<string, BookRow>) {
   const select = (where: Record<string, unknown>) =>
     [...books.values()].filter((row) => matchesWhere(row, where));
-  // O Prisma real devolve cópias: o stub também, para não vazar mutações posteriores.
   const snapshot = (where: Record<string, unknown>) =>
     select(where).map((row) => ({ ...row }));
 

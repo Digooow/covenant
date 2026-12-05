@@ -184,7 +184,6 @@ export class BooksService {
     };
   }
 
-  /** O objeto no S3 só sobrevive se o PostgreSQL confirmar a nova revisão. */
   private async persistOrDiscard(
     contentKey: string,
     persist: () => Promise<BookMutationResult>,

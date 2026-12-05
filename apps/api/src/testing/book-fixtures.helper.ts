@@ -37,7 +37,6 @@ export function createPersistedBookFixture(
   };
 }
 
-/** Fake fiel ao contrato (LSP): grava texto em memória e devolve o mesmo SHA-256 do adaptador S3. */
 export class InMemoryBookContentStorage implements BookContentStoragePort {
   readonly objects = new Map<string, string>();
 

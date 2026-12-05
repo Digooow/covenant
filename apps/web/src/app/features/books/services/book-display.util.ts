@@ -6,7 +6,6 @@ export const BOOK_STATUS_LABELS: Readonly<Record<BookStatus, string>> = {
   PUBLISHED: 'Publicado',
 };
 
-/** Divide o texto em parágrafos por linhas em branco, preservando quebras simples via CSS. */
 export function splitBookParagraphs(content: string): readonly string[] {
   return content
     .split(/\n\s*\n/)

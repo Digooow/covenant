@@ -30,10 +30,6 @@ export function sanitizeBookTitle(raw: string): string {
   return raw.trim().replaceAll(/\s+/g, ' ');
 }
 
-/**
- * Normaliza o texto de um livro antes de persistir: quebras de linha Unix,
- * remoção de caracteres de controle invisíveis e espaços finais por linha.
- */
 export function normalizeBookContent(raw: string): string {
   const unixLines = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   const printable = Array.from(unixLines)
@@ -70,10 +66,6 @@ export function canPublishBook(status: BookStatus): boolean {
   return status === 'SIGNED';
 }
 
-/**
- * Cada revisão grava um objeto novo (com `nonce` único) para que escritas
- * concorrentes nunca sobrescrevam o conteúdo já confirmado no PostgreSQL.
- */
 export function buildBookContentStorageKey(
   bookId: string,
   revision: number,

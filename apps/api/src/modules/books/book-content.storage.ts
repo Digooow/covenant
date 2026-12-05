@@ -20,7 +20,6 @@ export interface LoadedBookContent {
   readonly sha256: string;
 }
 
-/** Contrato enxuto (ISP) usado pelo domínio de livros: texto entra e sai, bytes ficam na borda. */
 export interface BookContentStoragePort {
   writeContent(key: string, content: string): Promise<StoredBookContent>;
   readContent(key: string): Promise<LoadedBookContent | null>;

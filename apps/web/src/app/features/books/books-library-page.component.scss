@@ -1,0 +1,44 @@
+@use './books-shared';
+
+.books-grid {
+  display: grid;
+  gap: var(--game-space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.books-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.books-tabs__tab {
+  min-block-size: 2.5rem;
+  padding: 0 var(--game-space-3);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-pill);
+  background: var(--game-filter-chip-bg);
+  color: var(--game-filter-chip-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.books-tabs__tab--active {
+  border-color: var(--game-filter-chip-active-border);
+  background: var(--game-filter-chip-active-bg);
+  color: var(--game-filter-chip-active-ink);
+}
+
+.books-tabs__tab:focus-visible {
+  outline: 2px solid var(--game-ring-focus);
+  outline-offset: 2px;
+}
+
+.books-pager {
+  display: flex;
+  justify-content: center;
+  gap: var(--game-space-3);
+}

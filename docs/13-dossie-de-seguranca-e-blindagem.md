@@ -225,6 +225,7 @@ O `helmet()` atual precisa de configuração explícita por ambiente para proteg
 ### 7.4. Object Storage (MinIO / Silo / Cloudflare R2 — Fase 5 Arcade)
 
 - **Buckets privados por padrão:** `mc anonymous set none` já aplicado em `infra/docker/docker-compose.yml` para `covenant-assets` e `covenant-saves`.
+- **Livros dos jogadores (`BooksModule`):** o texto nunca sai do bucket privado por URL pública; a API lê o objeto `books/{id}/rev-{n}-{nonce}.md`, confere o SHA-256 gravado no PostgreSQL e só entrega livros `PUBLISHED` ou do próprio autor (IDOR bloqueado por `authorAccountId` em toda consulta). Chaves passam por `assertSafeStorageKey`, conteúdo é normalizado (sem caracteres de controle) e renderizado como texto (interpolação Angular, sem `innerHTML`).
 - **Zero Path Traversal em chaves S3:** chaves sempre derivadas no back-end (`saves/${accountId}/${romId}/slot-${slot}.sav`), jamais montadas por input textual do usuário.
 - **Upload/Download seguro de Cloud Save States:**
   - Emissão de **Presigned URL com expiração de `60s`** e `ContentLengthRange` fixo;

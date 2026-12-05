@@ -21,6 +21,7 @@ flowchart TD
 
   LoginModal -->|"Sessão BFF Válida"| AuthRoutes["Módulos Protegidos (authGuard)"]
   AuthRoutes --> DevkitRoute["/devkit (Assistente Devkit IA + RAG + HITL)"]
+  AuthRoutes --> BooksRoute["/biblioteca (Livros dos Jogadores: estante, leitura, escrita e assinatura)"]
   AuthRoutes --> WorldRoute["/mundo (Explorável 3D — Em Construção)"]
   AuthRoutes --> CombatRoute["/combate (Combate Tático — Em Construção)"]
 
@@ -49,6 +50,7 @@ flowchart TD
 | **`QualityStore` & `ScenarioStore`** | Detecção `ULTRA`/`BALANCED`/`LITE` (`covenant_perf_pref`) e cenários contextuais WebP responsivos (`contextual` padrão alternando automaticamente entre `titulo` `/`, `portal` `/inicio` & `/devkit`, `criacao` `/personagem`, `vale` `/mundo` & `/combate` e `crepusculo` modal de conta, além de `cidadela`, `floresta` e `cidade` em `{portrait,1280,1920}.webp` gerados por `npm run assets:backdrops` a partir de `art-source/backgrounds/`, preservando os SVGs `atlas-bosque-alvor.svg` e `atlas-cidade-central.svg`) (`covenant_cenario_*`) | Hardware probe + `_backdrop.scss` |
 | **`SystemStatusStore`** | Health check visual (`/health/ready`) e fase dinâmica (`COVENANT_PHASE`) | `covenant-api` `/health/ready` e `/api/v1/system/bootstrap` |
 | **`CharacterStudioStore` & `CharacterApiClient`** | Criação livre sem classe no `/personagem`, 7 atributos, skill practice sem nível, classes emergentes, bazar e Holograma 3D | `covenant-api` `/api/v1/characters/*` + `@covenant/shared` |
+| **`BooksStore` & `BookApiClient`** | Estante pública/pessoal paginada, leitura com assinatura, editor com contador de palavras, salvamento com `expectedRevision`, assinatura por personagem e publicação em `/biblioteca` | `covenant-api` `/api/v1/books/*` + `@covenant/shared` (`BookDetailSchema`, `CreateBookDraftSchema`) |
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |
 | **`SandboxHudStore`** (escopo de componente) | Slot ativo da hotbar (`1`–`8`) e janela aberta da HUD sandbox (`inventory` / `journal`, atalhos `I` / `J`) | Estado efêmero local de [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.ts) |
 

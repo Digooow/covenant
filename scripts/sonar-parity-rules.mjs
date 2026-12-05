@@ -143,6 +143,22 @@ function checkStringRawCandidates(rel, content, findings) {
   }
 }
 
+function checkConstantArrayMembership(rel, content, findings) {
+  const declarationRegex = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*\[/gm;
+  for (const declaration of content.matchAll(declarationRegex)) {
+    const name = declaration[1];
+    const membershipRegex = new RegExp(String.raw`\b${name}\.includes\(`, 'g');
+    for (const m of content.matchAll(membershipRegex)) {
+      findings.push({
+        rule: 'typescript:S7776',
+        file: rel,
+        line: lineNumberAt(content, m.index ?? 0),
+        message: `\`${name}\` should be a \`Set\`, and use \`${name}.has()\` to check existence or non-existence.`,
+      });
+    }
+  }
+}
+
 function checkRegexReplaceAll(rel, content, findings) {
   const replaceGlobalRegex = /\.replace\(\s*\/((?:[^/\n\\]|\\[\s\S])+?)\/g\s*,/g;
   const metaCharRegex = /(?:^|[^\\])[.*+?^$[\]()|]|\\[dDsSwWbBpPk0-9]/;
@@ -323,6 +339,7 @@ export function checkTypeScriptParity(rel, content) {
     });
   }
 
+  checkConstantArrayMembership(rel, content, findings);
   checkRegexReplaceAll(rel, content, findings);
   checkStringRawCandidates(rel, content, findings);
   checkSomePreferIncludes(rel, content, findings);

@@ -1,0 +1,65 @@
+@use './books-shared';
+
+.books-back {
+  justify-self: start;
+}
+
+.book-sheet {
+  display: grid;
+  gap: var(--game-space-4);
+  inline-size: min(44rem, 100%);
+  margin-inline: auto;
+  padding: var(--game-space-5) var(--game-space-4);
+}
+
+.book-sheet__header {
+  display: grid;
+  gap: var(--game-space-2);
+  justify-items: start;
+}
+
+.book-sheet__body {
+  display: grid;
+  gap: var(--game-space-3);
+}
+
+.book-sheet__paragraph {
+  margin: 0;
+  color: var(--game-ink-primary);
+  font-family: var(--game-font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.book-sheet__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  padding-block-start: var(--game-space-3);
+  border-block-start: 1px solid var(--game-border-subtle);
+}
+
+.book-sheet__signature {
+  margin: 0;
+  color: var(--game-ink-gold);
+  font-family: var(--game-font-serif);
+  font-style: italic;
+}
+
+.book-sheet__meta {
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.875rem;
+}
+
+.book-actions {
+  display: grid;
+  gap: var(--game-space-3);
+  justify-items: start;
+  inline-size: min(44rem, 100%);
+  margin-inline: auto;
+  padding: var(--game-space-4);
+}

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -147,6 +148,25 @@ export class S3ObjectStorageAdapter
         contentType: result.ContentType ?? 'application/octet-stream',
         sha256: result.Metadata?.['sha256'] ?? '',
       };
+    } catch (error) {
+      if (isS3NotFoundError(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async getObject(bucket: string, rawKey: string): Promise<Uint8Array | null> {
+    const client = this.requireClient();
+    const safeKey = assertSafeStorageKey(rawKey);
+    try {
+      const result = await client.send(
+        new GetObjectCommand({ Bucket: bucket, Key: safeKey }),
+      );
+      if (!result.Body) {
+        return null;
+      }
+      return await result.Body.transformToByteArray();
     } catch (error) {
       if (isS3NotFoundError(error)) {
         return null;

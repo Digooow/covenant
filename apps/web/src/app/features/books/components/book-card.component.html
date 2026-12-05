@@ -1,0 +1,15 @@
+<a class="book-card cov-glass-card" [routerLink]="['/biblioteca', book().bookId]">
+  <span class="book-card__status" [attr.data-status]="book().status">
+    {{ statusLabel() }}
+  </span>
+  <h2 class="book-card__title">{{ book().title }}</h2>
+  <p class="book-card__excerpt">{{ book().excerpt }}</p>
+  <p class="book-card__meta">
+    @if (book().authorCharacterName; as author) {
+      <span>por {{ author }}</span>
+    } @else {
+      <span>sem assinatura</span>
+    }
+    <span>{{ book().wordCount }} palavras</span>
+  </p>
+</a>

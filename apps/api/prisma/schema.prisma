@@ -27,6 +27,12 @@ enum CharacterPresenceMode {
   OFFLINE_GUARD
 }
 
+enum BookStatus {
+  DRAFT
+  SIGNED
+  PUBLISHED
+}
+
 enum DevkitThreadStatus {
   IDLE
   AWAITING_APPROVAL
@@ -57,6 +63,7 @@ model Account {
   passkeys       AccountPasskey[]
   characters     Character[]
   devkitThreads  DevkitAgentThread[]
+  books          Book[]
 }
 
 model RefreshToken {
@@ -169,8 +176,9 @@ model Character {
   createdAt                DateTime              @default(now()) @db.Timestamptz(6)
   updatedAt                DateTime              @updatedAt @db.Timestamptz(6)
 
-  account    Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  attributes CharacterAttribute?
+  account     Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  attributes  CharacterAttribute?
+  signedBooks Book[]
 
   @@index([accountId, createdAt(sort: Desc), id])
 }
@@ -224,4 +232,29 @@ model DevkitKnowledgeChunk {
 
   @@unique([sourcePath, chunkIndex])
   @@index([sourcePath])
+}
+
+model Book {
+  id                  String     @id @default(uuid()) @db.Uuid
+  authorAccountId     String     @db.Uuid
+  authorCharacterId   String?    @db.Uuid
+  authorCharacterName String?    @db.VarChar(24)
+  title               String     @db.VarChar(80)
+  status              BookStatus @default(DRAFT)
+  revision            Int        @default(1)
+  contentKey          String     @db.VarChar(256)
+  contentSha256       String     @db.Char(64)
+  contentLength       Int
+  wordCount           Int
+  excerpt             String     @db.VarChar(180)
+  signedAt            DateTime?  @db.Timestamptz(6)
+  publishedAt         DateTime?  @db.Timestamptz(6)
+  createdAt           DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(6)
+
+  authorAccount   Account    @relation(fields: [authorAccountId], references: [id], onDelete: Cascade)
+  authorCharacter Character? @relation(fields: [authorCharacterId], references: [id], onDelete: SetNull)
+
+  @@index([authorAccountId, updatedAt(sort: Desc), id])
+  @@index([status, publishedAt(sort: Desc), id])
 }

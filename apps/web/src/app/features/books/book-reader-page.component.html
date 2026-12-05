@@ -1,0 +1,75 @@
+<section class="books-page" aria-labelledby="main-heading">
+  <a class="cov-btn cov-btn--ghost books-back" routerLink="/biblioteca">← Voltar à biblioteca</a>
+
+  @switch (store.book().status) {
+    @case ('loading') {
+      <div class="cov-glass-card books-state" aria-busy="true">
+        <div class="books-skeleton"></div>
+        <div class="books-skeleton"></div>
+        <div class="books-skeleton"></div>
+      </div>
+    }
+    @case ('error') {
+      <div class="cov-glass-card books-state" role="alert">
+        <p class="books-state__msg">Este livro não está disponível para você.</p>
+        <button type="button" class="cov-btn cov-btn--secondary" (click)="retry()">
+          Tentar novamente
+        </button>
+      </div>
+    }
+    @case ('success') {
+      @if (store.activeBook(); as book) {
+        <article class="cov-glass-card book-sheet">
+          <header class="book-sheet__header">
+            <span class="cov-badge">{{ statusLabel() }} · revisão {{ book.revision }}</span>
+            <h1 id="main-heading" tabindex="-1" covMainHeading class="books-hero__title">
+              {{ book.title }}
+            </h1>
+          </header>
+
+          <div class="book-sheet__body">
+            @for (paragraph of paragraphs(); track $index) {
+              <p class="book-sheet__paragraph">{{ paragraph }}</p>
+            }
+          </div>
+
+          <footer class="book-sheet__footer">
+            @if (book.authorCharacterName; as author) {
+              <p class="book-sheet__signature">— {{ author }}</p>
+            }
+            <p class="book-sheet__meta">{{ book.wordCount }} palavras</p>
+          </footer>
+        </article>
+
+        @if (canEdit() || canPublish()) {
+          <div class="cov-glass-card book-actions">
+            @if (canEdit()) {
+              <a
+                class="cov-btn cov-btn--secondary"
+                [routerLink]="['/biblioteca', book.bookId, 'editar']"
+              >
+                Continuar escrevendo
+              </a>
+            }
+            @if (canPublish()) {
+              <p class="books-state__msg">
+                Assinado e pronto. Ao publicar, qualquer jogador poderá ler este livro.
+              </p>
+              <button
+                type="button"
+                class="cov-btn cov-btn--primary"
+                [disabled]="store.isSubmitting()"
+                (click)="publish()"
+              >
+                Publicar no mundo
+              </button>
+            }
+            @if (store.mutationError(); as message) {
+              <p class="books-error" role="alert">{{ message }}</p>
+            }
+          </div>
+        }
+      }
+    }
+  }
+</section>

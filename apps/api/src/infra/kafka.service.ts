@@ -120,6 +120,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     if (this.autoCreateTopics) {
       await this.ensureTopics([
         KAFKA_TOPICS.WORLD_EVENTS,
+        KAFKA_TOPICS.WORLD_PRESENCE,
         KAFKA_TOPICS.NOTIFICATIONS_EMAIL,
         KAFKA_TOPICS.DLQ,
       ]).catch((error: unknown) => {

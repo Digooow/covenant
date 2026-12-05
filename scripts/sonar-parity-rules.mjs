@@ -23,6 +23,7 @@ const NATIVE_ROLE_REPLACEMENTS = new Set([
   'complementary',
   'form',
   'search',
+  'status',
 ]);
 
 export function lineNumberAt(content, index) {
@@ -256,6 +257,16 @@ export function checkTypeScriptParity(rel, content) {
       line: lineNumberAt(content, m.index ?? 0),
       message:
         'Avoid copying iterable inside for...of; iterate directly or use reverse index loop.',
+    });
+  }
+
+  const lengthIndexRegex = /\b([a-zA-Z_$][\w$.]*)\[\s*\1\.length\s*-\s*\d+\s*\]/g;
+  for (const m of content.matchAll(lengthIndexRegex)) {
+    findings.push({
+      rule: 'typescript:S7755',
+      file: rel,
+      line: lineNumberAt(content, m.index ?? 0),
+      message: 'Prefer `.at(-n)` over `[array.length - n]`.',
     });
   }
 

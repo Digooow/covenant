@@ -12,7 +12,8 @@ O **Redis 7** atua como camada em memória de baixíssima latência (`< 5ms`) co
 | **Rate Limiting (`RedisThrottlerStorage`)** | `rl:hits:*`, `rl:block:*` | Script Lua atômico (`INCR` + `PEXPIRE`) | `60s` janela deslizante |
 | **Orçamento Diário IA (`Onda 5` EDoS)** | `covenant:ai:budget:{accountId}:{YYYY-MM-DD}` | Contador Lua (`incrementByWithTtl`) | `86400s` (`24h`) |
 | **Idempotência Kafka** | `idemp:{consumerGroup}:{eventId}` | `SET ... NX EX 86400` (com rollback no `catch`) | `24h` |
-| **Presença / Combate (Roadmap `MEL-14`)** | `world:presence:{mapId}`, `combat:room:{matchId}` | Hash / Sorted Set | `45s` por heartbeat |
+| **Presença de Avatares (`WorldPresenceStore`)** | `world:presence:{mapId}` (accountId -> estado JSON) + `world:presence:{mapId}:seen` (heartbeat ms) | Hash + Sorted Set via Lua atômico (upsert, snapshot com poda, remoção); hash tag `{mapId}` mantém o mesmo slot no Upstash/Cluster | `45s` por heartbeat, escrita coalescida a cada `500ms` |
+| **Combate (Roadmap `MEL-14`)** | `combat:room:{matchId}` | Hash / Sorted Set | `45s` por heartbeat |
 
 ---
 
@@ -51,6 +52,7 @@ sequenceDiagram
 | Tópico | Chave de Partição | Produtor | Consumidores | Propósito |
 | :--- | :--- | :--- | :--- | :--- |
 | **`covenant.world.events.v1`** | `accountId` | `AuthModule`, `CharactersModule` | `WorldEventsConsumerService` + `WorldGateway` | Eventos globais do mundo enviados ao ticker `/ws/world` |
+| **`covenant.world.presence.v1`** | `accountId` | `WorldPresenceEventsPublisher` (publicação direta, *best-effort*, sem Outbox por ser estado efêmero) | Workers futuros (analytics, rotinas offline) | Entrada/saída de avatares nos mapas (`world.presence.joined` / `world.presence.left`) |
 | **`covenant.notifications.email.v1`** | `accountId` | `AuthOutboxPublisherService` | `EmailNotificationsConsumerService` | Envio assíncrono de OTP/alertas cifrados com **AES-256-GCM** obrigatório |
 | **`covenant.character.events.v1`** | `characterId` | `CharactersModule` | Workers futuros (`MEL-14`) | Evolução, prática de skills e transações de bazar |
 | **`covenant.combat.results.v1`** | `matchId` | Futuro `CombatModule` | Ranking & Telemetria (`MEL-14`) | Resultados e ranking autoritativo de encontros/combate |
@@ -63,3 +65,12 @@ sequenceDiagram
 - **Atomic Lease (`OutboxEventRepository`):** `UPDATE ... RETURNING` evita processamento duplicado entre réplicas concorrentes.
 - **Consumidores Idempotentes (`BaseIdempotentKafkaConsumer`):** spans `kafka.consume`, métricas `messaging.kafka.consumed` / `messaging.kafka.consume.duration`, backoff exponencial com jitter e liberação garantida da trava de idempotência no `catch`.
 - **Suíte de Caos & Integração:** [`events-chaos.spec.ts`](../apps/api/src/modules/events/events-chaos.spec.ts) e [`app.integration-spec.ts`](../apps/api/test/app.integration-spec.ts) validam o pipeline ponta a ponta contra PostgreSQL 16, Redis 7 e Redpanda/Kafka reais.
+
+---
+
+## 5. Sincronização de Avatares em Tempo Real (`/ws/world-sync`)
+
+- **Handshake autenticado:** o `WorldSyncGateway` exige origem permitida (`CORS_ORIGINS`, anti Cross-Site WebSocket Hijacking) e cookie de sessão BFF em estado `AUTHENTICATED`; caso contrário emite `world:sync-error` e desconecta.
+- **Fluxo:** `world:join { mapId }` -> sala `map:{mapId}` + `world:snapshot` (lido do Redis) -> cliente envia `world:move` a `10 Hz` -> servidor valida com `resolveAuthoritativeMove` (sequência, limites do mundo, distância máxima por janela) -> retransmite `world:avatar-state` para a sala e devolve `world:move-corrected` quando reprojeta um passo inválido -> `world:avatar-left` ao desconectar.
+- **Custos Upstash:** só o upsert coalescido (`2` comandos/s por jogador ativo) e um snapshot por entrada no mapa tocam o Redis; o *fan-out* de posições é feito pelo Socket.IO.
+- **Próximo passo para múltiplas réplicas:** o *fan-out* hoje é por instância. Ao escalar o Container App para mais de uma réplica, adicionar o adapter Redis do Socket.IO (ou Redis Streams) para propagar `world:avatar-state` entre instâncias.

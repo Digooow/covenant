@@ -12,3 +12,5 @@ export * from './domain/soundtrack-catalog';
 export * from './domain/soundtrack-director';
 export * from './schemas/character.schemas';
 export * from './schemas/devkit-agent.schemas';
+export * from './schemas/world-sync.schemas';
+export * from './domain/world-movement-rules';

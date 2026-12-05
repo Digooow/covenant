@@ -1,0 +1,38 @@
+<section class="world-sandbox" aria-label="Mundo Vivo · protótipo de exploração">
+  @if (canUseWebGl()) {
+    <canvas
+      #worldCanvas
+      class="world-sandbox__canvas"
+      tabindex="0"
+      aria-label="Cena 3D do Mundo Vivo. Use WASD ou setas para andar, Shift para correr e Espaço para pular."
+    ></canvas>
+  }
+
+  <div class="world-sandbox__chrome">
+    <output class="cov-chip world-sandbox__status" [class.is-online]="syncOnline()">
+      {{ syncLabel() }}
+      @if (syncOnline()) {
+        <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
+      }
+    </output>
+    <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
+      Recentrar câmera
+    </button>
+  </div>
+
+  @switch (sceneState()) {
+    @case ('loading') {
+      <p class="cov-glass-card world-sandbox__notice" aria-busy="true">Preparando o mundo…</p>
+    }
+    @case ('failed') {
+      <p class="cov-glass-card world-sandbox__notice" role="alert">
+        Seu dispositivo não conseguiu iniciar a cena 3D (WebGL2 indisponível ou contexto perdido).
+      </p>
+    }
+  }
+
+  <p class="world-sandbox__hint">
+    <kbd>W A S D</kbd> andar · <kbd>Shift</kbd> correr · <kbd>Espaço</kbd> pular · arraste para
+    girar
+  </p>
+</section>

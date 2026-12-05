@@ -73,7 +73,7 @@ function assertHasRule(findings, ruleId) {
   );
 }
 
-test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S7763, S7758, S7765, S7766, S7727, S7770, S7649, S7781, S7780, suppression)', () => {
+test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S7763, S7758, S7765, S7766, S7727, S7776, S7770, S7649, S7781, S7780, suppression)', () => {
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.name === q) {}'),
     'typescript:S6582',
@@ -171,6 +171,21 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'const out = items.map(formatSkillLabel);'),
     'typescript:S7727',
+  );
+
+  assertHasRule(
+    checkTypeScriptParity(
+      'packages/shared/src/domain/book-rules.ts',
+      "const EDITABLE_STATUSES: readonly BookStatus[] = ['DRAFT'];\nconst ok = EDITABLE_STATUSES.includes(status);",
+    ),
+    'typescript:S7776',
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'packages/shared/src/domain/book-rules.ts',
+      "const EDITABLE_STATUSES: ReadonlySet<BookStatus> = new Set(['DRAFT']);\nconst ok = EDITABLE_STATUSES.has(status);",
+    ).length,
+    0,
   );
   assert.equal(
     checkTypeScriptParity(

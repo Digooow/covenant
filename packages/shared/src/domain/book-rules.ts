@@ -16,7 +16,7 @@ const TAB_CODE = 9;
 const FIRST_PRINTABLE_CODE = 32;
 const DELETE_CODE = 127;
 
-const EDITABLE_STATUSES: readonly BookStatus[] = ['DRAFT'];
+const EDITABLE_STATUSES: ReadonlySet<BookStatus> = new Set(['DRAFT']);
 
 function isAllowedContentChar(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;
@@ -55,7 +55,7 @@ export function buildBookExcerpt(content: string): string {
 }
 
 export function canEditBook(status: BookStatus): boolean {
-  return EDITABLE_STATUSES.includes(status);
+  return EDITABLE_STATUSES.has(status);
 }
 
 export function canSignBook(status: BookStatus): boolean {

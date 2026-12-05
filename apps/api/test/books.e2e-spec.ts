@@ -224,7 +224,8 @@ describe('Books API (e2e)', () => {
   });
 
   it('requires an authenticated session', async () => {
-    await request(app.getHttpServer()).get('/api/v1/books').expect(401);
+    const response = await request(app.getHttpServer()).get('/api/v1/books');
+    expect(response.status).toBe(401);
   });
 
   it('runs the draft -> sign -> publish lifecycle with privacy until publication', async () => {
@@ -298,6 +299,7 @@ describe('Books API (e2e)', () => {
   });
 
   it('caps pagination at the DTO edge', async () => {
-    await as(readerCookie).get('/api/v1/books?limit=500').expect(400);
+    const response = await as(readerCookie).get('/api/v1/books?limit=500');
+    expect(response.status).toBe(400);
   });
 });

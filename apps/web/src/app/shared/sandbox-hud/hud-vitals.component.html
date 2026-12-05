@@ -1,0 +1,33 @@
+<section class="hud-vitals" aria-label="Status do personagem">
+  @if (characterName()) {
+    <p class="hud-vitals__name">{{ characterName() }}</p>
+  }
+  <ul class="hud-vitals__list">
+    @for (bar of bars(); track bar.tone) {
+      <li class="hud-vital" [attr.data-tone]="bar.tone">
+        <span class="hud-vital__label">{{ bar.label }}</span>
+        <span
+          class="hud-vital__track"
+          role="meter"
+          [attr.aria-label]="bar.label"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="bar.max"
+          [attr.aria-valuenow]="bar.current"
+          [attr.aria-valuetext]="bar.current + ' de ' + bar.max"
+        >
+          <span class="hud-vital__fill" [style.inline-size.%]="bar.percent"></span>
+        </span>
+        <span class="hud-vital__value">{{ bar.current }}</span>
+      </li>
+    }
+  </ul>
+  @if (warnings().length > 0) {
+    <ul class="hud-vitals__warnings" aria-live="polite">
+      @for (warning of warnings(); track warning.tone) {
+        <li class="hud-warning" [attr.data-tone]="warning.tone">
+          <span class="hud-warning__dot" aria-hidden="true"></span>{{ warning.label }}
+        </li>
+      }
+    </ul>
+  }
+</section>

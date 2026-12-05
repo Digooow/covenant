@@ -49,8 +49,8 @@
           <img
             class="hub-card__icon"
             [src]="moduleIconSrc(mod.id)"
-            width="28"
-            height="28"
+            width="24"
+            height="24"
             alt=""
             aria-hidden="true"
           />
@@ -64,7 +64,6 @@
                   : 'Público'
               }}
             </span>
-            <span class="hub-card__key tabular-nums">{{ mod.shortcut }}</span>
           </div>
         </div>
 
@@ -83,9 +82,7 @@
               Desbloquear {{ mod.label }} →
             </button>
           } @else {
-            <a [routerLink]="mod.route" class="hub-card__link">
-              Acessar {{ mod.label }} →
-            </a>
+            <a [routerLink]="mod.route" class="hub-card__link"> Acessar {{ mod.label }} → </a>
           }
         </div>
       </li>

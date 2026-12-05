@@ -54,14 +54,15 @@
   justify-content: center;
   min-block-size: 2rem;
   padding: 0.2rem 0.6rem;
-  border: 1px solid var(--game-studio-border);
+  border: 1px solid var(--game-glass-border-gold);
   border-radius: var(--game-radius-pill);
-  background: var(--game-studio-glass-bg);
+  background: var(--game-glass-control-bg-dense);
+  backdrop-filter: var(--game-glass-control-blur);
   color: var(--game-ink-primary);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 600;
-  text-shadow: var(--game-studio-text-shadow);
+  text-shadow: var(--game-glass-text-shadow);
   cursor: pointer;
   transition:
     border-color var(--game-motion-fast-ms) ease,
@@ -103,7 +104,8 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-decoration: none;
-  text-shadow: var(--game-studio-text-shadow);
+  text-shadow: var(--game-glass-text-shadow);
+  backdrop-filter: var(--game-glass-control-blur);
   cursor: pointer;
   transition:
     background-color var(--game-motion-fast-ms) ease,
@@ -112,9 +114,9 @@
 }
 
 .creator-back-btn {
-  border: 1px solid var(--game-studio-divider-strong);
-  background: var(--game-studio-glass-bg);
-  color: var(--game-ink-muted);
+  border: 1px solid var(--game-glass-border-gold);
+  background: var(--game-glass-control-bg-dense);
+  color: var(--game-ink-primary);
 }
 
 .creator-back-btn:hover:not(:disabled) {
@@ -123,22 +125,24 @@
 }
 
 .creator-submit-btn {
-  border: 1px solid var(--game-studio-cta-border);
-  background: var(--game-studio-cta-bg);
-  color: var(--game-ink-gold);
-  box-shadow: var(--game-studio-cta-glow);
+  border: 1px solid var(--game-glass-border-gold);
+  background: var(--game-glass-gold-bg);
+  color: var(--game-glass-gold-ink);
+  box-shadow: var(--game-glass-gold-inset), var(--game-studio-cta-glow);
 }
 
 .creator-submit-btn:hover:not(:disabled) {
-  background: var(--game-studio-cta-bg-hover);
+  background: var(--game-glass-gold-bg-hover);
   border-color: var(--game-gold-light);
-  color: var(--game-ink-primary);
+  color: var(--game-glass-gold-ink);
 }
 
 .creator-submit-btn:disabled,
 .creator-back-btn:disabled {
-  border-color: var(--game-studio-divider);
-  color: var(--game-studio-disabled-ink);
+  border-color: var(--game-glass-border-gold);
+  background: var(--game-glass-control-bg-dense);
+  color: var(--game-ink-muted);
+  box-shadow: none;
   cursor: not-allowed;
 }
 

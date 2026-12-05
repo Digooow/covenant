@@ -9,13 +9,34 @@
   "scale": {
     "atomsPerMeter": 32,
     "sizeClasses": {
-      "XS": { "cellPx": 32, "maxMeters": 0.75 },
-      "S": { "cellPx": 48, "maxMeters": 1.25 },
-      "M": { "cellPx": 64, "maxMeters": 1.75 },
-      "L": { "cellPx": 96, "maxMeters": 2.75 },
-      "XL": { "cellPx": 128, "maxMeters": 3.75 },
-      "XXL": { "cellPx": 192, "maxMeters": 5.75 },
-      "Colossal": { "cellPx": 256, "maxMeters": 7.75 }
+      "XS": {
+        "cellPx": 32,
+        "maxMeters": 0.75
+      },
+      "S": {
+        "cellPx": 48,
+        "maxMeters": 1.25
+      },
+      "M": {
+        "cellPx": 64,
+        "maxMeters": 1.75
+      },
+      "L": {
+        "cellPx": 96,
+        "maxMeters": 2.75
+      },
+      "XL": {
+        "cellPx": 128,
+        "maxMeters": 3.75
+      },
+      "XXL": {
+        "cellPx": 192,
+        "maxMeters": 5.75
+      },
+      "Colossal": {
+        "cellPx": 256,
+        "maxMeters": 7.75
+      }
     }
   },
   "assets": [
@@ -108,6 +129,336 @@
       "license": "proprietario",
       "files": ["audio/mus_war_vow-of-the-iron-crown.mp3"],
       "createdAt": "2026-12-02"
+    },
+    {
+      "id": "mus_city_cobblestone-mornings",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_city_cobblestone-mornings.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_city_copper-and-clove",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_city_copper-and-clove.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_city_midday-veranda",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_city_midday-veranda.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_city_the-village-well",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_city_the-village-well.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_city_village-market-stroll",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_city_village-market-stroll.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_combat_iron-bites-the-dark",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_combat_iron-bites-the-dark.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_combat_running-out-of-road",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_combat_running-out-of-road.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_bottled-sunlight",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_bottled-sunlight.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_hearth-and-hammer",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_hearth-and-hammer.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_iron-and-ember",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_iron-and-ember.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_measured-glass-and-root",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_measured-glass-and-root.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_sunlight-on-the-loom",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_sunlight-on-the-loom.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_temper-and-quench",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_temper-and-quench.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_the-alchemists-counting-room",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_the-alchemists-counting-room.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_the-apothecarys-table",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_the-apothecarys-table.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_the-carpenters-afternoon",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_the-carpenters-afternoon.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_craft_weight-of-ore",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_craft_weight-of-ore.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_night_midnight-at-the-airlock",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_night_midnight-at-the-airlock.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_night_sous-la-veste-grise",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_night_sous-la-veste-grise.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_night_the-merchants-midnight-shelf",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_night_the-merchants-midnight-shelf.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_region_a-paz-do-campo",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_region_a-paz-do-campo.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_region_iron-and-willow",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_region_iron-and-willow.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_tavern_sabado-de-zoeira",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_tavern_sabado-de-zoeira.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_tavern_where-the-gods-complain",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_tavern_where-the-gods-complain.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_answering-the-ultimate-call",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_answering-the-ultimate-call.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_claim-the-crown",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_claim-the-crown.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_claim-the-throne",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_claim-the-throne.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_covenant-reigns",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_covenant-reigns.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_decree-of-stone",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_decree-of-stone.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_iron-fist-covenant",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_iron-fist-covenant.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_iron-siege-decree",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_iron-siege-decree.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_march-of-the-unyielding",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_march-of-the-unyielding.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_steel-sky-siege",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_steel-sky-siege.mp3"],
+      "createdAt": "2026-12-05"
     }
   ]
 }

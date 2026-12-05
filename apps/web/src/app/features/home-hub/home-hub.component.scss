@@ -94,22 +94,16 @@
 }
 
 .hub-card__icon {
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
   object-fit: contain;
+  filter: drop-shadow(0 0 3px var(--game-icon-gold));
 }
 
 .hub-card__meta {
   display: inline-flex;
   align-items: center;
   gap: var(--game-space-2);
-}
-
-.hub-card__key {
-  font-family: var(--game-font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--game-ink-muted);
 }
 
 .hub-card__access {

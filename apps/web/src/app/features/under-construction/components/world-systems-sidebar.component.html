@@ -1,0 +1,50 @@
+<aside
+  class="wss"
+  [class.is-expanded]="expanded()"
+  aria-label="Sistemas do jogo"
+  (mouseenter)="onMouseEnter()"
+  (mouseleave)="onMouseLeave()"
+  (focusin)="onFocusIn($event)"
+  (focusout)="onFocusOut($event)"
+>
+  <div class="wss__panel">
+    <div class="wss__head">
+      <span class="wss__title">Sistemas</span>
+      <button
+        type="button"
+        class="wss__pin"
+        [attr.aria-pressed]="layout.systemsSidebarPinned()"
+        [attr.aria-label]="
+          layout.systemsSidebarPinned()
+            ? 'Desafixar barra de sistemas (auto-ocultar)'
+            : 'Fixar barra de sistemas sempre visível'
+        "
+        (click)="layout.toggleSystemsSidebarPinned()"
+      >
+        {{ layout.systemsSidebarPinned() ? 'Fixada' : 'Fixar' }}
+      </button>
+    </div>
+
+    <ul class="wss__list">
+      @for (entry of systems; track entry.id) {
+        <li>
+          <button type="button" class="wss__item" [title]="entry.label" (click)="openSystem(entry)">
+            <img
+              class="wss__icon"
+              [src]="entry.icon"
+              width="22"
+              height="22"
+              alt=""
+              aria-hidden="true"
+            />
+            <span class="wss__label">{{ entry.label }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+
+    <p class="wss__notice" aria-live="polite">{{ notice() ?? '' }}</p>
+  </div>
+
+  <span class="wss__tab" aria-hidden="true">Sistemas</span>
+</aside>

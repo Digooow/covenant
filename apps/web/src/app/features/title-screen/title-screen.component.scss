@@ -31,23 +31,13 @@
 
 .start-card__title {
   margin: var(--game-space-1) 0 0;
-  font-family: var(--game-font-serif);
-  font-size: clamp(2rem, 5vw, 2.75rem);
-  font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: 0.22em;
-  text-indent: 0.22em;
-  text-transform: uppercase;
-  color: var(--game-ink-gold);
+  line-height: 0;
 }
 
-.start-card__eyebrow {
-  margin: 0;
-  color: var(--game-ink-muted);
-  font-size: 0.78rem;
-  font-weight: 400;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+.start-card__wordmark {
+  inline-size: clamp(13rem, 60vw, 18.75rem);
+  block-size: auto;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
 }
 
 .start-card__cta {
@@ -59,12 +49,16 @@
 }
 
 .start-card__prompt {
+  padding: 0.2rem 0.75rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--game-glass-control-bg-dense);
   font-family: var(--game-font-sans);
   font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.28em;
   text-indent: 0.28em;
   color: var(--game-ink-muted);
+  text-shadow: var(--game-glass-text-shadow);
   animation: start-blink 2.2s ease-in-out infinite;
 }
 
@@ -90,12 +84,17 @@
   align-items: center;
   gap: 0.4rem;
   min-block-size: 2.25rem;
-  padding: 0.3rem 0.75rem;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--game-glass-border-gold);
+  border-radius: var(--game-radius-pill);
+  background: var(--game-glass-control-bg);
   font-family: var(--game-font-sans);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--game-ink-gold);
+  text-shadow: var(--game-glass-text-shadow);
   cursor: pointer;
+  backdrop-filter: var(--game-glass-control-blur);
 }
 
 .start-audio-pill.is-active {

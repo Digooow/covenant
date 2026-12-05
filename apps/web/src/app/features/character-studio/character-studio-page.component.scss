@@ -74,16 +74,16 @@
 .studio-floating-tab {
   min-block-size: 2rem;
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--game-studio-border);
+  border: 1px solid var(--game-glass-border-gold);
   border-radius: var(--game-radius-xs);
-  background: var(--game-studio-glass-bg);
-  color: var(--game-ink-muted);
+  background: var(--game-glass-control-bg-dense);
+  color: var(--game-ink-primary);
   font: inherit;
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  text-shadow: var(--game-studio-text-shadow);
+  text-shadow: var(--game-glass-text-shadow);
   cursor: pointer;
   transition:
     color var(--game-motion-fast-ms) ease,
@@ -91,9 +91,9 @@
     background-color var(--game-motion-fast-ms) ease;
 }
 
-@supports (backdrop-filter: blur(10px)) {
+@supports (backdrop-filter: blur(12px)) {
   .studio-floating-tab {
-    backdrop-filter: blur(10px);
+    backdrop-filter: var(--game-glass-control-blur);
   }
 }
 
@@ -114,9 +114,21 @@
 }
 
 .studio-floating-tab:disabled {
-  border-color: var(--game-studio-divider);
-  color: var(--game-studio-disabled-ink);
+  color: var(--game-ink-muted);
+  opacity: 0.8;
   cursor: not-allowed;
+}
+
+.studio-floating-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+  pointer-events: auto;
+}
+
+.studio-exit-btn {
+  min-block-size: 2.25rem;
+  padding-block: 0.3rem;
 }
 
 .studio-state-float,

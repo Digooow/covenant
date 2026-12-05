@@ -204,15 +204,15 @@
 }
 
 .visitor-dialog__btn-primary {
-  border: 1px solid var(--game-border-gold);
-  border-image: url('/assets/ui-kit/button-primary-normal.png') 38 fill / 16px / 0 stretch;
-  background: var(--game-gold-btn-bg);
-  color: var(--game-gold-btn-ink);
+  border: 1px solid var(--game-glass-border-gold);
+  background: var(--game-glass-gold-bg);
+  color: var(--game-glass-gold-ink);
+  text-shadow: var(--game-glass-text-shadow);
+  box-shadow: var(--game-glass-gold-inset);
 }
 
 .visitor-dialog__btn-primary:hover:not(:disabled) {
-  border-image-source: url('/assets/ui-kit/button-primary-hover.png');
-  background: var(--game-gold-btn-hover);
+  background: var(--game-glass-gold-bg-hover);
 }
 
 .visitor-dialog__btn-primary:disabled {
@@ -221,10 +221,10 @@
 }
 
 .visitor-dialog__btn-secondary {
-  border: 1px solid var(--game-border-silver-soft);
-  border-image: url('/assets/ui-kit/button-ghost-normal.png') 38 fill / 16px / 0 stretch;
-  background: var(--game-ghost-bg);
+  border: 1px solid var(--game-glass-border-gold);
+  background: var(--game-glass-control-bg);
   color: var(--game-ink-gold);
+  text-shadow: var(--game-glass-text-shadow);
 }
 
 .visitor-dialog__btn-secondary:disabled {

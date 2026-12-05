@@ -14,6 +14,7 @@ import { UnderConstructionComponent } from './features/under-construction/under-
 import {
   createAccountFixture,
   flushInitialRequests,
+  createCharacterSheetFixture,
   resetBrowserPreferencesState,
 } from './testing/test-fixtures.spec-helper';
 
@@ -51,8 +52,9 @@ describe('Covenant Shell', () => {
 
     expect(compiled.querySelector('.hud-topbar')).not.toBeNull();
     expect(compiled.querySelector('.hud-brand')?.getAttribute('href')).toBe('/inicio');
-    expect(compiled.querySelector('.hud-brand__name')?.textContent).toContain('Covenant');
-    expect(compiled.querySelector('.hud-brand__crest')).not.toBeNull();
+    const brandLogo = compiled.querySelector('.hud-brand__logo');
+    expect(brandLogo?.getAttribute('src')).toBe('/assets/brand/logo-covenant.png');
+    expect(brandLogo?.getAttribute('alt')).toBe('Covenant');
 
     const modulesPopover = compiled.querySelector('#cov-modules-popover') as HTMLElement;
     const settingsPopover = compiled.querySelector('#cov-settings-popover') as HTMLElement;
@@ -210,18 +212,52 @@ describe('Covenant Shell', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    httpMock.expectOne('/api/v1/characters?limit=20&offset=0').flush({
+      items: [
+        createCharacterSheetFixture({ name: 'Arka Exorzi' }),
+        createCharacterSheetFixture({
+          id: '770e8400-e29b-41d4-a716-446655440000',
+          name: 'Lia Bruma',
+        }),
+      ],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    });
+    fixture.detectChanges();
+
     expect(router.url).toBe('/combate');
     expect(compiled.querySelector('h1#main-heading')?.textContent).toContain('Arena & Guildas');
     expect(compiled.querySelector('.uc-plaque-name')?.textContent).toContain('Cidadela do Pacto');
 
     const rightControls = compiled.querySelector('.hud-topbar__right');
     const userTrigger = rightControls?.querySelector('.hud-pill--account') as HTMLButtonElement;
-    expect(userTrigger.textContent).toContain('KaelNorte · PLAYER');
+    expect(userTrigger.textContent).toContain('Arka Exorzi');
+    expect(userTrigger.textContent).toContain('Conta: KaelNorte');
+    expect(userTrigger.textContent).not.toContain('PLAYER');
 
     userTrigger.click();
     fixture.detectChanges();
 
     const userPopover = compiled.querySelector('#cov-user-popover');
+    const rosterItems = Array.from(
+      compiled.querySelectorAll('#cov-user-popover .hud-user-roster__item'),
+    ) as HTMLButtonElement[];
+    expect(
+      rosterItems.map((item) => item.querySelector('.hud-user-roster__name')?.textContent?.trim()),
+    ).toEqual(['Arka Exorzi', 'Lia Bruma']);
+    expect(rosterItems[0]?.querySelector('.hud-user-roster__badge')?.textContent).toContain(
+      'Ativo',
+    );
+    expect(userPopover?.textContent).toContain('+ Criar Personagem');
+    rosterItems[1]?.click();
+    fixture.detectChanges();
+    expect(userTrigger.textContent).toContain('Lia Bruma');
+    expect(globalThis.localStorage.getItem('covenant_active_character')).toBe(
+      '770e8400-e29b-41d4-a716-446655440000',
+    );
+    userTrigger.click();
+    fixture.detectChanges();
     expect(userPopover?.textContent).toContain('Segurança, 2FA & Dados da Conta');
     expect(userPopover?.textContent).toContain('Sair da conta');
   });
@@ -237,8 +273,8 @@ describe('Covenant Shell', () => {
     const footer = compiled.querySelector('.app-footer');
     expect(footer).not.toBeNull();
     const footerText = footer?.textContent ?? '';
-    expect(footerText).toContain('Covenant');
-    expect(footerText).toContain('Atlas Vivo');
+    expect(footerText).not.toContain('Atlas Vivo');
+    expect(footerText).not.toContain('100% Autoral');
 
     const footerButtons = Array.from(
       compiled.querySelectorAll('.app-footer__link'),

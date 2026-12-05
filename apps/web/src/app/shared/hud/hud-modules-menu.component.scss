@@ -8,18 +8,6 @@
   @include hud.pill-button;
 }
 
-.hud-menu-key {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 1.15rem;
-  block-size: 1.15rem;
-  border-radius: 0.25rem;
-  background: var(--game-hud-key-bg);
-  border: 1px solid var(--game-hud-key-border);
-  font-size: 0.6875rem;
-  font-weight: 800;
-}
-
 .hud-menu-label {
   white-space: nowrap;
 }
@@ -103,17 +91,12 @@
   opacity: 0.92;
 }
 
-.hud-menu-item__key {
+.hud-menu-item__icon {
   flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  border-radius: 0.35rem;
-  background-color: var(--game-hud-key-bg);
-  border: 1px solid var(--game-hud-key-border);
-  font-size: 0.75rem;
-  font-weight: 800;
+  inline-size: var(--game-icon-size);
+  block-size: var(--game-icon-size);
+  object-fit: contain;
+  filter: drop-shadow(0 0 3px var(--game-icon-gold));
 }
 
 .hud-menu-item__body {

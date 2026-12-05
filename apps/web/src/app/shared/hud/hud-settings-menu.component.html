@@ -8,13 +8,7 @@
     aria-label="Configurações do sistema e ambiente"
     (click)="toggled.emit()"
   >
-    <img
-      src="/assets/icons/icon-settings.png"
-      width="14"
-      height="14"
-      alt=""
-      aria-hidden="true"
-    />
+    <img src="/assets/icons/icon-settings.png" width="20" height="20" alt="" aria-hidden="true" />
     <span class="hud-settings-label">Configurações</span>
     <span class="hud-menu-chevron" [class.is-open]="open()" aria-hidden="true">▾</span>
   </button>
@@ -64,6 +58,54 @@
           {{ scenarioStore.autoEnabled() ? 'ON' : 'OFF' }}
         </span>
       </button>
+    </section>
+
+    <section class="hud-settings-section" aria-labelledby="cov-settings-music-heading">
+      <h3 id="cov-settings-music-heading" class="hud-settings-section__title">Trilha Sonora</h3>
+      <label for="cov-music-track" class="hud-settings-sr-only">Escolher música</label>
+      <select
+        id="cov-music-track"
+        class="hud-settings-select"
+        [disabled]="audio.muted() || !audio.musicEnabled()"
+        (change)="onMusicSelectionChange($event)"
+      >
+        <option
+          [value]="adaptiveSelection"
+          [selected]="audioDirector.musicSelection() === adaptiveSelection"
+        >
+          Adaptativa (Oficial)
+        </option>
+        @for (group of musicGroups; track group.category) {
+          <optgroup [label]="group.label">
+            @for (track of group.tracks; track track.id) {
+              <option [value]="track.id" [selected]="audioDirector.musicSelection() === track.id">
+                {{ track.title }}
+              </option>
+            }
+          </optgroup>
+        }
+      </select>
+      <div class="hud-settings-grid">
+        <button
+          type="button"
+          class="hud-settings-option"
+          [class.is-active]="audioDirector.musicSelection() === adaptiveSelection"
+          [attr.aria-pressed]="audioDirector.musicSelection() === adaptiveSelection"
+          [disabled]="audio.muted() || !audio.musicEnabled()"
+          (click)="audioDirector.selectMusic(adaptiveSelection)"
+        >
+          Adaptativa
+        </button>
+        <button
+          type="button"
+          class="hud-settings-option"
+          [disabled]="audio.muted() || !audio.musicEnabled()"
+          (click)="audioDirector.skipToNextTrack()"
+        >
+          Trocar faixa ▸
+        </button>
+      </div>
+      <p class="hud-settings-note">Tocando: {{ audioDirector.activeTrack().title }}</p>
     </section>
 
     <section class="hud-settings-section" aria-labelledby="cov-settings-perf-heading">
@@ -149,9 +191,35 @@
           {{ audio.sfxEnabled() ? 'ON' : 'OFF' }}
         </span>
       </button>
+      @for (group of backgroundGroups; track group.id) {
+        <fieldset class="hud-settings-subgroup">
+          <legend class="hud-settings-volume__label">{{ group.label }}</legend>
+          <div class="hud-settings-grid hud-settings-grid--three">
+            @for (opt of backgroundOptions; track opt.mode) {
+              <button
+                type="button"
+                class="hud-settings-option"
+                [class.is-active]="group.current() === opt.mode"
+                [attr.aria-pressed]="group.current() === opt.mode"
+                (click)="group.select(opt.mode)"
+              >
+                {{ opt.label }}
+              </button>
+            }
+          </div>
+        </fieldset>
+      }
       <p class="hud-settings-note">
         Trilha: {{ audioDirector.activeTrack().title }} · {{ audioDirector.contextLabel() }}
       </p>
+    </section>
+
+    <section class="hud-settings-section" aria-labelledby="cov-settings-privacy-heading">
+      <h3 id="cov-settings-privacy-heading" class="hud-settings-section__title">Privacidade</h3>
+      <button type="button" class="hud-settings-toggle" (click)="openPrivacyDialog()">
+        <span>Cookies &amp; LGPD</span>
+        <span class="hud-settings-toggle__state">Abrir</span>
+      </button>
     </section>
   </section>
 </div>

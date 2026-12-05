@@ -9,6 +9,7 @@ import {
 const CONSENT_COOKIE_NAME = 'covenant_consent';
 const CONSENT_MAX_AGE_SEC = 180 * 86_400;
 const CONSENT_CHANNEL_NAME = 'covenant_consent_sync';
+export const PRIVACY_NOTICE_ACK_STORAGE_KEY = 'covenant_lgpd_ack';
 const INITIAL_NON_ESSENTIAL_STORAGE_KEYS = [
   'covenant_perf_pref',
   'covenant_cenario_ativo',
@@ -21,11 +22,13 @@ export class PrivacyConsentStore implements OnDestroy {
   private readonly nonEssentialStorageKeys = new Set<string>(INITIAL_NON_ESSENTIAL_STORAGE_KEYS);
   private readonly consentSignal = signal<PrivacyConsent | null>(this.readConsentCookie());
   private readonly dialogOpenSignal = signal(false);
+  private readonly noticeAckSignal = signal(this.readNoticeAck() || this.consentSignal() !== null);
   private readonly channel: BroadcastChannel | null = this.openBroadcastChannel();
 
   readonly consent = this.consentSignal.asReadonly();
   readonly dialogOpen = this.dialogOpenSignal.asReadonly();
   readonly hasSavedChoice = computed(() => this.consentSignal() !== null);
+  readonly noticeAcknowledged = this.noticeAckSignal.asReadonly();
   readonly hasExplicitFunctionalOptIn = computed(
     () => this.consentSignal()?.functionalPreferences === true,
   );
@@ -43,6 +46,18 @@ export class PrivacyConsentStore implements OnDestroy {
       if (normalized) {
         this.nonEssentialStorageKeys.add(normalized);
       }
+    }
+  }
+
+  acknowledgeNotice(): void {
+    this.noticeAckSignal.set(true);
+    if (!this.isBrowser) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(PRIVACY_NOTICE_ACK_STORAGE_KEY, new Date().toISOString());
+    } catch {
+      return;
     }
   }
 
@@ -114,7 +129,19 @@ export class PrivacyConsentStore implements OnDestroy {
     });
     this.consentSignal.set(record);
     this.writeConsentCookie(record);
+    this.acknowledgeNotice();
     this.channel?.postMessage(record);
+  }
+
+  private readNoticeAck(): boolean {
+    if (!this.isBrowser) {
+      return false;
+    }
+    try {
+      return window.localStorage.getItem(PRIVACY_NOTICE_ACK_STORAGE_KEY) !== null;
+    } catch {
+      return false;
+    }
   }
 
   private readConsentCookie(): PrivacyConsent | null {

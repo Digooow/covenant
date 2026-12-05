@@ -25,6 +25,14 @@ import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
         >
           Aceitar tudo
         </button>
+        <button
+          type="button"
+          class="privacy-banner__close"
+          aria-label="Fechar aviso de Cookies e LGPD"
+          (click)="privacy.acknowledgeNotice()"
+        >
+          ×
+        </button>
       </div>
     </aside>
   `,
@@ -93,15 +101,33 @@ import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
       }
 
       .privacy-banner__btn--primary {
-        border-color: var(--game-border-gold);
-        background: var(--game-gold-btn-bg);
-        color: var(--game-gold-btn-ink);
+        border-color: var(--game-glass-border-gold);
+        background: var(--game-glass-gold-bg);
+        color: var(--game-glass-gold-ink);
+        text-shadow: var(--game-glass-text-shadow);
+        box-shadow: var(--game-glass-gold-inset);
       }
 
       .privacy-banner__btn--primary:hover {
-        border-color: var(--game-border-gold);
-        background: var(--game-gold-btn-hover);
-        color: var(--game-gold-btn-ink);
+        border-color: var(--game-gold-light);
+        background: var(--game-glass-gold-bg-hover);
+        color: var(--game-glass-gold-ink);
+      }
+
+      .privacy-banner__close {
+        inline-size: 2.5rem;
+        min-block-size: 2.5rem;
+        border: 1px solid var(--game-glass-border-gold);
+        border-radius: var(--game-radius-xs);
+        background: var(--game-glass-control-bg);
+        color: var(--game-ink-gold);
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .privacy-banner__close:hover {
+        color: var(--game-ink-primary);
       }
 
       @media (prefers-reduced-motion: reduce) {

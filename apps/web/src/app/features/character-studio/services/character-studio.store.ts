@@ -1,6 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-  type AsyncState,
   CHARACTER_INITIAL_ATTRIBUTE_POOL,
   CHARACTER_MAX_PER_ACCOUNT,
   type CharacterAppearance,
@@ -21,8 +20,9 @@ import {
   sumAttributeAllocation,
 } from '@covenant/shared';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
+import { ActiveCharacterStore } from '../../../core/stores/active-character.store';
 import { AuthStore } from '../../../core/stores/auth.store';
-import { CharacterApiClient } from './character-api.client';
+import { CharacterApiClient } from '../../../core/http/character-api.client';
 import {
   CLOUD_SAVE_PROMPT,
   type CharacterMutationState,
@@ -44,11 +44,8 @@ export type { CharacterMutationState, CharacterStudioTab } from './character-stu
 export class CharacterStudioStore {
   private readonly api = inject(CharacterApiClient);
   private readonly auth = inject(AuthStore);
+  private readonly roster = inject(ActiveCharacterStore);
 
-  private readonly charactersSignal = signal<AsyncState<readonly CharacterSheet[]>>({
-    status: 'idle',
-  });
-  private readonly selectedIdSignal = signal<string | null>(null);
   private readonly activeTabSignal = signal<CharacterStudioTab>('create');
   private readonly mutationSignal = signal<CharacterMutationState>({ status: 'idle' });
   private readonly visitorPreviewSignal = signal<CharacterSheet | null>(null);
@@ -64,8 +61,8 @@ export class CharacterStudioStore {
     ...DEFAULT_PRESET_ALLOCATION,
   });
 
-  readonly charactersState = this.charactersSignal.asReadonly();
-  readonly selectedCharacterId = this.selectedIdSignal.asReadonly();
+  readonly charactersState = this.roster.rosterState;
+  readonly selectedCharacterId = this.roster.selectedId;
   readonly activeTab = this.activeTabSignal.asReadonly();
   readonly mutationState = this.mutationSignal.asReadonly();
   readonly draftName = this.draftNameSignal.asReadonly();
@@ -75,14 +72,8 @@ export class CharacterStudioStore {
   readonly lastTrainingResult = this.lastTrainingSignal.asReadonly();
 
   readonly isSubmitting = computed(() => this.mutationSignal().status === 'submitting');
-  readonly savedCharacters = computed<readonly CharacterSheet[]>(() => {
-    const state = this.charactersSignal();
-    return state.status === 'success' ? state.data : [];
-  });
-  readonly loadErrorMessage = computed<string | null>(() => {
-    const state = this.charactersSignal();
-    return state.status === 'error' ? state.error.message : null;
-  });
+  readonly savedCharacters = this.roster.characters;
+  readonly loadErrorMessage = this.roster.loadErrorMessage;
   readonly canCreateMore = computed(
     () => this.savedCharacters().length < CHARACTER_MAX_PER_ACCOUNT,
   );
@@ -98,10 +89,7 @@ export class CharacterStudioStore {
 
   readonly activeSheet = computed<CharacterSheet | null>(() => {
     if (!this.auth.isAuthenticated()) return this.visitorPreviewSignal();
-    const list = this.savedCharacters();
-    if (list.length === 0) return null;
-    const selectedId = this.selectedIdSignal();
-    return list.find((item) => item.id === selectedId) ?? list[0] ?? null;
+    return this.roster.activeCharacter();
   });
 
   readonly isShowingPreview = computed(
@@ -127,29 +115,13 @@ export class CharacterStudioStore {
     () => this.activeTrainingState()?.emergentArchetype ?? DEFAULT_EMERGENT_ARCHETYPE,
   );
 
-  loadCharacters(): void {
-    if (!this.auth.isAuthenticated()) {
-      this.charactersSignal.set({ status: 'idle' });
-      return;
+  /** Recarrega os personagens; `preferCreate` mantém a aba de criação aberta (ex.: "+ Criar Personagem"). */
+  loadCharacters(preferCreate = false): void {
+    if (preferCreate) {
+      this.activeTabSignal.set('create');
     }
-    this.charactersSignal.set({ status: 'loading' });
-    this.api.listCharacters(20, 0).subscribe({
-      next: (res) => {
-        this.charactersSignal.set({ status: 'success', data: res.items });
-        const first = res.items[0];
-        this.selectedIdSignal.set(first ? first.id : null);
-        this.activeTabSignal.set(first ? 'sheet' : 'create');
-      },
-      error: (err: unknown) => {
-        this.charactersSignal.set({
-          status: 'error',
-          error: {
-            code: 'CHARACTER_LOAD_FAILED',
-            message: extractApiErrorMessage(err, 'Não foi possível carregar seus personagens.'),
-            retryable: true,
-          },
-        });
-      },
+    this.roster.load((items) => {
+      this.activeTabSignal.set(items.length > 0 && !preferCreate ? 'sheet' : 'create');
     });
   }
 
@@ -201,7 +173,7 @@ export class CharacterStudioStore {
   openSheetTab(): void {
     const current = this.activeSheet();
     if (current) {
-      this.selectedIdSignal.set(current.id);
+      if (this.auth.isAuthenticated()) this.roster.select(current.id);
       this.activeTabSignal.set('sheet');
       this.clearFeedback();
       return;
@@ -215,7 +187,7 @@ export class CharacterStudioStore {
   }
 
   selectCharacter(characterId: string): void {
-    this.selectedIdSignal.set(characterId);
+    this.roster.select(characterId);
     this.activeTabSignal.set('sheet');
     this.lastTrainingSignal.set(null);
     this.clearFeedback();
@@ -268,11 +240,8 @@ export class CharacterStudioStore {
     this.mutationSignal.set({ status: 'submitting' });
     this.api.createCharacter(parsed.payload).subscribe({
       next: (created) => {
-        this.charactersSignal.set({
-          status: 'success',
-          data: [created, ...this.savedCharacters()],
-        });
-        this.selectedIdSignal.set(created.id);
+        this.roster.upsert(created);
+        this.roster.select(created.id);
         this.activeTabSignal.set('sheet');
         this.draftNameSignal.set('');
         this.mutationSignal.set({
@@ -289,11 +258,8 @@ export class CharacterStudioStore {
     this.mutationSignal.set({ status: 'submitting' });
     this.api.allocateAttributes(characterId, { allocations }).subscribe({
       next: (updated) => {
-        const replaced = this.savedCharacters().map((item) =>
-          item.id === updated.id ? updated : item,
-        );
-        this.charactersSignal.set({ status: 'success', data: replaced });
-        this.selectedIdSignal.set(updated.id);
+        this.roster.upsert(updated);
+        this.roster.select(updated.id);
         this.trainingMapSignal.update((map) => ({
           ...map,
           [updated.id]: createInitialTrainingState(

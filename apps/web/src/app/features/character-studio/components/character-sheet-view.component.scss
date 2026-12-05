@@ -60,7 +60,7 @@
   padding: var(--game-space-2) var(--game-space-3);
   border-radius: var(--game-radius-sm);
   border: 1px solid var(--game-border-subtle);
-  background: var(--game-surface-solid);
+  background: var(--game-glass-inset-bg);
 }
 
 .sheet-meta-item dt,
@@ -190,7 +190,7 @@
   padding: var(--game-space-2) var(--game-space-3);
   border-radius: var(--game-radius-sm);
   border: 1px solid var(--game-border-subtle);
-  background: var(--game-surface-solid);
+  background: var(--game-glass-inset-bg);
 }
 
 .sheet-attr-row__copy {
@@ -272,7 +272,7 @@
 
 .sheet-alloc-actions .cov-btn:disabled {
   opacity: 1;
-  background: var(--game-surface-solid);
+  background: var(--game-glass-inset-bg);
   border-color: var(--game-border-subtle);
   color: var(--game-ink-muted);
 }

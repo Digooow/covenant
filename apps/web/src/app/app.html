@@ -24,16 +24,12 @@
     <router-outlet />
   </main>
 
-  @if (!privacy.hasSavedChoice()) {
+  @if (!privacy.noticeAcknowledged()) {
     <cov-privacy-notice-banner />
   }
 
   @if (!hideFooter()) {
     <footer class="app-footer" aria-label="Créditos, cookies e aviso legal">
-      <span class="app-footer__copy">
-        Covenant · Atlas Vivo &amp; Sandbox MMO (100% Autoral)
-      </span>
-      <span class="app-footer__sep" aria-hidden="true">·</span>
       <button type="button" class="app-footer__link" (click)="apiCredits.openDialog()">
         Créditos &amp; Engines
       </button>

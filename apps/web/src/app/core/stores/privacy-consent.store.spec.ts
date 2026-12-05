@@ -14,6 +14,7 @@ function clearPrivacyTestState(): void {
   window.localStorage.removeItem('covenant_cenario_ativo');
   window.localStorage.removeItem('covenant_cenario_auto');
   window.localStorage.removeItem('custom_non_essential_pref');
+  window.localStorage.removeItem('covenant_lgpd_ack');
 }
 
 describe('PrivacyConsentStore & Cloudflare Proxy', () => {
@@ -63,6 +64,26 @@ describe('PrivacyConsentStore & Cloudflare Proxy', () => {
     expect(compiled.querySelector('.privacy-banner')).toBeNull();
   });
 
+  it('fecha o aviso de Cookies & LGPD pelo botão e grava covenant_lgpd_ack no localStorage', async () => {
+    const privacy = TestBed.inject(PrivacyConsentStore);
+    expect(privacy.noticeAcknowledged()).toBe(false);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    flushInitialRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const closeBtn = compiled.querySelector('.privacy-banner__close') as HTMLButtonElement;
+    expect(closeBtn).not.toBeNull();
+    closeBtn.click();
+    fixture.detectChanges();
+
+    expect(privacy.noticeAcknowledged()).toBe(true);
+    expect(window.localStorage.getItem('covenant_lgpd_ack')).not.toBeNull();
+    expect(compiled.querySelector('.privacy-banner')).toBeNull();
+  });
+
   it('acceptAll enables explicit functional and optional telemetry opt-in and closes consent dialog', () => {
     const privacy = TestBed.inject(PrivacyConsentStore);
     privacy.openDialog();
@@ -76,6 +97,7 @@ describe('PrivacyConsentStore & Cloudflare Proxy', () => {
     expect(privacy.canPersistFunctionalPreferences()).toBe(true);
     expect(privacy.optionalTelemetryEnabled()).toBe(true);
     expect(document.cookie).toContain('covenant_consent=');
+    expect(window.localStorage.getItem('covenant_lgpd_ack')).not.toBeNull();
   });
 
   it('savePreferences preserves functional storage on opt-in and purges registered keys on opt-out', () => {

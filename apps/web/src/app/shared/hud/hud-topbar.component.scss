@@ -148,9 +148,11 @@
   }
 }
 
-.hud-brand__crest {
+.hud-brand__logo {
   flex: 0 0 auto;
   display: block;
+  inline-size: auto;
+  block-size: 1.5rem;
 }
 
 .hud-pill {
@@ -161,9 +163,20 @@
 .hud-play-cta {
   display: none;
   min-block-size: 2.15rem;
-  padding: 0.25rem 0.95rem;
+  padding: 0.25rem 1.1rem;
+  border: 1px solid var(--game-glass-border-gold);
+  border-radius: var(--game-radius-pill);
+  background: var(--game-pill-champagne-bg);
+  color: var(--game-pill-champagne-ink);
   font-size: 0.75rem;
+  text-shadow: none;
   white-space: nowrap;
+  box-shadow: var(--game-pill-champagne-glow);
+
+  &:hover {
+    background: var(--game-pill-champagne-bg-hover);
+    color: var(--game-pill-champagne-ink);
+  }
 }
 
 @media (min-width: 960px) {

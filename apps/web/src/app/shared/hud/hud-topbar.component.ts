@@ -12,7 +12,6 @@ import { PLATFORM_MODULES } from '@covenant/shared';
 import { AuthStore } from '../../core/stores/auth.store';
 import { SystemStatusStore } from '../../core/stores/system-status.store';
 import { WorldTickerStore } from '../../core/stores/world-ticker.store';
-import { CovenantCrestMarkComponent } from '../components/covenant-crest-mark.component';
 import { RequiresAccountDirective } from '../directives/requires-account.directive';
 import { HudModulesMenuComponent } from './hud-modules-menu.component';
 import { HudSettingsMenuComponent } from './hud-settings-menu.component';
@@ -24,7 +23,6 @@ export type HudTopbarMenuId = 'modules' | 'user' | 'settings';
   selector: 'cov-hud-topbar',
   imports: [
     RouterLink,
-    CovenantCrestMarkComponent,
     HudModulesMenuComponent,
     HudUserMenuComponent,
     HudSettingsMenuComponent,

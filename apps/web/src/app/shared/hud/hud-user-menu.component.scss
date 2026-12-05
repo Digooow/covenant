@@ -19,6 +19,114 @@
   color: var(--game-hud-account-ink);
 }
 
+.hud-user-pill__copy {
+  display: grid;
+  justify-items: start;
+  line-height: 1.1;
+  min-inline-size: 0;
+}
+
+.hud-user-pill__character {
+  max-inline-size: 11rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-user-pill__account {
+  max-inline-size: 11rem;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--game-ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-user-section-title {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--game-ink-gold);
+}
+
+.hud-user-roster {
+  display: grid;
+  gap: 0.35rem;
+  padding-block-end: var(--game-space-2);
+  border-block-end: 1px solid var(--game-hud-divider);
+}
+
+.hud-user-roster__note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.hud-user-roster__list {
+  display: grid;
+  gap: 0.3rem;
+  max-block-size: 12rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.hud-user-roster__item {
+  @include hud.tactile-item;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-hud-divider);
+  background-color: var(--game-hud-pill-bg);
+  color: var(--game-ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hud-user-roster__item:hover {
+  background-color: var(--game-hud-item-hover);
+  border-color: var(--game-glass-border-gold);
+}
+
+.hud-user-roster__item.is-active {
+  border-color: var(--game-glass-border-gold);
+  background: var(--game-hud-dock-active-bg);
+  color: var(--game-ink-gold);
+}
+
+.hud-user-roster__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-user-roster__badge {
+  flex: 0 0 auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-glass-border-gold);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.hud-user-action--create {
+  border-color: var(--game-glass-border-gold);
+  color: var(--game-ink-gold);
+}
+
 .hud-user-alert-dot {
   inline-size: 0.45rem;
   block-size: 0.45rem;

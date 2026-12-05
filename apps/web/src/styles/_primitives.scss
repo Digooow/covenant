@@ -117,7 +117,7 @@
   .cov-btn--primary:disabled {
     border-image-source: url('/assets/ui-kit/button-primary-disabled.png');
     background-color: var(--game-surface-elevated);
-    color: var(--game-ink-muted);
+    color: var(--game-ink-primary);
   }
 
   .cov-btn--secondary,

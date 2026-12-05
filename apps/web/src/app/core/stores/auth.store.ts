@@ -14,7 +14,7 @@ import type {
   SessionAuthState,
   VerifyEmailOtpInput,
 } from '@covenant/shared';
-import type { Observable } from 'rxjs';
+import { type Observable, finalize } from 'rxjs';
 import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
 import {
   AuthCrossTabSyncService,
@@ -43,6 +43,7 @@ export class AuthStore implements OnDestroy {
   private readonly sessionSignal = signal<AuthSessionResponse | null>(null);
   private readonly visitorPromptSignal = signal<VisitorPromptContext | null>(null);
   private readonly securityModalOpenSignal = signal(false);
+  private readonly sessionRestoringSignal = signal(false);
   private readonly pendingSecurityFeedbackSignal = signal<SecurityFeedbackBanner | null>(null);
   private readonly mutationSignal = signal<AuthMutationState>({ status: 'idle' });
   private readonly providersSignal = signal<{ googleEnabled: boolean; webauthnEnabled: boolean }>({
@@ -66,6 +67,7 @@ export class AuthStore implements OnDestroy {
   readonly accessMode = computed<AccessMode>(() =>
     this.isAuthenticated() ? 'account' : 'visitor',
   );
+  readonly sessionRestoring = this.sessionRestoringSignal.asReadonly();
   readonly visitorPrompt = this.visitorPromptSignal.asReadonly();
   readonly securityModalOpen = this.securityModalOpenSignal.asReadonly();
   readonly mutationState = this.mutationSignal.asReadonly();
@@ -84,19 +86,27 @@ export class AuthStore implements OnDestroy {
   restoreSession(): void {
     const oauthReturn = this.crossTabSync.consumeOAuthCallbackParams();
     this.loadProviders();
+    this.sessionRestoringSignal.set(true);
+    const finishRestore = () => this.sessionRestoringSignal.set(false);
     this.recovery.fetchSessionBootstrap().subscribe((parsed) => {
       if (!parsed?.success) {
         this.sessionSignal.set(null);
+        finishRestore();
         if (oauthReturn.authError) this.openGoogleAuthErrorPrompt(oauthReturn.authError);
         return;
       }
       if (parsed.data.authenticated) {
         this.sessionSignal.set(parsed.data);
+        finishRestore();
         this.handleAuthenticatedOAuthReturn(parsed.data.sessionState, oauthReturn);
         return;
       }
       this.sessionSignal.set(null);
-      if (parsed.data.canRefresh) this.refreshSession().subscribe();
+      if (parsed.data.canRefresh) {
+        this.refreshSession().pipe(finalize(finishRestore)).subscribe();
+      } else {
+        finishRestore();
+      }
       if (oauthReturn.authError) this.openGoogleAuthErrorPrompt(oauthReturn.authError);
     });
   }

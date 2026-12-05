@@ -7,7 +7,7 @@ import {
   UrlTree,
   provideRouter,
 } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { type Observable, firstValueFrom, isObservable } from 'rxjs';
 import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
 import { authGuard } from '../guards/auth.guard';
 import { AuthStore } from '../stores/auth.store';
@@ -55,6 +55,37 @@ describe('authGuard & authInterceptor', () => {
       authGuard(route, { url: '/combate' } as RouterStateSnapshot),
     );
     expect(allowedResult).toBe(true);
+  });
+
+  it('waits for the cold-start session restore before deciding a deep link, so signed-in players are not sent to the hub', async () => {
+    const auth = TestBed.inject(AuthStore);
+    const httpMock = TestBed.inject(HttpTestingController);
+    const route = {} as ActivatedRouteSnapshot;
+
+    auth.restoreSession();
+    expect(auth.sessionRestoring()).toBe(true);
+
+    const pending = TestBed.runInInjectionContext(() =>
+      authGuard(route, { url: '/biblioteca' } as RouterStateSnapshot),
+    );
+    expect(isObservable(pending)).toBe(true);
+    const decision = firstValueFrom(pending as Observable<unknown>);
+
+    httpMock
+      .expectOne('/api/v1/auth/providers')
+      .flush({ googleEnabled: false, webauthnEnabled: true });
+    httpMock.expectOne('/api/v1/auth/session').flush({
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: [],
+      expiresInSec: 900,
+      account: createAccountFixture({ emailVerifiedAt: new Date().toISOString() }),
+    });
+    TestBed.tick();
+
+    await expect(decision).resolves.toBe(true);
+    expect(auth.sessionRestoring()).toBe(false);
+    expect(auth.visitorPrompt()).toBeNull();
   });
 
   it('attaches withCredentials on /api/* requests and retries once after refreshing an expired session', async () => {

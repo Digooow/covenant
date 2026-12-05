@@ -21,8 +21,28 @@
     <div class="hub-hero__actions">
       <a routerLink="/personagem" class="cov-btn cov-btn--primary">Criar Personagem</a>
       @if (auth.canAccessProtectedFeatures()) {
+        <a routerLink="/mundo/explorar" class="cov-btn cov-btn--ghost">Explorar o Mundo</a>
+        <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca</a>
         <a routerLink="/devkit" class="cov-btn cov-btn--ghost">Assistente Devkit IA</a>
       } @else {
+        <button
+          type="button"
+          class="cov-btn cov-btn--ghost"
+          covRequiresAccount="Explorar o Mundo Vivo"
+          lockedDescription="Caminhe com seu personagem no mundo e veja outros jogadores em tempo real."
+          lockedRoute="/mundo/explorar"
+        >
+          Explorar o Mundo
+        </button>
+        <button
+          type="button"
+          class="cov-btn cov-btn--ghost"
+          covRequiresAccount="Biblioteca Covenant"
+          lockedDescription="Leia e escreva livros e crônicas criados pelos jogadores."
+          lockedRoute="/biblioteca"
+        >
+          Biblioteca
+        </button>
         <button
           type="button"
           class="cov-btn cov-btn--ghost"

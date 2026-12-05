@@ -1,18 +1,33 @@
 import { inject } from '@angular/core';
-import { type CanActivateFn, Router } from '@angular/router';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { type CanActivateFn, Router, type UrlTree } from '@angular/router';
 import { PLATFORM_MODULES } from '@covenant/shared';
+import { filter, map, take } from 'rxjs';
 import { AuthStore } from '../stores/auth.store';
 
 const SAFE_INTERNAL_ROUTE = /^\/[a-zA-Z0-9/_-]*$/;
 
 export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthStore);
+  const router = inject(Router);
+  const decide = (): boolean | UrlTree => resolveAccess(auth, router, state.url);
+
+  if (!auth.canAccessProtectedFeatures() && auth.sessionRestoring()) {
+    return toObservable(auth.sessionRestoring).pipe(
+      filter((restoring) => !restoring),
+      take(1),
+      map(decide),
+    );
+  }
+  return decide();
+};
+
+function resolveAccess(auth: AuthStore, router: Router, url: string): boolean | UrlTree {
   if (auth.canAccessProtectedFeatures()) {
     return true;
   }
 
-  const router = inject(Router);
-  const safeTarget = SAFE_INTERNAL_ROUTE.test(state.url) ? state.url : undefined;
+  const safeTarget = SAFE_INTERNAL_ROUTE.test(url) ? url : undefined;
   const matchedModule = PLATFORM_MODULES.find((mod) => mod.route === safeTarget);
 
   auth.requestAccountAccess(
@@ -23,4 +38,4 @@ export const authGuard: CanActivateFn = (_route, state) => {
   );
 
   return router.navigated ? false : router.createUrlTree(['/']);
-};
+}

@@ -86,6 +86,8 @@ export const routes: Routes = [
         loadComponent: loadBookEditor,
       },
     ],
+  },
+  {
     path: 'mundo/explorar',
     title: 'Explorar o Mundo Vivo — Covenant',
     canActivate: [authGuard],

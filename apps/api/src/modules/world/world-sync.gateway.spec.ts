@@ -1,0 +1,162 @@
+import { WORLD_SYNC_SOCKET_EVENTS } from '@covenant/shared';
+import type { Server } from 'socket.io';
+import type { SessionService } from '../auth/session.service';
+import {
+  WorldSocketSessionResolver,
+  readCookieFromHeader,
+} from './world-socket-session.resolver';
+import {
+  WorldSyncGateway,
+  type WorldSyncSocket,
+  buildMapRoom,
+} from './world-sync.gateway';
+import type { WorldSyncService } from './world-sync.service';
+
+const ACCOUNT = {
+  accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
+  username: 'viajante',
+};
+
+function createSocket(headers: Record<string, string | undefined>) {
+  const roomEmit = jest.fn();
+  const socket = {
+    id: 'socket-1',
+    data: {} as Record<string, unknown>,
+    handshake: { headers },
+    emit: jest.fn(),
+    disconnect: jest.fn(),
+    join: jest.fn().mockResolvedValue(undefined),
+    leave: jest.fn().mockResolvedValue(undefined),
+    to: jest.fn().mockReturnValue({ emit: roomEmit }),
+  };
+  return { socket, roomEmit, typed: socket as unknown as WorldSyncSocket };
+}
+
+function createGateway(account: typeof ACCOUNT | null) {
+  const resolver = { resolve: jest.fn().mockResolvedValue(account) };
+  const sync = {
+    join: jest.fn().mockResolvedValue({
+      snapshot: { mapId: 'porto-alvor', serverTimeMs: 1, avatars: [] },
+      left: null,
+    }),
+    move: jest.fn(),
+    leave: jest.fn().mockResolvedValue({
+      accountId: ACCOUNT.accountId,
+      mapId: 'porto-alvor',
+    }),
+  };
+  const gateway = new WorldSyncGateway(
+    resolver as unknown as WorldSocketSessionResolver,
+    sync as unknown as WorldSyncService,
+  );
+  const serverEmit = jest.fn();
+  gateway.server = {
+    to: jest.fn().mockReturnValue({ emit: serverEmit }),
+  } as unknown as Server;
+  return { gateway, resolver, sync, serverEmit };
+}
+
+describe('WorldSyncGateway (/ws/world-sync)', () => {
+  it('parses the session cookie without regex and rejects oversized headers', () => {
+    expect(
+      readCookieFromHeader(
+        'a=1; covenant_session=abc%20def; b=2',
+        'covenant_session',
+      ),
+    ).toBe('abc def');
+    expect(
+      readCookieFromHeader('covenant_session=', 'covenant_session'),
+    ).toBeUndefined();
+    expect(
+      readCookieFromHeader('covenant_session=%E0%A4%A', 'covenant_session'),
+    ).toBeUndefined();
+    expect(
+      readCookieFromHeader('x'.repeat(9_000), 'covenant_session'),
+    ).toBeUndefined();
+    expect(readCookieFromHeader(undefined, 'covenant_session')).toBeUndefined();
+  });
+
+  it('only resolves fully authenticated sessions (MFA pending is refused)', async () => {
+    const sessionService = {
+      getCookieNames: () => ({ sessionCookieName: 'covenant_session' }),
+      getSessionByRawSid: jest
+        .fn()
+        .mockResolvedValueOnce({ ...ACCOUNT, state: 'AUTHENTICATED' })
+        .mockResolvedValueOnce({ ...ACCOUNT, state: 'MFA_PENDING' }),
+    };
+    const resolver = new WorldSocketSessionResolver(
+      sessionService as unknown as SessionService,
+    );
+    expect(await resolver.resolve('covenant_session=sid')).toEqual(ACCOUNT);
+    expect(await resolver.resolve('covenant_session=sid')).toBeNull();
+  });
+
+  it('disconnects unauthenticated or cross-origin handshakes', async () => {
+    const { gateway, resolver } = createGateway(null);
+    const anonymous = createSocket({});
+    await gateway.handleConnection(anonymous.typed);
+    expect(anonymous.socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR,
+      { code: 'UNAUTHENTICATED' },
+    );
+    expect(anonymous.socket.disconnect).toHaveBeenCalledWith(true);
+
+    const crossOrigin = createSocket({ origin: 'https://evil.example' });
+    await gateway.handleConnection(crossOrigin.typed);
+    expect(crossOrigin.socket.disconnect).toHaveBeenCalledWith(true);
+    expect(resolver.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('joins the map room, sends the snapshot and relays validated moves to peers', async () => {
+    const { gateway, sync } = createGateway(ACCOUNT);
+    const { socket, roomEmit, typed } = createSocket({ cookie: 'c=1' });
+    await gateway.handleConnection(typed);
+    expect(socket.data['account']).toEqual(ACCOUNT);
+
+    await gateway.handleJoin(typed, { mapId: 'porto-alvor' });
+    expect(socket.join).toHaveBeenCalledWith(buildMapRoom('porto-alvor'));
+    expect(socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT,
+      expect.objectContaining({ mapId: 'porto-alvor' }),
+    );
+
+    await gateway.handleJoin(typed, { mapId: 'INVALID MAP' });
+    expect(sync.join).toHaveBeenCalledTimes(1);
+
+    const state = { mapId: 'porto-alvor', accountId: ACCOUNT.accountId };
+    sync.move.mockResolvedValueOnce({
+      kind: 'broadcast',
+      state,
+      correction: { seq: 2, position: { x: 0, y: 0, z: 0 } },
+    });
+    await gateway.handleMove(typed, {
+      mapId: 'porto-alvor',
+      seq: 2,
+      position: { x: 0, y: 0, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+      yawRad: 0,
+      locomotion: 'idle',
+    });
+    expect(roomEmit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE,
+      state,
+    );
+    expect(socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED,
+      { seq: 2, position: { x: 0, y: 0, z: 0 } },
+    );
+
+    await gateway.handleMove(typed, { garbage: true });
+    expect(sync.move).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces departures to the map room on disconnect', async () => {
+    const { gateway, serverEmit } = createGateway(ACCOUNT);
+    const { typed } = createSocket({});
+    await gateway.handleDisconnect(typed);
+    expect(serverEmit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT,
+      { accountId: ACCOUNT.accountId, mapId: 'porto-alvor' },
+    );
+  });
+});

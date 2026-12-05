@@ -81,7 +81,7 @@ export class HudModulesMenuComponent {
 
   @HostListener('window:keydown', ['$event'])
   onShortcutKey(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
     const target = event.target;

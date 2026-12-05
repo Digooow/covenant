@@ -331,6 +331,15 @@ function copyIntoSimDir(repoRoot, srcRaw, destRaw, simDir, packageJsonOverride) 
   fs.copyFileSync(absSrc, targetFile);
 }
 
+export function findRunnerBundledNpmError(runs) {
+  const removesBundledNpm = runs.some((runEntry) =>
+    runEntry.command.includes('rm -rf /usr/local/lib/node_modules/npm'),
+  );
+  return removesBundledNpm
+    ? null
+    : 'api.Dockerfile runner stage must remove the base image bundled npm (Trivy CRITICAL cross-spawn CVE-2026-137199).';
+}
+
 function simulateStageNpmLifecycle(repoRoot, stage, runEntry, packageJsonOverride) {
   const simDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-docker-sim-'));
   const stageErrors = [];
@@ -371,6 +380,19 @@ function simulateStageNpmLifecycle(repoRoot, stage, runEntry, packageJsonOverrid
   return stageErrors;
 }
 
+export function validateApiRuntimeImageHardening(dockerfileContent) {
+  const runner = parseDockerfileStages(dockerfileContent).find((stage) => stage.name === 'runner');
+  if (!runner) {
+    return [];
+  }
+  const removesBundledNpm = runner.runs.some((runEntry) =>
+    runEntry.command.includes('rm -rf /usr/local/lib/node_modules/npm'),
+  );
+  return removesBundledNpm
+    ? []
+    : ['api.Dockerfile runner stage must remove the base image bundled npm (Trivy CVE-2026-137199 cross-spawn).'];
+}
+
 export function validateApiDockerfileBuildContext(repoRoot, options = {}) {
   const dockerfilePath = path.join(repoRoot, 'infra', 'docker', 'api.Dockerfile');
   if (!fs.existsSync(dockerfilePath)) {
@@ -398,7 +420,13 @@ export function validateApiDockerfileBuildContext(repoRoot, options = {}) {
     if (!runner.healthcheck) {
       errors.push('api.Dockerfile runner stage must declare HEALTHCHECK.');
     }
+    const bundledNpmError = findRunnerBundledNpmError(runner.runs);
+    if (bundledNpmError) {
+      errors.push(bundledNpmError);
+    }
   }
+
+  errors.push(...validateApiRuntimeImageHardening(fs.readFileSync(dockerfilePath, 'utf8')));
 
   for (const stage of stages) {
     for (const copyEntry of stage.copies) {

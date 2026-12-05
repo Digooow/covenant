@@ -60,16 +60,18 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
     ),
     create: jest.fn((args: { data: Record<string, unknown> }) => {
       const now = new Date();
-      const row = {
+      const row: BookRow = {
         authorCharacterName: null,
-        status: 'DRAFT',
-        revision: 1,
         signedAt: null,
         publishedAt: null,
         createdAt: now,
         updatedAt: now,
         ...args.data,
-      } as BookRow;
+        id: String(args.data['id']),
+        authorAccountId: String(args.data['authorAccountId']),
+        status: 'DRAFT',
+        revision: 1,
+      };
       books.set(row.id, row);
       return Promise.resolve(row);
     }),

@@ -1,0 +1,84 @@
+<section class="books-page" aria-labelledby="main-heading">
+  <header class="cov-glass-card books-hero">
+    <div class="books-hero__copy">
+      <span class="cov-badge">CRÔNICAS DOS JOGADORES</span>
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="books-hero__title">
+        Biblioteca do Covenant
+      </h1>
+      <p class="books-hero__subtitle">
+        Escreva, assine com seu personagem e publique livros que passam a existir no mundo.
+      </p>
+    </div>
+    <a class="cov-btn cov-btn--primary" routerLink="/biblioteca/escrever">Escrever livro</a>
+  </header>
+
+  <div class="books-tabs" role="tablist" aria-label="Estantes">
+    @for (tab of tabs; track tab.scope) {
+      <button
+        type="button"
+        role="tab"
+        class="books-tabs__tab"
+        [class.books-tabs__tab--active]="store.scope() === tab.scope"
+        [attr.aria-selected]="store.scope() === tab.scope"
+        (click)="selectScope(tab.scope)"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+
+  @switch (store.shelf().status) {
+    @case ('loading') {
+      <div class="cov-glass-card books-state" aria-busy="true">
+        <div class="books-skeleton"></div>
+        <div class="books-skeleton"></div>
+      </div>
+    }
+    @case ('error') {
+      <div class="cov-glass-card books-state" role="alert">
+        <p class="books-state__msg">Não foi possível carregar a estante agora.</p>
+        <button type="button" class="cov-btn cov-btn--secondary" (click)="retry()">
+          Tentar novamente
+        </button>
+      </div>
+    }
+    @case ('empty') {
+      @if (store.shelf(); as shelf) {
+        @if (shelf.status === 'empty') {
+          <div class="cov-glass-card books-state">
+            <p class="books-state__msg">{{ shelf.reason }}</p>
+          </div>
+        }
+      }
+    }
+    @case ('success') {
+      @if (page(); as current) {
+        <ul class="books-grid" aria-label="Livros">
+          @for (book of current.items; track book.bookId) {
+            <li><cov-book-card [book]="book" /></li>
+          }
+        </ul>
+        @if (hasPrevious() || hasNext()) {
+          <nav class="books-pager" aria-label="Paginação">
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost"
+              [disabled]="!hasPrevious()"
+              (click)="goToPage(-1)"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost"
+              [disabled]="!hasNext()"
+              (click)="goToPage(1)"
+            >
+              Próxima
+            </button>
+          </nav>
+        }
+      }
+    }
+  }
+</section>

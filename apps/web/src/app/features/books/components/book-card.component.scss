@@ -1,0 +1,60 @@
+.book-card {
+  display: grid;
+  gap: var(--game-space-2);
+  block-size: 100%;
+  padding: var(--game-space-3);
+  color: inherit;
+  text-decoration: none;
+  transition: transform var(--game-motion-fast-ms) var(--game-motion-ease-out);
+}
+
+.book-card:hover {
+  transform: translateY(-2px);
+}
+
+.book-card:focus-visible {
+  outline: 2px solid var(--game-ring-focus);
+  outline-offset: 2px;
+}
+
+.book-card__status {
+  justify-self: start;
+  padding: 0.125rem var(--game-space-2);
+  border: 1px solid var(--game-border-gold-soft);
+  border-radius: var(--game-radius-pill);
+  color: var(--game-ink-gold);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.book-card__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 1.125rem;
+  color: var(--game-ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.book-card__excerpt {
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.book-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.8125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-card {
+    transition: none;
+  }
+}

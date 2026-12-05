@@ -36,7 +36,9 @@ export function sanitizeBookTitle(raw: string): string {
  */
 export function normalizeBookContent(raw: string): string {
   const unixLines = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-  const printable = Array.from(unixLines).filter(isAllowedContentChar).join('');
+  const printable = Array.from(unixLines)
+    .filter((char) => isAllowedContentChar(char))
+    .join('');
   return printable
     .split('\n')
     .map((line) => line.trimEnd())

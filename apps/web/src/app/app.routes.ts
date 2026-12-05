@@ -7,6 +7,9 @@ const loadUnderConstruction = () =>
     (m) => m.UnderConstructionComponent,
   );
 
+const loadBookEditor = () =>
+  import('./features/books/book-editor-page.component').then((m) => m.BookEditorPageComponent);
+
 function accountModuleRoute(
   path: string,
   title: string,
@@ -51,6 +54,38 @@ export const routes: Routes = [
       import('./features/devkit-agent/devkit-agent-page.component').then(
         (m) => m.DevkitAgentPageComponent,
       ),
+  },
+  {
+    path: 'biblioteca',
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        title: 'Biblioteca — Covenant',
+        loadComponent: () =>
+          import('./features/books/books-library-page.component').then(
+            (m) => m.BooksLibraryPageComponent,
+          ),
+      },
+      {
+        path: 'escrever',
+        title: 'Escrever livro — Covenant',
+        loadComponent: loadBookEditor,
+      },
+      {
+        path: ':bookId',
+        title: 'Leitura — Covenant',
+        loadComponent: () =>
+          import('./features/books/book-reader-page.component').then(
+            (m) => m.BookReaderPageComponent,
+          ),
+      },
+      {
+        path: ':bookId/editar',
+        title: 'Editar livro — Covenant',
+        loadComponent: loadBookEditor,
+      },
+    ],
   },
   accountModuleRoute('mundo', 'Mundo Vivo — Covenant', 'world'),
   accountModuleRoute('combate', 'Arena & Guildas — Covenant', 'combat'),

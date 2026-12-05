@@ -1,0 +1,142 @@
+:host {
+  display: block;
+  pointer-events: auto;
+}
+
+.hud-vitals {
+  display: grid;
+  gap: var(--game-space-2);
+  inline-size: min(15rem, calc(100vw - 2rem));
+  padding: var(--game-space-2) var(--game-space-3);
+  border: 1px solid var(--game-hud-border);
+  border-radius: var(--game-radius-sm);
+  background: var(--game-hud-bar-bg);
+  box-shadow: var(--game-hud-pill-shadow);
+}
+
+.hud-vitals__name {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--game-ink-gold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-vitals__list,
+.hud-vitals__warnings {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-vital {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr 2.25rem;
+  align-items: center;
+  gap: var(--game-space-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--game-ink-muted);
+}
+
+.hud-vital__track {
+  position: relative;
+  block-size: 0.5rem;
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-pill);
+  background: var(--game-vital-track-bg);
+  overflow: hidden;
+}
+
+.hud-vital__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--hud-vital-color);
+  transition: inline-size var(--game-motion-normal-ms) var(--game-motion-ease-out);
+}
+
+.hud-vital__value {
+  font-family: var(--game-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  color: var(--game-ink-primary);
+}
+
+.hud-vital[data-tone='hp'] {
+  --hud-vital-color: var(--game-vital-hp);
+}
+
+.hud-vital[data-tone='stamina'] {
+  --hud-vital-color: var(--game-vital-stamina);
+
+  .hud-vital__fill {
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 4px,
+      var(--game-hud-vital-pattern) 4px 6px
+    );
+  }
+}
+
+.hud-vital[data-tone='mana'] {
+  --hud-vital-color: var(--game-vital-mana);
+
+  .hud-vital__fill {
+    background-image: radial-gradient(var(--game-hud-vital-pattern) 1px, transparent 1.5px);
+    background-size: 5px 5px;
+  }
+}
+
+.hud-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--game-hud-warn-ink);
+}
+
+.hud-warning__dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--hud-warning-color);
+  animation: hud-warning-pulse 1.6s var(--game-motion-ease-out) infinite;
+}
+
+.hud-warning[data-tone='hunger'] {
+  --hud-warning-color: var(--game-vital-hunger);
+}
+
+.hud-warning[data-tone='thirst'] {
+  --hud-warning-color: var(--game-vital-thirst);
+}
+
+.hud-warning[data-tone='fatigue'] {
+  --hud-warning-color: var(--game-vital-fatigue);
+}
+
+@keyframes hud-warning-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-vital__fill,
+  .hud-warning__dot {
+    transition: none;
+    animation: none;
+  }
+}
+
+:host-context(html[data-perf-tier='lite']) .hud-warning__dot {
+  animation: none;
+}

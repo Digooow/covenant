@@ -1,10 +1,10 @@
-import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import test from "node:test";
-import { ESLint } from "eslint";
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { ESLint } from 'eslint';
 import {
   parseGitleaksAllowlist,
   scanRepositorySecrets,
@@ -16,21 +16,23 @@ import {
   validateCodeqlSarifDirectory,
   validateDeployWorkflowAndEdgeConfig,
   validatePrismaSchema,
-} from "./ci-parity-checks.mjs";
-import { enrichRemoteSonarError } from "./sonar-quality-gate.mjs";
-import { getAllStagesForMode } from "./run-verify-suite.mjs";
-import { auditGameBoundaries } from "./audit-game-boundaries.mjs";
+} from './ci-parity-checks.mjs';
+import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
+import {
+  getAllStagesForMode,
+} from './run-verify-suite.mjs';
+import { auditGameBoundaries } from './audit-game-boundaries.mjs';
 import {
   detectSonarCpdClones,
   scanRepositorySonarCpd,
-} from "./sonar-cpd-parity.mjs";
+} from './sonar-cpd-parity.mjs';
 import {
   encodePngRgba,
   loadAtlasPalette,
   quantizePngBuffer,
   validateGameAssetsManifest,
   verifyPngPaletteBuffer,
-} from "./game-assets-gate.mjs";
+} from './game-assets-gate.mjs';
 import {
   checkHtmlParity,
   checkScssParity,
@@ -38,32 +40,18 @@ import {
   checkTypeScriptParity,
   formatParityFinding,
   scanRepositoryParity,
-} from "./sonar-parity-rules.mjs";
+} from './sonar-parity-rules.mjs';
 import {
   hasPrismaChanges,
   isCpdTrackedFile,
   isParityTrackedFile,
   isPrettierTrackedFile,
-} from "./verify-commit-fast.mjs";
+} from './verify-commit-fast.mjs';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "..");
-const WEB_DIR = path.join(REPO_ROOT, "apps", "web");
-const WEB_SRC_VIRTUAL = path.join(
-  WEB_DIR,
-  "src",
-  "app",
-  "core",
-  "stores",
-  "auth.store.ts",
-);
-const WEB_SPEC_VIRTUAL = path.join(
-  WEB_DIR,
-  "src",
-  "app",
-  "core",
-  "stores",
-  "auth-iam.spec.ts",
-);
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+const WEB_DIR = path.join(REPO_ROOT, 'apps', 'web');
+const WEB_SRC_VIRTUAL = path.join(WEB_DIR, 'src', 'app', 'core', 'stores', 'auth.store.ts');
+const WEB_SPEC_VIRTUAL = path.join(WEB_DIR, 'src', 'app', 'core', 'stores', 'auth-iam.spec.ts');
 
 let webEslint;
 async function getWebEslint() {
@@ -86,235 +74,187 @@ function assertHasRule(findings, ruleId) {
   );
 }
 
-test("Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S7763, S7758, S7765, S7766, S7727, S7770, S7649, S7781, S7780, suppression)", () => {
+test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S7763, S7758, S7765, S7766, S7727, S7770, S7649, S7781, S7780, suppression)', () => {
   assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "if (active && active.name === q) {}",
-    ),
-    "typescript:S6582",
+    checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.name === q) {}'),
+    'typescript:S6582',
   );
   assert.equal(
-    checkTypeScriptParity("apps/web/src/a.ts", "if (active?.name === q) {}")
-      .length,
+    checkTypeScriptParity('apps/web/src/a.ts', 'if (active?.name === q) {}').length,
     0,
   );
   assert.equal(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "if (active && active.x !== y) {}",
-    ).length,
+    checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.x !== y) {}').length,
+    0,
+  );
+
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'return this.samples[this.samples.length - 1];'),
+    'typescript:S7755',
+  );
+  assert.equal(checkTypeScriptParity('apps/web/src/a.ts', 'return this.samples.at(-1);').length, 0);
+
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'for (const c of [...group.children]) {}'),
+    'typescript:S7747',
+  );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'for (const c of Array.from(set)) {}'),
+    'typescript:S7747',
+  );
+  assert.equal(
+    checkTypeScriptParity('apps/web/src/a.ts', 'for (const item of new Set(list)) {}').length,
     0,
   );
 
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "return this.samples[this.samples.length - 1];",
-    ),
-    "typescript:S7755",
-  );
-  assert.equal(
-    checkTypeScriptParity("apps/web/src/a.ts", "return this.samples.at(-1);")
-      .length,
-    0,
-  );
-
-  assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "for (const c of [...group.children]) {}",
-    ),
-    "typescript:S7747",
-  );
-  assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "for (const c of Array.from(set)) {}",
-    ),
-    "typescript:S7747",
-  );
-  assert.equal(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "for (const item of new Set(list)) {}",
-    ).length,
-    0,
-  );
-
-  assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/e2e/fixture.spec.ts",
+      'apps/web/e2e/fixture.spec.ts',
       "import { expect } from '@playwright/test';\nexport { expect };",
     ),
-    "typescript:S7763",
+    'typescript:S7763',
   );
   assert.equal(
     checkTypeScriptParity(
-      "apps/web/e2e/fixture.spec.ts",
+      'apps/web/e2e/fixture.spec.ts',
       "export { expect } from '@playwright/test';",
     ).length,
     0,
   );
 
   assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const code = token.charCodeAt(0);",
-    ),
-    "typescript:S7758",
+    checkTypeScriptParity('apps/web/src/a.ts', 'const code = token.charCodeAt(0);'),
+    'typescript:S7758',
   );
   assert.equal(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const code = token.codePointAt(0);",
-    ).length,
+    checkTypeScriptParity('apps/web/src/a.ts', 'const code = token.codePointAt(0);').length,
     0,
   );
 
   assertHasRule(
-    checkTypeScriptParity("apps/web/src/a.ts", "return idx >= 0 ? idx : 0;"),
-    "typescript:S7766",
+    checkTypeScriptParity('apps/web/src/a.ts', 'return idx >= 0 ? idx : 0;'),
+    'typescript:S7766',
   );
   assert.equal(
-    checkTypeScriptParity("apps/web/src/a.ts", "return Math.max(idx, 0);")
-      .length,
+    checkTypeScriptParity('apps/web/src/a.ts', 'return Math.max(idx, 0);').length,
     0,
   );
 
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "if (sets.some((set) => set === null)) return null;",
+      'apps/web/src/a.ts',
+      'if (sets.some((set) => set === null)) return null;',
     ),
-    "typescript:S7765",
+    'typescript:S7765',
   );
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const ok = items.some((item) => target === item);",
+      'apps/web/src/a.ts',
+      'const ok = items.some((item) => target === item);',
     ),
-    "typescript:S7765",
+    'typescript:S7765',
   );
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
+      'apps/web/src/a.ts',
       "const ok = items.some((item: string | null) => { return item === 'ember-slash'; });",
     ),
-    "typescript:S7765",
+    'typescript:S7765',
   );
   assert.equal(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
+      'apps/web/src/a.ts',
       [
-        "if (sets.includes(null)) return null;",
-        "const byProp = modes.some((entry) => entry.id === mode);",
-        "const hasNonNull = sets.some((set) => set !== null);",
-        "const either = items.some((item) => item === a || item === b);",
-        "const sameCase = items.some((item) => item === item.toLowerCase());",
-      ].join("\n"),
+        'if (sets.includes(null)) return null;',
+        'const byProp = modes.some((entry) => entry.id === mode);',
+        'const hasNonNull = sets.some((set) => set !== null);',
+        'const either = items.some((item) => item === a || item === b);',
+        'const sameCase = items.some((item) => item === item.toLowerCase());',
+      ].join('\n'),
     ).length,
     0,
   );
 
   assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const out = items.map(formatSkillLabel);",
-    ),
-    "typescript:S7727",
+    checkTypeScriptParity('apps/web/src/a.ts', 'const out = items.map(formatSkillLabel);'),
+    'typescript:S7727',
   );
   assert.equal(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const out = items.map((item) => formatSkillLabel(item)).filter(Boolean);",
+      'apps/web/src/a.ts',
+      'const out = items.map((item) => formatSkillLabel(item)).filter(Boolean);',
     ).length,
     0,
   );
 
   assertHasRule(
     checkTypeScriptParity(
-      "packages/shared/src/domain/character-bazaar.ts",
+      'packages/shared/src/domain/character-bazaar.ts',
       "const nums = csv.split(',').map((val) => Number(val));",
     ),
-    "typescript:S7770",
+    'typescript:S7770',
+  );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'const strs = ids.map(id => String(id));'),
+    'typescript:S7770',
   );
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const strs = ids.map(id => String(id));",
+      'apps/web/src/a.ts',
+      'const flags = values.map((v: unknown) => { return Boolean(v); });',
     ),
-    "typescript:S7770",
+    'typescript:S7770',
   );
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const flags = values.map((v: unknown) => { return Boolean(v); });",
+      'apps/web/src/a.ts',
+      'const bigs = values.map(function (v) { return BigInt(v); });',
     ),
-    "typescript:S7770",
+    'typescript:S7770',
   );
   assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const bigs = values.map(function (v) { return BigInt(v); });",
-    ),
-    "typescript:S7770",
-  );
-  assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.ts",
-      "const truthy = items.filter((item) => item);",
-    ),
-    "typescript:S7770",
+    checkTypeScriptParity('apps/web/src/a.ts', 'const truthy = items.filter((item) => item);'),
+    'typescript:S7770',
   );
   assert.equal(
     checkTypeScriptParity(
-      "packages/shared/src/domain/character-bazaar.ts",
+      'packages/shared/src/domain/character-bazaar.ts',
       [
         "const nums = csv.split(',').map(Number);",
-        "const strs = ids.map(String).filter(Boolean);",
+        'const strs = ids.map(String).filter(Boolean);',
         "const padded = ids.map((id) => String(id).padStart(2, '0'));",
-        "const plusOne = ids.map((id) => Number(id) + 1);",
-        "const narrowed = items.filter((item): item is string => Boolean(item));",
-        "const asyncWrap = async (val: string) => Number(val);",
-        "const nested = list.some((item) => Boolean(item.eggGroups?.length));",
-      ].join("\n"),
+        'const plusOne = ids.map((id) => Number(id) + 1);',
+        'const narrowed = items.filter((item): item is string => Boolean(item));',
+        'const asyncWrap = async (val: string) => Number(val);',
+        'const nested = list.some((item) => Boolean(item.eggGroups?.length));',
+      ].join('\n'),
     ).length,
     0,
   );
 
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.directive.ts",
+      'apps/web/src/a.directive.ts',
       "readonly order = input(0, { alias: 'pvOrder' });",
     ),
-    "typescript:S7649",
+    'typescript:S7649',
   );
   assertHasRule(
-    checkTypeScriptParity(
-      "apps/web/src/a.directive.ts",
-      "@Input('pvOrder') order = 0;",
-    ),
-    "typescript:S7649",
+    checkTypeScriptParity('apps/web/src/a.directive.ts', "@Input('pvOrder') order = 0;"),
+    'typescript:S7649',
   );
   assert.equal(
-    checkTypeScriptParity(
-      "apps/web/src/a.directive.ts",
-      "readonly pvOrder = input(0);",
-    ).length,
+    checkTypeScriptParity('apps/web/src/a.directive.ts', 'readonly pvOrder = input(0);').length,
     0,
   );
 
   assertHasRule(
-    checkTypeScriptParity(
-      "apps/api/src/a.ts",
-      "const slug = raw.replace(/ /g, '-');",
-    ),
-    "typescript:S7781",
+    checkTypeScriptParity('apps/api/src/a.ts', "const slug = raw.replace(/ /g, '-');"),
+    'typescript:S7781',
   );
   assert.equal(
     checkTypeScriptParity(
-      "apps/api/src/a.ts",
+      'apps/api/src/a.ts',
       "const slug = raw.replaceAll(' ', '-').replace(/\\s+/g, '-');",
     ).length,
     0,
@@ -322,307 +262,278 @@ test("Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
 
   assertHasRule(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
+      'apps/web/src/a.ts',
       "const bin = 'C:\\\\Program Files\\\\Chrome\\\\chrome.exe';",
     ),
-    "typescript:S7780",
+    'typescript:S7780',
   );
   assert.equal(
     checkTypeScriptParity(
-      "apps/web/src/a.ts",
+      'apps/web/src/a.ts',
       "const bin = String.raw`C:\\Program Files\\Chrome\\chrome.exe`;\nconst norm = p.replaceAll('\\\\', '/');",
     ).length,
     0,
   );
 
   assertHasRule(
-    checkSuppressionBypass("apps/web/src/a.ts", "const x = 1; // NOSONAR"),
-    "policy:no-suppression",
+    checkSuppressionBypass('apps/web/src/a.ts', 'const x = 1; // NOSONAR'),
+    'policy:no-suppression',
   );
   assertHasRule(
-    checkSuppressionBypass("apps/web/src/a.ts", "/* cpd-ignore */"),
-    "policy:no-suppression",
+    checkSuppressionBypass('apps/web/src/a.ts', '/* cpd-ignore */'),
+    'policy:no-suppression',
   );
   assert.equal(
-    checkSuppressionBypass("apps/web/src/a.ts", "const clean = true;").length,
+    checkSuppressionBypass('apps/web/src/a.ts', 'const clean = true;').length,
     0,
   );
 });
 
-test("Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825, S6843, S6853, S7927)", () => {
+test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825, S6843, S6853, S7927)', () => {
   assertHasRule(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<div role="region" aria-label="Calc"></div>',
-    ),
-    "Web:S6819",
+    checkHtmlParity('apps/web/src/a.html', '<div role="region" aria-label="Calc"></div>'),
+    'Web:S6819',
+  );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<span role="meter" aria-valuenow="3"></span>'),
+    'Web:S6819',
+  );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<div role="progressbar" aria-valuenow="3"></div>'),
+    'Web:S6819',
   );
   assert.equal(
     checkHtmlParity(
-      "apps/web/src/a.html",
+      'apps/web/src/a.html',
       '<section aria-label="Calc"></section><div [attr.role]="open ? \'dialog\' : null"></div>',
     ).length,
     0,
   );
 
   assertHasRule(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<p class="chip" role="status">Online</p>',
-    ),
-    "Web:S6819",
+    checkHtmlParity('apps/web/src/a.html', '<p class="chip" role="status">Online</p>'),
+    'Web:S6819',
   );
-  assert.equal(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<output class="chip">Online</output>',
-    ).length,
-    0,
-  );
+  assert.equal(checkHtmlParity('apps/web/src/a.html', '<output class="chip">Online</output>').length, 0);
 
   assertHasRule(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<div class="backdrop" (click)="close()"></div>',
-    ),
-    "Web:S1082",
+    checkHtmlParity('apps/web/src/a.html', '<div class="backdrop" (click)="close()"></div>'),
+    'Web:S1082',
   );
   assert.equal(
     checkHtmlParity(
-      "apps/web/src/a.html",
+      'apps/web/src/a.html',
       '<button type="button" (click)="close()"></button><div (click)="focus()" (keydown)="onKey($event)"></div>',
     ).length,
     0,
   );
 
   assertHasRule(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<canvas tabindex="0" aria-hidden="true"></canvas>',
-    ),
-    "Web:S6825",
+    checkHtmlParity('apps/web/src/a.html', '<canvas tabindex="0" aria-hidden="true"></canvas>'),
+    'Web:S6825',
   );
   assert.equal(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<canvas aria-hidden="true"></canvas>',
-    ).length,
+    checkHtmlParity('apps/web/src/a.html', '<canvas aria-hidden="true"></canvas>').length,
+    0,
+  );
+
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<button type="button" role="presentation">X</button>'),
+    'Web:S6843',
+  );
+  assert.equal(
+    checkHtmlParity('apps/web/src/a.html', '<button type="button">X</button>').length,
     0,
   );
 
   assertHasRule(
     checkHtmlParity(
-      "apps/web/src/a.html",
-      '<button type="button" role="presentation">X</button>',
-    ),
-    "Web:S6843",
-  );
-  assert.equal(
-    checkHtmlParity("apps/web/src/a.html", '<button type="button">X</button>')
-      .length,
-    0,
-  );
-
-  assertHasRule(
-    checkHtmlParity(
-      "apps/web/src/a.html",
+      'apps/web/src/a.html',
       '<label><span>Busca</span><input type="text" /><button type="submit">Ir</button></label>',
     ),
-    "Web:S6853",
+    'Web:S6853',
   );
   assertHasRule(
-    checkHtmlParity("apps/web/src/a.html", "<label>Sem for nem input</label>"),
-    "Web:S6853",
+    checkHtmlParity('apps/web/src/a.html', '<label>Sem for nem input</label>'),
+    'Web:S6853',
   );
   assert.equal(
     checkHtmlParity(
-      "apps/web/src/a.html",
+      'apps/web/src/a.html',
       '<label for="q">Busca</label><input id="q" /><label [for]="\'id-\' + side">Lado</label>',
     ).length,
     0,
   );
 
   assertHasRule(
-    checkHtmlParity(
-      "apps/web/src/a.html",
-      '<select id="x" aria-label="Perfil"></select>',
-    ),
-    "Web:S7927",
+    checkHtmlParity('apps/web/src/a.html', '<select id="x" aria-label="Perfil"></select>'),
+    'Web:S7927',
   );
   assertHasRule(
     checkHtmlParity(
-      "apps/web/src/a.html",
+      'apps/web/src/a.html',
       '<button type="button" aria-label="Abrir">Detalhes</button>',
     ),
-    "Web:S7927",
+    'Web:S7927',
   );
   assert.equal(
     checkHtmlParity(
-      "apps/web/src/a.html",
+      'apps/web/src/a.html',
       '<label for="x" class="sr-only-static">Perfil</label><select id="x"></select><button type="button" aria-label="Detalhes da Habilidade">Detalhes</button>',
     ).length,
     0,
   );
 });
 
-test("Suite 1 — SonarCloud Parity Engine: SCSS rules (css:S9440, css:S4656, css:S4666)", () => {
+test('Suite 1 — SonarCloud Parity Engine: SCSS rules (css:S9440, css:S4656, css:S4666)', () => {
   assertHasRule(
-    checkScssParity(
-      "apps/web/src/app/x.scss",
-      ".modal { transition: opacity 0.2s; }",
-    ),
-    "css:S9440",
+    checkScssParity('apps/web/src/app/x.scss', '.modal { transition: opacity 0.2s; }'),
+    'css:S9440',
   );
   assert.equal(
     checkScssParity(
-      "apps/web/src/app/x.scss",
-      ".modal { transition: opacity 0.2s; }\n@media (prefers-reduced-motion: reduce) { .modal { transition: none; } }",
+      'apps/web/src/app/x.scss',
+      '.modal { transition: opacity 0.2s; }\n@media (prefers-reduced-motion: reduce) { .modal { transition: none; } }',
     ).length,
     0,
   );
 
   assertHasRule(
-    checkScssParity(
-      "apps/web/src/styles/a.scss",
-      ".box { display: flex; gap: 4px; gap: 8px; }",
-    ),
-    "css:S4656",
+    checkScssParity('apps/web/src/styles/a.scss', '.box { display: flex; gap: 4px; gap: 8px; }'),
+    'css:S4656',
   );
   assert.equal(
-    checkScssParity(
-      "apps/web/src/styles/a.scss",
-      ".box { display: flex; gap: 8px; }",
-    ).length,
+    checkScssParity('apps/web/src/styles/a.scss', '.box { display: flex; gap: 8px; }').length,
     0,
   );
 
   assertHasRule(
     checkScssParity(
-      "apps/web/src/styles/a.scss",
-      ".btn-secundario { color: red; }\n.other { color: blue; }\n.btn-secundario { gap: 4px; }",
+      'apps/web/src/styles/a.scss',
+      '.btn-secundario { color: red; }\n.other { color: blue; }\n.btn-secundario { gap: 4px; }',
     ),
-    "css:S4666",
+    'css:S4666',
   );
   assert.equal(
     checkScssParity(
-      "apps/web/src/styles/a.scss",
-      ".btn-secundario { color: red; }\n@media (max-width: 768px) { .btn-secundario { gap: 4px; } }\n:root { --game-type-#{$type}-bg: red; }",
+      'apps/web/src/styles/a.scss',
+      '.btn-secundario { color: red; }\n@media (max-width: 768px) { .btn-secundario { gap: 4px; } }\n:root { --game-type-#{$type}-bg: red; }',
     ).length,
     0,
   );
 });
 
-test("Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCloud & Prettier errors", async () => {
+test('Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCloud & Prettier errors', async () => {
   const cases = [
     {
-      name: "typescript:S9382 (no-await-in-loop)",
-      rule: "no-await-in-loop",
-      code: "export async function runLoop(ids: string[]): Promise<void> {\n  for (const id of ids) {\n    await Promise.resolve(id);\n  }\n}\n",
+      name: 'typescript:S9382 (no-await-in-loop)',
+      rule: 'no-await-in-loop',
+      code: 'export async function runLoop(ids: string[]): Promise<void> {\n  for (const id of ids) {\n    await Promise.resolve(id);\n  }\n}\n',
     },
     {
-      name: "typescript:S3358 (nested ternary in source)",
-      rule: "sonarjs/no-nested-conditional",
-      code: "export function pick(a: boolean, b: boolean): number {\n  return a ? 1 : b ? 2 : 3;\n}\n",
+      name: 'typescript:S3358 (nested ternary in source)',
+      rule: 'sonarjs/no-nested-conditional',
+      code: 'export function pick(a: boolean, b: boolean): number {\n  return a ? 1 : b ? 2 : 3;\n}\n',
     },
     {
-      name: "typescript:S3358 (nested ternary in spec)",
-      rule: "sonarjs/no-nested-conditional",
+      name: 'typescript:S3358 (nested ternary in spec)',
+      rule: 'sonarjs/no-nested-conditional',
       filePath: WEB_SPEC_VIRTUAL,
-      code: "export function pickSpec(a: boolean, b: boolean): number {\n  return a ? 1 : b ? 2 : 3;\n}\n",
+      code: 'export function pickSpec(a: boolean, b: boolean): number {\n  return a ? 1 : b ? 2 : 3;\n}\n',
     },
     {
-      name: "typescript:S3776 (cognitive-complexity)",
-      rule: "sonarjs/cognitive-complexity",
+      name: 'typescript:S3776 (cognitive-complexity)',
+      rule: 'sonarjs/cognitive-complexity',
       code: [
-        "export function complex(a: number, b: number, c: number, d: number, e: number): number {",
-        "  let total = 0;",
-        "  if (a > 0) {",
-        "    for (let i = 0; i < b; i += 1) {",
-        "      if (i % 2 === 0) {",
-        "        total += c > 0 ? (d > 0 ? e : 1) : 2;",
-        "      } else if (d > 3) {",
-        "        while (total < 10) {",
-        "          total += e > 0 ? 2 : 1;",
-        "        }",
-        "      }",
-        "    }",
-        "  }",
-        "  return total;",
-        "}",
-        "",
-      ].join("\n"),
+        'export function complex(a: number, b: number, c: number, d: number, e: number): number {',
+        '  let total = 0;',
+        '  if (a > 0) {',
+        '    for (let i = 0; i < b; i += 1) {',
+        '      if (i % 2 === 0) {',
+        '        total += c > 0 ? (d > 0 ? e : 1) : 2;',
+        '      } else if (d > 3) {',
+        '        while (total < 10) {',
+        '          total += e > 0 ? 2 : 1;',
+        '        }',
+        '      }',
+        '    }',
+        '  }',
+        '  return total;',
+        '}',
+        '',
+      ].join('\n'),
     },
     {
-      name: "typescript:S7503 (require-await)",
-      rule: "@typescript-eslint/require-await",
-      code: "export async function noAwait(): Promise<number> {\n  return 42;\n}\n",
+      name: 'typescript:S7503 (require-await)',
+      rule: '@typescript-eslint/require-await',
+      code: 'export async function noAwait(): Promise<number> {\n  return 42;\n}\n',
     },
     {
-      name: "typescript:S6582 (prefer-optional-chain)",
-      rule: "@typescript-eslint/prefer-optional-chain",
-      code: "export function len(x?: { name: string }): number {\n  return x && x.name ? x.name.length : 0;\n}\n",
+      name: 'typescript:S6582 (prefer-optional-chain)',
+      rule: '@typescript-eslint/prefer-optional-chain',
+      code: 'export function len(x?: { name: string }): number {\n  return x && x.name ? x.name.length : 0;\n}\n',
     },
     {
-      name: "typescript:S2933 (prefer-readonly)",
-      rule: "@typescript-eslint/prefer-readonly",
-      code: "export class Holder {\n  private count = 1;\n  getCount(): number {\n    return this.count;\n  }\n}\n",
+      name: 'typescript:S2933 (prefer-readonly)',
+      rule: '@typescript-eslint/prefer-readonly',
+      code: 'export class Holder {\n  private count = 1;\n  getCount(): number {\n    return this.count;\n  }\n}\n',
     },
     {
-      name: "typescript:S8786 (super-linear-regex)",
-      rule: "sonarjs/super-linear-regex",
-      code: "export const BAD_REGEX = /^\\s*(.*)\\s*$/;\n",
+      name: 'typescript:S8786 (super-linear-regex)',
+      rule: 'sonarjs/super-linear-regex',
+      code: 'export const BAD_REGEX = /^\\s*(.*)\\s*$/;\n',
     },
     {
-      name: "typescript:S5869 (duplicates-in-character-class)",
-      rule: "sonarjs/duplicates-in-character-class",
-      code: "export const DUP_CHAR = /[a-za]/;\n",
+      name: 'typescript:S5869 (duplicates-in-character-class)',
+      rule: 'sonarjs/duplicates-in-character-class',
+      code: 'export const DUP_CHAR = /[a-za]/;\n',
     },
     {
-      name: "typescript:S4624 (no-nested-template-literals)",
-      rule: "sonarjs/no-nested-template-literals",
-      code: "export function tpl(a: string, b: string): string {\n  return `outer-${`inner-${a}`}-${b}`;\n}\n",
+      name: 'typescript:S4624 (no-nested-template-literals)',
+      rule: 'sonarjs/no-nested-template-literals',
+      code: 'export function tpl(a: string, b: string): string {\n  return `outer-${`inner-${a}`}-${b}`;\n}\n',
     },
     {
-      name: "typescript:S3516 (no-invariant-returns)",
-      rule: "sonarjs/no-invariant-returns",
-      code: "export function same(flag: boolean): number {\n  if (flag) {\n    return 1;\n  }\n  return 1;\n}\n",
+      name: 'typescript:S3516 (no-invariant-returns)',
+      rule: 'sonarjs/no-invariant-returns',
+      code: 'export function same(flag: boolean): number {\n  if (flag) {\n    return 1;\n  }\n  return 1;\n}\n',
     },
     {
-      name: "typescript:S5906 (prefer-specific-assertions)",
-      rule: "sonarjs/prefer-specific-assertions",
+      name: 'typescript:S5906 (prefer-specific-assertions)',
+      rule: 'sonarjs/prefer-specific-assertions',
       filePath: WEB_SPEC_VIRTUAL,
       code: "it('checks undefined', () => {\n  const val: number | undefined = undefined;\n  expect(val).toBe(undefined);\n});\n",
     },
     {
-      name: "typescript:S107 (max-params)",
-      rule: "max-params",
-      code: "export function tooMany(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number): number {\n  return a + b + c + d + e + f + g + h;\n}\n",
+      name: 'typescript:S107 (max-params)',
+      rule: 'max-params',
+      code: 'export function tooMany(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number): number {\n  return a + b + c + d + e + f + g + h;\n}\n',
     },
     {
-      name: "typescript:S7765 (prefer-includes)",
-      rule: "@typescript-eslint/prefer-includes",
-      code: "export function hasTarget(items: readonly string[], target: string): boolean {\n  return items.indexOf(target) !== -1;\n}\n",
+      name: 'typescript:S7765 (prefer-includes)',
+      rule: '@typescript-eslint/prefer-includes',
+      code: 'export function hasTarget(items: readonly string[], target: string): boolean {\n  return items.indexOf(target) !== -1;\n}\n',
     },
     {
-      name: "typescript:S6606 (prefer-nullish-coalescing ??= — Run 46273595000)",
-      rule: "@typescript-eslint/prefer-nullish-coalescing",
+      name: 'typescript:S6606 (prefer-nullish-coalescing ??= — Run 46273595000)',
+      rule: '@typescript-eslint/prefer-nullish-coalescing',
       code: [
-        "export class LazySessionHolder {",
-        "  private pending: Promise<number> | null = null;",
-        "  ensure(): Promise<number> {",
-        "    if (!this.pending) {",
-        "      this.pending = Promise.resolve(1);",
-        "    }",
-        "    return this.pending;",
-        "  }",
-        "}",
-        "",
-      ].join("\n"),
+        'export class LazySessionHolder {',
+        '  private pending: Promise<number> | null = null;',
+        '  ensure(): Promise<number> {',
+        '    if (!this.pending) {',
+        '      this.pending = Promise.resolve(1);',
+        '    }',
+        '    return this.pending;',
+        '  }',
+        '}',
+        '',
+      ].join('\n'),
     },
     {
-      name: "prettier/prettier formatting mismatch",
-      rule: "prettier/prettier",
-      code: "export const   uglyFormatting=1\n",
+      name: 'prettier/prettier formatting mismatch',
+      rule: 'prettier/prettier',
+      code: 'export const   uglyFormatting=1\n',
     },
   ];
 
@@ -635,80 +546,66 @@ test("Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCl
   }
 });
 
-test("Suite 3 — Historical CI Pipeline Failure Invariants", () => {
-  const ciYml = fs.readFileSync(
-    path.join(REPO_ROOT, ".github", "workflows", "ci.yml"),
-    "utf8",
-  );
+test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
+  const ciYml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.doesNotMatch(
     ciYml,
     /KAFKA_ADVERTISED_LISTENERS:[^\n]*0\.0\.0\.0/,
-    "Run 45106052067 regression: KAFKA_ADVERTISED_LISTENERS must never use 0.0.0.0.",
+    'Run 45106052067 regression: KAFKA_ADVERTISED_LISTENERS must never use 0.0.0.0.',
   );
 
   for (const requiredStep of [
-    "gitleaks",
-    "npm audit --omit=dev --audit-level=high",
-    "npm run typecheck",
-    "npm run lint",
-    "npm run format:check",
-    "npm run audit:duplication",
-    "npm run test",
-    "npm run build",
-    "npm run audit:ui",
-    "npm run test:e2e:web",
-    "trivy-action",
-    "sonarqube:",
-    "needs: [verify]",
+    'gitleaks',
+    'npm audit --omit=dev --audit-level=high',
+    'npm run typecheck',
+    'npm run lint',
+    'npm run format:check',
+    'npm run audit:duplication',
+    'npm run test',
+    'npm run build',
+    'npm run audit:ui',
+    'npm run test:e2e:web',
+    'trivy-action',
+    'sonarqube:',
+    'needs: [verify]',
   ]) {
-    assert.ok(
-      ciYml.includes(requiredStep),
-      `Missing CI gate invariant: ${requiredStep}`,
-    );
+    assert.ok(ciYml.includes(requiredStep), `Missing CI gate invariant: ${requiredStep}`);
   }
 
   assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
 
   const missingTokenErr = enrichRemoteSonarError(
-    new Error(
-      "HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist",
-    ),
-    "https://sonarcloud.io",
-    "Digooow_covenant",
-    "",
+    new Error('HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn\'t exist'),
+    'https://sonarcloud.io',
+    'Digooow_covenant',
+    '',
   );
   assert.match(missingTokenErr.message, /SONAR_TOKEN/);
   assert.match(missingTokenErr.message, /50k private LOC/);
 
   const withTokenErr = enrichRemoteSonarError(
-    new Error(
-      "HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist",
-    ),
-    "https://sonarcloud.io",
-    "Digooow_covenant",
-    "token-present",
+    new Error('HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn\'t exist'),
+    'https://sonarcloud.io',
+    'Digooow_covenant',
+    'token-present',
   );
   assert.match(withTokenErr.message, /Browse permission/);
 
-  const sarifTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-sarif-gate-"));
+  const sarifTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-sarif-gate-'));
   try {
     fs.writeFileSync(
-      path.join(sarifTmpDir, "clean.sarif"),
+      path.join(sarifTmpDir, 'clean.sarif'),
       JSON.stringify({
         runs: [
           {
             results: [
+              { ruleId: 'js/note-only', level: 'note', message: { text: 'Info only' } },
               {
-                ruleId: "js/note-only",
-                level: "note",
-                message: { text: "Info only" },
-              },
-              {
-                ruleId: "js/suppressed",
-                level: "error",
-                suppressions: [{ kind: "inSource" }],
-                message: { text: "Suppressed" },
+                ruleId: 'js/suppressed',
+                level: 'error',
+                suppressions: [{ kind: 'inSource' }],
+                message: { text: 'Suppressed' },
               },
             ],
           },
@@ -718,19 +615,19 @@ test("Suite 3 — Historical CI Pipeline Failure Invariants", () => {
     assert.deepEqual(validateCodeqlSarifDirectory(sarifTmpDir), []);
 
     fs.writeFileSync(
-      path.join(sarifTmpDir, "finding.sarif"),
+      path.join(sarifTmpDir, 'finding.sarif'),
       JSON.stringify({
         runs: [
           {
             results: [
               {
-                ruleId: "js/sql-injection",
-                level: "error",
-                message: { text: "Unsafe SQL query" },
+                ruleId: 'js/sql-injection',
+                level: 'error',
+                message: { text: 'Unsafe SQL query' },
                 locations: [
                   {
                     physicalLocation: {
-                      artifactLocation: { uri: "apps/api/src/example.ts" },
+                      artifactLocation: { uri: 'apps/api/src/example.ts' },
                       region: { startLine: 42 },
                     },
                   },
@@ -743,197 +640,128 @@ test("Suite 3 — Historical CI Pipeline Failure Invariants", () => {
     );
     const findings = validateCodeqlSarifDirectory(sarifTmpDir);
     assert.equal(findings.length, 1);
-    assert.match(
-      findings[0],
-      /js\/sql-injection.*apps\/api\/src\/example\.ts:42/,
-    );
+    assert.match(findings[0], /js\/sql-injection.*apps\/api\/src\/example\.ts:42/);
   } finally {
     fs.rmSync(sarifTmpDir, { recursive: true, force: true });
   }
 
-  const uiGate = fs.readFileSync(
-    path.join(REPO_ROOT, "scripts", "ui-quality-gate.mjs"),
-    "utf8",
-  );
+  const uiGate = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
   for (const symbol of [
-    "tryCreatePageTarget",
-    "probePageTarget",
-    "waitForPageTarget",
+    'tryCreatePageTarget',
+    'probePageTarget',
+    'waitForPageTarget',
     "'.wasm': 'application/wasm'",
-    "readProductionCspHeader",
+    'readProductionCspHeader',
     "'Content-Security-Policy'",
-    "isStudioFullscreenRoute",
-    "hasBackdropBlur",
-    "hasScenicTextShadow",
+    'isStudioFullscreenRoute',
+    'hasBackdropBlur',
+    'hasScenicTextShadow',
   ]) {
-    assert.ok(
-      uiGate.includes(symbol),
-      `ui-quality-gate.mjs missing safeguard: ${symbol}`,
-    );
+    assert.ok(uiGate.includes(symbol), `ui-quality-gate.mjs missing safeguard: ${symbol}`);
   }
 
-  const headersFile = fs.readFileSync(
-    path.join(REPO_ROOT, "apps", "web", "public", "_headers"),
-    "utf8",
-  );
+  const headersFile = fs.readFileSync(path.join(REPO_ROOT, 'apps', 'web', 'public', '_headers'), 'utf8');
   const cspLine = headersFile
     .split(/\r?\n/)
-    .find((line) => line.trim().startsWith("Content-Security-Policy:"));
-  assert.ok(
-    cspLine,
-    "apps/web/public/_headers must define Content-Security-Policy.",
-  );
+    .find((line) => line.trim().startsWith('Content-Security-Policy:'));
+  assert.ok(cspLine, 'apps/web/public/_headers must define Content-Security-Policy.');
   assert.match(cspLine, /script-src[^;]*'wasm-unsafe-eval'/);
   assert.match(cspLine, /worker-src[^;]*\bblob:/);
   assert.match(cspLine, /img-src[^;]*\bblob:/);
   assert.match(
     cspLine,
     /connect-src[^;]*\bblob:/,
-    "connect-src must allow blob: so Babylon.js GLTF loader can decode embedded GLB WebP textures.",
+    'connect-src must allow blob: so Babylon.js GLTF loader can decode embedded GLB WebP textures.',
   );
-  const legacyOriginsRe = new RegExp(
-    ["poke", "api\\.co|raw\\.githubusercontent\\.com"].join(""),
-    "i",
-  );
+  const legacyOriginsRe = new RegExp(['poke', 'api\\.co|raw\\.githubusercontent\\.com'].join(''), 'i');
   assert.doesNotMatch(cspLine, legacyOriginsRe);
 
   const jestE2e = JSON.parse(
-    fs.readFileSync(
-      path.join(REPO_ROOT, "apps", "api", "test", "jest-e2e.json"),
-      "utf8",
-    ),
+    fs.readFileSync(path.join(REPO_ROOT, 'apps', 'api', 'test', 'jest-e2e.json'), 'utf8'),
   );
   assert.ok(
-    Array.isArray(jestE2e.setupFiles) &&
-      jestE2e.setupFiles.includes("./setup-e2e-env.ts"),
-    "Run 45373283111 regression: jest-e2e.json must register ./setup-e2e-env.ts in setupFiles.",
+    Array.isArray(jestE2e.setupFiles) && jestE2e.setupFiles.includes('./setup-e2e-env.ts'),
+    'Run 45373283111 regression: jest-e2e.json must register ./setup-e2e-env.ts in setupFiles.',
   );
   const setupE2eEnv = fs.readFileSync(
-    path.join(REPO_ROOT, "apps", "api", "test", "setup-e2e-env.ts"),
-    "utf8",
+    path.join(REPO_ROOT, 'apps', 'api', 'test', 'setup-e2e-env.ts'),
+    'utf8',
   );
   assert.match(setupE2eEnv, /GOOGLE_CLIENT_ID/);
   assert.match(setupE2eEnv, /GOOGLE_CLIENT_SECRET/);
 
   const boundariesReport = auditGameBoundaries();
-  assert.ok(
-    boundariesReport.filesScanned > 0,
-    "audit:boundaries must scan Covenant source files.",
-  );
+  assert.ok(boundariesReport.filesScanned > 0, 'audit:boundaries must scan Covenant source files.');
   assert.deepEqual(boundariesReport.violations, []);
 
-  const sonarProps = fs.readFileSync(
-    path.join(REPO_ROOT, ".sonarcloud.properties"),
-    "utf8",
-  );
+  const sonarProps = fs.readFileSync(path.join(REPO_ROOT, '.sonarcloud.properties'), 'utf8');
   assert.match(sonarProps, /apps\/api\/prisma\/migrations\/\*\*/);
   assert.match(sonarProps, /apps\/web\/public\/assets\/draco\/\*\*/);
   assert.match(sonarProps, /apps\/web\/public\/assets\/havok\/\*\*/);
-  assert.match(
-    sonarProps,
-    /sonar\.test\.inclusions=.*apps\/api\/test\/\*\*\/\*\.ts/,
-  );
-  assert.match(
-    sonarProps,
-    /sonar\.test\.inclusions=.*apps\/web\/e2e\/\*\*\/\*\.ts/,
-  );
+  assert.match(sonarProps, /sonar\.test\.inclusions=.*apps\/api\/test\/\*\*\/\*\.ts/);
+  assert.match(sonarProps, /sonar\.test\.inclusions=.*apps\/web\/e2e\/\*\*\/\*\.ts/);
   assert.match(sonarProps, /sonar\.test\.inclusions=.*spec-helper\.ts/);
   assert.match(sonarProps, /sonar\.cpd\.exclusions=.*\*\*\/\*\.spec\.ts/);
   assert.match(sonarProps, /sonar\.cpd\.exclusions=.*\*\*\/\*\.e2e-spec\.ts/);
 
-  const mcpCfg = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, ".vscode", "mcp.json"), "utf8"),
-  );
-  assert.ok(
-    mcpCfg.servers?.["covenant-devkit"],
-    ".vscode/mcp.json must register covenant-devkit.",
-  );
-  assert.ok(mcpCfg.servers?.blender, ".vscode/mcp.json must register blender.");
+  const mcpCfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.vscode', 'mcp.json'), 'utf8'));
+  assert.ok(mcpCfg.servers?.['covenant-devkit'], '.vscode/mcp.json must register covenant-devkit.');
+  assert.ok(mcpCfg.servers?.blender, '.vscode/mcp.json must register blender.');
 });
 
-test("Suite 4 — Live Codebase SonarCloud Parity Smoke Check", () => {
-  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT, [
-    "apps",
-    "packages",
-  ]);
-  assert.ok(filesCount > 0, "Expected source files to be scanned.");
+test('Suite 4 — Live Codebase SonarCloud Parity Smoke Check', () => {
+  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT, ['apps', 'packages']);
+  assert.ok(filesCount > 0, 'Expected source files to be scanned.');
   assert.equal(
     findings.length,
     0,
-    `Expected 0 parity violations in codebase, found:\n${findings.map((f) => formatParityFinding(f)).join("\n")}`,
+    `Expected 0 parity violations in codebase, found:\n${findings.map((f) => formatParityFinding(f)).join('\n')}`,
   );
 });
 
-test("Suite 5 — Local Secret Scanning Parity (Gitleaks gate)", () => {
+test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   const allowlist = parseGitleaksAllowlist(REPO_ROOT);
-  const syntheticGithubPat = ["ghp_", "a".repeat(36)].join("");
-  const syntheticAwsKey = ["AKIA", "1234567890ABCDEF"].join("");
-  const syntheticPemHeader = ["-----BEGIN ", "PRIVATE KEY-----"].join("");
-  const syntheticResendKey = ["re_", "1234567890abcdefghijklmnop"].join("");
-  const syntheticSonarToken = ["sqp_", "a".repeat(40)].join("");
+  const syntheticGithubPat = ['ghp_', 'a'.repeat(36)].join('');
+  const syntheticAwsKey = ['AKIA', '1234567890ABCDEF'].join('');
+  const syntheticPemHeader = ['-----BEGIN ', 'PRIVATE KEY-----'].join('');
+  const syntheticResendKey = ['re_', '1234567890abcdefghijklmnop'].join('');
+  const syntheticSonarToken = ['sqp_', 'a'.repeat(40)].join('');
 
   assert.equal(
-    scanSecretsContent(
-      "apps/api/src/a.ts",
-      `const t = '${syntheticGithubPat}';`,
-      allowlist,
-    )[0]?.rule,
-    "github-pat",
+    scanSecretsContent('apps/api/src/a.ts', `const t = '${syntheticGithubPat}';`, allowlist)[0]?.rule,
+    'github-pat',
+  );
+  assert.equal(
+    scanSecretsContent('apps/api/src/a.ts', `const k = '${syntheticAwsKey}';`, allowlist)[0]?.rule,
+    'aws-access-key',
+  );
+  assert.equal(
+    scanSecretsContent('apps/api/src/a.ts', `const p = '${syntheticPemHeader}';`, allowlist)[0]?.rule,
+    'private-key',
+  );
+  assert.equal(
+    scanSecretsContent('apps/api/src/a.ts', `const r = '${syntheticResendKey}';`, allowlist)[0]?.rule,
+    'resend-api-key',
+  );
+  assert.equal(
+    scanSecretsContent('apps/api/src/a.ts', `const s = '${syntheticSonarToken}';`, allowlist)[0]?.rule,
+    'sonar-token',
   );
   assert.equal(
     scanSecretsContent(
-      "apps/api/src/a.ts",
-      `const k = '${syntheticAwsKey}';`,
-      allowlist,
-    )[0]?.rule,
-    "aws-access-key",
-  );
-  assert.equal(
-    scanSecretsContent(
-      "apps/api/src/a.ts",
-      `const p = '${syntheticPemHeader}';`,
-      allowlist,
-    )[0]?.rule,
-    "private-key",
-  );
-  assert.equal(
-    scanSecretsContent(
-      "apps/api/src/a.ts",
-      `const r = '${syntheticResendKey}';`,
-      allowlist,
-    )[0]?.rule,
-    "resend-api-key",
-  );
-  assert.equal(
-    scanSecretsContent(
-      "apps/api/src/a.ts",
-      `const s = '${syntheticSonarToken}';`,
-      allowlist,
-    )[0]?.rule,
-    "sonar-token",
-  );
-  assert.equal(
-    scanSecretsContent(
-      "apps/api/src/a.ts",
+      'apps/api/src/a.ts',
       `const t = '${syntheticGithubPat}'; // gitleaks:allow`,
       allowlist,
     ).length,
     0,
   );
   assert.equal(
-    scanSecretsContent(
-      ".env.example",
-      `RESEND_API_KEY=${syntheticResendKey}`,
-      allowlist,
-    ).length,
+    scanSecretsContent('.env.example', `RESEND_API_KEY=${syntheticResendKey}`, allowlist).length,
     0,
   );
 
   const { filesCount, findings } = scanRepositorySecrets(REPO_ROOT);
-  assert.ok(
-    filesCount > 0,
-    "Expected repository files to be scanned for secrets.",
-  );
+  assert.ok(filesCount > 0, 'Expected repository files to be scanned for secrets.');
   assert.equal(
     findings.length,
     0,
@@ -941,15 +769,13 @@ test("Suite 5 — Local Secret Scanning Parity (Gitleaks gate)", () => {
   );
 });
 
-test("Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 45942849996 & 45942850091)", () => {
-  const realPkg = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
-  );
+test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 45942849996 & 45942850091)', () => {
+  const realPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const brokenPkg = {
     ...realPkg,
     scripts: {
       ...realPkg.scripts,
-      prepare: "node scripts/setup-git-hooks.mjs",
+      prepare: 'node scripts/setup-git-hooks.mjs',
     },
   };
 
@@ -958,17 +784,12 @@ test("Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
   });
   assert.ok(
     brokenErrors.some(
-      (msg) =>
-        (msg.includes("builder") || msg.includes("prod-deps")) &&
-        msg.includes("prepare"),
+      (msg) => (msg.includes('builder') || msg.includes('prod-deps')) && msg.includes('prepare'),
     ),
     `Expected Docker lifecycle simulation to catch missing scripts/ in prepare hook, got: ${JSON.stringify(brokenErrors)}`,
   );
 
-  assert.match(
-    findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '',
-    /bundled npm/,
-  );
+  assert.match(findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '', /bundled npm/);
   assert.equal(
     findRunnerBundledNpmError([
       { command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm' },
@@ -980,13 +801,13 @@ test("Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
   assert.equal(
     realErrors.length,
     0,
-    `Expected api.Dockerfile build context & lifecycle simulation to pass, got:\n${realErrors.join("\n")}`,
+    `Expected api.Dockerfile build context & lifecycle simulation to pass, got:\n${realErrors.join('\n')}`,
   );
 
   const localPrepare = spawnSync(realPkg.scripts.prepare, {
     cwd: REPO_ROOT,
     shell: true,
-    encoding: "utf8",
+    encoding: 'utf8',
   });
   assert.equal(
     localPrepare.status,
@@ -995,62 +816,60 @@ test("Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
   );
 });
 
-test("Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity", () => {
+test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity', () => {
   const deployErrors = validateDeployWorkflowAndEdgeConfig(REPO_ROOT);
   assert.equal(
     deployErrors.length,
     0,
-    `Expected deploy/edge checks to pass, got:\n${deployErrors.join("\n")}`,
+    `Expected deploy/edge checks to pass, got:\n${deployErrors.join('\n')}`,
   );
 
   const prismaErrors = validatePrismaSchema(REPO_ROOT);
   assert.equal(
     prismaErrors.length,
     0,
-    `Expected Prisma schema & migrations to pass, got:\n${prismaErrors.join("\n")}`,
+    `Expected Prisma schema & migrations to pass, got:\n${prismaErrors.join('\n')}`,
   );
 
-  assert.equal(isPrettierTrackedFile("apps/web/src/app/app.ts"), true);
-  assert.equal(isPrettierTrackedFile("apps/web/playwright.config.ts"), true);
-  assert.equal(isPrettierTrackedFile("README.md"), false);
-  assert.equal(isParityTrackedFile("apps/web/src/app/app.html"), true);
+  assert.equal(isPrettierTrackedFile('apps/web/src/app/app.ts'), true);
+  assert.equal(isPrettierTrackedFile('apps/web/playwright.config.ts'), true);
+  assert.equal(isPrettierTrackedFile('README.md'), false);
+  assert.equal(isParityTrackedFile('apps/web/src/app/app.html'), true);
   assert.equal(
-    isParityTrackedFile(
-      "apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql",
-    ),
+    isParityTrackedFile('apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql'),
     false,
   );
   assert.equal(
-    isParityTrackedFile("apps/web/public/assets/draco/draco_decoder.js"),
+    isParityTrackedFile('apps/web/public/assets/draco/draco_decoder.js'),
     false,
   );
-  assert.equal(isParityTrackedFile("README.md"), false);
-  assert.equal(hasPrismaChanges(["apps/api/prisma/schema.prisma"]), true);
-  assert.equal(hasPrismaChanges(["apps/web/src/main.ts"]), false);
+  assert.equal(isParityTrackedFile('README.md'), false);
+  assert.equal(hasPrismaChanges(['apps/api/prisma/schema.prisma']), true);
+  assert.equal(hasPrismaChanges(['apps/web/src/main.ts']), false);
 
   const expectedLocalTestStages = [
-    "audit:secrets",
-    "audit:boundaries",
-    "audit:prisma",
-    "format:check",
-    "build:shared",
-    "build:mcp",
-    "typecheck:shared",
-    "typecheck:api",
-    "typecheck:web",
-    "typecheck:mcp",
-    "lint:shared",
-    "lint:api",
-    "lint:web",
-    "lint:mcp",
-    "audit:duplication",
-    "test:quality-gates",
-    "test:unit:shared",
-    "test:unit:api",
-    "test:unit:web",
-    "test:unit:mcp",
+    'audit:secrets',
+    'audit:boundaries',
+    'audit:prisma',
+    'format:check',
+    'build:shared',
+    'build:mcp',
+    'typecheck:shared',
+    'typecheck:api',
+    'typecheck:web',
+    'typecheck:mcp',
+    'lint:shared',
+    'lint:api',
+    'lint:web',
+    'lint:mcp',
+    'audit:duplication',
+    'test:quality-gates',
+    'test:unit:shared',
+    'test:unit:api',
+    'test:unit:web',
+    'test:unit:mcp',
   ];
-  const localTestStages = getAllStagesForMode("test", false);
+  const localTestStages = getAllStagesForMode('test', false);
   for (const stage of expectedLocalTestStages) {
     assert.ok(
       localTestStages.includes(stage),
@@ -1058,38 +877,33 @@ test("Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity"
     );
   }
 
-  const ciTestStages = getAllStagesForMode("test", true);
+  const ciTestStages = getAllStagesForMode('test', true);
   for (const stage of [
-    "test:quality-gates",
-    "test:unit:shared",
-    "test:unit:api",
-    "test:unit:web",
-    "test:unit:mcp",
+    'test:quality-gates',
+    'test:unit:shared',
+    'test:unit:api',
+    'test:unit:web',
+    'test:unit:mcp',
   ]) {
-    assert.ok(
-      ciTestStages.includes(stage),
-      `CI npm test missing stage: ${stage}`,
-    );
+    assert.ok(ciTestStages.includes(stage), `CI npm test missing stage: ${stage}`);
   }
   assert.equal(
-    ciTestStages.some(
-      (stage) => stage.startsWith("lint:") || stage.startsWith("typecheck:"),
-    ),
+    ciTestStages.some((stage) => stage.startsWith('lint:') || stage.startsWith('typecheck:')),
     false,
-    "CI npm test must not duplicate lint:* or typecheck:* already run in ci.yml.",
+    'CI npm test must not duplicate lint:* or typecheck:* already run in ci.yml.',
   );
 
-  const pushStages = getAllStagesForMode("push", false);
+  const pushStages = getAllStagesForMode('push', false);
   for (const requiredStage of [
     ...expectedLocalTestStages,
-    "audit:deps",
-    "test:e2e:api",
-    "build:api",
-    "build:mcp",
-    "build:web",
-    "audit:ui",
-    "test:e2e:web",
-    "audit:docker",
+    'audit:deps',
+    'test:e2e:api',
+    'build:api',
+    'build:mcp',
+    'build:web',
+    'audit:ui',
+    'test:e2e:web',
+    'audit:docker',
   ]) {
     assert.ok(
       pushStages.includes(requiredStage),
@@ -1097,256 +911,182 @@ test("Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity"
     );
   }
 
-  const pkg = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
-  );
-  assert.equal(
-    pkg.scripts?.["verify:commit"],
-    "node scripts/verify-commit-fast.mjs",
-  );
-  assert.equal(
-    pkg.scripts?.["verify:push"],
-    "node scripts/run-verify-suite.mjs --mode=push",
-  );
-  assert.equal(
-    pkg.scripts?.test,
-    "node scripts/run-verify-suite.mjs --mode=test",
-  );
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts?.['verify:commit'], 'node scripts/verify-commit-fast.mjs');
+  assert.equal(pkg.scripts?.['verify:push'], 'node scripts/run-verify-suite.mjs --mode=push');
+  assert.equal(pkg.scripts?.test, 'node scripts/run-verify-suite.mjs --mode=test');
 
-  const preCommitHook = fs.readFileSync(
-    path.join(REPO_ROOT, ".githooks", "pre-commit"),
-    "utf8",
-  );
-  const prePushHook = fs.readFileSync(
-    path.join(REPO_ROOT, ".githooks", "pre-push"),
-    "utf8",
-  );
+  const preCommitHook = fs.readFileSync(path.join(REPO_ROOT, '.githooks', 'pre-commit'), 'utf8');
+  const prePushHook = fs.readFileSync(path.join(REPO_ROOT, '.githooks', 'pre-push'), 'utf8');
   assert.match(preCommitHook, /npm run verify:commit/);
   assert.match(prePushHook, /npm run verify:push/);
-  assert.equal(
-    preCommitHook.includes("\r"),
-    false,
-    ".githooks/pre-commit must use LF line endings.",
-  );
-  assert.equal(
-    prePushHook.includes("\r"),
-    false,
-    ".githooks/pre-push must use LF line endings.",
-  );
+  assert.equal(preCommitHook.includes('\r'), false, '.githooks/pre-commit must use LF line endings.');
+  assert.equal(prePushHook.includes('\r'), false, '.githooks/pre-push must use LF line endings.');
 });
 
-test("Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate", () => {
+test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   const repeatedCatalogSample = [
-    "export const CATALOG = [",
+    'export const CATALOG = [',
     ...[1, 2, 3, 4, 5, 6, 7].map((idx) =>
       [
-        "  {",
+        '  {',
         `    key: 'item_${idx}',`,
         `    label: 'Label ${idx}',`,
         `    shortLabel: 'L${idx}',`,
         `    subtitle: 'Subtitle ${idx}',`,
         `    impact: 'Impact description ${idx}',`,
-        "  },",
-      ].join("\n"),
+        '  },',
+      ].join('\n'),
     ),
-    "] as const;",
-  ].join("\n");
+    '] as const;',
+  ].join('\n');
 
   const intraFileClones = detectSonarCpdClones([
-    {
-      file: "packages/shared/src/domain/sample-catalog.ts",
-      content: repeatedCatalogSample,
-    },
+    { file: 'packages/shared/src/domain/sample-catalog.ts', content: repeatedCatalogSample },
   ]);
   assert.ok(
     intraFileClones.length > 0,
-    "Regression (character-presets.ts): must catch intra-file Type-2 literal-normalized clones.",
+    'Regression (character-presets.ts): must catch intra-file Type-2 literal-normalized clones.',
   );
 
   const crossFileA = [
     "import { z } from 'zod';",
-    "export function buildHandlerA(input: string, flag: boolean): Record<string, unknown> {",
-    "  const normalized = input.trim().toLowerCase();",
-    "  if (!normalized) {",
+    'export function buildHandlerA(input: string, flag: boolean): Record<string, unknown> {',
+    '  const normalized = input.trim().toLowerCase();',
+    '  if (!normalized) {',
     "    return { ok: false, code: 'EMPTY_A', message: 'A is empty' };",
-    "  }",
-    "  if (flag && normalized.length > 3) {",
+    '  }',
+    '  if (flag && normalized.length > 3) {',
     "    return { ok: true, code: 'LONG_A', value: normalized, source: 'alpha' };",
-    "  }",
+    '  }',
     "  return { ok: true, code: 'SHORT_A', value: normalized, source: 'alpha-default' };",
-    "}",
-  ].join("\n");
+    '}',
+  ].join('\n');
   const crossFileB = [
     "import { z } from 'zod';",
-    "export function buildHandlerA(input: string, flag: boolean): Record<string, unknown> {",
-    "  const normalized = input.trim().toLowerCase();",
-    "  if (!normalized) {",
+    'export function buildHandlerA(input: string, flag: boolean): Record<string, unknown> {',
+    '  const normalized = input.trim().toLowerCase();',
+    '  if (!normalized) {',
     "    return { ok: false, code: 'EMPTY_B', message: 'B is empty' };",
-    "  }",
-    "  if (flag && normalized.length > 3) {",
+    '  }',
+    '  if (flag && normalized.length > 3) {',
     "    return { ok: true, code: 'LONG_B', value: normalized, source: 'beta' };",
-    "  }",
+    '  }',
     "  return { ok: true, code: 'SHORT_B', value: normalized, source: 'beta-default' };",
-    "}",
-  ].join("\n");
+    '}',
+  ].join('\n');
 
   const crossFileClones = detectSonarCpdClones([
-    { file: "apps/api/src/a.ts", content: crossFileA },
-    { file: "apps/api/src/b.ts", content: crossFileB },
+    { file: 'apps/api/src/a.ts', content: crossFileA },
+    { file: 'apps/api/src/b.ts', content: crossFileB },
   ]);
   assert.ok(
     crossFileClones.some((clone) => clone.fileA !== clone.fileB),
-    "Must catch cross-file Type-2 literal-normalized clones.",
+    'Must catch cross-file Type-2 literal-normalized clones.',
   );
 
   const tupleCatalogSample = [
-    "const TUPLES = [",
+    'const TUPLES = [',
     ...[1, 2, 3, 4, 5, 6, 7].map(
-      (idx) =>
-        `  ['k${idx}', 'L${idx}', 'S${idx}', 'Sub${idx}', 'Impact${idx}'],`,
+      (idx) => `  ['k${idx}', 'L${idx}', 'S${idx}', 'Sub${idx}', 'Impact${idx}'],`,
     ),
-    "] as const;",
-    "export const CATALOG = TUPLES.map(([key, label, shortLabel, subtitle, impact]) => ({",
-    "  key,",
-    "  label,",
-    "  shortLabel,",
-    "  subtitle,",
-    "  impact,",
-    "}));",
-  ].join("\n");
+    '] as const;',
+    'export const CATALOG = TUPLES.map(([key, label, shortLabel, subtitle, impact]) => ({',
+    '  key,',
+    '  label,',
+    '  shortLabel,',
+    '  subtitle,',
+    '  impact,',
+    '}));',
+  ].join('\n');
   assert.equal(
     detectSonarCpdClones([
-      {
-        file: "packages/shared/src/domain/tuple-catalog.ts",
-        content: tupleCatalogSample,
-      },
+      { file: 'packages/shared/src/domain/tuple-catalog.ts', content: tupleCatalogSample },
     ]).length,
     0,
-    "Tuple-mapped catalogs must produce 0 Type-2 CPD clones.",
+    'Tuple-mapped catalogs must produce 0 Type-2 CPD clones.',
   );
 
-  const sharedImports = Array.from(
-    { length: 12 },
-    (_, idx) => `import { Sym${idx} } from './m${idx}';`,
-  ).join("\n");
+  const sharedImports = Array.from({ length: 12 }, (_, idx) => `import { Sym${idx} } from './m${idx}';`).join('\n');
   assert.equal(
     detectSonarCpdClones([
-      {
-        file: "apps/web/src/f1.ts",
-        content: `${sharedImports}\nexport const a = 1;\n`,
-      },
-      {
-        file: "apps/web/src/f2.ts",
-        content: `${sharedImports}\nexport const b = 2;\n`,
-      },
+      { file: 'apps/web/src/f1.ts', content: `${sharedImports}\nexport const a = 1;\n` },
+      { file: 'apps/web/src/f2.ts', content: `${sharedImports}\nexport const b = 2;\n` },
     ]).length,
     0,
-    "Identical import blocks must be ignored by CPD (matching SonarJS).",
+    'Identical import blocks must be ignored by CPD (matching SonarJS).',
   );
 
   const shortBlock = [
-    "export function shortOne(x: number): number {",
-    "  return x + 1;",
-    "}",
-  ].join("\n");
+    'export function shortOne(x: number): number {',
+    '  return x + 1;',
+    '}',
+  ].join('\n');
   assert.equal(
     detectSonarCpdClones([
-      { file: "apps/web/src/s1.ts", content: shortBlock },
-      { file: "apps/web/src/s2.ts", content: shortBlock },
+      { file: 'apps/web/src/s1.ts', content: shortBlock },
+      { file: 'apps/web/src/s2.ts', content: shortBlock },
     ]).length,
     0,
-    "Short blocks below 10 lines / 100 tokens must not trigger false positives.",
+    'Short blocks below 10 lines / 100 tokens must not trigger false positives.',
   );
 
-  const { filesCount, clones } = scanRepositorySonarCpd(REPO_ROOT, [
-    "apps",
-    "packages",
-  ]);
-  assert.ok(
-    filesCount > 0,
-    "Expected TS/JS source files to be scanned for Type-2 CPD.",
-  );
+  const { filesCount, clones } = scanRepositorySonarCpd(REPO_ROOT, ['apps', 'packages']);
+  assert.ok(filesCount > 0, 'Expected TS/JS source files to be scanned for Type-2 CPD.');
   assert.equal(
     clones.length,
     0,
-    `Expected 0 Type-2 literal-normalized CPD clones across repository, found:\n${clones.map((c) => `${c.fileA}:${c.startLineA}-${c.endLineA} <-> ${c.fileB}:${c.startLineB}-${c.endLineB}`).join("\n")}`,
+    `Expected 0 Type-2 literal-normalized CPD clones across repository, found:\n${clones.map((c) => `${c.fileA}:${c.startLineA}-${c.endLineA} <-> ${c.fileB}:${c.startLineB}-${c.endLineB}`).join('\n')}`,
   );
 
-  assert.equal(
-    isCpdTrackedFile("packages/shared/src/domain/character-presets.ts"),
-    true,
-  );
-  assert.equal(
-    isCpdTrackedFile("packages/shared/src/domain/character-rules.spec.ts"),
-    false,
-  );
-  assert.equal(
-    isCpdTrackedFile("apps/web/public/assets/draco/draco_decoder.js"),
-    false,
-  );
+  assert.equal(isCpdTrackedFile('packages/shared/src/domain/character-presets.ts'), true);
+  assert.equal(isCpdTrackedFile('packages/shared/src/domain/character-rules.spec.ts'), false);
+  assert.equal(isCpdTrackedFile('apps/web/public/assets/draco/draco_decoder.js'), false);
 
   const sonarGateScript = fs.readFileSync(
-    path.join(REPO_ROOT, "scripts", "sonar-quality-gate.mjs"),
-    "utf8",
+    path.join(REPO_ROOT, 'scripts', 'sonar-quality-gate.mjs'),
+    'utf8',
   );
   assert.match(sonarGateScript, /scanRepositorySonarCpd/);
 
   const fastCommitScript = fs.readFileSync(
-    path.join(REPO_ROOT, "scripts", "verify-commit-fast.mjs"),
-    "utf8",
+    path.join(REPO_ROOT, 'scripts', 'verify-commit-fast.mjs'),
+    'utf8',
   );
   assert.match(fastCommitScript, /detectSonarCpdClones/);
 });
 
-test("Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & Manifest)", () => {
+test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & Manifest)', () => {
   const palette = loadAtlasPalette();
   assert.equal(palette.entries.length, 82);
-  assert.equal(palette.hexSet.has("#16121c"), true);
-  assert.equal(palette.hexSet.has("#000000"), false);
-  assert.equal(palette.hexSet.has("#ffffff"), false);
+  assert.equal(palette.hexSet.has('#16121c'), true);
+  assert.equal(palette.hexSet.has('#000000'), false);
+  assert.equal(palette.hexSet.has('#ffffff'), false);
 
   const paletteTexturePath = path.join(
     REPO_ROOT,
-    "apps",
-    "web",
-    "public",
-    "assets",
-    "game",
-    "textures",
-    "atlas-paleta.png",
+    'apps',
+    'web',
+    'public',
+    'assets',
+    'game',
+    'textures',
+    'atlas-paleta.png',
   );
-  const textureAudit = verifyPngPaletteBuffer(
-    fs.readFileSync(paletteTexturePath),
-    {
-      allowAlpha: false,
-      palette,
-    },
-  );
-  assert.equal(
-    textureAudit.ok,
-    true,
-    "atlas-paleta.png must contain only ATLAS-82 colors",
-  );
+  const textureAudit = verifyPngPaletteBuffer(fs.readFileSync(paletteTexturePath), {
+    allowAlpha: false,
+    palette,
+  });
+  assert.equal(textureAudit.ok, true, 'atlas-paleta.png must contain only ATLAS-82 colors');
   assert.equal(textureAudit.partialAlphaCount, 0);
 
-  const synthetic = Buffer.from([
-    255, 0, 0, 255, 10, 20, 30, 120, 200, 180, 90, 220, 0, 0, 0, 0,
-  ]);
+  const synthetic = Buffer.from([255, 0, 0, 255, 10, 20, 30, 120, 200, 180, 90, 220, 0, 0, 0, 0]);
   const rawPng = encodePngRgba(2, 2, synthetic);
-  const preCheck = verifyPngPaletteBuffer(rawPng, {
-    allowAlpha: false,
-    palette,
-  });
+  const preCheck = verifyPngPaletteBuffer(rawPng, { allowAlpha: false, palette });
   assert.equal(preCheck.ok, false);
 
-  const quantizedPng = quantizePngBuffer(rawPng, {
-    allowAlpha: false,
-    palette,
-  });
-  const postCheck = verifyPngPaletteBuffer(quantizedPng, {
-    allowAlpha: false,
-    palette,
-  });
+  const quantizedPng = quantizePngBuffer(rawPng, { allowAlpha: false, palette });
+  const postCheck = verifyPngPaletteBuffer(quantizedPng, { allowAlpha: false, palette });
   assert.equal(postCheck.ok, true);
   assert.equal(postCheck.offPaletteCount, 0);
   assert.equal(postCheck.partialAlphaCount, 0);
@@ -1355,121 +1095,57 @@ test("Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
   const manifestErrors = validateGameAssetsManifest();
   assert.deepEqual(manifestErrors, []);
 
-  const audioDir = path.join(
-    REPO_ROOT,
-    "apps",
-    "web",
-    "public",
-    "assets",
-    "game",
-    "audio",
-  );
-  const audioFiles = fs.readdirSync(audioDir).filter((f) => f.endsWith(".mp3"));
-  assert.equal(
-    audioFiles.length,
-    9,
-    "Todos os 9 temas MP3 autorais devem estar em assets/game/audio/",
-  );
+  const audioDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game', 'audio');
+  const audioFiles = fs.readdirSync(audioDir).filter((f) => f.endsWith('.mp3'));
+  assert.equal(audioFiles.length, 9, 'Todos os 9 temas MP3 autorais devem estar em assets/game/audio/');
 
-  const uiGateSource = fs.readFileSync(
-    path.join(REPO_ROOT, "scripts", "ui-quality-gate.mjs"),
-    "utf8",
-  );
+  const uiGateSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
   const e2eFixtureSource = fs.readFileSync(
-    path.join(REPO_ROOT, "apps", "web", "e2e", "bff-e2e-fixture.ts"),
-    "utf8",
+    path.join(REPO_ROOT, 'apps', 'web', 'e2e', 'bff-e2e-fixture.ts'),
+    'utf8',
   );
   assert.equal(uiGateSource.includes("'.mp3': 'audio/mpeg'"), true);
   assert.equal(e2eFixtureSource.includes("'.mp3': 'audio/mpeg'"), true);
 });
 
-test("Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Covenant Favicon)", () => {
+test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Covenant Favicon)', () => {
   const report = auditGameBoundaries();
-  assert.equal(
-    report.violations.length,
-    0,
-    `Boundary violations: ${report.violations.join("; ")}`,
-  );
+  assert.equal(report.violations.length, 0, `Boundary violations: ${report.violations.join('; ')}`);
 
-  const bgDir = path.join(
-    REPO_ROOT,
-    "apps",
-    "web",
-    "public",
-    "assets",
-    "backgrounds",
-  );
+  const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
   const bgFiles = fs.readdirSync(bgDir);
-  assert.equal(
-    bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)),
-    false,
-  );
-  assert.equal(bgFiles.includes("atlas-bosque-alvor.svg"), true);
-  assert.equal(bgFiles.includes("atlas-cidade-central.svg"), true);
-  for (const variant of ["portrait", "1280", "1920"]) {
-    const variantPath = path.join(
-      bgDir,
-      `covenant-cidadela-costeira-${variant}.webp`,
-    );
-    assert.equal(
-      fs.existsSync(variantPath),
-      true,
-      `Variante ausente: ${variant}`,
-    );
+  assert.equal(bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)), false);
+  assert.equal(bgFiles.includes('atlas-bosque-alvor.svg'), true);
+  assert.equal(bgFiles.includes('atlas-cidade-central.svg'), true);
+  for (const variant of ['portrait', '1280', '1920']) {
+    const variantPath = path.join(bgDir, `covenant-cidadela-costeira-${variant}.webp`);
+    assert.equal(fs.existsSync(variantPath), true, `Variante ausente: ${variant}`);
   }
   const portraitBytes = fs.statSync(
-    path.join(bgDir, "covenant-cidadela-costeira-portrait.webp"),
+    path.join(bgDir, 'covenant-cidadela-costeira-portrait.webp'),
   ).size;
-  assert.equal(
-    portraitBytes <= 150 * 1024,
-    true,
-    "Variante mobile deve pesar no máximo 150 KiB",
-  );
+  assert.equal(portraitBytes <= 150 * 1024, true, 'Variante mobile deve pesar no máximo 150 KiB');
 
   const faviconSvg = fs.readFileSync(
-    path.join(REPO_ROOT, "apps", "web", "public", "assets", "favicon.svg"),
-    "utf8",
+    path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'favicon.svg'),
+    'utf8',
   );
   assert.equal(/#dc2626[\s\S]*#f8fafc[\s\S]*#0f172a/i.test(faviconSvg), false);
-  assert.equal(faviconSvg.includes("#3b7dd8"), true);
+  assert.equal(faviconSvg.includes('#3b7dd8'), true);
 });
 
-test("Suite 11 — Auth Autofill Semantics & Unit Test Environment Isolation Guard", () => {
+test('Suite 11 — Auth Autofill Semantics & Unit Test Environment Isolation Guard', () => {
   const angularJson = JSON.parse(
-    fs.readFileSync(
-      path.join(REPO_ROOT, "apps", "web", "angular.json"),
-      "utf8",
-    ),
+    fs.readFileSync(path.join(REPO_ROOT, 'apps', 'web', 'angular.json'), 'utf8'),
   );
-  const webArchitect = angularJson.projects["covenant-web"].architect;
-  assert.equal(
-    webArchitect.test.options.buildTarget,
-    "covenant-web:build:test",
-  );
-  assert.equal(
-    webArchitect.build.configurations.test.fileReplacements,
-    undefined,
-  );
+  const webArchitect = angularJson.projects['covenant-web'].architect;
+  assert.equal(webArchitect.test.options.buildTarget, 'covenant-web:build:test');
+  assert.equal(webArchitect.build.configurations.test.fileReplacements, undefined);
 
   const authDialogHtml = fs.readFileSync(
-    path.join(
-      REPO_ROOT,
-      "apps",
-      "web",
-      "src",
-      "app",
-      "shared",
-      "hud",
-      "visitor-lock-dialog.component.html",
-    ),
-    "utf8",
+    path.join(REPO_ROOT, 'apps', 'web', 'src', 'app', 'shared', 'hud', 'visitor-lock-dialog.component.html'),
+    'utf8',
   );
-  assert.match(
-    authDialogHtml,
-    /id="cov-auth-player-name"[\s\S]*?autocomplete="nickname"/,
-  );
-  assert.match(
-    authDialogHtml,
-    /id="cov-auth-email"[\s\S]*?\[autocomplete\]="mode\(\) === 'verify-email' \? 'email' : 'username'"/,
-  );
+  assert.match(authDialogHtml, /id="cov-auth-player-name"[\s\S]*?autocomplete="nickname"/);
+  assert.match(authDialogHtml, /id="cov-auth-email"[\s\S]*?\[autocomplete\]="mode\(\) === 'verify-email' \? 'email' : 'username'"/);
 });

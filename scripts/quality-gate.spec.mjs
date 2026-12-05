@@ -9,6 +9,7 @@ import {
   parseGitleaksAllowlist,
   scanRepositorySecrets,
   scanSecretsContent,
+  findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
@@ -962,6 +963,17 @@ test("Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
         msg.includes("prepare"),
     ),
     `Expected Docker lifecycle simulation to catch missing scripts/ in prepare hook, got: ${JSON.stringify(brokenErrors)}`,
+  );
+
+  assert.match(
+    findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '',
+    /bundled npm/,
+  );
+  assert.equal(
+    findRunnerBundledNpmError([
+      { command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm' },
+    ]),
+    null,
   );
 
   const realErrors = validateApiDockerfileBuildContext(REPO_ROOT);

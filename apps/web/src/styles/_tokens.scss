@@ -103,7 +103,11 @@
   --game-hud-item-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   --game-hud-item-shadow-active: inset 0 2px 4px rgba(0, 0, 0, 0.58);
   --game-hud-dock-active-border: rgba(212, 175, 55, 0.78);
-  --game-hud-dock-active-bg: linear-gradient(180deg, rgba(212, 175, 55, 0.28), rgba(176, 138, 38, 0.16));
+  --game-hud-dock-active-bg: linear-gradient(
+    180deg,
+    rgba(212, 175, 55, 0.28),
+    rgba(176, 138, 38, 0.16)
+  );
   --game-hud-key-bg: rgba(11, 13, 17, 0.88);
   --game-hud-key-border: rgba(212, 175, 55, 0.34);
   --game-hud-ok-surface: rgba(16, 46, 36, 0.72);
@@ -123,6 +127,8 @@
   --game-hud-divider: rgba(142, 154, 166, 0.22);
   --game-hud-danger-bg: rgba(58, 18, 20, 0.8);
   --game-hud-danger-border: rgba(220, 88, 88, 0.5);
+  --game-hud-vital-pattern: rgba(11, 13, 17, 0.34);
+  --game-hud-slot-active-glow: 0 0 14px rgba(212, 175, 55, 0.32);
 
   --game-status-ok-bg: rgba(16, 52, 38, 0.65);
   --game-status-error-bg: rgba(62, 18, 22, 0.68);
@@ -242,6 +248,8 @@
     --game-holo-beam-core: Highlight;
     --game-holo-beam-edge: transparent;
     --game-holo-scanline: transparent;
+    --game-hud-vital-pattern: transparent;
+    --game-hud-slot-active-glow: none;
 
     --game-glass-bg: Canvas;
     --game-glass-bg-blur: Canvas;

@@ -287,6 +287,14 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     checkHtmlParity('apps/web/src/a.html', '<div role="region" aria-label="Calc"></div>'),
     'Web:S6819',
   );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<span role="meter" aria-valuenow="3"></span>'),
+    'Web:S6819',
+  );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<div role="progressbar" aria-valuenow="3"></div>'),
+    'Web:S6819',
+  );
   assert.equal(
     checkHtmlParity(
       'apps/web/src/a.html',

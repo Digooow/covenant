@@ -1,0 +1,23 @@
+<div class="sandbox-hud">
+  <cov-hud-vitals
+    class="sandbox-hud__vitals"
+    [vitals]="vitals()"
+    [characterName]="characterName()"
+  />
+  <cov-hud-hotbar
+    class="sandbox-hud__dock"
+    [slots]="hotbarSlots()"
+    [activeIndex]="store.activeSlotIndex()"
+    [ledgerTab]="store.ledgerTab()"
+    (slotSelected)="selectSlot($event)"
+    (ledgerToggled)="store.toggleLedger($event)"
+  />
+</div>
+<cov-hud-ledger-dialog
+  [tab]="store.ledgerTab()"
+  [items]="items()"
+  [journal]="journal()"
+  [carryCapacityKg]="vitals().carryCapacityKg"
+  (tabChange)="store.openLedger($event)"
+  (closed)="store.closeLedger()"
+/>

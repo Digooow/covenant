@@ -50,6 +50,16 @@ flowchart TD
 | **`SystemStatusStore`** | Health check visual (`/health/ready`) e fase dinâmica (`COVENANT_PHASE`) | `covenant-api` `/health/ready` e `/api/v1/system/bootstrap` |
 | **`CharacterStudioStore` & `CharacterApiClient`** | Criação livre sem classe no `/personagem`, 7 atributos, skill practice sem nível, classes emergentes, bazar e Holograma 3D | `covenant-api` `/api/v1/characters/*` + `@covenant/shared` |
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |
+| **`SandboxHudStore`** (escopo de componente) | Slot ativo da hotbar (`1`–`8`) e janela aberta da HUD sandbox (`inventory` / `journal`, atalhos `I` / `J`) | Estado efêmero local de [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.ts) |
+
+### HUD Sandbox de Gameplay (`cov-sandbox-hud`)
+
+Camada Angular pronta para sobrepor o `<canvas>` Babylon.js de qualquer cena jogável ([`apps/web/src/app/shared/sandbox-hud/`](../apps/web/src/app/shared/sandbox-hud/)):
+
+- **Montagem:** coloque `<cov-sandbox-hud [vitals] [items] [journal] [characterName] (slotActivated)>` dentro do mesmo contêiner `position: relative` do canvas. O host usa `position: absolute; inset: 0; pointer-events: none` e apenas os painéis capturam clique, preservando câmera e controles do mundo.
+- **Contratos:** `vitals` aceita um recorte de `CharacterVitalsState` e `items` aceita diretamente `CharacterStarterItem[]` de `@covenant/shared` (sem duplicar schemas).
+- **Composição:** `HudVitalsComponent` (Vida sólida, Fôlego listrado e Mana pontilhada; Fome/Sede/Cansaço só aparecem abaixo de `30%` de reserva), `HudHotbarComponent` (8 slots + botões Inventário/Diário, 44 px de alvo no mobile) e `HudLedgerDialogComponent` (`<dialog>` nativo com abas Inventário/Diário, carga atual × capacidade e estados vazios).
+- **Teclado:** `1`–`8` selecionam o slot e chamam `preventDefault()`, o que faz o `HudModulesMenuComponent` ignorar seus atalhos numéricos globais enquanto a HUD está montada; `I`/`J` alternam as abas; `Esc` fecha. Teclas digitadas em `input`/`textarea`/`contenteditable` são ignoradas.
 
 ---
 

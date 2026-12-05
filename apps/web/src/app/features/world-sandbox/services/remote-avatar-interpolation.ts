@@ -58,7 +58,7 @@ export class RemoteAvatarBuffer {
         return renderAt >= newer.receivedAtMs ? newer : interpolate(older, newer, renderAt);
       }
     }
-    return this.samples[this.samples.length - 1] ?? null;
+    return this.samples.at(-1) ?? null;
   }
 }
 

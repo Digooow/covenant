@@ -9,12 +9,12 @@
   }
 
   <div class="world-sandbox__chrome">
-    <p class="cov-chip world-sandbox__status" role="status" [class.is-online]="syncOnline()">
+    <output class="cov-chip world-sandbox__status" [class.is-online]="syncOnline()">
       {{ syncLabel() }}
       @if (syncOnline()) {
         <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
       }
-    </p>
+    </output>
     <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
       Recentrar câmera
     </button>

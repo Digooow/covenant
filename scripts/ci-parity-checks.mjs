@@ -371,6 +371,19 @@ function simulateStageNpmLifecycle(repoRoot, stage, runEntry, packageJsonOverrid
   return stageErrors;
 }
 
+export function validateApiRuntimeImageHardening(dockerfileContent) {
+  const runner = parseDockerfileStages(dockerfileContent).find((stage) => stage.name === 'runner');
+  if (!runner) {
+    return [];
+  }
+  const removesBundledNpm = runner.runs.some((runEntry) =>
+    runEntry.command.includes('rm -rf /usr/local/lib/node_modules/npm'),
+  );
+  return removesBundledNpm
+    ? []
+    : ['api.Dockerfile runner stage must remove the base image bundled npm (Trivy CVE-2026-137199 cross-spawn).'];
+}
+
 export function validateApiDockerfileBuildContext(repoRoot, options = {}) {
   const dockerfilePath = path.join(repoRoot, 'infra', 'docker', 'api.Dockerfile');
   if (!fs.existsSync(dockerfilePath)) {
@@ -399,6 +412,8 @@ export function validateApiDockerfileBuildContext(repoRoot, options = {}) {
       errors.push('api.Dockerfile runner stage must declare HEALTHCHECK.');
     }
   }
+
+  errors.push(...validateApiRuntimeImageHardening(fs.readFileSync(dockerfilePath, 'utf8')));
 
   for (const stage of stages) {
     for (const copyEntry of stage.copies) {

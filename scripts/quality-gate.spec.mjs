@@ -10,6 +10,7 @@ import {
   scanRepositorySecrets,
   scanSecretsContent,
   validateApiDockerfileBuildContext,
+  validateApiRuntimeImageHardening,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
   validateCodeqlSarifDirectory,
@@ -745,6 +746,18 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
     findings.length,
     0,
     `Expected 0 secret findings in repository, found: ${JSON.stringify(findings)}`,
+  );
+});
+
+test('Suite 6b — API runtime image drops bundled npm (Trivy CVE-2026-137199, run 47518990915)', () => {
+  const realDockerfile = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'docker', 'api.Dockerfile'), 'utf8');
+  assert.deepEqual(validateApiRuntimeImageHardening(realDockerfile), []);
+
+  const brokenDockerfile = realDockerfile.replaceAll('rm -rf /usr/local/lib/node_modules/npm', 'true');
+  const errors = validateApiRuntimeImageHardening(brokenDockerfile);
+  assert.ok(
+    errors.some((msg) => msg.includes('bundled npm')),
+    `Expected runner stage without npm removal to be rejected, got: ${JSON.stringify(errors)}`,
   );
 });
 

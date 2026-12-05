@@ -21,7 +21,6 @@ export const LOCAL_CHIBI_PALETTE: ChibiPalette = {
 
 const REMOTE_OUTFITS = [0x3b82f6, 0xec4899, 0xf97316, 0x8b5cf6, 0x14b8a6, 0xef4444] as const;
 
-/** Paleta determinística por conta para diferenciar avatares remotos sem assets. */
 export function remoteChibiPalette(accountId: string): ChibiPalette {
   let hash = 0;
   for (const char of accountId) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
@@ -72,10 +71,6 @@ function limb(
   return pivot;
 }
 
-/**
- * Personagem placeholder em proporção chibi (~2,2 cabeças, 1,05 m), com origem nos pés
- * e +Z como frente. Sem rig: a pose é aplicada proceduralmente nos pivôs dos membros.
- */
 export function createChibiAvatar(scene: Scene, name: string, palette: ChibiPalette): ChibiAvatar {
   const root = new TransformNode(`${name}-root`, scene);
   const rig = new TransformNode(`${name}-rig`, scene);

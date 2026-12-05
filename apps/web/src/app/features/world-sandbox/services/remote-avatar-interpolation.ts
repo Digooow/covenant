@@ -19,10 +19,6 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-/**
- * Buffer de interpolação de um avatar remoto: renderiza no passado (`delay`)
- * para sempre ter duas amostras entre as quais interpolar, escondendo jitter de rede.
- */
 export class RemoteAvatarBuffer {
   private readonly samples: RemoteAvatarSample[] = [];
   private lastSeq = -1;

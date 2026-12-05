@@ -38,7 +38,6 @@ function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxScene
   return engine;
 }
 
-/** Monta o sandbox do Mundo Vivo: ilha de teste, chibi local controlável e avatares sincronizados. */
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
 ): Promise<WorldSandboxSceneController> {

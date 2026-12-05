@@ -12,7 +12,6 @@ export interface RemoteAvatarsView {
   readonly dispose: () => void;
 }
 
-/** Reconcilia os avatares remotos interpolados com instâncias chibi na cena. */
 export function createRemoteAvatarsView(scene: Scene): RemoteAvatarsView {
   const avatars = new Map<string, ChibiAvatar>();
 

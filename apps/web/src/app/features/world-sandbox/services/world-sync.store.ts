@@ -28,10 +28,6 @@ interface RemoteAvatarEntry {
   readonly buffer: RemoteAvatarBuffer;
 }
 
-/**
- * Cliente de sincronização do mundo (`/ws/world-sync`): envia o estado local a 10 Hz,
- * recebe snapshot/estados dos outros avatares e expõe amostras interpoladas ao renderer.
- */
 @Injectable()
 export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));

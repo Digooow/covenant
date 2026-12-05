@@ -46,10 +46,6 @@ export function computeAllowedTravel(elapsedMs: number): {
   };
 }
 
-/**
- * Valida o passo de movimento enviado pelo cliente contra a última âncora autoritativa.
- * Teleportes e speed hacks são reprojetados para a distância máxima permitida no intervalo.
- */
 export function resolveAuthoritativeMove(
   anchor: AuthoritativeAnchor | null,
   intent: Pick<WorldMoveIntent, 'seq' | 'position'>,

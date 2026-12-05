@@ -38,10 +38,6 @@ export function buildMapRoom(mapId: WorldMapId): string {
   return `map:${mapId}`;
 }
 
-/**
- * Canal autenticado de sincronização de avatares (`/ws/world-sync`).
- * Exige sessão BFF válida e origem permitida no handshake (anti Cross-Site WebSocket Hijacking).
- */
 @WebSocketGateway({
   namespace: '/ws/world-sync',
   cors: {

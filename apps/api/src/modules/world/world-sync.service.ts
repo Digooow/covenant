@@ -34,10 +34,6 @@ export type WorldMoveOutcome =
       readonly correction: WorldMoveCorrection | null;
     };
 
-/**
- * Orquestra a sincronização autoritativa: valida passos de movimento,
- * mantém a âncora por conexão e persiste presença no Redis de forma coalescida.
- */
 @Injectable()
 export class WorldSyncService {
   private readonly connections = new Map<string, WorldSyncConnection>();

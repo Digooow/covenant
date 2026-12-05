@@ -33,7 +33,6 @@ function parseAvatarState(raw: unknown): WorldAvatarState | null {
   }
 }
 
-/** Repositório de presença em tempo real (Redis/Upstash) com expiração por heartbeat. */
 @Injectable()
 export class WorldPresenceStore {
   constructor(private readonly redis: RedisService) {}

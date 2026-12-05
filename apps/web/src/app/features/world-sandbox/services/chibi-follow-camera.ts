@@ -15,7 +15,6 @@ export interface ChibiFollowCamera {
   readonly resetBehind: (yawRad: number) => void;
 }
 
-/** ArcRotate em 3ª pessoa: arrastar gira, roda aproxima; segue o chibi com suavização exponencial. */
 export function createChibiFollowCamera(
   scene: Scene,
   canvas: HTMLCanvasElement,

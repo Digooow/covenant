@@ -14,7 +14,6 @@ export interface PlanarVelocity {
 
 export const IDLE_CHIBI_INPUT: ChibiInputState = { forward: 0, right: 0, run: false, jump: false };
 
-/** Escala chibi: ~1,05 m de altura, cabeça ≈ 45% do corpo. Velocidades abaixo do teto autoritativo. */
 export const CHIBI_MOVEMENT = {
   HEIGHT_M: 1.05,
   CAPSULE_RADIUS_M: 0.26,
@@ -31,12 +30,10 @@ export const CHIBI_MOVEMENT = {
 
 const TAU = Math.PI * 2;
 
-/** Direção horizontal (heading) para onde a ArcRotateCamera olha, dado seu ângulo `alpha`. */
 export function cameraHeadingFromAlpha(alpha: number): number {
   return Math.atan2(-Math.cos(alpha), -Math.sin(alpha));
 }
 
-/** Converte input WASD em velocidade planar desejada relativa à câmera (diagonais normalizadas). */
 export function computeDesiredPlanarVelocity(
   input: ChibiInputState,
   headingRad: number,
@@ -55,7 +52,6 @@ export function computeDesiredPlanarVelocity(
   };
 }
 
-/** Aproxima a velocidade atual da desejada com aceleração limitada (menos controle no ar). */
 export function approachPlanarVelocity(
   current: PlanarVelocity,
   target: PlanarVelocity,
@@ -86,7 +82,6 @@ export function normalizeAngle(angle: number): number {
   return shortestAngleDelta(0, angle);
 }
 
-/** Suaviza a rotação do avatar pelo menor arco, independente de frame rate. */
 export function dampAngle(
   current: number,
   target: number,

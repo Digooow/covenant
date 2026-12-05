@@ -16,7 +16,6 @@ export interface RemoteAvatarView {
   readonly locomotion: AvatarLocomotion;
 }
 
-/** Porta de sincronização consumida pelo renderer (sem depender de Socket.IO nem Angular). */
 export interface WorldSyncPort {
   readonly publishLocalFrame: (frame: LocalAvatarFrame, nowMs: number) => void;
   readonly sampleRemoteAvatars: (nowMs: number) => readonly RemoteAvatarView[];

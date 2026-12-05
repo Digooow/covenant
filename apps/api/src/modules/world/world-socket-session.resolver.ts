@@ -8,7 +8,6 @@ export interface WorldSocketAccount {
 
 const MAX_COOKIE_HEADER_LENGTH = 8_192;
 
-/** Lê um cookie pelo nome sem expressões regulares (cabeçalho controlado pelo cliente). */
 export function readCookieFromHeader(
   rawHeader: string | undefined,
   cookieName: string,
@@ -34,7 +33,6 @@ export function readCookieFromHeader(
   return undefined;
 }
 
-/** Resolve a conta autenticada do handshake WebSocket a partir do cookie de sessão BFF. */
 @Injectable()
 export class WorldSocketSessionResolver {
   constructor(private readonly sessionService: SessionService) {}

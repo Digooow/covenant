@@ -29,7 +29,6 @@ function axis(
   return (has(positive) ? 1 : 0) - (has(negative) ? 1 : 0);
 }
 
-/** Converte um conjunto de teclas pressionadas (KeyboardEvent.code) no estado de input do chibi. */
 export function readChibiInput(pressed: ReadonlySet<string>, jumpQueued: boolean): ChibiInputState {
   return {
     forward: axis(pressed, FORWARD_KEYS, BACKWARD_KEYS),
@@ -40,7 +39,6 @@ export function readChibiInput(pressed: ReadonlySet<string>, jumpQueued: boolean
 }
 
 export interface ChibiKeyboardInput {
-  /** Lê o input do frame e consome o pulo enfileirado (borda de subida do Espaço). */
   readonly consume: () => ChibiInputState;
   readonly dispose: () => void;
 }

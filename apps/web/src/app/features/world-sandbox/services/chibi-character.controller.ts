@@ -23,11 +23,6 @@ const GRAVITY = new Vector3(0, -9.81, 0);
 const HALF_HEIGHT_OFFSET = new Vector3(0, CHIBI_MOVEMENT.HEIGHT_M / 2, 0);
 const KILL_PLANE_Y = -20;
 
-/**
- * Controlador cinemático sobre o `PhysicsCharacterController` do Havok:
- * movimento relativo à câmera, step-up/rampas pelo solver de superfície, pulo e gravidade.
- * Posições públicas são sempre dos pés (mesma convenção do contrato de sync).
- */
 export class ChibiCharacterController {
   private readonly controller: PhysicsCharacterController;
   private planar: PlanarVelocity = { x: 0, z: 0 };

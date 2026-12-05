@@ -18,7 +18,6 @@ const GAIT: Record<
   fall: { cadence: 0, swing: 0.35, bob: 0 },
 };
 
-/** Pose procedural do placeholder chibi (sem rig): balanço de membros, bob e squash. */
 export function computeChibiPose(
   locomotion: AvatarLocomotion,
   timeSec: number,

@@ -10,11 +10,6 @@ import { StructuredLoggerService } from '../../common/telemetry/structured-logge
 import { KafkaService } from '../../infra/kafka.service';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
 
-/**
- * Publica eventos de presença (entrada/saída de mapa) no Redpanda.
- * Presença é efêmera e não nasce de uma transação no PostgreSQL, então não passa pelo Outbox:
- * o envio é best-effort e uma falha nunca derruba o loop de sincronização.
- */
 @Injectable()
 export class WorldPresenceEventsPublisher {
   constructor(

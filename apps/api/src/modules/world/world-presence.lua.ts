@@ -1,8 +1,3 @@
-/**
- * Presença por mapa: Hash `world:presence:{mapId}` (accountId -> estado JSON)
- * + Sorted Set `world:presence:{mapId}:seen` (accountId -> último heartbeat em ms).
- * O hash tag `{mapId}` mantém as duas chaves no mesmo slot (Upstash/Redis Cluster).
- */
 const PRUNE_STALE_BLOCK = `
 local stale = redis.call('ZRANGEBYSCORE', KEYS[2], '-inf', nowMs - ttlMs)
 for _, member in ipairs(stale) do

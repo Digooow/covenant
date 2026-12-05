@@ -21,7 +21,6 @@ interface BlockSpec {
   readonly color: number;
 }
 
-/** Blocos de teste do controlador: degraus (step-up), rampa (inclinação), muro e caixotes. */
 const BLOCKS: readonly BlockSpec[] = [
   { name: 'step-1', size: [2, 0.15, 1], position: [4, 0.075, 3], color: 0xfbbf24 },
   { name: 'step-2', size: [2, 0.3, 1], position: [4, 0.15, 4], color: 0xf59e0b },
@@ -54,7 +53,6 @@ export function addWorldSandboxLights(scene: Scene): void {
   sun.intensity = 0.75;
 }
 
-/** Ilha de testes estática com colisores Havok (massa 0). */
 export function buildWorldSandboxTerrain(scene: Scene): readonly PhysicsAggregate[] {
   const ground = CreateGround(
     'world-ground',

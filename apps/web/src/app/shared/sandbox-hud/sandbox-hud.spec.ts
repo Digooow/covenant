@@ -75,7 +75,7 @@ describe('SandboxHudComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('.hud-vitals__name')?.textContent).toContain('Valen');
-    expect(host.querySelectorAll('[role="meter"]')).toHaveLength(3);
+    expect(host.querySelectorAll('meter')).toHaveLength(3);
     expect(host.querySelectorAll('.hud-slot')).toHaveLength(8);
     expect(host.querySelector('.hud-ledger__card')).toBeNull();
   });

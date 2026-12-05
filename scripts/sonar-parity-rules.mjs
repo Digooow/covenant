@@ -6,6 +6,8 @@ const SPEC_FILE_SUFFIXES = ['.spec.ts', '.e2e-spec.ts', '.spec-helper.ts'];
 
 const NATIVE_ROLE_REPLACEMENTS = new Set([
   'region',
+  'meter',
+  'progressbar',
   'group',
   'img',
   'button',

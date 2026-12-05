@@ -5,19 +5,19 @@
   <ul class="hud-vitals__list">
     @for (bar of bars(); track bar.tone) {
       <li class="hud-vital" [attr.data-tone]="bar.tone">
-        <span class="hud-vital__label">{{ bar.label }}</span>
-        <span
-          class="hud-vital__track"
-          role="meter"
+        <span class="hud-vital__label" aria-hidden="true">{{ bar.label }}</span>
+        <meter
+          class="visually-hidden"
+          min="0"
+          [max]="bar.max"
+          [value]="bar.current"
           [attr.aria-label]="bar.label"
-          aria-valuemin="0"
-          [attr.aria-valuemax]="bar.max"
-          [attr.aria-valuenow]="bar.current"
           [attr.aria-valuetext]="bar.current + ' de ' + bar.max"
-        >
+        ></meter>
+        <span class="hud-vital__track" aria-hidden="true">
           <span class="hud-vital__fill" [style.inline-size.%]="bar.percent"></span>
         </span>
-        <span class="hud-vital__value">{{ bar.current }}</span>
+        <span class="hud-vital__value" aria-hidden="true">{{ bar.current }}</span>
       </li>
     }
   </ul>

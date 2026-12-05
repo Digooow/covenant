@@ -153,7 +153,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('city-orchard-bells');
 
     director.setTimeOfDay('night');
-    expect(director.activeTrack().id).toBe('kingdom-silent-vigil');
+    expect(director.activeTrack().id).toBe('merchants-midnight-shelf');
 
     director.enterCity('cidadela-do-pacto');
     expect(director.activeTrack().id).toBe('fallen-flute');
@@ -211,23 +211,23 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     const titlePill = titleFixture.nativeElement.querySelector(
       '.start-audio-pill',
     ) as HTMLButtonElement;
-    expect(titlePill.textContent).toContain('Ativar Trilha Sonora');
+    expect(titlePill.textContent).toContain('Música: Desligada');
     titlePill.click();
     TestBed.tick();
     await Promise.resolve();
     titleFixture.detectChanges();
-    expect(titlePill.textContent).toContain('Theme da Tela Inicial');
+    expect(titlePill.textContent).toContain('Música: Ligada');
 
     titlePill.click();
     TestBed.tick();
     titleFixture.detectChanges();
-    expect(titlePill.textContent).toContain('Música: Desativada');
+    expect(titlePill.textContent).toContain('Música: Desligada');
 
     titlePill.click();
     TestBed.tick();
     await Promise.resolve();
     titleFixture.detectChanges();
-    expect(titlePill.textContent).toContain('Theme da Tela Inicial');
+    expect(titlePill.textContent).toContain('Música: Ligada');
 
     await router.navigateByUrl('/mundo');
     expect(router.url).toBe('/mundo');
@@ -247,7 +247,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('city-orchard-bells');
 
     clickChip('Noite');
-    expect(director.activeTrack().id).toBe('kingdom-silent-vigil');
+    expect(director.activeTrack().id).toBe('merchants-midnight-shelf');
 
     clickChip('Atacado por Player');
     expect(director.activeTrack().id).toBe('blade-threshold');
@@ -256,6 +256,41 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('iron-crown-vow');
 
     clickChip('Paz');
-    expect(director.activeTrack().id).toBe('kingdom-silent-vigil');
+    expect(director.activeTrack().id).toBe('merchants-midnight-shelf');
+  });
+
+  it('plays the manually selected track, keeps war interrupts and persists the choice under opt-in', async () => {
+    const router = TestBed.inject(Router);
+    const privacy = TestBed.inject(PrivacyConsentStore);
+    const director = TestBed.inject(GameAudioDirectorStore);
+    privacy.acceptAll();
+    await router.navigateByUrl('/inicio');
+    TestBed.tick();
+    expect(director.activeTrack().id).toBe('hub-ascent');
+
+    director.selectMusic('sabado-de-zoeira');
+    TestBed.tick();
+    await Promise.resolve();
+    expect(director.activeTrack().id).toBe('sabado-de-zoeira');
+    expect(director.musicSelection()).toBe('sabado-de-zoeira');
+    expect(globalThis.localStorage.getItem('covenant_audio_music_selection')).toBe(
+      'sabado-de-zoeira',
+    );
+    expect(mockAudio.created.at(-1)?.src).toBe(
+      '/assets/game/audio/mus_tavern_sabado-de-zoeira.mp3',
+    );
+    expect(director.history()[0]?.contextLabel).toBe('Seleção manual');
+
+    director.setWarActive(true, 'Porto Alvor');
+    expect(director.activeTrack().id).toBe('iron-crown-vow');
+    director.setWarActive(false);
+    expect(director.activeTrack().id).toBe('sabado-de-zoeira');
+
+    director.skipToNextTrack();
+    expect(director.activeTrack().id).toBe('gods-complain');
+
+    director.selectMusic('adaptive');
+    expect(director.activeTrack().id).toBe('hub-ascent');
+    expect(globalThis.localStorage.getItem('covenant_audio_music_selection')).toBe('adaptive');
   });
 });

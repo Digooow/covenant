@@ -18,16 +18,20 @@
         <span class="uc-bar-val tabular-nums">880 / 950</span>
       </div>
       <div class="uc-vital-row">
-        <img src="/assets/icons/icon-stamina.png" width="16" height="16" alt="" aria-hidden="true" />
+        <img
+          src="/assets/icons/icon-stamina.png"
+          width="16"
+          height="16"
+          alt=""
+          aria-hidden="true"
+        />
         <div class="uc-bar-track">
           <div class="uc-bar-fill uc-bar-fill--stamina"></div>
         </div>
         <span class="uc-bar-val tabular-nums">60%</span>
       </div>
       <div class="uc-vital-foot">
-        <span class="uc-vital-char">
-          {{ auth.account()?.username ?? 'Viajante Livre' }} · Sem Nível
-        </span>
+        <span class="uc-vital-char"> {{ heroName() }} · Sem Nível </span>
         <div class="uc-xp-track" aria-hidden="true">
           <div class="uc-xp-fill" [style.width.%]="mod.progressPercent"></div>
         </div>
@@ -161,17 +165,15 @@
       </nav>
 
       <div class="uc-actions">
-        <a routerLink="/personagem" class="cov-btn cov-btn--primary">
-          Abrir Forja de Personagem
-        </a>
-        <a routerLink="/devkit" class="cov-btn cov-btn--ghost">
-          Abrir Assistente Devkit IA
-        </a>
+        <a routerLink="/personagem" class="cov-btn cov-btn--primary"> Abrir Forja de Personagem </a>
+        <a routerLink="/devkit" class="cov-btn cov-btn--ghost"> Abrir Assistente Devkit IA </a>
       </div>
     </article>
   </div>
 
-  <nav class="uc-hotbar" aria-label="Barra rápida de habilidades">
+  <cov-world-systems-sidebar />
+
+  <nav class="uc-hotbar" aria-label="Barra rápida de magias, habilidades e consumíveis">
     @for (slot of hotbarSlots; track slot.key) {
       <button
         type="button"

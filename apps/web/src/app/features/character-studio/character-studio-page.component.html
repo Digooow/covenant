@@ -41,6 +41,22 @@
         Bazar de Chars
       </button>
     </nav>
+
+    @if (store.activeTab() !== 'create') {
+      <nav class="studio-floating-actions" aria-label="Sair do estúdio">
+        <a routerLink="/inicio" class="cov-btn cov-btn--secondary studio-exit-btn">
+          Voltar ao Portal
+        </a>
+        <button
+          type="button"
+          class="cov-btn cov-btn--primary studio-exit-btn"
+          [disabled]="!store.activeSheet()"
+          (click)="enterWorld()"
+        >
+          Entrar no Mundo
+        </button>
+      </nav>
+    }
   </header>
 
   @if (auth.isAuthenticated()) {
@@ -90,7 +106,11 @@
           <div class="studio-state-float">
             <div class="cov-glass-card studio-state">
               <p class="studio-state__msg">Você ainda não criou nenhum personagem nesta conta.</p>
-              <button type="button" class="cov-btn cov-btn--primary" (click)="store.openCreateTab()">
+              <button
+                type="button"
+                class="cov-btn cov-btn--primary"
+                (click)="store.openCreateTab()"
+              >
                 Criar Primeiro Personagem
               </button>
             </div>

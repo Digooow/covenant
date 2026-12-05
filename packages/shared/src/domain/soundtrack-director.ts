@@ -107,7 +107,7 @@ function resolveCombatOrScreenResolution(state: GameMusicState): MusicResolution
     return buildResolution('blade-threshold', 80, 'Combate PvP iniciado', 'Combate PvP');
   }
   if (state.combatState === 'pve' || state.screen === 'combat') {
-    return buildResolution('blade-threshold', 70, 'Arena & Combate Tático', 'Arena & Combate');
+    return buildResolution('iron-bites-dark', 70, 'Arena & Combate Tático', 'Arena & Combate');
   }
   return null;
 }

@@ -56,6 +56,19 @@
   gap: 0.35rem;
 }
 
+.hud-settings-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hud-settings-subgroup {
+  display: grid;
+  gap: 0.3rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .hud-settings-option,
 .hud-settings-toggle {
   @include hud.tactile-item;
@@ -128,4 +141,45 @@
   inline-size: 100%;
   accent-color: var(--game-gold);
   cursor: pointer;
+}
+
+.hud-settings-select {
+  @include hud.tactile-item;
+  inline-size: 100%;
+  min-block-size: 2.15rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-hud-divider);
+  background-color: var(--game-hud-pill-bg);
+  color: var(--game-ink-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hud-settings-select:hover:not(:disabled),
+.hud-settings-select:focus-visible {
+  border-color: var(--game-cyan);
+}
+
+.hud-settings-select:disabled,
+.hud-settings-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hud-settings-select option,
+.hud-settings-select optgroup {
+  background-color: var(--game-surface-solid);
+  color: var(--game-ink-primary);
+}
+
+.hud-settings-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

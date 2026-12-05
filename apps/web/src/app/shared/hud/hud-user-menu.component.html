@@ -8,14 +8,13 @@
       aria-controls="cov-user-popover"
       (click)="toggled.emit()"
     >
-      <img
-        src="/assets/icons/icon-friends.png"
-        width="14"
-        height="14"
-        alt=""
-        aria-hidden="true"
-      />
-      <span>{{ account.username }} · {{ account.role }}</span>
+      <img src="/assets/icons/icon-friends.png" width="20" height="20" alt="" aria-hidden="true" />
+      <span class="hud-user-pill__copy">
+        <span class="hud-user-pill__character">
+          {{ roster.activeCharacter()?.name ?? 'Sem personagem' }}
+        </span>
+        <span class="hud-user-pill__account">Conta: {{ account.username }}</span>
+      </span>
       @if (auth.isMfaPending() || !account.emailVerifiedAt) {
         <span class="hud-user-alert-dot" aria-label="Ação pendente na conta"></span>
       }
@@ -32,6 +31,7 @@
     >
       <div class="hud-user-card">
         <div class="hud-user-card__identity">
+          <span class="hud-user-section-title">Conta</span>
           <strong class="hud-user-card__name">{{ account.username }}</strong>
           <span class="hud-user-card__email">{{ account.email }}</span>
         </div>
@@ -48,9 +48,55 @@
         </div>
       </div>
 
+      <section class="hud-user-roster" aria-labelledby="cov-user-roster-title">
+        <span id="cov-user-roster-title" class="hud-user-section-title">Personagens</span>
+        @switch (roster.rosterState().status) {
+          @case ('loading') {
+            <p class="hud-user-roster__note" aria-live="polite">Carregando personagens...</p>
+          }
+          @case ('error') {
+            <p class="hud-user-roster__note" role="alert">{{ roster.loadErrorMessage() }}</p>
+          }
+          @default {
+            @if (roster.characters().length === 0) {
+              <p class="hud-user-roster__note">Nenhum personagem criado ainda.</p>
+            }
+          }
+        }
+        <ul class="hud-user-roster__list">
+          @for (character of roster.characters(); track character.id) {
+            <li>
+              <button
+                type="button"
+                class="hud-user-roster__item"
+                [class.is-active]="roster.activeCharacter()?.id === character.id"
+                [attr.aria-pressed]="roster.activeCharacter()?.id === character.id"
+                (click)="selectCharacter(character.id)"
+              >
+                <span class="hud-user-roster__name">{{ character.name }}</span>
+                @if (roster.activeCharacter()?.id === character.id) {
+                  <span class="hud-user-roster__badge">Ativo</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        <button
+          type="button"
+          class="hud-user-action hud-user-action--create"
+          (click)="createCharacter()"
+        >
+          + Criar Personagem
+        </button>
+      </section>
+
       <div class="hud-user-actions">
         @if (auth.isMfaPending()) {
-          <button type="button" class="hud-user-action hud-user-action--warn" (click)="openMfaChallenge()">
+          <button
+            type="button"
+            class="hud-user-action hud-user-action--warn"
+            (click)="openMfaChallenge()"
+          >
             Concluir verificação 2FA
           </button>
         } @else {
@@ -77,13 +123,7 @@
     </section>
   } @else {
     <button type="button" class="hud-pill hud-pill--visitor" (click)="openVisitorInfo()">
-      <img
-        src="/assets/icons/icon-friends.png"
-        width="14"
-        height="14"
-        alt=""
-        aria-hidden="true"
-      />
+      <img src="/assets/icons/icon-friends.png" width="20" height="20" alt="" aria-hidden="true" />
       <span>Modo Visitante • Entrar</span>
     </button>
   }

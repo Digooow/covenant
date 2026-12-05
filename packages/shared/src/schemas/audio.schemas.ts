@@ -11,14 +11,77 @@ export const MUSIC_TRACK_IDS = [
   'fallen-flute',
   'blade-threshold',
   'iron-crown-vow',
+  'paz-do-campo',
+  'iron-and-willow',
+  'cobblestone-mornings',
+  'village-market-stroll',
+  'village-well',
+  'midday-veranda',
+  'copper-and-clove',
+  'merchants-midnight-shelf',
+  'midnight-airlock',
+  'veste-grise',
+  'bottled-sunlight',
+  'hearth-and-hammer',
+  'iron-and-ember',
+  'measured-glass-root',
+  'sunlight-loom',
+  'temper-and-quench',
+  'alchemists-counting-room',
+  'apothecarys-table',
+  'carpenters-afternoon',
+  'weight-of-ore',
+  'sabado-de-zoeira',
+  'gods-complain',
+  'iron-bites-dark',
+  'running-out-of-road',
+  'ultimate-call',
+  'claim-the-crown',
+  'claim-the-throne',
+  'covenant-reigns',
+  'decree-of-stone',
+  'iron-fist-covenant',
+  'iron-siege-decree',
+  'march-unyielding',
+  'steel-sky-siege',
 ] as const;
 
 export const MusicTrackIdSchema = z.enum(MUSIC_TRACK_IDS);
 export type MusicTrackId = z.infer<typeof MusicTrackIdSchema>;
 
-export const MUSIC_CATEGORIES = ['screen', 'hub', 'region', 'city', 'night', 'pvp', 'war'] as const;
+export const MUSIC_CATEGORIES = [
+  'screen',
+  'hub',
+  'region',
+  'city',
+  'night',
+  'craft',
+  'tavern',
+  'pvp',
+  'war',
+] as const;
 export const MusicCategorySchema = z.enum(MUSIC_CATEGORIES);
 export type MusicCategory = z.infer<typeof MusicCategorySchema>;
+
+export const MUSIC_CATEGORY_LABELS: Readonly<Record<MusicCategory, string>> = {
+  screen: 'Abertura',
+  hub: 'Portal & Estúdio',
+  region: 'Regiões',
+  city: 'Cidades & Mercados',
+  night: 'Noite',
+  craft: 'Ofícios & Alquimia',
+  tavern: 'Taverna & Festa',
+  pvp: 'Combate',
+  war: 'Guerra & Cerco',
+};
+
+/** Seleção do jogador: `adaptive` segue o diretor musical; um id fixa a faixa escolhida. */
+export const MUSIC_SELECTION_ADAPTIVE = 'adaptive';
+export const MusicSelectionSchema = z.union([
+  z.literal(MUSIC_SELECTION_ADAPTIVE),
+  MusicTrackIdSchema,
+]);
+export type MusicSelection = z.infer<typeof MusicSelectionSchema>;
 
 export const GAME_SCREEN_CONTEXTS = [
   'title',
@@ -126,3 +189,27 @@ export const GameAudioEventSchema = z.discriminatedUnion('type', [
 ]);
 
 export type GameAudioEvent = z.infer<typeof GameAudioEventSchema>;
+
+export const BACKGROUND_AUDIO_MODES = ['off', 'low', 'keep'] as const;
+export const BackgroundAudioModeSchema = z.enum(BACKGROUND_AUDIO_MODES);
+export type BackgroundAudioMode = z.infer<typeof BackgroundAudioModeSchema>;
+
+export const DEFAULT_BACKGROUND_MUSIC_MODE: BackgroundAudioMode = 'off';
+export const DEFAULT_BACKGROUND_SFX_MODE: BackgroundAudioMode = 'off';
+export const BACKGROUND_AUDIO_LOW_VOLUME_RATIO = 0.25;
+
+const BACKGROUND_AUDIO_VOLUME_FACTORS: Readonly<Record<BackgroundAudioMode, number>> = {
+  off: 0,
+  low: BACKGROUND_AUDIO_LOW_VOLUME_RATIO,
+  keep: 1,
+};
+
+export function resolveBackgroundVolumeFactor(
+  mode: BackgroundAudioMode,
+  isInBackground: boolean,
+): number {
+  if (!isInBackground) {
+    return 1;
+  }
+  return BACKGROUND_AUDIO_VOLUME_FACTORS[mode];
+}

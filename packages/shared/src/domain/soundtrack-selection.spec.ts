@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { MUSIC_SELECTION_ADAPTIVE } from '../schemas/audio.schemas';
+import { INITIAL_GAME_MUSIC_STATE, MUSIC_TRACKS } from './soundtrack-catalog';
+import { applyGameAudioEvent } from './soundtrack-director';
+import {
+  MUSIC_TRACK_GROUPS,
+  parseMusicSelection,
+  resolveNextMusicSelection,
+  resolvePlayableMusicResolution,
+} from './soundtrack-selection';
+
+describe('seleção manual de trilha sonora', () => {
+  it('agrupa todas as faixas por categoria sem perder nenhuma', () => {
+    const groupedIds = MUSIC_TRACK_GROUPS.flatMap((group) => group.tracks.map((track) => track.id));
+    expect(groupedIds).toHaveLength(MUSIC_TRACKS.length);
+    expect(MUSIC_TRACK_GROUPS.map((group) => group.category)).toContain('craft');
+    expect(MUSIC_TRACK_GROUPS.every((group) => group.label.length > 0)).toBe(true);
+  });
+
+  it('valida a seleção persistida e volta ao modo adaptativo quando inválida', () => {
+    expect(parseMusicSelection('gods-complain')).toBe('gods-complain');
+    expect(parseMusicSelection(MUSIC_SELECTION_ADAPTIVE)).toBe(MUSIC_SELECTION_ADAPTIVE);
+    expect(parseMusicSelection('faixa-inexistente')).toBe(MUSIC_SELECTION_ADAPTIVE);
+    expect(parseMusicSelection(null)).toBe(MUSIC_SELECTION_ADAPTIVE);
+  });
+
+  it('a escolha manual substitui a trilha ambiente, mas PvP e guerra ainda interrompem', () => {
+    let state = applyGameAudioEvent(INITIAL_GAME_MUSIC_STATE, {
+      type: 'world.entered',
+      regionId: 'planicie-dos-marcos',
+    });
+    expect(resolvePlayableMusicResolution(state, MUSIC_SELECTION_ADAPTIVE).track.id).toBe(
+      'meadow-morning',
+    );
+
+    const manual = resolvePlayableMusicResolution(state, 'sabado-de-zoeira');
+    expect(manual.track.id).toBe('sabado-de-zoeira');
+    expect(manual.contextLabel).toBe('Seleção manual');
+
+    expect(resolvePlayableMusicResolution(INITIAL_GAME_MUSIC_STATE, 'gods-complain').track.id).toBe(
+      'gods-complain',
+    );
+
+    state = applyGameAudioEvent(state, { type: 'war.started', zoneName: 'Porto Alvor' });
+    expect(resolvePlayableMusicResolution(state, 'sabado-de-zoeira').track.id).toBe(
+      'iron-crown-vow',
+    );
+
+    state = applyGameAudioEvent(state, { type: 'war.ended' });
+    state = applyGameAudioEvent(state, { type: 'screen.changed', screen: 'combat' });
+    expect(resolvePlayableMusicResolution(state, 'sabado-de-zoeira').track.id).toBe(
+      'iron-bites-dark',
+    );
+  });
+
+  it('avança para a próxima faixa e dá a volta no fim do catálogo', () => {
+    expect(resolveNextMusicSelection(MUSIC_SELECTION_ADAPTIVE, 'title-theme')).toBe('hub-ascent');
+    expect(resolveNextMusicSelection('hub-ascent', 'title-theme')).toBe('meadow-morning');
+    const lastId = MUSIC_TRACKS.at(-1)?.id ?? 'title-theme';
+    expect(resolveNextMusicSelection(lastId, 'title-theme')).toBe('title-theme');
+  });
+});

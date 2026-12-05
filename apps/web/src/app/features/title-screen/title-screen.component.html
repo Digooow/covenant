@@ -1,17 +1,25 @@
 <section class="start-screen" aria-labelledby="main-heading">
-  <div class="cov-glass-card start-card">
-    <cov-crest-mark variant="crest" [size]="156" svgClass="start-card__emblem" />
+  <div class="cov-glass-panel start-card">
+    <img
+      class="start-card__emblem"
+      src="/assets/brand/logo-seal.png"
+      width="156"
+      height="156"
+      alt=""
+      aria-hidden="true"
+    />
 
     <h1 id="main-heading" tabindex="-1" covMainHeading class="start-card__title">
-      Covenant
+      <img
+        class="start-card__wordmark"
+        src="/assets/brand/logo-wordmark.png"
+        width="300"
+        height="68"
+        alt="Covenant"
+      />
     </h1>
-    <p class="start-card__eyebrow">Atlas Vivo &amp; Sandbox</p>
 
-    <a
-      routerLink="/inicio"
-      id="btn-iniciar-jogo"
-      class="cov-btn cov-btn--primary start-card__cta"
-    >
+    <a routerLink="/inicio" id="btn-iniciar-jogo" class="cov-btn cov-btn--primary start-card__cta">
       Iniciar Aventura
     </a>
 
@@ -25,11 +33,11 @@
 
   <button
     type="button"
-    class="cov-panel-secondary start-audio-pill"
-    [class.is-active]="!audio.muted() && audio.musicEnabled() && !audioDirector.isAwaitingGesture()"
-    [attr.aria-pressed]="!audio.muted() && audio.musicEnabled()"
+    class="start-audio-pill"
+    [class.is-active]="isMusicOn()"
+    [attr.aria-pressed]="isMusicOn()"
     (click)="toggleTitleAudio()"
   >
-    {{ audioActionLabel() }}
+    {{ isMusicOn() ? 'Música: Ligada' : 'Música: Desligada' }}
   </button>
 </section>

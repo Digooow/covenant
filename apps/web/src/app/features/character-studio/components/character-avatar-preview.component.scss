@@ -4,6 +4,7 @@
   inline-size: 100vw;
   block-size: 100vh;
   z-index: 0;
+  transform: translateX(var(--game-forge-stage-offset-x));
   display: block;
   cursor: grab;
   touch-action: pan-y;
@@ -34,7 +35,8 @@
 
 .char-holo.is-compact {
   gap: var(--game-space-2);
-  background: var(--game-holo-surface);
+  border-color: transparent;
+  background: transparent;
 }
 
 .char-holo__viewport {
@@ -48,8 +50,11 @@
   overflow: hidden;
 }
 
+
 .char-holo.is-compact .char-holo__viewport {
   min-block-size: 16rem;
+  border-color: transparent;
+  background: transparent;
 }
 
 .char-holo__scanlines {
@@ -107,25 +112,6 @@
   inline-size: 100%;
   block-size: 22rem;
   padding: var(--game-space-4);
-}
-
-.char-holo__beam {
-  position: absolute;
-  inset-inline: 22%;
-  inset-block: 16% 24%;
-  background: linear-gradient(180deg, var(--game-holo-beam-edge), var(--game-holo-beam-core));
-  clip-path: polygon(16% 0%, 84% 0%, 100% 100%, 0% 100%);
-  pointer-events: none;
-}
-
-.char-holo__pedestal {
-  position: absolute;
-  inset-block-end: 1.25rem;
-  inline-size: 11rem;
-  block-size: 2.2rem;
-  border-radius: var(--game-radius-pill);
-  border: 1px solid var(--game-stage-ring);
-  background: var(--game-stage-pedestal-glow);
 }
 
 .char-holo__emblem {

@@ -7,14 +7,7 @@
     aria-controls="cov-modules-popover"
     (click)="toggled.emit()"
   >
-    <img
-      src="/assets/icons/icon-compass.png"
-      width="14"
-      height="14"
-      alt=""
-      aria-hidden="true"
-    />
-    <span class="hud-menu-key tabular-nums" aria-hidden="true">{{ activeModule().shortcut }}</span>
+    <img src="/assets/icons/icon-compass.png" width="20" height="20" alt="" aria-hidden="true" />
     <span class="hud-menu-label">{{ activeModule().label }}</span>
     <span class="hud-menu-chevron" [class.is-open]="open()" aria-hidden="true">▾</span>
   </button>
@@ -29,7 +22,6 @@
   >
     <div class="hud-popover__head">
       <span class="hud-popover__title">Módulos do Covenant</span>
-      <span class="hud-popover__hint">Teclas 1–3</span>
     </div>
 
     <ul class="hud-menu-list">
@@ -44,13 +36,20 @@
               [lockedRoute]="mod.route"
               (click)="onLockedModuleSelected()"
             >
-              <span class="hud-menu-item__key tabular-nums" aria-hidden="true">{{ mod.shortcut }}</span>
+              <img
+                class="hud-menu-item__icon"
+                [src]="moduleIcons[mod.id]"
+                width="22"
+                height="22"
+                alt=""
+                aria-hidden="true"
+              />
               <span class="hud-menu-item__body">
                 <span class="hud-menu-item__title">{{ mod.label }}</span>
                 <span class="hud-menu-item__desc">{{ mod.summary }}</span>
               </span>
               <span class="hud-menu-item__lock" aria-hidden="true">
-                <img src="/assets/icons/icon-lock.png" width="14" height="14" alt="" />
+                <img src="/assets/icons/icon-lock.png" width="18" height="18" alt="" />
               </span>
             </button>
           } @else {
@@ -61,7 +60,14 @@
               [attr.aria-current]="isModuleActive(mod.route) ? 'page' : null"
               (click)="closed.emit()"
             >
-              <span class="hud-menu-item__key tabular-nums" aria-hidden="true">{{ mod.shortcut }}</span>
+              <img
+                class="hud-menu-item__icon"
+                [src]="moduleIcons[mod.id]"
+                width="22"
+                height="22"
+                alt=""
+                aria-hidden="true"
+              />
               <span class="hud-menu-item__body">
                 <span class="hud-menu-item__title">{{ mod.label }}</span>
                 <span class="hud-menu-item__desc">{{ mod.summary }}</span>
@@ -83,7 +89,14 @@
         [attr.aria-current]="isModuleActive('/inicio') ? 'page' : null"
         (click)="closed.emit()"
       >
-        <span class="hud-menu-item__key" aria-hidden="true">0</span>
+        <img
+          class="hud-menu-item__icon"
+          [src]="homeIcon"
+          width="22"
+          height="22"
+          alt=""
+          aria-hidden="true"
+        />
         <span class="hud-menu-item__body">
           <span class="hud-menu-item__title">Tela Inicial</span>
           <span class="hud-menu-item__desc">Central de módulos e atalhos da conta.</span>
@@ -98,10 +111,19 @@
           [attr.aria-current]="isModuleActive('/devkit') ? 'page' : null"
           (click)="closed.emit()"
         >
-          <span class="hud-menu-item__key" aria-hidden="true">AI</span>
+          <img
+            class="hud-menu-item__icon"
+            [src]="devkitIcon"
+            width="22"
+            height="22"
+            alt=""
+            aria-hidden="true"
+          />
           <span class="hud-menu-item__body">
             <span class="hud-menu-item__title">Assistente Devkit MCP</span>
-            <span class="hud-menu-item__desc">LangChain + LangGraph + Gemini + &#64;covenant/mcp.</span>
+            <span class="hud-menu-item__desc"
+              >LangChain + LangGraph + Gemini + &#64;covenant/mcp.</span
+            >
           </span>
         </a>
       } @else {
@@ -113,10 +135,19 @@
           lockedRoute="/devkit"
           (click)="onLockedModuleSelected()"
         >
-          <span class="hud-menu-item__key" aria-hidden="true">AI</span>
+          <img
+            class="hud-menu-item__icon"
+            [src]="devkitIcon"
+            width="22"
+            height="22"
+            alt=""
+            aria-hidden="true"
+          />
           <span class="hud-menu-item__body">
             <span class="hud-menu-item__title">Assistente Devkit MCP</span>
-            <span class="hud-menu-item__desc">LangChain + LangGraph + Gemini (Conta Covenant).</span>
+            <span class="hud-menu-item__desc"
+              >LangChain + LangGraph + Gemini (Conta Covenant).</span
+            >
           </span>
         </button>
       }

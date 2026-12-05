@@ -8,9 +8,6 @@ import {
   type StageHologramPalette,
   addBabylonStageLights,
   color3FromHexInt,
-  createBabylonBeamCone,
-  createBabylonParticleField,
-  createBabylonPedestal,
   createBabylonStageAndCamera,
   createPavilionContactShadow,
   disposeBabylonStage,
@@ -77,25 +74,11 @@ function buildStageObjects(scene: Scene, options: CharacterHologramSceneOptions)
     isPavilion ? 'pavilion' : 'hologram',
   );
   const modelAnchor = new TransformNode('char-model-anchor', scene);
+  // Pavilhão: sombra de contato sobre o piso do cenário. Ficha: apenas o modelo, fundo transparente.
   if (isPavilion) {
     createPavilionContactShadow(scene);
-    return {
-      isPavilion,
-      rimLight,
-      pedestal: null,
-      beamMat: null,
-      particles: null,
-      modelAnchor,
-    };
   }
-  const pedestal = createBabylonPedestal(scene, palette);
-  const beamMat = createBabylonBeamCone(scene, palette);
-  let count = 0;
-  if (!options.reducedMotion) {
-    count = options.tier === 'ultra' ? 110 : 54;
-  }
-  const particles = count > 0 ? createBabylonParticleField(scene, palette, count) : null;
-  return { isPavilion, rimLight, pedestal, beamMat, particles, modelAnchor };
+  return { isPavilion, rimLight, modelAnchor };
 }
 
 function createFrameRenderer(params: {
@@ -112,10 +95,6 @@ function createFrameRenderer(params: {
     if (state.disposed) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameMs) / 1000));
     state.lastFrameMs = now;
-    if (stage.beamMat) {
-      stage.beamMat.setFloat('uTime', now * 0.001);
-      stage.beamMat.setFloat('uEnergy', 0.35);
-    }
     const orbitSpeed = stage.isPavilion ? 0.28 : 0.58;
     if (!state.reducedMotion && state.autoRotate && !state.dragging) {
       state.orbitAngle += dt * orbitSpeed;
@@ -126,9 +105,6 @@ function createFrameRenderer(params: {
       state.reducedMotion,
     );
     tickCharacterProceduralIdle(runtime.proceduralPose, now * 0.001, state.reducedMotion);
-    if (stage.particles && !state.reducedMotion) {
-      stage.particles.mesh.rotation.y = state.orbitAngle * 0.65;
-    }
     applyCameraOrbit(camera, state, targetY);
     scene.render();
     advanceStageFpsWatchdog(state, now, onLowFps);
@@ -141,16 +117,7 @@ function applyStagePalette(
   origin: CharacterOriginKey,
 ): void {
   const next = resolvePalette(body, origin);
-  const primary = color3FromHexInt(next.primary);
-  stage.rimLight.diffuse = primary;
-  if (stage.pedestal) {
-    stage.pedestal.ringMat.emissiveColor = primary;
-    stage.pedestal.innerMat.emissiveColor = color3FromHexInt(next.accent);
-  }
-  stage.beamMat?.setColor3('uColor', primary);
-  if (stage.particles) {
-    stage.particles.material.emissiveColor = color3FromHexInt(next.secondary);
-  }
+  stage.rimLight.diffuse = color3FromHexInt(next.primary);
 }
 
 function buildController(params: {

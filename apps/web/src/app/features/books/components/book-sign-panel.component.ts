@@ -11,7 +11,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { type CharacterSheet } from '@covenant/shared';
 import { catchError, map, of } from 'rxjs';
-import { CharacterApiClient } from '../../character-studio/services/character-api.client';
+import { CharacterApiClient } from '../../../core/http/character-api.client';
 
 const SIGNABLE_CHARACTERS_LIMIT = 20;
 

@@ -2,12 +2,11 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject } fr
 import { Router, RouterLink } from '@angular/router';
 import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
-import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 
 @Component({
   selector: 'cov-title-screen',
-  imports: [RouterLink, CovMainHeadingDirective, CovenantCrestMarkComponent],
+  imports: [RouterLink, CovMainHeadingDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './title-screen.component.html',
   styleUrl: './title-screen.component.scss',
@@ -17,30 +16,19 @@ export class TitleScreenComponent {
   readonly audioDirector = inject(GameAudioDirectorStore);
   private readonly router = inject(Router);
 
-  readonly audioActionLabel = computed(() => {
-    if (this.audio.muted() || !this.audio.musicEnabled()) {
-      return 'Música: Desativada';
-    }
-    if (this.audioDirector.isAwaitingGesture()) {
-      return 'Ativar Trilha Sonora';
-    }
-    return `♪ ${this.audioDirector.activeTrack().title}`;
-  });
+  readonly isMusicOn = computed(
+    () =>
+      !this.audio.muted() && this.audio.musicEnabled() && !this.audioDirector.isAwaitingGesture(),
+  );
 
   toggleTitleAudio(): void {
-    if (this.audio.muted()) {
-      this.audio.setMuted(false);
-    }
-    if (!this.audio.musicEnabled()) {
-      this.audio.setMusicEnabled(true);
-      this.audioDirector.unlockFromUserGesture();
+    if (this.isMusicOn()) {
+      this.audio.setMusicEnabled(false);
       return;
     }
-    if (this.audioDirector.isAwaitingGesture()) {
-      this.audioDirector.unlockFromUserGesture();
-      return;
-    }
-    this.audio.toggleMusic();
+    this.audio.setMuted(false);
+    this.audio.setMusicEnabled(true);
+    this.audioDirector.unlockFromUserGesture();
   }
 
   @HostListener('window:keydown', ['$event'])

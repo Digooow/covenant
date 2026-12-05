@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
 import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
@@ -7,9 +9,13 @@ import { CharacterCreatorFormComponent } from './components/character-creator-fo
 import { CharacterSheetViewComponent } from './components/character-sheet-view.component';
 import { CharacterStudioStore } from './services/character-studio.store';
 
+export const CREATE_CHARACTER_QUERY_PARAM = 'criar';
+const WORLD_ROUTE = '/mundo';
+
 @Component({
   selector: 'cov-character-studio-page',
   imports: [
+    RouterLink,
     CovMainHeadingDirective,
     CovenantCrestMarkComponent,
     CharacterCreatorFormComponent,
@@ -23,6 +29,9 @@ import { CharacterStudioStore } from './services/character-studio.store';
 export class CharacterStudioPageComponent {
   readonly store = inject(CharacterStudioStore);
   readonly auth = inject(AuthStore);
+  private readonly roster = inject(ActiveCharacterStore);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly pageTitle = computed(() => {
     const tab = this.store.activeTab();
@@ -32,9 +41,19 @@ export class CharacterStudioPageComponent {
   });
 
   constructor() {
+    const preferCreate = this.route.snapshot.queryParamMap.has(CREATE_CHARACTER_QUERY_PARAM);
     effect(() => {
       this.auth.isAuthenticated();
-      this.store.loadCharacters();
+      this.store.loadCharacters(preferCreate);
     });
+  }
+
+  enterWorld(): void {
+    const sheet = this.store.activeSheet();
+    if (!sheet) return;
+    if (this.auth.isAuthenticated()) {
+      this.roster.select(sheet.id);
+    }
+    void this.router.navigateByUrl(WORLD_ROUTE);
   }
 }

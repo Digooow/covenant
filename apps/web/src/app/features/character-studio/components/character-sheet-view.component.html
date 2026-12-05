@@ -1,6 +1,6 @@
 <div class="sheet-wrap">
   @if (isPreview()) {
-    <div class="cov-glass-card sheet-preview-banner">
+    <div class="cov-glass-panel sheet-preview-banner">
       <div class="sheet-preview-banner__copy">
         <strong>Prévia Interativa (Visitante):</strong>
         <span>
@@ -19,7 +19,7 @@
     </div>
   }
 
-  <header class="cov-glass-card sheet-hero">
+  <header class="cov-glass-panel sheet-hero">
     <cov-character-avatar-preview
       [appearance]="character().appearance"
       [displayName]="character().name"
@@ -60,7 +60,7 @@
   </header>
 
   <div class="sheet-columns">
-    <section class="cov-glass-card sheet-card" aria-label="Estados vitais e combate base">
+    <section class="cov-glass-panel sheet-card" aria-label="Estados vitais e combate base">
       <h2 class="sheet-card__title">Estados Vitais &amp; Parâmetros</h2>
 
       <ul class="vital-list">
@@ -101,12 +101,10 @@
       </dl>
     </section>
 
-    <section class="cov-glass-card sheet-card" aria-label="Atributos evoluídos por prática">
+    <section class="cov-glass-panel sheet-card" aria-label="Atributos evoluídos por prática">
       <div class="sheet-card__head">
         <h2 class="sheet-card__title">7 Atributos (Evolução por Prática)</h2>
-        <span class="cov-badge tabular-nums">
-          Pontos livres: {{ remainingLevelPoints() }}
-        </span>
+        <span class="cov-badge tabular-nums"> Pontos livres: {{ remainingLevelPoints() }} </span>
       </div>
 
       <ul class="sheet-attr-list">
@@ -191,7 +189,7 @@
 
   <cov-character-skill-practice [training]="trainingState()" />
 
-  <section class="cov-glass-card sheet-card" aria-label="Equipamento rudimentar de largada">
+  <section class="cov-glass-panel sheet-card" aria-label="Equipamento rudimentar de largada">
     <div class="sheet-card__head">
       <h2 class="sheet-card__title">Kit Rudimentar de Largada</h2>
       <span class="sheet-kit-weight tabular-nums">

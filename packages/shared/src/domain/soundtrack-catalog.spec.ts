@@ -14,8 +14,9 @@ import {
 } from './soundtrack-catalog';
 
 describe('soundtrack catalog & adaptive music resolver', () => {
-  it('registers all 9 Covenant tracks and validates audio event schemas', () => {
-    expect(MUSIC_TRACKS).toHaveLength(9);
+  it('registers all 42 Covenant tracks and validates audio event schemas', () => {
+    expect(MUSIC_TRACKS).toHaveLength(42);
+    expect(new Set(MUSIC_TRACKS.map((track) => track.assetPath)).size).toBe(42);
     for (const track of MUSIC_TRACKS) {
       expect(track.assetPath.startsWith('/assets/game/audio/mus_')).toBe(true);
       expect(track.assetPath.endsWith('.mp3')).toBe(true);
@@ -71,10 +72,13 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     expect(resolveActiveMusicResolution(state).track.id).toBe('city-orchard-bells');
 
     state = applyGameAudioEvent(state, { type: 'city.entered', cityId: 'cidadela-costeira' });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('rising-sun-oaths');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('cobblestone-mornings');
 
     state = applyGameAudioEvent(state, { type: 'time.changed', timeOfDay: 'night' });
     expect(resolveActiveMusicResolution(state).track.id).toBe('kingdom-silent-vigil');
+
+    state = applyGameAudioEvent(state, { type: 'city.entered', cityId: 'porto-alvor' });
+    expect(resolveActiveMusicResolution(state).track.id).toBe('merchants-midnight-shelf');
 
     state = applyGameAudioEvent(state, { type: 'city.entered', cityId: 'cidadela-do-pacto' });
     expect(resolveActiveMusicResolution(state).track.id).toBe('fallen-flute');

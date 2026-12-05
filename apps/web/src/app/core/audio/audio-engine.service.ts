@@ -1,7 +1,9 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, inject } from '@angular/core';
+import { resolveBackgroundVolumeFactor } from '@covenant/shared';
 import { AudioStore } from '../stores/audio.store';
 import { QualityStore } from '../stores/quality.store';
+import { WindowFocusStore } from '../stores/window-focus.store';
 
 export type UiToneKind = 'click' | 'confirm' | 'portal' | 'levelup' | 'rune' | 'alert' | 'war';
 
@@ -29,6 +31,7 @@ export class AudioEngineService implements OnDestroy {
   private readonly doc = inject(DOCUMENT);
   private readonly audioStore = inject(AudioStore);
   private readonly quality = inject(QualityStore);
+  private readonly windowFocus = inject(WindowFocusStore);
 
   private audioCtx: AudioContext | null = null;
 
@@ -36,7 +39,8 @@ export class AudioEngineService implements OnDestroy {
     if (!this.audioCtx) {
       return;
     }
-    if (this.doc.hidden && this.audioCtx.state === 'running') {
+    const keepsSfxInBackground = this.audioStore.backgroundSfxMode() !== 'off';
+    if (this.doc.hidden && !keepsSfxInBackground && this.audioCtx.state === 'running') {
       void this.audioCtx.suspend().catch(() => undefined);
     }
   };
@@ -58,10 +62,17 @@ export class AudioEngineService implements OnDestroy {
       return;
     }
 
+    const volumeFactor = resolveBackgroundVolumeFactor(
+      this.audioStore.backgroundSfxMode(),
+      this.windowFocus.isInBackground(),
+    );
+    if (volumeFactor <= 0) return;
+
     const ctx = this.ensureAudioContext();
     if (!ctx) return;
 
     const profile = UI_TONE_PROFILES[kind];
+    const peakGain = Math.max(0.0002, profile.peakGain * volumeFactor);
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -70,7 +81,7 @@ export class AudioEngineService implements OnDestroy {
       osc.frequency.setValueAtTime(profile.startHz, now);
       osc.frequency.exponentialRampToValueAtTime(profile.endHz, now + profile.durationSec);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(profile.peakGain, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + profile.durationSec);
       osc.connect(gain);
       gain.connect(ctx.destination);

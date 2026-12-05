@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  HostListener,
   computed,
   inject,
   input,
@@ -14,6 +13,11 @@ import { PLATFORM_MODULES, type PlatformModuleMeta } from '@covenant/shared';
 import { filter } from 'rxjs';
 import { AuthStore } from '../../core/stores/auth.store';
 import { RequiresAccountDirective } from '../directives/requires-account.directive';
+import {
+  DEVKIT_ASSISTANT_ICON,
+  HOME_HUB_ICON,
+  PLATFORM_MODULE_ICONS,
+} from './platform-module-icons';
 
 @Component({
   selector: 'cov-hud-modules-menu',
@@ -31,6 +35,9 @@ export class HudModulesMenuComponent {
   readonly closed = output<void>();
 
   readonly modules = PLATFORM_MODULES;
+  readonly moduleIcons = PLATFORM_MODULE_ICONS;
+  readonly homeIcon = HOME_HUB_ICON;
+  readonly devkitIcon = DEVKIT_ASSISTANT_ICON;
   readonly currentUrl = signal(this.router.url);
 
   readonly activeModule = computed<PlatformModuleMeta>(() => {
@@ -77,33 +84,5 @@ export class HudModulesMenuComponent {
 
   onLockedModuleSelected(): void {
     this.closed.emit();
-  }
-
-  @HostListener('window:keydown', ['$event'])
-  onShortcutKey(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    const target = event.target;
-    if (
-      target instanceof HTMLElement &&
-      (target.matches('input, textarea, select, [contenteditable]') ||
-        target.closest('dialog[open]') !== null)
-    ) {
-      return;
-    }
-
-    const matched = this.modules.find((mod) => mod.shortcut === event.key);
-    if (!matched) {
-      return;
-    }
-
-    event.preventDefault();
-    this.closed.emit();
-    if (matched.requiresAccount && !this.auth.canAccessProtectedFeatures()) {
-      this.auth.requestAccountAccess(matched.label, matched.summary, matched.route);
-      return;
-    }
-    void this.router.navigateByUrl(matched.route);
   }
 }

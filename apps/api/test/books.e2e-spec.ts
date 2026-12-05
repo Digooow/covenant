@@ -57,23 +57,27 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
     findUniqueOrThrow: jest.fn((args: { where: { id: string } }) =>
       Promise.resolve(books.get(args.where.id)),
     ),
-    create: jest.fn((args: { data: Record<string, unknown> }) => {
-      const now = new Date();
-      const row: BookRow = {
-        authorCharacterName: null,
-        signedAt: null,
-        publishedAt: null,
-        createdAt: now,
-        updatedAt: now,
-        ...args.data,
-        id: String(args.data['id']),
-        authorAccountId: String(args.data['authorAccountId']),
-        status: 'DRAFT',
-        revision: 1,
-      };
-      books.set(row.id, row);
-      return Promise.resolve(row);
-    }),
+    create: jest.fn(
+      (args: {
+        data: Record<string, unknown> & { id: string; authorAccountId: string };
+      }) => {
+        const now = new Date();
+        const row: BookRow = {
+          authorCharacterName: null,
+          signedAt: null,
+          publishedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          ...args.data,
+          id: args.data.id,
+          authorAccountId: args.data.authorAccountId,
+          status: 'DRAFT',
+          revision: 1,
+        };
+        books.set(row.id, row);
+        return Promise.resolve(row);
+      },
+    ),
     updateMany: jest.fn(
       (args: {
         where: Record<string, unknown>;

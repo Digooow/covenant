@@ -231,6 +231,39 @@
   --game-studio-text-shadow: 0 2px 10px rgba(8, 10, 14, 0.88);
   --game-studio-track-bg: rgba(255, 255, 255, 0.12);
   --game-studio-disabled-ink: #9aa6b2;
+
+  /* Vidro translúcido oficial (referência: Criação de Personagem) */
+  --game-glass-panel-bg: rgba(20, 24, 31, 0.56);
+  --game-glass-panel-border: rgba(214, 187, 132, 0.32);
+  --game-glass-panel-blur: blur(14px);
+  --game-glass-inset-bg: rgba(12, 15, 20, 0.42);
+  --game-glass-control-bg: rgba(16, 20, 26, 0.78);
+  --game-glass-control-bg-dense: rgba(16, 20, 26, 0.82);
+  --game-glass-control-blur: blur(12px);
+  --game-glass-border-gold: rgba(226, 196, 138, 0.72);
+  --game-glass-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  --game-glass-gold-bg: linear-gradient(
+    180deg,
+    rgba(168, 134, 74, 0.65) 0%,
+    rgba(112, 86, 44, 0.75) 100%
+  );
+  --game-glass-gold-bg-hover: linear-gradient(
+    180deg,
+    rgba(186, 150, 86, 0.75) 0%,
+    rgba(126, 97, 50, 0.85) 100%
+  );
+  --game-glass-gold-blur: blur(10px);
+  --game-glass-gold-inset:
+    inset 0 0 0 2px rgba(20, 16, 10, 0.35), inset 0 0 0 3px rgba(240, 216, 150, 0.28);
+  --game-glass-gold-ink: #fff8e8;
+  --game-pill-champagne-bg: linear-gradient(180deg, #f3e4c3 0%, #d8be8a 100%);
+  --game-pill-champagne-bg-hover: linear-gradient(180deg, #f8ecd2 0%, #e2c996 100%);
+  --game-pill-champagne-glow: 0 0 16px rgba(243, 228, 195, 0.38);
+  --game-pill-champagne-ink: #22190a;
+  --game-icon-gold: rgba(226, 196, 138, 0.9);
+  --game-icon-size: 1.375rem;
+  /* Alinha o personagem ao centro do arco/pedestal do cenário "Pavilhão da Forja" */
+  --game-forge-stage-offset-x: 1vw;
 }
 
 @media (forced-colors: active) {
@@ -297,5 +330,22 @@
     --game-studio-text-shadow: none;
     --game-studio-track-bg: CanvasText;
     --game-studio-disabled-ink: GrayText;
+
+    --game-glass-panel-bg: Canvas;
+    --game-glass-panel-border: CanvasText;
+    --game-glass-inset-bg: Canvas;
+    --game-glass-control-bg: ButtonFace;
+    --game-glass-control-bg-dense: ButtonFace;
+    --game-glass-border-gold: ButtonText;
+    --game-glass-text-shadow: none;
+    --game-glass-gold-bg: ButtonFace;
+    --game-glass-gold-bg-hover: Highlight;
+    --game-glass-gold-inset: none;
+    --game-glass-gold-ink: ButtonText;
+    --game-pill-champagne-bg: ButtonFace;
+    --game-pill-champagne-bg-hover: Highlight;
+    --game-pill-champagne-glow: none;
+    --game-pill-champagne-ink: ButtonText;
+    --game-icon-gold: CanvasText;
   }
 }

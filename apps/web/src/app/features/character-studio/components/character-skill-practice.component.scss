@@ -41,7 +41,7 @@
   padding: var(--game-space-2) var(--game-space-3);
   border-radius: var(--game-radius-sm);
   border: 1px solid var(--game-rpg-brass);
-  background: var(--game-surface-solid);
+  background: var(--game-glass-inset-bg);
 }
 
 .practice-archetype__tag {
@@ -73,7 +73,7 @@
   padding: var(--game-space-3);
   border-radius: var(--game-radius-sm);
   border: 1px solid var(--game-holo-border);
-  background: var(--game-holo-surface);
+  background: var(--game-glass-inset-bg);
 }
 
 .practice-feed__head {
@@ -97,7 +97,7 @@
   padding: 0.2rem 0.55rem;
   border-radius: var(--game-radius-pill);
   border: 1px solid var(--game-border-subtle);
-  background: var(--game-surface-solid);
+  background: var(--game-glass-inset-bg);
   font-size: 0.72rem;
   color: var(--game-ink-primary);
 }
@@ -121,7 +121,7 @@
   padding: var(--game-space-3);
   border-radius: var(--game-radius-sm);
   border: 1px solid var(--game-border-subtle);
-  background: var(--game-surface-solid);
+  background: var(--game-glass-inset-bg);
 }
 
 .practice-row__head {

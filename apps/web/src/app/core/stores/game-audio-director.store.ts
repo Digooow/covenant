@@ -7,16 +7,21 @@ import {
   type GameAudioEvent,
   type GameMusicState,
   INITIAL_GAME_MUSIC_STATE,
+  type MusicSelection,
   type RegionId,
   type WorldTimeOfDay,
   applyGameAudioEvent,
   mapRouteUrlToScreenContext,
   resolveActiveMusicResolution,
+  resolveBackgroundVolumeFactor,
+  resolveNextMusicSelection,
+  resolvePlayableMusicResolution,
 } from '@covenant/shared';
 import { filter } from 'rxjs';
 import { AudioEngineService } from '../audio/audio-engine.service';
 import { MusicPlayerService } from '../audio/music-player.service';
 import { AudioStore } from './audio.store';
+import { WindowFocusStore } from './window-focus.store';
 
 export interface AudioTransitionLogEntry {
   readonly id: number;
@@ -34,13 +39,17 @@ export class GameAudioDirectorStore {
   private readonly audioStore = inject(AudioStore);
   private readonly audioEngine = inject(AudioEngineService);
   private readonly musicPlayer = inject(MusicPlayerService);
+  private readonly windowFocus = inject(WindowFocusStore);
 
   private readonly stateSignal = signal<GameMusicState>(INITIAL_GAME_MUSIC_STATE);
   private readonly historySignal = signal<readonly AudioTransitionLogEntry[]>([]);
   private nextEntryId = 1;
 
   readonly state = this.stateSignal.asReadonly();
-  readonly resolution = computed(() => resolveActiveMusicResolution(this.stateSignal()));
+  readonly resolution = computed(() =>
+    resolvePlayableMusicResolution(this.stateSignal(), this.audioStore.musicSelection()),
+  );
+  readonly musicSelection = this.audioStore.musicSelection;
   readonly activeTrack = computed(() => this.resolution().track);
   readonly transitionReason = computed(() => this.resolution().reason);
   readonly contextLabel = computed(() => this.resolution().contextLabel);
@@ -73,11 +82,17 @@ export class GameAudioDirectorStore {
 
     effect(() => {
       const current = this.resolution();
+      const backgroundMode = this.audioStore.backgroundMusicMode();
+      const volumeFactor = resolveBackgroundVolumeFactor(
+        backgroundMode,
+        this.windowFocus.isInBackground(),
+      );
       this.musicPlayer.syncTrack({
         track: current.track,
         enabled: this.audioStore.musicEnabled(),
         muted: this.audioStore.muted(),
-        masterVolume: this.audioStore.musicVolume(),
+        masterVolume: this.audioStore.musicVolume() * volumeFactor,
+        keepPlayingWhenHidden: backgroundMode !== 'off',
       });
     });
   }
@@ -108,6 +123,20 @@ export class GameAudioDirectorStore {
 
   unlockFromUserGesture(): void {
     this.musicPlayer.unlockFromUserGesture();
+  }
+
+  /** Escolha do jogador nas Configurações: `adaptive` devolve o controle ao diretor musical. */
+  selectMusic(selection: MusicSelection): void {
+    this.audioStore.setMusicSelection(selection);
+    this.unlockFromUserGesture();
+    const current = this.resolution();
+    this.recordTransition(current.track.title, current.contextLabel, current.reason);
+  }
+
+  skipToNextTrack(): void {
+    this.selectMusic(
+      resolveNextMusicSelection(this.audioStore.musicSelection(), this.activeTrack().id),
+    );
   }
 
   previewOrigin(originKey: CharacterOriginKey): void {

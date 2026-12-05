@@ -1,8 +1,6 @@
 @if (fullscreen()) {
   @if (canUseWebGl()) {
-    <canvas #glCanvas class="char-stage__canvas">
-      Modelo 3D de {{ resolvedName() }}
-    </canvas>
+    <canvas #glCanvas class="char-stage__canvas"> Modelo 3D de {{ resolvedName() }} </canvas>
   } @else {
     <div class="char-stage__fallback">
       <div class="char-holo__emblem">
@@ -22,16 +20,14 @@
         <span class="char-holo__loading" aria-live="polite">Sincronizando 3D</span>
       }
 
-      <div class="char-holo__scanlines" aria-hidden="true"></div>
+      @if (!compact()) {
+        <div class="char-holo__scanlines" aria-hidden="true"></div>
+      }
 
       @if (canUseWebGl()) {
-        <canvas #glCanvas class="char-holo__canvas">
-          Holograma 3D de {{ resolvedName() }}
-        </canvas>
+        <canvas #glCanvas class="char-holo__canvas"> Holograma 3D de {{ resolvedName() }} </canvas>
       } @else {
         <div class="char-holo__fallback">
-          <div class="char-holo__beam" aria-hidden="true"></div>
-          <div class="char-holo__pedestal" aria-hidden="true"></div>
           <div class="char-holo__emblem">
             <span class="char-holo__emblem-tag">{{ bodyMeta().label }}</span>
             <strong class="char-holo__emblem-title">Holograma Ativo</strong>

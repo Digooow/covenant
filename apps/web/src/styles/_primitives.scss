@@ -43,6 +43,20 @@
     background: var(--game-glass-bg-lite);
   }
 
+  .cov-glass-panel {
+    position: relative;
+    border-radius: var(--game-radius-xs);
+    border: 1px solid var(--game-glass-panel-border);
+    background: var(--game-glass-panel-bg);
+    box-shadow: var(--game-shadow-md);
+    backdrop-filter: var(--game-glass-panel-blur);
+  }
+
+  html[data-perf-tier='lite'] .cov-glass-panel {
+    backdrop-filter: none;
+    background: var(--game-studio-glass-bg-lite);
+  }
+
   .cov-divider {
     display: block;
     inline-size: 100%;
@@ -60,10 +74,8 @@
     min-block-size: 2.75rem;
     padding: 0.5rem 1.25rem;
     border-radius: 0.45rem;
-    border: 1px solid var(--game-border-silver-soft);
-    border-image: url('/assets/ui-kit/button-ghost-normal.png') 38 fill / 16px / 0 stretch;
-    background-color: var(--game-ghost-bg);
-    background-clip: padding-box;
+    border: 1px solid var(--game-glass-border-gold);
+    background: var(--game-glass-control-bg);
     color: var(--game-ink-gold);
     font: inherit;
     font-size: 0.75rem;
@@ -71,73 +83,81 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     text-decoration: none;
+    text-shadow: var(--game-glass-text-shadow);
     cursor: pointer;
     transition:
       filter var(--game-motion-fast-ms) ease,
       color var(--game-motion-fast-ms) ease,
+      border-color var(--game-motion-fast-ms) ease,
       transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
   }
 
+  @supports (backdrop-filter: blur(10px)) {
+    .cov-btn {
+      backdrop-filter: var(--game-glass-control-blur);
+    }
+
+    .cov-btn--primary {
+      backdrop-filter: var(--game-glass-gold-blur);
+    }
+  }
+
   .cov-btn:hover:not(:disabled) {
-    border-image-source: url('/assets/ui-kit/button-ghost-hover.png');
-    background-color: var(--game-ghost-bg-hover);
+    border-color: var(--game-gold-light);
+    background: var(--game-glass-control-bg-dense);
     color: var(--game-ink-primary);
   }
 
   .cov-btn:active:not(:disabled) {
-    border-image-source: url('/assets/ui-kit/button-ghost-pressed.png');
     transform: translateY(1px) scale(0.988);
   }
 
   .cov-btn:disabled {
-    border-image-source: url('/assets/ui-kit/button-ghost-disabled.png');
     opacity: 0.6;
     cursor: not-allowed;
   }
 
   .cov-btn--primary {
-    border-color: var(--game-border-gold);
-    border-image-source: url('/assets/ui-kit/button-primary-normal.png');
-    background-color: var(--game-gold-btn-bg);
-    color: var(--game-gold-btn-ink);
+    background: var(--game-glass-gold-bg);
+    color: var(--game-glass-gold-ink);
+    box-shadow: var(--game-glass-gold-inset);
   }
 
   .cov-btn--primary:hover:not(:disabled) {
-    border-image-source: url('/assets/ui-kit/button-primary-hover.png');
-    background-color: var(--game-gold-btn-hover);
-    color: var(--game-gold-btn-ink);
+    background: var(--game-glass-gold-bg-hover);
+    color: var(--game-glass-gold-ink);
   }
 
   .cov-btn--primary:active:not(:disabled) {
-    border-image-source: url('/assets/ui-kit/button-primary-pressed.png');
-    background-color: var(--game-gold-btn-pressed);
-    color: var(--game-gold-btn-ink);
+    filter: brightness(0.92);
   }
 
   .cov-btn--primary:disabled {
-    border-image-source: url('/assets/ui-kit/button-primary-disabled.png');
-    background-color: var(--game-surface-elevated);
-    color: var(--game-ink-primary);
+    background: var(--game-glass-control-bg);
+    color: var(--game-ink-muted);
+    box-shadow: none;
   }
 
   .cov-btn--secondary,
   .cov-btn--ghost {
-    border-image-source: url('/assets/ui-kit/button-ghost-normal.png');
-    background-color: var(--game-ghost-bg);
+    background: var(--game-glass-control-bg);
     color: var(--game-ink-gold);
   }
 
   .cov-btn--danger {
     border-color: var(--game-danger);
-    border-image-source: url('/assets/ui-kit/button-danger-normal.png');
-    background-color: var(--game-crimson);
+    background: var(--game-crimson);
     color: var(--game-ink-on-accent);
   }
 
   .cov-btn--danger:hover:not(:disabled) {
-    border-image-source: url('/assets/ui-kit/button-danger-hover.png');
-    background-color: var(--game-crimson-deep);
+    border-color: var(--game-danger);
+    background: var(--game-crimson-deep);
     color: var(--game-ink-on-accent);
+  }
+
+  html[data-perf-tier='lite'] .cov-btn {
+    backdrop-filter: none;
   }
 
   .cov-chip {

@@ -1,5 +1,12 @@
 import type { HttpTestingController } from '@angular/common/http/testing';
-import type { AccountProfile } from '@covenant/shared';
+import {
+  type AccountProfile,
+  CHARACTER_INITIAL_PRESETS,
+  type CharacterSheet,
+  buildInitialAttributes,
+  computeCharacterDerivedVitals,
+  getCharacterOriginByKey,
+} from '@covenant/shared';
 
 const TEST_STORAGE_KEYS = [
   'covenant_perf_pref',
@@ -9,6 +16,11 @@ const TEST_STORAGE_KEYS = [
   'covenant_audio_sfx',
   'covenant_audio_music',
   'covenant_audio_music_volume',
+  'covenant_lgpd_ack',
+  'covenant_active_character',
+  'covenant_systems_sidebar_pinned',
+  'backgroundMusicMode',
+  'backgroundSfxMode',
 ] as const;
 
 export function resetBrowserPreferencesState(): void {
@@ -46,6 +58,67 @@ export function createAccountFixture(overrides?: Partial<AccountProfile>): Accou
     lastX: 400,
     lastY: 320,
     createdAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+export function createCharacterSheetFixture(overrides?: Partial<CharacterSheet>): CharacterSheet {
+  const balanced = CHARACTER_INITIAL_PRESETS[0];
+  if (!balanced) {
+    throw new Error('Missing default balanced preset.');
+  }
+  const attrs = buildInitialAttributes(balanced.allocation);
+  const vitals = computeCharacterDerivedVitals(1, attrs);
+  const origin = getCharacterOriginByKey('settler');
+  const now = new Date().toISOString();
+
+  return {
+    id: '660e8400-e29b-41d4-a716-446655440000',
+    accountId: '550e8400-e29b-41d4-a716-446655440000',
+    name: 'Kael Norte',
+    originKey: origin.key,
+    originLabel: origin.label,
+    startingRegionName: origin.startingRegionName,
+    classlessMode: true,
+    appearance: {
+      bodyModel: 'male',
+      skinTone: 'ochre',
+      hairStyle: 'short',
+      hairColor: 'obsidian',
+      outfitStyle: 'tunic',
+      outfitColor: 'forest',
+    },
+    level: 1,
+    totalSkillMilestones: 12,
+    availableAttributePoints: 2,
+    hexQ: origin.startingHex.q,
+    hexR: origin.startingHex.r,
+    hexZ: origin.startingHex.z,
+    presenceMode: 'ONLINE',
+    attributes: attrs,
+    vitals: {
+      hpCurrent: vitals.hpMax,
+      hpMax: vitals.hpMax,
+      staminaCurrent: vitals.staminaMax,
+      staminaMax: vitals.staminaMax,
+      manaCurrent: vitals.manaMax,
+      manaMax: vitals.manaMax,
+      hungerCurrent: 100,
+      hungerMax: 100,
+      thirstCurrent: 100,
+      thirstMax: 100,
+      fatigueCurrent: 0,
+      fatigueMax: 100,
+      carryCapacityKg: vitals.carryCapacityKg,
+      starterKitWeightKg: 4.2,
+      baseDodgeRating: vitals.baseDodgeRating,
+      baseDetectionRadius: vitals.baseDetectionRadius,
+      curseResistanceBase: vitals.curseResistanceBase,
+      companionSlots: vitals.companionSlots,
+    },
+    starterKit: [...origin.starterKit],
+    createdAt: now,
+    updatedAt: now,
     ...overrides,
   };
 }

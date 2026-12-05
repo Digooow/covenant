@@ -1129,8 +1129,21 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
   assert.deepEqual(manifestErrors, []);
 
   const audioDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game', 'audio');
-  const audioFiles = fs.readdirSync(audioDir).filter((f) => f.endsWith('.mp3'));
-  assert.equal(audioFiles.length, 9, 'Todos os 9 temas MP3 autorais devem estar em assets/game/audio/');
+  const audioFiles = fs
+    .readdirSync(audioDir)
+    .filter((f) => f.endsWith('.mp3'))
+    .sort((a, b) => a.localeCompare(b));
+  const gameManifest = JSON.parse(fs.readFileSync(path.join(audioDir, '..', 'asset-manifest.json'), 'utf8'));
+  const manifestAudioFiles = JSON.stringify(gameManifest)
+    .match(/audio\/[\w.-]+\.mp3/g)
+    .map((entry) => entry.slice('audio/'.length))
+    .sort((a, b) => a.localeCompare(b));
+  assert.ok(audioFiles.length >= 9, 'Os 9 temas MP3 autorais originais devem continuar em assets/game/audio/');
+  assert.deepEqual(
+    audioFiles,
+    manifestAudioFiles,
+    'Cada MP3 em assets/game/audio/ deve estar registrado no asset-manifest.json (e vice-versa)',
+  );
 
   const uiGateSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
   const e2eFixtureSource = fs.readFileSync(

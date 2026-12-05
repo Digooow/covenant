@@ -1,11 +1,23 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import {
+  type BackgroundAudioMode,
+  BackgroundAudioModeSchema,
+  DEFAULT_BACKGROUND_MUSIC_MODE,
+  DEFAULT_BACKGROUND_SFX_MODE,
+  MUSIC_SELECTION_ADAPTIVE,
+  type MusicSelection,
+  parseMusicSelection,
+} from '@covenant/shared';
 import { PrivacyConsentStore } from './privacy-consent.store';
 
 export const AUDIO_MUTED_STORAGE_KEY = 'covenant_audio_muted';
 export const AUDIO_SFX_STORAGE_KEY = 'covenant_audio_sfx';
 export const AUDIO_MUSIC_STORAGE_KEY = 'covenant_audio_music';
 export const AUDIO_MUSIC_VOLUME_STORAGE_KEY = 'covenant_audio_music_volume';
+export const AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY = 'backgroundMusicMode';
+export const AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY = 'backgroundSfxMode';
+export const AUDIO_MUSIC_SELECTION_STORAGE_KEY = 'covenant_audio_music_selection';
 
 export const DEFAULT_MUSIC_VOLUME = 0.45;
 
@@ -25,11 +37,22 @@ export class AudioStore {
   private readonly sfxEnabledSignal = signal(true);
   private readonly musicEnabledSignal = signal(true);
   private readonly musicVolumeSignal = signal(DEFAULT_MUSIC_VOLUME);
+  private readonly backgroundMusicModeSignal = signal<BackgroundAudioMode>(
+    DEFAULT_BACKGROUND_MUSIC_MODE,
+  );
+  private readonly backgroundSfxModeSignal = signal<BackgroundAudioMode>(
+    DEFAULT_BACKGROUND_SFX_MODE,
+  );
+  private readonly musicSelectionSignal = signal<MusicSelection>(MUSIC_SELECTION_ADAPTIVE);
 
   readonly muted = this.mutedSignal.asReadonly();
   readonly sfxEnabled = this.sfxEnabledSignal.asReadonly();
   readonly musicEnabled = this.musicEnabledSignal.asReadonly();
   readonly musicVolume = this.musicVolumeSignal.asReadonly();
+  readonly backgroundMusicMode = this.backgroundMusicModeSignal.asReadonly();
+  readonly backgroundSfxMode = this.backgroundSfxModeSignal.asReadonly();
+  /** `adaptive` segue o diretor musical; um id de faixa fixa a música escolhida pelo jogador. */
+  readonly musicSelection = this.musicSelectionSignal.asReadonly();
 
   constructor() {
     this.privacy.registerNonEssentialStorageKey(
@@ -37,6 +60,9 @@ export class AudioStore {
       AUDIO_SFX_STORAGE_KEY,
       AUDIO_MUSIC_STORAGE_KEY,
       AUDIO_MUSIC_VOLUME_STORAGE_KEY,
+      AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY,
+      AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY,
+      AUDIO_MUSIC_SELECTION_STORAGE_KEY,
     );
     this.mutedSignal.set(this.readBooleanFlag(AUDIO_MUTED_STORAGE_KEY, false));
     this.sfxEnabledSignal.set(this.readBooleanFlag(AUDIO_SFX_STORAGE_KEY, true));
@@ -44,6 +70,34 @@ export class AudioStore {
     this.musicVolumeSignal.set(
       this.readNumericValue(AUDIO_MUSIC_VOLUME_STORAGE_KEY, DEFAULT_MUSIC_VOLUME),
     );
+    this.backgroundMusicModeSignal.set(
+      this.readBackgroundMode(
+        AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY,
+        DEFAULT_BACKGROUND_MUSIC_MODE,
+      ),
+    );
+    this.backgroundSfxModeSignal.set(
+      this.readBackgroundMode(AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY, DEFAULT_BACKGROUND_SFX_MODE),
+    );
+    this.musicSelectionSignal.set(
+      parseMusicSelection(this.readStorageItem(AUDIO_MUSIC_SELECTION_STORAGE_KEY)),
+    );
+  }
+
+  setMusicSelection(selection: MusicSelection): void {
+    const normalized = parseMusicSelection(selection);
+    this.musicSelectionSignal.set(normalized);
+    this.persistValue(AUDIO_MUSIC_SELECTION_STORAGE_KEY, normalized);
+  }
+
+  setBackgroundMusicMode(mode: BackgroundAudioMode): void {
+    this.backgroundMusicModeSignal.set(mode);
+    this.persistValue(AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY, mode);
+  }
+
+  setBackgroundSfxMode(mode: BackgroundAudioMode): void {
+    this.backgroundSfxModeSignal.set(mode);
+    this.persistValue(AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY, mode);
   }
 
   toggleMute(): void {
@@ -95,6 +149,11 @@ export class AudioStore {
     if (raw === 'true') return true;
     if (raw === 'false') return false;
     return fallback;
+  }
+
+  private readBackgroundMode(key: string, fallback: BackgroundAudioMode): BackgroundAudioMode {
+    const parsed = BackgroundAudioModeSchema.safeParse(this.readStorageItem(key));
+    return parsed.success ? parsed.data : fallback;
   }
 
   private readNumericValue(key: string, fallback: number): number {

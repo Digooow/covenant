@@ -24,7 +24,7 @@ export const UNDER_CONSTRUCTION_MODULES: Record<
   world: {
     id: 'world',
     route: '/mundo',
-    tabLabel: '2 Mundo Vivo',
+    tabLabel: 'Mundo Vivo',
     requiresAccount: true,
     badge: 'MÓDULO 02 · MUNDO HEXAGONAL VIVO · EM DESENVOLVIMENTO',
     title: 'Mundo Vivo — Módulo em construção',
@@ -54,7 +54,7 @@ export const UNDER_CONSTRUCTION_MODULES: Record<
   combat: {
     id: 'combat',
     route: '/combate',
-    tabLabel: '3 Arena & Guildas',
+    tabLabel: 'Arena & Guildas',
     requiresAccount: true,
     badge: 'MÓDULO 03 · COMBATE TÁTICO & ECONOMIA · EM DESENVOLVIMENTO',
     title: 'Arena & Guildas — Módulo em construção',

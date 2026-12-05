@@ -57,13 +57,20 @@ export const SCENARIOS_CATALOG: readonly ScenarioDefinition[] = [
   ...CONCRETE_SCENARIOS,
 ];
 
+/** Rotas com cenário fixo, que ignoram a escolha manual de Configurações. */
+export function resolveLockedRouteScenarioId(url: string): 'criacao' | null {
+  const cleanUrl = url.split('?')[0] ?? '/';
+  return cleanUrl.startsWith('/personagem') ? 'criacao' : null;
+}
+
 export function resolveRouteScenarioId(url: string): Exclude<ScenarioId, 'contextual'> {
   const cleanUrl = url.split('?')[0] ?? '/';
   if (cleanUrl === '' || cleanUrl === '/') {
     return 'titulo';
   }
-  if (cleanUrl.startsWith('/personagem')) {
-    return 'criacao';
+  const lockedScenario = resolveLockedRouteScenarioId(cleanUrl);
+  if (lockedScenario) {
+    return lockedScenario;
   }
   if (cleanUrl.startsWith('/mundo') || cleanUrl.startsWith('/combate')) {
     return 'vale';

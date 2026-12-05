@@ -1,0 +1,90 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { MUSIC_TRACKS } from '@covenant/shared';
+import { AUDIO_ELEMENT_FACTORY, type AudioDeckHandle } from '../../core/audio/music-player.service';
+import { AudioStore } from '../../core/stores/audio.store';
+import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
+import { resetBrowserPreferencesState } from '../../testing/test-fixtures.spec-helper';
+import { HudSettingsMenuComponent } from './hud-settings-menu.component';
+
+function createSilentDeck(): AudioDeckHandle {
+  return {
+    src: '',
+    loop: false,
+    volume: 1,
+    muted: false,
+    preload: 'auto',
+    paused: true,
+    play: () => Promise.resolve(),
+    pause: () => undefined,
+  };
+}
+
+describe('HudSettingsMenuComponent · Trilha Sonora', () => {
+  beforeEach(async () => {
+    resetBrowserPreferencesState();
+    await TestBed.configureTestingModule({
+      imports: [HudSettingsMenuComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AUDIO_ELEMENT_FACTORY, useValue: createSilentDeck },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    resetBrowserPreferencesState();
+  });
+
+  function render() {
+    const fixture = TestBed.createComponent(HudSettingsMenuComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('lista o modo adaptativo e todas as faixas do catálogo no seletor', () => {
+    const { root } = render();
+    const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(select.options).toHaveLength(MUSIC_TRACKS.length + 1);
+    expect(select.options[0]?.textContent?.trim()).toBe('Adaptativa (Oficial)');
+    expect(select.querySelectorAll('optgroup').length).toBeGreaterThan(1);
+  });
+
+  it('troca a música pelo seletor, pelo botão de próxima faixa e volta ao adaptativo', () => {
+    const { fixture, root } = render();
+    const director = TestBed.inject(GameAudioDirectorStore);
+    const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
+
+    select.value = 'gods-complain';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(director.musicSelection()).toBe('gods-complain');
+    expect(director.activeTrack().id).toBe('gods-complain');
+    expect(root.textContent).toContain('Tocando: Where the Gods Complain');
+
+    const buttons = Array.from(
+      root.querySelectorAll('#cov-settings-popover .hud-settings-option'),
+    ) as HTMLButtonElement[];
+    buttons.find((btn) => btn.textContent?.includes('Trocar faixa'))?.click();
+    fixture.detectChanges();
+    expect(director.musicSelection()).toBe('iron-bites-dark');
+
+    buttons.find((btn) => btn.textContent?.trim() === 'Adaptativa')?.click();
+    fixture.detectChanges();
+    expect(director.musicSelection()).toBe('adaptive');
+  });
+
+  it('desabilita o seletor quando a música está desligada', () => {
+    const { fixture, root } = render();
+    TestBed.inject(AudioStore).setMusicEnabled(false);
+    fixture.detectChanges();
+    const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+  });
+});

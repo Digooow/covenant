@@ -7,6 +7,8 @@ export interface MusicPlaybackTarget {
   readonly enabled: boolean;
   readonly muted: boolean;
   readonly masterVolume: number;
+  /** Quando verdadeiro, a trilha continua tocando com a aba oculta (modos `low`/`keep`). */
+  readonly keepPlayingWhenHidden?: boolean;
 }
 
 export type MusicPlaybackStatus = 'idle' | 'awaiting-gesture' | 'playing' | 'paused' | 'muted';
@@ -81,7 +83,7 @@ export class MusicPlayerService implements OnDestroy {
   };
 
   private readonly onVisibilityChange = () => {
-    if (this.doc.hidden) {
+    if (this.doc.hidden && !this.latestTarget?.keepPlayingWhenHidden) {
       this.pauseAllDecks('paused');
       return;
     }
@@ -144,7 +146,7 @@ export class MusicPlayerService implements OnDestroy {
       return;
     }
 
-    if (this.doc.hidden) {
+    if (this.doc.hidden && !target.keepPlayingWhenHidden) {
       this.pauseAllDecks('paused');
       return;
     }

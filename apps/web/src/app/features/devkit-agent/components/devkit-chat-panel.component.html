@@ -113,7 +113,7 @@
         </div>
       </div>
     } @else {
-      <ul class="devkit-messages">
+      <ul class="devkit-messages chat-messages">
         @for (msg of activeThread()!.messages; track msg.id) {
           <li class="devkit-msg" [class.devkit-msg--user]="msg.role === 'user'">
             <div class="devkit-msg__meta">

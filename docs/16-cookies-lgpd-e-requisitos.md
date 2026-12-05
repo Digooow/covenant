@@ -23,7 +23,11 @@ A plataforma adota arquitetura **BFF (Backend-for-Frontend)** com **zero JWT ou 
 | :--- | :--- | :--- | :--- |
 | **`covenant_perf_pref`** | [quality.store.ts](../apps/web/src/app/core/stores/quality.store.ts) | Preferência de tier gráfico (`auto \| ultra \| balanced \| lite`) | Não é gravada; limpeza imediata ao revogar preferências locais. |
 | **`covenant_cenario_ativo` / `covenant_cenario_auto`** | [scenario.store.ts](../apps/web/src/app/core/stores/scenario.store.ts) | Cenário selecionado (`cidadela` ativo por padrão; `ScenarioIdSchema` também aceita `floresta` e `cidade` legados) e rotação automática | Não são gravadas; limpeza imediata ao revogar preferências locais. |
-| **`covenant_audio_*`** (`muted`, `sfx`, `music`, `music_volume`) | [audio.store.ts](../apps/web/src/app/core/stores/audio.store.ts) | Preferências de áudio (mudo global, efeitos táteis, música do jogo e volume da trilha) | Não são gravadas; limpeza imediata ao revogar preferências locais. |
+| **`covenant_audio_*`** (`muted`, `sfx`, `music`, `music_volume`, `music_selection`) | [audio.store.ts](../apps/web/src/app/core/stores/audio.store.ts) | Preferências de áudio (mudo global, efeitos táteis, música do jogo, volume e faixa escolhida da trilha) | Não são gravadas; limpeza imediata ao revogar preferências locais. |
+| **`backgroundMusicMode` / `backgroundSfxMode`** | [audio.store.ts](../apps/web/src/app/core/stores/audio.store.ts) | Comportamento da música e dos efeitos com a aba oculta ou janela sem foco (`off`, `low` = 25%, `keep`) | Não são gravadas; limpeza imediata ao revogar preferências locais. |
+| **`covenant_active_character`** | [active-character.store.ts](../apps/web/src/app/core/stores/active-character.store.ts) | ID do personagem ativo escolhido no menu da conta | Não é gravada; limpeza imediata ao revogar preferências locais. |
+| **`covenant_systems_sidebar_pinned`** | [hud-layout.store.ts](../apps/web/src/app/core/stores/hud-layout.store.ts) | Se a barra lateral de sistemas fica fixada ou em auto-ocultar | Não é gravada; limpeza imediata ao revogar preferências locais. |
+| **`covenant_lgpd_ack`** | [privacy-consent.store.ts](../apps/web/src/app/core/stores/privacy-consent.store.ts) | Data em que o aviso de Cookies & LGPD foi aceito ou fechado (a barra só aparece enquanto a chave não existe; o modal continua disponível em `Configurações > Privacidade` e no rodapé) | **Essencial:** sempre gravada, pois registra a ciência do próprio aviso. |
 
 ---
 

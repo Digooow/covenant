@@ -5,12 +5,7 @@ import { AuthStore } from '../../core/stores/auth.store';
 import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { RequiresAccountDirective } from '../../shared/directives/requires-account.directive';
-
-const MODULE_ICONS: Readonly<Record<PlatformModuleMeta['id'], string>> = {
-  character: '/assets/icons/icon-helmet.png',
-  world: '/assets/icons/icon-map.png',
-  combat: '/assets/icons/icon-arena.png',
-};
+import { PLATFORM_MODULE_ICONS } from '../../shared/hud/platform-module-icons';
 
 @Component({
   selector: 'cov-home-hub',
@@ -29,7 +24,7 @@ export class HomeHubComponent {
   readonly modules = PLATFORM_MODULES;
 
   moduleIconSrc(id: PlatformModuleMeta['id']): string {
-    return MODULE_ICONS[id];
+    return PLATFORM_MODULE_ICONS[id];
   }
 
   requestAccountLogin(): void {

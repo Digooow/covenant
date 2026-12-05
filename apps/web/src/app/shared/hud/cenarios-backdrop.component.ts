@@ -16,6 +16,7 @@ import { QualityStore } from '../../core/stores/quality.store';
 import {
   type ScenarioDefinition,
   ScenarioStore,
+  resolveLockedRouteScenarioId,
   resolveRouteScenarioId,
 } from '../../core/stores/scenario.store';
 
@@ -64,6 +65,10 @@ export class CenariosBackdropComponent implements OnDestroy {
   );
 
   readonly effectiveScenarioId = computed(() => {
+    const lockedScenario = resolveLockedRouteScenarioId(this.currentUrl());
+    if (lockedScenario) {
+      return lockedScenario;
+    }
     const selected = this.scenarioStore.activeScenario();
     if (selected !== 'contextual') {
       return selected;

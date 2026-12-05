@@ -2,6 +2,7 @@ import * as z from 'zod';
 
 export const KAFKA_TOPICS = {
   WORLD_EVENTS: 'covenant.world.events.v1',
+  WORLD_PRESENCE: 'covenant.world.presence.v1',
   NOTIFICATIONS_EMAIL: 'covenant.notifications.email.v1',
   CHARACTER_EVENTS: 'covenant.character.events.v1',
   COMBAT_RESULTS: 'covenant.combat.results.v1',

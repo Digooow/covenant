@@ -12,58 +12,13 @@ import type {
   OtpStore,
   SessionRepository,
 } from '../modules/auth/auth-storage.ports';
+import {
+  INCRBY_WITH_TTL_LUA_SCRIPT,
+  INCR_WITH_TTL_LUA_SCRIPT,
+  THROTTLE_LUA_SCRIPT,
+} from './redis-lua.scripts';
 
 type ThrottleRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>;
-
-const THROTTLE_LUA_SCRIPT = `
-local hitsKey = KEYS[1]
-local blockKey = KEYS[2]
-local ttlMs = tonumber(ARGV[1])
-local limit = tonumber(ARGV[2])
-local blockMs = tonumber(ARGV[3])
-
-local blockTtl = redis.call('PTTL', blockKey)
-if blockTtl > 0 then
-  local hits = tonumber(redis.call('GET', hitsKey) or '0')
-  return { hits, math.ceil(ttlMs / 1000), 1, math.ceil(blockTtl / 1000) }
-end
-
-local hits = redis.call('INCR', hitsKey)
-if hits == 1 then
-  redis.call('PEXPIRE', hitsKey, ttlMs)
-end
-
-local currentTtl = redis.call('PTTL', hitsKey)
-if currentTtl < 0 then
-  redis.call('PEXPIRE', hitsKey, ttlMs)
-  currentTtl = ttlMs
-end
-
-if hits > limit and blockMs > 0 then
-  redis.call('SET', blockKey, '1', 'PX', blockMs)
-  return { hits, math.ceil(currentTtl / 1000), 1, math.ceil(blockMs / 1000) }
-end
-
-return { hits, math.ceil(currentTtl / 1000), 0, 0 }
-`;
-
-const INCR_WITH_TTL_LUA_SCRIPT = `
-local current = redis.call('INCR', KEYS[1])
-if current == 1 or redis.call('TTL', KEYS[1]) < 0 then
-  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
-end
-return current
-`;
-
-const INCRBY_WITH_TTL_LUA_SCRIPT = `
-local delta = tonumber(ARGV[1])
-local ttl = tonumber(ARGV[2])
-local current = redis.call('INCRBY', KEYS[1], delta)
-if current == delta or redis.call('TTL', KEYS[1]) < 0 then
-  redis.call('EXPIRE', KEYS[1], ttl)
-end
-return current
-`;
 
 @Injectable()
 export class RedisService
@@ -253,6 +208,18 @@ export class RedisService
         String(Math.max(1, ttlSeconds)),
       );
       return Number(rawResult ?? safeDelta);
+    });
+  }
+
+  async evalScript(
+    operation: string,
+    script: string,
+    keys: readonly string[],
+    args: readonly string[],
+  ): Promise<unknown> {
+    return this.traceRedis(`eval.${operation}`, async () => {
+      await this.ensureConnected();
+      return this.client.eval(script, keys.length, ...keys, ...args);
     });
   }
 

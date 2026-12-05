@@ -52,6 +52,15 @@ export const routes: Routes = [
         (m) => m.DevkitAgentPageComponent,
       ),
   },
+  {
+    path: 'mundo/explorar',
+    title: 'Explorar o Mundo Vivo — Covenant',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/world-sandbox/world-sandbox-page.component').then(
+        (m) => m.WorldSandboxPageComponent,
+      ),
+  },
   accountModuleRoute('mundo', 'Mundo Vivo — Covenant', 'world'),
   accountModuleRoute('combate', 'Arena & Guildas — Covenant', 'combat'),
   {

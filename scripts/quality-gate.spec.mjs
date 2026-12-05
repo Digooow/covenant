@@ -9,6 +9,7 @@ import {
   parseGitleaksAllowlist,
   scanRepositorySecrets,
   scanSecretsContent,
+  findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   validateApiRuntimeImageHardening,
   validateCiWorkflowCodeqlGate,
@@ -87,6 +88,12 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.x !== y) {}').length,
     0,
   );
+
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'return this.samples[this.samples.length - 1];'),
+    'typescript:S7755',
+  );
+  assert.equal(checkTypeScriptParity('apps/web/src/a.ts', 'return this.samples.at(-1);').length, 0);
 
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'for (const c of [...group.children]) {}'),
@@ -288,6 +295,14 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     checkHtmlParity('apps/web/src/a.html', '<div role="region" aria-label="Calc"></div>'),
     'Web:S6819',
   );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<span role="meter" aria-valuenow="3"></span>'),
+    'Web:S6819',
+  );
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<div role="progressbar" aria-valuenow="3"></div>'),
+    'Web:S6819',
+  );
   assert.equal(
     checkHtmlParity(
       'apps/web/src/a.html',
@@ -295,6 +310,12 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     ).length,
     0,
   );
+
+  assertHasRule(
+    checkHtmlParity('apps/web/src/a.html', '<p class="chip" role="status">Online</p>'),
+    'Web:S6819',
+  );
+  assert.equal(checkHtmlParity('apps/web/src/a.html', '<output class="chip">Online</output>').length, 0);
 
   assertHasRule(
     checkHtmlParity('apps/web/src/a.html', '<div class="backdrop" (click)="close()"></div>'),
@@ -779,6 +800,14 @@ test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
       (msg) => (msg.includes('builder') || msg.includes('prod-deps')) && msg.includes('prepare'),
     ),
     `Expected Docker lifecycle simulation to catch missing scripts/ in prepare hook, got: ${JSON.stringify(brokenErrors)}`,
+  );
+
+  assert.match(findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '', /bundled npm/);
+  assert.equal(
+    findRunnerBundledNpmError([
+      { command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm' },
+    ]),
+    null,
   );
 
   const realErrors = validateApiDockerfileBuildContext(REPO_ROOT);

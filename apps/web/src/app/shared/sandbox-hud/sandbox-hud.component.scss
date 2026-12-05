@@ -1,0 +1,25 @@
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: var(--game-z-hud);
+  pointer-events: none;
+}
+
+.sandbox-hud {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  padding: var(--game-space-4);
+  padding-block-end: max(var(--game-space-4), env(safe-area-inset-bottom));
+}
+
+.sandbox-hud__vitals {
+  justify-self: start;
+}
+
+.sandbox-hud__dock {
+  grid-row: 3;
+  max-inline-size: 100%;
+}

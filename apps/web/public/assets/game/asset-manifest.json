@@ -301,16 +301,6 @@
       "createdAt": "2026-12-05"
     },
     {
-      "id": "mus_night_midnight-at-the-airlock",
-      "kind": "audio",
-      "source": "autoral",
-      "temporary": false,
-      "author": "Covenant Audio",
-      "license": "proprietario",
-      "files": ["audio/mus_night_midnight-at-the-airlock.mp3"],
-      "createdAt": "2026-12-05"
-    },
-    {
       "id": "mus_night_sous-la-veste-grise",
       "kind": "audio",
       "source": "autoral",
@@ -421,16 +411,6 @@
       "createdAt": "2026-12-05"
     },
     {
-      "id": "mus_war_iron-fist-covenant",
-      "kind": "audio",
-      "source": "autoral",
-      "temporary": false,
-      "author": "Covenant Audio",
-      "license": "proprietario",
-      "files": ["audio/mus_war_iron-fist-covenant.mp3"],
-      "createdAt": "2026-12-05"
-    },
-    {
       "id": "mus_war_iron-siege-decree",
       "kind": "audio",
       "source": "autoral",
@@ -448,16 +428,6 @@
       "author": "Covenant Audio",
       "license": "proprietario",
       "files": ["audio/mus_war_march-of-the-unyielding.mp3"],
-      "createdAt": "2026-12-05"
-    },
-    {
-      "id": "mus_war_steel-sky-siege",
-      "kind": "audio",
-      "source": "autoral",
-      "temporary": false,
-      "author": "Covenant Audio",
-      "license": "proprietario",
-      "files": ["audio/mus_war_steel-sky-siege.mp3"],
       "createdAt": "2026-12-05"
     }
   ]

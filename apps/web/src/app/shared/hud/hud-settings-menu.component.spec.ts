@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { MUSIC_TRACKS } from '@covenant/shared';
+import { MUSIC_TRACK_GROUPS, MUSIC_TRACKS } from '@covenant/shared';
 import { AUDIO_ELEMENT_FACTORY, type AudioDeckHandle } from '../../core/audio/music-player.service';
 import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
@@ -53,7 +53,9 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     expect(select).not.toBeNull();
     expect(select.options).toHaveLength(MUSIC_TRACKS.length + 1);
     expect(select.options[0]?.textContent?.trim()).toBe('Adaptativa (Oficial)');
-    expect(select.querySelectorAll('optgroup').length).toBeGreaterThan(1);
+    const optgroups = Array.from(select.querySelectorAll('optgroup'));
+    expect(optgroups).toHaveLength(MUSIC_TRACK_GROUPS.length);
+    expect(optgroups.some((group) => group.label === 'Cavernas, Submundo & Inferno')).toBe(true);
   });
 
   it('troca a música pelo seletor, pelo botão de próxima faixa e volta ao adaptativo', () => {
@@ -73,7 +75,7 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     ) as HTMLButtonElement[];
     buttons.find((btn) => btn.textContent?.includes('Trocar faixa'))?.click();
     fixture.detectChanges();
-    expect(director.musicSelection()).toBe('iron-bites-dark');
+    expect(director.musicSelection()).toBe('covenant-reigns');
 
     buttons.find((btn) => btn.textContent?.trim() === 'Adaptativa')?.click();
     fixture.detectChanges();

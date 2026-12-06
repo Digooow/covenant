@@ -1421,7 +1421,16 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
     'Cada MP3 em assets/game/audio/ deve estar registrado no asset-manifest.json (e vice-versa)',
   );
 
-  const characterKitDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game', 'models', 'kit');
+  const characterKitDir = path.join(
+    REPO_ROOT,
+    'apps',
+    'web',
+    'public',
+    'assets',
+    'game',
+    'models',
+    'kit',
+  );
   const characterKitFiles = fs
     .readdirSync(characterKitDir, { recursive: true })
     .map((entry) => String(entry).replaceAll('\\', '/'))

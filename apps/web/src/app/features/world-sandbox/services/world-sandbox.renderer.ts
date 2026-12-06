@@ -10,10 +10,8 @@ import {
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
-import {
-  createPavilionContactShadow,
-  resizeBabylonCanvas,
-} from '../../../core/engine-ports/babylon-stage.util';
+import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
+import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type {
   LocalAvatarFrame,
   RemoteAvatarView,
@@ -21,19 +19,17 @@ import type {
   WorldSandboxSceneOptions,
   WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
-import { LOCAL_CHIBI_PALETTE, createChibiAvatar } from './chibi-avatar.factory';
 import { ChibiCharacterController } from './chibi-character.controller';
 import { type ChibiFollowCamera, createChibiFollowCamera } from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
 import { mergeChibiInputs } from './chibi-locomotion.model';
-import { computeChibiPose } from './chibi-pose.model';
+import { createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { createFollowingWater } from './world-terrain.mesh';
 
 const MAX_FRAME_DT_SEC = 1 / 20;
-const CONTACT_SHADOW_LIFT_M = 0.66;
 const SKY_RGB = [0.55, 0.8, 0.98] as const;
 const CAMERA_SNAP_DISTANCE_M = 6;
 const FOG_START_M = 45;
@@ -117,22 +113,19 @@ export async function mountWorldSandboxScene(
   addWorldSandboxLights(scene);
   const ground = createWorldGround(scene, layout, spawn);
 
+  const kit = createCharacterKitAssets(scene);
+
   const character = new ChibiCharacterController(scene, spawn);
-  const avatar = createChibiAvatar(scene, 'local-chibi', LOCAL_CHIBI_PALETTE);
-  const shadow = createPavilionContactShadow(scene);
-  shadow.parent = avatar.root;
-  shadow.position.y += CONTACT_SHADOW_LIFT_M;
+  const local = await createLocalAvatarSlot(scene, kit, options.look);
   const followCamera = createChibiFollowCamera(scene, canvas, spawn);
   followCamera.resetBehind(0);
   const keyboard = bindChibiKeyboardInput();
-  const remotes = createRemoteAvatarsView(scene);
+  const remotes = createRemoteAvatarsView(kit);
   let reducedMotion = options.reducedMotion;
-  let elapsedSec = 0;
 
   scene.onAfterPhysicsObservable.add(() => {
     const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
     if (dtSec <= 0) return;
-    elapsedSec += dtSec;
 
     const correction = sync.consumeCorrection();
     if (correction) applyServerCorrection(layout, correction, character, followCamera);
@@ -142,13 +135,14 @@ export async function mountWorldSandboxScene(
       mergeChibiInputs(keyboard.consume(), touchInput.consume()),
       followCamera.heading(),
     );
+    const avatar = local.current();
     avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
     avatar.root.rotation.y = frame.yawRad;
-    avatar.applyPose(computeChibiPose(frame.locomotion, elapsedSec, reducedMotion));
+    avatar.animate(frame.locomotion, reducedMotion);
     followCamera.follow(avatar.root.position, dtSec);
     ground.follow(frame.position.x, frame.position.z);
     const nearby = exchangeWithPeers(sync, layout, frame, performance.now());
-    remotes.render(nearby, elapsedSec, reducedMotion);
+    remotes.render(nearby, reducedMotion);
   });
 
   engine.onContextLostObservable.add(() => options.onContextLost());
@@ -159,6 +153,7 @@ export async function mountWorldSandboxScene(
     setReducedMotion: (reduced) => {
       reducedMotion = reduced;
     },
+    setLook: (look) => void local.swap(look).catch(() => undefined),
     resetCamera: () => followCamera.resetBehind(character.yaw),
     resize: () => resizeBabylonCanvas(canvas, engine),
     dispose: () => {
@@ -167,6 +162,8 @@ export async function mountWorldSandboxScene(
       remotes.dispose();
       ground.dispose();
       character.dispose();
+      local.dispose();
+      kit.dispose();
       scene.dispose();
       engine.dispose();
     },

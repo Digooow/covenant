@@ -22,7 +22,7 @@ flowchart TD
   LoginModal -->|"Sessão BFF Válida"| AuthRoutes["Módulos Protegidos (authGuard)"]
   AuthRoutes --> DevkitRoute["/devkit (Assistente Devkit IA + RAG + HITL)"]
   AuthRoutes --> BooksRoute["/biblioteca (Livros dos Jogadores: estante, leitura, escrita e assinatura)"]
-  AuthRoutes --> ExploreRoute["/mundo/explorar (Mundo 3D compartilhado + Havok + Sandbox HUD)"]
+  AuthRoutes --> ExploreRoute["/mundo/explorar (Mundo 3D compartilhado + personagem modular + Havok + Sandbox HUD)"]
   AuthRoutes --> AdminRoute["/admin (Ops Console ADMIN + 2FA via adminGuard)"]
   AuthRoutes --> WorldRoute["/mundo (Explorável 3D — Em Construção)"]
   AuthRoutes --> CombatRoute["/combate (Combate Tático — Em Construção)"]

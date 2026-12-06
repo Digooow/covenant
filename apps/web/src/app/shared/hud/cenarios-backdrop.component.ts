@@ -105,7 +105,7 @@ export class CenariosBackdropComponent implements OnDestroy {
       });
 
     if (this.isBrowser) {
-      window.addEventListener('resize', this.onResize, { passive: true });
+      globalThis.addEventListener('resize', this.onResize, { passive: true });
     }
   }
 
@@ -125,7 +125,7 @@ export class CenariosBackdropComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     if (this.isBrowser) {
-      window.removeEventListener('resize', this.onResize);
+      globalThis.removeEventListener('resize', this.onResize);
     }
   }
 
@@ -138,9 +138,9 @@ export class CenariosBackdropComponent implements OnDestroy {
       };
     }
     return {
-      width: window.innerWidth,
-      height: window.innerHeight,
-      pixelRatio: window.devicePixelRatio || 1,
+      width: globalThis.innerWidth,
+      height: globalThis.innerHeight,
+      pixelRatio: globalThis.devicePixelRatio || 1,
     };
   }
 }

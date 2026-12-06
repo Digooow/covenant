@@ -221,15 +221,7 @@
             aria-hidden="true"
           />
           <div class="hub-card__meta">
-            <span class="hub-card__access">
-              {{
-                mod.requiresAccount
-                  ? auth.devFeaturesUnlocked()
-                    ? 'Livre em Dev'
-                    : 'Conta Covenant'
-                  : 'Público'
-              }}
-            </span>
+            <span class="hub-card__access">{{ accessLabel(mod) }}</span>
           </div>
         </div>
 

@@ -3,10 +3,11 @@ import { Router, RouterLink } from '@angular/router';
 import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
+import { AudioQuickMenuComponent } from '../../shared/hud/audio-quick-menu.component';
 
 @Component({
   selector: 'cov-title-screen',
-  imports: [RouterLink, CovMainHeadingDirective],
+  imports: [RouterLink, CovMainHeadingDirective, AudioQuickMenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './title-screen.component.html',
   styleUrl: './title-screen.component.scss',

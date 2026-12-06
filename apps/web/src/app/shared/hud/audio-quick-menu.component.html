@@ -1,0 +1,28 @@
+<div class="audio-quick-wrap">
+  <button
+    type="button"
+    class="audio-quick-trigger"
+    [class.is-open]="open()"
+    [attr.aria-expanded]="open()"
+    aria-haspopup="menu"
+    aria-controls="cov-audio-quick-popover"
+    (click)="toggle()"
+  >
+    <span>Ao minimizar: {{ minimizeLabel() }}</span>
+    <span class="audio-quick-chevron" [class.is-open]="open()" aria-hidden="true">▾</span>
+  </button>
+
+  <section
+    id="cov-audio-quick-popover"
+    class="audio-quick-popover"
+    [class.is-open]="open()"
+    [attr.aria-hidden]="!open()"
+    [attr.inert]="!open() ? '' : null"
+    aria-label="Opções de áudio e comportamento ao minimizar"
+  >
+    <cov-audio-settings-controls
+      headingId="cov-quick-audio-heading"
+      volumeInputId="cov-quick-music-volume"
+    />
+  </section>
+</div>

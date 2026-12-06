@@ -42,6 +42,15 @@ export class AudioEngineService implements OnDestroy {
     const keepsSfxInBackground = this.audioStore.backgroundSfxMode() !== 'off';
     if (this.doc.hidden && !keepsSfxInBackground && this.audioCtx.state === 'running') {
       void this.audioCtx.suspend().catch(() => undefined);
+      return;
+    }
+    if (
+      !this.doc.hidden &&
+      !this.audioStore.muted() &&
+      this.audioStore.sfxEnabled() &&
+      this.audioCtx.state === 'suspended'
+    ) {
+      void this.audioCtx.resume().catch(() => undefined);
     }
   };
 

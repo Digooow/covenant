@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { formatUnknownError } from '@covenant/shared';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { assertSafeOutboundUrl } from '../http/safe-outbound-http';
 import type {
@@ -70,11 +71,7 @@ function extractExceptionDetails(exception: unknown): {
   }
   return {
     type: 'UnhandledException',
-    value: redactSensitiveText(
-      typeof exception === 'string'
-        ? exception
-        : (JSON.stringify(exception) ?? 'Unknown error'),
-    ),
+    value: redactSensitiveText(formatUnknownError(exception)),
     stack: null,
   };
 }
@@ -132,7 +129,7 @@ export class SentryErrorReporterService implements ErrorReporterPort {
     } catch (error) {
       this.logger.emitEvent(
         'warn',
-        `Sentry envelope dispatch skipped: ${String(error)}`,
+        `Sentry envelope dispatch skipped: ${formatUnknownError(error)}`,
         {
           context: SentryErrorReporterService.name,
           errorCode: 'SENTRY_DISPATCH_WARN',

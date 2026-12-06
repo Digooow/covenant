@@ -18,7 +18,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const PRETTIER_PATTERNS = [
   /^packages\/shared\/src\/.*\.ts$/,
   /^apps\/api\/(?:src|test)\/.*\.ts$/,
-  /^apps\/web\/(?:src|cloudflare|e2e)\/.*\.ts$/,
+  /^apps\/web\/(?:src|cloudflare|functions|e2e)\/.*\.ts$/,
   /^apps\/web\/playwright\.config\.ts$/,
   /^apps\/mcp\/src\/.*\.ts$/,
 ];

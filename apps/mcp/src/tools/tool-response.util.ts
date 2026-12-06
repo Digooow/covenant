@@ -1,3 +1,4 @@
+import { formatUnknownError } from '@covenant/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 export function toJsonToolResult(payload: unknown): CallToolResult {
@@ -12,7 +13,7 @@ export function toJsonToolResult(payload: unknown): CallToolResult {
 }
 
 export function toToolErrorResult(error: unknown): CallToolResult {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = formatUnknownError(error);
   return {
     isError: true,
     content: [{ type: 'text', text: message }],

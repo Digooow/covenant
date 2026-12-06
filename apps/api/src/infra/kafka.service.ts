@@ -6,7 +6,11 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type AdminKafkaSummaryResponse, KAFKA_TOPICS } from '@covenant/shared';
+import {
+  type AdminKafkaSummaryResponse,
+  KAFKA_TOPICS,
+  formatUnknownError,
+} from '@covenant/shared';
 import { collectKafkaAdminSummary } from './kafka-admin.util';
 import {
   type Consumer,
@@ -127,7 +131,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
       ]).catch((error: unknown) => {
         this.logger.emitEvent(
           'warn',
-          `Kafka topic bootstrap check skipped/non-fatal: ${String(error)}`,
+          `Kafka topic bootstrap check skipped/non-fatal: ${formatUnknownError(error)}`,
           { context: KafkaService.name },
         );
       });
@@ -230,7 +234,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       this.logger.emitEvent(
         'error',
-        `Failed publishing to DLQ: ${String(error)}`,
+        `Failed publishing to DLQ: ${formatUnknownError(error)}`,
         {
           context: KafkaService.name,
           errorCode: 'KAFKA_DLQ_ERROR',

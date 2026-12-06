@@ -257,6 +257,37 @@ function checkNativeCoercionFunctions(rel, content, findings) {
   }
 }
 
+function checkPreferGlobalThis(rel, content, findings) {
+  const lines = content.split(/\r?\n/);
+  const stringRegex = /(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g;
+  const globalUsageRegex =
+    /\btypeof\s+(?:window|navigator)\b|(?<![.\w$])(?:window|navigator)\.[a-zA-Z_$]/;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i] ?? '';
+    const trimmed = rawLine.trim();
+    if (
+      !trimmed ||
+      trimmed.startsWith('//') ||
+      trimmed.startsWith('*') ||
+      trimmed.startsWith('/*')
+    ) {
+      continue;
+    }
+    const codeOnly = rawLine
+      .replaceAll(stringRegex, '""')
+      .replace(/\/\/.*$/, '');
+    if (globalUsageRegex.test(codeOnly)) {
+      findings.push({
+        rule: 'typescript:S7764',
+        file: rel,
+        line: i + 1,
+        message: 'Prefer globalThis instead of window or navigator globals.',
+      });
+    }
+  }
+}
+
 export function checkTypeScriptParity(rel, content) {
   const findings = [];
   checkReexports(rel, content, findings);
@@ -344,6 +375,7 @@ export function checkTypeScriptParity(rel, content) {
   checkStringRawCandidates(rel, content, findings);
   checkSomePreferIncludes(rel, content, findings);
   checkNativeCoercionFunctions(rel, content, findings);
+  checkPreferGlobalThis(rel, content, findings);
   return findings;
 }
 
@@ -435,6 +467,27 @@ export function checkHtmlParity(rel, content) {
         file: rel,
         line,
         message: `Interactive <${tag}> must not have non-interactive role="${nonInteractiveRole[1]}".`,
+      });
+    }
+
+    const isNonToggleTag =
+      tag === 'a' ||
+      tag === 'div' ||
+      tag === 'span' ||
+      tag === 'li' ||
+      tag === 'p' ||
+      tag === 'section' ||
+      tag === 'article';
+    if (
+      isNonToggleTag &&
+      /\baria-pressed\s*=|\[attr\.aria-pressed\]\s*=/.test(attrs) &&
+      !/\brole\s*=\s*["']button["']/.test(attrs)
+    ) {
+      findings.push({
+        rule: 'Web:S6842',
+        file: rel,
+        line,
+        message: `<${tag}> must not use aria-pressed without role="button"; use aria-current or <button>.`,
       });
     }
   }

@@ -15,7 +15,7 @@
 
 .studio-floating-chrome {
   position: relative;
-  z-index: var(--game-z-stage);
+  z-index: var(--game-z-hud);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -117,6 +117,14 @@
   color: var(--game-ink-muted);
   opacity: 0.8;
   cursor: not-allowed;
+}
+
+.studio-floating-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--game-space-2);
+  pointer-events: auto;
 }
 
 .studio-floating-actions {

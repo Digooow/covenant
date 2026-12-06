@@ -277,16 +277,29 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
   );
 
   assertHasRule(
-    checkTypeScriptParity(
-      'apps/web/src/a.ts',
-      "const bin = 'C:\\\\Program Files\\\\Chrome\\\\chrome.exe';",
-    ),
+    checkTypeScriptParity('apps/web/src/a.ts', "const bin = 'C:\\\\Program Files\\\\Chrome\\\\chrome.exe';"),
     'typescript:S7780',
   );
   assert.equal(
     checkTypeScriptParity(
       'apps/web/src/a.ts',
       "const bin = String.raw`C:\\Program Files\\Chrome\\chrome.exe`;\nconst norm = p.replaceAll('\\\\', '/');",
+    ).length,
+    0,
+  );
+
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'window.localStorage.setItem("k", "v");'),
+    'typescript:S7764',
+  );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'if (typeof navigator !== "undefined") {}'),
+    'typescript:S7764',
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/web/src/a.ts',
+      "@HostListener('window:keydown', ['$event'])\nconst val = globalThis.localStorage.getItem('k');\nconst locks = globalThis.navigator?.locks;",
     ).length,
     0,
   );
@@ -359,6 +372,21 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
   );
   assert.equal(
     checkHtmlParity('apps/web/src/a.html', '<button type="button">X</button>').length,
+    0,
+  );
+
+  assertHasRule(
+    checkHtmlParity(
+      'apps/web/src/a.html',
+      '<a routerLink="/mundo" [attr.aria-pressed]="active">Mundo</a>',
+    ),
+    'Web:S6842',
+  );
+  assert.equal(
+    checkHtmlParity(
+      'apps/web/src/a.html',
+      '<a routerLink="/mundo" [attr.aria-current]="active ? \'page\' : null">Mundo</a>',
+    ).length,
     0,
   );
 
@@ -547,6 +575,21 @@ test('Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCl
       ].join('\n'),
     },
     {
+      name: 'typescript:S1528 (sonarjs/array-constructor)',
+      rule: 'sonarjs/array-constructor',
+      code: 'export const zeroes = new Array<number>(4).fill(0);\n',
+    },
+    {
+      name: 'typescript:S6551 (no-base-to-string with unknown error)',
+      rule: '@typescript-eslint/no-base-to-string',
+      code: 'export function logErr(err: unknown): string {\n  return `Failed: ${String(err)}`;\n}\n',
+    },
+    {
+      name: 'typescript:S6551 (no-base-to-string with plain object)',
+      rule: '@typescript-eslint/no-base-to-string',
+      code: 'export function logObj(payload: { code: string }): string {\n  return `Failed: ${payload}`;\n}\n',
+    },
+    {
       name: 'prettier/prettier formatting mismatch',
       rule: 'prettier/prettier',
       code: 'export const   uglyFormatting=1\n',
@@ -560,6 +603,15 @@ test('Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCl
       `Expected ESLint rule ${testCase.rule} for "${testCase.name}", got: ${JSON.stringify(messages)}`,
     );
   }
+
+  const cleanS6551Messages = await lintWebSnippet(
+    "import { formatUnknownError } from '@covenant/shared';\nexport function safeLog(err: unknown): string {\n  return `Failed: ${formatUnknownError(err)}`;\n}\n",
+  );
+  assert.equal(
+    cleanS6551Messages.filter((m) => m.ruleId === '@typescript-eslint/no-base-to-string').length,
+    0,
+    'formatUnknownError(err) must satisfy typescript:S6551 without [object Object] warnings.',
+  );
 });
 
 test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
@@ -865,6 +917,7 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
   );
 
   assert.equal(isPrettierTrackedFile('apps/web/src/app/app.ts'), true);
+  assert.equal(isPrettierTrackedFile('apps/web/functions/api/[[path]].ts'), true);
   assert.equal(isPrettierTrackedFile('apps/web/playwright.config.ts'), true);
   assert.equal(isPrettierTrackedFile('README.md'), false);
   assert.equal(isParityTrackedFile('apps/web/src/app/app.html'), true);

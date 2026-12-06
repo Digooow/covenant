@@ -293,4 +293,100 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('hub-ascent');
     expect(globalThis.localStorage.getItem('covenant_audio_music_selection')).toBe('adaptive');
   });
+
+  it('supports off (Parar), low (Diminuir 25%), and keep (Continuar) when minimized or blurred, including mid-crossfade', async () => {
+    const router = TestBed.inject(Router);
+    const audioStore = TestBed.inject(AudioStore);
+    const director = TestBed.inject(GameAudioDirectorStore);
+    const player = TestBed.inject(MusicPlayerService);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    await router.navigateByUrl('/');
+    TestBed.tick();
+    flushInitialRequests(httpMock);
+
+    director.unlockFromUserGesture();
+    await Promise.resolve();
+    const initialDeck = mockAudio.created[0];
+    expect(initialDeck).toBeDefined();
+    vi.advanceTimersByTime(1200);
+    const fullTitleVolume = audioStore.musicVolume();
+    expect(initialDeck?.volume).toBeCloseTo(fullTitleVolume, 2);
+
+    let hiddenState = false;
+    const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hiddenState);
+    const hasFocusSpy = vi.spyOn(document, 'hasFocus').mockImplementation(() => !hiddenState);
+
+    try {
+      // 1) Modo 'off' (Parar): pausa ao minimizar e retoma ao voltar ao primeiro plano
+      audioStore.setBackgroundMusicMode('off');
+      TestBed.tick();
+      hiddenState = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('blur'));
+      TestBed.tick();
+      expect(player.playbackStatus()).toBe('paused');
+      expect(initialDeck?.paused).toBe(true);
+
+      hiddenState = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('focus'));
+      TestBed.tick();
+      await Promise.resolve();
+      expect(player.playbackStatus()).toBe('playing');
+      expect(initialDeck?.paused).toBe(false);
+      expect(initialDeck?.volume).toBeCloseTo(fullTitleVolume, 2);
+
+      // 2) Modo 'low' (Diminuir): mesmo no meio de um crossfade, baixa para 25% e completa sem travar timer
+      audioStore.setBackgroundMusicMode('low');
+      TestBed.tick();
+      await router.navigateByUrl('/inicio');
+      TestBed.tick();
+      await Promise.resolve();
+      const hubDeck = mockAudio.created[1];
+      expect(hubDeck).toBeDefined();
+
+      // Minimiza durante o crossfade (sem avançar os 1200ms ainda)
+      hiddenState = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('blur'));
+      TestBed.tick();
+      const hubGain = director.activeTrack().gain;
+      expect(player.playbackStatus()).toBe('playing');
+      expect(hubDeck?.paused).toBe(false);
+      expect(hubDeck?.volume).toBeCloseTo(audioStore.musicVolume() * hubGain * 0.25, 3);
+      expect(initialDeck?.paused).toBe(true);
+
+      // Restaura janela -> volta ao volume cheio
+      hiddenState = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('focus'));
+      TestBed.tick();
+      expect(hubDeck?.volume).toBeCloseTo(audioStore.musicVolume() * hubGain, 3);
+
+      // 3) Modo 'keep' (Continuar): mantém volume cheio mesmo minimizado e em trocas de faixa em segundo plano
+      audioStore.setBackgroundMusicMode('keep');
+      TestBed.tick();
+      hiddenState = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('blur'));
+      TestBed.tick();
+      expect(player.playbackStatus()).toBe('playing');
+      expect(hubDeck?.volume).toBeCloseTo(audioStore.musicVolume() * hubGain, 3);
+
+      director.setWarActive(true, 'Porto Alvor');
+      TestBed.tick();
+      await Promise.resolve();
+      expect(mockAudio.created).toHaveLength(2);
+      expect(initialDeck?.src).toBe('/assets/game/audio/mus_war_vow-of-the-iron-crown.mp3');
+      expect(initialDeck?.paused).toBe(false);
+      expect(initialDeck?.volume).toBeCloseTo(
+        audioStore.musicVolume() * director.activeTrack().gain,
+        3,
+      );
+    } finally {
+      hiddenSpy.mockRestore();
+      hasFocusSpy.mockRestore();
+    }
+  });
 });

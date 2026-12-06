@@ -28,7 +28,13 @@
     <ul class="wss__list">
       @for (entry of systems; track entry.id) {
         <li>
-          <button type="button" class="wss__item" [title]="entry.label" (click)="openSystem(entry)">
+          <button
+            type="button"
+            class="wss__item"
+            [attr.data-hud-settings-trigger]="entry.id === 'settings' ? 'true' : null"
+            [title]="entry.label"
+            (click)="openSystem(entry)"
+          >
             <img
               class="wss__icon"
               [src]="entry.icon"

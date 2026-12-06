@@ -155,7 +155,6 @@
             <a
               [routerLink]="tab.route"
               class="cov-chip uc-tab-link"
-              [attr.aria-pressed]="tab.id === mod.id"
               [attr.aria-current]="tab.id === mod.id ? 'page' : null"
             >
               {{ tab.tabLabel }}

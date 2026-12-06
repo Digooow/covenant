@@ -4,12 +4,15 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AUDIO_ELEMENT_FACTORY, type AudioDeckHandle } from './core/audio/music-player.service';
 import { AUTH_ACCESS_POLICY } from './core/config/auth-access-policy';
 import { ApiCreditsStore } from './core/stores/api-credits.store';
+import { AudioStore } from './core/stores/audio.store';
 import { AuthStore } from './core/stores/auth.store';
 import { PrivacyConsentStore } from './core/stores/privacy-consent.store';
 import { QualityStore } from './core/stores/quality.store';
 import { ScenarioStore } from './core/stores/scenario.store';
+import { TitleScreenComponent } from './features/title-screen/title-screen.component';
 import { UnderConstructionComponent } from './features/under-construction/under-construction.component';
 import {
   createAccountFixture,
@@ -45,6 +48,9 @@ describe('Covenant Shell', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.hud-topbar')).toBeNull();
     expect(compiled.querySelector('#btn-iniciar-jogo')?.textContent).toContain('Iniciar Aventura');
+    expect(compiled.querySelector('.audio-quick-trigger')?.textContent).toContain(
+      'Ao minimizar: Parar',
+    );
 
     await router.navigateByUrl('/inicio');
     await fixture.whenStable();
@@ -397,5 +403,56 @@ describe('Covenant Shell', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1#main-heading')?.textContent).toContain('Arena & Guildas');
     expect(compiled.querySelectorAll('button.hud-menu-item--locked')).toHaveLength(0);
+  });
+
+  it('allows toggling minimize music mode (Parar / Diminuir / Continuar) directly from the Title Screen', () => {
+    TestBed.resetTestingModule();
+    resetBrowserPreferencesState();
+    const silentDeck = (): AudioDeckHandle => ({
+      src: '',
+      loop: false,
+      volume: 1,
+      muted: false,
+      preload: 'auto',
+      paused: true,
+      play: () => Promise.resolve(),
+      pause: () => undefined,
+    });
+    TestBed.configureTestingModule({
+      imports: [TitleScreenComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AUDIO_ELEMENT_FACTORY, useValue: silentDeck },
+      ],
+    });
+    const fixture = TestBed.createComponent(TitleScreenComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const audio = TestBed.inject(AudioStore);
+    const trigger = compiled.querySelector('.audio-quick-trigger') as HTMLButtonElement;
+    expect(trigger.textContent).toContain('Ao minimizar: Parar');
+
+    trigger.click();
+    fixture.detectChanges();
+    const musicFieldset = Array.from(
+      compiled.querySelectorAll('#cov-audio-quick-popover fieldset.hud-settings-subgroup'),
+    ).find((fs) => fs.querySelector('legend')?.textContent?.includes('Música quando minimizado'));
+    const options = Array.from(
+      musicFieldset?.querySelectorAll('button.hud-settings-option') ?? [],
+    ) as HTMLButtonElement[];
+    expect(options.map((btn) => btn.textContent?.trim())).toEqual([
+      'Parar',
+      'Diminuir',
+      'Continuar',
+    ]);
+
+    options[2]?.click();
+    fixture.detectChanges();
+    expect(audio.backgroundMusicMode()).toBe('keep');
+    expect(trigger.textContent).toContain('Ao minimizar: Continuar');
+    expect(globalThis.localStorage.getItem('backgroundMusicMode')).toBe('keep');
   });
 });

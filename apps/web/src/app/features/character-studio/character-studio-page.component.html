@@ -42,21 +42,24 @@
       </button>
     </nav>
 
-    @if (store.activeTab() !== 'create') {
-      <nav class="studio-floating-actions" aria-label="Sair do estúdio">
-        <a routerLink="/inicio" class="cov-btn cov-btn--secondary studio-exit-btn">
-          Voltar ao Portal
-        </a>
-        <button
-          type="button"
-          class="cov-btn cov-btn--primary studio-exit-btn"
-          [disabled]="!store.activeSheet()"
-          (click)="enterWorld()"
-        >
-          Entrar no Mundo
-        </button>
-      </nav>
-    }
+    <div class="studio-floating-tools">
+      @if (store.activeTab() !== 'create') {
+        <nav class="studio-floating-actions" aria-label="Sair do estúdio">
+          <a routerLink="/inicio" class="cov-btn cov-btn--secondary studio-exit-btn">
+            Voltar ao Portal
+          </a>
+          <button
+            type="button"
+            class="cov-btn cov-btn--primary studio-exit-btn"
+            [disabled]="!store.activeSheet()"
+            (click)="enterWorld()"
+          >
+            Entrar no Mundo
+          </button>
+        </nav>
+      }
+      <cov-audio-quick-menu />
+    </div>
   </header>
 
   @if (auth.isAuthenticated()) {

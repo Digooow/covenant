@@ -209,7 +209,7 @@ export class ScenarioStore implements OnDestroy {
       return DEFAULT_SCENARIO_ID;
     }
     try {
-      const saved = window.localStorage.getItem(STORAGE_SCENARIO_KEY);
+      const saved = globalThis.localStorage.getItem(STORAGE_SCENARIO_KEY);
       return resolveCatalogScenarioId(saved);
     } catch {
       return DEFAULT_SCENARIO_ID;
@@ -224,7 +224,7 @@ export class ScenarioStore implements OnDestroy {
       return false;
     }
     try {
-      const saved = window.localStorage.getItem(STORAGE_AUTO_KEY);
+      const saved = globalThis.localStorage.getItem(STORAGE_AUTO_KEY);
       if (saved === 'true' || saved === 'false') {
         return saved === 'true';
       }
@@ -239,7 +239,7 @@ export class ScenarioStore implements OnDestroy {
       return;
     }
     try {
-      window.localStorage.setItem(key, value);
+      globalThis.localStorage.setItem(key, value);
     } catch {
       return;
     }

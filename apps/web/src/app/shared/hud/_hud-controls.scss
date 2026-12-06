@@ -85,6 +85,9 @@
   }
   z-index: var(--game-z-modal);
   inline-size: $width;
+  max-block-size: calc(100dvh - 4.75rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--game-space-3);
   border-radius: var(--game-radius-xs);
   border: 1px solid var(--game-border-gold-soft);
@@ -126,6 +129,7 @@
     inset-block-start: calc(100% + 0.25rem);
     inset-inline: 0.75rem;
     inline-size: auto;
+    max-block-size: calc(100dvh - 10rem);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -148,5 +152,124 @@
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+  }
+}
+
+@mixin settings-controls {
+  .hud-settings-section {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .hud-settings-section__title {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--game-ink-muted);
+  }
+
+  .hud-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .hud-settings-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hud-settings-subgroup {
+    display: grid;
+    gap: 0.3rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .hud-settings-option,
+  .hud-settings-toggle {
+    @include tactile-item;
+    min-block-size: 2.15rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--game-radius-sm);
+    border: 1px solid var(--game-hud-divider);
+    background-color: var(--game-hud-pill-bg);
+    color: var(--game-ink-primary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .hud-settings-option:hover,
+  .hud-settings-toggle:hover {
+    background-color: var(--game-hud-item-hover);
+    border-color: var(--game-cyan);
+  }
+
+  .hud-settings-option.is-active {
+    background: var(--game-hud-dock-active-bg);
+    border-color: var(--game-hud-dock-active-border);
+    color: var(--game-ink-gold);
+  }
+
+  .hud-settings-option:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .hud-settings-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--game-space-2);
+  }
+
+  .hud-settings-toggle.is-active {
+    border-color: var(--game-hud-ok-border);
+    background-color: var(--game-hud-ok-surface);
+    color: var(--game-hud-ok-ink);
+  }
+
+  .hud-settings-toggle__state {
+    font-family: var(--game-font-mono);
+    font-size: 0.72rem;
+  }
+
+  .hud-settings-note {
+    margin: 0;
+    font-size: 0.7rem;
+    color: var(--game-ink-muted);
+  }
+
+  .hud-settings-volume {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--game-radius-sm);
+    border: 1px solid var(--game-hud-divider);
+    background-color: var(--game-hud-pill-bg);
+  }
+
+  .hud-settings-volume__label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--game-ink-primary);
+  }
+
+  .hud-settings-range {
+    inline-size: 100%;
+    accent-color: var(--game-gold);
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hud-settings-option,
+    .hud-settings-toggle {
+      transition: none;
+    }
   }
 }

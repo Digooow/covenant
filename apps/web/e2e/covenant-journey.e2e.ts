@@ -13,11 +13,34 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await page.locator('.start-audio-pill').click();
     await expect(page.locator('.start-audio-pill')).toContainText('Música: Ligada');
 
+    await expect(page.locator('.audio-quick-trigger')).toContainText('Ao minimizar: Parar');
+    await page.locator('.audio-quick-trigger').click();
+    await expect(page.locator('#cov-audio-quick-popover')).toBeVisible();
+    await page
+      .locator('#cov-audio-quick-popover fieldset.hud-settings-subgroup')
+      .first()
+      .getByRole('button', { name: 'Diminuir' })
+      .click();
+    await expect(page.locator('.audio-quick-trigger')).toContainText('Ao minimizar: Diminuir');
+    await page.keyboard.press('Escape');
+
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     await page.locator('#btn-iniciar-jogo').click();
 
     await expect(page).toHaveURL(/\/inicio$/);
     await expect(page.locator('.hud-topbar')).toBeVisible();
+
+    await page.locator('.hud-settings-trigger').click();
+    await expect(page.locator('#cov-settings-popover')).toBeVisible();
+    const continueBtn = page
+      .locator('#cov-settings-popover fieldset.hud-settings-subgroup')
+      .first()
+      .getByRole('button', { name: 'Continuar' });
+    await continueBtn.scrollIntoViewIfNeeded();
+    await expect(continueBtn).toBeVisible();
+    await continueBtn.click();
+    await expect(page.locator('#cov-settings-popover')).toContainText('continua no mesmo volume');
+    await page.keyboard.press('Escape');
 
     await page.locator('.hud-modules-trigger').click();
     const lockedCombatBtn = page.locator('button.hud-menu-item--locked', {
@@ -100,7 +123,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     const hasOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      () => document.documentElement.scrollWidth > globalThis.innerWidth + 1,
     );
     expect(hasOverflow).toBe(false);
     expect(bff.consoleErrors).toEqual([]);
@@ -141,7 +164,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     const hasOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      () => document.documentElement.scrollWidth > globalThis.innerWidth + 1,
     );
     expect(hasOverflow).toBe(false);
     expect(bff.consoleErrors).toEqual([]);

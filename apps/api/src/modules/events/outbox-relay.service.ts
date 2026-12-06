@@ -1,5 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { formatUnknownError } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { KafkaService } from '../../infra/kafka.service';
@@ -102,7 +103,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       this.logger.emitEvent(
         'warn',
-        `Outbox relay cycle failed: ${String(error)}`,
+        `Outbox relay cycle failed: ${formatUnknownError(error)}`,
         {
           context: OutboxRelayService.name,
           errorCode: 'OUTBOX_POLL_WARN',

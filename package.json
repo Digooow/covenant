@@ -40,7 +40,7 @@
     "lint:web": "npm run lint --workspace=covenant-web",
     "lint:mcp": "npm run lint --workspace=@covenant/mcp",
     "lint": "npm run lint:shared && npm run lint:api && npm run lint:web && npm run lint:mcp",
-    "format:check": "prettier --check \"packages/shared/src/**/*.ts\" \"apps/api/{src,test}/**/*.ts\" \"apps/web/{src,cloudflare,e2e}/**/*.ts\" \"apps/web/playwright.config.ts\" \"apps/mcp/src/**/*.ts\"",
+    "format:check": "prettier --check \"packages/shared/src/**/*.ts\" \"apps/api/{src,test}/**/*.ts\" \"apps/web/{src,cloudflare,functions,e2e}/**/*.ts\" \"apps/web/playwright.config.ts\" \"apps/mcp/src/**/*.ts\"",
     "audit:secrets": "node scripts/ci-parity-checks.mjs --secrets",
     "audit:prisma": "node scripts/ci-parity-checks.mjs --prisma",
     "audit:deps": "npm audit --omit=dev --audit-level=high",

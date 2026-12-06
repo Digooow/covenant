@@ -74,6 +74,13 @@ export class VisitorLockDialogComponent {
     return this.activeErrorMessage() !== null;
   }
 
+  cancelButtonLabel(): string {
+    if (this.mode() === 'mfa-challenge') {
+      return 'Cancelar Sessão';
+    }
+    return this.auth.isAuthenticated() ? 'Fechar' : 'Continuar como Visitante';
+  }
+
   switchMode(nextMode: AuthDialogMode): void {
     this.mode.set(nextMode);
     this.localValidationError.set(null);

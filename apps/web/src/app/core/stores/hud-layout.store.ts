@@ -10,8 +10,10 @@ export class HudLayoutStore {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly privacy = inject(PrivacyConsentStore);
   private readonly sidebarPinnedSignal = signal(false);
+  private readonly settingsOpenSequenceSignal = signal(0);
 
   readonly systemsSidebarPinned = this.sidebarPinnedSignal.asReadonly();
+  readonly settingsOpenSequence = this.settingsOpenSequenceSignal.asReadonly();
 
   constructor() {
     this.privacy.registerNonEssentialStorageKey(SYSTEMS_SIDEBAR_PINNED_STORAGE_KEY);
@@ -22,6 +24,10 @@ export class HudLayoutStore {
     const next = !this.sidebarPinnedSignal();
     this.sidebarPinnedSignal.set(next);
     this.persistPinned(next);
+  }
+
+  requestSettingsMenu(): void {
+    this.settingsOpenSequenceSignal.update((seq) => seq + 1);
   }
 
   private readPinned(): boolean {

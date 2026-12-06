@@ -260,7 +260,7 @@
             autofocus
             (click)="mode() === 'mfa-challenge' ? auth.logout() : auth.dismissVisitorPrompt()"
           >
-            {{ mode() === 'mfa-challenge' ? 'Cancelar Sessão' : auth.isAuthenticated() ? 'Fechar' : 'Continuar como Visitante' }}
+            {{ cancelButtonLabel() }}
           </button>
         </div>
       </form>

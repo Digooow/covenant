@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { HudLayoutStore } from '../../../core/stores/hud-layout.store';
 import { resetBrowserPreferencesState } from '../../../testing/test-fixtures.spec-helper';
 import { WorldSystemsSidebarComponent } from './world-systems-sidebar.component';
 
@@ -63,5 +64,11 @@ describe('WorldSystemsSidebarComponent', () => {
     expect(fixture.nativeElement.querySelector('.wss__notice').textContent).toContain(
       'Inventário: em construção',
     );
+
+    const layout = TestBed.inject(HudLayoutStore);
+    const beforeSeq = layout.settingsOpenSequence();
+    items[6]?.click();
+    fixture.detectChanges();
+    expect(layout.settingsOpenSequence()).toBe(beforeSeq + 1);
   });
 });

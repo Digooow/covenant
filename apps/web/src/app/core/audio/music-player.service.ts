@@ -1,6 +1,13 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, InjectionToken, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core';
 import type { MusicTrackId, MusicTrackSpec } from '@covenant/shared';
+import {
+  type AudioDeckHandle,
+  MusicCrossfadeController,
+  clampUnitGain,
+} from './music-crossfade.util';
+
+export type { AudioDeckHandle } from './music-crossfade.util';
 
 export interface MusicPlaybackTarget {
   readonly track: MusicTrackSpec;
@@ -12,17 +19,6 @@ export interface MusicPlaybackTarget {
 }
 
 export type MusicPlaybackStatus = 'idle' | 'awaiting-gesture' | 'playing' | 'paused' | 'muted';
-
-export interface AudioDeckHandle {
-  src: string;
-  loop: boolean;
-  volume: number;
-  muted: boolean;
-  preload: string;
-  paused: boolean;
-  play(): Promise<void> | void;
-  pause(): void;
-}
 
 export type AudioElementFactory = () => AudioDeckHandle | null;
 
@@ -44,13 +40,6 @@ export const AUDIO_ELEMENT_FACTORY = new InjectionToken<AudioElementFactory>(
   },
 );
 
-const FADE_TICK_MS = 40;
-
-function clampUnitGain(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(1, Math.max(0, value));
-}
-
 function isNotAllowedError(error: unknown): boolean {
   return error instanceof Error && error.name === 'NotAllowedError';
 }
@@ -60,6 +49,7 @@ export class MusicPlayerService implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly doc = inject(DOCUMENT);
   private readonly createDeck = inject(AUDIO_ELEMENT_FACTORY);
+  private readonly crossfade = new MusicCrossfadeController();
 
   private readonly playbackStatusSignal = signal<MusicPlaybackStatus>('idle');
   private readonly currentTrackIdSignal = signal<MusicTrackId | null>(null);
@@ -74,7 +64,6 @@ export class MusicPlayerService implements OnDestroy {
   private activeSource: string | null = null;
   private pendingSource: string | null = null;
   private latestTarget: MusicPlaybackTarget | null = null;
-  private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private gestureListenersBound = false;
   private playToken = 0;
 
@@ -87,6 +76,7 @@ export class MusicPlayerService implements OnDestroy {
       this.pauseAllDecks('paused');
       return;
     }
+    this.crossfade.finishIfHidden(this.doc.hidden);
     this.reapplyLatestTarget();
   };
 
@@ -118,7 +108,7 @@ export class MusicPlayerService implements OnDestroy {
 
   ngOnDestroy(): void {
     this.playToken += 1;
-    this.clearFadeTimer();
+    this.crossfade.clear();
     if (this.isBrowser) {
       this.doc.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.unbindGestureUnlockListeners();
@@ -159,7 +149,12 @@ export class MusicPlayerService implements OnDestroy {
     const activeDeck = this.decks[this.activeIndex];
 
     if (activeDeck && this.activeSource === target.track.assetPath) {
-      this.resumeOrAdjustActiveDeck(activeDeck, target.track.id, desiredVolume);
+      this.resumeOrAdjustActiveDeck(
+        activeDeck,
+        target.track.id,
+        desiredVolume,
+        target.track.assetPath,
+      );
       return;
     }
 
@@ -170,18 +165,24 @@ export class MusicPlayerService implements OnDestroy {
     deck: AudioDeckHandle,
     trackId: MusicTrackId,
     desiredVolume: number,
+    assetPath: string,
   ): void {
     deck.muted = false;
     this.currentTrackIdSignal.set(trackId);
     if (!deck.paused) {
-      if (this.fadeTimer === null) {
+      const updatedFade = this.crossfade.updateTargetVolume(deck, desiredVolume, this.doc.hidden);
+      if (!updatedFade) {
         deck.volume = desiredVolume;
       }
       this.playbackStatusSignal.set('playing');
       return;
     }
+    this.crossfade.clear();
     deck.volume = desiredVolume;
-    this.startDeckPlayback(deck, deck.src, () => {
+    this.startDeckPlayback(deck, assetPath, () => {
+      if (this.latestTarget?.track.assetPath === assetPath) {
+        deck.volume = clampUnitGain(this.latestTarget.track.gain * this.latestTarget.masterVolume);
+      }
       this.playbackStatusSignal.set('playing');
     });
   }
@@ -195,7 +196,7 @@ export class MusicPlayerService implements OnDestroy {
       return;
     }
 
-    this.clearFadeTimer();
+    this.crossfade.clear();
     incoming.pause();
     incoming.src = track.assetPath;
     incoming.loop = track.loop;
@@ -209,8 +210,18 @@ export class MusicPlayerService implements OnDestroy {
       this.playbackStatusSignal.set('playing');
 
       const outgoing = this.decks[outgoingIndex];
+      const latestDesiredVolume =
+        this.latestTarget?.track.assetPath === track.assetPath
+          ? clampUnitGain(this.latestTarget.track.gain * this.latestTarget.masterVolume)
+          : desiredVolume;
       const fadeDurationMs = Math.max(track.fadeInMs, track.fadeOutMs);
-      this.runCrossfade(incoming, outgoing, desiredVolume, fadeDurationMs);
+      this.crossfade.start({
+        incoming,
+        outgoing,
+        targetGain: latestDesiredVolume,
+        durationMs: fadeDurationMs,
+        immediate: this.doc.hidden,
+      });
     });
   }
 
@@ -256,37 +267,10 @@ export class MusicPlayerService implements OnDestroy {
     }
   }
 
-  private runCrossfade(
-    incoming: AudioDeckHandle,
-    outgoing: AudioDeckHandle | null,
-    targetGain: number,
-    durationMs: number,
-  ): void {
-    const steps = Math.max(1, Math.round(durationMs / FADE_TICK_MS));
-    const startOutgoingGain = outgoing && !outgoing.paused ? outgoing.volume : 0;
-    let currentStep = 0;
-
-    this.fadeTimer = setInterval(() => {
-      currentStep += 1;
-      const ratio = Math.min(1, currentStep / steps);
-      incoming.volume = clampUnitGain(targetGain * ratio);
-      if (outgoing && startOutgoingGain > 0) {
-        outgoing.volume = clampUnitGain(startOutgoingGain * (1 - ratio));
-      }
-      if (ratio >= 1) {
-        this.clearFadeTimer();
-        if (outgoing && outgoing !== incoming) {
-          outgoing.pause();
-          outgoing.volume = 0;
-        }
-      }
-    }, FADE_TICK_MS);
-  }
-
   private pauseAllDecks(status: MusicPlaybackStatus): void {
     this.playToken += 1;
     this.pendingSource = null;
-    this.clearFadeTimer();
+    this.crossfade.clear();
     for (const deck of this.decks) {
       if (deck) {
         deck.pause();
@@ -307,13 +291,6 @@ export class MusicPlayerService implements OnDestroy {
     deck.pause();
     deck.src = '';
     this.decks[index] = null;
-  }
-
-  private clearFadeTimer(): void {
-    if (this.fadeTimer !== null) {
-      clearInterval(this.fadeTimer);
-      this.fadeTimer = null;
-    }
   }
 
   private hasBrowserActivation(): boolean {

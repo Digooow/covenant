@@ -35,10 +35,10 @@
 ## Arquitetura e modelo de dados
 
 - **Monorepo npm Workspaces (`4` workspaces):**
-  - `@covenant/shared` (`packages/shared`) — Contratos Zod v4 (`AccountProfileSchema`, `AccountRoleSchema`, `Character*`, `Book*`, `WorldSync*`, `DevkitAgent*`, `audio.schemas`, `events.schemas`, `rbac.schemas`, `telemetry.schemas`, `platform.constants`) e domínio puro (regras de livros, validação de movimento autoritativo, catálogo e resolvedor adaptativo de trilha sonora em `soundtrack-{catalog,director,selection}.ts`).
+  - `@covenant/shared` (`packages/shared`) — Contratos Zod v4 (`AccountProfileSchema`, `AccountRoleSchema`, `Character*`, `Book*`, `WorldSync*`, `DevkitAgent*`, `audio.schemas`, `events.schemas`, `rbac.schemas`, `telemetry.schemas`, `platform.constants`), utilitários (`formatUnknownError`) e domínio puro (regras de livros, validação de movimento autoritativo, catálogo e resolvedor adaptativo de trilha sonora em `soundtrack-{catalog,director,selection}.ts`).
   - `@covenant/mcp` (`apps/mcp`) — Servidor MCP (`stdio` e `InMemoryTransport`) com `10` ferramentas, `5` resources (`covenant://devkit/*`) e `3` prompts.
   - `covenant-api` (`apps/api`) — API NestJS 11 BFF stateless com cookies `HttpOnly`, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth2 PKCE, LGPD (`AccountGdprService`), `CharactersModule`, `BooksModule` (livros dos jogadores com conteúdo no MinIO/S3), `WorldModule` (`/ws/world` e `/ws/world-sync`), `DevkitAgentModule`, `EventsModule` (Outbox *atomic lease* -> Kafka -> `/ws/world`) e `12` modelos / `5` enums no [`schema.prisma`](apps/api/prisma/schema.prisma) ([migração inicial](apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql) + [livros](apps/api/prisma/migrations/20261205120000_add_player_books/migration.sql)).
-  - `covenant-web` (`apps/web`) — SPA Angular 22 Zoneless com tokens exclusivos `--game-*`, primitivos `.cov-*` (9-slice em `apps/web/public/assets/ui-kit/`), `cov-sandbox-hud` (`apps/web/src/app/shared/sandbox-hud/`), 36 ícones line-art (`icons/`), emblemas (`brand/`), fontes `.woff2` OFL em `fonts/`, motor musical dual-deck (`MusicPlayerService` + `GameAudioDirectorStore` com 42 temas em `apps/web/public/assets/game/audio/` e seletor de faixa em Configurações) e CSP estrita (`'self'`, `blob:`, `'wasm-unsafe-eval'`).
+  - `covenant-web` (`apps/web`) — SPA Angular 22 Zoneless com tokens exclusivos `--game-*`, primitivos `.cov-*` (9-slice em `apps/web/public/assets/ui-kit/`), `cov-sandbox-hud` (`apps/web/src/app/shared/sandbox-hud/`), 36 ícones line-art (`icons/`), emblemas (`brand/`), fontes `.woff2` OFL em `fonts/`, motor musical dual-deck (`MusicPlayerService` + `MusicCrossfadeController` + `GameAudioDirectorStore` com 42 temas em `apps/web/public/assets/game/audio/`, seletor de faixa em Configurações e escolha **Parar / Diminuir / Continuar** ao minimizar acessível também na Tela Inicial e no Estúdio 3D via `AudioQuickMenuComponent`) e CSP estrita (`'self'`, `blob:`, `'wasm-unsafe-eval'`).
 
 ---
 
@@ -55,8 +55,8 @@
 - **Precedência `P0-CI` (`AGENTS.md §0`):**
   - `npm run audit:boundaries` — Scanner Anti-IP e fronteira limpa (`0` violações permitidas).
   - `npm run assets:gate` — Valida paleta `ATLAS-82` e [`asset-manifest.json`](apps/web/public/assets/game/asset-manifest.json).
-  - `npm run audit:sonar:local` — Paridade local SonarCloud (ESLint + SonarJS + HTML/SCSS/TS + CPD Type-1 & Type-2 `0%`).
-  - `npm run format:check`, `npm run audit:secrets`, `npm run audit:prisma`, `npm run audit:ui` (Desktop `1440×900` & Mobile `375×812` sem erros de console ou overflow), SAST CodeQL (`--codeql-sarif`), `npm run audit:sonar` ([`.sonarcloud.properties`](.sonarcloud.properties) com isolamento completo de suítes unitárias, integração, E2E e `spec-helper.ts`) e `npm run verify:push`.
+  - `npm run audit:sonar:local` — Paridade local SonarCloud (ESLint + SonarJS + HTML/SCSS/TS `S6551`/`S7764`/`S1528`/`Web:S6842` + CPD Type-1 & Type-2 `0%`).
+  - `npm run format:check`, `npm run audit:secrets`, `npm run audit:prisma`, `npm run audit:ui` (Desktop `1440×900` & Mobile `375×812` sem erros de console ou overflow), SAST CodeQL (`--codeql-sarif`), `npm run audit:sonar` ([`.sonarcloud.properties`](.sonarcloud.properties) com isolamento completo de suítes unitárias, integração, E2E, `playwright.config.ts` e `spec-helper.ts`) e `npm run verify:push`.
 
 ---
 

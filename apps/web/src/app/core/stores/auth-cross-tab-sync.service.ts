@@ -88,13 +88,9 @@ export class AuthCrossTabSyncService implements OnDestroy {
   }
 
   runWithRefreshLock<T>(work: () => Promise<T>): Promise<T> {
-    if (
-      this.isBrowser &&
-      typeof navigator !== 'undefined' &&
-      navigator.locks &&
-      typeof navigator.locks.request === 'function'
-    ) {
-      return navigator.locks.request(AUTH_REFRESH_LOCK_NAME, work);
+    const locks = globalThis.navigator?.locks;
+    if (this.isBrowser && typeof locks?.request === 'function') {
+      return locks.request(AUTH_REFRESH_LOCK_NAME, work);
     }
     return work();
   }

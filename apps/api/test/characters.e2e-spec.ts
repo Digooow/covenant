@@ -79,52 +79,66 @@ describe('Characters API (e2e)', () => {
             return Promise.resolve(found);
           },
         ),
-        create: jest.fn((args: { data: Record<string, unknown> }) => {
-          const normalized = String(args.data['normalizedName']);
-          const duplicate = Array.from(characterStore.values()).some(
-            (item) => item.normalizedName === normalized,
-          );
-          if (duplicate) {
-            throw new Prisma.PrismaClientKnownRequestError(
-              'Duplicate character name',
-              {
-                code: 'P2002',
-                clientVersion: '6.19.3',
-              },
+        create: jest.fn(
+          (args: {
+            data: {
+              accountId: string;
+              name: string;
+              normalizedName: string;
+              originKey: string;
+              appearance: unknown;
+              hpCurrent: number;
+              staminaCurrent: number;
+              manaCurrent: number;
+              hexQ: number;
+              hexR: number;
+              hexZ: number;
+              attributes: { create: CharacterAttributes };
+            };
+          }) => {
+            const normalized = args.data.normalizedName;
+            const duplicate = Array.from(characterStore.values()).some(
+              (item) => item.normalizedName === normalized,
             );
-          }
-          const now = new Date();
-          const attrsWrap = args.data['attributes'] as {
-            create: CharacterAttributes;
-          };
-          const id = randomUUID();
-          const record: InMemoryCharacterRecord = {
-            id,
-            accountId: String(args.data['accountId']),
-            name: String(args.data['name']),
-            normalizedName: normalized,
-            originKey: String(args.data['originKey']),
-            appearance: args.data['appearance'],
-            level: 1,
-            totalSkillMilestones: BigInt(0),
-            availableAttributePoints: 0,
-            hpCurrent: Number(args.data['hpCurrent']),
-            staminaCurrent: Number(args.data['staminaCurrent']),
-            manaCurrent: Number(args.data['manaCurrent']),
-            hungerCurrent: 100,
-            thirstCurrent: 100,
-            fatigueCurrent: 0,
-            hexQ: Number(args.data['hexQ']),
-            hexR: Number(args.data['hexR']),
-            hexZ: Number(args.data['hexZ']),
-            presenceMode: 'ONLINE',
-            createdAt: now,
-            updatedAt: now,
-            attributes: { ...attrsWrap.create },
-          };
-          characterStore.set(id, record);
-          return Promise.resolve(record);
-        }),
+            if (duplicate) {
+              throw new Prisma.PrismaClientKnownRequestError(
+                'Duplicate character name',
+                {
+                  code: 'P2002',
+                  clientVersion: '6.19.3',
+                },
+              );
+            }
+            const now = new Date();
+            const id = randomUUID();
+            const record: InMemoryCharacterRecord = {
+              id,
+              accountId: args.data.accountId,
+              name: args.data.name,
+              normalizedName: normalized,
+              originKey: args.data.originKey,
+              appearance: args.data.appearance,
+              level: 1,
+              totalSkillMilestones: BigInt(0),
+              availableAttributePoints: 0,
+              hpCurrent: args.data.hpCurrent,
+              staminaCurrent: args.data.staminaCurrent,
+              manaCurrent: args.data.manaCurrent,
+              hungerCurrent: 100,
+              thirstCurrent: 100,
+              fatigueCurrent: 0,
+              hexQ: args.data.hexQ,
+              hexR: args.data.hexR,
+              hexZ: args.data.hexZ,
+              presenceMode: 'ONLINE',
+              createdAt: now,
+              updatedAt: now,
+              attributes: { ...args.data.attributes.create },
+            };
+            characterStore.set(id, record);
+            return Promise.resolve(record);
+          },
+        ),
         updateMany: jest.fn(
           (args: {
             where: {

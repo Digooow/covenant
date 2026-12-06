@@ -1,0 +1,85 @@
+<section class="hud-settings-section" [attr.aria-labelledby]="headingId()">
+  <h3 [id]="headingId()" class="hud-settings-section__title">Áudio &amp; Efeitos</h3>
+  <button
+    type="button"
+    class="hud-settings-toggle"
+    [class.is-active]="!audio.muted()"
+    [attr.aria-pressed]="!audio.muted()"
+    (click)="audio.toggleMute()"
+  >
+    <span>Som do Sistema</span>
+    <span class="hud-settings-toggle__state">
+      {{ audio.muted() ? 'MUDO' : 'ON' }}
+    </span>
+  </button>
+  <button
+    type="button"
+    class="hud-settings-toggle"
+    [class.is-active]="!audio.muted() && audio.musicEnabled()"
+    [attr.aria-pressed]="audio.musicEnabled()"
+    [disabled]="audio.muted()"
+    (click)="onToggleMusic()"
+  >
+    <span>Música do Jogo</span>
+    <span class="hud-settings-toggle__state">
+      {{ audio.musicEnabled() ? 'ON' : 'OFF' }}
+    </span>
+  </button>
+  <div class="hud-settings-volume">
+    <label [for]="volumeInputId()" class="hud-settings-volume__label">
+      <span>Volume da Música</span>
+      <span class="hud-settings-toggle__state tabular-nums">
+        {{ Math.round(audio.musicVolume() * 100) }}%
+      </span>
+    </label>
+    <input
+      [id]="volumeInputId()"
+      type="range"
+      class="hud-settings-range"
+      min="0"
+      max="100"
+      step="5"
+      [value]="Math.round(audio.musicVolume() * 100)"
+      [disabled]="audio.muted() || !audio.musicEnabled()"
+      (input)="onMusicVolumeInput($event)"
+    />
+  </div>
+  <button
+    type="button"
+    class="hud-settings-toggle"
+    [class.is-active]="!audio.muted() && audio.sfxEnabled()"
+    [attr.aria-pressed]="audio.sfxEnabled()"
+    [disabled]="audio.muted()"
+    (click)="audio.toggleSfx()"
+  >
+    <span>Efeitos Táteis</span>
+    <span class="hud-settings-toggle__state">
+      {{ audio.sfxEnabled() ? 'ON' : 'OFF' }}
+    </span>
+  </button>
+  @for (group of backgroundGroups; track group.id) {
+    <fieldset class="hud-settings-subgroup">
+      <legend class="hud-settings-volume__label">{{ group.label }}</legend>
+      <div class="hud-settings-grid hud-settings-grid--three">
+        @for (opt of backgroundOptions; track opt.mode) {
+          <button
+            type="button"
+            class="hud-settings-option"
+            [class.is-active]="group.current() === opt.mode"
+            [attr.aria-pressed]="group.current() === opt.mode"
+            [title]="opt.description"
+            (click)="group.select(opt.mode)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+    </fieldset>
+  }
+  <p class="hud-settings-note">{{ backgroundMusicHint() }}</p>
+  @if (showTrackNote()) {
+    <p class="hud-settings-note">
+      Trilha: {{ audioDirector.activeTrack().title }} · {{ audioDirector.contextLabel() }}
+    </p>
+  }
+</section>

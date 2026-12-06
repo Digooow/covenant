@@ -12,6 +12,7 @@ import {
   RevokeOtherSessionsResponseSchema,
   type SecurityOverviewResponse,
   SecurityOverviewResponseSchema,
+  formatUnknownError,
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
@@ -149,7 +150,7 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       this.logger.emitEvent(
         'warn',
-        `Scheduled purge cycle failed: ${String(error)}`,
+        `Scheduled purge cycle failed: ${formatUnknownError(error)}`,
         {
           context: SessionManagementService.name,
           errorCode: 'PURGE_EXPIRED_WARN',

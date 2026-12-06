@@ -4,6 +4,7 @@ import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
 import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
+import { AudioQuickMenuComponent } from '../../shared/hud/audio-quick-menu.component';
 import { CharacterBazaarPanelComponent } from './components/character-bazaar-panel.component';
 import { CharacterCreatorFormComponent } from './components/character-creator-form.component';
 import { CharacterSheetViewComponent } from './components/character-sheet-view.component';
@@ -18,6 +19,7 @@ const WORLD_ROUTE = '/mundo/explorar';
     RouterLink,
     CovMainHeadingDirective,
     CovenantCrestMarkComponent,
+    AudioQuickMenuComponent,
     CharacterCreatorFormComponent,
     CharacterSheetViewComponent,
     CharacterBazaarPanelComponent,

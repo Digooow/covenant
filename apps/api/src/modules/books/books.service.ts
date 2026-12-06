@@ -18,6 +18,7 @@ import {
   buildBookContentStorageKey,
   buildBookExcerpt,
   countBookWords,
+  formatUnknownError,
   normalizeBookContent,
   sanitizeBookTitle,
 } from '@covenant/shared';
@@ -207,7 +208,7 @@ export class BooksService {
         {
           message: 'Falha ao remover conteúdo órfão de livro.',
           contentKey,
-          reason: error instanceof Error ? error.message : String(error),
+          reason: formatUnknownError(error),
         },
         LOG_CONTEXT,
       );

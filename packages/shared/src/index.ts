@@ -8,6 +8,7 @@ export * from './schemas/events.schemas';
 export * from './schemas/health.schemas';
 export * from './schemas/rbac.schemas';
 export * from './schemas/telemetry.schemas';
+export { formatUnknownError } from './utils/error-format.util';
 export * from './domain/character-domain';
 export * from './domain/soundtrack-catalog';
 export * from './domain/soundtrack-director';

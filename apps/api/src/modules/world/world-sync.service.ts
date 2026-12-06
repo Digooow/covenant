@@ -8,6 +8,7 @@ import {
   type WorldMoveCorrection,
   type WorldMoveIntent,
   type WorldPresenceSnapshot,
+  formatUnknownError,
   resolveAuthoritativeMove,
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
@@ -178,7 +179,7 @@ export class WorldSyncService {
   private logPresenceFailure(operation: string, error: unknown): void {
     this.logger.emitEvent(
       'warn',
-      `World presence ${operation} failed: ${String(error)}`,
+      `World presence ${operation} failed: ${formatUnknownError(error)}`,
       {
         context: WorldSyncService.name,
         errorCode: 'WORLD_PRESENCE_REDIS_ERROR',

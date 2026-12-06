@@ -81,6 +81,11 @@ export class WorldSystemsSidebarComponent {
       void this.router.navigateByUrl(entry.route);
       return;
     }
+    if (entry.id === 'settings') {
+      this.notice.set(null);
+      this.layout.requestSettingsMenu();
+      return;
+    }
     this.notice.set(`${entry.label}: em construção`);
   }
 }

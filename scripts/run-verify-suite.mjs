@@ -2,23 +2,25 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { findExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_CONCURRENCY = 4;
 const PUSH_STAMP_FILENAME = '.covenant-verify-push-stamp';
 
 export const TEST_CI_WAVES = [
-  [
-    'test:quality-gates',
-    'test:unit:shared',
-    'test:unit:api',
-    'test:unit:web',
-    'test:unit:mcp',
-  ],
+  ['test:quality-gates', 'test:unit:shared', 'test:unit:api', 'test:unit:web', 'test:unit:mcp'],
 ];
 
 export const TEST_LOCAL_WAVES = [
-  ['audit:secrets', 'audit:boundaries', 'audit:prisma', 'format:check', 'build:shared', 'build:mcp'],
+  [
+    'audit:secrets',
+    'audit:boundaries',
+    'audit:prisma',
+    'format:check',
+    'build:shared',
+    'build:mcp',
+  ],
   [
     'typecheck:shared',
     'typecheck:api',
@@ -28,6 +30,7 @@ export const TEST_LOCAL_WAVES = [
     'lint:api',
     'lint:web',
     'lint:mcp',
+    'lint:scripts',
     'audit:duplication',
     'test:quality-gates',
     'test:unit:shared',
@@ -56,6 +59,7 @@ export const PUSH_WAVES = [
     'lint:api',
     'lint:web',
     'lint:mcp',
+    'lint:scripts',
     'audit:duplication',
     'test:quality-gates',
     'test:unit:shared',
@@ -76,9 +80,7 @@ export function getWavesForMode(mode, isCi = process.env.CI === 'true') {
   if (mode === 'push') {
     return PUSH_WAVES;
   }
-  throw new Error(
-    `Unsupported --mode="${mode}". Expected "test" or "push".`,
-  );
+  throw new Error(`Unsupported --mode="${mode}". Expected "test" or "push".`);
 }
 
 export function getAllStagesForMode(mode, isCi = process.env.CI === 'true') {
@@ -87,11 +89,7 @@ export function getAllStagesForMode(mode, isCi = process.env.CI === 'true') {
 
 export function resolveNpmInvocation() {
   const npmExecPath = process.env.npm_execpath?.trim();
-  if (
-    npmExecPath &&
-    /\.(?:c|m)?js$/i.test(npmExecPath) &&
-    fs.existsSync(npmExecPath)
-  ) {
+  if (npmExecPath && /\.[cm]?js$/i.test(npmExecPath) && fs.existsSync(npmExecPath)) {
     return {
       bin: process.execPath,
       prefixArgs: [npmExecPath],
@@ -125,16 +123,20 @@ function getCleanHeadTreeSha(repoRoot) {
   if (!fs.existsSync(path.join(repoRoot, '.git'))) {
     return '';
   }
+  const gitBin = findExecutable('git');
+  if (!gitBin) {
+    return '';
+  }
   try {
-    const dirtyTracked = execFileSync(
-      'git',
-      ['status', '--porcelain', '--untracked-files=no'],
-      { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ).trim();
+    const dirtyTracked = execFileSync(gitBin, ['status', '--porcelain', '--untracked-files=no'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
     if (dirtyTracked.length > 0) {
       return '';
     }
-    return execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
+    return execFileSync(gitBin, ['rev-parse', 'HEAD^{tree}'], {
       cwd: repoRoot,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -149,15 +151,11 @@ function runSingleStage(stage, label, npmInvocation, repoRoot) {
     const startedAt = Date.now();
     console.log(`[verify:${label}] ▶ ${stage}`);
 
-    const child = spawn(
-      npmInvocation.bin,
-      [...npmInvocation.prefixArgs, 'run', stage],
-      {
-        cwd: repoRoot,
-        shell: npmInvocation.shell,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+    const child = spawn(npmInvocation.bin, [...npmInvocation.prefixArgs, 'run', stage], {
+      cwd: repoRoot,
+      shell: npmInvocation.shell,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
 
     const chunks = [];
     child.stdout?.on('data', (chunk) => chunks.push(chunk));
@@ -188,13 +186,7 @@ function runSingleStage(stage, label, npmInvocation, repoRoot) {
   });
 }
 
-async function runWave(
-  stages,
-  label,
-  concurrency,
-  npmInvocation,
-  repoRoot,
-) {
+async function runWave(stages, label, concurrency, npmInvocation, repoRoot) {
   if (stages.length === 0) {
     return;
   }
@@ -204,28 +196,30 @@ async function runWave(
   const failures = [];
   const workerCount = Math.min(concurrency, stages.length);
 
-  async function worker() {
-    while (!failed && nextIndex < stages.length) {
-      const idx = nextIndex;
-      nextIndex += 1;
-      const stage = stages[idx];
-      const result = await runSingleStage(stage, label, npmInvocation, repoRoot);
-      if (result.ok) {
-        console.log(`[verify:${label}] ✓ ${stage} (${result.elapsedSec}s)`);
-      } else {
-        failed = true;
-        console.error(
-          `[verify:${label}] ✗ ${stage} failed (exit=${result.code}, ${result.elapsedSec}s)`,
-        );
-        if (result.output.trim()) {
-          console.error(result.output.trimEnd());
-        }
-        failures.push(result);
-      }
+  async function runNextStage() {
+    if (failed || nextIndex >= stages.length) {
+      return;
     }
+    const idx = nextIndex;
+    nextIndex += 1;
+    const stage = stages[idx];
+    const result = await runSingleStage(stage, label, npmInvocation, repoRoot);
+    if (result.ok) {
+      console.log(`[verify:${label}] ✓ ${stage} (${result.elapsedSec}s)`);
+    } else {
+      failed = true;
+      console.error(
+        `[verify:${label}] ✗ ${stage} failed (exit=${result.code}, ${result.elapsedSec}s)`,
+      );
+      if (result.output.trim()) {
+        console.error(result.output.trimEnd());
+      }
+      failures.push(result);
+    }
+    await runNextStage();
   }
 
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  await Promise.all(Array.from({ length: workerCount }, () => runNextStage()));
 
   if (failures.length > 0) {
     const names = failures.map((item) => item.stage).join(', ');
@@ -254,6 +248,21 @@ function parseCliArgs(argv) {
   return { mode, noCache, concurrency };
 }
 
+async function runWavesSequentially(waves, index, mode, concurrency, npmInvocation, repoRoot) {
+  if (index >= waves.length) {
+    return;
+  }
+  await runWave(waves[index], mode, concurrency, npmInvocation, repoRoot);
+  await runWavesSequentially(waves, index + 1, mode, concurrency, npmInvocation, repoRoot);
+}
+
+function hasCleanMatchingPushStamp(stampPath, cleanTreeSha) {
+  if (!cleanTreeSha || !fs.existsSync(stampPath)) {
+    return false;
+  }
+  return fs.readFileSync(stampPath, 'utf8').trim() === cleanTreeSha;
+}
+
 export async function runVerifySuite({
   mode = 'test',
   noCache = false,
@@ -263,56 +272,34 @@ export async function runVerifySuite({
 } = {}) {
   const waves = getWavesForMode(mode, isCi);
   const stampPath = path.join(repoRoot, '.git', PUSH_STAMP_FILENAME);
-  const cleanTreeSha =
-    mode === 'push' && !isCi ? getCleanHeadTreeSha(repoRoot) : '';
+  const cleanTreeSha = mode === 'push' && !isCi ? getCleanHeadTreeSha(repoRoot) : '';
 
-  if (
-    mode === 'push' &&
-    !noCache &&
-    !isCi &&
-    cleanTreeSha &&
-    fs.existsSync(stampPath)
-  ) {
-    const cachedSha = fs.readFileSync(stampPath, 'utf8').trim();
-    if (cachedSha === cleanTreeSha) {
-      console.log(
-        `[verify:push] PASSED (cached for tree ${cleanTreeSha.slice(0, 8)} — already verified). Pass --no-cache to re-run.`,
-      );
-      return true;
-    }
+  if (mode === 'push' && !noCache && !isCi && hasCleanMatchingPushStamp(stampPath, cleanTreeSha)) {
+    console.log(
+      `[verify:push] PASSED (cached for tree ${cleanTreeSha.slice(0, 8)} — already verified). Pass --no-cache to re-run.`,
+    );
+    return true;
   }
 
   const startedAt = Date.now();
-  const npmInvocation = resolveNpmInvocation();
+  await runWavesSequentially(waves, 0, mode, concurrency, resolveNpmInvocation(), repoRoot);
 
-  for (const wave of waves) {
-    await runWave(wave, mode, concurrency, npmInvocation, repoRoot);
-  }
-
-  if (
-    mode === 'push' &&
-    !isCi &&
-    cleanTreeSha &&
-    fs.existsSync(path.join(repoRoot, '.git'))
-  ) {
+  if (cleanTreeSha && fs.existsSync(path.join(repoRoot, '.git'))) {
     fs.writeFileSync(stampPath, `${cleanTreeSha}\n`, 'utf8');
   }
 
   const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
   const totalStages = waves.reduce((sum, wave) => sum + wave.length, 0);
-  console.log(
-    `[verify:${mode}] PASSED all ${totalStages} stage(s) in ${totalSec}s.`,
-  );
+  console.log(`[verify:${mode}] PASSED all ${totalStages} stage(s) in ${totalSec}s.`);
   return true;
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
-) {
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const options = parseCliArgs(process.argv.slice(2));
-  runVerifySuite(options).catch((error) => {
+  try {
+    await runVerifySuite(options);
+  } catch (error) {
     console.error(`[verify:${options.mode}] FAILED: ${error.message}`);
     process.exitCode = 1;
-  });
+  }
 }

@@ -25,7 +25,7 @@ export function normalizeVector(raw: readonly number[]): number[] {
 }
 
 export function computeDeterministicHashEmbedding(text: string): number[] {
-  const vec = new Array<number>(RAG_EMBEDDING_DIMENSIONS).fill(0);
+  const vec = Array.from({ length: RAG_EMBEDDING_DIMENSIONS }, () => 0);
   const tokens = tokenizeSearchTerms(text);
   for (const token of tokens) {
     const idx = fnv1aHash32(token) % RAG_EMBEDDING_DIMENSIONS;

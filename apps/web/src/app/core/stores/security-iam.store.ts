@@ -144,7 +144,7 @@ export class SecurityIamStore {
       }
       this.totpStateSignal.set({ status: 'enabled', backupCodes: parsed.data.backupCodes });
       this.feedbackSignal.set({ tone: 'ok', text: parsed.data.message });
-      this.auth.restoreSession();
+      void this.auth.restoreSession();
       await this.loadOverview();
     });
   }
@@ -159,7 +159,7 @@ export class SecurityIamStore {
         text: parsed.success ? parsed.data.message : '2FA TOTP desativado.',
       });
       this.totpStateSignal.set({ status: 'idle' });
-      this.auth.restoreSession();
+      void this.auth.restoreSession();
       await this.loadOverview();
     });
   }

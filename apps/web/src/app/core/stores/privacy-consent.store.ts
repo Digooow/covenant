@@ -55,7 +55,7 @@ export class PrivacyConsentStore implements OnDestroy {
       return;
     }
     try {
-      window.localStorage.setItem(PRIVACY_NOTICE_ACK_STORAGE_KEY, new Date().toISOString());
+      globalThis.localStorage.setItem(PRIVACY_NOTICE_ACK_STORAGE_KEY, new Date().toISOString());
     } catch {
       return;
     }
@@ -103,7 +103,7 @@ export class PrivacyConsentStore implements OnDestroy {
     }
     try {
       for (const key of this.nonEssentialStorageKeys) {
-        window.localStorage.removeItem(key);
+        globalThis.localStorage.removeItem(key);
       }
     } catch {
       return;
@@ -138,7 +138,7 @@ export class PrivacyConsentStore implements OnDestroy {
       return false;
     }
     try {
-      return window.localStorage.getItem(PRIVACY_NOTICE_ACK_STORAGE_KEY) !== null;
+      return globalThis.localStorage.getItem(PRIVACY_NOTICE_ACK_STORAGE_KEY) !== null;
     } catch {
       return false;
     }

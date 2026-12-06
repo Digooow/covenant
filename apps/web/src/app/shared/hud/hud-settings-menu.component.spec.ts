@@ -87,4 +87,37 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
     expect(select.disabled).toBe(true);
   });
+
+  it('permite escolher entre Parar, Diminuir e Continuar quando o jogo é minimizado', () => {
+    const { fixture, root } = render();
+    const audio = TestBed.inject(AudioStore);
+    const musicFieldset = Array.from(root.querySelectorAll('fieldset.hud-settings-subgroup')).find(
+      (fs) => fs.querySelector('legend')?.textContent?.includes('Música quando minimizado'),
+    );
+    expect(musicFieldset).toBeDefined();
+
+    const modeButtons = Array.from(
+      musicFieldset?.querySelectorAll('button.hud-settings-option') ?? [],
+    ) as HTMLButtonElement[];
+    expect(modeButtons.map((btn) => btn.textContent?.trim())).toEqual([
+      'Parar',
+      'Diminuir',
+      'Continuar',
+    ]);
+
+    modeButtons[1]?.click();
+    fixture.detectChanges();
+    expect(audio.backgroundMusicMode()).toBe('low');
+    expect(root.textContent).toContain('diminui para 25%');
+
+    modeButtons[2]?.click();
+    fixture.detectChanges();
+    expect(audio.backgroundMusicMode()).toBe('keep');
+    expect(root.textContent).toContain('continua no mesmo volume');
+
+    modeButtons[0]?.click();
+    fixture.detectChanges();
+    expect(audio.backgroundMusicMode()).toBe('off');
+    expect(root.textContent).toContain('música para.');
+  });
 });

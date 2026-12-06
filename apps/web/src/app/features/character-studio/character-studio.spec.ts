@@ -37,6 +37,9 @@ describe('CharacterStudioPageComponent', () => {
     expect(compiled.querySelectorAll('.creator-attr-row')).toHaveLength(7);
     expect(compiled.querySelector('.creator-underline-input')).not.toBeNull();
     expect(compiled.querySelector('cov-character-radar-chart')).toBeNull();
+    expect(compiled.querySelector('.audio-quick-trigger')?.textContent).toContain(
+      'Ao minimizar: Parar',
+    );
 
     const store = TestBed.inject(CharacterStudioStore);
     store.setDraftName('Lyra Brisa');

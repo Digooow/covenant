@@ -179,7 +179,8 @@
     cursor: pointer;
   }
 
-  .cov-chip[aria-pressed='true'] {
+  .cov-chip[aria-pressed='true'],
+  .cov-chip[aria-current='page'] {
     border-image-source: url('/assets/ui-kit/tab-active.png');
     background-color: var(--game-filter-chip-active-bg);
     border-color: var(--game-filter-chip-active-border);

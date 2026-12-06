@@ -68,6 +68,13 @@ export class HomeHubComponent {
     return PLATFORM_MODULE_ICONS[id];
   }
 
+  accessLabel(mod: PlatformModuleMeta): string {
+    if (!mod.requiresAccount) {
+      return 'Público';
+    }
+    return this.auth.devFeaturesUnlocked() ? 'Livre em Dev' : 'Conta Covenant';
+  }
+
   retryCharacters(): void {
     this.roster.load();
   }

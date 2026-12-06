@@ -9,7 +9,8 @@ export default createWorkspaceEslintConfig({
     globals: { ...globals.browser, ...globals.node },
     parserOptions: {
       projectService: {
-        allowDefaultProject: ['cloudflare/*.ts', 'e2e/*.ts', 'playwright.config.ts'],
+        allowDefaultProject: ['cloudflare/*.ts', 'functions/*/*.ts', 'e2e/*.ts', 'playwright.config.ts'],
+        maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 12,
       },
       tsconfigRootDir: import.meta.dirname,
     },

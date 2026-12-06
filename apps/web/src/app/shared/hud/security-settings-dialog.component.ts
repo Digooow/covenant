@@ -92,7 +92,7 @@ export class SecuritySettingsDialogComponent {
 
   async copyBackupCodes(codes: readonly string[]): Promise<void> {
     try {
-      await navigator.clipboard.writeText(codes.join('\n'));
+      await globalThis.navigator.clipboard.writeText(codes.join('\n'));
       this.copiedCodes.set(true);
     } catch {
       this.copiedCodes.set(false);

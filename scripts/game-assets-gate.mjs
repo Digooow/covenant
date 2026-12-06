@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { findExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const PALETTE_JSON_PATH = path.join(REPO_ROOT, 'scripts', 'blender', 'atlas-palette.json');
@@ -86,7 +87,17 @@ function unfilterPngScanline(filter, rowIdx, stride, channels, raw, out) {
   }
 }
 
-export function decodePngRgba(buffer) {
+function parsePngHeaderChunk(chunk) {
+  return {
+    width: chunk.readUInt32BE(0),
+    height: chunk.readUInt32BE(4),
+    bitDepth: chunk[8],
+    colorType: chunk[9],
+    interlace: chunk[12],
+  };
+}
+
+function parsePngChunks(buffer) {
   let pos = 8;
   let header = null;
   let plte = null;
@@ -97,38 +108,25 @@ export function decodePngRgba(buffer) {
     const type = buffer.toString('ascii', pos + 4, pos + 8);
     const chunk = buffer.subarray(pos + 8, pos + 8 + length);
     pos += 12 + length;
-    if (type === 'IHDR') {
-      header = {
-        width: chunk.readUInt32BE(0),
-        height: chunk.readUInt32BE(4),
-        bitDepth: chunk[8],
-        colorType: chunk[9],
-        interlace: chunk[12],
-      };
-    } else if (type === 'PLTE') plte = chunk;
+    if (type === 'IHDR') header = parsePngHeaderChunk(chunk);
+    else if (type === 'PLTE') plte = chunk;
     else if (type === 'tRNS') trns = chunk;
     else if (type === 'IDAT') idat.push(chunk);
     else if (type === 'IEND') break;
   }
-  if (
-    !header ||
-    header.bitDepth !== 8 ||
-    header.interlace !== 0 ||
-    ![2, 3, 6].includes(header.colorType)
-  ) {
+  return { header, plte, trns, idat };
+}
+
+function validatePngHeader(header) {
+  if (header?.bitDepth !== 8 || header.interlace !== 0 || ![2, 3, 6].includes(header.colorType)) {
     throw new Error('PNG nao suportado: utilize 8 bits, sem entrelacamento, RGB/RGBA/indexado.');
   }
+}
 
-  const channels = { 2: 3, 3: 1, 6: 4 }[header.colorType];
-  const raw = inflateSync(Buffer.concat(idat));
-  const stride = header.width * channels;
-  const decoded = Buffer.alloc(stride * header.height);
-  for (let y = 0; y < header.height; y += 1) {
-    unfilterPngScanline(raw[y * (stride + 1)], y, stride, channels, raw, decoded);
-  }
-
-  const rgba = Buffer.alloc(header.width * header.height * 4);
-  for (let i = 0; i < header.width * header.height; i += 1) {
+function unpackPngRgbaPixels(header, decoded, channels, plte, trns) {
+  const pixelCount = header.width * header.height;
+  const rgba = Buffer.alloc(pixelCount * 4);
+  for (let i = 0; i < pixelCount; i += 1) {
     const dst = i * 4;
     if (header.colorType === 3) {
       const idx = decoded[i];
@@ -144,7 +142,26 @@ export function decodePngRgba(buffer) {
     rgba[dst + 2] = decoded[src + 2];
     rgba[dst + 3] = header.colorType === 6 ? decoded[src + 3] : 255;
   }
-  return { width: header.width, height: header.height, rgba };
+  return rgba;
+}
+
+export function decodePngRgba(buffer) {
+  const { header, plte, trns, idat } = parsePngChunks(buffer);
+  validatePngHeader(header);
+
+  const channels = { 2: 3, 3: 1, 6: 4 }[header.colorType];
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = header.width * channels;
+  const decoded = Buffer.alloc(stride * header.height);
+  for (let y = 0; y < header.height; y += 1) {
+    unfilterPngScanline(raw[y * (stride + 1)], y, stride, channels, raw, decoded);
+  }
+
+  return {
+    width: header.width,
+    height: header.height,
+    rgba: unpackPngRgbaPixels(header, decoded, channels, plte, trns),
+  };
 }
 
 export function encodePngRgba(width, height, rgba) {
@@ -192,6 +209,13 @@ function findNearestAtlasRgb(r, g, b, entries) {
   return best.rgb;
 }
 
+function resolveQuantizedAlpha(rawAlpha, allowAlpha) {
+  if (allowAlpha) {
+    return rawAlpha;
+  }
+  return rawAlpha >= 128 ? 255 : 0;
+}
+
 export function quantizePngBuffer(buffer, options = {}) {
   const allowAlpha = Boolean(options.allowAlpha);
   const palette = options.palette ?? loadAtlasPalette();
@@ -201,7 +225,7 @@ export function quantizePngBuffer(buffer, options = {}) {
 
   for (let i = 0; i < width * height; i += 1) {
     const off = i * 4;
-    const alpha = allowAlpha ? out[off + 3] : out[off + 3] >= 128 ? 255 : 0;
+    const alpha = resolveQuantizedAlpha(out[off + 3], allowAlpha);
     if (alpha === 0) {
       out[off] = 0;
       out[off + 1] = 0;
@@ -262,6 +286,14 @@ function collectPngPaths(targetPath) {
   return path.extname(targetPath).toLowerCase() === '.png' ? [targetPath] : [];
 }
 
+function resolvePrimitiveVertexCount(prim, accessors) {
+  if (typeof prim.indices === 'number') {
+    return accessors[prim.indices]?.count ?? 0;
+  }
+  const posIdx = prim.attributes?.POSITION;
+  return typeof posIdx === 'number' ? (accessors[posIdx]?.count ?? 0) : 0;
+}
+
 function parseGlbSummary(buffer) {
   if (buffer.byteLength < 20 || buffer.readUInt32LE(0) !== 0x46546c67) {
     throw new Error('Arquivo .glb invalido.');
@@ -272,13 +304,7 @@ function parseGlbSummary(buffer) {
   let triangles = 0;
   for (const mesh of json.meshes ?? []) {
     for (const prim of mesh.primitives ?? []) {
-      const posIdx = prim.attributes?.POSITION;
-      const count =
-        typeof prim.indices === 'number'
-          ? (accessors[prim.indices]?.count ?? 0)
-          : typeof posIdx === 'number'
-            ? (accessors[posIdx]?.count ?? 0)
-            : 0;
+      const count = resolvePrimitiveVertexCount(prim, accessors);
       triangles += Math.floor(count / 3);
     }
   }
@@ -294,7 +320,30 @@ function parseGlbSummary(buffer) {
   };
 }
 
-export function validateGameAssetsManifest(manifestPath = MANIFEST_PATH, baseDir = GAME_ASSETS_DIR) {
+function validateManifestAssetFile(id, relFile, baseDir, errors) {
+  const normalized = String(relFile).replaceAll('\\', '/');
+  const fileName = path.posix.basename(normalized);
+  const prefix = fileName.split('_')[0];
+  if (!ASSET_FILENAME_RE.test(fileName) || !ALLOWED_ASSET_PREFIXES.has(prefix)) {
+    errors.push(`[${id}] Nome fora da convencao (${fileName}).`);
+  }
+  const fullPath = path.join(baseDir, normalized);
+  if (!fs.existsSync(fullPath)) {
+    errors.push(`[${id}] Arquivo ausente no disco: ${normalized}`);
+    return;
+  }
+  if (normalized.endsWith('.glb')) {
+    const glb = parseGlbSummary(fs.readFileSync(fullPath));
+    if (glb.maxBones > 64) {
+      errors.push(`[${id}] GLB excede 64 ossos (${glb.maxBones}).`);
+    }
+  }
+}
+
+export function validateGameAssetsManifest(
+  manifestPath = MANIFEST_PATH,
+  baseDir = GAME_ASSETS_DIR,
+) {
   if (!fs.existsSync(manifestPath)) {
     return ['Manifesto ausente em apps/web/public/assets/game/asset-manifest.json'];
   }
@@ -314,49 +363,16 @@ export function validateGameAssetsManifest(manifestPath = MANIFEST_PATH, baseDir
       errors.push(`[${id}] Nenhum arquivo listado em "files".`);
     }
     for (const relFile of files) {
-      const normalized = String(relFile).replaceAll('\\', '/');
-      const fileName = path.posix.basename(normalized);
-      const prefix = fileName.split('_')[0];
-      if (!ASSET_FILENAME_RE.test(fileName) || !ALLOWED_ASSET_PREFIXES.has(prefix)) {
-        errors.push(`[${id}] Nome fora da convencao (${fileName}).`);
-      }
-      const fullPath = path.join(baseDir, normalized);
-      if (!fs.existsSync(fullPath)) {
-        errors.push(`[${id}] Arquivo ausente no disco: ${normalized}`);
-        continue;
-      }
-      if (normalized.endsWith('.glb')) {
-        const glb = parseGlbSummary(fs.readFileSync(fullPath));
-        if (glb.maxBones > 64) {
-          errors.push(`[${id}] GLB excede 64 ossos (${glb.maxBones}).`);
-        }
-      }
+      validateManifestAssetFile(id, relFile, baseDir, errors);
     }
   }
   return errors;
 }
 
 function resolveBlenderExecutable() {
-  const pathProbe = spawnSync('blender', ['--version'], { encoding: 'utf8' });
-  if (pathProbe.status === 0) {
-    return 'blender';
-  }
-  if (process.platform === 'win32') {
-    const baseDir = path.join(String.raw`C:\Program Files`, 'Blender Foundation');
-    if (fs.existsSync(baseDir)) {
-      const versions = fs
-        .readdirSync(baseDir, { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name)
-        .sort()
-        .reverse();
-      for (const ver of versions) {
-        const candidate = path.join(baseDir, ver, 'blender.exe');
-        if (fs.existsSync(candidate)) {
-          return candidate;
-        }
-      }
-    }
+  const blenderBin = findExecutable('blender');
+  if (blenderBin) {
+    return blenderBin;
   }
   throw new Error('Executavel do Blender nao encontrado no PATH nem em Program Files.');
 }
@@ -399,11 +415,9 @@ function runBlenderSetup() {
     "print('ATLAS_MASTER_SAVED')",
   ].join('\n');
 
-  const out = execFileSync(
-    blenderExe,
-    ['--background', '--python-expr', setupPy],
-    { encoding: 'utf8' },
-  );
+  const out = execFileSync(blenderExe, ['--background', '--python-expr', setupPy], {
+    encoding: 'utf8',
+  });
   if (!out.includes('ATLAS_MASTER_SAVED')) {
     throw new Error(`Falha ao gerar cena mestre no Blender:\n${out}`);
   }

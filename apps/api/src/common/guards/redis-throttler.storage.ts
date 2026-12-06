@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { formatUnknownError } from '@covenant/shared';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import { RedisService } from '../../infra/redis.service';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
@@ -29,7 +30,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     } catch (error) {
       this.logger.emitEvent(
         'warn',
-        `Redis throttle storage unavailable, allowing request: ${String(error)}`,
+        `Redis throttle storage unavailable, allowing request: ${formatUnknownError(error)}`,
         {
           context: RedisThrottlerStorage.name,
           errorCode: 'REDIS_THROTTLE_DEGRADED',

@@ -9,6 +9,7 @@ import {
   parseGitleaksAllowlist,
   scanRepositorySecrets,
   scanSecretsContent,
+  findLongDockerfileRunLines,
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   findUnknownDockerfileInstructions,
@@ -19,14 +20,9 @@ import {
   validatePrismaSchema,
 } from './ci-parity-checks.mjs';
 import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
-import {
-  getAllStagesForMode,
-} from './run-verify-suite.mjs';
+import { getAllStagesForMode } from './run-verify-suite.mjs';
 import { auditGameBoundaries } from './audit-game-boundaries.mjs';
-import {
-  detectSonarCpdClones,
-  scanRepositorySonarCpd,
-} from './sonar-cpd-parity.mjs';
+import { detectSonarCpdClones, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
 import {
   encodePngRgba,
   loadAtlasPalette,
@@ -35,12 +31,15 @@ import {
   verifyPngPaletteBuffer,
 } from './game-assets-gate.mjs';
 import {
+  checkDockerfileParity,
   checkHtmlParity,
+  checkPythonParity,
   checkScssParity,
   checkSuppressionBypass,
   checkTypeScriptParity,
   formatParityFinding,
   scanRepositoryParity,
+  SUPPRESSION_MARKERS,
 } from './sonar-parity-rules.mjs';
 import {
   hasPrismaChanges,
@@ -50,22 +49,34 @@ import {
 } from './verify-commit-fast.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+const API_DIR = path.join(REPO_ROOT, 'apps', 'api');
 const WEB_DIR = path.join(REPO_ROOT, 'apps', 'web');
+const API_E2E_VIRTUAL = path.join(API_DIR, 'test', 'oauth-cache-storage.e2e-spec.ts');
+const ROOT_SCRIPT_VIRTUAL = path.join(REPO_ROOT, 'scripts', 'virtual-script-check.mjs');
 const WEB_SRC_VIRTUAL = path.join(WEB_DIR, 'src', 'app', 'core', 'stores', 'auth.store.ts');
 const WEB_SPEC_VIRTUAL = path.join(WEB_DIR, 'src', 'app', 'core', 'stores', 'auth-iam.spec.ts');
 
-let webEslint;
-async function getWebEslint() {
-  if (!webEslint) {
-    webEslint = new ESLint({ cwd: WEB_DIR });
+const eslintCache = new Map();
+function getEslintForDir(cwd) {
+  let instance = eslintCache.get(cwd);
+  if (!instance) {
+    instance = new ESLint({
+      cwd,
+      overrideConfigFile: path.join(cwd, 'eslint.config.mjs'),
+    });
+    eslintCache.set(cwd, instance);
   }
-  return webEslint;
+  return instance;
 }
 
-async function lintWebSnippet(code, filePath = WEB_SRC_VIRTUAL) {
-  const eslint = await getWebEslint();
+async function lintSnippetInDir(cwd, code, filePath) {
+  const eslint = getEslintForDir(cwd);
   const [result] = await eslint.lintText(code, { filePath });
   return result?.messages.filter((m) => m.severity === 2) ?? [];
+}
+
+function lintWebSnippet(code, filePath = WEB_SRC_VIRTUAL) {
+  return lintSnippetInDir(WEB_DIR, code, filePath);
 }
 
 function assertHasRule(findings, ruleId) {
@@ -80,10 +91,7 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.name === q) {}'),
     'typescript:S6582',
   );
-  assert.equal(
-    checkTypeScriptParity('apps/web/src/a.ts', 'if (active?.name === q) {}').length,
-    0,
-  );
+  assert.equal(checkTypeScriptParity('apps/web/src/a.ts', 'if (active?.name === q) {}').length, 0);
   assert.equal(
     checkTypeScriptParity('apps/web/src/a.ts', 'if (active && active.x !== y) {}').length,
     0,
@@ -136,10 +144,7 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     checkTypeScriptParity('apps/web/src/a.ts', 'return idx >= 0 ? idx : 0;'),
     'typescript:S7766',
   );
-  assert.equal(
-    checkTypeScriptParity('apps/web/src/a.ts', 'return Math.max(idx, 0);').length,
-    0,
-  );
+  assert.equal(checkTypeScriptParity('apps/web/src/a.ts', 'return Math.max(idx, 0);').length, 0);
 
   assertHasRule(
     checkTypeScriptParity(
@@ -149,10 +154,7 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     'typescript:S7765',
   );
   assertHasRule(
-    checkTypeScriptParity(
-      'apps/web/src/a.ts',
-      'const ok = items.some((item) => target === item);',
-    ),
+    checkTypeScriptParity('apps/web/src/a.ts', 'const ok = items.some((item) => target === item);'),
     'typescript:S7765',
   );
   assertHasRule(
@@ -292,17 +294,107 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
   );
 
   assertHasRule(
-    checkSuppressionBypass('apps/web/src/a.ts', 'const x = 1; // NOSONAR'),
+    checkTypeScriptParity('apps/web/src/a.ts', 'window.localStorage.setItem("k", "v");'),
+    'typescript:S7764',
+  );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'if (typeof navigator !== "undefined") {}'),
+    'typescript:S7764',
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/web/src/a.ts',
+      "@HostListener('window:keydown', ['$event'])\nconst val = globalThis.localStorage.getItem('k');\nconst locks = globalThis.navigator?.locks;",
+    ).length,
+    0,
+  );
+
+  assertHasRule(
+    checkSuppressionBypass('apps/web/src/a.ts', `const x = 1; // ${SUPPRESSION_MARKERS.sonar}`),
     'policy:no-suppression',
   );
   assertHasRule(
-    checkSuppressionBypass('apps/web/src/a.ts', '/* cpd-ignore */'),
+    checkSuppressionBypass('apps/web/src/a.ts', `/* ${SUPPRESSION_MARKERS.cpd} */`),
     'policy:no-suppression',
   );
+  assertHasRule(
+    checkSuppressionBypass('apps/web/src/A.java', `@${SUPPRESSION_MARKERS.javaAnnotation}("all")`),
+    'policy:no-suppression',
+  );
+  assert.equal(checkSuppressionBypass('apps/web/src/a.ts', 'const clean = true;').length, 0);
+  for (const selfFile of ['scripts/sonar-parity-rules.mjs', 'scripts/quality-gate.spec.mjs']) {
+    const selfContent = fs.readFileSync(path.join(REPO_ROOT, selfFile), 'utf8');
+    assert.equal(checkSuppressionBypass(selfFile, selfContent).length, 0, selfFile);
+  }
+
+  assertHasRule(
+    checkTypeScriptParity(
+      'apps/api/src/a.ts',
+      "import type { AIMessage } from '@langchain/core/messages';\nimport type { BaseMessage } from '@langchain/core/messages';",
+    ),
+    'typescript:S3863',
+  );
   assert.equal(
-    checkSuppressionBypass('apps/web/src/a.ts', 'const clean = true;').length,
+    checkTypeScriptParity(
+      'apps/api/src/a.ts',
+      "import type { AIMessage, BaseMessage } from '@langchain/core/messages';",
+    ).length,
     0,
   );
+
+  assertHasRule(
+    checkTypeScriptParity(
+      'scripts/a.mjs',
+      'export function scan(opts = { paths: [] }) { return opts.paths.length; }',
+    ),
+    'javascript:S7737',
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'scripts/a.mjs',
+      'const DEFAULT_OPTS = { paths: [] };\nexport function scan(opts = DEFAULT_OPTS) { return opts.paths.length; }',
+    ).length,
+    0,
+  );
+
+  assertHasRule(
+    checkTypeScriptParity(
+      'scripts/a.mjs',
+      'export function collect(a, b) {\n  const out = [];\n  out.push(a);\n  out.push(b);\n  return out;\n}',
+    ),
+    'javascript:S7778',
+  );
+  assert.equal(
+    checkTypeScriptParity('scripts/a.mjs', 'export function collect(a, b) {\n  return [a, b];\n}')
+      .length,
+    0,
+  );
+
+  assertHasRule(
+    checkTypeScriptParity(
+      'scripts/a.mjs',
+      'async function main() {}\nmain().catch(console.error);',
+    ),
+    'javascript:S7785',
+  );
+  assert.equal(
+    checkTypeScriptParity('scripts/a.mjs', 'async function main() {}\nawait main();').length,
+    0,
+  );
+
+  assertHasRule(
+    checkPythonParity('scripts/blender/a.py', 'class COVENANT_OT_bad(object):\n    pass\n'),
+    'python:S101',
+  );
+  assertHasRule(
+    checkPythonParity('scripts/blender/a.py', 'for c in list(obj.users_collection):\n    pass\n'),
+    'python:S7504',
+  );
+  const addonPy = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'blender', 'atlas_studio_addon.py'),
+    'utf8',
+  );
+  assert.deepEqual(checkPythonParity('scripts/blender/atlas_studio_addon.py', addonPy), []);
 });
 
 test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825, S6843, S6853, S7927)', () => {
@@ -330,7 +422,10 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     checkHtmlParity('apps/web/src/a.html', '<p class="chip" role="status">Online</p>'),
     'Web:S6819',
   );
-  assert.equal(checkHtmlParity('apps/web/src/a.html', '<output class="chip">Online</output>').length, 0);
+  assert.equal(
+    checkHtmlParity('apps/web/src/a.html', '<output class="chip">Online</output>').length,
+    0,
+  );
 
   assertHasRule(
     checkHtmlParity('apps/web/src/a.html', '<div class="backdrop" (click)="close()"></div>'),
@@ -359,6 +454,21 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
   );
   assert.equal(
     checkHtmlParity('apps/web/src/a.html', '<button type="button">X</button>').length,
+    0,
+  );
+
+  assertHasRule(
+    checkHtmlParity(
+      'apps/web/src/a.html',
+      '<a routerLink="/mundo" [attr.aria-pressed]="active">Mundo</a>',
+    ),
+    'Web:S6842',
+  );
+  assert.equal(
+    checkHtmlParity(
+      'apps/web/src/a.html',
+      '<a routerLink="/mundo" [attr.aria-current]="active ? \'page\' : null">Mundo</a>',
+    ).length,
     0,
   );
 
@@ -396,6 +506,21 @@ test('Suite 1 — SonarCloud Parity Engine: HTML rules (Web:S6819, S1082, S6825,
     checkHtmlParity(
       'apps/web/src/a.html',
       '<label for="x" class="sr-only-static">Perfil</label><select id="x"></select><button type="button" aria-label="Detalhes da Habilidade">Detalhes</button>',
+    ).length,
+    0,
+  );
+
+  assertHasRule(
+    checkHtmlParity(
+      'apps/web/src/a.html',
+      '<h1 id="main-heading"><img src="assets/brand/covenant-wordmark.png" alt="Covenant" /></h1>',
+    ),
+    'Web:S6850',
+  );
+  assert.equal(
+    checkHtmlParity(
+      'apps/web/src/a.html',
+      '<h1 id="main-heading"><span class="sr-only-static">Covenant</span><img src="assets/brand/covenant-wordmark.png" alt="" aria-hidden="true" /></h1>',
     ).length,
     0,
   );
@@ -547,19 +672,120 @@ test('Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCl
       ].join('\n'),
     },
     {
+      name: 'typescript:S1528 (sonarjs/array-constructor)',
+      rule: 'sonarjs/array-constructor',
+      code: 'export const zeroes = new Array<number>(4).fill(0);\n',
+    },
+    {
+      name: 'typescript:S6551 (no-base-to-string with unknown error)',
+      rule: '@typescript-eslint/no-base-to-string',
+      code: 'export function logErr(err: unknown): string {\n  return `Failed: ${String(err)}`;\n}\n',
+    },
+    {
+      name: 'typescript:S6551 (no-base-to-string with plain object)',
+      rule: '@typescript-eslint/no-base-to-string',
+      code: 'export function logObj(payload: { code: string }): string {\n  return `Failed: ${payload}`;\n}\n',
+    },
+    {
       name: 'prettier/prettier formatting mismatch',
       rule: 'prettier/prettier',
       code: 'export const   uglyFormatting=1\n',
     },
+    {
+      name: 'typescript:S3863 (no-duplicate-imports)',
+      rule: 'no-duplicate-imports',
+      code: "import type { AIMessage } from '@langchain/core/messages';\nimport { HumanMessage } from '@langchain/core/messages';\nexport type Msg = AIMessage | typeof HumanMessage;\n",
+    },
+    {
+      name: 'typescript:S9383 (no-floating-promises)',
+      rule: '@typescript-eslint/no-floating-promises',
+      code: 'export function boot(): void {\n  Promise.resolve(1);\n}\n',
+    },
+    {
+      name: 'typescript:S1313 (no-hardcoded-ip in app source)',
+      rule: 'sonarjs/no-hardcoded-ip',
+      code: "export const PUBLIC_HOST_IP = '104.26.10.233';\n",
+    },
+    {
+      name: 'typescript:S1313 (no-hardcoded-ip in api e2e)',
+      rule: 'sonarjs/no-hardcoded-ip',
+      cwd: API_DIR,
+      filePath: API_E2E_VIRTUAL,
+      code: "export const PUBLIC_E2E_IP = '104.26.10.233';\n",
+    },
+    {
+      name: 'javascript:S4036 (no-os-command-from-path in scripts)',
+      rule: 'sonarjs/no-os-command-from-path',
+      cwd: REPO_ROOT,
+      filePath: ROOT_SCRIPT_VIRTUAL,
+      code: "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['status']);\n",
+    },
+    {
+      name: 'javascript:S6035 (single-character-alternation in scripts)',
+      rule: 'sonarjs/single-character-alternation',
+      cwd: REPO_ROOT,
+      filePath: ROOT_SCRIPT_VIRTUAL,
+      code: 'export const SINGLE_ALT = /(?:a|b)/;\n',
+    },
+    {
+      name: 'javascript:S6353 (concise-regex in scripts)',
+      rule: 'sonarjs/concise-regex',
+      cwd: REPO_ROOT,
+      filePath: ROOT_SCRIPT_VIRTUAL,
+      code: 'export const VERBOSE_WORD = /[A-Za-z0-9_]+/;\n',
+    },
+    {
+      name: 'javascript:S2310 (updated-loop-counter in scripts)',
+      rule: 'sonarjs/updated-loop-counter',
+      cwd: REPO_ROOT,
+      filePath: ROOT_SCRIPT_VIRTUAL,
+      code: 'export function badLoop() {\n  let sum = 0;\n  for (let i = 0; i < 4; i += 1) {\n    i = 2;\n    sum += i;\n  }\n  return sum;\n}\n',
+    },
+    {
+      name: 'typescript:S1874 (sonarjs/deprecation)',
+      rule: 'sonarjs/deprecation',
+      code: '/** @deprecated use nextFn */\nfunction oldFn(): number {\n  return 1;\n}\nexport const val = oldFn();\n',
+    },
+    {
+      name: 'javascript:S9382 (no-await-in-loop in scripts)',
+      rule: 'no-await-in-loop',
+      cwd: REPO_ROOT,
+      filePath: ROOT_SCRIPT_VIRTUAL,
+      code: 'export async function seq(xs) {\n  for (const x of xs) {\n    await Promise.resolve(x);\n  }\n}\n',
+    },
   ];
 
   for (const testCase of cases) {
-    const messages = await lintWebSnippet(testCase.code, testCase.filePath);
+    const messages = await lintSnippetInDir(
+      testCase.cwd ?? WEB_DIR,
+      testCase.code,
+      testCase.filePath ?? WEB_SRC_VIRTUAL,
+    );
     assert.ok(
       messages.some((m) => m.ruleId === testCase.rule),
       `Expected ESLint rule ${testCase.rule} for "${testCase.name}", got: ${JSON.stringify(messages)}`,
     );
   }
+
+  const safeDocIpMessages = await lintSnippetInDir(
+    API_DIR,
+    "export const DOC_E2E_IP = '203.0.113.10';\n",
+    API_E2E_VIRTUAL,
+  );
+  assert.equal(
+    safeDocIpMessages.filter((m) => m.ruleId === 'sonarjs/no-hardcoded-ip').length,
+    0,
+    'RFC 5737 documentation IP 203.0.113.10 must be allowed in E2E suites.',
+  );
+
+  const cleanS6551Messages = await lintWebSnippet(
+    "import { formatUnknownError } from '@covenant/shared';\nexport function safeLog(err: unknown): string {\n  return `Failed: ${formatUnknownError(err)}`;\n}\n",
+  );
+  assert.equal(
+    cleanS6551Messages.filter((m) => m.ruleId === '@typescript-eslint/no-base-to-string').length,
+    0,
+    'formatUnknownError(err) must satisfy typescript:S6551 without [object Object] warnings.',
+  );
 });
 
 test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
@@ -592,7 +818,7 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
 
   const missingTokenErr = enrichRemoteSonarError(
-    new Error('HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn\'t exist'),
+    new Error("HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist"),
     'https://sonarcloud.io',
     'Digooow_covenant',
     '',
@@ -601,7 +827,7 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   assert.match(missingTokenErr.message, /50k private LOC/);
 
   const withTokenErr = enrichRemoteSonarError(
-    new Error('HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn\'t exist'),
+    new Error("HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist"),
     'https://sonarcloud.io',
     'Digooow_covenant',
     'token-present',
@@ -676,7 +902,10 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     assert.ok(uiGate.includes(symbol), `ui-quality-gate.mjs missing safeguard: ${symbol}`);
   }
 
-  const headersFile = fs.readFileSync(path.join(REPO_ROOT, 'apps', 'web', 'public', '_headers'), 'utf8');
+  const headersFile = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'web', 'public', '_headers'),
+    'utf8',
+  );
   const cspLine = headersFile
     .split(/\r?\n/)
     .find((line) => line.trim().startsWith('Content-Security-Policy:'));
@@ -689,7 +918,10 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     /connect-src[^;]*\bblob:/,
     'connect-src must allow blob: so Babylon.js GLTF loader can decode embedded GLB WebP textures.',
   );
-  const legacyOriginsRe = new RegExp(['poke', 'api\\.co|raw\\.githubusercontent\\.com'].join(''), 'i');
+  const legacyOriginsRe = new RegExp(
+    ['poke', 'api\\.co|raw\\.githubusercontent\\.com'].join(''),
+    'i',
+  );
   assert.doesNotMatch(cspLine, legacyOriginsRe);
 
   const jestE2e = JSON.parse(
@@ -742,9 +974,22 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   const syntheticPemHeader = ['-----BEGIN ', 'PRIVATE KEY-----'].join('');
   const syntheticResendKey = ['re_', '1234567890abcdefghijklmnop'].join('');
   const syntheticSonarToken = ['sqp_', 'a'.repeat(40)].join('');
+  const syntheticPostgresUri = ['postgres', '://user:', 'supersecret', '@db:5432/prod'].join('');
+  const benignLoopbackUri = ['postgresql', '://mock:', 'mock', '@127.0.0.1:5432/mock'].join('');
 
   assert.equal(
-    scanSecretsContent('apps/api/src/a.ts', `const t = '${syntheticGithubPat}';`, allowlist)[0]?.rule,
+    scanSecretsContent('apps/api/src/a.ts', `const db = '${syntheticPostgresUri}';`, allowlist)[0]
+      ?.rule,
+    'postgres-uri-secret',
+  );
+  assert.equal(
+    scanSecretsContent('apps/api/src/a.ts', `const db = '${benignLoopbackUri}';`, allowlist).length,
+    0,
+  );
+
+  assert.equal(
+    scanSecretsContent('apps/api/src/a.ts', `const t = '${syntheticGithubPat}';`, allowlist)[0]
+      ?.rule,
     'github-pat',
   );
   assert.equal(
@@ -752,15 +997,18 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
     'aws-access-key',
   );
   assert.equal(
-    scanSecretsContent('apps/api/src/a.ts', `const p = '${syntheticPemHeader}';`, allowlist)[0]?.rule,
+    scanSecretsContent('apps/api/src/a.ts', `const p = '${syntheticPemHeader}';`, allowlist)[0]
+      ?.rule,
     'private-key',
   );
   assert.equal(
-    scanSecretsContent('apps/api/src/a.ts', `const r = '${syntheticResendKey}';`, allowlist)[0]?.rule,
+    scanSecretsContent('apps/api/src/a.ts', `const r = '${syntheticResendKey}';`, allowlist)[0]
+      ?.rule,
     'resend-api-key',
   );
   assert.equal(
-    scanSecretsContent('apps/api/src/a.ts', `const s = '${syntheticSonarToken}';`, allowlist)[0]?.rule,
+    scanSecretsContent('apps/api/src/a.ts', `const s = '${syntheticSonarToken}';`, allowlist)[0]
+      ?.rule,
     'sonar-token',
   );
   assert.equal(
@@ -786,7 +1034,10 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
 });
 
 test('Suite 6b — api.Dockerfile has no orphan continuation lines (merge of PR #4, a75a14c)', () => {
-  const realDockerfile = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'docker', 'api.Dockerfile'), 'utf8');
+  const realDockerfile = fs.readFileSync(
+    path.join(REPO_ROOT, 'infra', 'docker', 'api.Dockerfile'),
+    'utf8',
+  );
   assert.deepEqual(findUnknownDockerfileInstructions(realDockerfile), []);
 
   const brokenDockerfile = [
@@ -800,6 +1051,14 @@ test('Suite 6b — api.Dockerfile has no orphan continuation lines (merge of PR 
     errors.some((msg) => msg.includes('/usr/local/bin/npx')),
     `Expected orphan continuation line to be rejected, got: ${JSON.stringify(errors)}`,
   );
+
+  const longRunDockerfile = `FROM node:22-slim\nRUN npm ci --omit=dev ${'--flag '.repeat(24)}`;
+  assert.equal(findLongDockerfileRunLines(longRunDockerfile).length, 1);
+  assertHasRule(
+    checkDockerfileParity('infra/docker/api.Dockerfile', longRunDockerfile),
+    'docker:S7020',
+  );
+  assert.deepEqual(findLongDockerfileRunLines(realDockerfile), []);
 });
 
 test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 45942849996 & 45942850091)', () => {
@@ -865,17 +1124,20 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
   );
 
   assert.equal(isPrettierTrackedFile('apps/web/src/app/app.ts'), true);
+  assert.equal(isPrettierTrackedFile('apps/web/functions/api/[[path]].ts'), true);
   assert.equal(isPrettierTrackedFile('apps/web/playwright.config.ts'), true);
   assert.equal(isPrettierTrackedFile('README.md'), false);
   assert.equal(isParityTrackedFile('apps/web/src/app/app.html'), true);
   assert.equal(
-    isParityTrackedFile('apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql'),
+    isParityTrackedFile(
+      'apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql',
+    ),
     false,
   );
-  assert.equal(
-    isParityTrackedFile('apps/web/public/assets/draco/draco_decoder.js'),
-    false,
-  );
+  assert.equal(isParityTrackedFile('apps/web/public/assets/draco/draco_decoder.js'), false);
+  assert.equal(isParityTrackedFile('scripts/sonar-parity-rules.mjs'), true);
+  assert.equal(isParityTrackedFile('scripts/blender/atlas_studio_addon.py'), true);
+  assert.equal(isParityTrackedFile('infra/docker/api.Dockerfile'), true);
   assert.equal(isParityTrackedFile('README.md'), false);
   assert.equal(hasPrismaChanges(['apps/api/prisma/schema.prisma']), true);
   assert.equal(hasPrismaChanges(['apps/web/src/main.ts']), false);
@@ -895,6 +1157,7 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
     'lint:api',
     'lint:web',
     'lint:mcp',
+    'lint:scripts',
     'audit:duplication',
     'test:quality-gates',
     'test:unit:shared',
@@ -904,10 +1167,7 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
   ];
   const localTestStages = getAllStagesForMode('test', false);
   for (const stage of expectedLocalTestStages) {
-    assert.ok(
-      localTestStages.includes(stage),
-      `Local npm test missing CI-parity stage: ${stage}`,
-    );
+    assert.ok(localTestStages.includes(stage), `Local npm test missing CI-parity stage: ${stage}`);
   }
 
   const ciTestStages = getAllStagesForMode('test', true);
@@ -953,7 +1213,11 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
   const prePushHook = fs.readFileSync(path.join(REPO_ROOT, '.githooks', 'pre-push'), 'utf8');
   assert.match(preCommitHook, /npm run verify:commit/);
   assert.match(prePushHook, /npm run verify:push/);
-  assert.equal(preCommitHook.includes('\r'), false, '.githooks/pre-commit must use LF line endings.');
+  assert.equal(
+    preCommitHook.includes('\r'),
+    false,
+    '.githooks/pre-commit must use LF line endings.',
+  );
   assert.equal(prePushHook.includes('\r'), false, '.githooks/pre-push must use LF line endings.');
 });
 
@@ -1040,7 +1304,10 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
     'Tuple-mapped catalogs must produce 0 Type-2 CPD clones.',
   );
 
-  const sharedImports = Array.from({ length: 12 }, (_, idx) => `import { Sym${idx} } from './m${idx}';`).join('\n');
+  const sharedImports = Array.from(
+    { length: 12 },
+    (_, idx) => `import { Sym${idx} } from './m${idx}';`,
+  ).join('\n');
   assert.equal(
     detectSonarCpdClones([
       { file: 'apps/web/src/f1.ts', content: `${sharedImports}\nexport const a = 1;\n` },
@@ -1050,11 +1317,9 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
     'Identical import blocks must be ignored by CPD (matching SonarJS).',
   );
 
-  const shortBlock = [
-    'export function shortOne(x: number): number {',
-    '  return x + 1;',
-    '}',
-  ].join('\n');
+  const shortBlock = ['export function shortOne(x: number): number {', '  return x + 1;', '}'].join(
+    '\n',
+  );
   assert.equal(
     detectSonarCpdClones([
       { file: 'apps/web/src/s1.ts', content: shortBlock },
@@ -1066,10 +1331,16 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
 
   const { filesCount, clones } = scanRepositorySonarCpd(REPO_ROOT, ['apps', 'packages']);
   assert.ok(filesCount > 0, 'Expected TS/JS source files to be scanned for Type-2 CPD.');
+  const cloneLines = clones
+    .map(
+      (c) =>
+        `${c.fileA}:${c.startLineA}-${c.endLineA} <-> ${c.fileB}:${c.startLineB}-${c.endLineB}`,
+    )
+    .join('\n');
   assert.equal(
     clones.length,
     0,
-    `Expected 0 Type-2 literal-normalized CPD clones across repository, found:\n${clones.map((c) => `${c.fileA}:${c.startLineA}-${c.endLineA} <-> ${c.fileB}:${c.startLineB}-${c.endLineB}`).join('\n')}`,
+    `Expected 0 Type-2 literal-normalized CPD clones across repository, found:\n${cloneLines}`,
   );
 
   assert.equal(isCpdTrackedFile('packages/shared/src/domain/character-presets.ts'), true);
@@ -1133,12 +1404,17 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
     .readdirSync(audioDir)
     .filter((f) => f.endsWith('.mp3'))
     .sort((a, b) => a.localeCompare(b));
-  const gameManifest = JSON.parse(fs.readFileSync(path.join(audioDir, '..', 'asset-manifest.json'), 'utf8'));
+  const gameManifest = JSON.parse(
+    fs.readFileSync(path.join(audioDir, '..', 'asset-manifest.json'), 'utf8'),
+  );
   const manifestAudioFiles = JSON.stringify(gameManifest)
     .match(/audio\/[\w.-]+\.mp3/g)
     .map((entry) => entry.slice('audio/'.length))
     .sort((a, b) => a.localeCompare(b));
-  assert.ok(audioFiles.length >= 9, 'Os 9 temas MP3 autorais originais devem continuar em assets/game/audio/');
+  assert.ok(
+    audioFiles.length >= 9,
+    'Os 9 temas MP3 autorais originais devem continuar em assets/game/audio/',
+  );
   assert.deepEqual(
     audioFiles,
     manifestAudioFiles,
@@ -1160,7 +1436,10 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
     'Cada GLB do kit de personagem em assets/game/models/kit/ deve estar no asset-manifest.json (e vice-versa)',
   );
 
-  const uiGateSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
+  const uiGateSource = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'),
+    'utf8',
+  );
   const e2eFixtureSource = fs.readFileSync(
     path.join(REPO_ROOT, 'apps', 'web', 'e2e', 'bff-e2e-fixture.ts'),
     'utf8',
@@ -1175,7 +1454,10 @@ test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Co
 
   const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
   const bgFiles = fs.readdirSync(bgDir);
-  assert.equal(bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)), false);
+  assert.equal(
+    bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)),
+    false,
+  );
   assert.equal(bgFiles.includes('atlas-bosque-alvor.svg'), true);
   assert.equal(bgFiles.includes('atlas-cidade-central.svg'), true);
   for (const variant of ['portrait', '1280', '1920']) {
@@ -1204,15 +1486,30 @@ test('Suite 11 — Auth Autofill Semantics & Unit Test Environment Isolation Gua
   assert.equal(webArchitect.build.configurations.test.fileReplacements, undefined);
 
   const authDialogHtml = fs.readFileSync(
-    path.join(REPO_ROOT, 'apps', 'web', 'src', 'app', 'shared', 'hud', 'visitor-lock-dialog.component.html'),
+    path.join(
+      REPO_ROOT,
+      'apps',
+      'web',
+      'src',
+      'app',
+      'shared',
+      'hud',
+      'visitor-lock-dialog.component.html',
+    ),
     'utf8',
   );
   assert.match(authDialogHtml, /id="cov-auth-player-name"[\s\S]*?autocomplete="nickname"/);
-  assert.match(authDialogHtml, /id="cov-auth-email"[\s\S]*?\[autocomplete\]="mode\(\) === 'verify-email' \? 'email' : 'username'"/);
+  assert.match(
+    authDialogHtml,
+    /id="cov-auth-email"[\s\S]*?\[autocomplete\]="mode\(\) === 'verify-email' \? 'email' : 'username'"/,
+  );
 });
 
 test('Suite 12 — Cold-Load Protected Route Hydration & UI Regression Guards', () => {
-  const uiGateSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
+  const uiGateSource = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'),
+    'utf8',
+  );
   assert.equal(uiGateSource.includes('UNEXPECTED_ROUTE_REDIRECT'), true);
 
   const appConfigSource = fs.readFileSync(
@@ -1240,5 +1537,8 @@ test('Suite 12 — Cold-Load Protected Route Hydration & UI Regression Guards', 
     ),
     'utf8',
   );
-  assert.match(sandboxScss, /@media \(max-width:\s*47\.99rem\)[\s\S]*?inset-block-start:\s*9\.25rem/);
+  assert.match(
+    sandboxScss,
+    /@media \(max-width:\s*47\.99rem\)[\s\S]*?inset-block-start:\s*9\.25rem/,
+  );
 });

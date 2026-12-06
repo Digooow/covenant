@@ -35,22 +35,29 @@ describe('seleção manual de trilha sonora', () => {
 
     const manual = resolvePlayableMusicResolution(state, 'sabado-de-zoeira');
     expect(manual.track.id).toBe('sabado-de-zoeira');
+    expect(manual.track.loop).toBe(true);
     expect(manual.contextLabel).toBe('Seleção manual');
+
+    const manualWarOutsideWar = resolvePlayableMusicResolution(state, 'claim-the-crown');
+    expect(manualWarOutsideWar.track.id).toBe('claim-the-crown');
+    expect(manualWarOutsideWar.track.loop).toBe(true);
+    expect(manualWarOutsideWar.track.endBehavior).toBe('repeat');
 
     expect(resolvePlayableMusicResolution(INITIAL_GAME_MUSIC_STATE, 'gods-complain').track.id).toBe(
       'gods-complain',
     );
 
     state = applyGameAudioEvent(state, { type: 'war.started', zoneName: 'Porto Alvor' });
-    expect(resolvePlayableMusicResolution(state, 'sabado-de-zoeira').track.id).toBe(
-      'iron-crown-vow',
-    );
+    const warResolution = resolvePlayableMusicResolution(state, 'sabado-de-zoeira');
+    expect(warResolution.track.id).toBe('iron-crown-vow');
+    expect(warResolution.track.loop).toBe(false);
+    expect(warResolution.track.endBehavior).toBe('advance');
 
     state = applyGameAudioEvent(state, { type: 'war.ended' });
     state = applyGameAudioEvent(state, { type: 'screen.changed', screen: 'combat' });
-    expect(resolvePlayableMusicResolution(state, 'sabado-de-zoeira').track.id).toBe(
-      'iron-bites-dark',
-    );
+    const combatResolution = resolvePlayableMusicResolution(state, 'sabado-de-zoeira');
+    expect(combatResolution.track.id).toBe('iron-bites-dark');
+    expect(combatResolution.track.loop).toBe(false);
   });
 
   it('avança para a próxima faixa e dá a volta no fim do catálogo', () => {

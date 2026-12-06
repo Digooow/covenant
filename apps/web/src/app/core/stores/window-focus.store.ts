@@ -25,6 +25,8 @@ export class WindowFocusStore implements OnDestroy {
     this.doc.addEventListener('visibilitychange', this.onFocusChange);
     globalThis.addEventListener('blur', this.onFocusChange);
     globalThis.addEventListener('focus', this.onFocusChange);
+    globalThis.addEventListener('pagehide', this.onFocusChange);
+    globalThis.addEventListener('pageshow', this.onFocusChange);
   }
 
   ngOnDestroy(): void {
@@ -34,6 +36,8 @@ export class WindowFocusStore implements OnDestroy {
     this.doc.removeEventListener('visibilitychange', this.onFocusChange);
     globalThis.removeEventListener('blur', this.onFocusChange);
     globalThis.removeEventListener('focus', this.onFocusChange);
+    globalThis.removeEventListener('pagehide', this.onFocusChange);
+    globalThis.removeEventListener('pageshow', this.onFocusChange);
   }
 
   private readIsInBackground(): boolean {

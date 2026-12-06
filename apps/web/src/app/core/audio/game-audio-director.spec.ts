@@ -1,9 +1,6 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
-import { routes } from '../../app.routes';
-import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
+import { Router } from '@angular/router';
 import { TitleScreenComponent } from '../../features/title-screen/title-screen.component';
 import { WorldAudioPanelComponent } from '../../shared/hud/world-audio-panel.component';
 import { AudioStore } from '../stores/audio.store';
@@ -14,50 +11,8 @@ import {
   flushInitialRequests,
   resetBrowserPreferencesState,
 } from '../../testing/test-fixtures.spec-helper';
-import {
-  AUDIO_ELEMENT_FACTORY,
-  type AudioDeckHandle,
-  MusicPlayerService,
-} from './music-player.service';
-
-interface MockDeck extends AudioDeckHandle {
-  playCalls: number;
-  pauseCalls: number;
-  rejectNextPlay: boolean;
-}
-
-function createMockAudioFactory() {
-  const created: MockDeck[] = [];
-  const factory = (): AudioDeckHandle => {
-    const deck: MockDeck = {
-      src: '',
-      loop: false,
-      volume: 1,
-      muted: false,
-      preload: 'auto',
-      paused: true,
-      playCalls: 0,
-      pauseCalls: 0,
-      rejectNextPlay: false,
-      play() {
-        deck.playCalls += 1;
-        if (deck.rejectNextPlay) {
-          deck.rejectNextPlay = false;
-          return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
-        }
-        deck.paused = false;
-        return Promise.resolve();
-      },
-      pause() {
-        deck.pauseCalls += 1;
-        deck.paused = true;
-      },
-    };
-    created.push(deck);
-    return deck;
-  };
-  return { created, factory };
-}
+import { configureGameAudioTestBed, createMockAudioFactory } from './game-audio-test.spec-helper';
+import { MusicPlayerService } from './music-player.service';
 
 describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
   let mockAudio: ReturnType<typeof createMockAudioFactory>;
@@ -66,16 +21,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     vi.useFakeTimers();
     resetBrowserPreferencesState();
     mockAudio = createMockAudioFactory();
-
-    await TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AUTH_ACCESS_POLICY, useValue: { unlockGameFeaturesWithoutLogin: true } },
-        { provide: AUDIO_ELEMENT_FACTORY, useValue: mockAudio.factory },
-      ],
-    }).compileComponents();
+    await configureGameAudioTestBed(mockAudio);
   });
 
   afterEach(() => {
@@ -292,5 +238,101 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     director.selectMusic('adaptive');
     expect(director.activeTrack().id).toBe('hub-ascent');
     expect(globalThis.localStorage.getItem('covenant_audio_music_selection')).toBe('adaptive');
+  });
+
+  it('supports off (Parar), low (Diminuir 25%), and keep (Continuar) when minimized or blurred, including mid-crossfade', async () => {
+    const router = TestBed.inject(Router);
+    const audioStore = TestBed.inject(AudioStore);
+    const director = TestBed.inject(GameAudioDirectorStore);
+    const player = TestBed.inject(MusicPlayerService);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    await router.navigateByUrl('/');
+    TestBed.tick();
+    flushInitialRequests(httpMock);
+
+    director.unlockFromUserGesture();
+    await Promise.resolve();
+    const initialDeck = mockAudio.created[0];
+    expect(initialDeck).toBeDefined();
+    vi.advanceTimersByTime(1200);
+    const fullTitleVolume = audioStore.musicVolume();
+    expect(initialDeck?.volume).toBeCloseTo(fullTitleVolume, 2);
+
+    let hiddenState = false;
+    const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hiddenState);
+    const hasFocusSpy = vi.spyOn(document, 'hasFocus').mockImplementation(() => !hiddenState);
+
+    try {
+      // 1) Modo 'off' (Parar): pausa ao minimizar e retoma ao voltar ao primeiro plano
+      audioStore.setBackgroundMusicMode('off');
+      TestBed.tick();
+      hiddenState = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('blur'));
+      TestBed.tick();
+      expect(player.playbackStatus()).toBe('paused');
+      expect(initialDeck?.paused).toBe(true);
+
+      hiddenState = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('focus'));
+      TestBed.tick();
+      await Promise.resolve();
+      expect(player.playbackStatus()).toBe('playing');
+      expect(initialDeck?.paused).toBe(false);
+      expect(initialDeck?.volume).toBeCloseTo(fullTitleVolume, 2);
+
+      // 2) Modo 'low' (Diminuir): mesmo no meio de um crossfade, baixa para 25% e completa sem travar timer
+      audioStore.setBackgroundMusicMode('low');
+      TestBed.tick();
+      await router.navigateByUrl('/inicio');
+      TestBed.tick();
+      await Promise.resolve();
+      const hubDeck = mockAudio.created[1];
+      expect(hubDeck).toBeDefined();
+
+      // Minimiza durante o crossfade (sem avançar os 1200ms ainda)
+      hiddenState = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('blur'));
+      TestBed.tick();
+      const hubGain = director.activeTrack().gain;
+      expect(player.playbackStatus()).toBe('playing');
+      expect(hubDeck?.paused).toBe(false);
+      expect(hubDeck?.volume).toBeCloseTo(audioStore.musicVolume() * hubGain * 0.25, 3);
+      expect(initialDeck?.paused).toBe(true);
+
+      // Restaura janela -> volta ao volume cheio
+      hiddenState = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('focus'));
+      TestBed.tick();
+      expect(hubDeck?.volume).toBeCloseTo(audioStore.musicVolume() * hubGain, 3);
+
+      // 3) Modo 'keep' (Continuar): mantém volume cheio mesmo minimizado e em trocas de faixa em segundo plano
+      audioStore.setBackgroundMusicMode('keep');
+      TestBed.tick();
+      hiddenState = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      globalThis.dispatchEvent(new Event('blur'));
+      TestBed.tick();
+      expect(player.playbackStatus()).toBe('playing');
+      expect(hubDeck?.volume).toBeCloseTo(audioStore.musicVolume() * hubGain, 3);
+
+      director.setWarActive(true, 'Porto Alvor');
+      TestBed.tick();
+      await Promise.resolve();
+      expect(mockAudio.created).toHaveLength(2);
+      expect(initialDeck?.src).toBe('/assets/game/audio/mus_war_vow-of-the-iron-crown.mp3');
+      expect(initialDeck?.paused).toBe(false);
+      expect(initialDeck?.volume).toBeCloseTo(
+        audioStore.musicVolume() * director.activeTrack().gain,
+        3,
+      );
+    } finally {
+      hiddenSpy.mockRestore();
+      hasFocusSpy.mockRestore();
+    }
   });
 });

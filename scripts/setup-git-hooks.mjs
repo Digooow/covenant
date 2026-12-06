@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { findExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -9,8 +10,13 @@ function main() {
     return;
   }
 
+  const gitBin = findExecutable('git');
+  if (!gitBin) {
+    return;
+  }
+
   try {
-    const current = execFileSync('git', ['config', '--get', 'core.hooksPath'], {
+    const current = execFileSync(gitBin, ['config', '--get', 'core.hooksPath'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -23,7 +29,7 @@ function main() {
   }
 
   try {
-    execFileSync('git', ['config', 'core.hooksPath', '.githooks'], {
+    execFileSync(gitBin, ['config', 'core.hooksPath', '.githooks'], {
       cwd: REPO_ROOT,
       stdio: 'ignore',
     });

@@ -6,6 +6,7 @@ import {
   type ClientRumSample,
   type HardwareTierLabel,
   type WebVitalMetricName,
+  formatUnknownError,
 } from '@covenant/shared';
 import { PrivacyConsentStore } from '../stores/privacy-consent.store';
 import { QualityStore } from '../stores/quality.store';
@@ -32,29 +33,6 @@ function toTierLabel(rawTier: string): HardwareTierLabel {
     return upper;
   }
   return 'BALANCED';
-}
-
-function extractUiErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message || 'Unknown UI error';
-  }
-  if (typeof error === 'string') {
-    return error || 'Unknown UI error';
-  }
-  if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') {
-    return String(error);
-  }
-  if (error && typeof error === 'object') {
-    if ('message' in error && typeof error.message === 'string' && error.message.trim()) {
-      return error.message;
-    }
-    try {
-      return JSON.stringify(error) ?? 'Unknown UI error';
-    } catch {
-      return 'Unknown UI error';
-    }
-  }
-  return 'Unknown UI error';
 }
 
 @Injectable({ providedIn: 'root' })
@@ -138,7 +116,7 @@ export class WebTelemetryService implements OnDestroy {
     this.crashCount += 1;
 
     const errName = error instanceof Error ? error.name.slice(0, 120) : 'Error';
-    const rawMsg = extractUiErrorMessage(error);
+    const rawMsg = formatUnknownError(error, 'Unknown UI error');
     const rawStack = error instanceof Error ? error.stack?.slice(0, 4000) : undefined;
     const trace = createTraceparentHeader();
 

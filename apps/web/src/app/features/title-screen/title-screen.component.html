@@ -10,12 +10,14 @@
     />
 
     <h1 id="main-heading" tabindex="-1" covMainHeading class="start-card__title">
+      <span class="sr-only-static">Covenant</span>
       <img
         class="start-card__wordmark"
         src="/assets/brand/logo-wordmark.png"
         width="300"
         height="68"
-        alt="Covenant"
+        alt=""
+        aria-hidden="true"
       />
     </h1>
 
@@ -31,13 +33,16 @@
     <span>v0.9.2 · Servidor Atlas · Online</span>
   </div>
 
-  <button
-    type="button"
-    class="start-audio-pill"
-    [class.is-active]="isMusicOn()"
-    [attr.aria-pressed]="isMusicOn()"
-    (click)="toggleTitleAudio()"
-  >
-    {{ isMusicOn() ? 'Música: Ligada' : 'Música: Desligada' }}
-  </button>
+  <div class="start-audio-controls">
+    <button
+      type="button"
+      class="start-audio-pill"
+      [class.is-active]="isMusicOn()"
+      [attr.aria-pressed]="isMusicOn()"
+      (click)="toggleTitleAudio()"
+    >
+      {{ isMusicOn() ? 'Música: Ligada' : 'Música: Desligada' }}
+    </button>
+    <cov-audio-quick-menu />
+  </div>
 </section>

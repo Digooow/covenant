@@ -75,11 +75,19 @@
   color: var(--game-ink-muted);
 }
 
-.start-audio-pill {
+.start-audio-controls {
   position: fixed;
   inset-block-start: var(--game-space-3);
   inset-inline-end: var(--game-space-3);
   z-index: var(--game-z-stage);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.start-audio-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -111,8 +119,9 @@
 
 @media (max-width: 720px) {
   .start-status,
-  .start-audio-pill {
+  .start-audio-controls {
     position: static;
+    justify-content: center;
     margin-block-start: var(--game-space-2);
   }
 }

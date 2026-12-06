@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { validateApiDockerfileBuildContext } from './ci-parity-checks.mjs';
+import { findExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -18,10 +19,15 @@ function main() {
     return;
   }
 
-  const probe = spawnSync('docker', ['info'], { stdio: 'ignore', timeout: 5000 });
-  if (probe.status !== 0) {
+  const dockerBin = findExecutable('docker');
+  const probe = dockerBin
+    ? spawnSync(dockerBin, ['info'], { stdio: 'ignore', timeout: 5000 })
+    : { status: 1 };
+  if (probe.status !== 0 || !dockerBin) {
     if (requireDocker) {
-      console.error('[docker-gate] FAILED: Docker daemon is not running and --require-docker/CI is set.');
+      console.error(
+        '[docker-gate] FAILED: Docker daemon is not running and --require-docker/CI is set.',
+      );
       process.exitCode = 1;
       return;
     }
@@ -33,7 +39,7 @@ function main() {
 
   console.log('[docker-gate] Running real Docker build for infra/docker/api.Dockerfile...');
   const build = spawnSync(
-    'docker',
+    dockerBin,
     ['build', '-f', 'infra/docker/api.Dockerfile', '-t', 'covenant-api:local-check', '.'],
     { cwd: REPO_ROOT, stdio: 'inherit' },
   );
@@ -42,7 +48,9 @@ function main() {
     process.exitCode = 1;
     return;
   }
-  console.log('[docker-gate] PASSED: Dockerfile build-context simulation + docker build succeeded.');
+  console.log(
+    '[docker-gate] PASSED: Dockerfile build-context simulation + docker build succeeded.',
+  );
 }
 
 main();

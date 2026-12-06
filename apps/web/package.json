@@ -8,8 +8,8 @@
     "prebuild": "node ../../scripts/sync-draco-assets.mjs",
     "build": "ng build",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
-    "lint": "eslint --max-warnings=0 \"src/**/*.ts\" \"cloudflare/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\"",
-    "format": "prettier --write \"src/**/*.ts\" \"cloudflare/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\"",
+    "lint": "eslint --max-warnings=0 \"src/**/*.ts\" \"cloudflare/**/*.ts\" \"functions/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"cloudflare/**/*.ts\" \"functions/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\"",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:e2e": "playwright test"

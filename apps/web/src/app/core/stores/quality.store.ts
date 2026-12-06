@@ -97,9 +97,9 @@ export class QualityStore {
       });
     }
 
-    const nav = navigator as NavigatorWithCapabilities;
+    const nav = globalThis.navigator as NavigatorWithCapabilities;
     const match = (query: string) =>
-      typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false;
+      typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(query).matches : false;
     const reducedMotion = match('(prefers-reduced-motion: reduce)');
     const coarsePointer = match('(pointer: coarse)');
     const saveData = Boolean(nav.connection?.saveData);
@@ -175,7 +175,7 @@ export class QualityStore {
       return 'auto';
     }
     try {
-      const raw = window.localStorage.getItem(PERF_STORAGE_KEY);
+      const raw = globalThis.localStorage.getItem(PERF_STORAGE_KEY);
       const parsed = PerfPreferenceSchema.safeParse(raw);
       return parsed.success ? parsed.data : 'auto';
     } catch {
@@ -188,7 +188,7 @@ export class QualityStore {
       return;
     }
     try {
-      window.localStorage.setItem(PERF_STORAGE_KEY, preference);
+      globalThis.localStorage.setItem(PERF_STORAGE_KEY, preference);
     } catch {
       return;
     }

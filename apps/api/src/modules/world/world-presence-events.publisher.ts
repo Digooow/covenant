@@ -5,6 +5,7 @@ import {
   type WorldMapId,
   type WorldPresenceEventType,
   WorldPresenceEventSchema,
+  formatUnknownError,
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { KafkaService } from '../../infra/kafka.service';
@@ -40,7 +41,7 @@ export class WorldPresenceEventsPublisher {
     } catch (error) {
       this.logger.emitEvent(
         'warn',
-        `World presence event not published: ${String(error)}`,
+        `World presence event not published: ${formatUnknownError(error)}`,
         {
           context: WorldPresenceEventsPublisher.name,
           errorCode: 'WORLD_PRESENCE_PUBLISH_FAILED',

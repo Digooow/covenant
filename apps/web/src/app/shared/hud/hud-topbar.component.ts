@@ -4,12 +4,15 @@ import {
   ElementRef,
   HostListener,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PLATFORM_MODULES } from '@covenant/shared';
 import { AuthStore } from '../../core/stores/auth.store';
+import { HudLayoutStore } from '../../core/stores/hud-layout.store';
 import { SystemStatusStore } from '../../core/stores/system-status.store';
 import { WorldTickerStore } from '../../core/stores/world-ticker.store';
 import { RequiresAccountDirective } from '../directives/requires-account.directive';
@@ -38,8 +41,17 @@ export class HudTopbarComponent {
   readonly ticker = inject(WorldTickerStore);
   readonly modules = PLATFORM_MODULES;
   private readonly hostRef = inject(ElementRef<HTMLElement>);
+  private readonly layout = inject(HudLayoutStore);
 
   readonly activeMenu = signal<HudTopbarMenuId | null>(null);
+
+  constructor() {
+    effect(() => {
+      if (this.layout.settingsOpenSequence() > 0) {
+        untracked(() => this.activeMenu.set('settings'));
+      }
+    });
+  }
 
   readonly statusBadge = computed(() => {
     const state = this.systemStatus.state();
@@ -76,6 +88,9 @@ export class HudTopbarComponent {
       return;
     }
     const target = event.target;
+    if (target instanceof Element && target.closest('[data-hud-settings-trigger]')) {
+      return;
+    }
     if (target instanceof Node && !this.hostRef.nativeElement.contains(target)) {
       this.closeMenus();
     }

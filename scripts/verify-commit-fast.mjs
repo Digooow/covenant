@@ -2,15 +2,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  scanRepositorySecrets,
-  validatePrismaSchema,
-} from './ci-parity-checks.mjs';
-import {
-  detectSonarCpdClones,
-  formatSonarCpdClone,
-  isCpdExcluded,
-} from './sonar-cpd-parity.mjs';
+import { scanRepositorySecrets, validatePrismaSchema } from './ci-parity-checks.mjs';
+import { detectSonarCpdClones, formatSonarCpdClone, isCpdExcluded } from './sonar-cpd-parity.mjs';
+import { findExecutable } from './resolve-executable.mjs';
 import { formatParityFinding, scanFileParity } from './sonar-parity-rules.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -18,17 +12,12 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const PRETTIER_PATTERNS = [
   /^packages\/shared\/src\/.*\.ts$/,
   /^apps\/api\/(?:src|test)\/.*\.ts$/,
-  /^apps\/web\/(?:src|cloudflare|e2e)\/.*\.ts$/,
+  /^apps\/web\/(?:src|cloudflare|functions|e2e)\/.*\.ts$/,
   /^apps\/web\/playwright\.config\.ts$/,
   /^apps\/mcp\/src\/.*\.ts$/,
 ];
 
-const PARITY_SKIP_SEGMENTS = new Set([
-  'node_modules',
-  'dist',
-  'coverage',
-  '.angular',
-]);
+const PARITY_SKIP_SEGMENTS = new Set(['node_modules', 'dist', 'coverage', '.angular']);
 
 function normalizeRelPath(rel) {
   return rel.replaceAll('\\', '/').replace(/^\.\//, '');
@@ -41,15 +30,23 @@ export function isPrettierTrackedFile(rel) {
 
 export function isParityTrackedFile(rel) {
   const normalized = normalizeRelPath(rel);
-  if (!normalized.startsWith('apps/') && !normalized.startsWith('packages/')) {
+  const inTrackedRoot =
+    normalized.startsWith('apps/') ||
+    normalized.startsWith('packages/') ||
+    normalized.startsWith('scripts/') ||
+    normalized.startsWith('infra/');
+  if (!inTrackedRoot) {
     return false;
   }
-  if (!/\.(ts|js|html|scss)$/.test(normalized)) {
+  const hasTrackedName =
+    /\.(ts|js|mjs|html|scss|py)$/.test(normalized) || /(?:^|\/)[^/]*Dockerfile$/i.test(normalized);
+  if (!hasTrackedName) {
     return false;
   }
   if (
     normalized.startsWith('apps/api/prisma/migrations/') ||
-    normalized.startsWith('apps/web/public/assets/draco/')
+    normalized.startsWith('apps/web/public/assets/draco/') ||
+    normalized.startsWith('apps/web/public/assets/havok/')
   ) {
     return false;
   }
@@ -69,18 +66,20 @@ export function isCpdTrackedFile(rel) {
 }
 
 export function hasPrismaChanges(stagedFiles) {
-  return stagedFiles.some((filePath) =>
-    normalizeRelPath(filePath).startsWith('apps/api/prisma/'),
-  );
+  return stagedFiles.some((filePath) => normalizeRelPath(filePath).startsWith('apps/api/prisma/'));
 }
 
 function getStagedFiles(repoRoot) {
   if (!fs.existsSync(path.join(repoRoot, '.git'))) {
     return [];
   }
+  const gitBin = findExecutable('git');
+  if (!gitBin) {
+    return [];
+  }
   try {
     const raw = execFileSync(
-      'git',
+      gitBin,
       ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'],
       { cwd: repoRoot, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
     );
@@ -105,23 +104,14 @@ function checkStagedPrettier(repoRoot, prettierFiles) {
   if (prettierFiles.length === 0) {
     return [];
   }
-  const prettierBin = path.join(
-    repoRoot,
-    'node_modules',
-    'prettier',
-    'bin',
-    'prettier.cjs',
-  );
+  const prettierBin = path.join(repoRoot, 'node_modules', 'prettier', 'bin', 'prettier.cjs');
   if (!fs.existsSync(prettierBin)) {
-    return [
-      '[prettier] Missing local Prettier CLI at node_modules/prettier/bin/prettier.cjs.',
-    ];
+    return ['[prettier] Missing local Prettier CLI at node_modules/prettier/bin/prettier.cjs.'];
   }
-  const result = spawnSync(
-    process.execPath,
-    [prettierBin, '--check', ...prettierFiles],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
+  const result = spawnSync(process.execPath, [prettierBin, '--check', ...prettierFiles], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
   if (result.status === 0) {
     return [];
   }
@@ -151,9 +141,7 @@ export function runFastCommitChecks(repoRoot = REPO_ROOT) {
   for (const rel of parityFiles) {
     const content = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     const parityFindings = scanFileParity(rel, content);
-    failures.push(
-      ...parityFindings.map((item) => formatParityFinding(item)),
-    );
+    failures.push(...parityFindings.map((item) => formatParityFinding(item)));
   }
 
   const prettierFiles = stagedFiles.filter((rel) => isPrettierTrackedFile(rel));
@@ -187,9 +175,6 @@ export function runFastCommitChecks(repoRoot = REPO_ROOT) {
   return true;
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
-) {
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   runFastCommitChecks();
 }

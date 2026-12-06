@@ -76,18 +76,18 @@ export const DEFAULT_CHARACTER_KIT_LOOK: CharacterKitLook = {
 };
 
 const SKIN_TONE_HEX: Readonly<Record<CharacterSkinTone, string>> = {
-  porcelain: '#fee4c2',
-  sand: '#f1c9a5',
-  ochre: '#e0a878',
-  bronze: '#c98b5b',
-  umber: '#a56a3f',
-  ebony: '#7a4a2c',
+  porcelain: '#f1c9a5',
+  sand: '#e0a878',
+  ochre: '#c98b5b',
+  bronze: '#a56a3f',
+  umber: '#7a4a2c',
+  ebony: '#4e2e1d',
 };
 
 const HAIR_COLOR_HEX: Readonly<Record<CharacterHairColor, string>> = {
-  obsidian: '#1c1f26',
+  obsidian: '#2a354d',
   chestnut: '#8b5a34',
-  copper: '#a6501b',
+  copper: '#d98a2b',
   wheat: '#e6c277',
   ash: '#aea99d',
   indigo: '#3a419a',

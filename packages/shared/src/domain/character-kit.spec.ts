@@ -21,7 +21,8 @@ describe('character-kit (personagens modulares)', () => {
       outfitStyle: 'tunic',
     });
     expect(loadout.hair).toBe('long');
-    expect(loadout.skinColorHex).toBe('#c98b5b');
+    expect(loadout.skinColorHex).toBe('#a56a3f');
+    expect(loadout.hairColorHex).toBe('#d98a2b');
     expect(loadout.equipment).toEqual({
       torso: 'peasant',
       arms: 'peasant',

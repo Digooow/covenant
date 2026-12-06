@@ -8,6 +8,10 @@ import bpy
 import bmesh
 import numpy
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import character_kit_lod  # noqa: E402
+import character_kit_morphs  # noqa: E402
+
 BODY_REGIONS = ('head', 'torso', 'arms', 'legs', 'feet')
 OUTFIT_SLOTS = ('head', 'torso', 'arms', 'legs', 'feet')
 BONE_REGION_RULES = (
@@ -56,6 +60,8 @@ HEAD_BONE = 'Head'
 SKULL_WEIGHT = 0.95
 HAIR_SOURCE_BODY = {'long': 'female', 'buns': 'female', 'buzzedfemale': 'female'}
 head_bounds = {}
+morph_fields = {}
+build_options = {'lod': None, 'morphs': False}
 _neutral_cache = {}
 _atlas_cache = {}
 _hair_textures = {}
@@ -350,6 +356,7 @@ def export_selection(objects, path, with_animations=False):
         use_selection=True,
         export_skins=True,
         export_morph=True,
+        export_morph_normal=False,
         export_animations=with_animations,
         export_animation_mode='ACTIONS',
         export_force_sampling=True,
@@ -368,6 +375,13 @@ def build_body(src, out, gender, manifest):
     objects = import_glb(src)
     armature = armature_of(objects)
     body = next(o for o in objects if o.type == 'MESH' and o.name not in ('Eyes', 'Eyebrows'))
+    lod = build_options['lod']
+    character_kit_lod.apply_budget(lod, 'body', [body])
+    for obj in objects:
+        if obj.type == 'MESH' and obj.name in ('Eyes', 'Eyebrows'):
+            character_kit_lod.apply_budget(lod, obj.name, [obj])
+    if build_options['morphs']:
+        add_body_morphs(body, armature, objects, gender)
     parts = split_body(body, gender)
     keep = [armature] + [o for o in bpy.data.objects if o.type == 'MESH']
     export_selection(keep, os.path.join(out, f'{FILE_PREFIX}_body_{gender}.glb'))
@@ -376,6 +390,32 @@ def build_body(src, out, gender, manifest):
         'regions': sorted(parts.keys()),
     }
     head_bounds[gender] = skull_bounds(parts['head'])
+
+
+def add_body_morphs(body, armature, objects, gender):
+    head_group = body.vertex_groups.get(HEAD_BONE)
+    head_points = [
+        vertex.co.copy()
+        for vertex in body.data.vertices
+        if any(e.group == head_group.index and e.weight > 0.5 for e in vertex.groups)
+    ]
+    eyes = next(o for o in objects if o.type == 'MESH' and o.name.startswith('Eyes'))
+    frame = character_kit_morphs.face_frame(head_points, [v.co for v in eyes.data.vertices])
+    belly_z = armature.data.bones['spine_01'].head_local.z
+    deltas = character_kit_morphs.compute_body_deltas(body, frame, belly_z)
+    morph_fields[gender] = character_kit_morphs.BodyMorphField(body, deltas)
+    character_kit_morphs.write_shape_keys(body, deltas)
+    for obj in objects:
+        if obj.type == 'MESH' and obj is not body:
+            morph_fields[gender].transfer(obj)
+
+
+def transfer_morphs(objects, gender):
+    if not build_options['morphs']:
+        return
+    for obj in objects:
+        if obj.type == 'MESH':
+            morph_fields[gender].transfer(obj)
 
 
 def skull_bounds(obj):
@@ -411,6 +451,8 @@ def build_hair(src, out, name, manifest, hair_texture_dir):
         objects = import_glb(src)
         if target != source:
             fit_to_skull(objects, source, target)
+        character_kit_lod.apply_budget(build_options['lod'], 'hair', [o for o in objects if o.type == 'MESH'])
+        transfer_morphs(objects, target)
         export_selection(objects, os.path.join(out, f'{FILE_PREFIX}_hair_{name}-{target}.glb'))
     manifest['hairs'].append(name)
 
@@ -431,6 +473,9 @@ def build_outfit(src, out, gender, outfit, manifest):
         if obj.type != 'MESH':
             continue
         by_slot.setdefault(slot_of_mesh(obj.name), []).append(obj)
+    for slot, meshes in by_slot.items():
+        character_kit_lod.apply_budget(build_options['lod'], slot, meshes)
+    transfer_morphs(objects, gender)
     entries = manifest['outfits'].setdefault(outfit, {})
     for slot, meshes in by_slot.items():
         file_name = f'{FILE_PREFIX}_outfit_{outfit}-{gender}-{slot}.glb'
@@ -466,11 +511,15 @@ def parse_args():
     parser.add_argument('--src', required=True)
     parser.add_argument('--out', required=True)
     parser.add_argument('--hair-textures', default=None)
+    parser.add_argument('--lod', choices=sorted(character_kit_lod.LOD_BUDGETS), default=None)
+    parser.add_argument('--morphs', action='store_true')
     return parser.parse_args(argv)
 
 
 def main():
     args = parse_args()
+    build_options['lod'] = args.lod
+    build_options['morphs'] = args.morphs
     manifest = {'bodies': {}, 'hairs': [], 'outfits': {}, 'animations': []}
     bodies = {'female': 'characters/Superhero_Female.glb', 'male': 'characters/Superhero_Male.glb'}
     for gender, rel in bodies.items():

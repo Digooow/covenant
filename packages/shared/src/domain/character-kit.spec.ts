@@ -13,13 +13,16 @@ import {
 
 describe('character-kit (personagens modulares)', () => {
   it('resolves an appearance into body, hair, colors and per-slot equipment', () => {
-    const loadout = resolveCharacterKitLoadout({
-      bodyModel: 'female',
-      skinTone: 'bronze',
-      hairStyle: 'long',
-      hairColor: 'copper',
-      outfitStyle: 'tunic',
-    });
+    const loadout = resolveCharacterKitLoadout(
+      {
+        bodyModel: 'female',
+        skinTone: 'bronze',
+        hairStyle: 'long',
+        hairColor: 'copper',
+        outfitStyle: 'tunic',
+      },
+      'world',
+    );
     expect(loadout.hair).toBe('long');
     expect(loadout.skinColorHex).toBe('#a56a3f');
     expect(loadout.hairColorHex).toBe('#d98a2b');
@@ -32,47 +35,58 @@ describe('character-kit (personagens modulares)', () => {
   });
 
   it('equips the full ranger set with hood for the hooded style', () => {
-    const loadout = resolveCharacterKitLoadout({
-      bodyModel: 'male',
-      skinTone: 'ochre',
-      hairStyle: 'hooded',
-      hairColor: 'obsidian',
-      outfitStyle: 'tunic',
-    });
+    const loadout = resolveCharacterKitLoadout(
+      {
+        bodyModel: 'male',
+        skinTone: 'ochre',
+        hairStyle: 'hooded',
+        hairColor: 'obsidian',
+        outfitStyle: 'tunic',
+      },
+      'world',
+    );
     expect(Object.keys(loadout.equipment).sort()).toEqual([...CHARACTER_KIT_SLOTS].sort());
     expect(loadout.equipment.head).toBe('ranger');
   });
 
   it('builds asset urls and animation clips from typed keys', () => {
-    expect(characterKitBodyFile('male')).toBe('/assets/game/models/kit/chr_kit_body_male.glb');
-    expect(characterKitOutfitFile('ranger', 'female', 'feet')).toBe(
-      '/assets/game/models/kit/chr_kit_outfit_ranger-female-feet.glb',
+    expect(characterKitBodyFile('male', 'world')).toBe(
+      '/assets/game/models/kit/world/chr_kit_body_male.glb',
     );
-    expect(characterKitHairFile('buns', 'male')).toBe(
-      '/assets/game/models/kit/chr_kit_hair_buns-male.glb',
+    expect(characterKitOutfitFile('ranger', 'female', 'feet', 'studio')).toBe(
+      '/assets/game/models/kit/studio/chr_kit_outfit_ranger-female-feet.glb',
+    );
+    expect(characterKitHairFile('buns', 'male', 'world')).toBe(
+      '/assets/game/models/kit/world/chr_kit_hair_buns-male.glb',
     );
     expect(characterKitClipFor('run')).toBe('run');
     expect(characterKitClipFor('fall')).toBe(characterKitClipFor('jump'));
   });
 
   it('lists one file per equipped slot and drops hair under a head piece', () => {
-    const bare = resolveCharacterKitLoadout({
-      bodyModel: 'male',
-      skinTone: 'sand',
-      hairStyle: 'long',
-      hairColor: 'copper',
-      outfitStyle: 'apron',
-    });
+    const bare = resolveCharacterKitLoadout(
+      {
+        bodyModel: 'male',
+        skinTone: 'sand',
+        hairStyle: 'long',
+        hairColor: 'copper',
+        outfitStyle: 'apron',
+      },
+      'world',
+    );
     expect(characterKitPartFiles(bare).map((part) => part.slot)).toEqual([
       'torso',
       'legs',
       'feet',
       'hair',
     ]);
-    const hooded = resolveCharacterKitLoadout({
-      ...DEFAULT_CHARACTER_KIT_LOOK,
-      hairStyle: 'hooded',
-    });
+    const hooded = resolveCharacterKitLoadout(
+      {
+        ...DEFAULT_CHARACTER_KIT_LOOK,
+        hairStyle: 'hooded',
+      },
+      'world',
+    );
     const slots = characterKitPartFiles(hooded).map((part) => part.slot);
     expect(slots).toContain('head');
     expect(slots).not.toContain('hair');

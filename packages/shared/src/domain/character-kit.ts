@@ -13,7 +13,12 @@ import {
 
 export const CHARACTER_KIT_BASE_URL = '/assets/game/models/kit';
 
-const KIT_FILE_PREFIX = `${CHARACTER_KIT_BASE_URL}/chr_kit`;
+export const CHARACTER_KIT_LODS = ['studio', 'world'] as const;
+export type CharacterKitLod = (typeof CHARACTER_KIT_LODS)[number];
+
+function kitFilePrefix(lod: CharacterKitLod): string {
+  return `${CHARACTER_KIT_BASE_URL}/${lod}/chr_kit`;
+}
 
 export const CHARACTER_KIT_SLOTS = ['head', 'torso', 'arms', 'legs', 'feet'] as const;
 export type CharacterKitSlot = (typeof CHARACTER_KIT_SLOTS)[number];
@@ -52,6 +57,7 @@ export type CharacterKitClip = (typeof CHARACTER_KIT_CLIPS)[number];
 export type CharacterKitEquipment = Readonly<Partial<Record<CharacterKitSlot, CharacterKitOutfit>>>;
 
 export interface CharacterKitLoadout {
+  readonly lod: CharacterKitLod;
   readonly bodyModel: CharacterBodyModel;
   readonly hair: CharacterKitHair | null;
   readonly equipment: CharacterKitEquipment;
@@ -131,27 +137,29 @@ export function characterKitClipFor(locomotion: AvatarLocomotion): CharacterKitC
   return CLIP_BY_LOCOMOTION[locomotion];
 }
 
-export function characterKitBodyFile(bodyModel: CharacterBodyModel): string {
-  return `${KIT_FILE_PREFIX}_body_${bodyModel}.glb`;
+export function characterKitBodyFile(bodyModel: CharacterBodyModel, lod: CharacterKitLod): string {
+  return `${kitFilePrefix(lod)}_body_${bodyModel}.glb`;
 }
 
 export function characterKitHairFile(
   hair: CharacterKitHair,
   bodyModel: CharacterBodyModel,
+  lod: CharacterKitLod,
 ): string {
-  return `${KIT_FILE_PREFIX}_hair_${hair}-${bodyModel}.glb`;
+  return `${kitFilePrefix(lod)}_hair_${hair}-${bodyModel}.glb`;
 }
 
 export function characterKitOutfitFile(
   outfit: CharacterKitOutfit,
   bodyModel: CharacterBodyModel,
   slot: CharacterKitSlot,
+  lod: CharacterKitLod,
 ): string {
-  return `${KIT_FILE_PREFIX}_outfit_${outfit}-${bodyModel}-${slot}.glb`;
+  return `${kitFilePrefix(lod)}_outfit_${outfit}-${bodyModel}-${slot}.glb`;
 }
 
 export function characterKitAnimationFile(): string {
-  return `${KIT_FILE_PREFIX}_animations_base.glb`;
+  return `${CHARACTER_KIT_BASE_URL}/chr_kit_animations_base.glb`;
 }
 
 export interface CharacterKitPartFile {
@@ -163,17 +171,26 @@ export function characterKitPartFiles(loadout: CharacterKitLoadout): CharacterKi
   const parts: CharacterKitPartFile[] = [];
   for (const slot of CHARACTER_KIT_SLOTS) {
     const outfit = loadout.equipment[slot];
-    if (outfit) parts.push({ slot, url: characterKitOutfitFile(outfit, loadout.bodyModel, slot) });
+    if (outfit)
+      parts.push({
+        slot,
+        url: characterKitOutfitFile(outfit, loadout.bodyModel, slot, loadout.lod),
+      });
   }
   if (loadout.hair && !loadout.equipment.head) {
-    parts.push({ slot: 'hair', url: characterKitHairFile(loadout.hair, loadout.bodyModel) });
+    const url = characterKitHairFile(loadout.hair, loadout.bodyModel, loadout.lod);
+    parts.push({ slot: 'hair', url });
   }
   return parts;
 }
 
-export function resolveCharacterKitLoadout(look: CharacterKitLook): CharacterKitLoadout {
+export function resolveCharacterKitLoadout(
+  look: CharacterKitLook,
+  lod: CharacterKitLod,
+): CharacterKitLoadout {
   const hooded = look.hairStyle === 'hooded';
   return {
+    lod,
     bodyModel: look.bodyModel,
     hair: HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
     equipment: hooded ? FULL_RANGER : EQUIPMENT_BY_OUTFIT[look.outfitStyle],

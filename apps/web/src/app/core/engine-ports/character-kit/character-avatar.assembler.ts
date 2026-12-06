@@ -95,7 +95,7 @@ export async function createCharacterAvatar(
 ): Promise<CharacterAvatar> {
   const parts = characterKitPartFiles(loadout);
   const [bodyContainer, animations, ...partContainers] = await Promise.all([
-    assets.load(characterKitBodyFile(loadout.bodyModel)),
+    assets.load(characterKitBodyFile(loadout.bodyModel, loadout.lod)),
     assets.load(characterKitAnimationFile()),
     ...parts.map((part) => assets.load(part.url)),
   ]);

@@ -1,11 +1,17 @@
 import type { Scene } from '@babylonjs/core/scene';
-import { type CharacterKitLook, resolveCharacterKitLoadout } from '@covenant/shared';
+import {
+  type CharacterKitLod,
+  type CharacterKitLook,
+  resolveCharacterKitLoadout,
+} from '@covenant/shared';
 import { createPavilionContactShadow } from '../../../core/engine-ports/babylon-stage.util';
 import {
   type CharacterAvatar,
   createCharacterAvatar,
 } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type { CharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
+
+export const WORLD_AVATAR_LOD: CharacterKitLod = 'world';
 
 export interface LocalAvatarSlot {
   readonly current: () => CharacterAvatar;
@@ -32,7 +38,7 @@ export async function createLocalAvatarSlot(
   let avatar = await createCharacterAvatar(
     assets,
     LOCAL_AVATAR_NAME,
-    resolveCharacterKitLoadout(look),
+    resolveCharacterKitLoadout(look, WORLD_AVATAR_LOD),
   );
   const shadow = createPavilionContactShadow(scene);
   shadow.parent = avatar.root;
@@ -47,7 +53,7 @@ export async function createLocalAvatarSlot(
       const replacement = await createCharacterAvatar(
         assets,
         LOCAL_AVATAR_NAME,
-        resolveCharacterKitLoadout(next),
+        resolveCharacterKitLoadout(next, WORLD_AVATAR_LOD),
       );
       if (key !== wanted) {
         replacement.dispose();

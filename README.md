@@ -55,7 +55,7 @@
 - **Precedência `P0-CI` (`AGENTS.md §0`):**
   - `npm run audit:boundaries` — Scanner Anti-IP e fronteira limpa (`0` violações permitidas).
   - `npm run assets:gate` — Valida paleta `ATLAS-82` e [`asset-manifest.json`](apps/web/public/assets/game/asset-manifest.json).
-  - `npm run audit:sonar:local` — Paridade local SonarCloud (ESLint + SonarJS + HTML/SCSS/TS `S6551`/`S7764`/`S1528`/`Web:S6842` + CPD Type-1 & Type-2 `0%`).
+  - `npm run audit:sonar:local` — Paridade local integral SonarQube (`npm run lint` nos 4 workspaces TS + `lint:scripts` sobre `scripts/**/*.mjs` via [`eslint.config.mjs`](eslint.config.mjs), `jscpd` + `sonar-cpd-parity` Type-1/Type-2 `0%` e motores estáticos em `scripts/sonar-*-parity.mjs`, cobrindo `S3863`, `S9383`, `S1313`, `S4036`, `S6551`, `S7737`, `S7764`, `S7778`, `S7785`, `Web:S6842`, `Web:S6850`, `docker:S7020`, `secrets:S6698`, `python:S101` e `python:S7504`).
   - `npm run format:check`, `npm run audit:secrets`, `npm run audit:prisma`, `npm run audit:ui` (Desktop `1440×900` & Mobile `375×812` sem erros de console ou overflow), SAST CodeQL (`--codeql-sarif`), `npm run audit:sonar` ([`.sonarcloud.properties`](.sonarcloud.properties) com isolamento completo de suítes unitárias, integração, E2E, `playwright.config.ts` e `spec-helper.ts`) e `npm run verify:push`.
 
 ---
@@ -98,7 +98,8 @@ covenant/
 ├── assets/krita-imagens/    # Fontes autorais Krita
 ├── docs/                    # Documentação arquitetural e guias técnicos
 ├── infra/                   # Docker Compose, api.Dockerfile e stack Grafana/OTel/Prometheus/Loki/Tempo
-└── scripts/                 # Portões CI/Sonar/UI/Assets/Anti-IP e add-on Blender
+├── eslint.config.mjs        # Config ESLint + SonarJS + Prettier para scripts/**/*.mjs (`lint:scripts`)
+└── scripts/                 # Portões modulares CI/Sonar/Docker/Secrets/UI/Assets/Anti-IP e add-on Blender
 ```
 
 ---

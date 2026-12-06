@@ -20,6 +20,10 @@ export interface OtelInstruments {
   readonly aiExecutionsCounter: Counter;
   readonly aiDurationHistogram: Histogram;
   readonly aiTokensCounter: Counter;
+  readonly businessRegistrationsCounter: Counter;
+  readonly businessLoginsCounter: Counter;
+  readonly businessCharactersCounter: Counter;
+  readonly businessDevkitRunsCounter: Counter;
 }
 
 export function createOtelInstruments(meter: Meter): OtelInstruments {
@@ -52,6 +56,16 @@ export function createOtelInstruments(meter: Meter): OtelInstruments {
       unit: 'ms',
     }),
     aiTokensCounter: meter.createCounter('ai.devkit.tokens'),
+    businessRegistrationsCounter: meter.createCounter(
+      'business_account_registrations_total',
+    ),
+    businessLoginsCounter: meter.createCounter('business_account_logins_total'),
+    businessCharactersCounter: meter.createCounter(
+      'business_character_created_total',
+    ),
+    businessDevkitRunsCounter: meter.createCounter(
+      'business_devkit_runs_total',
+    ),
   };
 }
 
@@ -98,31 +112,72 @@ function computeRatio(part: number, total: number): number {
   return total > 0 ? Number((part / total).toFixed(4)) : 0;
 }
 
-export interface TelemetrySnapshotInput {
+export interface TelemetryCountersState {
+  readonly httpLatenciesMs: number[];
+  readonly dbLatenciesMs: number[];
+  readonly aiLatenciesMs: number[];
+  totalHttpRequests: number;
+  error5xxCount: number;
+  cacheHits: number;
+  cacheMisses: number;
+  cacheStaleFallbacks: number;
+  dbQueryCount: number;
+  kafkaPublishedCount: number;
+  kafkaConsumedCount: number;
+  kafkaDlqCount: number;
+  wsActiveConnections: number;
+  wsBroadcastCount: number;
+  unhandledApiErrors: number;
+  clientUiErrors: number;
+  rumSamplesCount: number;
+  aiRunsCount: number;
+  aiRagRetrievalsCount: number;
+  aiMcpCallsCount: number;
+  aiFallbackCount: number;
+  readonly business: {
+    accountRegistrationsTotal: number;
+    accountLoginsTotal: number;
+    characterCreatedTotal: number;
+    devkitRunsTotal: number;
+  };
+}
+
+export function createInitialTelemetryCounters(): TelemetryCountersState {
+  return {
+    httpLatenciesMs: [],
+    dbLatenciesMs: [],
+    aiLatenciesMs: [],
+    totalHttpRequests: 0,
+    error5xxCount: 0,
+    cacheHits: 0,
+    cacheMisses: 0,
+    cacheStaleFallbacks: 0,
+    dbQueryCount: 0,
+    kafkaPublishedCount: 0,
+    kafkaConsumedCount: 0,
+    kafkaDlqCount: 0,
+    wsActiveConnections: 0,
+    wsBroadcastCount: 0,
+    unhandledApiErrors: 0,
+    clientUiErrors: 0,
+    rumSamplesCount: 0,
+    aiRunsCount: 0,
+    aiRagRetrievalsCount: 0,
+    aiMcpCallsCount: 0,
+    aiFallbackCount: 0,
+    business: {
+      accountRegistrationsTotal: 0,
+      accountLoginsTotal: 0,
+      characterCreatedTotal: 0,
+      devkitRunsTotal: 0,
+    },
+  };
+}
+
+export interface TelemetrySnapshotInput extends TelemetryCountersState {
   readonly otelSdkActive: boolean;
   readonly otelLogsActive: boolean;
   readonly sentryEnabled: boolean;
-  readonly httpLatenciesMs: readonly number[];
-  readonly dbLatenciesMs: readonly number[];
-  readonly aiLatenciesMs: readonly number[];
-  readonly totalHttpRequests: number;
-  readonly error5xxCount: number;
-  readonly cacheHits: number;
-  readonly cacheMisses: number;
-  readonly cacheStaleFallbacks: number;
-  readonly dbQueryCount: number;
-  readonly kafkaPublishedCount: number;
-  readonly kafkaConsumedCount: number;
-  readonly kafkaDlqCount: number;
-  readonly wsActiveConnections: number;
-  readonly wsBroadcastCount: number;
-  readonly unhandledApiErrors: number;
-  readonly clientUiErrors: number;
-  readonly rumSamplesCount: number;
-  readonly aiRunsCount: number;
-  readonly aiRagRetrievalsCount: number;
-  readonly aiMcpCallsCount: number;
-  readonly aiFallbackCount: number;
 }
 
 export function buildTelemetrySnapshotPayload(params: TelemetrySnapshotInput) {
@@ -178,5 +233,6 @@ export function buildTelemetrySnapshotPayload(params: TelemetrySnapshotInput) {
       fallbackCount: params.aiFallbackCount,
       latenciesMs: params.aiLatenciesMs,
     }),
+    business: { ...params.business },
   };
 }

@@ -33,6 +33,10 @@ export type AuthMutationState =
 export type GenericMessageOutcome =
   ReturnType<typeof GenericMessageResponseSchema.safeParse> | { readonly httpError: unknown };
 
+export type SessionBootstrapOutcome = ReturnType<
+  typeof SessionBootstrapResponseSchema.safeParse
+> | null;
+
 export type SessionResponseOutcome =
   ReturnType<typeof AuthSessionResponseSchema.safeParse> | { readonly httpError: unknown };
 

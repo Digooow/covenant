@@ -308,6 +308,7 @@ export class PasskeyService {
       'AUTHENTICATED',
       mfaMethods,
     );
+    this.sessionIssuer.recordLogin('passkey', expectedAccountId !== null);
     return { session, sessionSid: activeSid, refreshToken };
   }
 

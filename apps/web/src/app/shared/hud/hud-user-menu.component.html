@@ -112,6 +112,11 @@
           <button type="button" class="hud-user-action" (click)="openSecuritySettings()">
             Segurança, 2FA &amp; Dados da Conta
           </button>
+          @if (account.role === 'ADMIN') {
+            <button type="button" class="hud-user-action" (click)="openAdminConsole()">
+              Painel Admin
+            </button>
+          }
         }
 
         <hr class="hud-user-divider" />

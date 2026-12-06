@@ -151,6 +151,94 @@
           </span>
         </button>
       }
+
+      @if (auth.canAccessProtectedFeatures()) {
+        <a
+          routerLink="/biblioteca"
+          class="hud-menu-utility"
+          [class.is-active]="isModuleActive('/biblioteca')"
+          [attr.aria-current]="isModuleActive('/biblioteca') ? 'page' : null"
+          (click)="closed.emit()"
+        >
+          <img
+            class="hud-menu-item__icon"
+            [src]="booksIcon"
+            width="22"
+            height="22"
+            alt=""
+            aria-hidden="true"
+          />
+          <span class="hud-menu-item__body">
+            <span class="hud-menu-item__title">Biblioteca de Crônicas</span>
+            <span class="hud-menu-item__desc">Escreva, assine e leia livros dos jogadores.</span>
+          </span>
+        </a>
+
+        <a
+          routerLink="/mundo/explorar"
+          class="hud-menu-utility"
+          [class.is-active]="isModuleActive('/mundo/explorar')"
+          [attr.aria-current]="isModuleActive('/mundo/explorar') ? 'page' : null"
+          (click)="closed.emit()"
+        >
+          <img
+            class="hud-menu-item__icon"
+            [src]="exploreIcon"
+            width="22"
+            height="22"
+            alt=""
+            aria-hidden="true"
+          />
+          <span class="hud-menu-item__body">
+            <span class="hud-menu-item__title">Explorar Mundo 3D</span>
+            <span class="hud-menu-item__desc">Protótipo jogável em Babylon.js + Havok.</span>
+          </span>
+        </a>
+      } @else {
+        <button
+          type="button"
+          class="hud-menu-utility hud-menu-item--locked"
+          covRequiresAccount="Biblioteca de Crônicas"
+          lockedDescription="Escreva, assine com seu personagem e publique crônicas no acervo do mundo."
+          lockedRoute="/biblioteca"
+          (click)="onLockedModuleSelected()"
+        >
+          <img
+            class="hud-menu-item__icon"
+            [src]="booksIcon"
+            width="22"
+            height="22"
+            alt=""
+            aria-hidden="true"
+          />
+          <span class="hud-menu-item__body">
+            <span class="hud-menu-item__title">Biblioteca de Crônicas</span>
+            <span class="hud-menu-item__desc">Livros autorais dos jogadores (Conta Covenant).</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="hud-menu-utility hud-menu-item--locked"
+          covRequiresAccount="Explorar Mundo 3D"
+          lockedDescription="Entre na cena 3D em Babylon.js + Havok com sincronização multi-jogador em tempo real."
+          lockedRoute="/mundo/explorar"
+          (click)="onLockedModuleSelected()"
+        >
+          <img
+            class="hud-menu-item__icon"
+            [src]="exploreIcon"
+            width="22"
+            height="22"
+            alt=""
+            aria-hidden="true"
+          />
+          <span class="hud-menu-item__body">
+            <span class="hud-menu-item__title">Explorar Mundo 3D</span>
+            <span class="hud-menu-item__desc">Protótipo jogável em 3ª pessoa (Conta Covenant).</span>
+          </span>
+        </button>
+      }
     </div>
   </nav>
 </div>

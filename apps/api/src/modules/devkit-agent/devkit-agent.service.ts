@@ -1,9 +1,14 @@
 import {
-  Injectable,
   BadRequestException,
+  Inject,
+  Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import {
+  TELEMETRY_METRICS_PORT,
+  type TelemetryMetricsPort,
+} from '../../common/telemetry/telemetry.port';
 import {
   DEVKIT_AGENT_PROMPT_VERSION,
   type DevkitAgentCatalogResponse,
@@ -26,6 +31,7 @@ import {
   type DevkitOrchestratorOutcome,
 } from './devkit-langgraph.orchestrator';
 import {
+  buildDevkitOutcomeTelemetry,
   buildDevkitThreadTitle,
   buildSanitizedAssistantMessage,
   createSystemOrUserMessage,
@@ -49,6 +55,9 @@ export class DevkitAgentService {
     private readonly logger: StructuredLoggerService,
     private readonly crypto: CryptoService,
     @Optional() private readonly auditTrail?: AuditTrailService,
+    @Optional()
+    @Inject(TELEMETRY_METRICS_PORT)
+    private readonly telemetry?: TelemetryMetricsPort,
   ) {}
 
   async getCatalog(accountId: string): Promise<DevkitAgentCatalogResponse> {
@@ -117,7 +126,6 @@ export class DevkitAgentService {
       params.input.prompt,
     );
     await this.securityService.assertWithinDailyBudget(params.accountId);
-
     const activeThread = await this.resolveOrCreateThread(
       params.accountId,
       params.input.threadId,
@@ -128,7 +136,6 @@ export class DevkitAgentService {
         'Esta thread aguarda aprovação humana pendente antes de aceitar um novo prompt.',
       );
     }
-
     const userMsg = createSystemOrUserMessage('user', safePrompt);
     const outcome = await this.orchestrator.runTurn({
       threadId: activeThread.id,
@@ -138,7 +145,6 @@ export class DevkitAgentService {
     const assistantMsg = buildSanitizedAssistantMessage(outcome, (raw) =>
       this.securityService.sanitizeAgentOutput(raw),
     );
-
     return this.persistAndAuditOutcome({
       accountId: params.accountId,
       actorRole: params.actorRole,
@@ -284,19 +290,13 @@ export class DevkitAgentService {
       params.outcome.tokensUsed,
     );
 
-    this.logger.log(
-      {
-        event: params.action,
-        threadId: updated.id,
-        accountHash: this.crypto.sha256Hex(params.accountId).slice(0, 12),
-        status: updated.status,
-        provider: updated.provider,
-        tokensUsed: params.outcome.tokensUsed,
-        toolsCount: params.outcome.toolTraces.length,
-      },
-      'DevkitAgentService',
-    );
-
+    const outcomeMeta = buildDevkitOutcomeTelemetry({
+      action: params.action,
+      accountHash: this.crypto.sha256Hex(params.accountId).slice(0, 12),
+      thread: updated,
+      outcome: params.outcome,
+    });
+    this.logger.log(outcomeMeta.logPayload, 'DevkitAgentService');
     await this.auditTrail?.record({
       actorAccountId: params.accountId,
       actorRole: params.actorRole,
@@ -304,14 +304,9 @@ export class DevkitAgentService {
       resource: `devkit_thread:${updated.id}`,
       outcome: 'SUCCESS',
       traceId: params.traceId,
-      metadata: {
-        provider: updated.provider,
-        modelName: updated.modelName,
-        status: updated.status,
-        tokensUsed: params.outcome.tokensUsed,
-      },
+      metadata: outcomeMeta.auditMetadata,
     });
-
+    this.telemetry?.recordBusinessDevkitRun?.(updated.status);
     const runtime = await this.orchestrator.getRuntimeSnapshot();
     return mapDevkitThreadDetail(
       updated,

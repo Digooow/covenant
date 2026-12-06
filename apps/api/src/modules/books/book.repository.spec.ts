@@ -213,6 +213,40 @@ describe('BookRepository', () => {
     });
 
     expect(result).toEqual({ status: 'invalid_state', currentStatus: 'DRAFT' });
+    expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('publishes signed books and enqueues book.published Outbox event', async () => {
+    prisma.book.updateMany.mockResolvedValue({ count: 1 });
+    prisma.book.findUniqueOrThrow.mockResolvedValue(
+      createPersistedBookFixture({
+        status: 'PUBLISHED',
+        authorCharacterName: 'Lyra Norte',
+        title: 'Crônicas do Alvor',
+      }) as never,
+    );
+    prisma.account.findUnique.mockResolvedValue({
+      username: 'kaelnorte',
+    } as never);
+    prisma.outboxEvent.create.mockResolvedValue({} as never);
+
+    const result = await repository.publishSigned({
+      bookId: BOOK_ID,
+      accountId: ACCOUNT_ID,
+    });
+
+    expect(result.status).toBe('applied');
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        aggregateType: 'Book',
+        aggregateId: BOOK_ID,
+        eventType: 'covenant.world.events.v1',
+        payload: expect.objectContaining({
+          eventType: 'book.published',
+          username: 'kaelnorte',
+        }) as unknown,
+      }) as unknown,
+    });
   });
 
   it('deletes drafts and returns the content key to clean up', async () => {

@@ -13,6 +13,7 @@ export const WorldEventTypeSchema = z.enum([
   'account.registered',
   'character.created',
   'character.updated',
+  'book.published',
   'world.war.started',
   'world.war.ended',
   'world.time.changed',

@@ -1,0 +1,143 @@
+<div class="cov-panel-card admin-panel">
+  <div class="admin-toolbar">
+    <div class="admin-field">
+      <label for="admin-outbox-status" class="admin-field__label">Filtro Outbox</label>
+      <select
+        id="admin-outbox-status"
+        class="admin-select"
+        [value]="store.outboxStatusFilter()"
+        (change)="onStatusChange($event)"
+      >
+        <option value="ALL">Todos</option>
+        <option value="PENDING">PENDING</option>
+        <option value="PUBLISHED">PUBLISHED</option>
+        <option value="FAILED">FAILED</option>
+      </select>
+    </div>
+  </div>
+
+  @switch (store.databaseState().status) {
+    @case ('loading') {
+      <div class="admin-state-box" aria-busy="true">Consultando tabelas, Outbox e AuditLog…</div>
+    }
+    @case ('error') {
+      @let err = store.databaseState();
+      @if (err.status === 'error') {
+        <div class="admin-state-box" role="alert">
+          <span>{{ err.error.message }}</span>
+          <button type="button" class="cov-btn cov-btn--secondary" (click)="store.loadTab('database')">
+            Tentar novamente
+          </button>
+        </div>
+      }
+    }
+    @case ('success') {
+      @let db = store.databaseState();
+      @if (db.status === 'success') {
+        <h2 class="admin-section-title">Tabelas PostgreSQL (12 modelos)</h2>
+        <div class="admin-kpi-grid tabular-nums">
+          @for (item of db.data.tables; track item.table) {
+            <div class="admin-kpi">
+              <span class="admin-kpi__label">{{ item.table }}</span>
+              <strong class="admin-kpi__value">{{ item.rows }}</strong>
+            </div>
+          }
+        </div>
+
+        <h2 class="admin-section-title">Fila Transactional Outbox</h2>
+        @if (db.data.outboxItems.length === 0) {
+          <p class="admin-state-box">Nenhum evento Outbox para o filtro atual.</p>
+        } @else {
+          <div class="admin-table-wrap">
+            <table class="admin-table tabular-nums">
+              <thead>
+                <tr>
+                  <th>Agregado</th>
+                  <th>Tópico</th>
+                  <th>Status</th>
+                  <th>Retries</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (evt of db.data.outboxItems; track evt.id) {
+                  <tr>
+                    <td>{{ evt.aggregateType }}</td>
+                    <td>{{ evt.eventType }}</td>
+                    <td>{{ evt.status }}</td>
+                    <td>{{ evt.retryCount }}</td>
+                    <td>
+                      @if (evt.status === 'FAILED') {
+                        @if (store.pendingOutboxRetryId() === evt.id) {
+                          <div class="admin-confirm-row">
+                            <button
+                              type="button"
+                              class="cov-btn cov-btn--primary"
+                              [disabled]="store.retryingOutboxId() === evt.id"
+                              (click)="store.confirmOutboxRetry(evt.id)"
+                            >
+                              {{
+                                store.retryingOutboxId() === evt.id
+                                  ? 'Reprocessando…'
+                                  : 'Confirmar'
+                              }}
+                            </button>
+                            <button
+                              type="button"
+                              class="cov-btn cov-btn--ghost"
+                              (click)="store.cancelOutboxRetry()"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        } @else {
+                          <button
+                            type="button"
+                            class="cov-btn cov-btn--secondary"
+                            (click)="store.requestOutboxRetry(evt.id)"
+                          >
+                            Reprocessar
+                          </button>
+                        }
+                      } @else {
+                        <span>—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <h2 class="admin-section-title">Trilha AuditLog</h2>
+        @if (db.data.auditLogs.length === 0) {
+          <p class="admin-state-box">Sem eventos recentes de auditoria.</p>
+        } @else {
+          <div class="admin-table-wrap">
+            <table class="admin-table tabular-nums">
+              <thead>
+                <tr>
+                  <th>Ação</th>
+                  <th>Recurso</th>
+                  <th>Role</th>
+                  <th>Desfecho</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of db.data.auditLogs; track log.id) {
+                  <tr>
+                    <td>{{ log.action }}</td>
+                    <td>{{ log.resource }}</td>
+                    <td>{{ log.actorRole }}</td>
+                    <td>{{ log.outcome }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    }
+  }
+</div>

@@ -99,6 +99,12 @@ export const TelemetrySnapshotSchema = z.object({
       p95DurationMs: z.number().nonnegative(),
     })
     .optional(),
+  business: z.object({
+    accountRegistrationsTotal: z.number().int().nonnegative(),
+    accountLoginsTotal: z.number().int().nonnegative(),
+    characterCreatedTotal: z.number().int().nonnegative(),
+    devkitRunsTotal: z.number().int().nonnegative(),
+  }),
 });
 
 export type TelemetrySnapshot = z.infer<typeof TelemetrySnapshotSchema>;

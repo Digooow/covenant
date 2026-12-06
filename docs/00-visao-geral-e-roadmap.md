@@ -56,7 +56,7 @@ flowchart TB
 | **Marco 1** | **Núcleo Independente Covenant Engine** | **Concluído** | Workspaces `@covenant/shared`, `@covenant/mcp`, `covenant-api`, `covenant-web`; esquema Prisma limpo (`11` modelos, `4` enums); IAM BFF (`Account`, TOTP, Passkeys, OAuth, LGPD); tokens `--game-*` + Anti-IP (`audit:boundaries`). |
 | **Marco 2** | **Estúdio 3D & Pipeline Blender `ATLAS-82`** | **Concluído** | Holograma Babylon.js 9 + Havok WASM (`/personagem`), modelos `.glb` CC0, add-on `atlas_studio_addon.py` e gate `assets:gate`. |
 | **Marco 3** | **Devkit IA + RAG Híbrido + MCP** | **Concluído** | `DevkitAgentModule` com `StateGraph`, `PostgresSaver`, `@covenant/mcp/server`, RAG `pgvector` + FTS e interface `/devkit`. |
-| **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Planejado** | Métricas de domínio (`business_*`), Cloudflare Analytics + Sentry e Ops Console admin (`MEL-08`, `MEL-09`). |
+| **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (Código) / Ops Cloud** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); resta ativação externa de `SENTRY_DSN`/OTLP/Web Analytics/Search Console. |
 | **Marco 5** | **Exploração do Mundo (`/mundo`) & Combate (`/combate`)** | **Planejado** | Cenas 3D navegáveis no Babylon.js 9 + Havok WASM, inventário, criaturas `ATLAS-82` e loop tático em tempo real (`MEL-14`). |
 
 ---

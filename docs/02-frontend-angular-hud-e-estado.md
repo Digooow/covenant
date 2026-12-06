@@ -22,6 +22,8 @@ flowchart TD
   LoginModal -->|"Sessão BFF Válida"| AuthRoutes["Módulos Protegidos (authGuard)"]
   AuthRoutes --> DevkitRoute["/devkit (Assistente Devkit IA + RAG + HITL)"]
   AuthRoutes --> BooksRoute["/biblioteca (Livros dos Jogadores: estante, leitura, escrita e assinatura)"]
+  AuthRoutes --> ExploreRoute["/mundo/explorar (Protótipo 3D Chibi + Havok + Sandbox HUD)"]
+  AuthRoutes --> AdminRoute["/admin (Ops Console ADMIN + 2FA via adminGuard)"]
   AuthRoutes --> WorldRoute["/mundo (Explorável 3D — Em Construção)"]
   AuthRoutes --> CombatRoute["/combate (Combate Tático — Em Construção)"]
 
@@ -31,7 +33,7 @@ flowchart TD
 
 ### Guards e Diretivas Compartilhadas
 
-- **`authGuard` (`apps/web/src/app/core/guards/auth.guard.ts`) + `AUTH_ACCESS_POLICY`:** protege `/devkit`, `/mundo` e `/combate` em produção (`environment.ts`: `unlockGameFeaturesWithoutLogin: false`). Em desenvolvimento local (`npm run dev:web` com `environment.development.ts`), todas as rotas e a prévia local do Estúdio ficam desbloqueadas sem travas de login.
+- **`authGuard` (`apps/web/src/app/core/guards/auth.guard.ts`) + `adminGuard` (`apps/web/src/app/core/guards/admin.guard.ts`) + `AUTH_ACCESS_POLICY`:** protege `/devkit`, `/biblioteca`, `/mundo`, `/mundo/explorar` e `/combate` em produção (`environment.ts`: `unlockGameFeaturesWithoutLogin: false`), enquanto `adminGuard` restringe `/admin` estritamente a contas `role === 'ADMIN'` (redirecionando não-admins para `/inicio`). Em desenvolvimento local (`npm run dev:web`), as rotas de gameplay ficam liberadas sem travas de login.
 - **`RequiresAccountDirective` (`[covRequiresAccount]` em `apps/web/src/app/shared/directives/requires-account.directive.ts`):** mantém focabilidade via `aria-disabled="true"` e intercepta ações exclusivas de conta autenticada em produção, abrindo `VisitorLockDialogComponent` preservando rascunhos locais (com opção Google OAuth visível tanto em `Entrar` quanto em `Criar Conta`, validação direcionada por campo, suporte a espaços simples no `Nome de Jogador` e semântica explícita de autofill `nickname` vs. `username` no e-mail).
 - **`DialogLightDismissDirective` (`dialog[covDialogLightDismiss]` em `apps/web/src/app/shared/directives/dialog-light-dismiss.directive.ts`):** fecha diálogos nativos ao clicar fora da caixa delimitadora de forma acessível.
 - **`MainHeadingDirective` (`[covMainHeading]` / `[covMainLandmark]` em `apps/web/src/app/shared/directives/main-heading.directive.ts`):** gerencia foco inicial acessível após transições de rota.
@@ -54,7 +56,9 @@ flowchart TD
 | **`BooksStore` & `BookApiClient`** | Estante pública/pessoal paginada, leitura com assinatura, editor com contador de palavras, salvamento com `expectedRevision`, assinatura por personagem e publicação em `/biblioteca` | `covenant-api` `/api/v1/books/*` + `@covenant/shared` (`BookDetailSchema`, `CreateBookDraftSchema`) |
 | **`HudLayoutStore`** | Fixação (`Pin`) da barra lateral retrátil de sistemas do gameplay (`covenant_systems_sidebar_pinned`) | `localStorage` com opt-in LGPD |
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |
-| **`SandboxHudStore`** (escopo de componente) | Slot ativo da hotbar (`1`–`8`) e janela aberta da HUD sandbox (`inventory` / `journal`, atalhos `I` / `J`) | Estado efêmero local de [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.ts) |
+| **`AdminConsoleStore` & `AdminApiClient`** | Abas do Ops Console (`/admin`), filtros paginados, confirmação em duas etapas para retry Outbox e limpeza controlada de cache Redis | `covenant-api` `/api/v1/admin/*` |
+| **`SeoMetaService`** | Atualização reativa de `<title>`, `<meta name="description">`, `robots` (`index,follow` vs `noindex,nofollow`), Open Graph e link canônico por rota sem inline scripts | `Router` (`NavigationEnd`) + Angular `Title`/`Meta` |
+| **`SandboxHudStore`** (escopo de componente) | Slot ativo da hotbar (`1`–`8`) e janela aberta da HUD sandbox (`inventory` / `journal`, atalhos `I` / `J`) montada em [`WorldSandboxPageComponent`](../apps/web/src/app/features/world-sandbox/world-sandbox-page.component.ts) (`/mundo/explorar`) | Estado efêmero local de [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.ts) |
 
 ### HUD Sandbox de Gameplay (`cov-sandbox-hud`)
 

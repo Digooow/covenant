@@ -1195,3 +1195,35 @@ test('Suite 11 — Auth Autofill Semantics & Unit Test Environment Isolation Gua
   assert.match(authDialogHtml, /id="cov-auth-player-name"[\s\S]*?autocomplete="nickname"/);
   assert.match(authDialogHtml, /id="cov-auth-email"[\s\S]*?\[autocomplete\]="mode\(\) === 'verify-email' \? 'email' : 'username'"/);
 });
+
+test('Suite 12 — Cold-Load Protected Route Hydration & UI Regression Guards', () => {
+  const uiGateSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'), 'utf8');
+  assert.equal(uiGateSource.includes('UNEXPECTED_ROUTE_REDIRECT'), true);
+
+  const appConfigSource = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'web', 'src', 'app', 'app.config.ts'),
+    'utf8',
+  );
+  assert.equal(appConfigSource.includes('restoreInitialSession'), true);
+
+  const primitivesScss = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'web', 'src', 'styles', '_primitives.scss'),
+    'utf8',
+  );
+  assert.match(primitivesScss, /\.cov-btn:disabled\s*\{[\s\S]*?opacity:\s*0\.82/);
+
+  const sandboxScss = fs.readFileSync(
+    path.join(
+      REPO_ROOT,
+      'apps',
+      'web',
+      'src',
+      'app',
+      'features',
+      'world-sandbox',
+      'world-sandbox-page.component.scss',
+    ),
+    'utf8',
+  );
+  assert.match(sandboxScss, /@media \(max-width:\s*47\.99rem\)[\s\S]*?inset-block-start:\s*9\.25rem/);
+});

@@ -1,6 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { WORLD_SYNC_LIMITS, type WorldAvatarState } from '@covenant/shared';
+import { WORLD_SANDBOX_MOUNTER } from '../../core/engine-ports/world-sandbox.port';
+import { QualityStore } from '../../core/stores/quality.store';
+import { WorldSandboxPageComponent } from './world-sandbox-page.component';
 import { readChibiInput } from './services/chibi-keyboard-input';
 import {
   CHIBI_MOVEMENT,
@@ -163,5 +168,39 @@ describe('WorldSyncStore', () => {
     expect(store.status()).toBe('idle');
     store.handleAvatarState(avatarState(1, 0));
     expect(store.remoteCount()).toBe(0);
+  });
+});
+
+describe('WorldSandboxPageComponent', () => {
+  it('mounts SandboxHudComponent over the 3D container and records hotbar activations', () => {
+    TestBed.configureTestingModule({
+      imports: [WorldSandboxPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'server' },
+        {
+          provide: QualityStore,
+          useValue: {
+            tier: () => 'BALANCED',
+            reducedMotion: () => false,
+            profile: () => ({ webgl2Supported: false }),
+          },
+        },
+        { provide: WORLD_SANDBOX_MOUNTER, useValue: () => Promise.reject(new Error('not used')) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(WorldSandboxPageComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).verify();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('cov-sandbox-hud')).not.toBeNull();
+    expect(host.querySelector('.hud-vitals__name')?.textContent).toContain('Viajante Livre');
+
+    fixture.componentInstance.onHotbarSlotActivated(2);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.hudJournal()[0]?.title).toBe('Atalho 3');
   });
 });

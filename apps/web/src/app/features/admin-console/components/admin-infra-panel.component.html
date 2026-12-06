@@ -1,0 +1,225 @@
+<div class="cov-panel-card admin-panel">
+  @switch (mode()) {
+    @case ('redis') {
+      <div class="admin-toolbar">
+        <div class="admin-field">
+          <label for="admin-redis-prefix" class="admin-field__label">Namespace Redis</label>
+          <select
+            id="admin-redis-prefix"
+            class="admin-select"
+            [value]="store.redisPrefix()"
+            (change)="onRedisPrefixChange($event)"
+          >
+            <option value="covenant:">covenant: (público)</option>
+            <option value="world:">world: (presença)</option>
+            <option value="session:">session: (somente contagem)</option>
+            <option value="otp:">otp: (somente contagem)</option>
+            <option value="throttle:">throttle: (somente contagem)</option>
+            <option value="idemp:">idemp: (kafka)</option>
+          </select>
+        </div>
+
+        <div class="admin-field">
+          <label for="admin-purge-prefix" class="admin-field__label">Invalidar Cache</label>
+          <select
+            id="admin-purge-prefix"
+            class="admin-select"
+            [value]="store.purgePrefix()"
+            (change)="onPurgePrefixChange($event)"
+          >
+            <option value="covenant:cache:">covenant:cache:</option>
+            <option value="covenant:world:">covenant:world:</option>
+          </select>
+        </div>
+
+        @if (store.confirmingPurge()) {
+          <div class="admin-confirm-row">
+            <button
+              type="button"
+              class="cov-btn cov-btn--primary"
+              [disabled]="store.purgingRedis()"
+              (click)="store.confirmRedisPurge()"
+            >
+              {{ store.purgingRedis() ? 'Limpando…' : 'Confirmar limpeza' }}
+            </button>
+            <button type="button" class="cov-btn cov-btn--ghost" (click)="store.cancelRedisPurge()">
+              Cancelar
+            </button>
+          </div>
+        } @else {
+          <button type="button" class="cov-btn cov-btn--secondary" (click)="store.requestRedisPurge()">
+            Limpar Namespace
+          </button>
+        }
+      </div>
+
+      @switch (store.redisState().status) {
+        @case ('loading') {
+          <div class="admin-state-box" aria-busy="true">Inspecionando Upstash / Redis…</div>
+        }
+        @case ('error') {
+          @let err = store.redisState();
+          @if (err.status === 'error') {
+            <div class="admin-state-box" role="alert">
+              <span>{{ err.error.message }}</span>
+              <button type="button" class="cov-btn cov-btn--secondary" (click)="store.loadTab('redis')">
+                Tentar novamente
+              </button>
+            </div>
+          }
+        }
+        @case ('success') {
+          @let redis = store.redisState();
+          @if (redis.status === 'success') {
+            <div class="admin-kpi-grid tabular-nums">
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">Disponibilidade</span>
+                <strong class="admin-kpi__value">{{ redis.data.available ? 'Online' : 'Offline' }}</strong>
+                <span class="admin-kpi__meta">Memória: {{ redis.data.usedMemoryHuman }}</span>
+              </div>
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">Chaves Totais (DBSIZE)</span>
+                <strong class="admin-kpi__value">{{ redis.data.dbSize }}</strong>
+                <span class="admin-kpi__meta">Hit Ratio: {{ redis.data.hitRatio }}</span>
+              </div>
+            </div>
+            <div class="admin-table-wrap">
+              <table class="admin-table tabular-nums">
+                <thead>
+                  <tr>
+                    <th>Prefixo</th>
+                    <th>Chaves (SCAN)</th>
+                    <th>Proteção</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (ns of redis.data.namespaces; track ns.prefix) {
+                    <tr>
+                      <td>{{ ns.prefix }}</td>
+                      <td>{{ ns.keysCount }}</td>
+                      <td>{{ ns.sensitive ? 'Somente contagem' : 'Chaves visíveis' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    }
+
+    @case ('kafka') {
+      @switch (store.kafkaState().status) {
+        @case ('loading') {
+          <div class="admin-state-box" aria-busy="true">Consultando tópicos e lag Kafka…</div>
+        }
+        @case ('error') {
+          @let err = store.kafkaState();
+          @if (err.status === 'error') {
+            <div class="admin-state-box" role="alert">
+              <span>{{ err.error.message }}</span>
+              <button type="button" class="cov-btn cov-btn--secondary" (click)="store.loadTab('kafka')">
+                Tentar novamente
+              </button>
+            </div>
+          }
+        }
+        @case ('success') {
+          @let kafka = store.kafkaState();
+          @if (kafka.status === 'success') {
+            <div class="admin-kpi-grid tabular-nums">
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">Broker Kafka</span>
+                <strong class="admin-kpi__value">{{ kafka.data.available ? 'Online' : 'Indisponível' }}</strong>
+                <span class="admin-kpi__meta">Tópicos: {{ kafka.data.topics.length }}</span>
+              </div>
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">DLQ ({{ kafka.data.dlqTopic }})</span>
+                <strong class="admin-kpi__value">{{ kafka.data.dlqEstimatedCount }}</strong>
+                <span class="admin-kpi__meta">Payload de e-mails nunca exposto</span>
+              </div>
+            </div>
+            @if (kafka.data.topics.length === 0) {
+              <p class="admin-state-box">Nenhum tópico listado no momento.</p>
+            } @else {
+              <div class="admin-table-wrap">
+                <table class="admin-table tabular-nums">
+                  <thead>
+                    <tr>
+                      <th>Tópico</th>
+                      <th>Partições</th>
+                      <th>High Watermark</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (topic of kafka.data.topics; track topic.topic) {
+                      <tr>
+                        <td>{{ topic.topic }}</td>
+                        <td>{{ topic.partitionsCount }}</td>
+                        <td>{{ topic.highWatermarkTotal }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        }
+      }
+    }
+
+    @case ('telemetry') {
+      @switch (store.telemetryState().status) {
+        @case ('loading') {
+          <div class="admin-state-box" aria-busy="true">Carregando OpenTelemetry e probes…</div>
+        }
+        @case ('error') {
+          @let err = store.telemetryState();
+          @if (err.status === 'error') {
+            <div class="admin-state-box" role="alert">
+              <span>{{ err.error.message }}</span>
+              <button type="button" class="cov-btn cov-btn--secondary" (click)="store.loadTab('telemetry')">
+                Tentar novamente
+              </button>
+            </div>
+          }
+        }
+        @case ('success') {
+          @let tel = store.telemetryState();
+          @if (tel.status === 'success') {
+            <div class="admin-kpi-grid tabular-nums">
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">HTTP RED</span>
+                <strong class="admin-kpi__value">{{ tel.data.snapshot.http.totalRequests }} req</strong>
+                <span class="admin-kpi__meta">p95 {{ tel.data.snapshot.http.latencyMs.p95 }} ms</span>
+              </div>
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">Cadastros &amp; Logins</span>
+                <strong class="admin-kpi__value">{{ tel.data.snapshot.business.accountRegistrationsTotal }}</strong>
+                <span class="admin-kpi__meta">Logins: {{ tel.data.snapshot.business.accountLoginsTotal }}</span>
+              </div>
+              <div class="admin-kpi">
+                <span class="admin-kpi__label">Personagens &amp; Devkit</span>
+                <strong class="admin-kpi__value">{{ tel.data.snapshot.business.characterCreatedTotal }}</strong>
+                <span class="admin-kpi__meta">Devkit runs: {{ tel.data.snapshot.business.devkitRunsTotal }}</span>
+              </div>
+            </div>
+
+            @if (tel.data.readiness; as ready) {
+              <h2 class="admin-section-title">Probes de Saúde ({{ ready.status }})</h2>
+              <div class="admin-kpi-grid tabular-nums">
+                @for (dep of readinessEntries(ready.dependencies); track dep.name) {
+                  <div class="admin-kpi">
+                    <span class="admin-kpi__label">{{ dep.name }}</span>
+                    <strong class="admin-kpi__value">{{ dep.status }}</strong>
+                    <span class="admin-kpi__meta">{{ dep.latencyMs }} ms</span>
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+      }
+    }
+  }
+</div>

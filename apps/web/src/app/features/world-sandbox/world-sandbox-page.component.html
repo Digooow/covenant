@@ -9,15 +9,22 @@
   }
 
   <div class="world-sandbox__chrome">
-    <output class="cov-chip world-sandbox__status" [class.is-online]="syncOnline()">
-      {{ syncLabel() }}
-      @if (syncOnline()) {
-        <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
-      }
-    </output>
-    <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
-      Recentrar câmera
-    </button>
+    <div class="world-sandbox__controls">
+      <output class="cov-chip world-sandbox__status" [class.is-online]="syncOnline()">
+        {{ syncLabel() }}
+        @if (syncOnline()) {
+          <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
+        }
+      </output>
+      <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
+        Recentrar câmera
+      </button>
+    </div>
+
+    <p class="world-sandbox__hint">
+      <kbd>W A S D</kbd> andar · <kbd>Shift</kbd> correr · <kbd>Espaço</kbd> pular · arraste para
+      girar
+    </p>
   </div>
 
   @switch (sceneState()) {
@@ -31,8 +38,11 @@
     }
   }
 
-  <p class="world-sandbox__hint">
-    <kbd>W A S D</kbd> andar · <kbd>Shift</kbd> correr · <kbd>Espaço</kbd> pular · arraste para
-    girar
-  </p>
+  <cov-sandbox-hud
+    [vitals]="hudVitals()"
+    [items]="hudItems()"
+    [journal]="hudJournal()"
+    [characterName]="hudCharacterName()"
+    (slotActivated)="onHotbarSlotActivated($event)"
+  />
 </section>

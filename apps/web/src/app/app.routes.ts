@@ -1,4 +1,5 @@
 import { type Route, type Routes } from '@angular/router';
+import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
 import type { UnderConstructionModuleId } from './features/under-construction/under-construction.data';
 
@@ -94,6 +95,15 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/world-sandbox/world-sandbox-page.component').then(
         (m) => m.WorldSandboxPageComponent,
+      ),
+  },
+  {
+    path: 'admin',
+    title: 'Ops Console Admin — Covenant',
+    canActivate: [authGuard, adminGuard],
+    loadComponent: () =>
+      import('./features/admin-console/admin-console-page.component').then(
+        (m) => m.AdminConsolePageComponent,
       ),
   },
   accountModuleRoute('mundo', 'Mundo Vivo — Covenant', 'world'),

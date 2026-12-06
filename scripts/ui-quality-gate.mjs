@@ -97,7 +97,7 @@ function buildAuthSessionPayload(authenticated) {
       emailVerifiedAt: new Date().toISOString(),
       mfaEnabled: false,
       hasPassword: true,
-      role: 'PLAYER',
+      role: 'ADMIN',
       lastMapId: 'covenant-haven',
       lastX: 400,
       lastY: 320,
@@ -139,6 +139,38 @@ const EXACT_API_MOCKS = {
     total: 0,
     limit: 20,
     offset: 0,
+  },
+  '/api/v1/books': {
+    items: [],
+    total: 0,
+    limit: 20,
+    offset: 0,
+  },
+  '/api/v1/books/authored': {
+    items: [],
+    total: 0,
+    limit: 20,
+    offset: 0,
+  },
+  '/api/v1/admin/overview': {
+    accounts: {
+      total: 4,
+      verified: 3,
+      mfaEnabled: 2,
+      privileged: 1,
+      new24h: 1,
+      new7d: 2,
+      new30d: 4,
+    },
+    charactersTotal: 5,
+    booksTotal: 2,
+    devkitThreadsTotal: 3,
+    outbox: { pending: 0, published: 8, failed: 0 },
+    redis: { available: true, usedMemoryHuman: '1.2M', dbSize: 12 },
+    kafka: { available: true, topicsCount: 4, totalLag: 0 },
+    apiUptimeSec: 120,
+    error5xxCount: 0,
+    dailySignups: [{ day: '2026-12-05', count: 1 }],
   },
 };
 
@@ -845,6 +877,17 @@ async function runSingleAudit(cdp, baseUrl, serverState, scenario, viewport) {
   await cdp.navigateAndWait(`${baseUrl}${scenario.route}`);
 
   const label = `${scenario.name}@${viewport.name}`;
+  const currentPathname = await cdp.evaluate('window.location.pathname');
+  const routeFailures =
+    scenario.auth && currentPathname !== scenario.route
+      ? [
+          {
+            scenario: label,
+            rule: 'UNEXPECTED_ROUTE_REDIRECT',
+            detail: `expected ${scenario.route} while authenticated, landed on ${currentPathname}`,
+          },
+        ]
+      : [];
   const pageFailures = await cdp.evaluate(AUDIT_PAGE_FN);
   const consoleFailures = cdp.consoleErrors.map((errMsg) => ({
     scenario: label,
@@ -852,7 +895,7 @@ async function runSingleAudit(cdp, baseUrl, serverState, scenario, viewport) {
     detail: errMsg,
   }));
   const domFailures = (pageFailures || []).map((f) => ({ scenario: label, ...f }));
-  return [...consoleFailures, ...domFailures];
+  return [...routeFailures, ...consoleFailures, ...domFailures];
 }
 
 async function runAuditRuns(cdp, baseUrl, serverState, runs, index = 0, acc = []) {
@@ -882,6 +925,9 @@ async function runAudit() {
       { name: 'devkit-agent-studio', route: '/devkit', auth: true },
       { name: 'mundo-em-construcao', route: '/mundo', auth: true },
       { name: 'combate-em-construcao', route: '/combate', auth: true },
+      { name: 'biblioteca-cronicas', route: '/biblioteca', auth: true },
+      { name: 'mundo-explorar-sandbox', route: '/mundo/explorar', auth: true },
+      { name: 'admin-ops-console', route: '/admin', auth: true },
     ];
 
     const viewports = [

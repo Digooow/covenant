@@ -75,6 +75,11 @@ export class HudUserMenuComponent {
     this.auth.openSecuritySettings();
   }
 
+  openAdminConsole(): void {
+    this.closed.emit();
+    void this.router.navigateByUrl('/admin');
+  }
+
   logout(): void {
     this.closed.emit();
     this.auth.logout();

@@ -83,6 +83,11 @@ describe('OpenTelemetryService', () => {
       provider: 'deterministic-fallback',
     });
 
+    service.recordBusinessRegistration('password');
+    service.recordBusinessLogin('passkey', true);
+    service.recordBusinessCharacterCreated('settler');
+    service.recordBusinessDevkitRun('COMPLETED');
+
     const spanValue = await service.withSpan(
       'test.operation',
       { 'test.flag': true },
@@ -91,6 +96,12 @@ describe('OpenTelemetryService', () => {
     expect(spanValue).toBe(42);
 
     const snapshot = service.getSnapshot();
+    expect(snapshot.business).toEqual({
+      accountRegistrationsTotal: 1,
+      accountLoginsTotal: 1,
+      characterCreatedTotal: 1,
+      devkitRunsTotal: 1,
+    });
     expect(snapshot.service).toBe('covenant-api');
     expect(snapshot.otelSdkActive).toBe(false);
     expect(snapshot.http.totalRequests).toBe(6);

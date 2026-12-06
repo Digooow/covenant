@@ -11,6 +11,7 @@ export const PermissionScopeSchema = z.enum([
   'character:write',
   'devkit:run',
   'ops:audit',
+  'ops:admin',
 ]);
 export type PermissionScope = z.infer<typeof PermissionScopeSchema>;
 
@@ -27,7 +28,7 @@ export const ROLE_DEFAULT_SCOPES: Readonly<Record<AccountRole, readonly Permissi
   VISITOR: ['world:read'],
   PLAYER: PLAYER_BASE_SCOPES,
   MODERATOR: [...PLAYER_BASE_SCOPES, 'ops:audit'],
-  ADMIN: [...PLAYER_BASE_SCOPES, 'ops:audit'],
+  ADMIN: [...PLAYER_BASE_SCOPES, 'ops:audit', 'ops:admin'],
 };
 
 export function hasRequiredRole(

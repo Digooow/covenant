@@ -88,7 +88,7 @@
 .hud-slot__qty {
   position: absolute;
   font-family: var(--game-font-mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -157,7 +157,7 @@
   border-radius: var(--game-radius-xs);
   background: var(--game-hud-key-bg);
   font-family: var(--game-font-mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: var(--game-ink-muted);
 }
 

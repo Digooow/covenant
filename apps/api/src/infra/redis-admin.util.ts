@@ -1,0 +1,141 @@
+import type {
+  AdminRedisQuery,
+  AdminRedisSummaryResponse,
+} from '@covenant/shared';
+import type Redis from 'ioredis';
+
+const SCAN_PAGE_SIZE = 100;
+const MAX_SCAN_ITERATIONS = 15;
+const SENSITIVE_PREFIXES = new Set(['session:', 'otp:', 'throttle:']);
+
+function parseRedisInfoField(infoText: string, field: string): string | null {
+  for (const line of infoText.split(/\r?\n/)) {
+    if (line.startsWith(`${field}:`)) {
+      return line.slice(field.length + 1).trim();
+    }
+  }
+  return null;
+}
+
+async function scanPrefixKeys(params: {
+  readonly client: Redis;
+  readonly prefix: string;
+  readonly collectLimit: number;
+  readonly cursor?: string;
+  readonly iteration?: number;
+  readonly collected?: string[];
+  readonly totalFound?: number;
+}): Promise<{ readonly count: number; readonly keys: string[] }> {
+  const iteration = params.iteration ?? 0;
+  const cursor = params.cursor ?? '0';
+  const collected = params.collected ?? [];
+  const totalFound = params.totalFound ?? 0;
+
+  const [nextCursor, batch] = await params.client.scan(
+    cursor,
+    'MATCH',
+    `${params.prefix}*`,
+    'COUNT',
+    SCAN_PAGE_SIZE,
+  );
+  const nextTotal = totalFound + batch.length;
+  for (const key of batch) {
+    if (collected.length < params.collectLimit) {
+      collected.push(key);
+    }
+  }
+
+  if (nextCursor === '0' || iteration + 1 >= MAX_SCAN_ITERATIONS) {
+    return { count: nextTotal, keys: collected };
+  }
+
+  return scanPrefixKeys({
+    client: params.client,
+    prefix: params.prefix,
+    collectLimit: params.collectLimit,
+    cursor: nextCursor,
+    iteration: iteration + 1,
+    collected,
+    totalFound: nextTotal,
+  });
+}
+
+export async function collectRedisAdminSummary(params: {
+  readonly client: Redis;
+  readonly prefixes: readonly string[];
+  readonly query: AdminRedisQuery;
+}): Promise<AdminRedisSummaryResponse> {
+  const [memoryInfo, statsInfo, dbSize] = await Promise.all([
+    params.client.info('memory'),
+    params.client.info('stats'),
+    params.client.dbsize(),
+  ]);
+
+  const usedMemoryHuman =
+    parseRedisInfoField(memoryInfo, 'used_memory_human') ?? '0B';
+  const hits = Number(parseRedisInfoField(statsInfo, 'keyspace_hits') ?? '0');
+  const misses = Number(
+    parseRedisInfoField(statsInfo, 'keyspace_misses') ?? '0',
+  );
+  const totalStats = hits + misses;
+  const hitRatio = totalStats > 0 ? Number((hits / totalStats).toFixed(4)) : 0;
+
+  const namespaceResults = await Promise.all(
+    params.prefixes.map(async (prefix) => {
+      const scanLimit = prefix === params.query.prefix ? params.query.limit : 0;
+      const scanned = await scanPrefixKeys({
+        client: params.client,
+        prefix,
+        collectLimit: scanLimit,
+      });
+      return {
+        prefix,
+        keysCount: scanned.count,
+        sensitive: SENSITIVE_PREFIXES.has(prefix),
+        sampleKeys: scanned.keys,
+      };
+    }),
+  );
+
+  const selected = namespaceResults.find(
+    (entry) => entry.prefix === params.query.prefix,
+  );
+  const isSensitiveSample = SENSITIVE_PREFIXES.has(params.query.prefix);
+  const rawSampleKeys = isSensitiveSample ? [] : (selected?.sampleKeys ?? []);
+
+  const sampleKeys = await Promise.all(
+    rawSampleKeys.map(async (key) => ({
+      key,
+      ttlSec: await params.client.ttl(key),
+    })),
+  );
+
+  return {
+    available: true,
+    usedMemoryHuman,
+    dbSize,
+    hitRatio,
+    namespaces: namespaceResults.map(({ prefix, keysCount, sensitive }) => ({
+      prefix,
+      keysCount,
+      sensitive,
+    })),
+    sampleKeys,
+    cachedAt: new Date().toISOString(),
+  };
+}
+
+export async function unlinkRedisKeysByPrefix(
+  client: Redis,
+  prefix: 'covenant:cache:' | 'covenant:world:',
+): Promise<number> {
+  const scanned = await scanPrefixKeys({
+    client,
+    prefix,
+    collectLimit: 500,
+  });
+  if (scanned.keys.length === 0) {
+    return 0;
+  }
+  return client.unlink(...scanned.keys);
+}

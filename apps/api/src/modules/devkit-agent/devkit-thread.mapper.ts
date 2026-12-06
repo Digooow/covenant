@@ -113,3 +113,33 @@ export function buildSanitizedAssistantMessage(
     createdAt: new Date().toISOString(),
   };
 }
+
+export function buildDevkitOutcomeTelemetry(params: {
+  readonly action: string;
+  readonly accountHash: string;
+  readonly thread: {
+    readonly id: string;
+    readonly status: string;
+    readonly provider: string;
+    readonly modelName: string;
+  };
+  readonly outcome: DevkitOrchestratorOutcome;
+}) {
+  return {
+    logPayload: {
+      event: params.action,
+      threadId: params.thread.id,
+      accountHash: params.accountHash,
+      status: params.thread.status,
+      provider: params.thread.provider,
+      tokensUsed: params.outcome.tokensUsed,
+      toolsCount: params.outcome.toolTraces.length,
+    },
+    auditMetadata: {
+      provider: params.thread.provider,
+      modelName: params.thread.modelName,
+      status: params.thread.status,
+      tokensUsed: params.outcome.tokensUsed,
+    },
+  };
+}

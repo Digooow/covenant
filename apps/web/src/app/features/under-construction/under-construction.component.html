@@ -165,7 +165,20 @@
       </nav>
 
       <div class="uc-actions">
-        <a routerLink="/personagem" class="cov-btn cov-btn--primary"> Abrir Forja de Personagem </a>
+        @if (mod.id === 'world') {
+          <a routerLink="/mundo/explorar" class="cov-btn cov-btn--primary">
+            Explorar Protótipo 3D
+          </a>
+        }
+        <a
+          routerLink="/personagem"
+          class="cov-btn"
+          [class.cov-btn--primary]="mod.id !== 'world'"
+          [class.cov-btn--secondary]="mod.id === 'world'"
+        >
+          Abrir Forja de Personagem
+        </a>
+        <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca de Crônicas</a>
         <a routerLink="/devkit" class="cov-btn cov-btn--ghost"> Abrir Assistente Devkit IA </a>
       </div>
     </article>

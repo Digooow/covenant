@@ -113,7 +113,7 @@
   }
 
   .cov-btn:disabled {
-    opacity: 0.6;
+    opacity: 0.82;
     cursor: not-allowed;
   }
 
@@ -133,6 +133,7 @@
   }
 
   .cov-btn--primary:disabled {
+    border-color: var(--game-border-subtle);
     background: var(--game-glass-control-bg);
     color: var(--game-ink-muted);
     box-shadow: none;

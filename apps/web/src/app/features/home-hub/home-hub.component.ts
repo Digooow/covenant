@@ -1,11 +1,23 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PLATFORM_MODULES, type PlatformModuleMeta } from '@covenant/shared';
+import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
+import { SystemStatusStore } from '../../core/stores/system-status.store';
+import { WorldTickerStore } from '../../core/stores/world-ticker.store';
 import { CovenantCrestMarkComponent } from '../../shared/components/covenant-crest-mark.component';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { RequiresAccountDirective } from '../../shared/directives/requires-account.directive';
 import { PLATFORM_MODULE_ICONS } from '../../shared/hud/platform-module-icons';
+
+const MAX_HUB_EVENTS = 3;
 
 @Component({
   selector: 'cov-home-hub',
@@ -21,10 +33,47 @@ import { PLATFORM_MODULE_ICONS } from '../../shared/hud/platform-module-icons';
 })
 export class HomeHubComponent {
   readonly auth = inject(AuthStore);
+  readonly roster = inject(ActiveCharacterStore);
+  readonly systemStatus = inject(SystemStatusStore);
+  readonly ticker = inject(WorldTickerStore);
   readonly modules = PLATFORM_MODULES;
+
+  readonly recentEvents = computed(() => this.ticker.events().slice(0, MAX_HUB_EVENTS));
+
+  readonly infraLabel = computed(() => {
+    const state = this.systemStatus.state();
+    if (state.status !== 'success') {
+      return null;
+    }
+    return state.data.readiness.status === 'ok' ? 'Serviços online' : 'Serviços degradados';
+  });
+
+  readonly phaseLabel = computed(() => {
+    const state = this.systemStatus.state();
+    if (state.status !== 'success' || !state.data.bootstrap) {
+      return null;
+    }
+    return state.data.bootstrap.phase.toUpperCase();
+  });
+
+  constructor() {
+    effect(() => {
+      if (this.auth.isAuthenticated()) {
+        untracked(() => this.roster.ensureLoaded());
+      }
+    });
+  }
 
   moduleIconSrc(id: PlatformModuleMeta['id']): string {
     return PLATFORM_MODULE_ICONS[id];
+  }
+
+  retryCharacters(): void {
+    this.roster.load();
+  }
+
+  retrySystemStatus(): void {
+    this.systemStatus.refresh();
   }
 
   requestAccountLogin(): void {

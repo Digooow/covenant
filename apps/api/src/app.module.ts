@@ -13,6 +13,7 @@ import { StructuredLoggerService } from './common/telemetry/structured-logger.se
 import { validateApiEnv } from './config/env.schema';
 import { InfraModule } from './infra/infra.module';
 import { RedisService } from './infra/redis.service';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BooksModule } from './modules/books/books.module';
 import { CharactersModule } from './modules/characters/characters.module';
@@ -51,6 +52,7 @@ import { WorldModule } from './modules/world/world.module';
     }),
     InfraModule,
     NotificationsModule,
+    AdminModule,
     AuthModule,
     CharactersModule,
     BooksModule,

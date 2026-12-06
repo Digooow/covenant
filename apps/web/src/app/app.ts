@@ -85,7 +85,7 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.systemStatus.refresh();
-    this.auth.restoreSession();
+    void this.auth.restoreInitialSession();
     this.ticker.connect();
   }
 }

@@ -97,6 +97,7 @@ export class CredentialsAuthService implements OnModuleInit {
     }
 
     await this.otpService.persistOtpDraft(otpDraft);
+    this.sessionIssuer.recordRegistration('password');
 
     const { rawSid, session } = await this.sessionService.createSession({
       accountId: result.account.id,

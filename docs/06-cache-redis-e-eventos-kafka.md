@@ -51,7 +51,7 @@ sequenceDiagram
 
 | Tópico | Chave de Partição | Produtor | Consumidores | Propósito |
 | :--- | :--- | :--- | :--- | :--- |
-| **`covenant.world.events.v1`** | `accountId` | `AuthModule`, `CharactersModule` | `WorldEventsConsumerService` + `WorldGateway` | Eventos globais do mundo enviados ao ticker `/ws/world` |
+| **`covenant.world.events.v1`** | `accountId` | `AuthModule`, `CharactersModule`, `BooksModule` (`book.published`) | `WorldEventsConsumerService` + `WorldGateway` | Eventos globais do mundo enviados ao ticker `/ws/world` |
 | **`covenant.world.presence.v1`** | `accountId` | `WorldPresenceEventsPublisher` (publicação direta, *best-effort*, sem Outbox por ser estado efêmero) | Workers futuros (analytics, rotinas offline) | Entrada/saída de avatares nos mapas (`world.presence.joined` / `world.presence.left`) |
 | **`covenant.notifications.email.v1`** | `accountId` | `AuthOutboxPublisherService` | `EmailNotificationsConsumerService` | Envio assíncrono de OTP/alertas cifrados com **AES-256-GCM** obrigatório |
 | **`covenant.character.events.v1`** | `characterId` | `CharactersModule` | Workers futuros (`MEL-14`) | Evolução, prática de skills e transações de bazar |

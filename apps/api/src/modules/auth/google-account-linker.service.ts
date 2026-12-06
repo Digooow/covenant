@@ -77,6 +77,7 @@ export class GoogleAccountLinker {
     }
 
     const createdAccount = await this.createNewGoogleAccount(claims, traceId);
+    this.sessionIssuer.recordRegistration('google');
     return this.issueAccountSession(
       {
         ...createdAccount,
@@ -139,8 +140,10 @@ export class GoogleAccountLinker {
     account: AccountAuthRecord,
     baseRedirect: string,
   ): Promise<GoogleAccountResolutionResult> {
-    const issued =
-      await this.sessionIssuer.issueAuthenticatedOrMfaSession(account);
+    const issued = await this.sessionIssuer.issueAuthenticatedOrMfaSession(
+      account,
+      'google',
+    );
 
     return {
       redirectUrl: issued.requiresMfa

@@ -19,8 +19,8 @@
 
 | Camada | O que já funciona no código / infra | O que está faltando para o operador |
 | :--- | :--- | :--- |
-| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts) (`GET /api/v1/system/telemetry`), [`SentryErrorReporterService`](../apps/api/src/common/telemetry/sentry-error-reporter.service.ts) e [`StructuredLoggerService`](../apps/api/src/common/telemetry/structured-logger.service.ts). | Faltam contadores de negócio (cadastros, logins, buscas, slots salvos), `SENTRY_DSN`/OTLP configurados na Azure e endpoints administrativos (`/api/v1/admin/*`). |
-| **Front-end Angular** | [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) (`LCP`/`CLS`/`LONG_TASK`), [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) (sob opt-in LGPD) e [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts). | Falta analytics agregado de visitantes (Cloudflare Web Analytics) e a interface web **`/admin`** para leitura operacional sem depender de vários painéis externos. |
+| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts) (`GET /api/v1/system/telemetry`), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`) e contadores `business_*` (`MEL-08`/`MEL-09`). | Configurado na aplicação; falta apenas preencher `SENTRY_DSN` e `OTEL_EXPORTER_OTLP_ENDPOINT` na Azure para retenção externa. |
+| **Front-end Angular** | [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) (`LCP`/`CLS`/`LONG_TASK`), [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) (sob opt-in LGPD), [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) e rota lazy **`/admin`** ([`AdminConsolePageComponent`](../apps/web/src/app/features/admin-console/admin-console-page.component.ts) com `adminGuard`). | Falta apenas ativar o Cloudflare Web Analytics no Dashboard para tráfego agregado de visitantes. |
 | **PostgreSQL (Neon)** | 12 modelos no [`schema.prisma`](../apps/api/prisma/schema.prisma) incluindo `Account`, `Character`, `Book`, `DevkitAgentThread`, `DevkitKnowledgeChunk`, `OutboxEvent` e `AuditLog` append-only. | Falta painel resumido e queries rápidas de acompanhamento de cadastros, retenção, Outbox e auditoria. |
 | **Redis (Upstash)** | Sessões opacas BFF, OTP, cota diária de IA (`covenant:ai:budget:*`) e Throttler em TLS (`rediss://`). | Falta visão consolidada de chaves por namespace, memória e invalidação segura de cache. |
 | **Kafka (Aiven)** | 3 tópicos ativos em mTLS (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.dlq.v1`) + `OutboxRelayService`. | Falta visualização de lag de consumidores, offsets e inspeção/reprocessamento seguro de mensagens na DLQ pelo app. |
@@ -173,8 +173,8 @@ Estender [`TelemetryMetricsPort`](../apps/api/src/common/telemetry/telemetry.por
 
 | Métrica | Tipo OTel | Labels permitidos | Onde registrar |
 | :--- | :--- | :--- | :--- |
-| `business_trainer_registrations_total` | Counter | `method=password\|google` | `CredentialsAuthService` e `GoogleAccountLinkerService` |
-| `business_trainer_logins_total` | Counter | `method=password\|google\|passkey`, `mfa=true\|false` | `AccountSessionIssuerService` |
+| `business_account_registrations_total` | Counter | `method=password\|google` | `AccountSessionIssuer` (`CredentialsAuthService` / `GoogleAccountLinker`) |
+| `business_account_logins_total` | Counter | `method=password\|google\|passkey`, `mfa=true\|false` | `AccountSessionIssuer` (`CredentialsAuthService` / `GoogleAccountLinker` / `PasskeyService`) |
 | `business_character_created_total` | Counter | `origin` | `CharactersService` |
 | `business_devkit_runs_total` | Counter | `status` | `DevkitAgentService` |
 

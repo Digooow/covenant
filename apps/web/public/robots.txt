@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /inicio
+Allow: /personagem
+Disallow: /devkit
+Disallow: /biblioteca
+Disallow: /mundo
+Disallow: /combate
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://covenant-game.pages.dev/sitemap.xml

@@ -1,8 +1,17 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthSessionResponse, MfaMethod } from '@covenant/shared';
 import { CryptoService } from '../../common/security/crypto.service';
+import {
+  TELEMETRY_METRICS_PORT,
+  type TelemetryMetricsPort,
+} from '../../common/telemetry/telemetry.port';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import type { AccountAuthRecord } from './account.repository';
 import { AuthTokenRepository } from './auth-token.repository';
@@ -41,7 +50,21 @@ export class AccountSessionIssuer {
     private readonly crypto: CryptoService,
     private readonly sessionService: SessionService,
     private readonly config: ConfigService<ApiEnvConfig, true>,
+    @Optional()
+    @Inject(TELEMETRY_METRICS_PORT)
+    private readonly telemetry?: TelemetryMetricsPort,
   ) {}
+
+  recordRegistration(method: 'password' | 'google'): void {
+    this.telemetry?.recordBusinessRegistration?.(method);
+  }
+
+  recordLogin(
+    method: 'password' | 'google' | 'passkey',
+    mfaEnabled: boolean,
+  ): void {
+    this.telemetry?.recordBusinessLogin?.(method, mfaEnabled);
+  }
 
   resolveMfaMethods(account: {
     readonly mfaEnabled: boolean;
@@ -83,6 +106,7 @@ export class AccountSessionIssuer {
 
   async issueAuthenticatedOrMfaSession(
     account: AccountAuthRecord,
+    loginMethod: 'password' | 'google' = 'password',
   ): Promise<IssuedAccountSession> {
     const mfaMethods = this.resolveMfaMethods(account);
     const requiresMfa = account.mfaEnabled && mfaMethods.length > 0;
@@ -99,6 +123,7 @@ export class AccountSessionIssuer {
       state: requiresMfa ? 'MFA_PENDING' : 'AUTHENTICATED',
       mfaMethods,
     });
+    this.recordLogin(loginMethod, requiresMfa);
 
     return {
       session: this.sessionService.buildAuthSessionResponse(

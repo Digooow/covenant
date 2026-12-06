@@ -1,6 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { BOOK_MAX_DRAFTS_PER_ACCOUNT } from '@covenant/shared';
-import { type Prisma } from '@prisma/client';
+import {
+  BOOK_MAX_DRAFTS_PER_ACCOUNT,
+  KAFKA_TOPICS,
+  WorldTickerEventSchema,
+} from '@covenant/shared';
+import { OutboxStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
 
 export const BOOK_RECORD_SELECT = {
@@ -177,12 +182,46 @@ export class BookRepository {
   }
 
   publishSigned(params: BookOwnership): Promise<BookMutationResult> {
-    return this.prisma.$transaction((tx) =>
-      this.transition(tx, params, 'SIGNED', {
+    return this.prisma.$transaction(async (tx) => {
+      const result = await this.transition(tx, params, 'SIGNED', {
         status: 'PUBLISHED',
         publishedAt: new Date(),
-      }),
-    );
+      });
+      if (result.status === 'applied') {
+        const account = await tx.account.findUnique({
+          where: { id: params.accountId },
+          select: { username: true },
+        });
+        const username = account?.username ?? 'Aventureiro';
+        const authorLabel = result.book.authorCharacterName ?? username;
+        const summary = `${authorLabel} publicou "${result.book.title}".`.slice(
+          0,
+          200,
+        );
+        const eventId = randomUUID();
+        const payload = WorldTickerEventSchema.parse({
+          eventId,
+          eventType: 'book.published',
+          accountId: params.accountId,
+          username,
+          summary,
+          occurredAt: new Date().toISOString(),
+          traceId: null,
+        });
+
+        await tx.outboxEvent.create({
+          data: {
+            id: eventId,
+            aggregateType: 'Book',
+            aggregateId: result.book.id,
+            eventType: KAFKA_TOPICS.WORLD_EVENTS,
+            payload,
+            status: OutboxStatus.PENDING,
+          },
+        });
+      }
+      return result;
+    });
   }
 
   deleteDraft(params: BookOwnership): Promise<BookMutationResult> {

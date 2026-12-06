@@ -30,7 +30,10 @@ export function resetBrowserPreferencesState(): void {
   }
 }
 
-export function flushInitialRequests(httpMock: HttpTestingController): void {
+export function flushInitialRequests(
+  httpMock: HttpTestingController,
+  options?: { readonly authenticated?: boolean; readonly account?: AccountProfile },
+): void {
   httpMock
     .match('/health/ready')
     .forEach((req) => req.flush(null, { status: 503, statusText: 'Down' }));
@@ -40,9 +43,19 @@ export function flushInitialRequests(httpMock: HttpTestingController): void {
   httpMock
     .match('/api/v1/auth/providers')
     .forEach((req) => req.flush({ googleEnabled: false, webauthnEnabled: true }));
-  httpMock
-    .match('/api/v1/auth/session')
-    .forEach((req) => req.flush({ authenticated: false, canRefresh: false }));
+  httpMock.match('/api/v1/auth/session').forEach((req) => {
+    if (options?.authenticated && options.account) {
+      req.flush({
+        authenticated: true,
+        sessionState: 'AUTHENTICATED',
+        mfaMethods: options.account.mfaEnabled ? ['totp'] : [],
+        expiresInSec: 900,
+        account: options.account,
+      });
+      return;
+    }
+    req.flush({ authenticated: false, canRefresh: false });
+  });
 }
 
 export function createAccountFixture(overrides?: Partial<AccountProfile>): AccountProfile {

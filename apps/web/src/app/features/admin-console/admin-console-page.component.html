@@ -1,0 +1,59 @@
+<section class="admin-shell" aria-labelledby="main-heading">
+  <header class="cov-glass-card admin-header">
+    <div>
+      <span class="admin-header__eyebrow">Ops Console · Acesso Restrito</span>
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="admin-header__title">
+        Painel Administrativo
+      </h1>
+    </div>
+
+    <button type="button" class="cov-btn cov-btn--secondary" (click)="store.refreshActiveTab()">
+      Atualizar Aba
+    </button>
+  </header>
+
+  @if (store.mutationMessage(); as msg) {
+    <p class="cov-panel-card admin-feedback" aria-live="polite">{{ msg }}</p>
+  }
+  @if (store.mutationError(); as errMsg) {
+    <p class="cov-panel-card admin-feedback admin-feedback--error" role="alert">{{ errMsg }}</p>
+  }
+
+  <div class="admin-tabs" role="tablist" aria-label="Seções do Ops Console">
+    @for (tab of tabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        class="cov-chip admin-tab"
+        [attr.aria-selected]="store.activeTab() === tab.id"
+        [class.is-active]="store.activeTab() === tab.id"
+        (click)="store.selectTab(tab.id)"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+
+  <div role="tabpanel" [attr.aria-label]="store.activeTab()">
+    @switch (store.activeTab()) {
+      @case ('overview') {
+        <cov-admin-overview-panel />
+      }
+      @case ('users') {
+        <cov-admin-users-panel />
+      }
+      @case ('database') {
+        <cov-admin-database-panel />
+      }
+      @case ('redis') {
+        <cov-admin-infra-panel mode="redis" />
+      }
+      @case ('kafka') {
+        <cov-admin-infra-panel mode="kafka" />
+      }
+      @case ('telemetry') {
+        <cov-admin-infra-panel mode="telemetry" />
+      }
+    }
+  </div>
+</section>

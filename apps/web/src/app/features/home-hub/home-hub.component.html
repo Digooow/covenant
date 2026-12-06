@@ -42,6 +42,172 @@
     </div>
   </header>
 
+  <div class="hub-live-grid">
+    <section class="cov-panel-card hub-summary" aria-labelledby="hub-char-heading">
+      <div class="hub-summary__head">
+        <h2 id="hub-char-heading" class="hub-summary__title">Personagem Ativo &amp; Aventura</h2>
+        @if (auth.account(); as account) {
+          <span class="cov-chip tabular-nums">{{ account.lastMapId }}</span>
+        }
+      </div>
+
+      @if (!auth.isAuthenticated()) {
+        <p class="hub-summary__note">
+          Modo visitante ativo: experimente a prévia 3D livremente ou entre na conta para salvar
+          personagens e escrever crônicas.
+        </p>
+        <div class="hub-summary__actions">
+          <a routerLink="/personagem" class="cov-btn cov-btn--secondary">Abrir Prévia 3D</a>
+          @if (auth.canAccessProtectedFeatures()) {
+            <a routerLink="/mundo/explorar" class="cov-btn cov-btn--ghost">Explorar Mundo 3D</a>
+            <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca</a>
+          } @else {
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost"
+              covRequiresAccount="Explorar Mundo 3D"
+              lockedDescription="Entre na cena 3D em Babylon.js + Havok com sincronização multi-jogador em tempo real."
+              lockedRoute="/mundo/explorar"
+            >
+              Explorar Mundo 3D
+            </button>
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost"
+              covRequiresAccount="Biblioteca de Crônicas"
+              lockedDescription="Escreva, assine com seu personagem e publique crônicas no acervo do mundo."
+              lockedRoute="/biblioteca"
+            >
+              Biblioteca
+            </button>
+          }
+        </div>
+      } @else {
+        @switch (roster.rosterState().status) {
+          @case ('loading') {
+            <div class="hub-skeleton-group" aria-busy="true" aria-label="Carregando personagem">
+              <div class="hub-skeleton hub-skeleton--title"></div>
+              <div class="hub-skeleton hub-skeleton--row"></div>
+            </div>
+          }
+          @case ('error') {
+            <div class="hub-summary__alert" role="alert">
+              <p class="hub-summary__note">{{ roster.loadErrorMessage() }}</p>
+              <button type="button" class="cov-btn cov-btn--secondary" (click)="retryCharacters()">
+                Tentar novamente
+              </button>
+            </div>
+          }
+          @default {
+            @if (roster.activeCharacter(); as active) {
+              <div class="hub-char-card">
+                <div>
+                  <strong class="hub-char-card__name">{{ active.name }}</strong>
+                  <p class="hub-summary__note">
+                    {{ active.originLabel }} · {{ active.startingRegionName }}
+                  </p>
+                </div>
+                <dl class="hub-char-stats tabular-nums">
+                  <div>
+                    <dt>Vida</dt>
+                    <dd>{{ active.vitals.hpCurrent }}/{{ active.vitals.hpMax }}</dd>
+                  </div>
+                  <div>
+                    <dt>Fôlego</dt>
+                    <dd>{{ active.vitals.staminaCurrent }}/{{ active.vitals.staminaMax }}</dd>
+                  </div>
+                  <div>
+                    <dt>Mana</dt>
+                    <dd>{{ active.vitals.manaCurrent }}/{{ active.vitals.manaMax }}</dd>
+                  </div>
+                  <div>
+                    <dt>Marcos</dt>
+                    <dd>{{ active.totalSkillMilestones }}</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="hub-summary__actions">
+                <a routerLink="/mundo/explorar" class="cov-btn cov-btn--primary">
+                  Explorar Mundo 3D
+                </a>
+                <a routerLink="/personagem" class="cov-btn cov-btn--secondary">Abrir Ficha</a>
+                <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca</a>
+              </div>
+            } @else {
+              <p class="hub-summary__note">
+                Nenhum personagem salvo ainda nesta conta. Crie seu primeiro aventureiro para
+                desbloquear o mundo vivo.
+              </p>
+              <div class="hub-summary__actions">
+                <a
+                  routerLink="/personagem"
+                  [queryParams]="{ criar: '1' }"
+                  class="cov-btn cov-btn--primary"
+                >
+                  Criar Primeiro Personagem
+                </a>
+                <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca</a>
+              </div>
+            }
+          }
+        }
+      }
+    </section>
+
+    <section class="cov-panel-card hub-summary" aria-labelledby="hub-world-heading">
+      <div class="hub-summary__head">
+        <h2 id="hub-world-heading" class="hub-summary__title">Pulso do Mundo &amp; Serviços</h2>
+        @if (phaseLabel(); as phase) {
+          <span class="cov-chip tabular-nums">{{ phase }}</span>
+        }
+      </div>
+
+      @switch (systemStatus.state().status) {
+        @case ('loading') {
+          <div class="hub-skeleton-group" aria-busy="true" aria-label="Verificando serviços">
+            <div class="hub-skeleton hub-skeleton--row"></div>
+          </div>
+        }
+        @case ('error') {
+          <div class="hub-summary__alert" role="alert">
+            <p class="hub-summary__note">Serviços remotos indisponíveis no momento.</p>
+            <button
+              type="button"
+              class="cov-btn cov-btn--secondary"
+              (click)="retrySystemStatus()"
+            >
+              Verificar novamente
+            </button>
+          </div>
+        }
+        @case ('success') {
+          @if (infraLabel(); as statusText) {
+            <p class="hub-summary__status">
+              {{ statusText }} · Ticker {{ ticker.connected() ? 'conectado' : 'em espera' }}
+            </p>
+          }
+        }
+        @default {
+          <p class="hub-summary__note">Aguardando leitura inicial da plataforma.</p>
+        }
+      }
+
+      @if (recentEvents().length > 0) {
+        <ul class="hub-events" aria-label="Notificações recentes do mundo">
+          @for (event of recentEvents(); track event.eventId) {
+            <li class="hub-events__item">
+              <span class="hub-events__summary">{{ event.summary }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hub-summary__note">
+          Nenhuma crônica ou evento global recente nesta sessão ainda.
+        </p>
+      }
+    </section>
+  </div>
+
   <ul class="hub-grid" aria-label="Módulos disponíveis">
     @for (mod of modules; track mod.id) {
       <li class="cov-panel-card hub-card">

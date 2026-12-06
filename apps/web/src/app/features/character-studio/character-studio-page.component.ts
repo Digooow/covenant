@@ -10,7 +10,7 @@ import { CharacterSheetViewComponent } from './components/character-sheet-view.c
 import { CharacterStudioStore } from './services/character-studio.store';
 
 export const CREATE_CHARACTER_QUERY_PARAM = 'criar';
-const WORLD_ROUTE = '/mundo';
+const WORLD_ROUTE = '/mundo/explorar';
 
 @Component({
   selector: 'cov-character-studio-page',

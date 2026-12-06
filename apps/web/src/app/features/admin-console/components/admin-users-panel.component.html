@@ -1,0 +1,125 @@
+<div class="cov-panel-card admin-panel">
+  <form class="admin-toolbar" (submit)="submitFilter($event)">
+    <div class="admin-field">
+      <label for="admin-users-q" class="admin-field__label">Buscar jogador</label>
+      <input
+        id="admin-users-q"
+        type="search"
+        class="admin-input"
+        [value]="searchInput()"
+        placeholder="Username..."
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    <div class="admin-field">
+      <label for="admin-users-role" class="admin-field__label">Perfil</label>
+      <select
+        id="admin-users-role"
+        class="admin-select"
+        [value]="roleInput()"
+        (change)="onRoleChange($event)"
+      >
+        <option value="ALL">Todos</option>
+        <option value="PLAYER">PLAYER</option>
+        <option value="MODERATOR">MODERATOR</option>
+        <option value="ADMIN">ADMIN</option>
+      </select>
+    </div>
+
+    <div class="admin-field">
+      <label for="admin-users-verified" class="admin-field__label">E-mail</label>
+      <select
+        id="admin-users-verified"
+        class="admin-select"
+        [value]="verifiedInput()"
+        (change)="onVerifiedChange($event)"
+      >
+        <option value="all">Todos</option>
+        <option value="true">Verificados</option>
+        <option value="false">Pendentes</option>
+      </select>
+    </div>
+
+    <button type="submit" class="cov-btn cov-btn--primary">Filtrar</button>
+  </form>
+
+  @switch (store.usersState().status) {
+    @case ('loading') {
+      <div class="admin-state-box" aria-busy="true">Carregando contas…</div>
+    }
+    @case ('error') {
+      @let err = store.usersState();
+      @if (err.status === 'error') {
+        <div class="admin-state-box" role="alert">
+          <span>{{ err.error.message }}</span>
+          <button type="button" class="cov-btn cov-btn--secondary" (click)="store.loadTab('users')">
+            Tentar novamente
+          </button>
+        </div>
+      }
+    }
+    @case ('success') {
+      @let res = store.usersState();
+      @if (res.status === 'success') {
+        @if (res.data.items.length === 0) {
+          <p class="admin-state-box">Nenhuma conta encontrada para os filtros informados.</p>
+        } @else {
+          <div class="admin-table-wrap">
+            <table class="admin-table tabular-nums">
+              <thead>
+                <tr>
+                  <th>Jogador</th>
+                  <th>E-mail</th>
+                  <th>Role</th>
+                  <th>Verificado</th>
+                  <th>2FA</th>
+                  <th>Passkeys / OAuth / Chars</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (user of res.data.items; track user.id) {
+                  <tr>
+                    <td>{{ user.username }}</td>
+                    <td>{{ user.maskedEmail }}</td>
+                    <td>{{ user.role }}</td>
+                    <td>{{ user.emailVerified ? 'Sim' : 'Não' }}</td>
+                    <td>{{ user.mfaEnabled ? 'Ativo' : 'Inativo' }}</td>
+                    <td>
+                      {{ user.passkeysCount }} / {{ user.oauthCount }} / {{ user.charactersCount }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="admin-pager tabular-nums">
+            <span class="admin-pager__info">
+              Exibindo {{ res.data.offset + 1 }}–{{ res.data.offset + res.data.items.length }} de
+              {{ res.data.total }}
+            </span>
+            <div class="admin-confirm-row">
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary"
+                [disabled]="res.data.offset === 0"
+                (click)="store.paginateUsers(-1)"
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary"
+                [disabled]="res.data.offset + res.data.items.length >= res.data.total"
+                (click)="store.paginateUsers(1)"
+              >
+                Próxima
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</div>

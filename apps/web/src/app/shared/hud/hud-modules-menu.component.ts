@@ -19,6 +19,14 @@ import {
   PLATFORM_MODULE_ICONS,
 } from './platform-module-icons';
 
+const UTILITY_MODULE_LABELS: ReadonlyArray<readonly [string, string]> = [
+  ['/inicio', 'Início'],
+  ['/devkit', 'Devkit IA'],
+  ['/biblioteca', 'Biblioteca'],
+  ['/mundo/explorar', 'Explorar Mundo'],
+  ['/admin', 'Admin'],
+];
+
 @Component({
   selector: 'cov-hud-modules-menu',
   imports: [RouterLink, RequiresAccountDirective],
@@ -38,15 +46,20 @@ export class HudModulesMenuComponent {
   readonly moduleIcons = PLATFORM_MODULE_ICONS;
   readonly homeIcon = HOME_HUB_ICON;
   readonly devkitIcon = DEVKIT_ASSISTANT_ICON;
+  readonly booksIcon = '/assets/icons/icon-quest.png';
+  readonly exploreIcon = '/assets/icons/icon-map.png';
   readonly currentUrl = signal(this.router.url);
 
   readonly activeModule = computed<PlatformModuleMeta>(() => {
     const cleanUrl = this.currentUrl().split('?')[0] ?? '/inicio';
-    if (cleanUrl === '/inicio') {
+    const utilityMatch = UTILITY_MODULE_LABELS.find(
+      ([prefix]) => cleanUrl === prefix || cleanUrl.startsWith(`${prefix}/`),
+    );
+    if (utilityMatch) {
       return {
         id: 'character',
-        label: 'Início',
-        route: '/inicio',
+        label: utilityMatch[1],
+        route: utilityMatch[0],
         shortcut: '1',
         requiresAccount: false,
         summary: '',

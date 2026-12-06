@@ -248,4 +248,28 @@ describe('AuthStore & SecurityIamStore', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(auth.account()).toBeNull();
   });
+
+  it('deduplicates initial bootstrap via restoreInitialSession while resolving when authenticated', async () => {
+    const auth = TestBed.inject(AuthStore);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    const first = auth.restoreInitialSession();
+    const second = auth.restoreInitialSession();
+    expect(first).toBe(second);
+
+    httpMock
+      .expectOne('/api/v1/auth/providers')
+      .flush({ googleEnabled: false, webauthnEnabled: true });
+    httpMock.expectOne('/api/v1/auth/session').flush({
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: ['totp'],
+      expiresInSec: 900,
+      account: createAccountFixture({ role: 'ADMIN', mfaEnabled: true }),
+    });
+
+    await expect(first).resolves.toBeUndefined();
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.account()?.role).toBe('ADMIN');
+  });
 });

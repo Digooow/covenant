@@ -6,7 +6,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { KAFKA_TOPICS } from '@covenant/shared';
+import { type AdminKafkaSummaryResponse, KAFKA_TOPICS } from '@covenant/shared';
+import { collectKafkaAdminSummary } from './kafka-admin.util';
 import {
   type Consumer,
   Kafka,
@@ -243,6 +244,10 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     const consumer = this.kafka.consumer({ groupId });
     this.consumers.push(consumer);
     return consumer;
+  }
+
+  inspectAdminSummary(timeoutMs = 3000): Promise<AdminKafkaSummaryResponse> {
+    return collectKafkaAdminSummary(this.kafka.admin(), timeoutMs);
   }
 
   async onModuleDestroy(): Promise<void> {

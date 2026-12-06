@@ -1,8 +1,16 @@
 import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ThrottlerStorage } from '@nestjs/throttler';
+import type {
+  AdminRedisQuery,
+  AdminRedisSummaryResponse,
+} from '@covenant/shared';
 import { HEALTH_PROBE_TIMEOUT_MS } from '@covenant/shared';
 import Redis from 'ioredis';
+import {
+  collectRedisAdminSummary,
+  unlinkRedisKeysByPrefix,
+} from './redis-admin.util';
 import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
@@ -257,6 +265,25 @@ export class RedisService
       isBlocked: Number(rawResult[2] ?? 0) === 1,
       timeToBlockExpire: Number(rawResult[3] ?? 0),
     };
+  }
+
+  async inspectAdminSummary(
+    prefixes: readonly string[],
+    query: AdminRedisQuery,
+  ): Promise<AdminRedisSummaryResponse> {
+    await this.ensureConnected();
+    return collectRedisAdminSummary({
+      client: this.client,
+      prefixes,
+      query,
+    });
+  }
+
+  async unlinkCachePrefix(
+    prefix: 'covenant:cache:' | 'covenant:world:',
+  ): Promise<number> {
+    await this.ensureConnected();
+    return unlinkRedisKeysByPrefix(this.client, prefix);
   }
 
   async onModuleDestroy(): Promise<void> {

@@ -43,5 +43,12 @@ export interface TelemetryMetricsPort {
   recordRumSample(sample: ClientRumSample): void;
   recordUnhandledError(source: ErrorSource, errorCode: string): void;
   recordAiExecution?(params: AiExecutionTelemetry): void;
+  recordBusinessRegistration?(method: 'password' | 'google'): void;
+  recordBusinessLogin?(
+    method: 'password' | 'google' | 'passkey',
+    mfaEnabled: boolean,
+  ): void;
+  recordBusinessCharacterCreated?(originKey: string): void;
+  recordBusinessDevkitRun?(status: string): void;
   getSnapshot(): TelemetrySnapshot;
 }

@@ -25,6 +25,7 @@ import {
 import {
   type OtelInstruments,
   buildTelemetrySnapshotPayload,
+  createInitialTelemetryCounters,
   createOtelInstruments,
   pushLatencySample,
 } from './otel-instruments.util';
@@ -52,29 +53,8 @@ export class OpenTelemetryService
   private readonly otlpEndpoint: string;
   private readonly tracer: Tracer;
   private readonly instruments: OtelInstruments;
+  private readonly counters = createInitialTelemetryCounters();
   private sdkHandle: OtelSdkBootstrapHandle | null = null;
-
-  private readonly httpLatenciesMs: number[] = [];
-  private readonly dbLatenciesMs: number[] = [];
-  private totalHttpRequests = 0;
-  private error5xxCount = 0;
-  private cacheHits = 0;
-  private cacheMisses = 0;
-  private cacheStaleFallbacks = 0;
-  private dbQueryCount = 0;
-  private kafkaPublishedCount = 0;
-  private kafkaConsumedCount = 0;
-  private kafkaDlqCount = 0;
-  private wsActiveConnections = 0;
-  private wsBroadcastCount = 0;
-  private unhandledApiErrors = 0;
-  private clientUiErrors = 0;
-  private rumSamplesCount = 0;
-  private readonly aiLatenciesMs: number[] = [];
-  private aiRunsCount = 0;
-  private aiRagRetrievalsCount = 0;
-  private aiMcpCallsCount = 0;
-  private aiFallbackCount = 0;
 
   constructor(
     config: ConfigService<ApiEnvConfig, true>,
@@ -91,7 +71,6 @@ export class OpenTelemetryService
     this.otlpEndpoint = config.get('OTEL_EXPORTER_OTLP_ENDPOINT', {
       infer: true,
     });
-
     this.tracer = trace.getTracer(this.serviceName);
     this.instruments = createOtelInstruments(
       metrics.getMeter(this.serviceName),
@@ -147,15 +126,15 @@ export class OpenTelemetryService
     statusCode: number,
     durationMs: number,
   ): void {
-    this.totalHttpRequests += 1;
-    pushLatencySample(this.httpLatenciesMs, durationMs);
+    this.counters.totalHttpRequests += 1;
+    pushLatencySample(this.counters.httpLatenciesMs, durationMs);
     this.instruments.httpDurationHistogram.record(durationMs, {
       'http.request.method': method,
       'http.route': routeGroup,
       'http.response.status_code': statusCode,
     });
     if (statusCode >= 500) {
-      this.error5xxCount += 1;
+      this.counters.error5xxCount += 1;
       this.instruments.httpErrorCounter.add(1, {
         'http.request.method': method,
         'http.route': routeGroup,
@@ -164,23 +143,23 @@ export class OpenTelemetryService
   }
 
   recordCacheOutcome(outcome: CacheMetricOutcome): void {
-    if (outcome === 'hit') this.cacheHits += 1;
-    else if (outcome === 'miss') this.cacheMisses += 1;
-    else this.cacheStaleFallbacks += 1;
+    if (outcome === 'hit') this.counters.cacheHits += 1;
+    else if (outcome === 'miss') this.counters.cacheMisses += 1;
+    else this.counters.cacheStaleFallbacks += 1;
     this.instruments.cacheOutcomeCounter.add(1, { outcome });
   }
 
   recordDatabaseQuery(target: string, durationMs: number): void {
-    this.dbQueryCount += 1;
-    pushLatencySample(this.dbLatenciesMs, durationMs);
+    this.counters.dbQueryCount += 1;
+    pushLatencySample(this.counters.dbLatenciesMs, durationMs);
     this.instruments.dbDurationHistogram.record(durationMs, {
       'db.target': target,
     });
   }
 
   recordKafkaPublish(topic: string, isDlq: boolean): void {
-    if (isDlq) this.kafkaDlqCount += 1;
-    else this.kafkaPublishedCount += 1;
+    if (isDlq) this.counters.kafkaDlqCount += 1;
+    else this.counters.kafkaPublishedCount += 1;
     this.instruments.kafkaPublishCounter.add(1, {
       'messaging.destination.name': topic,
       dlq: isDlq,
@@ -193,7 +172,7 @@ export class OpenTelemetryService
     outcome: KafkaConsumeOutcome,
     durationMs: number,
   ): void {
-    this.kafkaConsumedCount += 1;
+    this.counters.kafkaConsumedCount += 1;
     this.instruments.kafkaConsumeCounter.add(1, {
       'messaging.destination.name': topic,
       'messaging.consumer.group.name': consumerGroup,
@@ -206,12 +185,15 @@ export class OpenTelemetryService
   }
 
   recordWsConnectionDelta(delta: 1 | -1): void {
-    this.wsActiveConnections = Math.max(0, this.wsActiveConnections + delta);
+    this.counters.wsActiveConnections = Math.max(
+      0,
+      this.counters.wsActiveConnections + delta,
+    );
     this.instruments.wsConnectionsGauge.add(delta);
   }
 
   recordWsBroadcast(eventType: string, traceId: string | null): void {
-    this.wsBroadcastCount += 1;
+    this.counters.wsBroadcastCount += 1;
     const span = this.tracer.startSpan('ws.world.broadcast', {
       attributes: {
         'ws.event_type': eventType,
@@ -222,7 +204,7 @@ export class OpenTelemetryService
   }
 
   recordRumSample(sample: ClientRumSample): void {
-    this.rumSamplesCount += 1;
+    this.counters.rumSamplesCount += 1;
     this.instruments.webVitalsHistogram.record(sample.value, {
       'metric.name': sample.name,
       'http.route': sample.route,
@@ -232,9 +214,9 @@ export class OpenTelemetryService
 
   recordUnhandledError(source: ErrorSource, errorCode: string): void {
     if (source === 'api') {
-      this.unhandledApiErrors += 1;
+      this.counters.unhandledApiErrors += 1;
     } else {
-      this.clientUiErrors += 1;
+      this.counters.clientUiErrors += 1;
       this.instruments.clientUiErrorsCounter.add(1, { error_code: errorCode });
     }
     this.instruments.unhandledErrorsCounter.add(1, {
@@ -252,13 +234,13 @@ export class OpenTelemetryService
       fallback = false,
       provider = 'unknown',
     } = params;
-    if (stage === 'graph') this.aiRunsCount += 1;
-    else if (stage === 'rag') this.aiRagRetrievalsCount += 1;
-    else if (stage === 'mcp') this.aiMcpCallsCount += 1;
-    if (fallback) this.aiFallbackCount += 1;
-    if (stage === 'graph' || stage === 'llm')
-      pushLatencySample(this.aiLatenciesMs, durationMs);
-
+    if (stage === 'graph') this.counters.aiRunsCount += 1;
+    else if (stage === 'rag') this.counters.aiRagRetrievalsCount += 1;
+    else if (stage === 'mcp') this.counters.aiMcpCallsCount += 1;
+    if (fallback) this.counters.aiFallbackCount += 1;
+    if (stage === 'graph' || stage === 'llm') {
+      pushLatencySample(this.counters.aiLatenciesMs, durationMs);
+    }
     this.instruments.aiExecutionsCounter.add(1, {
       stage,
       outcome,
@@ -270,37 +252,44 @@ export class OpenTelemetryService
       outcome,
       provider,
     });
-    if (tokensUsed > 0)
+    if (tokensUsed > 0) {
       this.instruments.aiTokensCounter.add(tokensUsed, { stage, provider });
+    }
+  }
+
+  recordBusinessRegistration(method: 'password' | 'google'): void {
+    this.counters.business.accountRegistrationsTotal += 1;
+    this.instruments.businessRegistrationsCounter.add(1, { method });
+  }
+
+  recordBusinessLogin(
+    method: 'password' | 'google' | 'passkey',
+    mfaEnabled: boolean,
+  ): void {
+    this.counters.business.accountLoginsTotal += 1;
+    this.instruments.businessLoginsCounter.add(1, {
+      method,
+      mfa: String(mfaEnabled),
+    });
+  }
+
+  recordBusinessCharacterCreated(originKey: string): void {
+    this.counters.business.characterCreatedTotal += 1;
+    this.instruments.businessCharactersCounter.add(1, { origin: originKey });
+  }
+
+  recordBusinessDevkitRun(status: string): void {
+    this.counters.business.devkitRunsTotal += 1;
+    this.instruments.businessDevkitRunsCounter.add(1, { status });
   }
 
   getSnapshot(): TelemetrySnapshot {
     return TelemetrySnapshotSchema.parse(
       buildTelemetrySnapshotPayload({
+        ...this.counters,
         otelSdkActive: this.sdkHandle?.active ?? false,
         otelLogsActive: this.sdkHandle?.logsActive ?? false,
         sentryEnabled: this.errorReporter?.isEnabled() ?? false,
-        httpLatenciesMs: this.httpLatenciesMs,
-        dbLatenciesMs: this.dbLatenciesMs,
-        aiLatenciesMs: this.aiLatenciesMs,
-        totalHttpRequests: this.totalHttpRequests,
-        error5xxCount: this.error5xxCount,
-        cacheHits: this.cacheHits,
-        cacheMisses: this.cacheMisses,
-        cacheStaleFallbacks: this.cacheStaleFallbacks,
-        dbQueryCount: this.dbQueryCount,
-        kafkaPublishedCount: this.kafkaPublishedCount,
-        kafkaConsumedCount: this.kafkaConsumedCount,
-        kafkaDlqCount: this.kafkaDlqCount,
-        wsActiveConnections: this.wsActiveConnections,
-        wsBroadcastCount: this.wsBroadcastCount,
-        unhandledApiErrors: this.unhandledApiErrors,
-        clientUiErrors: this.clientUiErrors,
-        rumSamplesCount: this.rumSamplesCount,
-        aiRunsCount: this.aiRunsCount,
-        aiRagRetrievalsCount: this.aiRagRetrievalsCount,
-        aiMcpCallsCount: this.aiMcpCallsCount,
-        aiFallbackCount: this.aiFallbackCount,
       }),
     );
   }

@@ -1,9 +1,15 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import {
+  TELEMETRY_METRICS_PORT,
+  type TelemetryMetricsPort,
+} from '../../common/telemetry/telemetry.port';
 import {
   type AllocateAttributesInput,
   CHARACTER_INITIAL_ATTRIBUTE_POOL,
@@ -32,7 +38,12 @@ import {
 
 @Injectable()
 export class CharactersService {
-  constructor(private readonly characterRepository: CharacterRepository) {}
+  constructor(
+    private readonly characterRepository: CharacterRepository,
+    @Optional()
+    @Inject(TELEMETRY_METRICS_PORT)
+    private readonly telemetry?: TelemetryMetricsPort,
+  ) {}
 
   async listCharacters(
     accountId: string,
@@ -109,6 +120,7 @@ export class CharactersService {
       );
     }
 
+    this.telemetry?.recordBusinessCharacterCreated?.(origin.key);
     return this.toCharacterSheet(outcome.character);
   }
 

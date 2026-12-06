@@ -38,6 +38,11 @@ function createGateway(account: typeof ACCOUNT | null) {
     join: jest.fn().mockResolvedValue({
       snapshot: { mapId: 'porto-alvor', serverTimeMs: 1, avatars: [] },
       left: null,
+      spawn: {
+        mapId: 'porto-alvor',
+        position: { x: 2, y: 0, z: 3 },
+        restored: true,
+      },
     }),
     move: jest.fn(),
     leave: jest.fn().mockResolvedValue({
@@ -118,6 +123,10 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     expect(socket.emit).toHaveBeenCalledWith(
       WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT,
       expect.objectContaining({ mapId: 'porto-alvor' }),
+    );
+    expect(socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.SPAWN,
+      expect.objectContaining({ restored: true }),
     );
 
     await gateway.handleJoin(typed, { mapId: 'INVALID MAP' });

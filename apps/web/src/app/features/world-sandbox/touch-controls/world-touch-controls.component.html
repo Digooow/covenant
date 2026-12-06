@@ -1,0 +1,14 @@
+<div class="touch-controls">
+  <div
+    #pad
+    class="touch-controls__pad"
+    aria-hidden="true"
+    (pointerdown)="onPadDown($event)"
+    (pointermove)="onPadMove($event)"
+    (pointerup)="onPadUp($event)"
+    (pointercancel)="onPadUp($event)"
+  >
+    <span class="touch-controls__knob" [style.transform]="knobTransform()"></span>
+  </div>
+  <button type="button" class="touch-controls__jump" (pointerdown)="onJump()">Pular</button>
+</div>

@@ -9,7 +9,10 @@ import {
   type WorldMapId,
   WorldMoveCorrectionSchema,
   WorldPresenceSnapshotSchema,
+  WorldSpawnSchema,
   type WorldVector3,
+  getWorldMapLayout,
+  nearestImage,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
 import type {
@@ -36,13 +39,16 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private seq = 0;
   private lastSentMs = Number.NEGATIVE_INFINITY;
   private pendingCorrection: WorldVector3 | null = null;
+  private spawned = false;
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
 
   private readonly statusSignal = signal<WorldSyncStatus>('idle');
   private readonly remoteCountSignal = signal(0);
+  private readonly restoredSignal = signal(false);
   readonly status = this.statusSignal.asReadonly();
   readonly remoteCount = this.remoteCountSignal.asReadonly();
+  readonly restoredPosition = this.restoredSignal.asReadonly();
 
   connect(mapId: WorldMapId): void {
     if (!this.isBrowser || this.socket || this.destroyed) return;
@@ -52,7 +58,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   }
 
   publishLocalFrame(frame: LocalAvatarFrame, nowMs: number): void {
-    if (!this.socket?.connected || !this.mapId) return;
+    if (!this.socket?.connected || !this.mapId || !this.spawned) return;
     if (nowMs - this.lastSentMs < SEND_INTERVAL_MS) return;
     this.lastSentMs = nowMs;
     this.seq += 1;
@@ -105,6 +111,14 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     this.remoteCountSignal.set(this.remotes.size);
   }
 
+  handleSpawn(raw: unknown): void {
+    const parsed = WorldSpawnSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.mapId !== this.mapId) return;
+    this.pendingCorrection = parsed.data.position;
+    this.restoredSignal.set(parsed.data.restored);
+    this.spawned = true;
+  }
+
   handleCorrection(raw: unknown): void {
     const parsed = WorldMoveCorrectionSchema.safeParse(raw);
     if (parsed.success) {
@@ -122,7 +136,10 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private upsertRemote(state: WorldAvatarState, nowMs: number): void {
     const entry = this.remotes.get(state.accountId) ?? {
       username: state.username,
-      buffer: new RemoteAvatarBuffer(),
+      buffer: new RemoteAvatarBuffer(
+        WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS,
+        (previous, next) => nearestImage(getWorldMapLayout(state.mapId), previous, next),
+      ),
     };
     entry.buffer.push(state, nowMs);
     this.remotes.set(state.accountId, entry);
@@ -141,6 +158,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
       socket.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId });
     });
     socket.on('disconnect', () => {
+      this.spawned = false;
       if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
       this.remotes.clear();
       this.remoteCountSignal.set(0);
@@ -149,6 +167,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
       if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
     });
     socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () => this.statusSignal.set('unauthenticated'));
+    socket.on(WORLD_SYNC_SOCKET_EVENTS.SPAWN, (raw: unknown) => this.handleSpawn(raw));
     socket.on(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, (raw: unknown) => this.handleSnapshot(raw));
     socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, (raw: unknown) => this.handleAvatarState(raw));
     socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT, (raw: unknown) => this.handleAvatarLeft(raw));

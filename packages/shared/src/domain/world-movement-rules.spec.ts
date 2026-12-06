@@ -17,7 +17,7 @@ describe('world-movement-rules (autoridade de movimento)', () => {
   it('accepts the first intent without anchor and clamps it to world bounds', () => {
     const verdict = resolveAuthoritativeMove(null, { seq: 0, position: { x: 1, y: 0, z: 2 } }, 0);
     expect(verdict).toEqual({ kind: 'accepted', position: { x: 1, y: 0, z: 2 } });
-    expect(clampToWorldBounds({ x: 9_999, y: -9_999, z: -9_999 })).toEqual({
+    expect(clampToWorldBounds({ x: 99_999, y: -9_999, z: -99_999 })).toEqual({
       x: WORLD_SYNC_LIMITS.WORLD_HALF_EXTENT_M,
       y: WORLD_SYNC_LIMITS.WORLD_MIN_ALTITUDE_M,
       z: -WORLD_SYNC_LIMITS.WORLD_HALF_EXTENT_M,

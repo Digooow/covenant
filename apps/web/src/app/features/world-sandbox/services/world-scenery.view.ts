@@ -5,8 +5,7 @@ import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilde
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
-import type { Scene } from '@babylonjs/core/scene';
-import type { IDisposable } from '@babylonjs/core/scene';
+import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
 import { type SceneryPlacement } from './world-scenery.model';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';

@@ -590,6 +590,11 @@ test('Suite 2 — Real ESLint + SonarJS AST catches all historical JS/TS SonarCl
       code: 'export function logObj(payload: { code: string }): string {\n  return `Failed: ${payload}`;\n}\n',
     },
     {
+      name: 'typescript:S3863 (same module imported twice)',
+      rule: 'no-duplicate-imports',
+      code: "import type { Scene } from '@babylonjs/core/scene';\nimport type { IDisposable } from '@babylonjs/core/scene';\nexport type Pair = [Scene, IDisposable];\n",
+    },
+    {
       name: 'prettier/prettier formatting mismatch',
       rule: 'prettier/prettier',
       code: 'export const   uglyFormatting=1\n',

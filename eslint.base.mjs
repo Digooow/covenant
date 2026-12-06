@@ -38,6 +38,7 @@ export function createWorkspaceEslintConfig({
         "sonarjs/array-constructor": "error",
         "prettier/prettier": ["error", { endOfLine: "auto" }],
         "no-await-in-loop": "error",
+        "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
         complexity: ["error", 15],
         "max-depth": ["error", 3],
         "max-params": ["error", 7],

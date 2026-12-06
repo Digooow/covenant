@@ -6,10 +6,7 @@ export const SONAR_CPD_MIN_LINES = 10;
 export const SONAR_CPD_MIN_TOKENS = 100;
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.angular']);
-const DEFAULT_EXCLUDED_PREFIXES = [
-  'apps/api/prisma/migrations/',
-  'apps/web/public/assets/draco/',
-];
+const DEFAULT_EXCLUDED_PREFIXES = ['apps/api/prisma/migrations/', 'apps/web/public/assets/draco/'];
 const DEFAULT_EXCLUDED_SUFFIXES = ['.spec.ts', '.e2e-spec.ts'];
 const SOURCE_EXTENSION_REGEX = /\.(?:ts|js|mjs|cjs)$/;
 
@@ -41,14 +38,10 @@ export function isCpdExcluded(rel, exclusions = []) {
   if (segments.some((segment) => SKIP_DIRS.has(segment))) {
     return true;
   }
-  if (
-    DEFAULT_EXCLUDED_PREFIXES.some((prefix) => normalized.startsWith(prefix))
-  ) {
+  if (DEFAULT_EXCLUDED_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
     return true;
   }
-  if (
-    DEFAULT_EXCLUDED_SUFFIXES.some((suffix) => normalized.endsWith(suffix))
-  ) {
+  if (DEFAULT_EXCLUDED_SUFFIXES.some((suffix) => normalized.endsWith(suffix))) {
     return true;
   }
   return exclusions.some((pattern) => globToRegExp(pattern).test(normalized));
@@ -65,12 +58,7 @@ function collectImportRanges(sourceFile) {
 }
 
 export function tokenizeLinesForSonarCpd(filePath, content) {
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    content,
-    ts.ScriptTarget.Latest,
-    false,
-  );
+  const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, false);
   const importRanges = collectImportRanges(sourceFile);
   let importIdx = 0;
 
@@ -85,11 +73,8 @@ export function tokenizeLinesForSonarCpd(filePath, content) {
   let tokenKind = scanner.scan();
 
   while (tokenKind !== ts.SyntaxKind.EndOfFileToken) {
-    const pos = scanner.getTokenPos();
-    while (
-      importIdx < importRanges.length &&
-      pos >= importRanges[importIdx][1]
-    ) {
+    const pos = scanner.getTokenStart();
+    while (importIdx < importRanges.length && pos >= importRanges[importIdx][1]) {
       importIdx += 1;
     }
 
@@ -99,9 +84,7 @@ export function tokenizeLinesForSonarCpd(filePath, content) {
       pos < importRanges[importIdx][1];
 
     if (!insideImport) {
-      const value = NORMALIZED_LITERAL_KINDS.has(tokenKind)
-        ? 'LITERAL'
-        : scanner.getTokenText();
+      const value = NORMALIZED_LITERAL_KINDS.has(tokenKind) ? 'LITERAL' : scanner.getTokenText();
       const line = sourceFile.getLineAndCharacterOfPosition(pos).line + 1;
       let lineTokens = byLine.get(line);
       if (!lineTokens) {
@@ -151,14 +134,55 @@ function extendMatch(prevLines, curLines, prevStart, curStart, minLines) {
   while (
     prevStart + matchedLines < prevLines.length &&
     curStart + matchedLines < curLines.length &&
-    prevLines[prevStart + matchedLines].sig ===
-      curLines[curStart + matchedLines].sig
+    prevLines[prevStart + matchedLines].sig === curLines[curStart + matchedLines].sig
   ) {
     tokens += curLines[curStart + matchedLines].count;
     matchedLines += 1;
   }
 
   return { matchedLines, tokens };
+}
+
+function buildWindowKey(lines, lineIdx, minLines) {
+  let key = '';
+  for (let offset = 0; offset < minLines; offset += 1) {
+    key += `${lines[lineIdx + offset].sig}\n`;
+  }
+  return key;
+}
+
+function collectMatchingClones({
+  matches,
+  parsed,
+  file,
+  lines,
+  lineIdx,
+  minLines,
+  minTokens,
+  clones,
+}) {
+  for (const prev of matches) {
+    const prevEntry = parsed[prev.fileIdx];
+    const extended = extendMatch(prevEntry.lines, lines, prev.lineIdx, lineIdx, minLines);
+    if (!extended || extended.tokens < minTokens) {
+      continue;
+    }
+
+    const candidate = {
+      fileA: prevEntry.file,
+      startLineA: prevEntry.lines[prev.lineIdx].line,
+      endLineA: prevEntry.lines[prev.lineIdx + extended.matchedLines - 1].line,
+      fileB: file,
+      startLineB: lines[lineIdx].line,
+      endLineB: lines[lineIdx + extended.matchedLines - 1].line,
+      matchedLines: extended.matchedLines,
+      tokens: extended.tokens,
+    };
+
+    if (!isSubsumedClone(clones, candidate)) {
+      clones.push(candidate);
+    }
+  }
 }
 
 export function detectSonarCpdClones(
@@ -176,46 +200,23 @@ export function detectSonarCpdClones(
   for (let fileIdx = 0; fileIdx < parsed.length; fileIdx += 1) {
     const { file, lines } = parsed[fileIdx];
     for (let lineIdx = 0; lineIdx <= lines.length - minLines; lineIdx += 1) {
-      let key = '';
-      for (let offset = 0; offset < minLines; offset += 1) {
-        key += `${lines[lineIdx + offset].sig}\n`;
-      }
-
+      const key = buildWindowKey(lines, lineIdx, minLines);
       let matches = windowIndex.get(key);
       if (!matches) {
         matches = [];
         windowIndex.set(key, matches);
       }
 
-      for (const prev of matches) {
-        const prevEntry = parsed[prev.fileIdx];
-        const extended = extendMatch(
-          prevEntry.lines,
-          lines,
-          prev.lineIdx,
-          lineIdx,
-          minLines,
-        );
-        if (!extended || extended.tokens < minTokens) {
-          continue;
-        }
-
-        const candidate = {
-          fileA: prevEntry.file,
-          startLineA: prevEntry.lines[prev.lineIdx].line,
-          endLineA:
-            prevEntry.lines[prev.lineIdx + extended.matchedLines - 1].line,
-          fileB: file,
-          startLineB: lines[lineIdx].line,
-          endLineB: lines[lineIdx + extended.matchedLines - 1].line,
-          matchedLines: extended.matchedLines,
-          tokens: extended.tokens,
-        };
-
-        if (!isSubsumedClone(clones, candidate)) {
-          clones.push(candidate);
-        }
-      }
+      collectMatchingClones({
+        matches,
+        parsed,
+        file,
+        lines,
+        lineIdx,
+        minLines,
+        minTokens,
+        clones,
+      });
 
       matches.push({ fileIdx, lineIdx });
     }

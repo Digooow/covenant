@@ -4,8 +4,10 @@ import { CryptoService } from '../../common/security/crypto.service';
 import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { DevkitAgentSecurityService } from './devkit-agent-security.service';
-import type { DevkitAgentService as DevkitAgentServiceType } from './devkit-agent.service';
-import { DevkitAgentService } from './devkit-agent.service';
+import {
+  DevkitAgentService,
+  type DevkitAgentService as DevkitAgentServiceType,
+} from './devkit-agent.service';
 import type { DevkitLangGraphOrchestrator } from './devkit-langgraph.orchestrator';
 import type {
   DevkitThreadRepository,

@@ -56,7 +56,9 @@ function findBrowserExecutable() {
       return candidate;
     }
   }
-  throw new Error('No headless Chromium/Chrome/Edge executable found. Set CHROME_BIN to run audit:ui.');
+  throw new Error(
+    'No headless Chromium/Chrome/Edge executable found. Set CHROME_BIN to run audit:ui.',
+  );
 }
 
 function allocateFreePort() {
@@ -174,6 +176,77 @@ const EXACT_API_MOCKS = {
   },
 };
 
+const MOCK_SETTLER_CHARACTER = {
+  id: '660e8400-e29b-41d4-a716-446655440000',
+  accountId: '550e8400-e29b-41d4-a716-446655440000',
+  name: 'Kael Vance',
+  originKey: 'settler',
+  originLabel: 'Filho de Colono',
+  startingRegionName: 'Planície dos Marcos',
+  classlessMode: true,
+  appearance: {
+    skinTone: 'ochre',
+    hairStyle: 'short',
+    hairColor: 'obsidian',
+    outfitStyle: 'tunic',
+    outfitColor: 'forest',
+  },
+  level: 1,
+  totalSkillMilestones: 0,
+  availableAttributePoints: 2,
+  hexQ: 0,
+  hexR: 0,
+  hexZ: 0,
+  presenceMode: 'ONLINE',
+  attributes: {
+    physique: 7,
+    dexterity: 7,
+    stamina: 7,
+    magic: 6,
+    perception: 6,
+    willpower: 6,
+    handling: 6,
+  },
+  vitals: {
+    hpCurrent: 192,
+    hpMax: 192,
+    staminaCurrent: 151,
+    staminaMax: 151,
+    manaCurrent: 126,
+    manaMax: 126,
+    hungerCurrent: 100,
+    hungerMax: 100,
+    thirstCurrent: 100,
+    thirstMax: 100,
+    fatigueCurrent: 0,
+    fatigueMax: 100,
+    carryCapacityKg: 52.9,
+    starterKitWeightKg: 4.2,
+    baseDodgeRating: 22,
+    baseDetectionRadius: 7.6,
+    curseResistanceBase: 22,
+    companionSlots: 2,
+  },
+  starterKit: [
+    {
+      key: 'settler_garb',
+      name: 'Túnica de Linho Rústica',
+      category: 'outfit',
+      quantity: 1,
+      weightKg: 1.2,
+      durabilityMax: 60,
+    },
+    {
+      key: 'leather_canteen',
+      name: 'Cantil de Couro',
+      category: 'survival',
+      quantity: 1,
+      weightKg: 0.8,
+      durabilityMax: 40,
+    },
+  ],
+};
+
 function resolveApiMockPayload(pathname, state) {
   if (pathname === '/api/v1/auth/session') {
     return buildAuthSessionPayload(state.authenticated);
@@ -185,80 +258,7 @@ function resolveApiMockPayload(pathname, state) {
     const nowIso = new Date().toISOString();
     return {
       items: state.authenticated
-        ? [
-            {
-              id: '660e8400-e29b-41d4-a716-446655440000',
-              accountId: '550e8400-e29b-41d4-a716-446655440000',
-              name: 'Kael Vance',
-              originKey: 'settler',
-              originLabel: 'Filho de Colono',
-              startingRegionName: 'Planície dos Marcos',
-              classlessMode: true,
-              appearance: {
-                skinTone: 'ochre',
-                hairStyle: 'short',
-                hairColor: 'obsidian',
-                outfitStyle: 'tunic',
-                outfitColor: 'forest',
-              },
-              level: 1,
-              totalSkillMilestones: 0,
-              availableAttributePoints: 2,
-              hexQ: 0,
-              hexR: 0,
-              hexZ: 0,
-              presenceMode: 'ONLINE',
-              attributes: {
-                physique: 7,
-                dexterity: 7,
-                stamina: 7,
-                magic: 6,
-                perception: 6,
-                willpower: 6,
-                handling: 6,
-              },
-              vitals: {
-                hpCurrent: 192,
-                hpMax: 192,
-                staminaCurrent: 151,
-                staminaMax: 151,
-                manaCurrent: 126,
-                manaMax: 126,
-                hungerCurrent: 100,
-                hungerMax: 100,
-                thirstCurrent: 100,
-                thirstMax: 100,
-                fatigueCurrent: 0,
-                fatigueMax: 100,
-                carryCapacityKg: 52.9,
-                starterKitWeightKg: 4.2,
-                baseDodgeRating: 22,
-                baseDetectionRadius: 7.6,
-                curseResistanceBase: 22,
-                companionSlots: 2,
-              },
-              starterKit: [
-                {
-                  key: 'settler_garb',
-                  name: 'Túnica de Linho Rústica',
-                  category: 'outfit',
-                  quantity: 1,
-                  weightKg: 1.2,
-                  durabilityMax: 60,
-                },
-                {
-                  key: 'leather_canteen',
-                  name: 'Cantil de Couro',
-                  category: 'survival',
-                  quantity: 1,
-                  weightKg: 0.8,
-                  durabilityMax: 40,
-                },
-              ],
-              createdAt: nowIso,
-              updatedAt: nowIso,
-            },
-          ]
+        ? [{ ...MOCK_SETTLER_CHARACTER, createdAt: nowIso, updatedAt: nowIso }]
         : [],
       total: state.authenticated ? 1 : 0,
       limit: 20,
@@ -298,7 +298,11 @@ function serveDistAsset(pathname, res) {
 function startDistServer(state) {
   return new Promise((resolve, reject) => {
     if (!fs.existsSync(path.join(DIST_BROWSER_DIR, 'index.html'))) {
-      reject(new Error(`Missing Angular dist build at ${DIST_BROWSER_DIR}. Run npm run build:web first.`));
+      reject(
+        new Error(
+          `Missing Angular dist build at ${DIST_BROWSER_DIR}. Run npm run build:web first.`,
+        ),
+      );
       return;
     }
 
@@ -370,11 +374,16 @@ async function probePageTarget(port, emptyListCount) {
 async function waitForPageTarget(port, browserProc, getStderr, attempt = 0, emptyListCount = 0) {
   if (browserProc.exitCode !== null) {
     throw new Error(
-      formatBrowserError(`Headless browser exited prematurely with code ${browserProc.exitCode}.`, getStderr),
+      formatBrowserError(
+        `Headless browser exited prematurely with code ${browserProc.exitCode}.`,
+        getStderr,
+      ),
     );
   }
   if (attempt >= 120) {
-    throw new Error(formatBrowserError('Timed out waiting for headless browser DevTools endpoint.', getStderr));
+    throw new Error(
+      formatBrowserError('Timed out waiting for headless browser DevTools endpoint.', getStderr),
+    );
   }
 
   const probe = await probePageTarget(port, emptyListCount);
@@ -388,10 +397,36 @@ async function waitForPageTarget(port, browserProc, getStderr, attempt = 0, empt
 
 class CdpSession {
   constructor(wsUrl) {
-    this.ws = new WebSocket(wsUrl);
+    this.ws = new globalThis.WebSocket(wsUrl);
     this.nextId = 1;
     this.pending = new Map();
     this.consoleErrors = [];
+  }
+
+  handleMessage(msg) {
+    if (msg.id && this.pending.has(msg.id)) {
+      const { resolve, reject } = this.pending.get(msg.id);
+      this.pending.delete(msg.id);
+      if (msg.error) {
+        reject(new Error(msg.error.message));
+      } else {
+        resolve(msg.result);
+      }
+      return;
+    }
+
+    if (msg.method === 'Runtime.exceptionThrown') {
+      const details = msg.params?.exceptionDetails;
+      this.consoleErrors.push(
+        details?.exception?.description || details?.text || 'Uncaught page exception',
+      );
+      return;
+    }
+
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
+      const args = msg.params.args ?? [];
+      this.consoleErrors.push(args.map((a) => a.value || a.description || '').join(' '));
+    }
   }
 
   async connect() {
@@ -401,28 +436,7 @@ class CdpSession {
     });
 
     this.ws.addEventListener('message', (event) => {
-      const msg = JSON.parse(String(event.data));
-      if (msg.id && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
-        this.pending.delete(msg.id);
-        if (msg.error) {
-          reject(new Error(msg.error.message));
-        } else {
-          resolve(msg.result);
-        }
-        return;
-      }
-
-      if (msg.method === 'Runtime.exceptionThrown') {
-        const desc =
-          msg.params?.exceptionDetails?.exception?.description ||
-          msg.params?.exceptionDetails?.text ||
-          'Uncaught page exception';
-        this.consoleErrors.push(desc);
-      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
-        const text = (msg.params.args || []).map((a) => a.value || a.description || '').join(' ');
-        this.consoleErrors.push(text);
-      }
+      this.handleMessage(JSON.parse(String(event.data)));
     });
 
     await this.send('Page.enable');
@@ -812,28 +826,29 @@ function buildBrowserArgs(debugPort, userDataDir) {
 async function cleanupBrowserAttempt(cdp, browserProc, userDataDir) {
   try {
     if (cdp) {
-      await Promise.race([
-        cdp.send('Browser.close'),
-        new Promise((r) => setTimeout(r, 500)),
-      ]);
+      await Promise.race([cdp.send('Browser.close'), new Promise((r) => setTimeout(r, 500))]);
     }
   } catch {
+    /* ignore CDP transport shutdown error */
   }
   try {
     cdp?.close();
   } catch {
+    /* ignore already-closed websocket */
   }
   try {
     if (browserProc?.exitCode === null) {
       browserProc.kill();
     }
   } catch {
+    /* ignore exited browser process */
   }
   await new Promise((r) => setTimeout(r, 200));
   if (userDataDir) {
     try {
       fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     } catch {
+      /* ignore transient Windows profile lock on temp dir cleanup */
     }
   }
 }
@@ -935,7 +950,9 @@ async function runAudit() {
       { name: 'mobile', width: 375, height: 812 },
     ];
 
-    const runs = scenarios.flatMap((scenario) => viewports.map((viewport) => ({ scenario, viewport })));
+    const runs = scenarios.flatMap((scenario) =>
+      viewports.map((viewport) => ({ scenario, viewport })),
+    );
     allFailures = await runAuditRuns(cdp, baseUrl, serverState, runs);
   } finally {
     if (browserSession) {
@@ -948,6 +965,7 @@ async function runAudit() {
     try {
       server.close();
     } catch {
+      /* ignore server shutdown error */
     }
   }
 
@@ -959,7 +977,9 @@ async function runAudit() {
     process.exit(1);
   }
 
-  console.log('UI Quality Gate PASSED: 0 contrast, surface-backing, text-fit, overflow, or font-size violations across desktop & mobile.');
+  console.log(
+    'UI Quality Gate PASSED: 0 contrast, surface-backing, text-fit, overflow, or font-size violations across desktop & mobile.',
+  );
 }
 
 await runAudit();

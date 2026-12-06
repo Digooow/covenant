@@ -27,25 +27,31 @@ const BOUNDARY_TARGETS = [
   '.gitleaks.toml',
 ];
 
-const IGNORED_DIRS = new Set([
-  '.git',
-  'node_modules',
-  'dist',
-  'coverage',
-  '.angular',
-  'privado',
-]);
+const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.angular', 'privado']);
 
-const IGNORED_FILES = new Set([
-  'scripts/audit-game-boundaries.mjs',
-]);
+const IGNORED_FILES = new Set(['scripts/audit-game-boundaries.mjs']);
 
 const FORBIDDEN_IP_RE = new RegExp(
   [
     ['pok[eé]', '(?:dex|api|mon|ball|verse)'].join(''),
-    ['(?:', ['kanto', 'johto', 'hoenn', 'pallet', 'pikachu', 'charizard', 'bulbasaur', 'squirtle', 'mewtwo', 'holocron'].join('|'), ')'].join(''),
+    [
+      '(?:',
+      [
+        'kanto',
+        'johto',
+        'hoenn',
+        'pallet',
+        'pikachu',
+        'charizard',
+        'bulbasaur',
+        'squirtle',
+        'mewtwo',
+        'holocron',
+      ].join('|'),
+      ')',
+    ].join(''),
   ]
-    .map((p) => (p.startsWith('pok') ? p : `\\b${p}\\b`))
+    .map((p) => (p.startsWith('pok') ? p : String.raw`\b${p}\b`))
     .join('|'),
   'i',
 );
@@ -55,7 +61,7 @@ const LEGACY_TOKEN_RE = new RegExp(
     ['-', '-pv-'].join(''),
     ['POKE', 'VERSE_'].join(''),
     ['Audit', 'Trainer'].join(''),
-    '\\bpv-[a-z]',
+    String.raw`\bpv-[a-z]`,
   ].join('|'),
   'g',
 );
@@ -76,7 +82,9 @@ function auditPublicVisualBoundaries(violations) {
   if (fs.existsSync(bgDir)) {
     for (const fileName of fs.readdirSync(bgDir)) {
       if (LEGACY_BACKGROUND_FILE_RE.test(fileName)) {
-        violations.push(`apps/web/public/assets/backgrounds/${fileName}: legacy third-party IP background filename`);
+        violations.push(
+          `apps/web/public/assets/backgrounds/${fileName}: legacy third-party IP background filename`,
+        );
       }
     }
   }
@@ -84,7 +92,9 @@ function auditPublicVisualBoundaries(violations) {
   if (fs.existsSync(faviconSvgPath)) {
     const svgContent = fs.readFileSync(faviconSvgPath, 'utf8');
     if (POKEBALL_FAVICON_COLORS_RE.test(svgContent)) {
-      violations.push('apps/web/public/assets/favicon.svg: legacy third-party IP favicon motif detected');
+      violations.push(
+        'apps/web/public/assets/favicon.svg: legacy third-party IP favicon motif detected',
+      );
     }
   }
 }
@@ -148,9 +158,7 @@ export function auditGameBoundaries() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const report = auditGameBoundaries();
-  console.log(
-    `[audit:boundaries] Escaneados ${report.filesScanned} arquivos do Covenant.`,
-  );
+  console.log(`[audit:boundaries] Escaneados ${report.filesScanned} arquivos do Covenant.`);
   console.log(
     `[audit:boundaries] Violações de fronteira / Anti-IP encontradas: ${report.violations.length}`,
   );

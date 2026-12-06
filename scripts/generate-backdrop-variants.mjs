@@ -2,13 +2,18 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const BACKGROUNDS_MASTER_DIR = path.join(REPO_ROOT, 'art-source', 'backgrounds');
 const OUTPUT_DIR = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
 
 const BACKDROP_MASTERS = [
-  { master: 'covenant-cidadela-costeira.master.png', slug: 'covenant-cidadela-costeira', optional: false },
+  {
+    master: 'covenant-cidadela-costeira.master.png',
+    slug: 'covenant-cidadela-costeira',
+    optional: false,
+  },
   { master: 'bg-title-4k.png', slug: 'covenant-title', optional: true },
   { master: 'bg-portal-4k.png', slug: 'covenant-portal', optional: true },
   { master: 'bg-character-creation-4k.png', slug: 'covenant-character-creation', optional: true },
@@ -33,8 +38,9 @@ export const BACKDROP_VARIANT_FILES = BACKDROP_MASTERS.flatMap(({ slug }) =>
 
 function encodeVariant(masterPath, { file, filter, quality }) {
   const target = path.join(OUTPUT_DIR, file);
+  const ffmpegBin = resolveExecutable('ffmpeg', 'Executavel ffmpeg nao encontrado no sistema.');
   execFileSync(
-    'ffmpeg',
+    ffmpegBin,
     [
       '-y',
       '-loglevel',

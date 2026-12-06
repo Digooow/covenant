@@ -48,7 +48,7 @@ describe('HomeHubComponent (MEL-02)', () => {
     const roster = TestBed.inject(ActiveCharacterStore);
 
     const account = createAccountFixture();
-    auth.restoreSession();
+    void auth.restoreSession();
     flushInitialRequests(httpMock, { authenticated: true, account });
 
     const fixture = TestBed.createComponent(HomeHubComponent);

@@ -42,8 +42,9 @@ export function resolvePlayableMusicResolution(
   if (selection === MUSIC_SELECTION_ADAPTIVE || adaptive.track.urgentInterrupt) {
     return adaptive;
   }
+  const manualTrack = MUSIC_TRACK_MAP[selection];
   return {
-    track: MUSIC_TRACK_MAP[selection],
+    track: manualTrack.loop ? manualTrack : { ...manualTrack, endBehavior: 'repeat', loop: true },
     priority: MANUAL_SELECTION_PRIORITY,
     reason: 'Escolha manual do jogador',
     contextLabel: 'Seleção manual',

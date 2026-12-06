@@ -1,11 +1,11 @@
 import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ThrottlerStorage } from '@nestjs/throttler';
-import type {
-  AdminRedisQuery,
-  AdminRedisSummaryResponse,
+import {
+  type AdminRedisQuery,
+  type AdminRedisSummaryResponse,
+  HEALTH_PROBE_TIMEOUT_MS,
 } from '@covenant/shared';
-import { HEALTH_PROBE_TIMEOUT_MS } from '@covenant/shared';
 import Redis from 'ioredis';
 import {
   collectRedisAdminSummary,

@@ -48,6 +48,7 @@
 
 - **Renderização 3D Self-Hosted:** `/assets/draco/` e `/assets/havok/HavokPhysics.wasm` copiados no `postbuild` via [`scripts/sync-draco-assets.mjs`](scripts/sync-draco-assets.mjs), com fallback 2D/SVG para `webglcontextlost` e perfil `LITE`.
 - **Pipeline Blender & Paleta `ATLAS-82`:** [`scripts/blender/atlas_studio_addon.py`](scripts/blender/atlas_studio_addon.py) + [`scripts/blender/atlas-palette.json`](scripts/blender/atlas-palette.json) + portão [`scripts/game-assets-gate.mjs`](scripts/game-assets-gate.mjs) (`npm run assets:gate`).
+- **Chibi modular personalizável:** [`scripts/blender/chibi_modular_kit.py`](scripts/blender/chibi_modular_kit.py) gera o kit `chr_chibi_modular-kit.glb` (corpo base + `4` rostos + `6` cabelos, cores `ATLAS-82`) usado em `/mundo/explorar`, onde o painel `Aparência` troca rosto, cabelo, pele, cor do cabelo, olhos e roupa.
 - **Configuração MCP:** [`.mcp.json`](.mcp.json) e [`.vscode/mcp.json`](.vscode/mcp.json) registram `covenant-devkit` (`COVENANT_REPO_ROOT`) e `blender` (`uvx mcp-for-blender`).
 
 ---

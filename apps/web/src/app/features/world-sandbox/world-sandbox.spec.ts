@@ -14,7 +14,15 @@ import {
   yawFromPlanarVelocity,
 } from './services/chibi-locomotion.model';
 import { computeChibiPose } from './services/chibi-pose.model';
-import { remoteChibiPalette } from './services/chibi-avatar.factory';
+import { DEFAULT_CHIBI_APPEARANCE } from '@covenant/shared';
+import {
+  CHIBI_TINTED_MATERIALS,
+  chibiNodeBaseName,
+  chibiTintHexByMaterial,
+  chibiVariantVisibility,
+  hexToRgbUnit,
+} from './services/chibi-appearance.model';
+import { bindChibiKeyboardInput } from './services/chibi-keyboard-input';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
 import { WorldSyncStore } from './services/world-sync.store';
 
@@ -100,7 +108,50 @@ describe('Chibi locomotion model', () => {
     const soft = computeChibiPose('run', 0.13, true);
     expect(Math.abs(soft.limbSwingRad)).toBeLessThan(Math.abs(full.limbSwingRad));
     expect(computeChibiPose('jump', 1, false).squashY).toBeGreaterThan(1);
-    expect(remoteChibiPalette(ACCOUNT_ID)).toEqual(remoteChibiPalette(ACCOUNT_ID));
+  });
+
+  it('lets Space activate focused buttons without queueing a jump', () => {
+    const keyboard = bindChibiKeyboardInput(globalThis.window);
+    const button = document.createElement('button');
+    document.body.append(button);
+    const onButton = new KeyboardEvent('keydown', {
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    button.dispatchEvent(onButton);
+    expect(onButton.defaultPrevented).toBe(false);
+    expect(keyboard.consume().jump).toBe(false);
+
+    globalThis.window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    expect(keyboard.consume().jump).toBe(true);
+    keyboard.dispose();
+    button.remove();
+  });
+});
+
+describe('Chibi appearance model (kit modular)', () => {
+  it('shows only the chosen face and hair variant groups', () => {
+    const appearance = {
+      ...DEFAULT_CHIBI_APPEARANCE,
+      faceStyle: 'calm',
+      hairStyle: 'braid',
+    } as const;
+    expect(chibiVariantVisibility('face_calm', appearance)).toBe(true);
+    expect(chibiVariantVisibility('face_bright', appearance)).toBe(false);
+    expect(chibiVariantVisibility('hair_braid', appearance)).toBe(true);
+    expect(chibiVariantVisibility('hair_short', appearance)).toBe(false);
+    expect(chibiVariantVisibility('face_calm_iris', appearance)).toBeNull();
+    expect(chibiVariantVisibility('chibi_head', appearance)).toBeNull();
+  });
+
+  it('maps appearance colors onto the tintable kit materials', () => {
+    const tints = chibiTintHexByMaterial({ ...DEFAULT_CHIBI_APPEARANCE, skinTone: 'porcelain' });
+    expect(tints.get(CHIBI_TINTED_MATERIALS.skin)).toBe('#f1c9a5');
+    expect(tints.size).toBe(Object.keys(CHIBI_TINTED_MATERIALS).length);
+    expect(hexToRgbUnit('#ff0000')).toEqual([1, 0, 0]);
+    expect(chibiNodeBaseName('remote-abc:chibi_arm_l')).toBe('chibi_arm_l');
+    expect(chibiNodeBaseName('chibi_root')).toBe('chibi_root');
   });
 });
 

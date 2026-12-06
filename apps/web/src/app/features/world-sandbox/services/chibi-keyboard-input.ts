@@ -20,6 +20,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
+function isActivatableControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement && target.closest('button, a[href], [role="button"]') !== null
+  );
+}
+
 function axis(
   pressed: ReadonlySet<string>,
   positive: ReadonlySet<string>,
@@ -49,6 +55,7 @@ export function bindChibiKeyboardInput(target: Window = globalThis.window): Chib
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (!HANDLED_KEYS.has(event.code) || isTypingTarget(event.target)) return;
+    if (JUMP_KEYS.has(event.code) && isActivatableControl(event.target)) return;
     event.preventDefault();
     if (JUMP_KEYS.has(event.code) && !event.repeat) jumpQueued = true;
     pressed.add(event.code);

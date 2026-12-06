@@ -1,6 +1,8 @@
 import * as z from 'zod';
 import {
   CHARACTER_BODY_MODELS,
+  CHARACTER_EYE_COLORS,
+  CHARACTER_FACE_STYLES,
   CHARACTER_HAIR_COLORS,
   CHARACTER_HAIR_STYLES,
   CHARACTER_INITIAL_ATTRIBUTE_POOL,
@@ -44,6 +46,8 @@ export const CharacterAppearanceSchema = z
     hairColor: z.enum(CHARACTER_HAIR_COLORS).default('obsidian'),
     outfitStyle: z.enum(CHARACTER_OUTFIT_STYLES).default('tunic'),
     outfitColor: z.enum(CHARACTER_OUTFIT_COLORS).default('forest'),
+    faceStyle: z.enum(CHARACTER_FACE_STYLES).optional(),
+    eyeColor: z.enum(CHARACTER_EYE_COLORS).optional(),
   })
   .strict();
 

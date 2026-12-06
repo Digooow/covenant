@@ -1,0 +1,103 @@
+:host {
+  display: contents;
+}
+
+.appearance-toggle {
+  pointer-events: auto;
+}
+
+.appearance-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--game-space-3));
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--game-space-3);
+  inline-size: min(20rem, calc(100vw - 2 * var(--game-space-4)));
+  max-block-size: calc(100dvh - 9rem);
+  padding: var(--game-space-4);
+  overflow-y: auto;
+  pointer-events: auto;
+  color: var(--game-ink-primary);
+  font-family: var(--game-font-sans);
+}
+
+@media (max-width: 40rem) {
+  .appearance-panel {
+    position: fixed;
+    inset-block: auto var(--game-space-3);
+    inset-inline: var(--game-space-3);
+    inline-size: auto;
+    max-block-size: 42dvh;
+  }
+}
+
+.appearance-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.appearance-panel__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 1rem;
+  color: var(--game-ink-gold);
+}
+
+.appearance-panel__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.appearance-panel__legend {
+  margin-block-end: var(--game-space-2);
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--game-ink-muted);
+}
+
+.appearance-panel__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.appearance-swatch {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0;
+  border: 2px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-pill);
+  background: var(--swatch);
+  cursor: pointer;
+  transition: transform var(--game-motion-tactile-ms) var(--game-motion-ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--game-gold-light);
+    box-shadow: 0 0 0 2px var(--game-surface-solid);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--game-ring-focus);
+    outline-offset: 2px;
+  }
+}
+
+.appearance-panel__reset {
+  align-self: stretch;
+}

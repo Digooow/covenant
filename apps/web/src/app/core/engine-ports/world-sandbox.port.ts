@@ -1,5 +1,10 @@
 import { InjectionToken } from '@angular/core';
-import type { AvatarLocomotion, HardwareTier, WorldVector3 } from '@covenant/shared';
+import type {
+  AvatarLocomotion,
+  ChibiAppearance,
+  HardwareTier,
+  WorldVector3,
+} from '@covenant/shared';
 
 export interface LocalAvatarFrame {
   readonly position: WorldVector3;
@@ -26,12 +31,15 @@ export interface WorldSandboxSceneOptions {
   readonly canvas: HTMLCanvasElement;
   readonly tier: HardwareTier;
   readonly reducedMotion: boolean;
+  readonly appearance: ChibiAppearance;
   readonly sync: WorldSyncPort;
   readonly onContextLost: () => void;
 }
 
 export interface WorldSandboxSceneController {
   readonly setReducedMotion: (reduced: boolean) => void;
+  readonly setAppearance: (appearance: ChibiAppearance) => void;
+  readonly setAppearancePreview: (active: boolean) => void;
   readonly resetCamera: () => void;
   readonly resize: () => void;
   readonly dispose: () => void;

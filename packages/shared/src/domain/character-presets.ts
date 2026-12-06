@@ -115,6 +115,12 @@ export const CHARACTER_HAIR_COLORS = [
 ] as const;
 export type CharacterHairColor = (typeof CHARACTER_HAIR_COLORS)[number];
 
+export const CHARACTER_FACE_STYLES = ['bright', 'calm', 'cheerful', 'fierce'] as const;
+export type CharacterFaceStyle = (typeof CHARACTER_FACE_STYLES)[number];
+
+export const CHARACTER_EYE_COLORS = ['sapphire', 'emerald', 'amber', 'hazel', 'amethyst'] as const;
+export type CharacterEyeColor = (typeof CHARACTER_EYE_COLORS)[number];
+
 export const CHARACTER_OUTFIT_STYLES = ['tunic', 'cloak', 'apron', 'vest'] as const;
 export type CharacterOutfitStyle = (typeof CHARACTER_OUTFIT_STYLES)[number];
 

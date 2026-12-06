@@ -15,9 +15,12 @@
         <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
       }
     </output>
-    <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
-      Recentrar câmera
-    </button>
+    <div class="world-sandbox__actions">
+      <cov-chibi-appearance-panel (openChange)="onAppearancePreview($event)" />
+      <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
+        Recentrar câmera
+      </button>
+    </div>
   </div>
 
   @switch (sceneState()) {

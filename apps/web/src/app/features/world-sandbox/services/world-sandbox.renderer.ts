@@ -11,9 +11,10 @@ import type {
   WorldSandboxSceneController,
   WorldSandboxSceneOptions,
 } from '../../../core/engine-ports/world-sandbox.port';
-import { LOCAL_CHIBI_PALETTE, createChibiAvatar } from './chibi-avatar.factory';
+import { createChibiAvatar } from './chibi-avatar.factory';
 import { ChibiCharacterController } from './chibi-character.controller';
 import { createChibiFollowCamera } from './chibi-follow-camera';
+import { loadChibiModelKit } from './chibi-model-kit';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
 import { computeChibiPose } from './chibi-pose.model';
 import { createRemoteAvatarsView } from './remote-avatars.view';
@@ -49,16 +50,17 @@ export async function mountWorldSandboxScene(
 
   addWorldSandboxLights(scene);
   buildWorldSandboxTerrain(scene);
+  const kit = await loadChibiModelKit(scene);
 
   const character = new ChibiCharacterController(scene, WORLD_SANDBOX_SPAWN);
-  const avatar = createChibiAvatar(scene, 'local-chibi', LOCAL_CHIBI_PALETTE);
+  const avatar = createChibiAvatar(kit, 'local-chibi', options.appearance);
   const shadow = createPavilionContactShadow(scene);
   shadow.parent = avatar.root;
   shadow.position.y += CONTACT_SHADOW_LIFT_M;
   const followCamera = createChibiFollowCamera(scene, canvas, WORLD_SANDBOX_SPAWN);
   followCamera.resetBehind(0);
   const keyboard = bindChibiKeyboardInput();
-  const remotes = createRemoteAvatarsView(scene);
+  const remotes = createRemoteAvatarsView(kit);
   let reducedMotion = options.reducedMotion;
   let elapsedSec = 0;
 
@@ -89,6 +91,9 @@ export async function mountWorldSandboxScene(
     setReducedMotion: (reduced) => {
       reducedMotion = reduced;
     },
+    setAppearance: (appearance) => avatar.applyAppearance(appearance),
+    setAppearancePreview: (active) =>
+      active ? followCamera.showFront(character.yaw) : followCamera.resetBehind(character.yaw),
     resetCamera: () => followCamera.resetBehind(character.yaw),
     resize: () => resizeBabylonCanvas(canvas, engine),
     dispose: () => {
@@ -96,6 +101,7 @@ export async function mountWorldSandboxScene(
       keyboard.dispose();
       remotes.dispose();
       character.dispose();
+      kit.dispose();
       scene.dispose();
       engine.dispose();
     },

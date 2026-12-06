@@ -17,7 +17,9 @@ import {
   WORLD_SANDBOX_MOUNTER,
   type WorldSandboxSceneController,
 } from '../../core/engine-ports/world-sandbox.port';
+import { ChibiAppearanceStore } from '../../core/stores/chibi-appearance.store';
 import { QualityStore } from '../../core/stores/quality.store';
+import { ChibiAppearancePanelComponent } from './components/chibi-appearance-panel.component';
 import { WorldSyncStore, type WorldSyncStatus } from './services/world-sync.store';
 
 const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
@@ -32,6 +34,7 @@ const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
   selector: 'cov-world-sandbox-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [WorldSyncStore],
+  imports: [ChibiAppearancePanelComponent],
   templateUrl: './world-sandbox-page.component.html',
   styleUrl: './world-sandbox-page.component.scss',
   host: { '(window:resize)': 'onResize()' },
@@ -40,6 +43,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly quality = inject(QualityStore);
   private readonly loadMounter = inject(WORLD_SANDBOX_MOUNTER);
+  private readonly appearance = inject(ChibiAppearanceStore);
   readonly sync = inject(WorldSyncStore);
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('worldCanvas');
@@ -65,10 +69,18 @@ export class WorldSandboxPageComponent implements OnDestroy {
       const reduced = this.quality.reducedMotion();
       this.controller?.setReducedMotion(reduced);
     });
+    effect(() => {
+      const appearance = this.appearance.appearance();
+      this.controller?.setAppearance(appearance);
+    });
   }
 
   onResetCamera(): void {
     this.controller?.resetCamera();
+  }
+
+  onAppearancePreview(active: boolean): void {
+    this.controller?.setAppearancePreview(active);
   }
 
   onResize(): void {
@@ -89,6 +101,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         canvas,
         tier: this.quality.tier(),
         reducedMotion: this.quality.reducedMotion(),
+        appearance: this.appearance.appearance(),
         sync: this.sync,
         onContextLost: () => this.sceneState.set('failed'),
       });
@@ -97,6 +110,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         return;
       }
       this.controller = controller;
+      controller.setAppearance(this.appearance.appearance());
       this.sceneState.set('ready');
       this.sync.connect(DEFAULT_WORLD_MAP_ID);
     } catch {

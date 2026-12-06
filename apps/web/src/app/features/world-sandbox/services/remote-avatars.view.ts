@@ -1,6 +1,7 @@
-import type { Scene } from '@babylonjs/core/scene';
+import { seededChibiAppearance } from '@covenant/shared';
 import type { RemoteAvatarView } from '../../../core/engine-ports/world-sandbox.port';
-import { type ChibiAvatar, createChibiAvatar, remoteChibiPalette } from './chibi-avatar.factory';
+import { type ChibiAvatar, createChibiAvatar } from './chibi-avatar.factory';
+import type { ChibiModelKit } from './chibi-model-kit';
 import { computeChibiPose } from './chibi-pose.model';
 
 export interface RemoteAvatarsView {
@@ -12,7 +13,7 @@ export interface RemoteAvatarsView {
   readonly dispose: () => void;
 }
 
-export function createRemoteAvatarsView(scene: Scene): RemoteAvatarsView {
+export function createRemoteAvatarsView(kit: ChibiModelKit): RemoteAvatarsView {
   const avatars = new Map<string, ChibiAvatar>();
 
   return {
@@ -23,9 +24,9 @@ export function createRemoteAvatarsView(scene: Scene): RemoteAvatarsView {
         let avatar = avatars.get(view.accountId);
         if (!avatar) {
           avatar = createChibiAvatar(
-            scene,
+            kit,
             `remote-${view.accountId}`,
-            remoteChibiPalette(view.accountId),
+            seededChibiAppearance(view.accountId),
           );
           avatars.set(view.accountId, avatar);
         }

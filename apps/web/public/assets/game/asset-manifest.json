@@ -459,6 +459,16 @@
       "license": "proprietario",
       "files": ["audio/mus_war_steel-sky-siege.mp3"],
       "createdAt": "2026-12-05"
+    },
+    {
+      "id": "chr_chibi_modular-kit",
+      "kind": "model",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Devkit (scripts/blender/chibi_modular_kit.py)",
+      "license": "proprietario",
+      "files": ["models/chr_chibi_modular-kit.glb"],
+      "createdAt": "2026-12-06"
     }
   ]
 }

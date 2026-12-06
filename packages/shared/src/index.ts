@@ -8,6 +8,7 @@ export * from './schemas/health.schemas';
 export * from './schemas/rbac.schemas';
 export * from './schemas/telemetry.schemas';
 export * from './domain/character-domain';
+export * from './domain/chibi-appearance';
 export * from './domain/soundtrack-catalog';
 export * from './domain/soundtrack-director';
 export * from './domain/soundtrack-selection';

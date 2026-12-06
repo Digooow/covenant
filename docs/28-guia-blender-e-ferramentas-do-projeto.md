@@ -19,9 +19,13 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
    - `npm run assets:quantize -- <arquivo.png>`: converte cores de PNGs para a cor mais próxima da paleta ATLAS-82 usando distância perceptual Oklab e alpha binário (0 ou 255).
    - `npm run assets:verify-palette -- <arquivo.png>`: valida que `100%` dos pixels pertencem à paleta ATLAS-82.
    - `npm run assets:gate`: audita o [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json), convenção de nomes (`chr_`, `crt_`, `itm_`, `ico_`, `env_`, `ui_`, `vfx_`, `tex_`, `fnt_`, `mus_`) e bloqueia licenças copyleft incompatíveis (`GPL`, `AGPL`, `CC-BY-SA`).
-4. **Blender via MCP (`mcp-for-blender`):**
+4. **Kit do Chibi Modular ([`scripts/blender/chibi_modular_kit.py`](../scripts/blender/chibi_modular_kit.py)):**
+   - Gera do zero, sem arquivo `.blend`, o corpo base do chibi, `4` rostos e `6` cabelos trocáveis e exporta [`chr_chibi_modular-kit.glb`](../apps/web/public/assets/game/models/chr_chibi_modular-kit.glb).
+   - Rodar com o Blender instalado: `blender -b -P scripts/blender/chibi_modular_kit.py -- --out apps/web/public/assets/game/models/chr_chibi_modular-kit.glb`. Sem Blender (CI/nuvem), `pip install bpy` num Python 3.11 e `python scripts/blender/chibi_modular_kit.py --out <arquivo.glb>`.
+   - Contrato com o cliente: nós `chibi_root > chibi_hips > chibi_spine > chibi_head`, pivôs `chibi_arm_l/r` e `chibi_leg_l/r`, grupos `face_<estilo>` e `hair_<estilo>` sob a cabeça e materiais tingíveis `chibi_skin`, `chibi_hair`, `chibi_iris` e `chibi_outfit`. Para um rosto ou cabelo novo, acrescente o estilo em `CHARACTER_FACE_STYLES`/`CHARACTER_HAIR_STYLES` (`@covenant/shared`) e o construtor correspondente no script; o cliente liga o grupo pelo nome.
+5. **Blender via MCP (`mcp-for-blender`):**
    - Configurado em [`.mcp.json`](../.mcp.json) via `uvx mcp-for-blender` (requer [`uv`](https://docs.astral.sh/uv/) no `PATH` e add-on ativo dentro do Blender). Permite que o agente de IDE inspecione a cena, ajuste materiais/câmera e execute scripts no Blender ao vivo.
-5. **Regras de Ouro de Versionamento:**
+6. **Regras de Ouro de Versionamento:**
    - Arquivos-fonte pesados (`.blend`, `.kra`, `.psd`, `.aseprite`, `art-source/`) ficam **fora do Git** (`.gitignore`). Apenas os **exportados finais** vão para `apps/web/public/assets/game/`.
 
 ---

@@ -1,0 +1,62 @@
+<button
+  type="button"
+  class="cov-btn appearance-toggle"
+  aria-controls="chibi-appearance-panel"
+  [attr.aria-expanded]="open()"
+  (click)="toggle()"
+>
+  Aparência
+</button>
+
+@if (open()) {
+  <section
+    id="chibi-appearance-panel"
+    class="cov-panel-card appearance-panel"
+    aria-labelledby="chibi-appearance-title"
+  >
+    <header class="appearance-panel__header">
+      <h2 id="chibi-appearance-title" class="appearance-panel__title">Aparência</h2>
+      <button type="button" class="cov-chip" (click)="toggle()">Fechar</button>
+    </header>
+
+    @for (section of sections; track section.key) {
+      <fieldset class="appearance-panel__group">
+        <legend class="appearance-panel__legend">{{ section.label }}</legend>
+        <div class="appearance-panel__options">
+          @for (option of section.options; track option.key) {
+            @if (option.hex) {
+              <button
+                type="button"
+                class="appearance-swatch"
+                [style.--swatch]="option.hex"
+                [attr.aria-pressed]="isSelected(section.key, option.key)"
+                [attr.aria-label]="section.label + ': ' + option.label"
+                [title]="option.label"
+                (click)="choose(section.key, option.key)"
+              ></button>
+            } @else {
+              <button
+                type="button"
+                class="cov-chip"
+                [attr.aria-pressed]="isSelected(section.key, option.key)"
+                (click)="choose(section.key, option.key)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          }
+        </div>
+      </fieldset>
+    }
+
+    @if (store.hasLocalChoice()) {
+      <button
+        type="button"
+        class="cov-btn appearance-panel__reset"
+        (click)="store.resetToCharacter()"
+      >
+        Usar aparência do personagem
+      </button>
+    }
+  </section>
+}

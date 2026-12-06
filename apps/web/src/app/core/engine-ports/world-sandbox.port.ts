@@ -1,5 +1,5 @@
 import { InjectionToken } from '@angular/core';
-import type { AvatarLocomotion, HardwareTier, WorldVector3 } from '@covenant/shared';
+import type { AvatarLocomotion, HardwareTier, WorldMapId, WorldVector3 } from '@covenant/shared';
 
 export interface LocalAvatarFrame {
   readonly position: WorldVector3;
@@ -22,8 +22,21 @@ export interface WorldSyncPort {
   readonly consumeCorrection: () => WorldVector3 | null;
 }
 
+export interface WorldMoveInputState {
+  readonly forward: number;
+  readonly right: number;
+  readonly run: boolean;
+  readonly jump: boolean;
+}
+
+export interface WorldMoveInputSource {
+  readonly consume: () => WorldMoveInputState;
+}
+
 export interface WorldSandboxSceneOptions {
   readonly canvas: HTMLCanvasElement;
+  readonly mapId: WorldMapId;
+  readonly touchInput: WorldMoveInputSource;
   readonly tier: HardwareTier;
   readonly reducedMotion: boolean;
   readonly sync: WorldSyncPort;

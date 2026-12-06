@@ -38,6 +38,10 @@
     }
   }
 
+  @if (sceneState() === 'ready') {
+    <cov-world-touch-controls />
+  }
+
   <cov-sandbox-hud
     [vitals]="hudVitals()"
     [items]="hudItems()"

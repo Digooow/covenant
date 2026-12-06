@@ -3,6 +3,7 @@ import {
   type WorldMoveIntent,
   type WorldVector3,
 } from '../schemas/world-sync.schemas';
+import { type WorldMapLayout, clampToMapArea } from './world-map-layout';
 
 export interface AuthoritativeAnchor {
   readonly seq: number;
@@ -50,8 +51,10 @@ export function resolveAuthoritativeMove(
   anchor: AuthoritativeAnchor | null,
   intent: Pick<WorldMoveIntent, 'seq' | 'position'>,
   nowMs: number,
+  layout: WorldMapLayout | null = null,
 ): AuthoritativeMoveVerdict {
-  const requested = clampToWorldBounds(intent.position);
+  const bounded = clampToWorldBounds(intent.position);
+  const requested = layout ? clampToMapArea(layout, bounded) : bounded;
   if (!anchor) {
     return { kind: 'accepted', position: requested };
   }

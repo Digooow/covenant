@@ -1,5 +1,11 @@
-import { WORLD_SYNC_LIMITS, type WorldMoveIntent } from '@covenant/shared';
+import {
+  WORLD_SYNC_LIMITS,
+  type WorldMoveIntent,
+  getWorldMapLayout,
+  spawnPointFor,
+} from '@covenant/shared';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
+import type { WorldLastPositionStore } from './world-last-position.store';
 import type { WorldPresenceEventsPublisher } from './world-presence-events.publisher';
 import type { WorldPresenceStore } from './world-presence.store';
 import { WorldSyncService } from './world-sync.service';
@@ -51,12 +57,17 @@ function createService() {
   };
   const publisher = { publish: jest.fn().mockResolvedValue(undefined) };
   const logger = { emitEvent: jest.fn() };
+  const lastPositions = {
+    read: jest.fn().mockResolvedValue(null),
+    save: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new WorldSyncService(
     presence as unknown as WorldPresenceStore,
     publisher as unknown as WorldPresenceEventsPublisher,
+    lastPositions as unknown as WorldLastPositionStore,
     logger as unknown as StructuredLoggerService,
   );
-  return { service, presence, publisher, logger };
+  return { service, presence, publisher, logger, lastPositions };
 }
 
 describe('WorldSyncService (sincronização autoritativa)', () => {
@@ -158,5 +169,64 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
       MAP_ID,
     );
     expect(logger.emitEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('spawns at the default point and restores the last saved position on rejoin', async () => {
+    const { service, lastPositions } = createService();
+    const first = await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    expect(first.spawn).toEqual({
+      mapId: MAP_ID,
+      position: spawnPointFor(getWorldMapLayout(MAP_ID), ACCOUNT.accountId),
+      restored: false,
+    });
+
+    lastPositions.read.mockResolvedValueOnce({ x: 6, y: 0.4, z: -5 });
+    const second = await service.join('socket-2', ACCOUNT, MAP_ID, 10);
+    expect(second.spawn).toEqual({
+      mapId: MAP_ID,
+      position: { x: 6, y: 0.4, z: -5 },
+      restored: true,
+    });
+  });
+
+  it('seeds the anchor at spawn so the first move cannot teleport', async () => {
+    const { service } = createService();
+    await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    const outcome = await service.move('socket-1', buildIntent(1, 40), 100);
+    expect(outcome.kind).toBe('broadcast');
+    if (outcome.kind !== 'broadcast') return;
+    expect(outcome.correction).not.toBeNull();
+    expect(outcome.state.position.x).toBeLessThan(3);
+  });
+
+  it('saves the last position periodically and on leave, tolerating Redis failures', async () => {
+    const { service, lastPositions, logger } = createService();
+    lastPositions.read.mockResolvedValueOnce({ x: 0, y: 0, z: 0 });
+    await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    await service.move('socket-1', buildIntent(1, 0.2), 100);
+    expect(lastPositions.save).not.toHaveBeenCalled();
+
+    await service.move(
+      'socket-1',
+      buildIntent(2, 0.4),
+      WORLD_SYNC_LIMITS.LAST_POSITION_PERSIST_INTERVAL_MS,
+    );
+    expect(lastPositions.save).toHaveBeenCalledTimes(1);
+
+    lastPositions.save.mockRejectedValueOnce(new Error('redis down'));
+    await service.leave('socket-1');
+    expect(lastPositions.save).toHaveBeenLastCalledWith(
+      MAP_ID,
+      ACCOUNT.accountId,
+      { x: 0.4, y: 0, z: 0 },
+    );
+    expect(logger.emitEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to spawn when the last position cannot be read', async () => {
+    const { service, lastPositions } = createService();
+    lastPositions.read.mockRejectedValueOnce(new Error('redis down'));
+    const { spawn } = await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    expect(spawn.restored).toBe(false);
   });
 });

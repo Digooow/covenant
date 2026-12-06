@@ -1,0 +1,74 @@
+:host {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: calc(var(--game-z-hud) + 1);
+  display: none;
+  pointer-events: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  :host {
+    display: block;
+  }
+}
+
+.touch-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-inline: var(--game-space-4);
+  padding-block-end: 12.5rem;
+}
+
+.touch-controls__pad {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 7rem;
+  block-size: 7rem;
+  border: 1px solid var(--game-border-gold-soft);
+  border-radius: 50%;
+  background: var(--game-surface);
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.touch-controls__knob {
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: 1px solid var(--game-gold);
+  border-radius: 50%;
+  background: var(--game-gold-btn-bg);
+  pointer-events: none;
+}
+
+.touch-controls__jump {
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+  border: 1px solid var(--game-gold);
+  border-radius: 50%;
+  background: var(--game-surface);
+  color: var(--game-ink-gold);
+  font-family: var(--game-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  touch-action: none;
+  pointer-events: auto;
+
+  &:active {
+    background: var(--game-gold-btn-pressed);
+    color: var(--game-gold-btn-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--game-ring-focus);
+    outline-offset: 2px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .touch-controls {
+    padding-block-end: 6.5rem;
+  }
+}

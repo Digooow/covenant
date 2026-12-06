@@ -19,3 +19,4 @@ export * from './domain/book-rules';
 export * from './schemas/book.schemas';
 export * from './schemas/world-sync.schemas';
 export * from './domain/world-movement-rules';
+export * from './domain/world-map-layout';

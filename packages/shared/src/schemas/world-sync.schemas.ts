@@ -8,6 +8,7 @@ export const WORLD_SYNC_SOCKET_EVENTS = {
   AVATAR_LEFT: 'world:avatar-left',
   MOVE_CORRECTED: 'world:move-corrected',
   SYNC_ERROR: 'world:sync-error',
+  SPAWN: 'world:spawn',
 } as const;
 
 export const WORLD_SYNC_LIMITS = {
@@ -26,6 +27,8 @@ export const WORLD_SYNC_LIMITS = {
   PRESENCE_PERSIST_INTERVAL_MS: 500,
   MAX_AVATARS_PER_SNAPSHOT: 64,
   REMOTE_INTERPOLATION_DELAY_MS: 150,
+  LAST_POSITION_TTL_SEC: 60 * 60 * 24 * 30,
+  LAST_POSITION_PERSIST_INTERVAL_MS: 5_000,
 } as const;
 
 export const DEFAULT_WORLD_MAP_ID = 'porto-alvor';
@@ -115,6 +118,14 @@ export const WorldMoveCorrectionSchema = z.object({
 });
 
 export type WorldMoveCorrection = z.infer<typeof WorldMoveCorrectionSchema>;
+
+export const WorldSpawnSchema = z.object({
+  mapId: WorldMapIdSchema,
+  position: WorldVector3Schema,
+  restored: z.boolean(),
+});
+
+export type WorldSpawn = z.infer<typeof WorldSpawnSchema>;
 
 export const WorldPresenceEventTypeSchema = z.enum([
   'world.presence.joined',

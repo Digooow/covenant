@@ -3,15 +3,18 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import type { Scene } from '@babylonjs/core/scene';
+import { type WorldMapLayout } from '@covenant/shared';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { buildWorldScenery } from './world-scenery.view';
+import { WORLD_STATIC_BODY, buildWorldTerrain } from './world-terrain.mesh';
 
-export const WORLD_SANDBOX_SPAWN = new Vector3(0, 0, 0);
-const GROUND_SIZE_M = 64;
+export function spawnVectorFor(layout: WorldMapLayout): Vector3 {
+  return new Vector3(layout.spawn.x, layout.spawn.y, layout.spawn.z);
+}
 
 interface BlockSpec {
   readonly name: string;
@@ -40,7 +43,7 @@ function solidMaterial(scene: Scene, name: string, hex: number): StandardMateria
 }
 
 function addStaticCollider(mesh: Mesh, shape: PhysicsShapeType, scene: Scene): PhysicsAggregate {
-  return new PhysicsAggregate(mesh, shape, { mass: 0, friction: 0.8, restitution: 0 }, scene);
+  return new PhysicsAggregate(mesh, shape, WORLD_STATIC_BODY, scene);
 }
 
 export function addWorldSandboxLights(scene: Scene): void {
@@ -53,14 +56,11 @@ export function addWorldSandboxLights(scene: Scene): void {
   sun.intensity = 0.75;
 }
 
-export function buildWorldSandboxTerrain(scene: Scene): readonly PhysicsAggregate[] {
-  const ground = CreateGround(
-    'world-ground',
-    { width: GROUND_SIZE_M, height: GROUND_SIZE_M, subdivisions: 2 },
-    scene,
-  );
-  ground.material = solidMaterial(scene, 'world-ground-mat', 0x4d9a2a);
-  const colliders = [addStaticCollider(ground, PhysicsShapeType.BOX, scene)];
+export function buildWorldSandboxTerrain(
+  scene: Scene,
+  layout: WorldMapLayout,
+): readonly PhysicsAggregate[] {
+  const colliders = [...buildWorldTerrain(scene, layout), ...buildWorldScenery(scene, layout)];
 
   for (const block of BLOCKS) {
     const [width, height, depth] = block.size;

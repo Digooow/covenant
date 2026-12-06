@@ -431,16 +431,6 @@
       "createdAt": "2026-12-05"
     },
     {
-      "id": "mus_war_steel-sky-siege",
-      "kind": "audio",
-      "source": "autoral",
-      "temporary": false,
-      "author": "Covenant Audio",
-      "license": "proprietario",
-      "files": ["audio/mus_war_steel-sky-siege.mp3"],
-      "createdAt": "2026-12-05"
-    },
-    {
       "id": "chr_kit_bodys",
       "kind": "model",
       "source": "terceiro-cc0",

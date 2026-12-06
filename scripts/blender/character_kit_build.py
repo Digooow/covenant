@@ -264,7 +264,7 @@ def import_glb(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     imported = [obj for obj in bpy.data.objects if obj not in before]
-    for obj in list(imported):
+    for obj in tuple(imported):
         if obj.type == 'MESH' and obj.name.startswith('Icosphere'):
             bpy.data.objects.remove(obj, do_unlink=True)
             imported.remove(obj)
@@ -493,7 +493,7 @@ def build_animations(sources, out, manifest):
         for obj in objects:
             if obj is not armature:
                 bpy.data.objects.remove(obj, do_unlink=True)
-    for action in list(bpy.data.actions):
+    for action in tuple(bpy.data.actions):
         clip = ANIMATION_CLIPS.get(action.name)
         if clip is None:
             bpy.data.actions.remove(action)

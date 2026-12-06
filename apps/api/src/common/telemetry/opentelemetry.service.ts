@@ -23,6 +23,7 @@ import {
   type OtelSdkBootstrapHandle,
   startOtelNodeSdk,
 } from './otel-sdk.bootstrap';
+import { getPreloadedOtelHandle } from './otel-preload';
 import type {
   AiExecutionTelemetry,
   CacheMetricOutcome,
@@ -63,14 +64,16 @@ export class OpenTelemetryService
   }
 
   onModuleInit(): void {
-    this.sdkHandle = startOtelNodeSdk({
-      enabled: this.otelEnabled,
-      isTestEnv: this.isTestEnv,
-      serviceName: this.serviceName,
-      serviceVersion: this.serviceVersion,
-      environment: this.environment,
-      otlpEndpoint: this.otlpEndpoint,
-    });
+    this.sdkHandle =
+      getPreloadedOtelHandle() ??
+      startOtelNodeSdk({
+        enabled: this.otelEnabled,
+        isTestEnv: this.isTestEnv,
+        serviceName: this.serviceName,
+        serviceVersion: this.serviceVersion,
+        environment: this.environment,
+        otlpEndpoint: this.otlpEndpoint,
+      });
   }
 
   async onModuleDestroy(): Promise<void> {

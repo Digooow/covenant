@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { OpenTelemetryService } from './opentelemetry.service';
+import * as otelPreload from './otel-preload';
 
 function createOtelConfigMock(): ConfigService<ApiEnvConfig, true> {
   const values: Record<string, unknown> = {
@@ -144,5 +145,23 @@ describe('OpenTelemetryService', () => {
         Promise.reject(new Error('upstream down')),
       ),
     ).rejects.toThrow('upstream down');
+  });
+
+  it('reuses the SDK handle started by the preload module and shuts it down on destroy', async () => {
+    const shutdown = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(otelPreload, 'getPreloadedOtelHandle').mockReturnValue({
+      active: true,
+      logsActive: true,
+      shutdown,
+    });
+    const service = new OpenTelemetryService(createOtelConfigMock());
+
+    service.onModuleInit();
+
+    const { observability } = service.getSnapshot();
+    expect(observability.otelLogsActive).toBe(true);
+    await service.onModuleDestroy();
+    expect(shutdown).toHaveBeenCalledTimes(1);
+    jest.restoreAllMocks();
   });
 });

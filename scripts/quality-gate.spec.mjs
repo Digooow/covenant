@@ -1561,3 +1561,18 @@ test('MEL-08-INFRA — observabilidade usa só OTel/Grafana: reporter do Sentry 
     );
   }
 });
+
+test('MEL-08-INFRA — OTel precisa iniciar antes do Nest/http, senão não há spans HTTP em produção', () => {
+  const mainTs = fs.readFileSync(path.join(REPO_ROOT, 'apps', 'api', 'src', 'main.ts'), 'utf8');
+  const firstImport = mainTs.split(/\r?\n/).find((line) => line.startsWith('import '));
+  assert.equal(
+    firstImport,
+    "import './instrumentation';",
+    "apps/api/src/main.ts deve importar './instrumentation' antes de '@nestjs/core' (HttpInstrumentation só patcha o http carregado depois do SDK).",
+  );
+  const instrumentation = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'api', 'src', 'instrumentation.ts'),
+    'utf8',
+  );
+  assert.match(instrumentation, /bootstrapPreloadedOtel\(process\.env\)/);
+});

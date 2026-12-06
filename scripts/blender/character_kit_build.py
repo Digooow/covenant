@@ -9,6 +9,7 @@ import bmesh
 import numpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import character_kit_bake  # noqa: E402
 import character_kit_lod  # noqa: E402
 import character_kit_morphs  # noqa: E402
 
@@ -58,6 +59,7 @@ FILE_PREFIX = 'chr_kit'
 PALETTE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'atlas-palette.json')
 HEAD_BONE = 'Head'
 SKULL_WEIGHT = 0.95
+SHELL_MIN_ISLANDS = 20
 HAIR_SOURCE_BODY = {'long': 'female', 'buns': 'female', 'buzzedfemale': 'female'}
 head_bounds = {}
 morph_fields = {}
@@ -85,10 +87,15 @@ def neutralize_image(image):
     return neutral
 
 
+def texture_limit():
+    return character_kit_lod.TEXTURE_PX.get(build_options['lod'], MAX_TEXTURE_PX)
+
+
 def read_pixels(image):
     width, height = image.size
-    if max(width, height) > MAX_TEXTURE_PX:
-        image.scale(min(width, MAX_TEXTURE_PX), min(height, MAX_TEXTURE_PX))
+    limit = texture_limit()
+    if max(width, height) > limit:
+        image.scale(min(width, limit), min(height, limit))
         width, height = image.size
     pixels = numpy.empty(width * height * 4, dtype=numpy.float32)
     image.pixels.foreach_get(pixels)
@@ -230,6 +237,7 @@ def load_hair_textures(texture_dir):
 
 def reset_scene(hair_texture_dir=None):
     _neutral_cache.clear()
+    character_kit_bake.reset_cache()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     load_hair_textures(hair_texture_dir)
 
@@ -268,6 +276,8 @@ def import_glb(path):
         if obj.type == 'MESH' and obj.name.startswith('Icosphere'):
             bpy.data.objects.remove(obj, do_unlink=True)
             imported.remove(obj)
+    character_kit_bake.strip_vertex_colors(imported)
+    character_kit_bake.tag_normal_sources(imported, material_role)
     normalize_materials(imported)
     armatures = [obj for obj in imported if obj.type == 'ARMATURE']
     for armature in armatures:
@@ -376,10 +386,12 @@ def build_body(src, out, gender, manifest):
     armature = armature_of(objects)
     body = next(o for o in objects if o.type == 'MESH' and o.name not in ('Eyes', 'Eyebrows'))
     lod = build_options['lod']
-    character_kit_lod.apply_budget(lod, 'body', [body])
+    sources = bake_sources([body])
+    character_kit_lod.decimate_body(lod, body)
     for obj in objects:
         if obj.type == 'MESH' and obj.name in ('Eyes', 'Eyebrows'):
             character_kit_lod.apply_budget(lod, obj.name, [obj])
+    finish_detail([body], sources)
     if build_options['morphs']:
         add_body_morphs(body, armature, objects, gender)
     parts = split_body(body, gender)
@@ -451,7 +463,7 @@ def build_hair(src, out, name, manifest, hair_texture_dir):
         objects = import_glb(src)
         if target != source:
             fit_to_skull(objects, source, target)
-        character_kit_lod.apply_budget(build_options['lod'], 'hair', [o for o in objects if o.type == 'MESH'])
+        objects = reduce_hair(objects, character_kit_lod.hair_budget_key(name))
         transfer_morphs(objects, target)
         export_selection(objects, os.path.join(out, f'{FILE_PREFIX}_hair_{name}-{target}.glb'))
     manifest['hairs'].append(name)
@@ -464,23 +476,105 @@ def slot_of_mesh(name):
     return 'torso'
 
 
-def build_outfit(src, out, gender, outfit, manifest):
+def outfit_slots(src):
     reset_scene()
-    objects = import_glb(src)
-    armature = armature_of(objects)
-    by_slot = {}
-    for obj in objects:
-        if obj.type != 'MESH':
-            continue
-        by_slot.setdefault(slot_of_mesh(obj.name), []).append(obj)
-    for slot, meshes in by_slot.items():
-        character_kit_lod.apply_budget(build_options['lod'], slot, meshes)
-    transfer_morphs(objects, gender)
+    return sorted({slot_of_mesh(o.name) for o in import_glb(src) if o.type == 'MESH'})
+
+
+def build_outfit(src, out, gender, outfit, manifest):
     entries = manifest['outfits'].setdefault(outfit, {})
-    for slot, meshes in by_slot.items():
+    for slot in outfit_slots(src):
+        reset_scene()
+        objects = import_glb(src)
+        armature = armature_of(objects)
+        meshes = []
+        for obj in [o for o in objects if o.type == 'MESH']:
+            if slot_of_mesh(obj.name) == slot:
+                meshes.append(obj)
+            else:
+                bpy.data.objects.remove(obj, do_unlink=True)
+        meshes = reduce_outfit_slot(slot, meshes)
+        transfer_morphs(meshes, gender)
         file_name = f'{FILE_PREFIX}_outfit_{outfit}-{gender}-{slot}.glb'
         export_selection([armature] + meshes, os.path.join(out, file_name))
         entries.setdefault(slot, {})[gender] = file_name
+
+
+def bake_sources(meshes):
+    if not character_kit_lod.bakes_detail(build_options['lod']):
+        return []
+    return character_kit_bake.snapshot(meshes)
+
+
+def finish_detail(meshes, sources, recolor=False):
+    if not sources:
+        character_kit_bake.attach_official(meshes, texture_limit())
+        return
+    character_kit_bake.bake_normals(meshes, sources, texture_limit())
+    if recolor:
+        character_kit_bake.bake_colors(meshes, sources, is_outfit_material, quantize_to_atlas)
+    character_kit_bake.discard(sources)
+
+
+def is_outfit_material(material):
+    return material_role(material, '') is None and bool(material.get(character_kit_bake.NORMAL_KEY))
+
+
+def reduce_outfit_slot(slot, meshes):
+    lod = build_options['lod']
+    sources = bake_sources(meshes)
+    dropped = character_kit_lod.drop_accessories(lod, meshes)
+    dropped += character_kit_lod.drop_small_islands(lod, slot, meshes)
+    character_kit_lod.apply_island_budget(lod, slot, meshes)
+    finish_detail(meshes, sources, recolor=character_kit_lod.recolors_detail(lod))
+    for obj in dropped:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    return meshes
+
+
+def reduce_hair(objects, budget_key):
+    lod = build_options['lod']
+    meshes = [o for o in objects if o.type == 'MESH']
+    rest = [o for o in objects if o.type != 'MESH']
+    if character_kit_lod.uses_hair_shell(lod) and all(island_count(o) >= SHELL_MIN_ISLANDS for o in meshes):
+        return rest + [shell_of(hair, character_kit_lod.LOD_BUDGETS[lod][budget_key]) for hair in meshes]
+    sources = bake_sources(meshes)
+    character_kit_lod.apply_budget(lod, budget_key, meshes)
+    finish_detail(meshes, sources)
+    return objects
+
+
+def shell_of(hair, target_tris):
+    material_name = hair.material_slots[0].material.name
+    hair.material_slots[0].material.name = f'{material_name}_cards'
+    shell = character_kit_bake.build_hair_shell(hair, target_tris, material_name)
+    character_kit_bake.bake_hair_shell(shell, hair, texture_limit())
+    name = hair.name
+    bpy.data.objects.remove(hair, do_unlink=True)
+    shell.name = name
+    return shell
+
+
+def island_count(obj):
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    seen = set()
+    islands = 0
+    for face in mesh.faces:
+        if face.index in seen:
+            continue
+        islands += 1
+        stack = [face]
+        seen.add(face.index)
+        while stack:
+            current = stack.pop()
+            for edge in current.edges:
+                for neighbour in edge.link_faces:
+                    if neighbour.index not in seen:
+                        seen.add(neighbour.index)
+                        stack.append(neighbour)
+    mesh.free()
+    return islands
 
 
 def build_animations(sources, out, manifest):
@@ -513,6 +607,7 @@ def parse_args():
     parser.add_argument('--hair-textures', default=None)
     parser.add_argument('--lod', choices=sorted(character_kit_lod.LOD_BUDGETS), default=None)
     parser.add_argument('--morphs', action='store_true')
+    parser.add_argument('--normals', default=None)
     return parser.parse_args(argv)
 
 
@@ -520,6 +615,7 @@ def main():
     args = parse_args()
     build_options['lod'] = args.lod
     build_options['morphs'] = args.morphs
+    character_kit_bake.options['normals_dir'] = args.normals
     manifest = {'bodies': {}, 'hairs': [], 'outfits': {}, 'animations': []}
     bodies = {'female': 'characters/Superhero_Female.glb', 'male': 'characters/Superhero_Male.glb'}
     for gender, rel in bodies.items():

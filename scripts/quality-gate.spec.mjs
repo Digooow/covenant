@@ -46,6 +46,7 @@ import {
   isCpdTrackedFile,
   isParityTrackedFile,
   isPrettierTrackedFile,
+  isScriptsLintFile,
 } from './verify-commit-fast.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -1137,6 +1138,10 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
   assert.equal(isPrettierTrackedFile('apps/web/src/app/app.ts'), true);
   assert.equal(isPrettierTrackedFile('apps/web/functions/api/[[path]].ts'), true);
   assert.equal(isPrettierTrackedFile('apps/web/playwright.config.ts'), true);
+  // Regressão CI: lint:scripts (Prettier via ESLint) falhou em scripts/*.mjs que o hook de commit não checava.
+  assert.equal(isScriptsLintFile('scripts/quality-gate.spec.mjs'), true);
+  assert.equal(isScriptsLintFile(String.raw`scripts\verify-commit-fast.mjs`), true);
+  assert.equal(isScriptsLintFile('apps/api/src/main.ts'), false);
   assert.equal(isPrettierTrackedFile('README.md'), false);
   assert.equal(isParityTrackedFile('apps/web/src/app/app.html'), true);
   assert.equal(
@@ -1540,10 +1545,7 @@ test('Suite 12 — Cold-Load Protected Route Hydration & UI Regression Guards', 
 });
 
 test('MEL-08-INFRA — observabilidade usa só OTel/Grafana: reporter do Sentry não pode voltar sem decisão explícita', () => {
-  for (const removed of [
-    'sentry-error-reporter.service.ts',
-    'error-reporter.port.ts',
-  ]) {
+  for (const removed of ['sentry-error-reporter.service.ts', 'error-reporter.port.ts']) {
     assert.ok(
       !fs.existsSync(path.join(REPO_ROOT, 'apps', 'api', 'src', 'common', 'telemetry', removed)),
       `${removed} foi removido (ferramenta duplicada com a stack OTel/Grafana).`,

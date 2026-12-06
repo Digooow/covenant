@@ -17,10 +17,16 @@ const PRETTIER_PATTERNS = [
   /^apps\/mcp\/src\/.*\.ts$/,
 ];
 
+const SCRIPTS_LINT_PATTERN = /^scripts\/.*\.mjs$/;
+
 const PARITY_SKIP_SEGMENTS = new Set(['node_modules', 'dist', 'coverage', '.angular']);
 
 function normalizeRelPath(rel) {
   return rel.replaceAll('\\', '/').replace(/^\.\//, '');
+}
+
+export function isScriptsLintFile(rel) {
+  return SCRIPTS_LINT_PATTERN.test(normalizeRelPath(rel));
 }
 
 export function isPrettierTrackedFile(rel) {
@@ -121,6 +127,25 @@ function checkStagedPrettier(repoRoot, prettierFiles) {
   return [`[prettier] ${detail}`];
 }
 
+function checkStagedScriptsLint(repoRoot, scriptFiles) {
+  if (scriptFiles.length === 0) {
+    return [];
+  }
+  const eslintBin = path.join(repoRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
+  if (!fs.existsSync(eslintBin)) {
+    return ['[lint:scripts] Missing local ESLint CLI at node_modules/eslint/bin/eslint.js.'];
+  }
+  const result = spawnSync(process.execPath, [eslintBin, '--max-warnings=0', ...scriptFiles], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  if (result.status === 0) {
+    return [];
+  }
+  const detail = (result.stdout || result.stderr || 'ESLint failed.').trim().slice(0, 600);
+  return [`[lint:scripts] ${detail}`];
+}
+
 export function runFastCommitChecks(repoRoot = REPO_ROOT) {
   const startMs = Date.now();
   const failures = [];
@@ -147,6 +172,9 @@ export function runFastCommitChecks(repoRoot = REPO_ROOT) {
   const prettierFiles = stagedFiles.filter((rel) => isPrettierTrackedFile(rel));
   failures.push(...checkStagedPrettier(repoRoot, prettierFiles));
 
+  const scriptFiles = stagedFiles.filter((rel) => isScriptsLintFile(rel));
+  failures.push(...checkStagedScriptsLint(repoRoot, scriptFiles));
+
   const cpdFiles = stagedFiles.filter((rel) => isCpdTrackedFile(rel));
   if (cpdFiles.length > 0) {
     const cpdEntries = cpdFiles.map((rel) => ({
@@ -170,7 +198,7 @@ export function runFastCommitChecks(repoRoot = REPO_ROOT) {
   }
 
   console.log(
-    `[verify:commit] PASSED in ${elapsedSec}s (secrets + ${parityFiles.length} staged parity + ${prettierFiles.length} staged prettier + ${cpdFiles.length} staged cpd files).`,
+    `[verify:commit] PASSED in ${elapsedSec}s (secrets + ${parityFiles.length} staged parity + ${prettierFiles.length} staged prettier + ${scriptFiles.length} staged scripts lint + ${cpdFiles.length} staged cpd files).`,
   );
   return true;
 }

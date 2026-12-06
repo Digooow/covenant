@@ -22,7 +22,7 @@ flowchart TD
   LoginModal -->|"Sessão BFF Válida"| AuthRoutes["Módulos Protegidos (authGuard)"]
   AuthRoutes --> DevkitRoute["/devkit (Assistente Devkit IA + RAG + HITL)"]
   AuthRoutes --> BooksRoute["/biblioteca (Livros dos Jogadores: estante, leitura, escrita e assinatura)"]
-  AuthRoutes --> ExploreRoute["/mundo/explorar (Personagem modular 3D + Havok + Sandbox HUD)"]
+  AuthRoutes --> ExploreRoute["/mundo/explorar (Mundo 3D compartilhado + personagem modular + Havok + Sandbox HUD)"]
   AuthRoutes --> AdminRoute["/admin (Ops Console ADMIN + 2FA via adminGuard)"]
   AuthRoutes --> WorldRoute["/mundo (Explorável 3D — Em Construção)"]
   AuthRoutes --> CombatRoute["/combate (Combate Tático — Em Construção)"]
@@ -58,6 +58,7 @@ flowchart TD
 | **`DevkitAgentStore`** | Execução do grafo LangGraph via BFF, exibição de fontes RAG, catálogo `@covenant/mcp` e aprovação humana HITL em `/devkit` | `covenant-api` `/api/v1/devkit-agent/*` |
 | **`AdminConsoleStore` & `AdminApiClient`** | Abas do Ops Console (`/admin`), filtros paginados, confirmação em duas etapas para retry Outbox e limpeza controlada de cache Redis | `covenant-api` `/api/v1/admin/*` |
 | **`SeoMetaService`** | Atualização reativa de `<title>`, `<meta name="description">`, `robots` (`index,follow` vs `noindex,nofollow`), Open Graph e link canônico por rota sem inline scripts | `Router` (`NavigationEnd`) + Angular `Title`/`Meta` |
+| **`WorldTouchInputStore`** (escopo de componente) | Direcional virtual e botão `Pular` do `cov-world-touch-controls`, exibidos só em telas de toque (`hover: none` + `pointer: coarse`); zona morta `0,18` e corrida ao empurrar até a borda (`0,88`), mesclado ao teclado por `mergeChibiInputs` | Memória (sem persistência) |
 | **`SandboxHudStore`** (escopo de componente) | Slot ativo da hotbar (`1`–`8`) e janela aberta da HUD sandbox (`inventory` / `journal`, atalhos `I` / `J`) montada em [`WorldSandboxPageComponent`](../apps/web/src/app/features/world-sandbox/world-sandbox-page.component.ts) (`/mundo/explorar`) | Estado efêmero local de [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.ts) |
 
 ### HUD Sandbox de Gameplay (`cov-sandbox-hud`)

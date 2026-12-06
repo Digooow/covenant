@@ -30,6 +30,22 @@ export const CHIBI_MOVEMENT = {
 
 const TAU = Math.PI * 2;
 
+function clampAxis(value: number): number {
+  return Math.min(1, Math.max(-1, value));
+}
+
+export function mergeChibiInputs(
+  primary: ChibiInputState,
+  secondary: ChibiInputState,
+): ChibiInputState {
+  return {
+    forward: clampAxis(primary.forward + secondary.forward),
+    right: clampAxis(primary.right + secondary.right),
+    run: primary.run || secondary.run,
+    jump: primary.jump || secondary.jump,
+  };
+}
+
 export function cameraHeadingFromAlpha(alpha: number): number {
   return Math.atan2(-Math.cos(alpha), -Math.sin(alpha));
 }

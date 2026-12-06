@@ -2,7 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { WORLD_SYNC_LIMITS, type WorldAvatarState, seededCharacterKitLook } from '@covenant/shared';
+import {
+  DEFAULT_WORLD_MAP_ID,
+  WORLD_SYNC_LIMITS,
+  type WorldAvatarState,
+  getWorldMapLayout,
+  nearestImage,
+  seededCharacterKitLook,
+  worldPeriod,
+} from '@covenant/shared';
 import { WORLD_SANDBOX_MOUNTER } from '../../core/engine-ports/world-sandbox.port';
 import { QualityStore } from '../../core/stores/quality.store';
 import { WorldSandboxPageComponent } from './world-sandbox-page.component';
@@ -138,6 +146,17 @@ describe('RemoteAvatarBuffer (interpolação)', () => {
     expect(wrapped?.position.x).toBeCloseTo(3);
     expect(Math.abs(wrapped?.yawRad ?? 0)).toBeCloseTo(Math.PI);
     expect(buffer.sample(5_000)?.position.x).toBe(4);
+  });
+
+  it('keeps a remote avatar continuous when it crosses the world seam', () => {
+    const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+    const half = worldPeriod(layout).x / 2;
+    const buffer = new RemoteAvatarBuffer(100, (previous, next) =>
+      nearestImage(layout, previous, next),
+    );
+    buffer.push(avatarState(1, half - 1), 1_000);
+    buffer.push(avatarState(2, -half + 1), 1_100);
+    expect(buffer.sample(1_150)?.position.x).toBeCloseTo(half, 3);
   });
 
   it('drops replayed or out-of-order sequences', () => {

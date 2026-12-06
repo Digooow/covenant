@@ -13,6 +13,7 @@ O **Redis 7** atua como camada em memória de baixíssima latência (`< 5ms`) co
 | **Orçamento Diário IA (`Onda 5` EDoS)** | `covenant:ai:budget:{accountId}:{YYYY-MM-DD}` | Contador Lua (`incrementByWithTtl`) | `86400s` (`24h`) |
 | **Idempotência Kafka** | `idemp:{consumerGroup}:{eventId}` | `SET ... NX EX 86400` (com rollback no `catch`) | `24h` |
 | **Presença de Avatares (`WorldPresenceStore`)** | `world:presence:{mapId}` (accountId -> estado JSON) + `world:presence:{mapId}:seen` (heartbeat ms) | Hash + Sorted Set via Lua atômico (upsert, snapshot com poda, remoção); hash tag `{mapId}` mantém o mesmo slot no Upstash/Cluster | `45s` por heartbeat, escrita coalescida a cada `500ms` |
+| **Última Posição no Mundo (`WorldLastPositionStore`)** | `world:last-position:{mapId}:{accountId}` (JSON `{x,y,z}`) | `SET ... EX` com TTL de `30` dias, gravado a cada `5s` de movimento e na saída do mapa; validado por `WorldVector3Schema` na leitura | Faz o jogador voltar ao ponto onde parou; posição fora da área ou abaixo do terreno cai no ponto de spawn |
 | **Combate (Roadmap `MEL-14`)** | `combat:room:{matchId}` | Hash / Sorted Set | `45s` por heartbeat |
 
 ---
@@ -71,6 +72,6 @@ sequenceDiagram
 ## 5. Sincronização de Avatares em Tempo Real (`/ws/world-sync`)
 
 - **Handshake autenticado:** o `WorldSyncGateway` exige origem permitida (`CORS_ORIGINS`, anti Cross-Site WebSocket Hijacking) e cookie de sessão BFF em estado `AUTHENTICATED`; caso contrário emite `world:sync-error` e desconecta.
-- **Fluxo:** `world:join { mapId }` -> sala `map:{mapId}` + `world:snapshot` (lido do Redis) -> cliente envia `world:move` a `10 Hz` -> servidor valida com `resolveAuthoritativeMove` (sequência, limites do mundo, distância máxima por janela) -> retransmite `world:avatar-state` para a sala e devolve `world:move-corrected` quando reprojeta um passo inválido -> `world:avatar-left` ao desconectar.
+- **Fluxo:** `world:join { mapId }` -> sala `map:{mapId}` + `world:spawn { mapId, position, restored }` (última posição salva ou ponto da praça central espalhado por conta via `spawnPointFor`) + `world:snapshot` (lido do Redis) -> cliente envia `world:move` a `10 Hz` -> servidor valida com `resolveAuthoritativeMove` (sequência, limites do mundo, volta nas bordas do mapa com `wrapPosition` e distância pela emenda com `wrappedPlanarDelta` em `world-map-layout.ts`, distância máxima por janela, âncora iniciada no spawn para o primeiro passo não teleportar) -> retransmite `world:avatar-state` para a sala e devolve `world:move-corrected` quando reprojeta um passo inválido -> `world:avatar-left` ao desconectar.
 - **Custos Upstash:** só o upsert coalescido (`2` comandos/s por jogador ativo) e um snapshot por entrada no mapa tocam o Redis; o *fan-out* de posições é feito pelo Socket.IO.
 - **Próximo passo para múltiplas réplicas:** o *fan-out* hoje é por instância. Ao escalar o Container App para mais de uma réplica, adicionar o adapter Redis do Socket.IO (ou Redis Streams) para propagar `world:avatar-state` entre instâncias.

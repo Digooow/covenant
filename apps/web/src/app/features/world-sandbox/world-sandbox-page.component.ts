@@ -12,7 +12,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DEFAULT_CHARACTER_KIT_LOOK, DEFAULT_WORLD_MAP_ID } from '@covenant/shared';
+import {
+  DEFAULT_CHARACTER_KIT_LOOK,
+  DEFAULT_WORLD_MAP_ID,
+  getWorldMapLayout,
+} from '@covenant/shared';
 import {
   WORLD_SANDBOX_MOUNTER,
   type WorldSandboxSceneController,
@@ -24,9 +28,11 @@ import { SandboxHudComponent } from '../../shared/sandbox-hud/sandbox-hud.compon
 import type {
   HudInventoryItem,
   HudJournalEntry,
-  HudVitalsSnapshot,
 } from '../../shared/sandbox-hud/sandbox-hud.models';
+import { toHudVitals } from './world-sandbox-hud.mappers';
 import { WorldSyncStore, type WorldSyncStatus } from './services/world-sync.store';
+import { WorldTouchInputStore } from './services/world-touch-input.store';
+import { WorldTouchControlsComponent } from './touch-controls/world-touch-controls.component';
 
 const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
   idle: 'Sincronização inativa',
@@ -36,24 +42,11 @@ const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
   unauthenticated: 'Sessão expirada · modo solo',
 };
 
-const DEFAULT_SANDBOX_VITALS: HudVitalsSnapshot = {
-  hpCurrent: 160,
-  hpMax: 160,
-  staminaCurrent: 120,
-  staminaMax: 120,
-  manaCurrent: 90,
-  manaMax: 90,
-  hungerCurrent: 100,
-  thirstCurrent: 100,
-  fatigueCurrent: 0,
-  carryCapacityKg: 45,
-};
-
 @Component({
   selector: 'cov-world-sandbox-page',
-  imports: [SandboxHudComponent],
+  imports: [SandboxHudComponent, WorldTouchControlsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [WorldSyncStore],
+  providers: [WorldSyncStore, WorldTouchInputStore],
   templateUrl: './world-sandbox-page.component.html',
   styleUrl: './world-sandbox-page.component.scss',
   host: { '(window:resize)': 'onResize()' },
@@ -65,6 +58,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly quality = inject(QualityStore);
   private readonly loadMounter = inject(WORLD_SANDBOX_MOUNTER);
   readonly sync = inject(WorldSyncStore);
+  private readonly touchInput = inject(WorldTouchInputStore);
+  readonly mapLayout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('worldCanvas');
   private controller: WorldSandboxSceneController | null = null;
@@ -88,24 +83,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
     () => this.roster.activeCharacter()?.name ?? this.auth.account()?.username ?? 'Viajante Livre',
   );
 
-  readonly hudVitals = computed<HudVitalsSnapshot>(() => {
-    const vitals = this.roster.activeCharacter()?.vitals;
-    if (!vitals) {
-      return DEFAULT_SANDBOX_VITALS;
-    }
-    return {
-      hpCurrent: vitals.hpCurrent,
-      hpMax: vitals.hpMax,
-      staminaCurrent: vitals.staminaCurrent,
-      staminaMax: vitals.staminaMax,
-      manaCurrent: vitals.manaCurrent,
-      manaMax: vitals.manaMax,
-      hungerCurrent: vitals.hungerCurrent,
-      thirstCurrent: vitals.thirstCurrent,
-      fatigueCurrent: vitals.fatigueCurrent,
-      carryCapacityKg: vitals.carryCapacityKg,
-    };
-  });
+  readonly hudVitals = computed(() => toHudVitals(this.roster.activeCharacter()?.vitals));
 
   readonly hudItems = computed<readonly HudInventoryItem[]>(() => {
     const kit = this.roster.activeCharacter()?.starterKit ?? [];
@@ -123,8 +101,12 @@ export class WorldSandboxPageComponent implements OnDestroy {
     const entries: HudJournalEntry[] = [
       {
         id: 'world-map',
-        title: `Mapa ativo: ${DEFAULT_WORLD_MAP_ID}`,
-        summary: `Estado da rede: ${this.syncLabel()}. Use WASD para caminhar pela ilha de testes.`,
+        title: `Mapa ativo: ${this.mapLayout.displayName}`,
+        summary: `Estado da rede: ${this.syncLabel()}. ${
+          this.sync.restoredPosition()
+            ? 'Você voltou ao ponto onde parou.'
+            : 'Você chegou pela praça central.'
+        } Use WASD ou o direcional de toque para explorar.`,
         recordedAt: 'Agora',
       },
     ];
@@ -191,6 +173,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
       const mount = await this.loadMounter();
       const controller = await mount({
         canvas,
+        mapId: this.mapLayout.mapId,
+        touchInput: this.touchInput,
         tier: this.quality.tier(),
         reducedMotion: this.quality.reducedMotion(),
         look: this.look(),
@@ -204,7 +188,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
       this.controller = controller;
       controller.setLook(this.look());
       this.sceneState.set('ready');
-      this.sync.connect(DEFAULT_WORLD_MAP_ID);
+      this.sync.connect(this.mapLayout.mapId);
     } catch {
       this.sceneState.set('failed');
     } finally {

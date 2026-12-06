@@ -92,7 +92,7 @@ export class WorldSyncGateway
       return;
     }
     const { mapId } = parsed.data;
-    const { snapshot, left } = await this.worldSync.join(
+    const { snapshot, left, spawn } = await this.worldSync.join(
       client.id,
       account,
       mapId,
@@ -104,6 +104,7 @@ export class WorldSyncGateway
     this.announceLeft(left);
     client.data.mapId = mapId;
     await client.join(buildMapRoom(mapId));
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.SPAWN, spawn);
     client.emit(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, snapshot);
   }
 

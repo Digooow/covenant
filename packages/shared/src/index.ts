@@ -45,3 +45,6 @@ export {
   type CharacterKitPartFile,
   type CharacterKitSlot,
 } from './domain/character-kit';
+export * from './domain/world-map-layout';
+export * from './domain/world-hex-grid';
+export * from './domain/world-terrain-field';

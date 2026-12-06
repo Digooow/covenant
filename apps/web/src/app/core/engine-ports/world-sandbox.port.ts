@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import type {
   AvatarLocomotion,
-  CharacterBodyModel,
+  CharacterKitLook,
   HardwareTier,
   WorldVector3,
 } from '@covenant/shared';
@@ -31,14 +31,14 @@ export interface WorldSandboxSceneOptions {
   readonly canvas: HTMLCanvasElement;
   readonly tier: HardwareTier;
   readonly reducedMotion: boolean;
-  readonly bodyModel: CharacterBodyModel;
+  readonly look: CharacterKitLook;
   readonly sync: WorldSyncPort;
   readonly onContextLost: () => void;
 }
 
 export interface WorldSandboxSceneController {
   readonly setReducedMotion: (reduced: boolean) => void;
-  readonly setBodyModel: (bodyModel: CharacterBodyModel) => void;
+  readonly setLook: (look: CharacterKitLook) => void;
   readonly resetCamera: () => void;
   readonly resize: () => void;
   readonly dispose: () => void;

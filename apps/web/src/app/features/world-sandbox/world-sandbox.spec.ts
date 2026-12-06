@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { WORLD_SYNC_LIMITS, type WorldAvatarState } from '@covenant/shared';
+import { WORLD_SYNC_LIMITS, type WorldAvatarState, seededCharacterKitLook } from '@covenant/shared';
 import { WORLD_SANDBOX_MOUNTER } from '../../core/engine-ports/world-sandbox.port';
 import { QualityStore } from '../../core/stores/quality.store';
 import { WorldSandboxPageComponent } from './world-sandbox-page.component';
@@ -18,12 +18,8 @@ import {
   shortestAngleDelta,
   yawFromPlanarVelocity,
 } from './services/chibi-locomotion.model';
-import { computeChibiPose } from './services/chibi-pose.model';
-import {
-  adventurerBoneAngles,
-  adventurerBoneKey,
-  seededBodyModel,
-} from './services/adventurer-pose.model';
+import { createRemoteAvatarsView } from './services/remote-avatars.view';
+import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
 import { WorldSyncStore } from './services/world-sync.store';
 
@@ -100,25 +96,31 @@ describe('Chibi locomotion model', () => {
     expect(resolveLocomotion({ grounded: false, verticalSpeed: -2, planarSpeed: 0 })).toBe('fall');
   });
 
-  it('reads keyboard codes into input and softens poses with reduced motion', () => {
+  it('reads keyboard codes into input', () => {
     const input = readChibiInput(new Set(['KeyW', 'ArrowLeft', 'ShiftLeft']), true);
     expect(input).toEqual({ forward: 1, right: -1, run: true, jump: true });
     expect(readChibiInput(new Set(['KeyW', 'KeyS']), false).forward).toBe(0);
-
-    const full = computeChibiPose('run', 0.13, false);
-    const soft = computeChibiPose('run', 0.13, true);
-    expect(Math.abs(soft.limbSwingRad)).toBeLessThan(Math.abs(full.limbSwingRad));
-    expect(computeChibiPose('jump', 1, false).squashY).toBeGreaterThan(1);
   });
 
-  it('maps the procedural gait onto opposite adventurer limbs', () => {
-    const angles = adventurerBoneAngles(computeChibiPose('run', 0.13, false));
-    expect(angles['UpperLeg.L']).toBeCloseTo(-(angles['UpperLeg.R'] ?? 0));
-    expect(Math.sign(angles['UpperArm.L'] ?? 0)).toBe(-Math.sign(angles['UpperLeg.L'] ?? 0));
-    expect(Math.min(angles['LowerLeg.L'] ?? 0, angles['LowerLeg.R'] ?? 0)).toBe(0);
-    expect(adventurerBoneKey('remote-1:UpperArm.L')).toBe('UpperArmL');
-    expect(seededBodyModel(ACCOUNT_ID)).toBe(seededBodyModel(ACCOUNT_ID));
-    expect(new Set(['a', 'b', 'c', 'd'].map(seededBodyModel)).size).toBe(2);
+  it('loads the seeded remote character kit only once while it is pending', () => {
+    const load = vi.fn(() => new Promise<never>(() => undefined));
+    const assets = { load, scene: {} } as unknown as CharacterKitAssets;
+    const view = createRemoteAvatarsView(assets);
+    const remote = {
+      accountId: ACCOUNT_ID,
+      username: 'remota',
+      position: { x: 0, y: 0, z: 0 },
+      yawRad: 0,
+      locomotion: 'walk',
+    } as const;
+    view.render([remote], false);
+    const firstBatch = load.mock.calls.length;
+    view.render([remote], false);
+    expect(firstBatch).toBeGreaterThan(2);
+    expect(load).toHaveBeenCalledTimes(firstBatch);
+    expect(load).toHaveBeenCalledWith('/assets/game/models/kit/chr_kit_animations_base.glb');
+    expect(seededCharacterKitLook(ACCOUNT_ID)).toEqual(seededCharacterKitLook(ACCOUNT_ID));
+    view.dispose();
   });
 });
 

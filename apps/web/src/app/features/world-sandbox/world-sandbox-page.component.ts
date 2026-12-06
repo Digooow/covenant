@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { type CharacterBodyModel, DEFAULT_WORLD_MAP_ID } from '@covenant/shared';
+import { DEFAULT_CHARACTER_KIT_LOOK, DEFAULT_WORLD_MAP_ID } from '@covenant/shared';
 import {
   WORLD_SANDBOX_MOUNTER,
   type WorldSandboxSceneController,
@@ -80,8 +80,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   readonly syncLabel = computed(() => SYNC_STATUS_LABELS[this.sync.status()]);
   readonly syncOnline = computed(() => this.sync.status() === 'online');
 
-  readonly bodyModel = computed<CharacterBodyModel>(
-    () => this.roster.activeCharacter()?.appearance.bodyModel ?? 'male',
+  readonly look = computed(
+    () => this.roster.activeCharacter()?.appearance ?? DEFAULT_CHARACTER_KIT_LOOK,
   );
 
   readonly hudCharacterName = computed(
@@ -164,7 +164,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
       const reduced = this.quality.reducedMotion();
       this.controller?.setReducedMotion(reduced);
     });
-    effect(() => this.controller?.setBodyModel(this.bodyModel()));
+    effect(() => this.controller?.setLook(this.look()));
   }
 
   onHotbarSlotActivated(slotIndex: number): void {
@@ -193,7 +193,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         canvas,
         tier: this.quality.tier(),
         reducedMotion: this.quality.reducedMotion(),
-        bodyModel: this.bodyModel(),
+        look: this.look(),
         sync: this.sync,
         onContextLost: () => this.sceneState.set('failed'),
       });
@@ -202,7 +202,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         return;
       }
       this.controller = controller;
-      controller.setBodyModel(this.bodyModel());
+      controller.setLook(this.look());
       this.sceneState.set('ready');
       this.sync.connect(DEFAULT_WORLD_MAP_ID);
     } catch {

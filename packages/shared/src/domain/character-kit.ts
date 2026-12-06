@@ -1,0 +1,201 @@
+import type { AvatarLocomotion } from '../schemas/world-sync.schemas';
+import {
+  CHARACTER_HAIR_COLORS,
+  CHARACTER_HAIR_STYLES,
+  CHARACTER_OUTFIT_STYLES,
+  CHARACTER_SKIN_TONES,
+  type CharacterBodyModel,
+  type CharacterHairColor,
+  type CharacterHairStyle,
+  type CharacterOutfitStyle,
+  type CharacterSkinTone,
+} from './character-presets';
+
+export const CHARACTER_KIT_BASE_URL = '/assets/game/models/kit';
+
+const KIT_FILE_PREFIX = `${CHARACTER_KIT_BASE_URL}/chr_kit`;
+
+export const CHARACTER_KIT_SLOTS = ['head', 'torso', 'arms', 'legs', 'feet'] as const;
+export type CharacterKitSlot = (typeof CHARACTER_KIT_SLOTS)[number];
+
+export const CHARACTER_KIT_OUTFITS = ['peasant', 'ranger'] as const;
+export type CharacterKitOutfit = (typeof CHARACTER_KIT_OUTFITS)[number];
+
+export const CHARACTER_KIT_HAIRS = [
+  'simpleparted',
+  'long',
+  'buns',
+  'buzzed',
+  'buzzedfemale',
+  'beard',
+] as const;
+export type CharacterKitHair = (typeof CHARACTER_KIT_HAIRS)[number];
+
+export const CHARACTER_KIT_CLIPS = [
+  'idle',
+  'walk',
+  'run',
+  'sprint',
+  'jump_start',
+  'jump',
+  'jump_land',
+  'sword_idle',
+  'sword_attack',
+  'spell_cast',
+  'hit',
+  'death',
+  'interact',
+  'roll',
+] as const;
+export type CharacterKitClip = (typeof CHARACTER_KIT_CLIPS)[number];
+
+export type CharacterKitEquipment = Readonly<Partial<Record<CharacterKitSlot, CharacterKitOutfit>>>;
+
+export interface CharacterKitLoadout {
+  readonly bodyModel: CharacterBodyModel;
+  readonly hair: CharacterKitHair | null;
+  readonly equipment: CharacterKitEquipment;
+  readonly skinColorHex: string;
+  readonly hairColorHex: string;
+}
+
+export interface CharacterKitLook {
+  readonly bodyModel: CharacterBodyModel;
+  readonly skinTone: CharacterSkinTone;
+  readonly hairStyle: CharacterHairStyle;
+  readonly hairColor: CharacterHairColor;
+  readonly outfitStyle: CharacterOutfitStyle;
+}
+
+export const DEFAULT_CHARACTER_KIT_LOOK: CharacterKitLook = {
+  bodyModel: 'male',
+  skinTone: 'ochre',
+  hairStyle: 'short',
+  hairColor: 'obsidian',
+  outfitStyle: 'tunic',
+};
+
+const SKIN_TONE_HEX: Readonly<Record<CharacterSkinTone, string>> = {
+  porcelain: '#fee4c2',
+  sand: '#f1c9a5',
+  ochre: '#e0a878',
+  bronze: '#c98b5b',
+  umber: '#a56a3f',
+  ebony: '#7a4a2c',
+};
+
+const HAIR_COLOR_HEX: Readonly<Record<CharacterHairColor, string>> = {
+  obsidian: '#1c1f26',
+  chestnut: '#8b5a34',
+  copper: '#a6501b',
+  wheat: '#e6c277',
+  ash: '#aea99d',
+  indigo: '#3a419a',
+};
+
+const HAIR_BY_STYLE: Readonly<
+  Record<CharacterHairStyle, Readonly<Record<CharacterBodyModel, CharacterKitHair>>>
+> = {
+  short: { male: 'simpleparted', female: 'buzzedfemale' },
+  long: { male: 'long', female: 'long' },
+  braid: { male: 'buns', female: 'buns' },
+  curly: { male: 'simpleparted', female: 'long' },
+  hooded: { male: 'buzzed', female: 'buzzedfemale' },
+  shaved: { male: 'buzzed', female: 'buzzedfemale' },
+};
+
+const FULL_RANGER: CharacterKitEquipment = {
+  head: 'ranger',
+  torso: 'ranger',
+  arms: 'ranger',
+  legs: 'ranger',
+  feet: 'ranger',
+};
+
+const EQUIPMENT_BY_OUTFIT: Readonly<Record<CharacterOutfitStyle, CharacterKitEquipment>> = {
+  tunic: { torso: 'peasant', arms: 'peasant', legs: 'peasant', feet: 'peasant' },
+  cloak: { torso: 'ranger', arms: 'ranger', legs: 'ranger', feet: 'ranger' },
+  apron: { torso: 'peasant', legs: 'peasant', feet: 'ranger' },
+  vest: { torso: 'ranger', legs: 'peasant', feet: 'ranger' },
+};
+
+const CLIP_BY_LOCOMOTION: Readonly<Record<AvatarLocomotion, CharacterKitClip>> = {
+  idle: 'idle',
+  walk: 'walk',
+  run: 'run',
+  jump: 'jump',
+  fall: 'jump',
+};
+
+export function characterKitClipFor(locomotion: AvatarLocomotion): CharacterKitClip {
+  return CLIP_BY_LOCOMOTION[locomotion];
+}
+
+export function characterKitBodyFile(bodyModel: CharacterBodyModel): string {
+  return `${KIT_FILE_PREFIX}_body_${bodyModel}.glb`;
+}
+
+export function characterKitHairFile(
+  hair: CharacterKitHair,
+  bodyModel: CharacterBodyModel,
+): string {
+  return `${KIT_FILE_PREFIX}_hair_${hair}-${bodyModel}.glb`;
+}
+
+export function characterKitOutfitFile(
+  outfit: CharacterKitOutfit,
+  bodyModel: CharacterBodyModel,
+  slot: CharacterKitSlot,
+): string {
+  return `${KIT_FILE_PREFIX}_outfit_${outfit}-${bodyModel}-${slot}.glb`;
+}
+
+export function characterKitAnimationFile(): string {
+  return `${KIT_FILE_PREFIX}_animations_base.glb`;
+}
+
+export interface CharacterKitPartFile {
+  readonly slot: CharacterKitSlot | 'hair';
+  readonly url: string;
+}
+
+export function characterKitPartFiles(loadout: CharacterKitLoadout): CharacterKitPartFile[] {
+  const parts: CharacterKitPartFile[] = [];
+  for (const slot of CHARACTER_KIT_SLOTS) {
+    const outfit = loadout.equipment[slot];
+    if (outfit) parts.push({ slot, url: characterKitOutfitFile(outfit, loadout.bodyModel, slot) });
+  }
+  if (loadout.hair && !loadout.equipment.head) {
+    parts.push({ slot: 'hair', url: characterKitHairFile(loadout.hair, loadout.bodyModel) });
+  }
+  return parts;
+}
+
+export function resolveCharacterKitLoadout(look: CharacterKitLook): CharacterKitLoadout {
+  const hooded = look.hairStyle === 'hooded';
+  return {
+    bodyModel: look.bodyModel,
+    hair: HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
+    equipment: hooded ? FULL_RANGER : EQUIPMENT_BY_OUTFIT[look.outfitStyle],
+    skinColorHex: SKIN_TONE_HEX[look.skinTone],
+    hairColorHex: HAIR_COLOR_HEX[look.hairColor],
+  };
+}
+
+function seededIndex(seed: string, salt: number, size: number): number {
+  let hash = salt;
+  for (const char of seed) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  return hash % size;
+}
+
+export function seededCharacterKitLook(seed: string): CharacterKitLook {
+  return {
+    bodyModel: seededIndex(seed, 1, 2) === 0 ? 'male' : 'female',
+    skinTone: CHARACTER_SKIN_TONES[seededIndex(seed, 2, CHARACTER_SKIN_TONES.length)] ?? 'ochre',
+    hairStyle: CHARACTER_HAIR_STYLES[seededIndex(seed, 3, CHARACTER_HAIR_STYLES.length)] ?? 'short',
+    hairColor:
+      CHARACTER_HAIR_COLORS[seededIndex(seed, 4, CHARACTER_HAIR_COLORS.length)] ?? 'obsidian',
+    outfitStyle:
+      CHARACTER_OUTFIT_STYLES[seededIndex(seed, 5, CHARACTER_OUTFIT_STYLES.length)] ?? 'tunic',
+  };
+}

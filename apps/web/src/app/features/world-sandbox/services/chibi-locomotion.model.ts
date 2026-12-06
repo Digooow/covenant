@@ -15,7 +15,7 @@ export interface PlanarVelocity {
 export const IDLE_CHIBI_INPUT: ChibiInputState = { forward: 0, right: 0, run: false, jump: false };
 
 export const CHIBI_MOVEMENT = {
-  HEIGHT_M: 1.65,
+  HEIGHT_M: 1.75,
   CAPSULE_RADIUS_M: 0.3,
   WALK_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS * 0.9,
   RUN_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS * 0.9,

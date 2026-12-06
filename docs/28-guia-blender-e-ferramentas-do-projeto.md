@@ -21,7 +21,10 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
    - `npm run assets:gate`: audita o [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json), convenção de nomes (`chr_`, `crt_`, `itm_`, `ico_`, `env_`, `ui_`, `vfx_`, `tex_`, `fnt_`, `mus_`) e bloqueia licenças copyleft incompatíveis (`GPL`, `AGPL`, `CC-BY-SA`).
 4. **Blender via MCP (`mcp-for-blender`):**
    - Configurado em [`.mcp.json`](../.mcp.json) via `uvx mcp-for-blender` (requer [`uv`](https://docs.astral.sh/uv/) no `PATH` e add-on ativo dentro do Blender). Permite que o agente de IDE inspecione a cena, ajuste materiais/câmera e execute scripts no Blender ao vivo.
-5. **Regras de Ouro de Versionamento:**
+5. **Kit de Personagem Modular ([`scripts/blender/character_kit_build.py`](../scripts/blender/character_kit_build.py)):**
+   - `python character_kit_build.py -- --src art-source/<pacote> --out <pasta> --hair-textures <pasta>` (Blender 4.2+ ou `bpy`): separa o corpo em `Body_<slot>`, divide as roupas por slot, remove o osso `root` (rig de 64 ossos exigido pelo `assets:gate`), ajusta cada cabelo ao crânio dos dois corpos, neutraliza pele/cabelo para tingimento em runtime, quantiza as texturas das roupas na ATLAS-82 e exporta `chr_kit_*.glb` com Draco + WebP 512 px.
+   - Saída copiada para `apps/web/public/assets/game/models/kit/` e registrada no `asset-manifest.json` (a suíte 9 de `quality-gate.spec.mjs` exige GLB ↔ manifesto em sincronia).
+6. **Regras de Ouro de Versionamento:**
    - Arquivos-fonte pesados (`.blend`, `.kra`, `.psd`, `.aseprite`, `art-source/`) ficam **fora do Git** (`.gitignore`). Apenas os **exportados finais** vão para `apps/web/public/assets/game/`.
 
 ---

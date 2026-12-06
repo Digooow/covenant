@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CHARACTER_KIT_SLOTS,
+  DEFAULT_CHARACTER_KIT_LOOK,
+  characterKitBodyFile,
+  characterKitHairFile,
+  characterKitClipFor,
+  characterKitOutfitFile,
+  characterKitPartFiles,
+  resolveCharacterKitLoadout,
+  seededCharacterKitLook,
+} from './character-kit';
+
+describe('character-kit (personagens modulares)', () => {
+  it('resolves an appearance into body, hair, colors and per-slot equipment', () => {
+    const loadout = resolveCharacterKitLoadout({
+      bodyModel: 'female',
+      skinTone: 'bronze',
+      hairStyle: 'long',
+      hairColor: 'copper',
+      outfitStyle: 'tunic',
+    });
+    expect(loadout.hair).toBe('long');
+    expect(loadout.skinColorHex).toBe('#c98b5b');
+    expect(loadout.equipment).toEqual({
+      torso: 'peasant',
+      arms: 'peasant',
+      legs: 'peasant',
+      feet: 'peasant',
+    });
+  });
+
+  it('equips the full ranger set with hood for the hooded style', () => {
+    const loadout = resolveCharacterKitLoadout({
+      bodyModel: 'male',
+      skinTone: 'ochre',
+      hairStyle: 'hooded',
+      hairColor: 'obsidian',
+      outfitStyle: 'tunic',
+    });
+    expect(Object.keys(loadout.equipment).sort()).toEqual([...CHARACTER_KIT_SLOTS].sort());
+    expect(loadout.equipment.head).toBe('ranger');
+  });
+
+  it('builds asset urls and animation clips from typed keys', () => {
+    expect(characterKitBodyFile('male')).toBe('/assets/game/models/kit/chr_kit_body_male.glb');
+    expect(characterKitOutfitFile('ranger', 'female', 'feet')).toBe(
+      '/assets/game/models/kit/chr_kit_outfit_ranger-female-feet.glb',
+    );
+    expect(characterKitHairFile('buns', 'male')).toBe(
+      '/assets/game/models/kit/chr_kit_hair_buns-male.glb',
+    );
+    expect(characterKitClipFor('run')).toBe('run');
+    expect(characterKitClipFor('fall')).toBe(characterKitClipFor('jump'));
+  });
+
+  it('lists one file per equipped slot and drops hair under a head piece', () => {
+    const bare = resolveCharacterKitLoadout({
+      bodyModel: 'male',
+      skinTone: 'sand',
+      hairStyle: 'long',
+      hairColor: 'copper',
+      outfitStyle: 'apron',
+    });
+    expect(characterKitPartFiles(bare).map((part) => part.slot)).toEqual([
+      'torso',
+      'legs',
+      'feet',
+      'hair',
+    ]);
+    const hooded = resolveCharacterKitLoadout({
+      ...DEFAULT_CHARACTER_KIT_LOOK,
+      hairStyle: 'hooded',
+    });
+    const slots = characterKitPartFiles(hooded).map((part) => part.slot);
+    expect(slots).toContain('head');
+    expect(slots).not.toContain('hair');
+  });
+
+  it('seeds a stable look for remote players', () => {
+    expect(seededCharacterKitLook('conta-a')).toEqual(seededCharacterKitLook('conta-a'));
+    const bodies = new Set(
+      Array.from({ length: 20 }, (_, index) => seededCharacterKitLook(`conta-${index}`).bodyModel),
+    );
+    expect(bodies.size).toBe(2);
+  });
+});

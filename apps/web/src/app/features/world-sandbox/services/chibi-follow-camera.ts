@@ -3,9 +3,9 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { cameraHeadingFromAlpha } from './chibi-locomotion.model';
 
-const TARGET_HEIGHT_M = 1.15;
-const DEFAULT_RADIUS_M = 5.5;
-const DEFAULT_BETA_RAD = 1.12;
+const TARGET_HEIGHT_M = 0.9;
+const DEFAULT_RADIUS_M = 12;
+const DEFAULT_BETA_RAD = 0.86;
 const FOLLOW_RATE_PER_SEC = 10;
 
 export interface ChibiFollowCamera {
@@ -29,13 +29,13 @@ export function createChibiFollowCamera(
     target,
     scene,
   );
-  camera.fov = (50 * Math.PI) / 180;
+  camera.fov = (40 * Math.PI) / 180;
   camera.minZ = 0.1;
   camera.maxZ = 200;
-  camera.lowerRadiusLimit = 2.4;
-  camera.upperRadiusLimit = 10;
+  camera.lowerRadiusLimit = 6;
+  camera.upperRadiusLimit = 18;
   camera.lowerBetaLimit = 0.35;
-  camera.upperBetaLimit = 1.42;
+  camera.upperBetaLimit = 1.2;
   camera.wheelDeltaPercentage = 0.01;
   camera.panningSensibility = 0;
   camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');

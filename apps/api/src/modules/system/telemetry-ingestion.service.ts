@@ -6,10 +6,6 @@ import {
   TelemetryIngestAckSchema,
 } from '@covenant/shared';
 import {
-  ERROR_REPORTER_PORT,
-  type ErrorReporterPort,
-} from '../../common/telemetry/error-reporter.port';
-import {
   redactSensitiveText,
   StructuredLoggerService,
 } from '../../common/telemetry/structured-logger.service';
@@ -25,9 +21,6 @@ export class TelemetryIngestionService {
     @Optional()
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
-    @Optional()
-    @Inject(ERROR_REPORTER_PORT)
-    private readonly errorReporter?: ErrorReporterPort,
   ) {}
 
   ingestRumBatch(
@@ -64,21 +57,6 @@ export class TelemetryIngestionService {
         traceId: resolvedTraceId,
       },
     );
-
-    const clientError = new Error(safeMessage);
-    clientError.name = report.name;
-    if (report.stack) {
-      clientError.stack = redactSensitiveText(report.stack);
-    }
-
-    void this.errorReporter?.captureException({
-      source: 'web',
-      exception: clientError,
-      errorCode,
-      route: safeRoute,
-      traceId: resolvedTraceId,
-      tags: report.tier ? { hardware_tier: report.tier } : undefined,
-    });
 
     return TelemetryIngestAckSchema.parse({
       accepted: true,

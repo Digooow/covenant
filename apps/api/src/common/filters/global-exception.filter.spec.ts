@@ -5,7 +5,6 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { RequestWithTrace } from '../middleware/correlation.middleware';
-import type { ErrorReporterPort } from '../telemetry/error-reporter.port';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
 import type { TelemetryMetricsPort } from '../telemetry/telemetry.port';
 import { GlobalExceptionFilter } from './global-exception.filter';
@@ -34,14 +33,11 @@ function createHostHarness(overrides?: Partial<RequestWithTrace>) {
 }
 
 describe('GlobalExceptionFilter', () => {
-  it('handles body-parser 413, 400, 415 errors and HttpException array/string messages without reporting 5xx', () => {
+  it('handles body-parser 413, 400, 415 errors and HttpException array/string messages without counting 5xx', () => {
     const recordUnhandledError = jest.fn();
-    const captureException = jest.fn().mockResolvedValue(undefined);
-    const filter = new GlobalExceptionFilter(
-      new StructuredLoggerService(),
-      { recordUnhandledError } as unknown as TelemetryMetricsPort,
-      { captureException } as unknown as ErrorReporterPort,
-    );
+    const filter = new GlobalExceptionFilter(new StructuredLoggerService(), {
+      recordUnhandledError,
+    } as unknown as TelemetryMetricsPort);
 
     const tooLarge = createHostHarness();
     filter.catch({ type: 'entity.too.large' }, tooLarge.host);
@@ -82,17 +78,13 @@ describe('GlobalExceptionFilter', () => {
     );
     expect(httpStr.status).toHaveBeenCalledWith(403);
     expect(recordUnhandledError).not.toHaveBeenCalled();
-    expect(captureException).not.toHaveBeenCalled();
   });
 
-  it('masks internal errors as 500 without leaking stack traces and forwards to telemetry + error reporter', () => {
+  it('masks internal errors as 500 without leaking stack traces and records the unhandled error metric', () => {
     const recordUnhandledError = jest.fn();
-    const captureException = jest.fn().mockResolvedValue(undefined);
-    const filter = new GlobalExceptionFilter(
-      new StructuredLoggerService(),
-      { recordUnhandledError } as unknown as TelemetryMetricsPort,
-      { captureException } as unknown as ErrorReporterPort,
-    );
+    const filter = new GlobalExceptionFilter(new StructuredLoggerService(), {
+      recordUnhandledError,
+    } as unknown as TelemetryMetricsPort);
 
     const harness = createHostHarness();
     const syntheticCredentials = ['user', 'synthetic-redacted-pass'].join(':');
@@ -110,14 +102,6 @@ describe('GlobalExceptionFilter', () => {
     expect(recordUnhandledError).toHaveBeenCalledWith(
       'api',
       'INTERNAL_SERVER_ERROR',
-    );
-    expect(captureException).toHaveBeenCalledWith(
-      expect.objectContaining({
-        source: 'api',
-        errorCode: 'INTERNAL_SERVER_ERROR',
-        route: '/api/v1/auth/login',
-        method: 'POST',
-      }),
     );
   });
 });

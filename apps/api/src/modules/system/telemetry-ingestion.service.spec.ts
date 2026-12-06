@@ -1,4 +1,3 @@
-import type { ErrorReporterPort } from '../../common/telemetry/error-reporter.port';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { TelemetryMetricsPort } from '../../common/telemetry/telemetry.port';
 import { TelemetryIngestionService } from './telemetry-ingestion.service';
@@ -30,17 +29,11 @@ describe('TelemetryIngestionService', () => {
     expect(recordRumSample).toHaveBeenCalledTimes(2);
   });
 
-  it('forwards sanitized client UI crashes to metrics, logger, and Sentry ErrorReporterPort', () => {
+  it('forwards sanitized client UI crashes to metrics and structured logger', () => {
     const recordUnhandledError = jest.fn();
-    const captureException = jest.fn().mockResolvedValue(true);
-    const errorReporter: ErrorReporterPort = {
-      isEnabled: () => true,
-      captureException,
-    };
     const service = new TelemetryIngestionService(
       new StructuredLoggerService(),
       { recordUnhandledError } as unknown as TelemetryMetricsPort,
-      errorReporter,
     );
 
     const ack = service.ingestClientError(
@@ -61,14 +54,5 @@ describe('TelemetryIngestionService', () => {
       correlationId: 'd'.repeat(32),
     });
     expect(recordUnhandledError).toHaveBeenCalledWith('web', 'CLIENT_UI_ERROR');
-    expect(captureException).toHaveBeenCalledWith(
-      expect.objectContaining({
-        source: 'web',
-        errorCode: 'CLIENT_UI_ERROR',
-        route: '/personagem',
-        traceId: 'c'.repeat(32),
-        tags: { hardware_tier: 'BALANCED' },
-      }),
-    );
   });
 });

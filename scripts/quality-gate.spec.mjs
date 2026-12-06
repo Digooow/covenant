@@ -911,6 +911,17 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     .find((line) => line.trim().startsWith('Content-Security-Policy:'));
   assert.ok(cspLine, 'apps/web/public/_headers must define Content-Security-Policy.');
   assert.match(cspLine, /script-src[^;]*'wasm-unsafe-eval'/);
+  assert.match(
+    cspLine,
+    /script-src[^;]*https:\/\/static\.cloudflareinsights\.com/,
+    'MEL-08-INFRA: Cloudflare Web Analytics beacon needs static.cloudflareinsights.com in script-src.',
+  );
+  assert.match(
+    cspLine,
+    /connect-src[^;]*https:\/\/cloudflareinsights\.com/,
+    'MEL-08-INFRA: Cloudflare Web Analytics reports to cloudflareinsights.com via connect-src.',
+  );
+  assert.doesNotMatch(cspLine, /script-src[^;]*'unsafe-(inline|eval)'/);
   assert.match(cspLine, /worker-src[^;]*\bblob:/);
   assert.match(cspLine, /img-src[^;]*\bblob:/);
   assert.match(
@@ -1526,4 +1537,27 @@ test('Suite 12 — Cold-Load Protected Route Hydration & UI Regression Guards', 
     sandboxScss,
     /@media \(max-width:\s*47\.99rem\)[\s\S]*?inset-block-start:\s*9\.25rem/,
   );
+});
+
+test('MEL-08-INFRA — observabilidade usa só OTel/Grafana: reporter do Sentry não pode voltar sem decisão explícita', () => {
+  for (const removed of [
+    'sentry-error-reporter.service.ts',
+    'error-reporter.port.ts',
+  ]) {
+    assert.ok(
+      !fs.existsSync(path.join(REPO_ROOT, 'apps', 'api', 'src', 'common', 'telemetry', removed)),
+      `${removed} foi removido (ferramenta duplicada com a stack OTel/Grafana).`,
+    );
+  }
+  for (const file of [
+    path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env.schema.ts'),
+    path.join(REPO_ROOT, '.env.example'),
+    path.join(REPO_ROOT, 'packages', 'shared', 'src', 'schemas', 'health.schemas.ts'),
+  ]) {
+    assert.doesNotMatch(
+      fs.readFileSync(file, 'utf8'),
+      /SENTRY_|sentryEnabled/,
+      `${path.relative(REPO_ROOT, file)} não deve reintroduzir variáveis/contratos do Sentry.`,
+    );
+  }
 });

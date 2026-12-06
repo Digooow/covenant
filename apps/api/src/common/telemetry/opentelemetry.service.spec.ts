@@ -1,6 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
 import type { ApiEnvConfig } from '../../config/env.schema';
-import type { ErrorReporterPort } from './error-reporter.port';
 import { OpenTelemetryService } from './opentelemetry.service';
 
 function createOtelConfigMock(): ConfigService<ApiEnvConfig, true> {
@@ -18,14 +17,7 @@ function createOtelConfigMock(): ConfigService<ApiEnvConfig, true> {
 
 describe('OpenTelemetryService', () => {
   it('computes RED, cache, database, kafka consume, RUM, and observability counters accurately', async () => {
-    const mockReporter: ErrorReporterPort = {
-      isEnabled: () => true,
-      captureException: jest.fn().mockResolvedValue(true),
-    };
-    const service = new OpenTelemetryService(
-      createOtelConfigMock(),
-      mockReporter,
-    );
+    const service = new OpenTelemetryService(createOtelConfigMock());
     service.onModuleInit();
 
     for (const ms of [10, 20, 30, 40, 100]) {
@@ -130,7 +122,6 @@ describe('OpenTelemetryService', () => {
     });
     expect(snapshot.observability).toEqual({
       otelLogsActive: false,
-      sentryEnabled: true,
       unhandledApiErrors: 1,
       clientUiErrors: 1,
       rumSamplesCount: 1,

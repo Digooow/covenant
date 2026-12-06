@@ -102,7 +102,6 @@ describe('AdminService', () => {
         websocket: { activeConnections: 1, broadcastCount: 2 },
         observability: {
           otelLogsActive: false,
-          sentryEnabled: false,
           unhandledApiErrors: 0,
           clientUiErrors: 0,
           rumSamplesCount: 0,

@@ -56,7 +56,7 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
 | Ferramenta | Função no Projeto | Onde Vive / Comando |
 | :--- | :--- | :--- |
 | **OpenTelemetry + Collector + Tempo + Loki + Prometheus + Grafana** | Traces distribuídos (`traceparent`), logs estruturados JSON e métricas RED/USE/IA em `http://127.0.0.1:3005` | `infra/observability/` · `npm run infra:up` |
-| **Sentry & Datadog (`--profile datadog`)** | Crash reporting BFF e APM opcional | `npm run infra:datadog:up` |
+| **Datadog (`--profile datadog`)** | APM opcional | `npm run infra:datadog:up` |
 | **ESLint (`sonarjs` + regras de complexidade) & Prettier** | Impede `any`, `await` em loop, complexidade `> 15`, funções `> 65` linhas e despadronização | `npm run lint` · `npm run format:check` |
 | **Detector CPD (`jscpd` + Paridade Type-2)** | Garante **0%** de código duplicado (exato e por literais normalizados) | `npm run audit:duplication` |
 | **SonarQube / SonarCloud** | Quality Gate bloqueante (`0` issues, `0` hotspots, `0%` duplicação) | `npm run audit:sonar:local` · `npm run audit:sonar` |

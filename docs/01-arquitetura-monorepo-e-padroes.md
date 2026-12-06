@@ -20,7 +20,7 @@ covenant/ (Monorepo Covenant Engine)
 │   ├── api/                               # Back-end NestJS 11 (REST + WebSockets + Outbox Workers)
 │   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e migrações (inicial + livros)
 │   │   └── src/
-│   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel/Sentry
+│   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel
 │   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter
 │   │       └── modules/
 │   │           ├── auth/                  # BFF Sessão opaca Redis, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth, LGPD

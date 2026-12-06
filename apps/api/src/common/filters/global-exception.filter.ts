@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import type { RequestWithTrace } from '../middleware/correlation.middleware';
-import type { ErrorReporterPort } from '../telemetry/error-reporter.port';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
 import type { TelemetryMetricsPort } from '../telemetry/telemetry.port';
 
@@ -65,7 +64,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   constructor(
     private readonly logger: StructuredLoggerService,
     private readonly telemetry?: TelemetryMetricsPort,
-    private readonly errorReporter?: ErrorReporterPort,
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -91,7 +89,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           'Erro interno inesperado ao processar a requisição.');
     const safePath = req.path || req.url.split('?')[0] || '/';
 
-    this.reportException(status, exception, errorCode, safePath, req);
+    this.reportException(status, errorCode, safePath, req);
 
     res.status(status).json({
       code: errorCode,
@@ -102,7 +100,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
   private reportException(
     status: number,
-    exception: unknown,
     errorCode: string,
     safePath: string,
     req: RequestWithTrace,
@@ -121,15 +118,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
     this.telemetry?.recordUnhandledError('api', errorCode);
-    void this.errorReporter?.captureException({
-      source: 'api',
-      exception,
-      errorCode,
-      route: safePath,
-      method: req.method,
-      traceId: req.traceId ?? null,
-      spanId: req.spanId ?? null,
-    });
   }
 
   private extractSafeHttpMessage(exception: HttpException): string {

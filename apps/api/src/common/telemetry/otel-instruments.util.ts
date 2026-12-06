@@ -177,7 +177,6 @@ export function createInitialTelemetryCounters(): TelemetryCountersState {
 export interface TelemetrySnapshotInput extends TelemetryCountersState {
   readonly otelSdkActive: boolean;
   readonly otelLogsActive: boolean;
-  readonly sentryEnabled: boolean;
 }
 
 export function buildTelemetrySnapshotPayload(params: TelemetrySnapshotInput) {
@@ -221,7 +220,6 @@ export function buildTelemetrySnapshotPayload(params: TelemetrySnapshotInput) {
     },
     observability: {
       otelLogsActive: params.otelLogsActive,
-      sentryEnabled: params.sentryEnabled,
       unhandledApiErrors: params.unhandledApiErrors,
       clientUiErrors: params.clientUiErrors,
       rumSamplesCount: params.rumSamplesCount,

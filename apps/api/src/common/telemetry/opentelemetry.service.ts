@@ -1,10 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  OnModuleDestroy,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   SpanStatusCode,
@@ -18,10 +12,6 @@ import {
   TelemetrySnapshotSchema,
 } from '@covenant/shared';
 import type { ApiEnvConfig } from '../../config/env.schema';
-import {
-  ERROR_REPORTER_PORT,
-  type ErrorReporterPort,
-} from './error-reporter.port';
 import {
   type OtelInstruments,
   buildTelemetrySnapshotPayload,
@@ -56,12 +46,7 @@ export class OpenTelemetryService
   private readonly counters = createInitialTelemetryCounters();
   private sdkHandle: OtelSdkBootstrapHandle | null = null;
 
-  constructor(
-    config: ConfigService<ApiEnvConfig, true>,
-    @Optional()
-    @Inject(ERROR_REPORTER_PORT)
-    private readonly errorReporter?: ErrorReporterPort,
-  ) {
+  constructor(config: ConfigService<ApiEnvConfig, true>) {
     this.serviceName = config.get('OTEL_SERVICE_NAME', { infer: true });
     this.serviceVersion =
       config.get('OTEL_SERVICE_VERSION', { infer: true }) ?? '0.1.0';
@@ -289,7 +274,6 @@ export class OpenTelemetryService
         ...this.counters,
         otelSdkActive: this.sdkHandle?.active ?? false,
         otelLogsActive: this.sdkHandle?.logsActive ?? false,
-        sentryEnabled: this.errorReporter?.isEnabled() ?? false,
       }),
     );
   }

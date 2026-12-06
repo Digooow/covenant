@@ -79,30 +79,12 @@ describe('validateApiEnv', () => {
     );
   });
 
-  it('validates optional SENTRY_DSN and OTEL_SERVICE_VERSION format strictly', () => {
-    const withSentry = validateApiEnv({
+  it('validates optional OTEL_SERVICE_VERSION format', () => {
+    const versioned = validateApiEnv({
       ...validEnv,
       OTEL_SERVICE_VERSION: '1.4.0',
-      SENTRY_DSN: 'https://publickey@o1.ingest.sentry.io/12345',
-      SENTRY_ENVIRONMENT: 'production',
-      SENTRY_RELEASE: 'covenant@1.4.0',
     });
-    expect(withSentry.OTEL_SERVICE_VERSION).toBe('1.4.0');
-    expect(withSentry.SENTRY_ENVIRONMENT).toBe('production');
-
-    expect(() =>
-      validateApiEnv({
-        ...validEnv,
-        SENTRY_DSN: 'http://insecure@o1.ingest.sentry.io/12345',
-      }),
-    ).toThrow(/SENTRY_DSN/);
-
-    expect(() =>
-      validateApiEnv({
-        ...validEnv,
-        SENTRY_DSN: 'https://o1.ingest.sentry.io/not-numeric',
-      }),
-    ).toThrow(/SENTRY_DSN/);
+    expect(versioned.OTEL_SERVICE_VERSION).toBe('1.4.0');
   });
 
   it('validates Gemini / LangGraph AI configuration and enforces GEMINI_API_KEY when AI_PROVIDER_MODE=gemini', () => {

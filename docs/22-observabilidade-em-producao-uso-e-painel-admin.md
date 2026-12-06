@@ -1,6 +1,6 @@
 # 22 — Observabilidade em Produção, Guia de Uso Operacional e Painel Admin (`/admin`)
 
-> **Por que este documento existe:** no [doc 19](19-observabilidade-telemetria-e-monitoramento.md), estruturamos a stack local de observabilidade (OpenTelemetry, Grafana, Prometheus, Loki, Tempo, Sentry e Datadog). Porém, **em produção hoje**, o criador do projeto ainda não tem uma tela única nem um roteiro direto para responder perguntas simples do dia a dia: *quantas pessoas acessaram o site, quantas contas foram criadas, quais personagens e execuções `/devkit` estão ativos, o que há no Redis/Kafka e se algum job falhou*.
+> **Por que este documento existe:** no [doc 19](19-observabilidade-telemetria-e-monitoramento.md), estruturamos a stack local de observabilidade (OpenTelemetry, Grafana, Prometheus, Loki, Tempo e Datadog). Porém, **em produção hoje**, o criador do projeto ainda não tem uma tela única nem um roteiro direto para responder perguntas simples do dia a dia: *quantas pessoas acessaram o site, quantas contas foram criadas, quais personagens e execuções `/devkit` estão ativos, o que há no Redis/Kafka e se algum job falhou*.
 > Este documento resolve isso em **três partes**: (1) **como consultar tudo hoje** nos provedores em nuvem já conectados, (2) **o que falta ativar de métricas de negócio (`MEL-08`)**, e (3) **a especificação completa da tela `/admin` (`MEL-09`)** para inspecionar usuários, banco de dados, Redis, Kafka e telemetria dentro da própria plataforma.
 
 ---
@@ -19,7 +19,7 @@
 
 | Camada | O que já funciona no código / infra | O que está faltando para o operador |
 | :--- | :--- | :--- |
-| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts) (`GET /api/v1/system/telemetry`), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`) e contadores `business_*` (`MEL-08`/`MEL-09`). | Configurado na aplicação; falta apenas preencher `SENTRY_DSN` e `OTEL_EXPORTER_OTLP_ENDPOINT` na Azure para retenção externa. |
+| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts) (`GET /api/v1/system/telemetry`), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`) e contadores `business_*` (`MEL-08`/`MEL-09`). | Configurado na aplicação; falta apenas preencher `OTEL_EXPORTER_OTLP_ENDPOINT`/`OTEL_EXPORTER_OTLP_HEADERS` na Azure para retenção externa. |
 | **Front-end Angular** | [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) (`LCP`/`CLS`/`LONG_TASK`), [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) (sob opt-in LGPD), [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) e rota lazy **`/admin`** ([`AdminConsolePageComponent`](../apps/web/src/app/features/admin-console/admin-console-page.component.ts) com `adminGuard`). | Falta apenas ativar o Cloudflare Web Analytics no Dashboard para tráfego agregado de visitantes. |
 | **PostgreSQL (Neon)** | 12 modelos no [`schema.prisma`](../apps/api/prisma/schema.prisma) incluindo `Account`, `Character`, `Book`, `DevkitAgentThread`, `DevkitKnowledgeChunk`, `OutboxEvent` e `AuditLog` append-only. | Falta painel resumido e queries rápidas de acompanhamento de cadastros, retenção, Outbox e auditoria. |
 | **Redis (Upstash)** | Sessões opacas BFF, OTP, cota diária de IA (`covenant:ai:budget:*`) e Throttler em TLS (`rediss://`). | Falta visão consolidada de chaves por namespace, memória e invalidação segura de cache. |
@@ -35,7 +35,7 @@ Mesmo antes de implementar a tela `/admin`, **você já consegue ver todos os da
 
 1. Acesse o **Cloudflare Dashboard** → **Workers & Pages** → projeto **`covenant-game`** (`https://covenant-game.pages.dev`).
 2. Na aba **Analytics & Logs** → **Web Analytics**, clique em **Enable Web Analytics** (gratuito, *privacy-first*, sem cookies e compatível com a LGPD).
-   - *Atenção ao CSP:* o projeto possui `Content-Security-Policy` estrito em [`apps/web/public/_headers`](../apps/web/public/_headers). Caso o Cloudflare injete script externo (`static.cloudflareinsights.com`), valide no Console do navegador se há bloqueio de CSP; se houver, adicione `https://static.cloudflareinsights.com` em `script-src` e `https://cloudflareinsights.com` em `connect-src` de `_headers` (ou use medição *first-party* no back-end).
+   - *Atenção ao CSP:* o projeto possui `Content-Security-Policy` estrito em [`apps/web/public/_headers`](../apps/web/public/_headers). O beacon do Cloudflare (`static.cloudflareinsights.com`) já está liberado em `script-src` e `https://cloudflareinsights.com` em `connect-src` de `_headers` (travado por `quality-gate.spec.mjs`, sem `'unsafe-inline'`/`'unsafe-eval'` em `script-src`); após o deploy, valide no Console do navegador que não há bloqueio de CSP.
 3. Na aba **Functions**, acompanhe quantas chamadas passaram pelo proxy `/api/*`, `/health/*` e `/socket.io/*` e se houve erros `5xx`/`502`.
 
 ### 2.2. Contas Criadas, Slots, Outbox e Auditoria (Neon PostgreSQL)
@@ -163,8 +163,8 @@ Hoje o `GET /api/v1/system/telemetry` retorna contadores **em memória da répli
 
 ### 3.1. Ativações de Infraestrutura Recomendadas (Custo Zero)
 
-1. **Ativar Sentry em Produção:** criar projeto gratuito no Sentry (`Node.js`), pegar o `SENTRY_DSN` e salvar como segredo no Azure Container Apps (`covenant-api`). Tanto exceções `5xx` da API quanto crashes do Angular (via `/api/v1/telemetry/errors`, com opt-in LGPD) passarão a gerar alerta imediato no seu e-mail/Discord.
-2. **Conectar OTLP ao Grafana Cloud Free:** apontar `OTEL_EXPORTER_OTLP_ENDPOINT` (e cabeçalho de autenticação quando adicionado ao `env.schema.ts` / `otel-sdk.bootstrap.ts`) para o **Grafana Cloud Free Tier**, mantendo histórico persistente de métricas, logs e traces na nuvem fora do container efêmero.
+1. **Sentry: fora do escopo por ora (decisão de evitar ferramentas duplicadas).** Erros `5xx` e crashes do Angular (via `/api/v1/telemetry/errors`, com opt-in LGPD) ficam nos logs estruturados (`errorCode`, `traceId`) em Loki/Grafana Cloud, com alertas por `errorCode` e `alerts.yml`. o reporter `SentryErrorReporterService`, o `ErrorReporterPort` e as variáveis `SENTRY_*` foram removidos (campo `sentryEnabled` saiu do `TelemetrySnapshotSchema`). Reavaliar quando houver tráfego real, por causa do agrupamento de erros e dos stack traces legíveis do front (source maps).
+2. **Conectar OTLP ao Grafana Cloud Free:** apontar `OTEL_EXPORTER_OTLP_ENDPOINT` (a autenticação do Grafana Cloud vai no segredo `OTEL_EXPORTER_OTLP_HEADERS` — ex.: `Authorization=Basic <base64 instanceId:token>` —, lido nativamente pelos exporters OTLP HTTP sem alteração de código) para o **Grafana Cloud Free Tier**, mantendo histórico persistente de métricas, logs e traces na nuvem fora do container efêmero.
 3. **Monitor de Uptime Externo:** configurar check gratuito (Better Stack / UptimeRobot) em `https://covenant-game.pages.dev/health/ready` a cada `5 minutos` com alerta em caso de falha de Postgres, Redis ou Kafka.
 
 ### 3.2. Novas Métricas de Negócio para Instrumentar no Código (`MEL-08`)
@@ -248,7 +248,7 @@ Para não impactar o orçamento de bundle inicial (`<= 501 kB`) dos visitantes c
      3. **Banco de Dados & Auditoria:** saúde das 14 tabelas, fila `OutboxEvent` com botão **Reprocessar** em eventos `FAILED` e trilha `AuditLog` filtrável.
      4. **Redis & Cache:** consumo de memória, hit ratio, volume por namespace e inspetor/saúde dos namespaces sem expor segredos.
      5. **Kafka & Mensageria:** tabela de tópicos, partições, *consumer lag* e inspetor sanitizado da DLQ (`covenant.dlq.v1`).
-     6. **Telemetria & Saúde:** leitura viva de `/api/v1/admin/telemetry`, probes (`Postgres`, `Redis`, `Kafka`, `S3`), *Circuit Breakers* e links rápidos para Grafana/Sentry/Neon/Upstash/Aiven.
+     6. **Telemetria & Saúde:** leitura viva de `/api/v1/admin/telemetry`, probes (`Postgres`, `Redis`, `Kafka`, `S3`), *Circuit Breakers* e links rápidos para Grafana/Neon/Upstash/Aiven.
 3. **Estados Completos e Acessibilidade (WCAG 2.2 AA):**
    - Todas as 6 abas devem implementar os **5 estados obrigatórios** (*Loading* com skeleton, *Empty*, *Error* com botão *Tentar novamente*, *Success* e *Mutating* bloqueando duplo clique em ações como *Retry Outbox* / *Limpar Cache*) e confirmação explícita em duas etapas para ações destrutivas/mutantes.
 
@@ -259,7 +259,7 @@ Para não impactar o orçamento de bundle inicial (`<= 501 kB`) dos visitantes c
 Alinhado com a regra de entregas atômicas do repositório e a [Fila Prioritária](00-fila-prioritaria-melhorias.md):
 
 1. **Etapa 1 — Visibilidade Imediata sem Código (`MEL-08` parte 1):**
-   - Ativar **Cloudflare Web Analytics**, configurar **`SENTRY_DSN`** no Azure, criar monitor externo em `/health/ready` e salvar as queries SQL do Neon desta documentação.
+   - Ativar **Cloudflare Web Analytics**, configurar **`OTEL_EXPORTER_OTLP_ENDPOINT`/`OTEL_EXPORTER_OTLP_HEADERS`** no Azure, criar monitor externo em `/health/ready` e salvar as queries SQL do Neon desta documentação.
 2. **Etapa 2 — Métricas de Negócio + Contratos Shared (`MEL-08` parte 2 + base `MEL-09`):**
    - Adicionar contadores de negócio no `OpenTelemetryService`, adicionar `'ops:admin'` em `rbac.schemas.ts` e criar `admin.schemas.ts` em `@covenant/shared` com testes unitários.
 3. **Etapa 3 — Back-end `AdminModule` (`MEL-09` API):**

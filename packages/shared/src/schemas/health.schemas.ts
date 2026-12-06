@@ -85,7 +85,6 @@ export const TelemetrySnapshotSchema = z.object({
   }),
   observability: z.object({
     otelLogsActive: z.boolean(),
-    sentryEnabled: z.boolean(),
     unhandledApiErrors: z.number().int().nonnegative(),
     clientUiErrors: z.number().int().nonnegative(),
     rumSamplesCount: z.number().int().nonnegative(),

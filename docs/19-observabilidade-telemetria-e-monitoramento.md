@@ -1,6 +1,6 @@
-# 19 — Observabilidade Híbrida, Telemetria (OpenTelemetry) e Monitoramento (Grafana Stack + Sentry + Datadog)
+# 19 — Observabilidade Híbrida, Telemetria (OpenTelemetry) e Monitoramento (Grafana Stack + Datadog opcional)
 
-> **Escopo deste documento:** consolidar o planejamento arquitetural, a instrumentação de código (Back-end NestJS + Front-end Angular + Mensageria Kafka/Outbox), a orquestração da stack local em Docker (`OTel Collector`, `Prometheus`, `Exporters`, `Grafana Loki`, `Promtail`, `Grafana Tempo`, `Grafana` e perfil paralelo `Datadog Agent`) e o fluxo de *Crash Reporting* com `Sentry`, cobrindo integralmente os **Três Pilares da Observabilidade** sem *vendor lock-in* e em conformidade com a **LGPD** e o catálogo [`REQ-SEC-01..35`](16-cookies-lgpd-e-requisitos.md#43-catálogo-normativo-de-requisitos-de-segurança-req-sec-01-a-req-sec-35).
+> **Escopo deste documento:** consolidar o planejamento arquitetural, a instrumentação de código (Back-end NestJS + Front-end Angular + Mensageria Kafka/Outbox), a orquestração da stack local em Docker (`OTel Collector`, `Prometheus`, `Exporters`, `Grafana Loki`, `Promtail`, `Grafana Tempo`, `Grafana` e perfil paralelo `Datadog Agent`) e o fluxo de erros/crashes via logs estruturados (sem Sentry por decisão de evitar ferramenta duplicada), cobrindo integralmente os **Três Pilares da Observabilidade** sem *vendor lock-in* e em conformidade com a **LGPD** e o catálogo [`REQ-SEC-01..35`](16-cookies-lgpd-e-requisitos.md#43-catálogo-normativo-de-requisitos-de-segurança-req-sec-01-a-req-sec-35).
 > Para o guia prático de consulta dos dados **em produção hoje** (Cloudflare, Neon, Upstash, Aiven, Azure e Resend), métricas de negócio faltantes (`MEL-08`) e a especificação do **Painel Admin (`/admin` — `MEL-09`)**, consulte [`22 — Observabilidade em Produção, Guia de Uso Operacional e Painel Admin`](22-observabilidade-em-producao-uso-e-painel-admin.md).
 
 ---
@@ -10,7 +10,7 @@
 1. [Planejamento Estratégico e Arquitetura Híbrida (Os 3 Pilares + APM SaaS)](#1-planejamento-estratégico-e-arquitetura-híbrida-os-3-pilares--apm-saas)
 2. [Padrão de Coleta Unificada com OpenTelemetry (NestJS + Angular + Kafka)](#2-padrão-de-coleta-unificada-com-opentelemetry-nestjs--angular--kafka)
 3. [Stack Local de Armazenamento e Visualização (Docker Compose)](#3-stack-local-de-armazenamento-e-visualização-docker-compose)
-4. [APM e Crash Reporting SaaS (Sentry + Datadog Pro Student)](#4-apm-e-crash-reporting-saas-sentry--datadog-pro-student)
+4. [APM SaaS e Erros (Datadog Pro Student opcional)](#4-apm-saas-e-erros-datadog-pro-student-opcional)
 5. [Segurança, LGPD, Portas Locais e Guia Operacional (Runbook)](#5-segurança-lgpd-portas-locais-e-guia-operacional-runbook)
 
 ---
@@ -24,7 +24,7 @@ Para resolver esse problema sem acoplar o código de aplicação a fornecedores 
 1. **Camada de Instrumentação Agnóstica (OpenTelemetry / W3C):** a aplicação produz **Métricas**, **Logs Estruturados** e **Traces Distribuídos** no protocolo padrão **OTLP/HTTP** (`4318`) e propaga o cabeçalho **W3C `traceparent`** ponta a ponta.
 2. **Camada de Roteamento e Desacoplamento (`OTel Collector`):** um container dedicado (`otel-collector`) recebe, limita memória (`memory_limiter`), enriquece metadados e exporta cada sinal para o armazenamento local especializado — permitindo trocar backends de telemetria apenas alterando `infra/observability/otel-collector/otel-collector-config.yml`.
 3. **Stack Local Open-Source (Cloud Native):** `Prometheus` + *Exporters* (Métricas), `Grafana Loki` + `Promtail` (Logs), `Grafana Tempo` (Traces e *Service Graphs*) e `Grafana` (visualização correlacionada).
-4. **Camada SaaS Paralela (APM & Crash Reporting):** `Sentry` via adaptador DIP server-side + túnel BFF same-origin para erros 5xx da API e exceções de UI no Angular, somado ao `Datadog Agent` opcional via *profile* Docker (`--profile datadog`) para experimentação com **Datadog Pro** (GitHub Student Pack).
+4. **Camada SaaS Paralela (APM):** `Datadog Agent` opcional via *profile* Docker (`--profile datadog`) para experimentação com **Datadog Pro** (GitHub Student Pack).
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,6 @@ flowchart LR
   end
 
   subgraph saas["Plataformas SaaS (Opcional)"]
-    sentry["Sentry<br/>Envelope HTTP v7 + Anti-SSRF"]
     dd["Datadog Agent (:8126/:4318)<br/>Profile datadog"]
   end
 
@@ -87,7 +86,6 @@ flowchart LR
   promtail -->|"Docker logs"| loki
   tempo -->|"remote_write service-graphs"| prom
   prom & loki & tempo --> graf
-  filter -->|"HTTPS Envelope v7"| sentry
   otelSvc -.->|"OTLP / DogStatsD opcional"| dd
 ```
 
@@ -236,17 +234,16 @@ O provisionamento em [`datasources.yml`](../infra/observability/grafana/provisio
 
 ---
 
-## 4. APM e Crash Reporting SaaS (Sentry + Datadog Pro Student)
+## 4. APM SaaS e Erros (Datadog Pro Student opcional)
 
-### 4.1. Sentry — Crash Reporting Real-Time (Angular + NestJS)
+### 4.1. Erros e Crashes (sem Sentry)
 
-Em vez de adicionar SDKs pesados e acoplados no bundle inicial do Angular (o que impactaria o orçamento `<= 501 kB` e exigiria abrir o CSP `connect-src` para domínios externos), o **Covenant Engine** implementa uma arquitetura limpa via **Sentry HTTP Envelope v7**:
+Decisão registrada no [doc 22](22-observabilidade-em-producao-uso-e-painel-admin.md): o reporter de Sentry (`SentryErrorReporterService` + `ErrorReporterPort`) foi **removido** para não duplicar a stack OTel/Grafana. O que cobre erros hoje:
 
-1. **Porta e Adaptador DIP:** [`ErrorReporterPort`](../apps/api/src/common/telemetry/error-reporter.port.ts) e [`SentryErrorReporterService`](../apps/api/src/common/telemetry/sentry-error-reporter.service.ts) em `apps/api`.
-2. **Segurança Anti-SSRF e DLP:** o DSN é validado na inicialização (`env.schema.ts`) exigindo `https://<publicKey>@<host>/<projectId>`. No envio, `SentryErrorReporterService` restringe o host a `*.sentry.io`, valida o destino com `assertSafeOutboundUrl` (anti-SSRF pós-DNS), aplica `redactSensitiveText` em mensagens, rotas e *stack frames*, e injeta `contexts.trace.trace_id` + `span_id` para cruzar o crash do Sentry diretamente com o Grafana Tempo/Loki.
-3. **Cobertura Ponta a Ponta:**
-   - **Back-end NestJS:** [`GlobalExceptionFilter`](../apps/api/src/common/filters/global-exception.filter.ts) despacha qualquer erro `status >= 500` para o Sentry sem bloquear a resposta HTTP ao cliente.
-   - **Front-end Angular:** [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) envia exceções não tratadas de interface (quando há opt-in LGPD `optionalTelemetry`) para `POST /api/v1/telemetry/errors`, que as sanitiza e encaminha ao Sentry pelo mesmo adaptador.
+- **Back-end NestJS:** [`GlobalExceptionFilter`](../apps/api/src/common/filters/global-exception.filter.ts) emite log estruturado (`errorCode`, `traceId`, `spanId`) e incrementa `recordUnhandledError('api', errorCode)` para todo `status >= 500`.
+- **Front-end Angular:** [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) envia exceções de interface (somente com opt-in LGPD `optionalTelemetry`) para `POST /api/v1/telemetry/errors`; [`TelemetryIngestionService`](../apps/api/src/modules/system/telemetry-ingestion.service.ts) sanitiza com `redactSensitiveText`, registra o log `CLIENT_UI_ERROR` e incrementa `recordUnhandledError('web', ...)`.
+- **Consulta e alertas:** logs no Loki (ou Grafana Cloud via OTLP), traces no Tempo e regras em [`alerts.yml`](../infra/observability/prometheus/alerts.yml) (`CovenantHigh5xxErrorRate`, `CovenantClientCrashSpike`).
+- **Reavaliar** agrupamento de erros e stack traces legíveis do front (source maps) quando houver tráfego real; a trava `MEL-08-INFRA` em `scripts/quality-gate.spec.mjs` impede o retorno acidental do reporter.
 
 ### 4.2. Datadog Pro (via GitHub Student Developer Pack)
 
@@ -268,12 +265,12 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
 
 | Controle | Como foi atendido nesta entrega |
 | :--- | :--- |
-| **`REQ-SEC-04` (Logs sem PII)** | Redação recursiva em `StructuredLoggerService` e `SentryErrorReporterService` (`JWT`, `PEM`, `Bearer`, `e-mail`, `password`, `otp`, query strings OAuth). |
+| **`REQ-SEC-04` (Logs sem PII)** | Redação recursiva em `StructuredLoggerService` e `TelemetryIngestionService` (`JWT`, `PEM`, `Bearer`, `e-mail`, `password`, `otp`, query strings OAuth). |
 | **`REQ-SEC-18` (Opt-in LGPD)** | `WebTelemetryService` e `GlobalErrorHandler` não enviam amostras RUM nem relatórios de crash enquanto `PrivacyConsentStore.optionalTelemetryEnabled()` for `false`. |
 | **`REQ-SEC-19` (TTL / Retenção)** | Retenção automática configurada no Prometheus (`15d`), Tempo (`72h`) e Loki (`720h` / `30 dias` via `compactor`). |
 | **`REQ-SEC-21` (Alertas)** | `alerts.yml` provisionado no Prometheus cobrindo erros 5xx, latência p95, DLQ Kafka, queda de PostgreSQL/Redis, cache hit ratio e pico de crashes UI. |
 | **`REQ-SEC-23` (Acesso restrito)** | Todos os binds de observabilidade escutam somente em `127.0.0.1`; **Grafana** bloqueia acesso anônimo (`GF_AUTH_ANONYMOUS_ENABLED=false`) e cadastro público (`GF_USERS_ALLOW_SIGN_UP=false`), exigindo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` do `.env`; `GET /api/v1/system/telemetry` exige RBAC `MODERATOR`/`ADMIN` + escopo `ops:audit`. |
-| **`REQ-SEC-33` (Anti-SSRF)** | `SentryErrorReporterService` valida o host do DSN (`*.sentry.io`) e passa a URL de envelope por `assertSafeOutboundUrl` pós-DNS com `redirect: 'error'`. |
+| **`REQ-SEC-33` (Anti-SSRF)** | `assertSafeOutboundUrl` pós-DNS com `redirect: 'error'` nos fetches externos (Google OAuth, Resend); sem destino externo de erros desde a remoção do Sentry. |
 
 ### 5.2. Mapa de Portas Locais (`127.0.0.1`)
 
@@ -290,7 +287,7 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
 ### 5.3. Runbook Rápido de Operação Local
 
 ```bash
-# 1. Preparar variaveis de ambiente (ajuste as senhas e, se desejar, SENTRY_DSN / DD_API_KEY)
+# 1. Preparar variaveis de ambiente (ajuste as senhas e, se desejar, DD_API_KEY)
 cp .env.example .env
 
 # 2. Subir infraestrutura base + stack completa de observabilidade (Grafana, Prometheus, Loki, Tempo, OTel)

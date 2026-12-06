@@ -1437,6 +1437,30 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
     'Cada MP3 em assets/game/audio/ deve estar registrado no asset-manifest.json (e vice-versa)',
   );
 
+  const characterKitDir = path.join(
+    REPO_ROOT,
+    'apps',
+    'web',
+    'public',
+    'assets',
+    'game',
+    'models',
+    'kit',
+  );
+  const characterKitFiles = fs
+    .readdirSync(characterKitDir, { recursive: true })
+    .map((entry) => String(entry).replaceAll('\\', '/'))
+    .filter((entry) => entry.endsWith('.glb'))
+    .sort((a, b) => a.localeCompare(b));
+  const manifestKitFiles = (JSON.stringify(gameManifest).match(/models\/kit\/[\w./-]+\.glb/g) ?? [])
+    .map((entry) => entry.slice('models/kit/'.length))
+    .sort((a, b) => a.localeCompare(b));
+  assert.deepEqual(
+    characterKitFiles,
+    manifestKitFiles,
+    'Cada GLB do kit de personagem em assets/game/models/kit/ deve estar no asset-manifest.json (e vice-versa)',
+  );
+
   const uiGateSource = fs.readFileSync(
     path.join(REPO_ROOT, 'scripts', 'ui-quality-gate.mjs'),
     'utf8',

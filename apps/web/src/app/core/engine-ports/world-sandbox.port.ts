@@ -1,5 +1,11 @@
 import { InjectionToken } from '@angular/core';
-import type { AvatarLocomotion, HardwareTier, WorldMapId, WorldVector3 } from '@covenant/shared';
+import type {
+  AvatarLocomotion,
+  CharacterKitLook,
+  HardwareTier,
+  WorldMapId,
+  WorldVector3,
+} from '@covenant/shared';
 
 export interface LocalAvatarFrame {
   readonly position: WorldVector3;
@@ -39,12 +45,14 @@ export interface WorldSandboxSceneOptions {
   readonly touchInput: WorldMoveInputSource;
   readonly tier: HardwareTier;
   readonly reducedMotion: boolean;
+  readonly look: CharacterKitLook;
   readonly sync: WorldSyncPort;
   readonly onContextLost: () => void;
 }
 
 export interface WorldSandboxSceneController {
   readonly setReducedMotion: (reduced: boolean) => void;
+  readonly setLook: (look: CharacterKitLook) => void;
   readonly resetCamera: () => void;
   readonly resize: () => void;
   readonly dispose: () => void;

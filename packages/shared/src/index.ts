@@ -19,6 +19,32 @@ export * from './domain/book-rules';
 export * from './schemas/book.schemas';
 export * from './schemas/world-sync.schemas';
 export * from './domain/world-movement-rules';
+export {
+  CHARACTER_KIT_BASE_URL,
+  CHARACTER_KIT_CLIPS,
+  CHARACTER_KIT_HAIRS,
+  CHARACTER_KIT_LODS,
+  CHARACTER_KIT_OUTFITS,
+  CHARACTER_KIT_SLOTS,
+  DEFAULT_CHARACTER_KIT_LOOK,
+  characterKitAnimationFile,
+  characterKitBodyFile,
+  characterKitClipFor,
+  characterKitHairFile,
+  characterKitOutfitFile,
+  characterKitPartFiles,
+  resolveCharacterKitLoadout,
+  seededCharacterKitLook,
+  type CharacterKitClip,
+  type CharacterKitEquipment,
+  type CharacterKitHair,
+  type CharacterKitLoadout,
+  type CharacterKitLod,
+  type CharacterKitLook,
+  type CharacterKitOutfit,
+  type CharacterKitPartFile,
+  type CharacterKitSlot,
+} from './domain/character-kit';
 export * from './domain/world-map-layout';
 export * from './domain/world-hex-grid';
 export * from './domain/world-terrain-field';

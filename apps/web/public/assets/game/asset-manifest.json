@@ -429,6 +429,95 @@
       "license": "proprietario",
       "files": ["audio/mus_war_march-of-the-unyielding.mp3"],
       "createdAt": "2026-12-05"
+    },
+    {
+      "id": "mus_war_steel-sky-siege",
+      "kind": "audio",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant Audio",
+      "license": "proprietario",
+      "files": ["audio/mus_war_steel-sky-siege.mp3"],
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": "chr_kit_bodys",
+      "kind": "model",
+      "source": "terceiro-cc0",
+      "temporary": true,
+      "author": "Quaternius (Universal Base Characters, Modular Character Outfits Fantasy, Universal Animation Library)",
+      "license": "CC0-1.0",
+      "description": "Kit de personagem modular (LOD mundo, até ~1.800 triângulos por personagem): corpos base masculino e feminino (rig de 64 ossos)",
+      "files": [
+        "models/kit/world/chr_kit_body_female.glb",
+        "models/kit/world/chr_kit_body_male.glb"
+      ],
+      "createdAt": "2026-12-06"
+    },
+    {
+      "id": "chr_kit_hairs",
+      "kind": "model",
+      "source": "terceiro-cc0",
+      "temporary": true,
+      "author": "Quaternius (Universal Base Characters, Modular Character Outfits Fantasy, Universal Animation Library)",
+      "license": "CC0-1.0",
+      "description": "Kit de personagem modular (LOD mundo, até ~1.800 triângulos por personagem): cabelos ajustados a cada corpo",
+      "files": [
+        "models/kit/world/chr_kit_hair_beard-female.glb",
+        "models/kit/world/chr_kit_hair_beard-male.glb",
+        "models/kit/world/chr_kit_hair_buns-female.glb",
+        "models/kit/world/chr_kit_hair_buns-male.glb",
+        "models/kit/world/chr_kit_hair_buzzed-female.glb",
+        "models/kit/world/chr_kit_hair_buzzed-male.glb",
+        "models/kit/world/chr_kit_hair_buzzedfemale-female.glb",
+        "models/kit/world/chr_kit_hair_buzzedfemale-male.glb",
+        "models/kit/world/chr_kit_hair_long-female.glb",
+        "models/kit/world/chr_kit_hair_long-male.glb",
+        "models/kit/world/chr_kit_hair_simpleparted-female.glb",
+        "models/kit/world/chr_kit_hair_simpleparted-male.glb"
+      ],
+      "createdAt": "2026-12-06"
+    },
+    {
+      "id": "chr_kit_outfits",
+      "kind": "model",
+      "source": "terceiro-cc0",
+      "temporary": true,
+      "author": "Quaternius (Universal Base Characters, Modular Character Outfits Fantasy, Universal Animation Library)",
+      "license": "CC0-1.0",
+      "description": "Kit de personagem modular (LOD mundo, até ~1.800 triângulos por personagem): roupas por slot (cabeça, tronco, braços, pernas, pés)",
+      "files": [
+        "models/kit/world/chr_kit_outfit_peasant-female-arms.glb",
+        "models/kit/world/chr_kit_outfit_peasant-female-feet.glb",
+        "models/kit/world/chr_kit_outfit_peasant-female-legs.glb",
+        "models/kit/world/chr_kit_outfit_peasant-female-torso.glb",
+        "models/kit/world/chr_kit_outfit_peasant-male-arms.glb",
+        "models/kit/world/chr_kit_outfit_peasant-male-feet.glb",
+        "models/kit/world/chr_kit_outfit_peasant-male-legs.glb",
+        "models/kit/world/chr_kit_outfit_peasant-male-torso.glb",
+        "models/kit/world/chr_kit_outfit_ranger-female-arms.glb",
+        "models/kit/world/chr_kit_outfit_ranger-female-feet.glb",
+        "models/kit/world/chr_kit_outfit_ranger-female-head.glb",
+        "models/kit/world/chr_kit_outfit_ranger-female-legs.glb",
+        "models/kit/world/chr_kit_outfit_ranger-female-torso.glb",
+        "models/kit/world/chr_kit_outfit_ranger-male-arms.glb",
+        "models/kit/world/chr_kit_outfit_ranger-male-feet.glb",
+        "models/kit/world/chr_kit_outfit_ranger-male-head.glb",
+        "models/kit/world/chr_kit_outfit_ranger-male-legs.glb",
+        "models/kit/world/chr_kit_outfit_ranger-male-torso.glb"
+      ],
+      "createdAt": "2026-12-06"
+    },
+    {
+      "id": "chr_kit_animations",
+      "kind": "model",
+      "source": "terceiro-cc0",
+      "temporary": true,
+      "author": "Quaternius (Universal Base Characters, Modular Character Outfits Fantasy, Universal Animation Library)",
+      "license": "CC0-1.0",
+      "description": "Kit de personagem modular: animações compartilhadas do rig",
+      "files": ["models/kit/chr_kit_animations_base.glb"],
+      "createdAt": "2026-12-06"
     }
   ]
 }

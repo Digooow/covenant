@@ -13,7 +13,6 @@ import {
 } from '@covenant/shared';
 import {
   type ChunkKey,
-  buildChunkCollider,
   buildChunkSurface,
   chunkId,
   chunkKeyAt,
@@ -23,6 +22,7 @@ import { buildSpawnPlaza } from './world-plaza.view';
 import { generateChunkScenery } from './world-scenery.model';
 import {
   type SceneryTemplates,
+  type ShadowCaster,
   createSceneryTemplates,
   placeChunkScenery,
 } from './world-scenery.view';
@@ -46,6 +46,7 @@ interface StreamerContext {
   readonly layout: WorldMapLayout;
   readonly material: StandardMaterial;
   readonly templates: SceneryTemplates;
+  readonly cast: ShadowCaster;
   readonly spawn: WorldVector3;
   readonly spawnKey: ChunkKey;
 }
@@ -57,25 +58,12 @@ function createSurfaceMesh(context: StreamerContext, key: ChunkKey): Mesh {
   data.positions = surface.positions;
   data.indices = surface.indices;
   data.colors = surface.colors;
-  const normals: number[] = [];
-  VertexData.ComputeNormals(surface.positions, surface.indices, normals);
-  data.normals = normals;
   data.applyToMesh(mesh);
+  mesh.convertToFlatShadedMesh();
   mesh.material = context.material;
+  mesh.receiveShadows = true;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  return mesh;
-}
-
-function createColliderMesh(context: StreamerContext, key: ChunkKey): Mesh {
-  const collider = buildChunkCollider(context.layout, key);
-  const mesh = new Mesh(`world-chunk-collider-${chunkId(key)}`, context.scene);
-  const data = new VertexData();
-  data.positions = collider.positions;
-  data.indices = collider.indices;
-  data.applyToMesh(mesh);
-  mesh.isVisible = false;
-  mesh.isPickable = false;
   return mesh;
 }
 
@@ -96,22 +84,20 @@ function plazaOriginFor(context: StreamerContext, key: ChunkKey): WorldVector3 |
 
 function buildChunk(context: StreamerContext, key: ChunkKey): IDisposable[] {
   const surface = createSurfaceMesh(context, key);
-  const colliderMesh = createColliderMesh(context, key);
   const collider = new PhysicsAggregate(
-    colliderMesh,
+    surface,
     PhysicsShapeType.MESH,
     WORLD_STATIC_BODY,
     context.scene,
   );
   const scenery = placeChunkScenery(
-    context.scene,
-    context.templates,
+    context,
     generateChunkScenery(context.layout, key),
     `world-${chunkId(key)}`,
   );
   const plazaOrigin = plazaOriginFor(context, key);
-  const plaza = plazaOrigin ? buildSpawnPlaza(context.scene, plazaOrigin) : [];
-  return [...plaza, ...scenery, collider, colliderMesh, surface];
+  const plaza = plazaOrigin ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast) : [];
+  return [...plaza, ...scenery, collider, surface];
 }
 
 function isFarFrom(center: ChunkKey, key: ChunkKey): boolean {
@@ -119,13 +105,18 @@ function isFarFrom(center: ChunkKey, key: ChunkKey): boolean {
   return Math.max(Math.abs(key.cx - center.cx), Math.abs(key.cz - center.cz)) > limit;
 }
 
-export function createWorldChunkStreamer(scene: Scene, layout: WorldMapLayout): WorldChunkStreamer {
+export function createWorldChunkStreamer(
+  scene: Scene,
+  layout: WorldMapLayout,
+  cast: ShadowCaster,
+): WorldChunkStreamer {
   const spawn = worldSpawnPosition(layout);
   const context: StreamerContext = {
     scene,
     layout,
     material: createChunkMaterial(scene),
     templates: createSceneryTemplates(scene),
+    cast,
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
   };

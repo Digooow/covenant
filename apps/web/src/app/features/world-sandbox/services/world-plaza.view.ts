@@ -4,7 +4,7 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import type { WorldVector3 } from '@covenant/shared';
-import { flatMaterial } from './world-scenery.view';
+import { type ShadowCaster, flatMaterial } from './world-scenery.view';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 
 type BlockSpec = readonly [
@@ -16,14 +16,14 @@ type BlockSpec = readonly [
 ];
 
 const BLOCKS: readonly BlockSpec[] = [
-  ['step-1', [2, 0.15, 1], [4, 0.075, 3], 0xfbbf24, 0],
-  ['step-2', [2, 0.3, 1], [4, 0.15, 4], 0xf59e0b, 0],
-  ['step-3', [2, 0.45, 1], [4, 0.225, 5], 0xd97706, 0],
-  ['ramp', [2.4, 0.2, 5], [-4, 0.75, 4], 0x38bdf8, -0.32],
-  ['wall', [6, 1.4, 0.4], [0, 0.7, -6], 0xa78bfa, 0],
-  ['crate-a', [0.8, 0.8, 0.8], [2.5, 0.4, -2], 0xfb7185, 0],
-  ['crate-b', [0.8, 0.8, 0.8], [-2.5, 0.4, -2.5], 0x34d399, 0],
-  ['plateau', [4, 0.6, 4], [-7, 0.3, -3], 0x60a5fa, 0],
+  ['step-1', [2, 0.15, 1], [4, 0.075, 3], 0x9a8c74, 0],
+  ['step-2', [2, 0.3, 1], [4, 0.15, 4], 0x8a7a62, 0],
+  ['step-3', [2, 0.45, 1], [4, 0.225, 5], 0x7a6a54, 0],
+  ['ramp', [2.4, 0.2, 5], [-4, 0.75, 4], 0x7b5a3c, -0.32],
+  ['wall', [6, 1.4, 0.4], [0, 0.7, -6], 0x857868, 0],
+  ['crate-a', [0.8, 0.8, 0.8], [2.5, 0.4, -2], 0x8b6440, 0],
+  ['crate-b', [0.8, 0.8, 0.8], [-2.5, 0.4, -2.5], 0x6b4e34, 0],
+  ['plateau', [4, 0.6, 4], [-7, 0.3, -3], 0x918470, 0],
 ];
 
 const PLAZA_DISC = { LIFT_M: 0.015, THICKNESS_M: 0.02, TESSELLATION: 40 } as const;
@@ -46,11 +46,16 @@ function createPlazaDiscs(scene: Scene, origin: WorldVector3): IDisposable[] {
     disc.position.set(origin.x, origin.y + PLAZA_DISC.LIFT_M * (index + 1), origin.z);
     disc.material = flatMaterial(scene, `world-plaza-${name}-mat`, color);
     disc.isPickable = false;
+    disc.receiveShadows = true;
     return { dispose: () => disc.dispose(false, true) };
   });
 }
 
-function createTrainingBlocks(scene: Scene, origin: WorldVector3): IDisposable[] {
+function createTrainingBlocks(
+  scene: Scene,
+  origin: WorldVector3,
+  cast: ShadowCaster,
+): IDisposable[] {
   return BLOCKS.flatMap(([name, size, offset, color, rotationX]) => {
     const [width, height, depth] = size;
     const mesh = CreateBox(`world-${name}`, { width, height, depth }, scene);
@@ -58,10 +63,16 @@ function createTrainingBlocks(scene: Scene, origin: WorldVector3): IDisposable[]
     mesh.rotation.x = rotationX;
     mesh.material = flatMaterial(scene, `world-${name}-mat`, color);
     const body = new PhysicsAggregate(mesh, PhysicsShapeType.BOX, WORLD_STATIC_BODY, scene);
+    cast(mesh);
+    mesh.receiveShadows = true;
     return [body, { dispose: () => mesh.dispose(false, true) }];
   });
 }
 
-export function buildSpawnPlaza(scene: Scene, origin: WorldVector3): IDisposable[] {
-  return [...createPlazaDiscs(scene, origin), ...createTrainingBlocks(scene, origin)];
+export function buildSpawnPlaza(
+  scene: Scene,
+  origin: WorldVector3,
+  cast: ShadowCaster,
+): IDisposable[] {
+  return [...createPlazaDiscs(scene, origin), ...createTrainingBlocks(scene, origin, cast)];
 }

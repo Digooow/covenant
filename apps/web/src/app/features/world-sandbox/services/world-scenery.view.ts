@@ -2,6 +2,7 @@ import '@babylonjs/core/Meshes/instancedMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
@@ -16,7 +17,8 @@ const TREE_SHAPE = {
   TRUNK_BOTTOM_DIAMETER_M: 0.38,
   TRUNK_SINK_M: 0.05,
   CROWN_HEIGHT_M: 2.4,
-  CROWN_BASE_DIAMETER_M: 2,
+  CROWN_RADIUS_M: 1.25,
+  CROWN_STRETCH: 1.1,
   CROWN_OVERLAP_FACTOR: 0.8,
 } as const;
 const ROCK_SHAPE = {
@@ -27,11 +29,11 @@ const ROCK_SHAPE = {
 const SPECULAR_MATTE = 0x0d0d0d;
 
 const SCENERY_COLORS = {
-  TRUNK: 0x7c4a26,
-  CROWN_DEEP: 0x2f7d32,
-  CROWN_FRESH: 0x55a630,
-  ROCK_GREY: 0x9aa3ad,
-  ROCK_WARM: 0xb3a28c,
+  TRUNK: 0x6b4a33,
+  CROWN_DEEP: 0x456f36,
+  CROWN_FRESH: 0x6b8f3e,
+  ROCK_GREY: 0x8c8f96,
+  ROCK_WARM: 0xa8977e,
 } as const;
 
 export function flatMaterial(scene: Scene, name: string, hex: number): StandardMaterial {
@@ -65,17 +67,16 @@ export function createSceneryTemplates(scene: Scene): SceneryTemplates {
     },
     scene,
   );
-  const crownMesh = (name: string) =>
-    CreateCylinder(
+  const crownMesh = (name: string) => {
+    const crown = CreateIcoSphere(
       name,
-      {
-        height: TREE_SHAPE.CROWN_HEIGHT_M,
-        diameterTop: 0,
-        diameterBottom: TREE_SHAPE.CROWN_BASE_DIAMETER_M,
-        tessellation: 9,
-      },
+      { radius: TREE_SHAPE.CROWN_RADIUS_M, subdivisions: 1, flat: true },
       scene,
     );
+    crown.scaling.y = TREE_SHAPE.CROWN_STRETCH;
+    crown.bakeCurrentTransformIntoVertices();
+    return crown;
+  };
   const rockMesh = (name: string) =>
     CreateIcoSphere(name, { radius: ROCK_SHAPE.RADIUS_M, subdivisions: 1 }, scene);
   return {
@@ -109,9 +110,16 @@ function pick<T>(items: readonly T[], variant: number): T {
   return item;
 }
 
+export type ShadowCaster = (mesh: AbstractMesh) => void;
+
+export interface PlacementContext {
+  readonly scene: Scene;
+  readonly templates: SceneryTemplates;
+  readonly cast: ShadowCaster;
+}
+
 function placeTree(
-  scene: Scene,
-  templates: SceneryTemplates,
+  { scene, templates, cast }: PlacementContext,
   tree: SceneryPlacement,
   name: string,
 ): IDisposable[] {
@@ -131,12 +139,13 @@ function placeTree(
     tree.z,
   );
   const body = new PhysicsAggregate(trunk, PhysicsShapeType.CYLINDER, WORLD_STATIC_BODY, scene);
+  cast(trunk);
+  cast(crown);
   return [body, crown, trunk];
 }
 
 function placeRock(
-  scene: Scene,
-  templates: SceneryTemplates,
+  { scene, templates, cast }: PlacementContext,
   rock: SceneryPlacement,
   name: string,
 ): IDisposable[] {
@@ -145,18 +154,18 @@ function placeRock(
   mesh.rotation.y = rock.yawRad;
   mesh.position.set(rock.x, rock.y + ROCK_SHAPE.LIFT_FACTOR * rock.scale, rock.z);
   const body = new PhysicsAggregate(mesh, PhysicsShapeType.SPHERE, WORLD_STATIC_BODY, scene);
+  cast(mesh);
   return [body, mesh];
 }
 
 export function placeChunkScenery(
-  scene: Scene,
-  templates: SceneryTemplates,
+  context: PlacementContext,
   placements: readonly SceneryPlacement[],
   prefix: string,
 ): IDisposable[] {
   return placements.flatMap((placement, index) =>
     placement.kind === 'tree'
-      ? placeTree(scene, templates, placement, `${prefix}-tree-${index}`)
-      : placeRock(scene, templates, placement, `${prefix}-rock-${index}`),
+      ? placeTree(context, placement, `${prefix}-tree-${index}`)
+      : placeRock(context, placement, `${prefix}-rock-${index}`),
   );
 }

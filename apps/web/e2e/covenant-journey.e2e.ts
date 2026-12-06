@@ -64,7 +64,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page).toHaveURL(/\/combate$/);
     await expect(page.locator('.hud-pill--account')).toContainText('KaelNorte');
     await expect(page.locator('h1#main-heading')).toContainText('Arena & Guildas');
-    await expect(page.locator('#wac-heading')).toContainText('Iron Bites the Dark');
+    await expect(page.locator('#wac-heading')).toContainText('Covenant Reigns');
 
     await page.getByRole('button', { name: 'Guerra de Guildas' }).click();
     await expect(page.locator('#wac-heading')).toContainText('Vow of the Iron Crown');

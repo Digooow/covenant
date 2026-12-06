@@ -65,19 +65,19 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
     director.enterPvp();
     TestBed.tick();
     await Promise.resolve();
-    expect(director.activeTrack().id).toBe('blade-threshold');
+    expect(director.activeTrack().id).toBe('gods-complain');
     expect(titleDeck?.loop).toBe(false);
 
     await advanceTrackOnEnded(cityDeck);
-    expect(director.activeTrack().id).toBe('blade-threshold');
+    expect(director.activeTrack().id).toBe('gods-complain');
 
     await advanceTrackOnEnded(titleDeck);
-    expect(director.activeTrack().id).toBe('running-out-of-road');
-    expect(cityDeck?.src).toBe('/assets/game/audio/mus_combat_running-out-of-road.mp3');
+    expect(director.activeTrack().id).toBe('covenant-reigns');
+    expect(cityDeck?.src).toBe('/assets/game/audio/mus_war_covenant-reigns.mp3');
     expect(cityDeck?.loop).toBe(false);
 
     await advanceTrackOnEnded(cityDeck);
-    expect(director.activeTrack().id).toBe('iron-bites-dark');
+    expect(director.activeTrack().id).toBe('gods-complain');
 
     let hiddenState = false;
     const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hiddenState);
@@ -96,8 +96,8 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
       TestBed.tick();
 
       await advanceTrackOnEnded(cityDeck);
-      expect(director.activeTrack().id).toBe('ultimate-call');
-      expect(titleDeck?.src).toBe('/assets/game/audio/mus_war_answering-the-ultimate-call.mp3');
+      expect(director.activeTrack().id).toBe('claim-the-crown');
+      expect(titleDeck?.src).toBe('/assets/game/audio/mus_war_claim-the-crown.mp3');
       expect(titleDeck?.paused).toBe(false);
     } finally {
       hiddenSpy.mockRestore();
@@ -106,16 +106,16 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
 
     director.setWarActive(false);
     director.clearCombat();
-    director.selectMusic('claim-the-crown');
+    director.selectMusic('iron-siege-decree');
     TestBed.tick();
     await Promise.resolve();
-    expect(director.activeTrack().id).toBe('claim-the-crown');
+    expect(director.activeTrack().id).toBe('iron-siege-decree');
     expect(cityDeck?.loop).toBe(true);
 
     director.enterPvp();
     TestBed.tick();
     await Promise.resolve();
-    expect(director.activeTrack().id).toBe('blade-threshold');
+    expect(director.activeTrack().id).toBe('gods-complain');
     expect(titleDeck?.loop).toBe(false);
   });
 });

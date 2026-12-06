@@ -105,7 +105,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('fallen-flute');
 
     director.notifyAttackedByPlayer('Vesper');
-    expect(director.activeTrack().id).toBe('blade-threshold');
+    expect(director.activeTrack().id).toBe('gods-complain');
 
     ticker.handleGlobalEvent({
       eventId: '550e8400-e29b-41d4-a716-446655440010',
@@ -196,7 +196,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('merchants-midnight-shelf');
 
     clickChip('Atacado por Player');
-    expect(director.activeTrack().id).toBe('blade-threshold');
+    expect(director.activeTrack().id).toBe('gods-complain');
 
     clickChip('Guerra de Guildas');
     expect(director.activeTrack().id).toBe('iron-crown-vow');
@@ -233,7 +233,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('sabado-de-zoeira');
 
     director.skipToNextTrack();
-    expect(director.activeTrack().id).toBe('gods-complain');
+    expect(director.activeTrack().id).toBe('veste-grise');
 
     director.selectMusic('adaptive');
     expect(director.activeTrack().id).toBe('hub-ascent');

@@ -51,11 +51,13 @@ function resolveRegionTrackId(region: RegionMusicProfile, timeOfDay: WorldTimeOf
 
 function resolveAmbientWorldResolution(state: GameMusicState): MusicResolution {
   if (state.inSubterraneanLayer || state.regionId === 'subsolo-cavernas') {
+    const underworldRegion = REGION_MUSIC_MAP['subsolo-cavernas'];
+    const trackId = resolveRegionTrackId(underworldRegion, state.timeOfDay);
     return buildResolution(
-      'fallen-flute',
+      trackId,
       40,
-      'Camada subterrânea / cavernas (z < 0)',
-      'Subsolo · Cavernas',
+      'Camada subterrânea / cavernas / submundo (z < 0)',
+      trackId === 'claim-the-throne' ? 'Submundo · Inferno' : 'Subsolo · Cavernas',
     );
   }
   const night = isNightPhase(state.timeOfDay);
@@ -92,7 +94,7 @@ function buildPlaylistResolution(params: {
   const safeIndex =
     ((params.combatTrackIndex % params.playlist.length) + params.playlist.length) %
     params.playlist.length;
-  const trackId = params.playlist[safeIndex] ?? params.playlist[0] ?? 'blade-threshold';
+  const trackId = params.playlist[safeIndex] ?? params.playlist[0] ?? 'gods-complain';
   return buildResolution(
     trackId,
     params.priority,

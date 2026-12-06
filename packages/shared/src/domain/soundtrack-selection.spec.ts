@@ -13,6 +13,7 @@ describe('seleção manual de trilha sonora', () => {
   it('agrupa todas as faixas por categoria sem perder nenhuma', () => {
     const groupedIds = MUSIC_TRACK_GROUPS.flatMap((group) => group.tracks.map((track) => track.id));
     expect(groupedIds).toHaveLength(MUSIC_TRACKS.length);
+    expect(MUSIC_TRACK_GROUPS.map((group) => group.category)).toContain('underworld');
     expect(MUSIC_TRACK_GROUPS.map((group) => group.category)).toContain('craft');
     expect(MUSIC_TRACK_GROUPS.every((group) => group.label.length > 0)).toBe(true);
   });
@@ -56,7 +57,7 @@ describe('seleção manual de trilha sonora', () => {
     state = applyGameAudioEvent(state, { type: 'war.ended' });
     state = applyGameAudioEvent(state, { type: 'screen.changed', screen: 'combat' });
     const combatResolution = resolvePlayableMusicResolution(state, 'sabado-de-zoeira');
-    expect(combatResolution.track.id).toBe('iron-bites-dark');
+    expect(combatResolution.track.id).toBe('covenant-reigns');
     expect(combatResolution.track.loop).toBe(false);
   });
 

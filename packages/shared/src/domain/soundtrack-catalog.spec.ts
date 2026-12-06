@@ -17,9 +17,9 @@ import {
 } from './soundtrack-catalog';
 
 describe('soundtrack catalog & adaptive music resolver', () => {
-  it('registers all 42 Covenant tracks and validates audio event schemas', () => {
-    expect(MUSIC_TRACKS).toHaveLength(42);
-    expect(new Set(MUSIC_TRACKS.map((track) => track.assetPath)).size).toBe(42);
+  it('registers all 39 curated Covenant tracks and validates audio event schemas', () => {
+    expect(MUSIC_TRACKS).toHaveLength(39);
+    expect(new Set(MUSIC_TRACKS.map((track) => track.assetPath)).size).toBe(39);
     for (const track of MUSIC_TRACKS) {
       expect(track.assetPath.startsWith('/assets/game/audio/mus_')).toBe(true);
       expect(track.assetPath.endsWith('.mp3')).toBe(true);
@@ -91,7 +91,9 @@ describe('soundtrack catalog & adaptive music resolver', () => {
 
     state = applyGameAudioEvent(state, { type: 'time.changed', timeOfDay: 'day' });
     state = applyGameAudioEvent(state, { type: 'layer.changed', inSubterraneanLayer: true });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('fallen-flute');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('decree-of-stone');
+    state = applyGameAudioEvent(state, { type: 'time.changed', timeOfDay: 'night' });
+    expect(resolveActiveMusicResolution(state).track.id).toBe('claim-the-throne');
   });
 
   it('enforces priority hierarchy for PvP, player attack, and guild war, restoring ambient afterward', () => {
@@ -104,10 +106,10 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     expect(resolveActiveMusicResolution(state).track.id).toBe('city-orchard-bells');
 
     state = applyGameAudioEvent(state, { type: 'pvp.entered' });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('blade-threshold');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('gods-complain');
 
     state = applyGameAudioEvent(state, { type: 'player.attacked', attackerName: 'Vesper' });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('blade-threshold');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('gods-complain');
     expect(resolveActiveMusicResolution(state).reason).toContain('Vesper');
 
     state = applyGameAudioEvent(state, { type: 'war.started', zoneName: 'Porto Alvor' });
@@ -151,6 +153,7 @@ describe('soundtrack catalog & adaptive music resolver', () => {
       'region',
       'city',
       'night',
+      'underworld',
       'craft',
       'tavern',
     ]);
@@ -192,15 +195,13 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     expect(ambientState.combatTrackIndex).toBe(0);
 
     let pvpState = applyGameAudioEvent(ambientState, { type: 'pvp.entered' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('blade-threshold');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('gods-complain');
     pvpState = applyGameAudioEvent(pvpState, { type: 'track.ended' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('running-out-of-road');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('covenant-reigns');
     pvpState = applyGameAudioEvent(pvpState, { type: 'player.attacked', attackerName: 'Vesper' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('running-out-of-road');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('covenant-reigns');
     pvpState = applyGameAudioEvent(pvpState, { type: 'track.ended' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('iron-bites-dark');
-    pvpState = applyGameAudioEvent(pvpState, { type: 'track.ended' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('blade-threshold');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('gods-complain');
 
     let warState = applyGameAudioEvent(pvpState, { type: 'war.started', zoneName: 'Porto Alvor' });
     const observedWarOrder: string[] = [resolveActiveMusicResolution(warState).track.id];
@@ -216,6 +217,6 @@ describe('soundtrack catalog & adaptive music resolver', () => {
 
     warState = applyGameAudioEvent(warState, { type: 'war.ended' });
     expect(warState.combatTrackIndex).toBe(0);
-    expect(resolveActiveMusicResolution(warState).track.id).toBe('blade-threshold');
+    expect(resolveActiveMusicResolution(warState).track.id).toBe('gods-complain');
   });
 });

@@ -16,9 +16,7 @@ import { GoogleOAuthHttpClient } from '../src/modules/auth/google-oauth-http.cli
 import { GoogleOidcVerifier } from '../src/modules/auth/google-oidc.verifier';
 
 jest.mock('node:dns/promises', () => ({
-  lookup: jest
-    .fn()
-    .mockResolvedValue([{ address: '104.26.10.233', family: 4 }]),
+  lookup: jest.fn().mockResolvedValue([{ address: '203.0.113.10', family: 4 }]),
 }));
 
 interface StoredAccount {

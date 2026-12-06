@@ -37,9 +37,10 @@ describe('authGuard & authInterceptor', () => {
     expect(auth.visitorPrompt()?.title).toContain('Arena & Guildas');
     expect(auth.visitorPrompt()?.targetRoute).toBe('/combate');
 
-    TestBed.runInInjectionContext(() =>
+    const blockedPhishing = TestBed.runInInjectionContext(() =>
       authGuard(route, { url: '//evil.example/phish' } as RouterStateSnapshot),
     );
+    expect(blockedPhishing instanceof UrlTree || blockedPhishing === false).toBe(true);
     expect(auth.visitorPrompt()?.targetRoute).toBeUndefined();
 
     auth.login({ email: 'kael@covenant.dev', password: 'Password1234!' });

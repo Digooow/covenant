@@ -12,8 +12,7 @@ import {
   ToolMessage,
 } from '@langchain/core/messages';
 import type { ChatResult } from '@langchain/core/outputs';
-import type { Runnable } from '@langchain/core/runnables';
-import { RunnableLambda } from '@langchain/core/runnables';
+import { type Runnable, RunnableLambda } from '@langchain/core/runnables';
 import type { DevkitPreferredTool } from '@covenant/shared';
 
 type ConcreteMcpToolName = Exclude<DevkitPreferredTool, 'auto'>;

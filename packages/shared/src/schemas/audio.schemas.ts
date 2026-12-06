@@ -75,6 +75,10 @@ export const MUSIC_CATEGORY_LABELS: Readonly<Record<MusicCategory, string>> = {
   war: 'Guerra & Cerco',
 };
 
+export const MUSIC_END_BEHAVIORS = ['repeat', 'advance'] as const;
+export const MusicEndBehaviorSchema = z.enum(MUSIC_END_BEHAVIORS);
+export type MusicEndBehavior = z.infer<typeof MusicEndBehaviorSchema>;
+
 /** Seleção do jogador: `adaptive` segue o diretor musical; um id fixa a faixa escolhida. */
 export const MUSIC_SELECTION_ADAPTIVE = 'adaptive';
 export const MusicSelectionSchema = z.union([
@@ -140,6 +144,7 @@ export const GameMusicStateSchema = z
     inSubterraneanLayer: z.boolean(),
     activeWarZone: z.string().max(80).nullable(),
     lastAttackerName: z.string().max(48).nullable(),
+    combatTrackIndex: z.number().int().min(0),
   })
   .strict();
 
@@ -185,6 +190,7 @@ export const GameAudioEventSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   simpleAudioEvent('war.ended'),
+  simpleAudioEvent('track.ended'),
   simpleAudioEvent('state.reset'),
 ]);
 

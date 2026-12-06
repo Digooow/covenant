@@ -78,7 +78,7 @@ describe('AuthStore & SecurityIamStore', () => {
 
     window.history.replaceState(null, '', '/?googleLinked=1&tab=keep');
     try {
-      auth.restoreSession();
+      void auth.restoreSession();
       httpMock
         .expectOne('/api/v1/auth/providers')
         .flush({ googleEnabled: true, webauthnEnabled: true });
@@ -124,7 +124,7 @@ describe('AuthStore & SecurityIamStore', () => {
 
     window.history.replaceState(null, '', '/?authError=google_already_linked');
     try {
-      auth.restoreSession();
+      void auth.restoreSession();
       httpMock
         .expectOne('/api/v1/auth/providers')
         .flush({ googleEnabled: true, webauthnEnabled: true });
@@ -155,7 +155,7 @@ describe('AuthStore & SecurityIamStore', () => {
       });
 
       window.history.replaceState(null, '', '/?authError=google_cancelled');
-      auth.restoreSession();
+      void auth.restoreSession();
       httpMock
         .expectOne('/api/v1/auth/providers')
         .flush({ googleEnabled: true, webauthnEnabled: true });

@@ -34,8 +34,9 @@ export function createWorkspaceEslintConfig({
     {
       languageOptions,
       rules: {
-        "@typescript-eslint/no-explicit-any": "error",
-        "sonarjs/array-constructor": "error",
+        '@typescript-eslint/no-explicit-any': 'error',
+        'no-duplicate-imports': ['error', { allowSeparateTypeImports: false }],
+        'sonarjs/array-constructor': 'error',
         "prettier/prettier": ["error", { endOfLine: "auto" }],
         "no-await-in-loop": "error",
         complexity: ["error", 15],
@@ -57,6 +58,7 @@ export function createWorkspaceEslintConfig({
               ],
               "@typescript-eslint/prefer-optional-chain": "error",
               "@typescript-eslint/prefer-readonly": "error",
+              "@typescript-eslint/no-floating-promises": "error",
               "@typescript-eslint/no-base-to-string": [
                 "error",
                 { checkUnknown: true },

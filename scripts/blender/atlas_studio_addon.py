@@ -87,23 +87,28 @@ def hex_to_linear_rgb(hex_str):
     return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
 
 
-def build_swatch_entries(repo_root=""):
-    palette_path = os.path.join(repo_root, "scripts", "blender", "atlas-palette.json") if repo_root else ""
-    if palette_path and os.path.isfile(palette_path):
-        with open(palette_path, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-        entries = []
-        for fam, info in data["familias"].items():
-            for idx, hx in enumerate(info["passos"]):
-                entries.append((f"{fam}-{idx + 1}", idx, info["row"], hx))
-        for skin, info in data["peles"].items():
-            labels = ("sombra", "base", "luz")
-            for idx, hx in enumerate(info["passos"]):
-                entries.append((f"{skin}-{labels[idx]}", idx, info["row"], hx))
-        for name, info in data["especiais"].items():
-            entries.append((name, info["col"], info["row"], info["hex"]))
-        return entries
+def _build_entries_from_palette_json(palette_path):
+    with open(palette_path, "r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    entries = [
+        (f"{fam}-{idx + 1}", idx, info["row"], hx)
+        for fam, info in data["familias"].items()
+        for idx, hx in enumerate(info["passos"])
+    ]
+    labels = ("sombra", "base", "luz")
+    entries.extend(
+        (f"{skin}-{labels[idx]}", idx, info["row"], hx)
+        for skin, info in data["peles"].items()
+        for idx, hx in enumerate(info["passos"])
+    )
+    entries.extend(
+        (name, info["col"], info["row"], info["hex"])
+        for name, info in data["especiais"].items()
+    )
+    return entries
 
+
+def _build_entries_from_embedded():
     entries = []
     for name, row, steps in EMBEDDED_PALETTE_ROWS:
         labels = ("sombra", "base", "luz") if name.startswith("pele-") else ("1", "2", "3", "4")
@@ -114,8 +119,31 @@ def build_swatch_entries(repo_root=""):
     return entries
 
 
+def build_swatch_entries(repo_root=""):
+    palette_path = os.path.join(repo_root, "scripts", "blender", "atlas-palette.json") if repo_root else ""
+    if palette_path and os.path.isfile(palette_path):
+        return _build_entries_from_palette_json(palette_path)
+    return _build_entries_from_embedded()
+
+
 SWATCH_LIST = build_swatch_entries()
 SWATCH_LOOKUP = {item[0]: item for item in SWATCH_LIST}
+
+
+def _walk_up_for_repo_root(start):
+    current = os.path.abspath(start) if start else ""
+    for _ in range(6):
+        if not current:
+            return ""
+        has_pkg = os.path.isfile(os.path.join(current, "package.json"))
+        has_web = os.path.isdir(os.path.join(current, "apps", "web"))
+        if has_pkg and has_web:
+            return current
+        parent = os.path.dirname(current)
+        if not parent or parent == current:
+            return ""
+        current = parent
+    return ""
 
 
 def detect_repo_root(explicit_root=""):
@@ -127,14 +155,9 @@ def detect_repo_root(explicit_root=""):
         os.getcwd(),
     ]
     for start in candidates:
-        current = os.path.abspath(start) if start else ""
-        for _ in range(6):
-            if current and os.path.isfile(os.path.join(current, "package.json")) and os.path.isdir(os.path.join(current, "apps", "web")):
-                return current
-            parent = os.path.dirname(current) if current else ""
-            if not parent or parent == current:
-                break
-            current = parent
+        found = _walk_up_for_repo_root(start)
+        if found:
+            return found
     return ""
 
 
@@ -148,7 +171,7 @@ def get_or_create_collection(name, parent=None):
 
 
 def link_exclusively_to_collection(obj, target_col):
-    for col in list(obj.users_collection):
+    for col in tuple(obj.users_collection):
         col.objects.unlink(obj)
     target_col.objects.link(obj)
 
@@ -357,20 +380,34 @@ def setup_atlas_scene(size_class="M", smooth_mode=False, repo_root="", enable_li
     }
 
 
+def _ensure_master_material_slot(obj, repo_root):
+    master_mat, _, _ = ensure_atlas_materials(detect_repo_root(repo_root))
+    if master_mat.name not in [m.name for m in obj.data.materials if m]:
+        obj.data.materials.append(master_mat)
+    return [m.name if m else "" for m in obj.data.materials].index(master_mat.name)
+
+
+def _apply_uv_to_mesh_faces(bm, uv_layer, mat_idx, uv, selected_only):
+    updated = 0
+    for face in bm.faces:
+        if selected_only and not face.select:
+            continue
+        face.material_index = mat_idx
+        for loop in face.loops:
+            loop[uv_layer].uv = uv
+        updated += 1
+    return updated
+
+
 def assign_swatch_uv_to_mesh(obj, swatch_name, selected_faces_only=True, repo_root=""):
     if obj is None or obj.type != "MESH":
         raise ValueError("Selecione um objeto do tipo Mesh.")
     if swatch_name not in SWATCH_LOOKUP:
         raise ValueError(f"Cor ATLAS desconhecida: {swatch_name}")
 
-    master_mat, _, _ = ensure_atlas_materials(detect_repo_root(repo_root))
-    if master_mat.name not in [m.name for m in obj.data.materials if m]:
-        obj.data.materials.append(master_mat)
-    mat_idx = [m.name if m else "" for m in obj.data.materials].index(master_mat.name)
-
+    mat_idx = _ensure_master_material_slot(obj, repo_root)
     _, col, row, _ = SWATCH_LOOKUP[swatch_name]
-    u = (col + 0.5) / 4.0
-    v = 1.0 - (row + 0.5) / 32.0
+    uv = ((col + 0.5) / 4.0, 1.0 - (row + 0.5) / 32.0)
 
     is_edit = obj.mode == "EDIT"
     bm = bmesh.from_edit_mesh(obj.data) if is_edit else bmesh.new()
@@ -378,16 +415,8 @@ def assign_swatch_uv_to_mesh(obj, swatch_name, selected_faces_only=True, repo_ro
         bm.from_mesh(obj.data)
     uv_layer = bm.loops.layers.uv.verify()
 
-    any_selected = any(f.select for f in bm.faces)
-    use_selected = selected_faces_only and is_edit and any_selected
-    updated = 0
-    for face in bm.faces:
-        if use_selected and not face.select:
-            continue
-        face.material_index = mat_idx
-        for loop in face.loops:
-            loop[uv_layer].uv = (u, v)
-        updated += 1
+    use_selected = selected_faces_only and is_edit and any(f.select for f in bm.faces)
+    updated = _apply_uv_to_mesh_faces(bm, uv_layer, mat_idx, uv, use_selected)
 
     if is_edit:
         bmesh.update_edit_mesh(obj.data)
@@ -522,7 +551,7 @@ class AtlasStudioSettings(bpy.types.PropertyGroup):
     )
 
 
-class ATLAS_OT_SetupScene(bpy.types.Operator):
+class AtlasSetupSceneOperator(bpy.types.Operator):
     bl_idname = "atlas_studio.setup_scene"
     bl_label = "Montar Cena Atlas (Cam + Luz + Paleta)"
     bl_options = {"REGISTER", "UNDO"}
@@ -539,7 +568,7 @@ class ATLAS_OT_SetupScene(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class ATLAS_OT_ApplySwatch(bpy.types.Operator):
+class AtlasApplySwatchOperator(bpy.types.Operator):
     bl_idname = "atlas_studio.apply_swatch"
     bl_label = "Aplicar Cor ATLAS (UV)"
     bl_options = {"REGISTER", "UNDO"}
@@ -555,7 +584,7 @@ class ATLAS_OT_ApplySwatch(bpy.types.Operator):
             return {"CANCELLED"}
 
 
-class ATLAS_OT_ExportGlb(bpy.types.Operator):
+class AtlasExportGlbOperator(bpy.types.Operator):
     bl_idname = "atlas_studio.export_glb"
     bl_label = "Exportar .GLB para game/models"
 
@@ -570,7 +599,7 @@ class ATLAS_OT_ExportGlb(bpy.types.Operator):
             return {"CANCELLED"}
 
 
-class ATLAS_OT_Render8Dir(bpy.types.Operator):
+class AtlasRender8DirOperator(bpy.types.Operator):
     bl_idname = "atlas_studio.render_8dir"
     bl_label = "Renderizar 8 Direcoes (renders-raw)"
 
@@ -585,7 +614,7 @@ class ATLAS_OT_Render8Dir(bpy.types.Operator):
             return {"CANCELLED"}
 
 
-class ATLAS_PT_MainPanel(bpy.types.Panel):
+class AtlasMainPanel(bpy.types.Panel):
     bl_label = "Atlas Vivo Studio"
     bl_idname = "ATLAS_PT_main_panel"
     bl_space_type = "VIEW_3D"
@@ -613,11 +642,11 @@ class ATLAS_PT_MainPanel(bpy.types.Panel):
 
 CLASSES = (
     AtlasStudioSettings,
-    ATLAS_OT_SetupScene,
-    ATLAS_OT_ApplySwatch,
-    ATLAS_OT_ExportGlb,
-    ATLAS_OT_Render8Dir,
-    ATLAS_PT_MainPanel,
+    AtlasSetupSceneOperator,
+    AtlasApplySwatchOperator,
+    AtlasExportGlbOperator,
+    AtlasRender8DirOperator,
+    AtlasMainPanel,
 )
 
 

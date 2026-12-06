@@ -1,3 +1,6 @@
+import { InjectionToken } from '@angular/core';
+import type { MusicTrackSpec } from '@covenant/shared';
+
 export interface AudioDeckHandle {
   src: string;
   loop: boolean;
@@ -7,6 +10,49 @@ export interface AudioDeckHandle {
   paused: boolean;
   play(): Promise<void> | void;
   pause(): void;
+  addEventListener?(type: 'ended', listener: () => void): void;
+  removeEventListener?(type: 'ended', listener: () => void): void;
+}
+
+export interface MusicPlaybackTarget {
+  readonly track: MusicTrackSpec;
+  readonly enabled: boolean;
+  readonly muted: boolean;
+  readonly masterVolume: number;
+  /** Quando verdadeiro, a trilha continua tocando com a aba oculta (modos `low`/`keep`). */
+  readonly keepPlayingWhenHidden?: boolean;
+}
+
+export type MusicPlaybackStatus = 'idle' | 'awaiting-gesture' | 'playing' | 'paused' | 'muted';
+
+export type AudioElementFactory = () => AudioDeckHandle | null;
+
+export const AUDIO_ELEMENT_FACTORY = new InjectionToken<AudioElementFactory>(
+  'AUDIO_ELEMENT_FACTORY',
+  {
+    providedIn: 'root',
+    factory: () => () => {
+      if (
+        typeof globalThis.Audio !== 'function' ||
+        globalThis.navigator?.userAgent?.includes('jsdom')
+      ) {
+        return null;
+      }
+      const element = new globalThis.Audio();
+      element.preload = 'auto';
+      return element;
+    },
+  },
+);
+
+export function isNotAllowedError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'NotAllowedError';
+}
+
+export function hasBrowserActivation(): boolean {
+  const activation = (globalThis.navigator as { userActivation?: { hasBeenActive?: boolean } })
+    ?.userActivation;
+  return Boolean(activation?.hasBeenActive);
 }
 
 interface ActiveCrossfade {

@@ -17,7 +17,6 @@ export default createWorkspaceEslintConfig({
     },
   },
   extraRules: {
-    '@typescript-eslint/no-floating-promises': 'warn',
     '@typescript-eslint/no-unsafe-argument': 'warn',
   },
   specFiles: ['src/**/*.spec.ts', 'test/**/*.ts', 'src/testing/**/*.ts'],
@@ -26,6 +25,12 @@ export default createWorkspaceEslintConfig({
       files: ['src/**/*.spec.ts', 'test/**/*.ts', 'src/testing/**/*.ts'],
       rules: {
         '@typescript-eslint/unbound-method': 'off',
+      },
+    },
+    {
+      files: ['test/**/*.ts'],
+      rules: {
+        'sonarjs/no-hardcoded-ip': 'error',
       },
     },
     {

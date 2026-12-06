@@ -80,20 +80,12 @@ export class GameAudioDirectorStore {
         });
       });
 
+    this.musicPlayer.trackEnded$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.handleTrackEnded();
+    });
+
     effect(() => {
-      const current = this.resolution();
-      const backgroundMode = this.audioStore.backgroundMusicMode();
-      const volumeFactor = resolveBackgroundVolumeFactor(
-        backgroundMode,
-        this.windowFocus.isInBackground(),
-      );
-      this.musicPlayer.syncTrack({
-        track: current.track,
-        enabled: this.audioStore.musicEnabled(),
-        muted: this.audioStore.muted(),
-        masterVolume: this.audioStore.musicVolume() * volumeFactor,
-        keepPlayingWhenHidden: backgroundMode !== 'off',
-      });
+      this.syncPlayerWithCurrentResolution();
     });
   }
 
@@ -190,6 +182,30 @@ export class GameAudioDirectorStore {
 
   clearCombat(): void {
     this.dispatch({ type: 'combat.ended' });
+  }
+
+  private handleTrackEnded(): void {
+    if (this.resolution().track.endBehavior !== 'advance') {
+      return;
+    }
+    this.dispatch({ type: 'track.ended' });
+    this.syncPlayerWithCurrentResolution();
+  }
+
+  private syncPlayerWithCurrentResolution(): void {
+    const current = this.resolution();
+    const backgroundMode = this.audioStore.backgroundMusicMode();
+    const volumeFactor = resolveBackgroundVolumeFactor(
+      backgroundMode,
+      this.windowFocus.isInBackground(),
+    );
+    this.musicPlayer.syncTrack({
+      track: current.track,
+      enabled: this.audioStore.musicEnabled(),
+      muted: this.audioStore.muted(),
+      masterVolume: this.audioStore.musicVolume() * volumeFactor,
+      keepPlayingWhenHidden: backgroundMode !== 'off',
+    });
   }
 
   private recordTransition(trackTitle: string, contextLabel: string, reason: string): void {

@@ -1,5 +1,7 @@
-import { DynamicStructuredTool } from '@langchain/core/tools';
-import type { StructuredToolInterface } from '@langchain/core/tools';
+import {
+  DynamicStructuredTool,
+  type StructuredToolInterface,
+} from '@langchain/core/tools';
 import { MCPAdapter } from '@langchain/mcp-adapters';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';

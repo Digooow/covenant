@@ -3,14 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runJscpd } from 'jscpd';
-import {
-  formatSonarCpdClone,
-  scanRepositorySonarCpd,
-} from './sonar-cpd-parity.mjs';
-import {
-  formatParityFinding,
-  scanRepositoryParity,
-} from './sonar-parity-rules.mjs';
+import { formatSonarCpdClone, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
+import { formatParityFinding, scanRepositoryParity } from './sonar-parity-rules.mjs';
+import { findExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_SONAR_HOST = 'https://sonarcloud.io';
@@ -20,8 +15,7 @@ const DEFAULT_TIMEOUT_SEC = 420;
 const DEFAULT_POLL_SEC = 15;
 const DOCS_ONLY_GRACE_SEC = 45;
 const REQUEST_TIMEOUT_MS = 15_000;
-const IGNORED_IMPORT_PATTERN =
-  String.raw`^import\s+[\s\S]*?from\s+['"][^'"]+['"];?$`;
+const IGNORED_IMPORT_PATTERN = String.raw`^import\s+[\s\S]*?from\s+['"][^'"]+['"];?$`;
 
 function parsePositiveInt(rawValue, fallback) {
   if (!rawValue) {
@@ -67,10 +61,7 @@ function parseCliOptions(argv) {
         DEFAULT_TIMEOUT_SEC,
       );
     } else if (arg.startsWith('--poll-sec=')) {
-      options.pollSec = parsePositiveInt(
-        arg.slice('--poll-sec='.length),
-        DEFAULT_POLL_SEC,
-      );
+      options.pollSec = parsePositiveInt(arg.slice('--poll-sec='.length), DEFAULT_POLL_SEC);
     }
   }
 
@@ -129,17 +120,18 @@ function readSonarProperties(repoRoot) {
 
   return {
     sources: sourcesRaw ? splitCsv(sourcesRaw) : defaults.sources,
-    exclusions:
-      exclusions.length > 0
-        ? Array.from(new Set(exclusions))
-        : defaults.exclusions,
+    exclusions: exclusions.length > 0 ? Array.from(new Set(exclusions)) : defaults.exclusions,
     projectKey: map.get('sonar.projectKey') ?? '',
   };
 }
 
 function runGitSafe(args) {
+  const gitBin = findExecutable('git');
+  if (!gitBin) {
+    return '';
+  }
   try {
-    return execFileSync('git', args, {
+    return execFileSync(gitBin, args, {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -147,6 +139,14 @@ function runGitSafe(args) {
   } catch {
     return '';
   }
+}
+
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end -= 1;
+  }
+  return value.slice(0, end);
 }
 
 function inferProjectKeyFromGit() {
@@ -164,20 +164,16 @@ function inferProjectKeyFromGit() {
 function resolveHostUrl(cliHost) {
   const raw = cliHost || process.env.SONAR_HOST_URL || DEFAULT_SONAR_HOST;
   const parsed = new URL(raw);
-  const isLoopback =
-    parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+  const isLoopback = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
   if (parsed.protocol !== 'https:' && !isLoopback) {
     throw new Error(`Unsafe SONAR_HOST_URL protocol: ${parsed.protocol}`);
   }
-  return raw.replace(/\/+$/, '');
+  return trimTrailingSlashes(raw);
 }
 
 function resolveProjectKey(cliProject, propsKey) {
   const resolved =
-    cliProject ||
-    process.env.SONAR_PROJECT_KEY ||
-    propsKey ||
-    inferProjectKeyFromGit();
+    cliProject || process.env.SONAR_PROJECT_KEY || propsKey || inferProjectKeyFromGit();
 
   if (!resolved) {
     throw new Error(
@@ -187,19 +183,7 @@ function resolveProjectKey(cliProject, propsKey) {
   return resolved;
 }
 
-function runLocalDuplicationGate(props) {
-  const ignoredGlobs = Array.from(
-    new Set([
-      ...props.exclusions,
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/coverage/**',
-      '**/.angular/**',
-      '**/*.scss',
-      '**/*.css',
-    ]),
-  );
-
+function runType1JscpdCheck(props, ignoredGlobs) {
   const args = [
     '--format',
     'typescript,javascript,markup',
@@ -220,7 +204,6 @@ function runLocalDuplicationGate(props) {
     'console',
     ...props.sources,
   ];
-
   console.log(
     `[sonar-gate:local] Running zero-duplication CPD check across: ${props.sources.join(', ')}`,
   );
@@ -233,17 +216,28 @@ function runLocalDuplicationGate(props) {
       '[sonar-gate:local] FAILED: Code duplication detected. Refactor duplicated logic before committing or pushing.',
     );
     process.exitCode = 1;
+    return false;
+  }
+  console.log('[sonar-gate:local] PASSED: 0 Type-1 jscpd duplicated blocks/lines detected.');
+  return true;
+}
+
+function runLocalDuplicationGate(props) {
+  const ignoredGlobs = Array.from(
+    new Set([
+      ...props.exclusions,
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/.angular/**',
+      '**/*.scss',
+      '**/*.css',
+    ]),
+  );
+  if (!runType1JscpdCheck(props, ignoredGlobs)) {
     return;
   }
-  console.log(
-    '[sonar-gate:local] PASSED: 0 Type-1 jscpd duplicated blocks/lines detected.',
-  );
-
-  const { filesCount, clones } = scanRepositorySonarCpd(
-    REPO_ROOT,
-    props.sources,
-    props.exclusions,
-  );
+  const { filesCount, clones } = scanRepositorySonarCpd(REPO_ROOT, props.sources, props.exclusions);
   if (clones.length > 0) {
     console.error(
       `[sonar-gate:local] FAILED: ${clones.length} SonarCloud Type-2 (literal-normalized) CPD clone(s) detected:`,
@@ -263,10 +257,8 @@ function runLocalDuplicationGate(props) {
 }
 
 function runLocalSonarParityGate(props) {
-  const { filesCount, findings } = scanRepositoryParity(
-    REPO_ROOT,
-    props.sources,
-  );
+  const paritySources = Array.from(new Set([...props.sources, 'scripts', 'infra']));
+  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT, paritySources);
   if (findings.length > 0) {
     console.error(
       `[sonar-gate:local] FAILED: ${findings.length} SonarCloud parity issue(s) found:`,
@@ -289,9 +281,7 @@ async function fetchJson(url, headers = {}) {
   });
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw new Error(
-      `HTTP ${response.status} from ${url}: ${body.slice(0, 300)}`,
-    );
+    throw new Error(`HTTP ${response.status} from ${url}: ${body.slice(0, 300)}`);
   }
   return response.json();
 }
@@ -323,9 +313,7 @@ function isSonarSourceFile(filePath, sources) {
   if (filePath === '.sonarcloud.properties') {
     return true;
   }
-  return sources.some(
-    (source) => filePath === source || filePath.startsWith(`${source}/`),
-  );
+  return sources.some((source) => filePath === source || filePath.startsWith(`${source}/`));
 }
 
 async function detectSourcesChanged(options, sources) {
@@ -349,9 +337,7 @@ async function detectSourcesChanged(options, sources) {
     try {
       const commit = await fetchJson(url, ghHeaders);
       const files = Array.isArray(commit?.files) ? commit.files : [];
-      return files.some((item) =>
-        isSonarSourceFile(item.filename ?? '', sources),
-      );
+      return files.some((item) => isSonarSourceFile(item.filename ?? '', sources));
     } catch {
       return true;
     }
@@ -392,9 +378,7 @@ async function hasMatchingSonarAnalysis(hostUrl, projectKey, options, headers) {
   if (options.pr) {
     const url = `${hostUrl}/api/project_pull_requests/list?project=${encodeURIComponent(projectKey)}`;
     const payload = await fetchJson(url, headers);
-    const prs = Array.isArray(payload?.pullRequests)
-      ? payload.pullRequests
-      : [];
+    const prs = Array.isArray(payload?.pullRequests) ? payload.pullRequests : [];
     const match = prs.find((entry) => entry.key === String(options.pr));
     if (!match) {
       return false;
@@ -416,6 +400,65 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function pollRemoteAnalysis({
+  hostUrl,
+  projectKey,
+  options,
+  sourcesChanged,
+  deadlineMs,
+  docsDeadlineMs,
+  headers,
+}) {
+  if (Date.now() >= deadlineMs) {
+    throw new Error(
+      `Timed out after ${options.timeoutSec}s waiting for SonarCloud analysis for sha=${options.sha || 'unknown'}.`,
+    );
+  }
+
+  const checkRun = await readSonarCheckRun(options.sha);
+  if (checkRun?.status === 'completed') {
+    if (
+      checkRun.conclusion === 'failure' ||
+      checkRun.conclusion === 'cancelled' ||
+      checkRun.conclusion === 'timed_out'
+    ) {
+      throw new Error(
+        `GitHub Check Run "SonarCloud Code Analysis" finished with conclusion=${checkRun.conclusion}.`,
+      );
+    }
+    if (checkRun.conclusion === 'skipped' || checkRun.conclusion === 'neutral') {
+      console.log(
+        `[sonar-gate:remote] Check Run marked ${checkRun.conclusion}; proceeding to verify repository baseline.`,
+      );
+      return;
+    }
+  }
+
+  const matched = await hasMatchingSonarAnalysis(hostUrl, projectKey, options, headers);
+  if (matched) {
+    console.log('[sonar-gate:remote] Matching SonarCloud analysis found.');
+    return;
+  }
+
+  if (!sourcesChanged && Date.now() >= docsDeadlineMs) {
+    console.log(
+      '[sonar-gate:remote] No files changed under sonar.sources; verifying current SonarCloud project baseline.',
+    );
+    return;
+  }
+
+  await sleep(options.pollSec * 1000);
+  await pollRemoteAnalysis({
+    hostUrl,
+    projectKey,
+    options,
+    sourcesChanged,
+    deadlineMs,
+    docsDeadlineMs,
+    headers,
+  });
+}
+
 async function waitForRemoteAnalysis(hostUrl, projectKey, options, sources, headers) {
   const sourcesChanged = await detectSourcesChanged(options, sources);
   const deadlineMs = Date.now() + options.timeoutSec * 1000;
@@ -425,50 +468,15 @@ async function waitForRemoteAnalysis(hostUrl, projectKey, options, sources, head
     `[sonar-gate:remote] Waiting for SonarCloud analysis (sha=${options.sha || 'latest'}, pr=${options.pr || 'none'}, sourcesChanged=${sourcesChanged})...`,
   );
 
-  while (Date.now() < deadlineMs) {
-    const checkRun = await readSonarCheckRun(options.sha);
-    if (checkRun?.status === 'completed') {
-      if (
-        checkRun.conclusion === 'failure' ||
-        checkRun.conclusion === 'cancelled' ||
-        checkRun.conclusion === 'timed_out'
-      ) {
-        throw new Error(
-          `GitHub Check Run "SonarCloud Code Analysis" finished with conclusion=${checkRun.conclusion}.`,
-        );
-      }
-      if (checkRun.conclusion === 'skipped' || checkRun.conclusion === 'neutral') {
-        console.log(
-          `[sonar-gate:remote] Check Run marked ${checkRun.conclusion}; proceeding to verify repository baseline.`,
-        );
-        return;
-      }
-    }
-
-    const matched = await hasMatchingSonarAnalysis(
-      hostUrl,
-      projectKey,
-      options,
-      headers,
-    );
-    if (matched) {
-      console.log('[sonar-gate:remote] Matching SonarCloud analysis found.');
-      return;
-    }
-
-    if (!sourcesChanged && Date.now() >= docsDeadlineMs) {
-      console.log(
-        '[sonar-gate:remote] No files changed under sonar.sources; verifying current SonarCloud project baseline.',
-      );
-      return;
-    }
-
-    await sleep(options.pollSec * 1000);
-  }
-
-  throw new Error(
-    `Timed out after ${options.timeoutSec}s waiting for SonarCloud analysis for sha=${options.sha || 'unknown'}.`,
-  );
+  await pollRemoteAnalysis({
+    hostUrl,
+    projectKey,
+    options,
+    sourcesChanged,
+    deadlineMs,
+    docsDeadlineMs,
+    headers,
+  });
 }
 
 function buildScopeQuery(options) {
@@ -529,13 +537,9 @@ function printUnpushedWarning() {
 async function printDuplicatedFiles(hostUrl, projectKey, scopeQuery, headers) {
   const treeUrl = `${hostUrl}/api/measures/component_tree?component=${encodeURIComponent(projectKey)}&metricKeys=duplicated_lines,duplicated_blocks&qualifiers=FIL&s=metric&metricSort=duplicated_lines&asc=false&ps=25${scopeQuery}`;
   const treePayload = await fetchJson(treeUrl, headers);
-  const files = Array.isArray(treePayload?.components)
-    ? treePayload.components
-    : [];
+  const files = Array.isArray(treePayload?.components) ? treePayload.components : [];
   const offending = files.filter((file) => {
-    const lines = file.measures?.find(
-      (item) => item.metric === 'duplicated_lines',
-    );
+    const lines = file.measures?.find((item) => item.metric === 'duplicated_lines');
     return Number(lines?.value ?? 0) > 0;
   });
 
@@ -545,12 +549,8 @@ async function printDuplicatedFiles(hostUrl, projectKey, scopeQuery, headers) {
 
   console.error('[sonar-gate:remote] Files with code duplication:');
   for (const file of offending) {
-    const lines =
-      file.measures?.find((item) => item.metric === 'duplicated_lines')?.value ??
-      '0';
-    const blocks =
-      file.measures?.find((item) => item.metric === 'duplicated_blocks')
-        ?.value ?? '0';
+    const lines = file.measures?.find((item) => item.metric === 'duplicated_lines')?.value ?? '0';
+    const blocks = file.measures?.find((item) => item.metric === 'duplicated_blocks')?.value ?? '0';
     console.error(`  - ${file.path}: ${lines} lines (${blocks} blocks)`);
   }
 }
@@ -598,7 +598,9 @@ function printOpenFindings(openIssues, openHotspots) {
   if (openIssues.length > 0) {
     console.error('[sonar-gate:remote] Unresolved issues:');
     for (const issue of openIssues) {
-      const filePath = String(issue.component ?? '').split(':').pop();
+      const filePath = String(issue.component ?? '')
+        .split(':')
+        .pop();
       const line = issue.line ?? '?';
       console.error(
         `  - [${issue.severity}/${issue.type}] ${issue.rule} at ${filePath}:${line} -> ${issue.message}`,
@@ -609,7 +611,9 @@ function printOpenFindings(openIssues, openHotspots) {
   if (openHotspots.length > 0) {
     console.error('[sonar-gate:remote] Security hotspots to review:');
     for (const hotspot of openHotspots) {
-      const filePath = String(hotspot.component ?? '').split(':').pop();
+      const filePath = String(hotspot.component ?? '')
+        .split(':')
+        .pop();
       const line = hotspot.line ?? '?';
       console.error(
         `  - [${hotspot.vulnerabilityProbability ?? 'HIGH'}] ${hotspot.ruleKey ?? 'hotspot'} at ${filePath}:${line} -> ${hotspot.message}`,
@@ -635,52 +639,27 @@ export function enrichRemoteSonarError(
   return new Error(`${message} | Hint: ${hint}`);
 }
 
-async function runRemoteSonarGate(options, props) {
-  const hostUrl = resolveHostUrl(options.host);
-  const projectKey = resolveProjectKey(options.project, props.projectKey);
-  const headers = buildSonarHeaders();
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
 
-  let snapshot;
-  const scopeQuery = buildScopeQuery(options);
-  try {
-    if (!options.wait) {
-      printUnpushedWarning();
-    } else {
-      await waitForRemoteAnalysis(
-        hostUrl,
-        projectKey,
-        options,
-        props.sources,
-        headers,
-      );
-    }
+function normalizeRemoteSnapshot(snapshot) {
+  const openIssues = asArray(snapshot.issues?.issues);
+  const openHotspots = asArray(snapshot.hotspots?.hotspots);
+  const measureList = asArray(snapshot.measures?.component?.measures);
+  return {
+    gateStatus: snapshot.qualityGate?.projectStatus?.status ?? 'UNKNOWN',
+    openIssues,
+    totalIssues: Number(snapshot.issues?.total ?? openIssues.length),
+    openHotspots,
+    totalHotspots: Number(snapshot.hotspots?.paging?.total ?? openHotspots.length),
+    measuresMap: new Map(measureList.map((item) => [item.metric, item])),
+  };
+}
 
-    snapshot = await fetchRemoteSnapshot(
-      hostUrl,
-      projectKey,
-      scopeQuery,
-      headers,
-    );
-  } catch (error) {
-    throw enrichRemoteSonarError(error, hostUrl, projectKey);
-  }
-
-  const { qualityGate, issues, hotspots, measures } = snapshot;
-
-  const gateStatus = qualityGate?.projectStatus?.status ?? 'UNKNOWN';
-  const openIssues = Array.isArray(issues?.issues) ? issues.issues : [];
-  const totalIssues = Number(issues?.total ?? openIssues.length);
-  const openHotspots = Array.isArray(hotspots?.hotspots)
-    ? hotspots.hotspots
-    : [];
-  const totalHotspots = Number(
-    hotspots?.paging?.total ?? openHotspots.length,
-  );
-  const measureList = Array.isArray(measures?.component?.measures)
-    ? measures.component.measures
-    : [];
-  const measuresMap = new Map(measureList.map((item) => [item.metric, item]));
-
+function evaluateRemoteSnapshot(snapshot, isPullRequest) {
+  const { gateStatus, openIssues, totalIssues, openHotspots, totalHotspots, measuresMap } =
+    normalizeRemoteSnapshot(snapshot);
   const failures = [];
   if (gateStatus !== 'OK') {
     failures.push(`qualityGate=${gateStatus} (expected OK)`);
@@ -691,8 +670,32 @@ async function runRemoteSonarGate(options, props) {
   if (totalHotspots > 0) {
     failures.push(`securityHotspotsToReview=${totalHotspots} (expected 0)`);
   }
-  failures.push(...evaluateStrictMetrics(measuresMap, Boolean(options.pr)));
+  failures.push(...evaluateStrictMetrics(measuresMap, isPullRequest));
+  return { failures, openIssues, openHotspots, measuresMap };
+}
 
+async function runRemoteSonarGate(options, props) {
+  const hostUrl = resolveHostUrl(options.host);
+  const projectKey = resolveProjectKey(options.project, props.projectKey);
+  const headers = buildSonarHeaders();
+  const scopeQuery = buildScopeQuery(options);
+
+  let snapshot;
+  try {
+    if (!options.wait) {
+      printUnpushedWarning();
+    } else {
+      await waitForRemoteAnalysis(hostUrl, projectKey, options, props.sources, headers);
+    }
+    snapshot = await fetchRemoteSnapshot(hostUrl, projectKey, scopeQuery, headers);
+  } catch (error) {
+    throw enrichRemoteSonarError(error, hostUrl, projectKey);
+  }
+
+  const { failures, openIssues, openHotspots, measuresMap } = evaluateRemoteSnapshot(
+    snapshot,
+    Boolean(options.pr),
+  );
   if (failures.length === 0) {
     console.log(
       `[sonar-gate:remote] PASSED (${projectKey}): Quality Gate OK, 0 issues, 0 hotspots, 0 duplicated lines/blocks.`,
@@ -700,21 +703,14 @@ async function runRemoteSonarGate(options, props) {
     return;
   }
 
-  console.error(
-    `[sonar-gate:remote] FAILED (${projectKey}): ${failures.join(' | ')}`,
-  );
+  console.error(`[sonar-gate:remote] FAILED (${projectKey}): ${failures.join(' | ')}`);
   printOpenFindings(openIssues, openHotspots);
 
-  const duplicatedLines = extractMetricNumber(
-    measuresMap.get('duplicated_lines'),
-  );
-  const newDuplicatedLines = extractMetricNumber(
-    measuresMap.get('new_duplicated_lines'),
-  );
+  const duplicatedLines = extractMetricNumber(measuresMap.get('duplicated_lines'));
+  const newDuplicatedLines = extractMetricNumber(measuresMap.get('new_duplicated_lines'));
   if (duplicatedLines > 0 || newDuplicatedLines > 0) {
     await printDuplicatedFiles(hostUrl, projectKey, scopeQuery, headers);
   }
-
   process.exitCode = 1;
 }
 
@@ -735,17 +731,14 @@ async function main() {
     return;
   }
 
-  throw new Error(
-    `Unsupported --mode="${options.mode}". Use --mode=local or --mode=remote.`,
-  );
+  throw new Error(`Unsupported --mode="${options.mode}". Use --mode=local or --mode=remote.`);
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
-) {
-  main().catch((error) => {
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  try {
+    await main();
+  } catch (error) {
     console.error('[sonar-gate] Fatal error:', error?.message ?? error);
     process.exitCode = 1;
-  });
+  }
 }

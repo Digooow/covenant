@@ -40,7 +40,11 @@ COPY apps/web/package.json apps/web/
 COPY apps/mcp/package.json apps/mcp/
 COPY apps/api/prisma/ apps/api/prisma/
 
-RUN npm ci --omit=dev --workspace=@covenant/shared --workspace=@covenant/mcp --workspace=covenant-api --include-workspace-root \
+RUN npm ci --omit=dev \
+  --workspace=@covenant/shared \
+  --workspace=@covenant/mcp \
+  --workspace=covenant-api \
+  --include-workspace-root \
   && npm install --prefix /opt/prisma --no-save prisma@6.19.3 \
   && /opt/prisma/node_modules/.bin/prisma generate --schema=apps/api/prisma/schema.prisma \
   && npm cache clean --force

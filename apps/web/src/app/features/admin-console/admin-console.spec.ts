@@ -29,7 +29,7 @@ describe('AdminConsole & adminGuard (MEL-09)', () => {
     const httpMock = TestBed.inject(HttpTestingController);
     const auth = TestBed.inject(AuthStore);
     const router = TestBed.inject(Router);
-    auth.restoreSession();
+    void auth.restoreSession();
     flushInitialRequests(httpMock, {
       authenticated: true,
       account: createAccountFixture({ role: 'PLAYER' }),
@@ -40,7 +40,7 @@ describe('AdminConsole & adminGuard (MEL-09)', () => {
     );
     expect(router.serializeUrl(denied as ReturnType<Router['createUrlTree']>)).toBe('/inicio');
 
-    auth.restoreSession();
+    void auth.restoreSession();
     flushInitialRequests(httpMock, {
       authenticated: true,
       account: createAccountFixture({ role: 'ADMIN', mfaEnabled: true }),
@@ -54,7 +54,7 @@ describe('AdminConsole & adminGuard (MEL-09)', () => {
   it('renders loading, error with retry, and overview KPIs + tabs in AdminConsolePageComponent', () => {
     const httpMock = TestBed.inject(HttpTestingController);
     const auth = TestBed.inject(AuthStore);
-    auth.restoreSession();
+    void auth.restoreSession();
     flushInitialRequests(httpMock, {
       authenticated: true,
       account: createAccountFixture({ role: 'ADMIN', mfaEnabled: true }),

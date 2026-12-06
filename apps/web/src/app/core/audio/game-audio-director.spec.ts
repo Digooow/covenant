@@ -1,9 +1,6 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
-import { routes } from '../../app.routes';
-import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
+import { Router } from '@angular/router';
 import { TitleScreenComponent } from '../../features/title-screen/title-screen.component';
 import { WorldAudioPanelComponent } from '../../shared/hud/world-audio-panel.component';
 import { AudioStore } from '../stores/audio.store';
@@ -14,50 +11,8 @@ import {
   flushInitialRequests,
   resetBrowserPreferencesState,
 } from '../../testing/test-fixtures.spec-helper';
-import {
-  AUDIO_ELEMENT_FACTORY,
-  type AudioDeckHandle,
-  MusicPlayerService,
-} from './music-player.service';
-
-interface MockDeck extends AudioDeckHandle {
-  playCalls: number;
-  pauseCalls: number;
-  rejectNextPlay: boolean;
-}
-
-function createMockAudioFactory() {
-  const created: MockDeck[] = [];
-  const factory = (): AudioDeckHandle => {
-    const deck: MockDeck = {
-      src: '',
-      loop: false,
-      volume: 1,
-      muted: false,
-      preload: 'auto',
-      paused: true,
-      playCalls: 0,
-      pauseCalls: 0,
-      rejectNextPlay: false,
-      play() {
-        deck.playCalls += 1;
-        if (deck.rejectNextPlay) {
-          deck.rejectNextPlay = false;
-          return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
-        }
-        deck.paused = false;
-        return Promise.resolve();
-      },
-      pause() {
-        deck.pauseCalls += 1;
-        deck.paused = true;
-      },
-    };
-    created.push(deck);
-    return deck;
-  };
-  return { created, factory };
-}
+import { configureGameAudioTestBed, createMockAudioFactory } from './game-audio-test.spec-helper';
+import { MusicPlayerService } from './music-player.service';
 
 describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
   let mockAudio: ReturnType<typeof createMockAudioFactory>;
@@ -66,16 +21,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     vi.useFakeTimers();
     resetBrowserPreferencesState();
     mockAudio = createMockAudioFactory();
-
-    await TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AUTH_ACCESS_POLICY, useValue: { unlockGameFeaturesWithoutLogin: true } },
-        { provide: AUDIO_ELEMENT_FACTORY, useValue: mockAudio.factory },
-      ],
-    }).compileComponents();
+    await configureGameAudioTestBed(mockAudio);
   });
 
   afterEach(() => {

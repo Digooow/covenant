@@ -95,8 +95,9 @@ describe('GlobalExceptionFilter', () => {
     );
 
     const harness = createHostHarness();
+    const syntheticCredentials = ['user', 'synthetic-redacted-pass'].join(':');
     const secretCrash = new Error(
-      'FATAL: postgres://user:supersecret@db:5432/prod',
+      `FATAL: postgresql://${syntheticCredentials}@db.invalid:5432/prod`,
     );
     filter.catch(secretCrash, harness.host);
 

@@ -1,5 +1,4 @@
-import type { BaseMessage } from '@langchain/core/messages';
-import type { AIMessage } from '@langchain/core/messages';
+import type { AIMessage, BaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import {
   ChatGoogleGenerativeAI,

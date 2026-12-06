@@ -1,11 +1,8 @@
 import {
-  HEX_DIRECTION_COUNT,
   type HexIndex,
   type WorldMapLayout,
   hexAt,
   hexCenter,
-  hexCorner,
-  hexNeighbor,
   hexTerrainHeight,
 } from '@covenant/shared';
 
@@ -20,19 +17,14 @@ export interface ChunkSurface {
   readonly colors: number[];
 }
 
-export interface ChunkCollider {
-  readonly positions: number[];
-  readonly indices: number[];
-}
-
 type Rgb = readonly [number, number, number];
 
 const SURFACE_COLORS = {
-  SEABED: [0.55, 0.62, 0.5],
-  SAND: [0.91, 0.81, 0.56],
-  MEADOW: [0.3, 0.6, 0.17],
-  HILL: [0.25, 0.5, 0.14],
-  HIGHLAND: [0.47, 0.52, 0.4],
+  SEABED: [0.42, 0.62, 0.6],
+  SAND: [0.88, 0.79, 0.6],
+  MEADOW: [0.5, 0.63, 0.3],
+  HILL: [0.36, 0.52, 0.26],
+  HIGHLAND: [0.6, 0.57, 0.46],
 } as const satisfies Record<string, Rgb>;
 
 const SURFACE_SHADING = {
@@ -40,7 +32,6 @@ const SURFACE_SHADING = {
   HILL_TINT_HEIGHT_M: 8,
   HIGHLAND_START_M: 10,
   HIGHLAND_SPAN_M: 5,
-  WALL_SHADE: 0.72,
   TILE_VARIATION: 0.06,
 } as const;
 
@@ -88,18 +79,6 @@ export function tileHash(col: number, row: number, salt: number): number {
   return ((state ^ (state >>> 16)) >>> 0) / TILE_HASH.RANGE;
 }
 
-function createHeightLookup(layout: WorldMapLayout): (index: HexIndex) => number {
-  const cache = new Map<string, number>();
-  return (index) => {
-    const id = `${index.col}:${index.row}`;
-    const cached = cache.get(id);
-    if (cached !== undefined) return cached;
-    const height = hexTerrainHeight(layout, index.col, index.row);
-    cache.set(id, height);
-    return height;
-  };
-}
-
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
   const clamped = Math.min(1, Math.max(0, t));
   return [
@@ -124,83 +103,10 @@ export function surfaceColorFor(layout: WorldMapLayout, height: number): Rgb {
   );
 }
 
-function shade(color: Rgb, factor: number): Rgb {
+function tintedColorFor(layout: WorldMapLayout, index: HexIndex, height: number): Rgb {
+  const color = surfaceColorFor(layout, height);
+  const factor = 1 + (tileHash(index.col, index.row, 0) - 0.5) * SURFACE_SHADING.TILE_VARIATION * 2;
   return [color[0] * factor, color[1] * factor, color[2] * factor];
-}
-
-class SurfaceWriter {
-  readonly positions: number[] = [];
-  readonly indices: number[] = [];
-  readonly colors: number[] = [];
-
-  vertex(x: number, y: number, z: number, color: Rgb): number {
-    this.positions.push(x, y, z);
-    this.colors.push(color[0], color[1], color[2], 1);
-    return this.positions.length / 3 - 1;
-  }
-}
-
-function writeTop(
-  writer: SurfaceWriter,
-  layout: WorldMapLayout,
-  index: HexIndex,
-  height: number,
-  color: Rgb,
-): void {
-  const center = hexCenter(layout.hexRadiusM, index.col, index.row);
-  const hub = writer.vertex(center.x, height, center.z, color);
-  for (let corner = 0; corner < HEX_DIRECTION_COUNT; corner += 1) {
-    const point = hexCorner(layout.hexRadiusM, center, corner);
-    writer.vertex(point.x, height, point.z, color);
-  }
-  for (let corner = 0; corner < HEX_DIRECTION_COUNT; corner += 1) {
-    const next = (corner + 1) % HEX_DIRECTION_COUNT;
-    writer.indices.push(hub, hub + 1 + corner, hub + 1 + next);
-  }
-}
-
-function writeWall(
-  writer: SurfaceWriter,
-  layout: WorldMapLayout,
-  index: HexIndex,
-  direction: number,
-  span: readonly [top: number, bottom: number],
-  color: Rgb,
-): void {
-  const center = hexCenter(layout.hexRadiusM, index.col, index.row);
-  const start = hexCorner(layout.hexRadiusM, center, direction);
-  const end = hexCorner(layout.hexRadiusM, center, (direction + 1) % HEX_DIRECTION_COUNT);
-  const [top, bottom] = span;
-  const a = writer.vertex(start.x, top, start.z, color);
-  const b = writer.vertex(end.x, top, end.z, color);
-  const c = writer.vertex(end.x, bottom, end.z, color);
-  const d = writer.vertex(start.x, bottom, start.z, color);
-  writer.indices.push(a, c, b, a, d, c);
-}
-
-export function buildChunkSurface(layout: WorldMapLayout, key: ChunkKey): ChunkSurface {
-  const heightOf = createHeightLookup(layout);
-  const writer = new SurfaceWriter();
-  for (const index of chunkHexes(layout, key)) {
-    const height = heightOf(index);
-    const variation =
-      1 + (tileHash(index.col, index.row, 0) - 0.5) * SURFACE_SHADING.TILE_VARIATION * 2;
-    const color = shade(surfaceColorFor(layout, height), variation);
-    writeTop(writer, layout, index, height, color);
-    for (let direction = 0; direction < HEX_DIRECTION_COUNT; direction += 1) {
-      const neighborHeight = heightOf(hexNeighbor(index, direction));
-      if (neighborHeight >= height) continue;
-      writeWall(
-        writer,
-        layout,
-        index,
-        direction,
-        [height, neighborHeight],
-        shade(color, SURFACE_SHADING.WALL_SHADE),
-      );
-    }
-  }
-  return writer;
 }
 
 function latticeTriangles(evenRow: boolean, lower: number, upper: number): readonly number[] {
@@ -209,10 +115,10 @@ function latticeTriangles(evenRow: boolean, lower: number, upper: number): reado
     : [lower, lower + 1, upper + 1, lower, upper + 1, upper];
 }
 
-export function buildChunkCollider(layout: WorldMapLayout, key: ChunkKey): ChunkCollider {
-  const heightOf = createHeightLookup(layout);
+export function buildChunkSurface(layout: WorldMapLayout, key: ChunkKey): ChunkSurface {
   const span = layout.chunkHexes + 1;
   const positions: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
   for (let localRow = 0; localRow < span; localRow += 1) {
     for (let localCol = 0; localCol < span; localCol += 1) {
@@ -221,7 +127,9 @@ export function buildChunkCollider(layout: WorldMapLayout, key: ChunkKey): Chunk
         row: key.cz * layout.chunkHexes + localRow,
       };
       const center = hexCenter(layout.hexRadiusM, index.col, index.row);
-      positions.push(center.x, heightOf(index), center.z);
+      const height = hexTerrainHeight(layout, index.col, index.row);
+      positions.push(center.x, height, center.z);
+      colors.push(...tintedColorFor(layout, index, height), 1);
     }
   }
   for (let localRow = 0; localRow < span - 1; localRow += 1) {
@@ -231,5 +139,5 @@ export function buildChunkCollider(layout: WorldMapLayout, key: ChunkKey): Chunk
       indices.push(...latticeTriangles(evenRow, lower, lower + span));
     }
   }
-  return { positions, indices };
+  return { positions, indices, colors };
 }

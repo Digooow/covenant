@@ -6,13 +6,9 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import type { Scene } from '@babylonjs/core/scene';
-import { type WorldMapLayout, sampleTerrainHeight } from '@covenant/shared';
+import type { IDisposable } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
-import {
-  type SceneryPlacement,
-  generateBoundaryPosts,
-  generateWorldScenery,
-} from './world-scenery.model';
+import { type SceneryPlacement } from './world-scenery.model';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 
 const TREE_SHAPE = {
@@ -29,14 +25,6 @@ const ROCK_SHAPE = {
   SQUASH: 0.62,
   LIFT_FACTOR: 0.12,
 } as const;
-const BOUNDARY_STONE = { WIDTH_SCALE: 0.9, HEIGHT_SCALE: 0.75, LIFT_M: 0.2 } as const;
-const PLAZA = {
-  LIFT_M: 0.015,
-  THICKNESS_M: 0.02,
-  TESSELLATION: 40,
-  OUTER_RADIUS_M: 3.4,
-  INNER_RADIUS_M: 2.1,
-} as const;
 const SPECULAR_MATTE = 0x0d0d0d;
 
 const SCENERY_COLORS = {
@@ -45,11 +33,9 @@ const SCENERY_COLORS = {
   CROWN_FRESH: 0x55a630,
   ROCK_GREY: 0x9aa3ad,
   ROCK_WARM: 0xb3a28c,
-  PLAZA_OUTER: 0x9c8a66,
-  PLAZA_INNER: 0xb5a17a,
 } as const;
 
-function flatMaterial(scene: Scene, name: string, hex: number): StandardMaterial {
+export function flatMaterial(scene: Scene, name: string, hex: number): StandardMaterial {
   const material = new StandardMaterial(name, scene);
   material.diffuseColor = color3FromHexInt(hex);
   material.specularColor = color3FromHexInt(SPECULAR_MATTE);
@@ -63,13 +49,13 @@ function hiddenTemplate(mesh: Mesh, material: StandardMaterial): Mesh {
   return mesh;
 }
 
-interface SceneryTemplates {
+export interface SceneryTemplates {
   readonly trunk: Mesh;
   readonly crowns: readonly Mesh[];
   readonly rocks: readonly Mesh[];
 }
 
-function createTemplates(scene: Scene): SceneryTemplates {
+export function createSceneryTemplates(scene: Scene): SceneryTemplates {
   const trunk = CreateCylinder(
     'world-tree-trunk',
     {
@@ -128,13 +114,13 @@ function placeTree(
   scene: Scene,
   templates: SceneryTemplates,
   tree: SceneryPlacement,
-  index: number,
-): PhysicsAggregate {
-  const trunk = templates.trunk.createInstance(`world-tree-${index}-trunk`);
+  name: string,
+): IDisposable[] {
+  const trunk = templates.trunk.createInstance(`${name}-trunk`);
   trunk.scaling.setAll(tree.scale);
   const trunkCenterY = (TREE_SHAPE.TRUNK_HEIGHT_M * tree.scale) / 2 - TREE_SHAPE.TRUNK_SINK_M;
   trunk.position.set(tree.x, tree.y + trunkCenterY, tree.z);
-  const crown = pick(templates.crowns, tree.variant).createInstance(`world-tree-${index}-crown`);
+  const crown = pick(templates.crowns, tree.variant).createInstance(`${name}-crown`);
   crown.scaling.setAll(tree.scale);
   crown.rotation.y = tree.yawRad;
   crown.position.set(
@@ -145,60 +131,33 @@ function placeTree(
         tree.scale,
     tree.z,
   );
-  return new PhysicsAggregate(trunk, PhysicsShapeType.CYLINDER, WORLD_STATIC_BODY, scene);
+  const body = new PhysicsAggregate(trunk, PhysicsShapeType.CYLINDER, WORLD_STATIC_BODY, scene);
+  return [body, crown, trunk];
 }
 
 function placeRock(
   scene: Scene,
   templates: SceneryTemplates,
   rock: SceneryPlacement,
-  index: number,
-): PhysicsAggregate {
-  const mesh = pick(templates.rocks, rock.variant).createInstance(`world-rock-${index}`);
+  name: string,
+): IDisposable[] {
+  const mesh = pick(templates.rocks, rock.variant).createInstance(name);
   mesh.scaling.set(rock.scale, rock.scale * ROCK_SHAPE.SQUASH, rock.scale);
   mesh.rotation.y = rock.yawRad;
   mesh.position.set(rock.x, rock.y + ROCK_SHAPE.LIFT_FACTOR * rock.scale, rock.z);
-  return new PhysicsAggregate(mesh, PhysicsShapeType.SPHERE, WORLD_STATIC_BODY, scene);
+  const body = new PhysicsAggregate(mesh, PhysicsShapeType.SPHERE, WORLD_STATIC_BODY, scene);
+  return [body, mesh];
 }
 
-function placeBoundaryStones(templates: SceneryTemplates, layout: WorldMapLayout): void {
-  generateBoundaryPosts(layout).forEach((post, index) => {
-    const stone = pick(templates.rocks, index).createInstance(`world-boundary-stone-${index}`);
-    stone.scaling.set(
-      BOUNDARY_STONE.WIDTH_SCALE,
-      BOUNDARY_STONE.HEIGHT_SCALE,
-      BOUNDARY_STONE.WIDTH_SCALE,
-    );
-    stone.rotation.y = post.yawRad;
-    const ground = Math.max(layout.waterLevelM, sampleTerrainHeight(layout, post.x, post.z));
-    stone.position.set(post.x, ground + BOUNDARY_STONE.LIFT_M, post.z);
-  });
-}
-
-function createSpawnPlaza(scene: Scene, layout: WorldMapLayout): void {
-  const rings: readonly (readonly [string, number, number])[] = [
-    ['outer', PLAZA.OUTER_RADIUS_M, SCENERY_COLORS.PLAZA_OUTER],
-    ['inner', PLAZA.INNER_RADIUS_M, SCENERY_COLORS.PLAZA_INNER],
-  ];
-  rings.forEach(([name, radius, color], index) => {
-    const disc = CreateCylinder(
-      `world-plaza-${name}`,
-      { height: PLAZA.THICKNESS_M, diameter: radius * 2, tessellation: PLAZA.TESSELLATION },
-      scene,
-    );
-    disc.position.set(layout.spawn.x, layout.spawn.y + PLAZA.LIFT_M * (index + 1), layout.spawn.z);
-    disc.material = flatMaterial(scene, `world-plaza-${name}-mat`, color);
-    disc.isPickable = false;
-  });
-}
-
-export function buildWorldScenery(scene: Scene, layout: WorldMapLayout): PhysicsAggregate[] {
-  const templates = createTemplates(scene);
-  createSpawnPlaza(scene, layout);
-  placeBoundaryStones(templates, layout);
-  return generateWorldScenery(layout).map((placement, index) =>
+export function placeChunkScenery(
+  scene: Scene,
+  templates: SceneryTemplates,
+  placements: readonly SceneryPlacement[],
+  prefix: string,
+): IDisposable[] {
+  return placements.flatMap((placement, index) =>
     placement.kind === 'tree'
-      ? placeTree(scene, templates, placement, index)
-      : placeRock(scene, templates, placement, index),
+      ? placeTree(scene, templates, placement, `${prefix}-tree-${index}`)
+      : placeRock(scene, templates, placement, `${prefix}-rock-${index}`),
   );
 }

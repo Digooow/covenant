@@ -12,6 +12,7 @@ export interface ChibiFollowCamera {
   readonly camera: ArcRotateCamera;
   readonly heading: () => number;
   readonly follow: (feet: Vector3, dtSec: number) => void;
+  readonly snapTo: (feet: Vector3) => void;
   readonly resetBehind: (yawRad: number) => void;
 }
 
@@ -49,6 +50,11 @@ export function createChibiFollowCamera(
       desired.set(nextFeet.x, nextFeet.y + TARGET_HEIGHT_M, nextFeet.z);
       const t = 1 - Math.exp(-FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       camera.target = Vector3.Lerp(camera.target, desired, t);
+    },
+    snapTo: (nextFeet) => {
+      desired.set(nextFeet.x, nextFeet.y + TARGET_HEIGHT_M, nextFeet.z);
+      camera.target.copyFrom(desired);
+      camera.getViewMatrix(true);
     },
     resetBehind: (yawRad) => {
       camera.alpha = Math.atan2(-Math.cos(yawRad), -Math.sin(yawRad));

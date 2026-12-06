@@ -1,13 +1,24 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import {
+  DEFAULT_WORLD_MAP_ID,
+  getWorldMapLayout,
+  isInsidePlaza,
+  worldPeriod,
+  worldSpawnPosition,
+} from '@covenant/shared';
 import { IDLE_CHIBI_INPUT, mergeChibiInputs } from './services/chibi-locomotion.model';
 import {
-  WORLD_SCENERY_RULES,
-  createSeededRandom,
-  generateBoundaryPosts,
-  generateWorldScenery,
-} from './services/world-scenery.model';
+  buildChunkCollider,
+  buildChunkSurface,
+  chunkId,
+  chunkKeyAt,
+  chunksAround,
+  surfaceColorFor,
+  tileHash,
+} from './services/world-hex-chunk.model';
+import { WORLD_SCENERY_RULES, generateChunkScenery } from './services/world-scenery.model';
 import { WorldSyncStore } from './services/world-sync.store';
 import {
   TOUCH_STICK_RULES,
@@ -20,35 +31,68 @@ import { DEFAULT_SANDBOX_VITALS, toHudVitals } from './world-sandbox-hud.mappers
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
-describe('World scenery model', () => {
-  it('produces a deterministic seeded sequence', () => {
-    const first = createSeededRandom(4.2);
-    const second = createSeededRandom(4.2);
-    const values = [first(), first(), first()];
-    expect([second(), second(), second()]).toEqual(values);
-    expect(values.every((value) => value >= 0 && value < 1)).toBe(true);
+describe('World hex chunks', () => {
+  const spawn = worldSpawnPosition(layout);
+  const spawnKey = chunkKeyAt(layout, spawn.x, spawn.z);
+
+  it('lists the chunks around the player nearest first', () => {
+    const keys = chunksAround({ cx: 3, cz: -2 }, 2);
+    expect(keys).toHaveLength(25);
+    expect(keys[0]).toEqual({ cx: 3, cz: -2 });
+    expect(new Set(keys.map(chunkId)).size).toBe(25);
   });
 
-  it('scatters the same trees and rocks for every player, away from spawn and the edge', () => {
-    const scenery = generateWorldScenery(layout);
-    expect(generateWorldScenery(layout)).toEqual(scenery);
-    const trees = scenery.filter((item) => item.kind === 'tree');
-    expect(trees.length).toBeGreaterThan(WORLD_SCENERY_RULES.TREE_COUNT / 2);
-    for (const item of scenery) {
-      const radius = Math.hypot(item.x, item.z);
-      expect(radius).toBeGreaterThan(layout.flatCoreRadiusM);
-      expect(radius).toBeLessThan(layout.playableRadiusM);
-      expect(item.y).toBeGreaterThanOrEqual(layout.waterLevelM);
+  it('builds hex tops facing up and walls only where the ground steps down', () => {
+    const surface = buildChunkSurface(layout, spawnKey);
+    const normals: number[] = [];
+    VertexData.ComputeNormals(surface.positions, surface.indices, normals);
+    expect(normals[1]).toBeGreaterThan(0.99);
+    const wall = buildChunkSurface(layout, { cx: spawnKey.cx + 2, cz: spawnKey.cz + 1 });
+    const wallNormals: number[] = [];
+    VertexData.ComputeNormals(wall.positions, wall.indices, wallNormals);
+    expect(wallNormals.every((value) => Number.isFinite(value))).toBe(true);
+    expect(surface.colors.length / 4).toBe(surface.positions.length / 3);
+    expect(surface.indices.length % 3).toBe(0);
+    expect(surface.indices.length).toBeGreaterThanOrEqual(layout.chunkHexes ** 2 * 18);
+  });
+
+  it('builds a collider lattice whose triangles all face up', () => {
+    const collider = buildChunkCollider(layout, { cx: 7, cz: 5 });
+    expect(collider.positions.length / 3).toBe((layout.chunkHexes + 1) ** 2);
+    const normals: number[] = [];
+    VertexData.ComputeNormals(collider.positions, collider.indices, normals);
+    for (let offset = 1; offset < normals.length; offset += 3) {
+      expect(normals[offset]).toBeGreaterThan(0);
     }
   });
 
-  it('closes the playable area with a ring of overlapping boundary segments', () => {
-    const posts = generateBoundaryPosts(layout);
-    expect(posts).toHaveLength(WORLD_SCENERY_RULES.BOUNDARY_SEGMENTS);
-    const circumference = 2 * Math.PI * layout.playableRadiusM;
-    const covered = posts.reduce((total, post) => total + post.lengthM, 0);
-    expect(covered).toBeGreaterThan(circumference);
-    expect(Math.hypot(posts[0]?.x ?? 0, posts[0]?.z ?? 0)).toBeCloseTo(layout.playableRadiusM);
+  it('repeats the same scenery after a full lap and keeps the plaza clear', () => {
+    const chunksX = layout.columns / layout.chunkHexes;
+    const period = worldPeriod(layout);
+    const near = { cx: spawnKey.cx + 1, cz: spawnKey.cz };
+    const here = generateChunkScenery(layout, near);
+    const lapped = generateChunkScenery(layout, { cx: near.cx + chunksX, cz: near.cz });
+    expect(here.length).toBeGreaterThan(0);
+    expect(lapped.map((item) => item.kind)).toEqual(here.map((item) => item.kind));
+    expect((lapped[0]?.x ?? 0) - (here[0]?.x ?? 0)).toBeCloseTo(period.x, 3);
+    for (const item of generateChunkScenery(layout, spawnKey)) {
+      expect(isInsidePlaza(layout, item)).toBe(false);
+      expect(item.y).toBeGreaterThan(layout.waterLevelM);
+    }
+  });
+
+  it('colors the ground by height', () => {
+    expect(surfaceColorFor(layout, -0.5)).not.toEqual(surfaceColorFor(layout, 0.5));
+    expect(surfaceColorFor(layout, 0.5)).not.toEqual(surfaceColorFor(layout, 3));
+    expect(tileHash(1, 2, 3)).toBe(tileHash(1, 2, 3));
+  });
+
+  it('spreads scenery rolls across the unit interval', () => {
+    const rolls = Array.from({ length: 200 }, (_, index) => tileHash(index, index * 3, 7));
+    expect(rolls.every((roll) => roll >= 0 && roll < 1)).toBe(true);
+    expect(
+      rolls.filter((roll) => roll < WORLD_SCENERY_RULES.TREE_CHANCE * 5).length,
+    ).toBeGreaterThan(0);
   });
 });
 

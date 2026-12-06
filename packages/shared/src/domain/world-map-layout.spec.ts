@@ -1,75 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WORLD_MAP_ID, WorldSpawnSchema } from '../schemas/world-sync.schemas';
+import { DEFAULT_WORLD_MAP_ID } from '../schemas/world-sync.schemas';
 import {
-  clampToMapArea,
   getWorldMapLayout,
-  resolveSpawnPosition,
-  sampleTerrainHeight,
-  spawnPointFor,
+  nearestImage,
+  worldPeriod,
+  wrapCoordinate,
+  wrapPosition,
+  wrappedPlanarDelta,
 } from './world-map-layout';
 import { resolveAuthoritativeMove } from './world-movement-rules';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+const period = worldPeriod(layout);
+const STARTING_LAP_M = 10_000;
+const LAP_TOLERANCE_M = 50;
 
-describe('world-map-layout (mapa persistente compartilhado)', () => {
-  it('resolves unknown maps to the default clearing layout', () => {
+describe('world-map-layout (mundo sem borda)', () => {
+  it('falls back to the default world for unknown map ids', () => {
     expect(getWorldMapLayout('mapa-inexistente')).toBe(layout);
-    expect(layout.displayName).toBe('Clareira de Porto Alvor');
+    expect(layout.displayName).toBe('Terras de Porto Alvor');
   });
 
-  it('keeps the spawn core flat and sinks the shore below the water line', () => {
-    expect(sampleTerrainHeight(layout, 0, 0)).toBe(0);
-    expect(sampleTerrainHeight(layout, 10, -9)).toBe(0);
-    expect(sampleTerrainHeight(layout, layout.shoreEndM + 4, 0)).toBeLessThan(layout.waterLevelM);
+  it('starts with a lap close to 10 km in both directions', () => {
+    expect(Math.abs(period.x - STARTING_LAP_M)).toBeLessThan(LAP_TOLERANCE_M);
+    expect(Math.abs(period.z - STARTING_LAP_M)).toBeLessThan(LAP_TOLERANCE_M);
+    expect(layout.rows % 2).toBe(0);
+    expect(layout.columns % layout.chunkHexes).toBe(0);
+    expect(layout.rows % layout.chunkHexes).toBe(0);
   });
 
-  it('is deterministic so every player sees the same terrain', () => {
-    expect(sampleTerrainHeight(layout, 31.5, -22.25)).toBe(
-      sampleTerrainHeight(layout, 31.5, -22.25),
-    );
+  it('wraps coordinates around instead of clamping them', () => {
+    expect(wrapCoordinate(period.x / 2 + 3, period.x)).toBeCloseTo(-period.x / 2 + 3, 6);
+    expect(wrapCoordinate(-period.x / 2 - 3, period.x)).toBeCloseTo(period.x / 2 - 3, 6);
+    expect(wrapCoordinate(12, period.x)).toBeCloseTo(12, 6);
+    const wrapped = wrapPosition(layout, { x: period.x * 2 + 5, y: 1, z: -period.z - 7 });
+    expect(wrapped.x).toBeCloseTo(5, 6);
+    expect(wrapped.y).toBe(1);
+    expect(wrapped.z).toBeCloseTo(-7, 6);
   });
 
-  it('clamps positions outside the playable radius back to its edge', () => {
-    const clamped = clampToMapArea(layout, { x: 300, y: 2, z: 0 });
-    expect(clamped).toEqual({ x: layout.playableRadiusM, y: 2, z: 0 });
-    expect(clampToMapArea(layout, { x: 1, y: 0, z: 1 })).toEqual({ x: 1, y: 0, z: 1 });
+  it('measures the shortest distance across the seam', () => {
+    const east = { x: period.x / 2 - 1, z: 0 };
+    const west = { x: -period.x / 2 + 1, z: 0 };
+    expect(wrappedPlanarDelta(layout, east, west).x).toBeCloseTo(2, 6);
+    const image = nearestImage(layout, { x: period.x * 3, z: 0 }, { x: 4, y: 2, z: 0 });
+    expect(image.x).toBeCloseTo(period.x * 3 + 4, 6);
   });
 
-  it('restores the last known position when it is valid and falls back to spawn otherwise', () => {
-    expect(resolveSpawnPosition(layout, null)).toEqual({
-      position: spawnPointFor(layout, ''),
-      restored: false,
-    });
-    expect(resolveSpawnPosition(layout, { x: 4, y: 0.2, z: -3 })).toEqual({
-      position: { x: 4, y: 0.2, z: -3 },
-      restored: true,
-    });
-    expect(resolveSpawnPosition(layout, { x: 4, y: -12, z: -3 }).restored).toBe(false);
-    expect(resolveSpawnPosition(layout, { x: 200, y: 0, z: 0 }).restored).toBe(false);
-  });
-
-  it('spreads fresh spawns around the plaza per account so players do not overlap', () => {
-    const first = spawnPointFor(layout, '11111111-1111-4111-8111-111111111111');
-    const second = spawnPointFor(layout, '22222222-2222-4222-8222-222222222222');
-    expect(Math.hypot(first.x, first.z)).toBeCloseTo(layout.spawnSpreadM, 6);
-    expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThan(0.5);
-    expect(spawnPointFor(layout, 'abc')).toEqual(spawnPointFor(layout, 'abc'));
-  });
-
-  it('applies the map area when resolving authoritative moves', () => {
+  it('accepts a step that crosses the seam and returns a wrapped position', () => {
+    const edge = period.x / 2 - 0.1;
+    const anchor = { seq: 1, position: { x: edge, y: 0, z: 0 }, serverTimeMs: 0 };
     const verdict = resolveAuthoritativeMove(
-      null,
-      { seq: 1, position: { x: 0, y: 0, z: 90 } },
-      0,
+      anchor,
+      { seq: 2, position: { x: edge + 0.3, y: 0, z: 0 } },
+      100,
       layout,
     );
     expect(verdict.kind).toBe('accepted');
-    const position = verdict.kind === 'accepted' ? verdict.position : layout.spawn;
-    expect(position.z).toBeCloseTo(layout.playableRadiusM, 6);
+    const position = verdict.kind === 'accepted' ? verdict.position : anchor.position;
+    expect(position.x).toBeCloseTo(-period.x / 2 + 0.2, 6);
   });
 
-  it('validates the spawn payload sent to clients', () => {
-    const payload = { mapId: layout.mapId, position: layout.spawn, restored: false };
-    expect(WorldSpawnSchema.parse(payload)).toEqual(payload);
+  it('caps a teleport across the seam to the allowed travel', () => {
+    const anchor = { seq: 1, position: { x: 0, y: 0, z: 0 }, serverTimeMs: 0 };
+    const verdict = resolveAuthoritativeMove(
+      anchor,
+      { seq: 2, position: { x: 400, y: 0, z: 0 } },
+      100,
+      layout,
+    );
+    expect(verdict.kind).toBe('corrected');
   });
 });

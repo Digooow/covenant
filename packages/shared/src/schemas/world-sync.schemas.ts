@@ -20,7 +20,7 @@ export const WORLD_SYNC_LIMITS = {
   SPEED_TOLERANCE_FACTOR: 1.35,
   MAX_STEP_WINDOW_MS: 1_000,
   POSITION_EPSILON_M: 0.05,
-  WORLD_HALF_EXTENT_M: 512,
+  WORLD_HALF_EXTENT_M: 40_000,
   WORLD_MIN_ALTITUDE_M: -64,
   WORLD_MAX_ALTITUDE_M: 256,
   PRESENCE_TTL_SEC: 45,
@@ -31,7 +31,7 @@ export const WORLD_SYNC_LIMITS = {
   LAST_POSITION_PERSIST_INTERVAL_MS: 5_000,
 } as const;
 
-export const DEFAULT_WORLD_MAP_ID = 'porto-alvor';
+export const DEFAULT_WORLD_MAP_ID = 'atlas';
 
 export const WorldMapIdSchema = z
   .string()

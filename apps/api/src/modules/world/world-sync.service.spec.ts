@@ -1,8 +1,10 @@
 import {
+  DEFAULT_WORLD_MAP_ID,
   WORLD_SYNC_LIMITS,
   type WorldMoveIntent,
   getWorldMapLayout,
   spawnPointFor,
+  worldSpawnPosition,
 } from '@covenant/shared';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldLastPositionStore } from './world-last-position.store';
@@ -15,7 +17,7 @@ const ACCOUNT = {
   username: 'viajante',
 };
 const OTHER_ACCOUNT_ID = '1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e';
-const MAP_ID = 'porto-alvor';
+const MAP_ID = DEFAULT_WORLD_MAP_ID;
 
 function buildIntent(seq: number, x: number): WorldMoveIntent {
   return {
@@ -180,13 +182,13 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
       restored: false,
     });
 
-    lastPositions.read.mockResolvedValueOnce({ x: 6, y: 0.4, z: -5 });
+    const plazaHeight = worldSpawnPosition(getWorldMapLayout(MAP_ID)).y;
+    lastPositions.read.mockResolvedValueOnce({ x: 6, y: plazaHeight, z: -5 });
     const second = await service.join('socket-2', ACCOUNT, MAP_ID, 10);
-    expect(second.spawn).toEqual({
-      mapId: MAP_ID,
-      position: { x: 6, y: 0.4, z: -5 },
-      restored: true,
-    });
+    expect(second.spawn.restored).toBe(true);
+    expect(second.spawn.position.x).toBeCloseTo(6, 6);
+    expect(second.spawn.position.y).toBe(plazaHeight);
+    expect(second.spawn.position.z).toBeCloseTo(-5, 6);
   });
 
   it('seeds the anchor at spawn so the first move cannot teleport', async () => {
@@ -215,11 +217,11 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
 
     lastPositions.save.mockRejectedValueOnce(new Error('redis down'));
     await service.leave('socket-1');
-    expect(lastPositions.save).toHaveBeenLastCalledWith(
-      MAP_ID,
-      ACCOUNT.accountId,
-      { x: 0.4, y: 0, z: 0 },
-    );
+    const saved = lastPositions.save.mock.lastCall as
+      readonly [string, string, { readonly x: number }] | undefined;
+    expect(saved?.[0]).toBe(MAP_ID);
+    expect(saved?.[1]).toBe(ACCOUNT.accountId);
+    expect(saved?.[2].x).toBeCloseTo(0.4, 6);
     expect(logger.emitEvent).toHaveBeenCalledTimes(1);
   });
 

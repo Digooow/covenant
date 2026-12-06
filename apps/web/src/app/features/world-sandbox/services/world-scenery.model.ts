@@ -1,4 +1,11 @@
-import { type WorldMapLayout, sampleTerrainHeight } from '@covenant/shared';
+import {
+  type WorldMapLayout,
+  hexCenter,
+  hexTerrainHeight,
+  isInsidePlaza,
+  wrapIndex,
+} from '@covenant/shared';
+import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
 
 export type SceneryKind = 'tree' | 'rock';
 
@@ -12,105 +19,64 @@ export interface SceneryPlacement {
   readonly variant: number;
 }
 
-export interface BoundaryPost {
-  readonly x: number;
-  readonly z: number;
-  readonly yawRad: number;
-  readonly lengthM: number;
-}
-
 export const WORLD_SCENERY_RULES = {
-  TREE_COUNT: 72,
-  ROCK_COUNT: 36,
-  MIN_SPACING_M: 3.2,
-  CORE_CLEARANCE_M: 3,
-  EDGE_CLEARANCE_M: 3,
-  MAX_ATTEMPTS_FACTOR: 30,
+  TREE_CHANCE: 0.04,
+  ROCK_CHANCE: 0.016,
+  TREE_MIN_HEIGHT_M: 0.75,
+  JITTER_M: 0.8,
   TREE_SCALE_RANGE: [0.8, 1.45],
   ROCK_SCALE_RANGE: [0.55, 1.35],
   VARIANT_COUNT: 2,
-  BOUNDARY_SEGMENTS: 48,
 } as const;
 
-const SEED_SCALE = 1_000_003;
+const SCENERY_SALTS = {
+  PICK: 11,
+  JITTER_X: 23,
+  JITTER_Z: 37,
+  SCALE: 41,
+  YAW: 53,
+  VARIANT: 67,
+} as const;
 const TAU = Math.PI * 2;
-
-export function createSeededRandom(seed: number): () => number {
-  let state = Math.floor(seed * SEED_SCALE) >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
 
 function lerp(range: readonly [number, number], t: number): number {
   return range[0] + (range[1] - range[0]) * t;
 }
 
-function isFarFromOthers(placed: readonly SceneryPlacement[], x: number, z: number): boolean {
-  return placed.every(
-    (other) => Math.hypot(other.x - x, other.z - z) >= WORLD_SCENERY_RULES.MIN_SPACING_M,
-  );
+function kindFor(roll: number, height: number, layout: WorldMapLayout): SceneryKind | null {
+  const rules = WORLD_SCENERY_RULES;
+  if (roll < rules.TREE_CHANCE) return height >= rules.TREE_MIN_HEIGHT_M ? 'tree' : null;
+  if (roll < rules.TREE_CHANCE + rules.ROCK_CHANCE)
+    return height > layout.waterLevelM ? 'rock' : null;
+  return null;
 }
 
-function scaleRangeFor(kind: SceneryKind): readonly [number, number] {
-  return kind === 'tree'
-    ? WORLD_SCENERY_RULES.TREE_SCALE_RANGE
-    : WORLD_SCENERY_RULES.ROCK_SCALE_RANGE;
-}
-
-function scatterKind(
+export function generateChunkScenery(
   layout: WorldMapLayout,
-  random: () => number,
-  kind: SceneryKind,
-  count: number,
-  placed: SceneryPlacement[],
-): void {
-  const innerRadius = layout.flatCoreRadiusM + WORLD_SCENERY_RULES.CORE_CLEARANCE_M;
-  const outerRadius = layout.playableRadiusM - WORLD_SCENERY_RULES.EDGE_CLEARANCE_M;
-  const maxAttempts = count * WORLD_SCENERY_RULES.MAX_ATTEMPTS_FACTOR;
-  let created = 0;
-  for (let attempt = 0; attempt < maxAttempts && created < count; attempt += 1) {
-    const angle = random() * TAU;
-    const radius = Math.sqrt(lerp([innerRadius ** 2, outerRadius ** 2], random()));
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius;
-    const y = sampleTerrainHeight(layout, x, z);
-    if (y < layout.waterLevelM || !isFarFromOthers(placed, x, z)) continue;
-    placed.push({
+  key: ChunkKey,
+): readonly SceneryPlacement[] {
+  const placements: SceneryPlacement[] = [];
+  for (const index of chunkHexes(layout, key)) {
+    const col = wrapIndex(index.col, layout.columns);
+    const row = wrapIndex(index.row, layout.rows);
+    const random = (salt: number) =>
+      tileHash(col, row, salt + Math.round(layout.terrainSeed * 1000));
+    const height = hexTerrainHeight(layout, index.col, index.row);
+    const kind = kindFor(random(SCENERY_SALTS.PICK), height, layout);
+    if (!kind) continue;
+    const center = hexCenter(layout.hexRadiusM, index.col, index.row);
+    if (isInsidePlaza(layout, center)) continue;
+    const scaleRange =
+      kind === 'tree' ? WORLD_SCENERY_RULES.TREE_SCALE_RANGE : WORLD_SCENERY_RULES.ROCK_SCALE_RANGE;
+    placements.push({
       kind,
-      x,
-      y,
-      z,
-      scale: lerp(scaleRangeFor(kind), random()),
-      yawRad: random() * TAU,
-      variant: Math.floor(random() * WORLD_SCENERY_RULES.VARIANT_COUNT),
+      x: center.x + (random(SCENERY_SALTS.JITTER_X) - 0.5) * WORLD_SCENERY_RULES.JITTER_M * 2,
+      y: height,
+      z: center.z + (random(SCENERY_SALTS.JITTER_Z) - 0.5) * WORLD_SCENERY_RULES.JITTER_M * 2,
+      scale: lerp(scaleRange, random(SCENERY_SALTS.SCALE)),
+      yawRad: random(SCENERY_SALTS.YAW) * TAU,
+      variant: Math.floor(random(SCENERY_SALTS.VARIANT) * WORLD_SCENERY_RULES.VARIANT_COUNT),
     });
-    created += 1;
   }
-}
-
-export function generateWorldScenery(layout: WorldMapLayout): readonly SceneryPlacement[] {
-  const random = createSeededRandom(layout.terrainSeed);
-  const placed: SceneryPlacement[] = [];
-  scatterKind(layout, random, 'tree', WORLD_SCENERY_RULES.TREE_COUNT, placed);
-  scatterKind(layout, random, 'rock', WORLD_SCENERY_RULES.ROCK_COUNT, placed);
-  return placed;
-}
-
-export function generateBoundaryPosts(layout: WorldMapLayout): readonly BoundaryPost[] {
-  const segments = WORLD_SCENERY_RULES.BOUNDARY_SEGMENTS;
-  const lengthM = ((TAU * layout.playableRadiusM) / segments) * 1.08;
-  return Array.from({ length: segments }, (_, index) => {
-    const angle = (index / segments) * TAU;
-    return {
-      x: Math.cos(angle) * layout.playableRadiusM,
-      z: Math.sin(angle) * layout.playableRadiusM,
-      yawRad: -angle,
-      lengthM,
-    };
-  });
+  return placements;
 }

@@ -3,7 +3,7 @@ import {
   type WorldMoveIntent,
   type WorldVector3,
 } from '../schemas/world-sync.schemas';
-import { type WorldMapLayout, clampToMapArea } from './world-map-layout';
+import { type WorldMapLayout, wrapPosition, wrappedPlanarDelta } from './world-map-layout';
 
 export interface AuthoritativeAnchor {
   readonly seq: number;
@@ -47,14 +47,26 @@ export function computeAllowedTravel(elapsedMs: number): {
   };
 }
 
+function settle(layout: WorldMapLayout | null, position: WorldVector3): WorldVector3 {
+  const bounded = clampToWorldBounds(position);
+  return layout ? wrapPosition(layout, bounded) : bounded;
+}
+
+function planarDelta(
+  layout: WorldMapLayout | null,
+  from: WorldVector3,
+  to: WorldVector3,
+): { readonly x: number; readonly z: number } {
+  return layout ? wrappedPlanarDelta(layout, from, to) : { x: to.x - from.x, z: to.z - from.z };
+}
+
 export function resolveAuthoritativeMove(
   anchor: AuthoritativeAnchor | null,
   intent: Pick<WorldMoveIntent, 'seq' | 'position'>,
   nowMs: number,
   layout: WorldMapLayout | null = null,
 ): AuthoritativeMoveVerdict {
-  const bounded = clampToWorldBounds(intent.position);
-  const requested = layout ? clampToMapArea(layout, bounded) : bounded;
+  const requested = settle(layout, intent.position);
   if (!anchor) {
     return { kind: 'accepted', position: requested };
   }
@@ -63,8 +75,7 @@ export function resolveAuthoritativeMove(
   }
 
   const allowed = computeAllowedTravel(nowMs - anchor.serverTimeMs);
-  const dx = requested.x - anchor.position.x;
-  const dz = requested.z - anchor.position.z;
+  const { x: dx, z: dz } = planarDelta(layout, anchor.position, requested);
   const dy = requested.y - anchor.position.y;
   const horizontalDistance = Math.hypot(dx, dz);
   const withinHorizontal = horizontalDistance <= allowed.horizontal;
@@ -77,7 +88,7 @@ export function resolveAuthoritativeMove(
   const horizontalScale = withinHorizontal ? 1 : allowed.horizontal / horizontalDistance;
   return {
     kind: 'corrected',
-    position: clampToWorldBounds({
+    position: settle(layout, {
       x: anchor.position.x + dx * horizontalScale,
       y: anchor.position.y + clamp(dy, -allowed.vertical, allowed.vertical),
       z: anchor.position.z + dz * horizontalScale,

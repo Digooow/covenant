@@ -11,6 +11,8 @@ import {
   WorldPresenceSnapshotSchema,
   WorldSpawnSchema,
   type WorldVector3,
+  getWorldMapLayout,
+  nearestImage,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
 import type {
@@ -134,7 +136,10 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private upsertRemote(state: WorldAvatarState, nowMs: number): void {
     const entry = this.remotes.get(state.accountId) ?? {
       username: state.username,
-      buffer: new RemoteAvatarBuffer(),
+      buffer: new RemoteAvatarBuffer(
+        WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS,
+        (previous, next) => nearestImage(getWorldMapLayout(state.mapId), previous, next),
+      ),
     };
     entry.buffer.push(state, nowMs);
     this.remotes.set(state.accountId, entry);

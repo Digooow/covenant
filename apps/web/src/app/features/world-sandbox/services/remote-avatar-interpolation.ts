@@ -15,6 +15,10 @@ export interface RemoteAvatarSample {
 
 const MAX_BUFFERED_SAMPLES = 20;
 
+export type PositionUnwrapper = (previous: WorldVector3, next: WorldVector3) => WorldVector3;
+
+const keepPosition: PositionUnwrapper = (_previous, next) => next;
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -23,16 +27,20 @@ export class RemoteAvatarBuffer {
   private readonly samples: RemoteAvatarSample[] = [];
   private lastSeq = -1;
 
-  constructor(private readonly delayMs: number = WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS) {}
+  constructor(
+    private readonly delayMs: number = WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS,
+    private readonly unwrap: PositionUnwrapper = keepPosition,
+  ) {}
 
   push(state: WorldAvatarState, receivedAtMs: number): boolean {
     if (state.seq <= this.lastSeq) {
       return false;
     }
     this.lastSeq = state.seq;
+    const previous = this.samples.at(-1);
     this.samples.push({
       receivedAtMs,
-      position: state.position,
+      position: previous ? this.unwrap(previous.position, state.position) : state.position,
       yawRad: state.yawRad,
       locomotion: state.locomotion,
     });

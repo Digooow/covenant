@@ -19,7 +19,11 @@ import {
   yawFromPlanarVelocity,
 } from './services/chibi-locomotion.model';
 import { computeChibiPose } from './services/chibi-pose.model';
-import { remoteChibiPalette } from './services/chibi-avatar.factory';
+import {
+  adventurerBoneAngles,
+  adventurerBoneKey,
+  seededBodyModel,
+} from './services/adventurer-pose.model';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
 import { WorldSyncStore } from './services/world-sync.store';
 
@@ -105,7 +109,16 @@ describe('Chibi locomotion model', () => {
     const soft = computeChibiPose('run', 0.13, true);
     expect(Math.abs(soft.limbSwingRad)).toBeLessThan(Math.abs(full.limbSwingRad));
     expect(computeChibiPose('jump', 1, false).squashY).toBeGreaterThan(1);
-    expect(remoteChibiPalette(ACCOUNT_ID)).toEqual(remoteChibiPalette(ACCOUNT_ID));
+  });
+
+  it('maps the procedural gait onto opposite adventurer limbs', () => {
+    const angles = adventurerBoneAngles(computeChibiPose('run', 0.13, false));
+    expect(angles['UpperLeg.L']).toBeCloseTo(-(angles['UpperLeg.R'] ?? 0));
+    expect(Math.sign(angles['UpperArm.L'] ?? 0)).toBe(-Math.sign(angles['UpperLeg.L'] ?? 0));
+    expect(Math.min(angles['LowerLeg.L'] ?? 0, angles['LowerLeg.R'] ?? 0)).toBe(0);
+    expect(adventurerBoneKey('remote-1:UpperArm.L')).toBe('UpperArmL');
+    expect(seededBodyModel(ACCOUNT_ID)).toBe(seededBodyModel(ACCOUNT_ID));
+    expect(new Set(['a', 'b', 'c', 'd'].map(seededBodyModel)).size).toBe(2);
   });
 });
 

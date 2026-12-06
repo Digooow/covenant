@@ -1,3 +1,4 @@
+import type { CharacterBodyModel } from '@covenant/shared';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -11,7 +12,12 @@ import type {
   WorldSandboxSceneController,
   WorldSandboxSceneOptions,
 } from '../../../core/engine-ports/world-sandbox.port';
-import { LOCAL_CHIBI_PALETTE, createChibiAvatar } from './chibi-avatar.factory';
+import {
+  createAdventurerAvatar,
+  loadAdventurerKit,
+  type AdventurerKit,
+  type WorldAvatar,
+} from './adventurer-avatar.factory';
 import { ChibiCharacterController } from './chibi-character.controller';
 import { createChibiFollowCamera } from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
@@ -38,6 +44,39 @@ function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxScene
   return engine;
 }
 
+interface LocalAvatarSlot {
+  current: () => WorldAvatar;
+  swap: (bodyModel: CharacterBodyModel) => void;
+  dispose: () => void;
+}
+
+function createLocalAvatarSlot(
+  scene: Scene,
+  kit: AdventurerKit,
+  bodyModel: CharacterBodyModel,
+): LocalAvatarSlot {
+  let avatar = createAdventurerAvatar(kit, 'local-avatar', bodyModel);
+  const shadow = createPavilionContactShadow(scene);
+  shadow.parent = avatar.root;
+  shadow.position.y += CONTACT_SHADOW_LIFT_M;
+  return {
+    current: () => avatar,
+    swap: (next) => {
+      if (next === avatar.bodyModel) return;
+      const replacement = createAdventurerAvatar(kit, 'local-avatar', next);
+      replacement.root.position.copyFrom(avatar.root.position);
+      replacement.root.rotation.y = avatar.root.rotation.y;
+      shadow.parent = replacement.root;
+      avatar.dispose();
+      avatar = replacement;
+    },
+    dispose: () => {
+      shadow.dispose();
+      avatar.dispose();
+    },
+  };
+}
+
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
 ): Promise<WorldSandboxSceneController> {
@@ -49,16 +88,14 @@ export async function mountWorldSandboxScene(
 
   addWorldSandboxLights(scene);
   buildWorldSandboxTerrain(scene);
+  const kit = await loadAdventurerKit(scene);
 
   const character = new ChibiCharacterController(scene, WORLD_SANDBOX_SPAWN);
-  const avatar = createChibiAvatar(scene, 'local-chibi', LOCAL_CHIBI_PALETTE);
-  const shadow = createPavilionContactShadow(scene);
-  shadow.parent = avatar.root;
-  shadow.position.y += CONTACT_SHADOW_LIFT_M;
+  const local = createLocalAvatarSlot(scene, kit, options.bodyModel);
   const followCamera = createChibiFollowCamera(scene, canvas, WORLD_SANDBOX_SPAWN);
   followCamera.resetBehind(0);
   const keyboard = bindChibiKeyboardInput();
-  const remotes = createRemoteAvatarsView(scene);
+  const remotes = createRemoteAvatarsView(kit);
   let reducedMotion = options.reducedMotion;
   let elapsedSec = 0;
 
@@ -71,6 +108,7 @@ export async function mountWorldSandboxScene(
     if (correction) character.teleportFeet(new Vector3(correction.x, correction.y, correction.z));
 
     const frame = character.update(dtSec, keyboard.consume(), followCamera.heading());
+    const avatar = local.current();
     avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
     avatar.root.rotation.y = frame.yawRad;
     avatar.applyPose(computeChibiPose(frame.locomotion, elapsedSec, reducedMotion));
@@ -89,6 +127,7 @@ export async function mountWorldSandboxScene(
     setReducedMotion: (reduced) => {
       reducedMotion = reduced;
     },
+    setBodyModel: local.swap,
     resetCamera: () => followCamera.resetBehind(character.yaw),
     resize: () => resizeBabylonCanvas(canvas, engine),
     dispose: () => {
@@ -96,6 +135,8 @@ export async function mountWorldSandboxScene(
       keyboard.dispose();
       remotes.dispose();
       character.dispose();
+      local.dispose();
+      kit.dispose();
       scene.dispose();
       engine.dispose();
     },

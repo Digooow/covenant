@@ -3,8 +3,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { cameraHeadingFromAlpha } from './chibi-locomotion.model';
 
-const TARGET_HEIGHT_M = 0.7;
-const DEFAULT_RADIUS_M = 5;
+const TARGET_HEIGHT_M = 1.15;
+const DEFAULT_RADIUS_M = 5.5;
 const DEFAULT_BETA_RAD = 1.12;
 const FOLLOW_RATE_PER_SEC = 10;
 
@@ -48,7 +48,7 @@ export function createChibiFollowCamera(
     follow: (nextFeet, dtSec) => {
       desired.set(nextFeet.x, nextFeet.y + TARGET_HEIGHT_M, nextFeet.z);
       const t = 1 - Math.exp(-FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
-      camera.target = Vector3.Lerp(camera.target, desired, t);
+      camera.setTarget(Vector3.Lerp(camera.target, desired, t), false, false, true);
     },
     resetBehind: (yawRad) => {
       camera.alpha = Math.atan2(-Math.cos(yawRad), -Math.sin(yawRad));

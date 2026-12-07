@@ -94,8 +94,8 @@ covenant/
 │   └── web/                 # covenant-web (Angular 22 + Babylon.js 9 + Havok WASM + --game-*)
 ├── packages/
 │   └── shared/              # @covenant/shared (Zod v4 + domínio puro)
-├── .agents/                 # Regras e skills públicas de direção visual (`arte-*`)
-├── .claude/                 # Espelho público para Claude Code (`rules/` e `skills/arte-*`)
+├── .agents/                 # Regras e skills públicas: direção visual (`arte-*`), design de jogo (`jogo-*`), `arquitetura-adr` e `divida-tecnica`
+├── .claude/                 # Espelho para Claude Code (`rules/`, `skills/` e `agents/` com 12 especialistas de jogo)
 ├── art-source/              # Fontes-mestre 3D/2D e mockups de UI de referência (ui-mockups/) fora do runtime web
 ├── assets/krita-imagens/    # Fontes autorais Krita
 ├── docs/                    # Documentação arquitetural e guias técnicos

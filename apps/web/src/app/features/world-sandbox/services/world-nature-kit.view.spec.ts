@@ -1,0 +1,75 @@
+import { AssetContainer } from '@babylonjs/core/assetContainer';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { Scene } from '@babylonjs/core/scene';
+import { NATURE_KIT_CATALOG, loadNatureKit } from './world-nature-kit.view';
+
+function first<T>(items: readonly T[]): T {
+  const [item] = items;
+  if (item === undefined) throw new Error('Catálogo vazio.');
+  return item;
+}
+
+function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  return {
+    scene,
+    dispose: () => {
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}
+
+function fakeContainer(scene: Scene): AssetContainer {
+  const container = new AssetContainer(scene);
+  const trunk = CreateBox('tronco', { width: 0.4, height: 2, depth: 0.4 }, scene);
+  trunk.material = new PBRMaterial('Bark_NormalTree', scene);
+  const crown = CreateBox('copa', { size: 2 }, scene);
+  crown.position.y = 2;
+  crown.material = new PBRMaterial('Leaves_NormalTree', scene);
+  for (const mesh of [trunk, crown]) {
+    scene.removeMesh(mesh);
+    container.meshes.push(mesh);
+  }
+  return container;
+}
+
+describe('Nature kit', () => {
+  it('lists named, positive-height models for every scenery kind', () => {
+    for (const models of Object.values(NATURE_KIT_CATALOG)) {
+      expect(models.length).toBeGreaterThan(0);
+      for (const model of models) {
+        expect(model.file).toMatch(/^env_nature_[a-z0-9-]+$/);
+        expect(model.heightM).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('merges each model into one hidden template standing on the ground at its height', async () => {
+    const { scene, dispose } = createTestScene();
+    const kit = await loadNatureKit(scene, () => Promise.resolve(fakeContainer(scene)));
+    const tree = first(kit.tree);
+    expect(kit.tree).toHaveLength(NATURE_KIT_CATALOG.tree.length);
+    expect(tree.isVisible).toBe(false);
+    tree.refreshBoundingInfo();
+    const bounds = tree.getBoundingInfo().boundingBox;
+    expect(bounds.minimumWorld.y).toBeCloseTo(0, 3);
+    expect(bounds.maximumWorld.y).toBeCloseTo(first(NATURE_KIT_CATALOG.tree).heightM, 3);
+    dispose();
+  });
+
+  it('swaps leaf materials for the foliage shader and keeps bark as PBR', async () => {
+    const { scene, dispose } = createTestScene();
+    const kit = await loadNatureKit(scene, () => Promise.resolve(fakeContainer(scene)));
+    const material = first(kit.bush).material as MultiMaterial;
+    const kinds = material.subMaterials.map((sub) => sub?.constructor);
+    expect(kinds).toContain(ShaderMaterial);
+    expect(kinds).toContain(PBRMaterial);
+    dispose();
+  });
+});

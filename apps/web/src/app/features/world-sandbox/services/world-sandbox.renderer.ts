@@ -30,6 +30,7 @@ import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
 import { TERRAIN_TEXTURE_SIZES } from './world-terrain-splat.material';
+import { loadNatureKit } from './world-nature-kit.view';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
@@ -63,6 +64,11 @@ function createWorldGround(
 ): WorldGround {
   const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize);
   streamer.prime(spawn.x, spawn.z);
+  loadNatureKit(scene)
+    .then((kit) => {
+      if (!scene.isDisposed) streamer.useNatureKit(kit);
+    })
+    .catch(() => undefined);
   const water = createFollowingWater(scene, layout);
   return {
     follow: (x, z) => {

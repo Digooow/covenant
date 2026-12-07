@@ -1,0 +1,177 @@
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import '@babylonjs/loaders/glTF';
+import {
+  color3FromHexInt,
+  ensureSelfHostedDraco,
+} from '../../../core/engine-ports/babylon-stage.util';
+import {
+  type FoliagePalette,
+  FOLIAGE_PALETTES,
+  createFoliageMaterial,
+} from './world-foliage.material';
+import type { SceneryKind } from './world-scenery.model';
+
+const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
+
+interface NatureModel {
+  readonly file: string;
+  readonly heightM: number;
+  readonly foliage?: FoliagePalette;
+}
+
+const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
+  file,
+  heightM,
+  foliage,
+});
+
+const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
+  ['Leaves_Pine', FOLIAGE_PALETTES.pine],
+  ['Leaves_TwistedTree', FOLIAGE_PALETTES.autumn],
+  ['Leaves_NormalTree', FOLIAGE_PALETTES.leaf],
+  ['Grass', FOLIAGE_PALETTES.grass],
+];
+
+const TREE_ROUND = natureModel('env_nature_commontree-1', 5);
+const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
+
+export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
+  tree: [
+    TREE_ROUND,
+    TREE_ROUND,
+    natureModel('env_nature_pine-1', 6),
+    natureModel('env_nature_commontree-3', 4.6),
+    natureModel('env_nature_twistedtree-1', 4.4),
+    natureModel('env_nature_pine-3', 5.4),
+  ],
+  rock: [
+    natureModel('env_nature_rock-medium-1', 1.1),
+    natureModel('env_nature_rock-medium-2', 1.3),
+    natureModel('env_nature_rock-medium-3', 0.9),
+  ],
+  grass: [
+    GRASS_TALL,
+    natureModel('env_nature_grass-wispy-tall', 0.6),
+    natureModel('env_nature_flower-3-group', 0.5),
+    natureModel('env_nature_flower-4-group', 0.5),
+    GRASS_TALL,
+  ],
+  bush: [
+    natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
+    natureModel('env_nature_bush-common-flowers', 1),
+    natureModel('env_nature_fern-1', 0.8),
+    natureModel('env_nature_mushroom-common', 0.35),
+  ],
+};
+
+const NATURE_LOOK = {
+  EMISSIVE: 0x595959,
+  DIRECT_INTENSITY: 1.1,
+} as const;
+
+export type NatureKit = Readonly<Record<SceneryKind, readonly Mesh[]>>;
+
+export type NatureContainerLoader = (url: string, scene: Scene) => Promise<AssetContainer>;
+
+const loadNatureContainer: NatureContainerLoader = (url, scene) => {
+  ensureSelfHostedDraco();
+  return LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
+};
+
+function foliagePaletteFor(model: NatureModel, material: Material): FoliagePalette | null {
+  const match = FOLIAGE_BY_MATERIAL.find(([prefix]) => material.name.startsWith(prefix));
+  if (!match) return null;
+  return model.foliage ?? match[1];
+}
+
+function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void {
+  const material = primitive.material;
+  if (!material) return;
+  const palette = foliagePaletteFor(model, material);
+  if (!palette || !(material instanceof PBRMaterial)) {
+    brighten(material);
+    return;
+  }
+  primitive.material = createFoliageMaterial(
+    scene,
+    `${model.file}-${material.name}`,
+    material.albedoTexture,
+    palette,
+    model.heightM,
+  );
+}
+
+function brighten(material: Material | null): void {
+  if (!(material instanceof PBRMaterial)) return;
+  material.backFaceCulling = false;
+  material.environmentIntensity = 0;
+  material.directIntensity = NATURE_LOOK.DIRECT_INTENSITY;
+  material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
+  material.emissiveTexture = material.albedoTexture;
+}
+
+function bakedPrimitives(container: AssetContainer): Mesh[] {
+  const primitives = container.meshes.filter(
+    (mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0,
+  );
+  for (const primitive of primitives) {
+    primitive.setParent(null);
+    primitive.bakeCurrentTransformIntoVertices();
+  }
+  return primitives;
+}
+
+function standUpright(mesh: Mesh, heightM: number): void {
+  const bounds = mesh.getBoundingInfo().boundingBox;
+  const scale = heightM / Math.max(bounds.maximum.y - bounds.minimum.y, Number.EPSILON);
+  const center = bounds.center;
+  mesh.position.set(-center.x * scale, -bounds.minimum.y * scale, -center.z * scale);
+  mesh.scaling.setAll(scale);
+  mesh.bakeCurrentTransformIntoVertices();
+}
+
+async function loadTemplate(
+  scene: Scene,
+  model: NatureModel,
+  loadContainer: NatureContainerLoader,
+): Promise<Mesh> {
+  const container = await loadContainer(`${NATURE_MODELS_DIR}/${model.file}.glb`, scene);
+  container.addAllToScene();
+  const primitives = bakedPrimitives(container);
+  for (const primitive of primitives) dressPrimitive(scene, model, primitive);
+  const merged = Mesh.MergeMeshes(primitives, true, true, undefined, false, true);
+  if (!merged) throw new Error(`Modelo de natureza vazio: ${model.file}.`);
+  standUpright(merged, model.heightM);
+  merged.name = model.file;
+  merged.isVisible = false;
+  merged.isPickable = false;
+  for (const mesh of container.meshes) if (!mesh.isDisposed()) mesh.dispose(true);
+  for (const node of container.transformNodes) node.dispose();
+  return merged;
+}
+
+export async function loadNatureKit(
+  scene: Scene,
+  loadContainer: NatureContainerLoader = loadNatureContainer,
+): Promise<NatureKit> {
+  const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
+  const templates = new Map<NatureModel, Mesh>();
+  await Promise.all(
+    models.map(async (model) =>
+      templates.set(model, await loadTemplate(scene, model, loadContainer)),
+    ),
+  );
+  const meshesFor = (kind: SceneryKind) =>
+    NATURE_KIT_CATALOG[kind].map((model) => templates.get(model) as Mesh);
+  return {
+    tree: meshesFor('tree'),
+    rock: meshesFor('rock'),
+    grass: meshesFor('grass'),
+    bush: meshesFor('bush'),
+  };
+}

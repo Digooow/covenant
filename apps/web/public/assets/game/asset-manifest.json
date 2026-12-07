@@ -555,6 +555,34 @@
         "textures/terrain/tex_terreno_grama-flores.webp"
       ],
       "createdAt": "2026-12-07"
+    },
+    {
+      "id": "env_nature_kit",
+      "kind": "model",
+      "source": "terceiro-cc0",
+      "temporary": true,
+      "author": "Quaternius (Stylized Nature MegaKit)",
+      "license": "CC0-1.0",
+      "description": "Natureza estilizada do mundo: árvores, pinheiros, pedras, arbustos, samambaia, cogumelo, grama e flores (Draco + WebP 512); folhagem pintada no jogo com degradê e vento",
+      "files": [
+        "models/env/nature/env_nature_bush-common-flowers.glb",
+        "models/env/nature/env_nature_bush-common.glb",
+        "models/env/nature/env_nature_commontree-1.glb",
+        "models/env/nature/env_nature_commontree-3.glb",
+        "models/env/nature/env_nature_fern-1.glb",
+        "models/env/nature/env_nature_flower-3-group.glb",
+        "models/env/nature/env_nature_flower-4-group.glb",
+        "models/env/nature/env_nature_grass-common-tall.glb",
+        "models/env/nature/env_nature_grass-wispy-tall.glb",
+        "models/env/nature/env_nature_mushroom-common.glb",
+        "models/env/nature/env_nature_pine-1.glb",
+        "models/env/nature/env_nature_pine-3.glb",
+        "models/env/nature/env_nature_rock-medium-1.glb",
+        "models/env/nature/env_nature_rock-medium-2.glb",
+        "models/env/nature/env_nature_rock-medium-3.glb",
+        "models/env/nature/env_nature_twistedtree-1.glb"
+      ],
+      "createdAt": "2026-12-07"
     }
   ]
 }

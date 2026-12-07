@@ -20,6 +20,7 @@ import {
   createSceneryTemplates,
   placeChunkScenery,
 } from './world-scenery.view';
+import type { NatureKit } from './world-nature-kit.view';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
@@ -37,6 +38,7 @@ export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly loadedCount: () => number;
+  readonly useNatureKit: (kit: NatureKit) => void;
   readonly dispose: () => void;
 }
 
@@ -46,6 +48,7 @@ interface StreamerContext {
   readonly material: StandardMaterial;
   readonly templates: SceneryTemplates;
   readonly cast: ShadowCaster;
+  nature: NatureKit | null;
   readonly spawn: WorldVector3;
   readonly spawnKey: ChunkKey;
 }
@@ -83,7 +86,21 @@ function plazaOriginFor(context: StreamerContext, key: ChunkKey): WorldVector3 |
   };
 }
 
-function buildChunk(context: StreamerContext, key: ChunkKey): IDisposable[] {
+interface LoadedChunk {
+  readonly key: ChunkKey;
+  readonly ground: readonly IDisposable[];
+  scenery: readonly IDisposable[];
+}
+
+function buildChunkScenery(context: StreamerContext, key: ChunkKey): IDisposable[] {
+  return placeChunkScenery(
+    context,
+    generateChunkScenery(context.layout, key),
+    `world-${chunkId(key)}`,
+  );
+}
+
+function buildChunk(context: StreamerContext, key: ChunkKey): LoadedChunk {
   const surface = createSurfaceMesh(context, key);
   const collider = new PhysicsAggregate(
     surface,
@@ -91,14 +108,14 @@ function buildChunk(context: StreamerContext, key: ChunkKey): IDisposable[] {
     WORLD_STATIC_BODY,
     context.scene,
   );
-  const scenery = placeChunkScenery(
-    context,
-    generateChunkScenery(context.layout, key),
-    `world-${chunkId(key)}`,
-  );
   const plazaOrigin = plazaOriginFor(context, key);
   const plaza = plazaOrigin ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast) : [];
-  return [...plaza, ...scenery, collider, surface];
+  return { key, ground: [...plaza, collider, surface], scenery: buildChunkScenery(context, key) };
+}
+
+function releaseChunk(chunk: LoadedChunk): void {
+  for (const part of chunk.scenery) part.dispose();
+  for (const part of chunk.ground) part.dispose();
 }
 
 function isFarFrom(center: ChunkKey, key: ChunkKey): boolean {
@@ -119,10 +136,31 @@ export function createWorldChunkStreamer(
     material: createTerrainSplatMaterial(scene, terrainTextureSize),
     templates: createSceneryTemplates(scene),
     cast,
+    nature: null,
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
   };
-  const loaded = new Map<string, { readonly key: ChunkKey; readonly parts: IDisposable[] }>();
+  const loaded = new Map<string, LoadedChunk>();
+  const staleScenery = new Set<string>();
+
+  const releaseAll = () => {
+    for (const chunk of loaded.values()) releaseChunk(chunk);
+    loaded.clear();
+    staleScenery.clear();
+  };
+
+  const refreshScenery = (budget: number) => {
+    let refreshed = 0;
+    for (const id of staleScenery) {
+      if (refreshed >= budget) break;
+      staleScenery.delete(id);
+      const chunk = loaded.get(id);
+      if (!chunk) continue;
+      for (const part of chunk.scenery) part.dispose();
+      chunk.scenery = buildChunkScenery(context, chunk.key);
+      refreshed += 1;
+    }
+  };
 
   const sync = (x: number, z: number, budget: number) => {
     const center = chunkKeyAt(layout, x, z);
@@ -131,23 +169,26 @@ export function createWorldChunkStreamer(
       if (built >= budget) break;
       const id = chunkId(key);
       if (loaded.has(id)) continue;
-      loaded.set(id, { key, parts: buildChunk(context, key) });
+      loaded.set(id, buildChunk(context, key));
       built += 1;
     }
     for (const [id, chunk] of loaded) {
       if (!isFarFrom(center, chunk.key)) continue;
-      for (const part of chunk.parts) part.dispose();
+      releaseChunk(chunk);
       loaded.delete(id);
+      staleScenery.delete(id);
     }
+    refreshScenery(budget - built);
   };
 
   return {
     prime: (x, z) => sync(x, z, Number.POSITIVE_INFINITY),
     update: (x, z) => sync(x, z, WORLD_STREAMING.BUILDS_PER_FRAME),
     loadedCount: () => loaded.size,
-    dispose: () => {
-      for (const chunk of loaded.values()) for (const part of chunk.parts) part.dispose();
-      loaded.clear();
+    useNatureKit: (kit) => {
+      context.nature = kit;
+      for (const id of loaded.keys()) staleScenery.add(id);
     },
+    dispose: releaseAll,
   };
 }

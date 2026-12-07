@@ -7,6 +7,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 
 export const TERRAIN_SPLAT_ATTRIBUTE = 'splat';
+export const TERRAIN_TINT_ATTRIBUTE = 'terrainTint';
 const TERRAIN_PLUGIN_PRIORITY = 200;
 
 export const TERRAIN_LAYERS = ['grama', 'terra', 'rocha', 'areia', 'caminho'] as const;
@@ -41,6 +42,7 @@ class TerrainSplatDefines extends MaterialDefines {
 
 const FRAGMENT_DEFINITIONS = `
 varying vec4 vSplat;
+varying vec3 vTerrainTint;
 uniform sampler2D terrainGrassSampler;
 uniform sampler2D terrainDirtSampler;
 uniform sampler2D terrainRockSampler;
@@ -63,7 +65,7 @@ vec3 terrainTriplanar(sampler2D layer, vec3 position, vec3 normal, float tileMet
 const FRAGMENT_DIFFUSE = `
 #ifdef TERRAIN_SPLAT
 float terrainGrassWeight = clamp(1.0 - vSplat.x - vSplat.y - vSplat.z - vSplat.w, 0.0, 1.0);
-vec3 terrainGrass = terrainTile(terrainGrassSampler, vPositionW.xz, terrainTileMetres.x);
+vec3 terrainGrass = terrainTile(terrainGrassSampler, vPositionW.xz, terrainTileMetres.x) * vTerrainTint;
 vec3 terrainDirt = terrainTile(terrainDirtSampler, vPositionW.xz, terrainTileMetres.y);
 vec3 terrainRock = terrainTriplanar(terrainRockSampler, vPositionW, normalize(vNormalW), terrainTileMetres.z);
 vec3 terrainSand = terrainTile(terrainSandSampler, vPositionW.xz, terrainTileMetres.w);
@@ -98,7 +100,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override getAttributes(attributes: string[]): void {
-    attributes.push(TERRAIN_SPLAT_ATTRIBUTE);
+    attributes.push(TERRAIN_SPLAT_ATTRIBUTE, TERRAIN_TINT_ATTRIBUTE);
   }
 
   override getSamplers(samplers: string[]): void {
@@ -136,8 +138,8 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === 'vertex') {
       return {
-        CUSTOM_VERTEX_DEFINITIONS: `attribute vec4 ${TERRAIN_SPLAT_ATTRIBUTE};\nvarying vec4 vSplat;`,
-        CUSTOM_VERTEX_MAIN_END: `vSplat = ${TERRAIN_SPLAT_ATTRIBUTE};`,
+        CUSTOM_VERTEX_DEFINITIONS: `attribute vec4 ${TERRAIN_SPLAT_ATTRIBUTE};\nattribute vec3 ${TERRAIN_TINT_ATTRIBUTE};\nvarying vec4 vSplat;\nvarying vec3 vTerrainTint;`,
+        CUSTOM_VERTEX_MAIN_END: `vSplat = ${TERRAIN_SPLAT_ATTRIBUTE};\nvTerrainTint = ${TERRAIN_TINT_ATTRIBUTE};`,
       };
     }
     return {

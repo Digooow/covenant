@@ -14,7 +14,7 @@ import {
   FOLIAGE_PALETTES,
   createFoliageMaterial,
 } from './world-foliage.material';
-import type { SceneryKind } from './world-scenery.model';
+import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 
@@ -40,33 +40,39 @@ const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
 const TREE_ROUND = natureModel('env_nature_commontree-1', 5);
 const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
 
+const ROCKS = [
+  natureModel('env_nature_rock-medium-1', 1.1),
+  natureModel('env_nature_rock-medium-2', 1.3),
+  natureModel('env_nature_rock-medium-3', 0.9),
+];
+
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: [
     TREE_ROUND,
     TREE_ROUND,
-    natureModel('env_nature_pine-1', 6),
     natureModel('env_nature_commontree-3', 4.6),
     natureModel('env_nature_twistedtree-1', 4.4),
-    natureModel('env_nature_pine-3', 5.4),
   ],
-  rock: [
-    natureModel('env_nature_rock-medium-1', 1.1),
-    natureModel('env_nature_rock-medium-2', 1.3),
-    natureModel('env_nature_rock-medium-3', 0.9),
-  ],
-  grass: [
-    GRASS_TALL,
-    natureModel('env_nature_grass-wispy-tall', 0.6),
-    natureModel('env_nature_flower-3-group', 0.5),
-    natureModel('env_nature_flower-4-group', 0.5),
-    GRASS_TALL,
-  ],
+  pine: [natureModel('env_nature_pine-1', 6), natureModel('env_nature_pine-3', 5.4)],
+  rock: ROCKS,
+  boulder: ROCKS,
   bush: [
     natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
     natureModel('env_nature_bush-common-flowers', 1),
-    natureModel('env_nature_fern-1', 0.8),
-    natureModel('env_nature_mushroom-common', 0.35),
   ],
+  fern: [natureModel('env_nature_fern-1', 0.8), natureModel('env_nature_mushroom-common', 0.35)],
+  grass: [GRASS_TALL, natureModel('env_nature_grass-wispy-tall', 0.6)],
+  flowers: [
+    natureModel('env_nature_flower-3-group', 0.5),
+    natureModel('env_nature_flower-4-group', 0.5),
+  ],
+};
+
+export const NATURE_CULL_DISTANCE_M: Partial<Record<SceneryKind, number>> = {
+  grass: 55,
+  flowers: 55,
+  fern: 70,
+  bush: 95,
 };
 
 const NATURE_LOOK = {
@@ -166,12 +172,12 @@ export async function loadNatureKit(
       templates.set(model, await loadTemplate(scene, model, loadContainer)),
     ),
   );
-  const meshesFor = (kind: SceneryKind) =>
-    NATURE_KIT_CATALOG[kind].map((model) => templates.get(model) as Mesh);
-  return {
-    tree: meshesFor('tree'),
-    rock: meshesFor('rock'),
-    grass: meshesFor('grass'),
-    bush: meshesFor('bush'),
-  };
+  const kit = {} as Record<SceneryKind, readonly Mesh[]>;
+  for (const kind of SCENERY_KINDS) {
+    kit[kind] = NATURE_KIT_CATALOG[kind].map((model) => templates.get(model) as Mesh);
+  }
+  for (const [kind, distance] of Object.entries(NATURE_CULL_DISTANCE_M)) {
+    for (const mesh of kit[kind as SceneryKind]) mesh.addLODLevel(distance, null);
+  }
+  return kit;
 }

@@ -24,6 +24,7 @@ import type { NatureKit } from './world-nature-kit.view';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 import {
   TERRAIN_SPLAT_ATTRIBUTE,
+  TERRAIN_TINT_ATTRIBUTE,
   createTerrainSplatMaterial,
 } from './world-terrain-splat.material';
 import { buildTerrainSurface } from './world-terrain-surface.model';
@@ -62,6 +63,7 @@ function createSurfaceMesh(context: StreamerContext, key: ChunkKey): Mesh {
   data.indices = surface.indices;
   data.applyToMesh(mesh);
   mesh.setVerticesData(TERRAIN_SPLAT_ATTRIBUTE, surface.splat, false, 4);
+  mesh.setVerticesData(TERRAIN_TINT_ATTRIBUTE, surface.tint, false, 3);
   mesh.material = context.material;
   mesh.receiveShadows = true;
   mesh.isPickable = false;

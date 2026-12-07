@@ -111,7 +111,6 @@ export function steerTowardsDestination(
     ...IDLE_CHIBI_INPUT,
     forward: (dx * sin + dz * cos) * scale,
     right: (dx * cos - dz * sin) * scale,
-    run: true,
   };
 }
 
@@ -201,5 +200,5 @@ export function withClickToMove(
     return direct;
   }
   const steered = clickToMove.steer(feet, headingRad);
-  return steered ? { ...steered, jump: direct.jump } : direct;
+  return steered ? { ...steered, run: direct.run, jump: direct.jump } : direct;
 }

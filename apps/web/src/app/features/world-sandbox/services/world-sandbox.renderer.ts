@@ -12,6 +12,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
 import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
+import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type {
   LocalAvatarFrame,
@@ -27,8 +28,13 @@ import {
   createChibiFollowCamera,
 } from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
-import { type ChibiInputState, mergeChibiInputs } from './chibi-locomotion.model';
+import {
+  type ChibiInputState,
+  locomotionPlaybackScale,
+  mergeChibiInputs,
+} from './chibi-locomotion.model';
 import { bindClickToMove, withClickToMove } from './click-to-move';
+import { bindRightButtonGuard } from './right-button-guard';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
@@ -141,6 +147,7 @@ function bindWorldPlayerInput(
     followCamera.camera,
     groundHeightSampler(layout),
   );
+  const releaseRightButton = bindRightButtonGuard(options.canvas, clickToMove.cancel);
   return {
     read: () =>
       withClickToMove(
@@ -152,8 +159,24 @@ function bindWorldPlayerInput(
     dispose: () => {
       keyboard.dispose();
       clickToMove.dispose();
+      releaseRightButton();
     },
   };
+}
+
+function poseLocalAvatar(
+  avatar: CharacterAvatar,
+  frame: LocalAvatarFrame,
+  reducedMotion: boolean,
+): void {
+  avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
+  avatar.root.rotation.y = frame.yawRad;
+  const planarSpeed = Math.hypot(frame.velocity.x, frame.velocity.z);
+  avatar.animate(
+    frame.locomotion,
+    reducedMotion,
+    locomotionPlaybackScale(frame.locomotion, planarSpeed),
+  );
 }
 
 function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: CharacterKitLook): void {
@@ -197,9 +220,7 @@ export async function mountWorldSandboxScene(
 
     const frame = character.update(dtSec, playerInput.read(), followCamera.heading());
     const avatar = local.current();
-    avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
-    avatar.root.rotation.y = frame.yawRad;
-    avatar.animate(frame.locomotion, reducedMotion);
+    poseLocalAvatar(avatar, frame, reducedMotion);
     followCamera.follow(avatar.root.position, dtSec);
     ground.follow(frame.position.x, frame.position.z);
     shadows.follow(frame.position.x, frame.position.y, frame.position.z);

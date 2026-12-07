@@ -19,18 +19,17 @@ export const WORLD_FOLLOW_CAMERA = {
   DRAG_SENSIBILITY: 2500,
 } as const;
 
-export const CAMERA_ROTATE_BUTTON = { MOUSE: 2, TOUCH: 0 } as const;
+export const CAMERA_ROTATE_BUTTON = { MOUSE: 2, MOUSE_ALTERNATE: 1, TOUCH: 0 } as const;
 
 export function worldCameraInputMap(coarsePointer: boolean): InputMapEntry<ArcRotateInteraction>[] {
-  const button = coarsePointer ? CAMERA_ROTATE_BUTTON.TOUCH : CAMERA_ROTATE_BUTTON.MOUSE;
+  const zoom: InputMapEntry<ArcRotateInteraction> = { source: 'wheel', interaction: 'zoom' };
+  if (coarsePointer)
+    return [{ source: 'pointer', button: CAMERA_ROTATE_BUTTON.TOUCH, interaction: 'rotate' }, zoom];
   return [
-    { source: 'pointer', button, interaction: 'rotate' },
-    { source: 'wheel', interaction: 'zoom' },
+    { source: 'pointer', button: CAMERA_ROTATE_BUTTON.MOUSE, interaction: 'rotate' },
+    { source: 'pointer', button: CAMERA_ROTATE_BUTTON.MOUSE_ALTERNATE, interaction: 'rotate' },
+    zoom,
   ];
-}
-
-function suppressContextMenu(event: Event): void {
-  event.preventDefault();
 }
 
 export type GroundHeightSampler = (x: number, z: number) => number;
@@ -81,10 +80,6 @@ function configureOrbitControls(
   camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
   camera.movement.input.inputMap = worldCameraInputMap(coarsePointer);
   camera.attachControl(canvas, true);
-  canvas.addEventListener('contextmenu', suppressContextMenu);
-  camera.onDisposeObservable.addOnce(() =>
-    canvas.removeEventListener('contextmenu', suppressContextMenu),
-  );
 }
 
 export function createChibiFollowCamera(

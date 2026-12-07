@@ -6,7 +6,10 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF';
-import { color3FromHexInt, ensureSelfHostedDraco } from '../../../core/engine-ports/babylon-stage.util';
+import {
+  color3FromHexInt,
+  ensureSelfHostedDraco,
+} from '../../../core/engine-ports/babylon-stage.util';
 import type { SceneryKind } from './world-scenery.model';
 
 export const NATURE_KIT_URL = '/assets/game/models/env/env_nature_kit.glb';

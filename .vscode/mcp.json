@@ -9,7 +9,10 @@
     },
     "blender": {
       "command": "uvx",
-      "args": ["mcp-for-blender"]
+      "args": ["mcp-for-blender"],
+      "env": {
+        "DISABLE_TELEMETRY": "true"
+      }
     }
   }
 }

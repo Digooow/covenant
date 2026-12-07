@@ -3,7 +3,9 @@
     "covenant-devkit": {
       "type": "stdio",
       "command": "node",
-      "args": ["apps/mcp/dist/index.js"],
+      "args": [
+        "apps/mcp/dist/index.js"
+      ],
       "env": {
         "COVENANT_REPO_ROOT": "."
       }
@@ -11,7 +13,12 @@
     "blender": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["mcp-for-blender"]
+      "args": [
+        "mcp-for-blender"
+      ],
+      "env": {
+        "DISABLE_TELEMETRY": "true"
+      }
     }
   }
 }

@@ -102,6 +102,8 @@ Game design work uses the pt-BR skills in `.claude/skills/` (mirrored in `.agent
 - Skills: `jogo-design-sistema` (one GDD in `docs/design-de-jogo/`), `jogo-revisao-design`, `jogo-balanceamento`, `arquitetura-adr` (ADRs in `docs/adr/`) and `jogo-auditoria-seguranca` (cheats and exploits).
 - Agents: `designer-de-jogo`, `designer-de-economia`, `programador-de-rede`, `lider-de-qa`.
 
+- Blender skills (copied from EL4CTEO/blender-skills, MIT, each with a pt-BR "No Covenant" section that wins on conflict): `blender-core` (start here), `blender-asset-qa`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines`. Their scripts need Blender 5.2+; export to the web with `--preset web --draco` (Babylon only decodes Draco). The live bridge is the `blender` MCP server in `.mcp.json`, which needs Blender open on the owner's PC with the MCP for Blender add-on running.
+
 These never override `AGENTS.md` or `docs/ARCHITECTURE.md`.
 
 ## Rules that commonly trip up changes

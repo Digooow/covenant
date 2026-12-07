@@ -11,6 +11,22 @@ import { PrivacyConsentStore } from './privacy-consent.store';
 
 const PERF_STORAGE_KEY = 'covenant_perf_pref';
 const PERF_CYCLE: readonly PerfPreference[] = ['auto', 'ultra', 'balanced', 'lite'];
+const SOFTWARE_WEBGL_TOKENS = [
+  'swiftshader',
+  'llvmpipe',
+  'softpipe',
+  'software rasterizer',
+  'mesa offscreen',
+  'microsoft basic render driver',
+] as const;
+
+export function isSoftwareWebGlRenderer(renderer: string | null | undefined): boolean {
+  if (!renderer) {
+    return false;
+  }
+  const normalized = renderer.toLowerCase();
+  return SOFTWARE_WEBGL_TOKENS.some((token) => normalized.includes(token));
+}
 
 interface NavigatorWithCapabilities extends Navigator {
   readonly deviceMemory?: number;
@@ -22,6 +38,7 @@ export class QualityStore {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly doc = inject(DOCUMENT);
   private readonly privacy = inject(PrivacyConsentStore);
+  private softwareRenderer = false;
 
   private readonly profileSignal = signal<HardwareProfile>(this.detectInitialProfile());
 
@@ -109,7 +126,9 @@ export class QualityStore {
       typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency > 0
         ? Math.floor(nav.hardwareConcurrency)
         : null;
-    const webgl2Supported = this.probeWebGl2();
+    const webgl = this.probeWebGl2();
+    this.softwareRenderer = webgl.softwareRenderer;
+    const webgl2Supported = webgl.supported;
     const preference = this.loadPreference();
 
     const base = {
@@ -139,6 +158,7 @@ export class QualityStore {
       probe.reducedMotion ||
       probe.saveData ||
       !probe.webgl2Supported ||
+      this.softwareRenderer ||
       (probe.deviceMemoryGb !== null && probe.deviceMemoryGb <= 2)
     ) {
       return 'lite';
@@ -153,20 +173,25 @@ export class QualityStore {
     return 'ultra';
   }
 
-  private probeWebGl2(): boolean {
+  private probeWebGl2(): { readonly supported: boolean; readonly softwareRenderer: boolean } {
     if (typeof WebGL2RenderingContext === 'undefined') {
-      return false;
+      return { supported: false, softwareRenderer: false };
     }
     try {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('webgl2');
       if (!ctx) {
-        return false;
+        return { supported: false, softwareRenderer: false };
       }
+      const debugInfo = ctx.getExtension('WEBGL_debug_renderer_info');
+      const rawRenderer = debugInfo
+        ? ctx.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+        : ctx.getParameter(ctx.RENDERER);
+      const renderer = typeof rawRenderer === 'string' ? rawRenderer : '';
       ctx.getExtension('WEBGL_lose_context')?.loseContext();
-      return true;
+      return { supported: true, softwareRenderer: isSoftwareWebGlRenderer(renderer) };
     } catch {
-      return false;
+      return { supported: false, softwareRenderer: false };
     }
   }
 

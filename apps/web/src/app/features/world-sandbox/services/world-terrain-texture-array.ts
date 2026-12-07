@@ -81,12 +81,14 @@ export function createTerrainTextureArray(
     TERRAIN_LAYERS.map((layer) => decodeLayerPixels(terrainTextureUrl(look, layer), size)),
   )
     .then((layers) => {
+      if (scene.isDisposed) return;
       const packed = new Uint8Array(layerBytes * layers.length);
       layers.forEach((pixels, index) => packed.set(pixels, index * layerBytes));
       texture.update(packed);
       loaded = true;
     })
     .catch(() => {
+      if (scene.isDisposed) return;
       texture.update(new Uint8Array(layerBytes * TERRAIN_LAYERS.length).fill(FALLBACK_GREY));
       loaded = true;
     });

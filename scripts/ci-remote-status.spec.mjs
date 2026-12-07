@@ -151,4 +151,9 @@ test('CI Web stability invariants — no deep @babylonjs/core vi.mock and safe h
     /pointerlockchange/,
   );
   assert.match(read('apps/web/e2e/bff-e2e-fixture.ts'), /requestPointerLock/);
+  assert.match(read('apps/web/src/app/core/stores/quality.store.ts'), /isSoftwareWebGlRenderer/);
+  assert.match(
+    read('apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts'),
+    /ResizeObserver/,
+  );
 });

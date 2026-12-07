@@ -1,6 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import {
   type CharacterKitLook,
+  type HardwareTier,
   type WorldMapLayout,
   getWorldMapLayout,
   sampleSurfaceHeight,
@@ -43,6 +44,12 @@ import {
   publishRestingPresence,
 } from './world-frame-step';
 
+const MAX_HARDWARE_DPR: Readonly<Record<HardwareTier, number>> = {
+  lite: 1,
+  balanced: 1.25,
+  ultra: 2,
+};
+
 function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions): Engine {
   const ultra = options.tier === 'ultra';
   const engine = new Engine(canvas, options.tier !== 'lite', {
@@ -51,7 +58,9 @@ function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxScene
     audioEngine: false,
     powerPreference: ultra ? 'high-performance' : 'default',
   });
-  engine.setHardwareScalingLevel(1 / Math.min(globalThis.devicePixelRatio || 1, ultra ? 2 : 1.25));
+  engine.setHardwareScalingLevel(
+    1 / Math.min(globalThis.devicePixelRatio || 1, MAX_HARDWARE_DPR[options.tier]),
+  );
   return engine;
 }
 
@@ -219,6 +228,12 @@ export async function mountWorldSandboxScene(
     () => publishRestingPresence(sync, layout, lastFrame()),
   );
 
+  const resize = () => {
+    if (!suspension.suspended()) resizeBabylonCanvas(canvas, engine);
+  };
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+  resizeObserver?.observe(canvas);
+
   return {
     setReducedMotion: (reduced) => {
       reducedMotion = reduced;
@@ -226,11 +241,10 @@ export async function mountWorldSandboxScene(
     setLook: (look) => swapLook(local, shadows, look),
     resetCamera: () => followCamera.resetBehind(character.yaw),
     setStaminaMax: stamina.setMax,
-    resize: () => {
-      if (!suspension.suspended()) resizeBabylonCanvas(canvas, engine);
-    },
+    resize,
     setSuspended: suspension.set,
     dispose: () => {
+      resizeObserver?.disconnect();
       engine.stopRenderLoop();
       playerInput.dispose();
       suspension.dispose();

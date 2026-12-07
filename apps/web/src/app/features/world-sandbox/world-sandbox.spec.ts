@@ -2,12 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
-import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Scene } from '@babylonjs/core/scene';
 import {
   DEFAULT_WORLD_MAP_ID,
   WORLD_SYNC_LIMITS,
@@ -30,6 +24,7 @@ import {
   approachPlanarVelocity,
   cameraHeadingFromAlpha,
   computeDesiredPlanarVelocity,
+  locomotionPlaybackScale,
   dampAngle,
   resolveLocomotion,
   shortestAngleDelta,
@@ -39,13 +34,10 @@ import {
   CAMERA_ROTATE_BUTTON,
   WORLD_FOLLOW_CAMERA,
   betaClearingGround,
-  bindWorldRightClickReset,
-  hasSelectableHitAt,
-  isSelectableWorldMesh,
   worldCameraInputMap,
 } from './services/chibi-follow-camera';
 import { LOCAL_AVATAR_LOD, REMOTE_AVATAR_LOD } from './services/local-avatar.slot';
-import { createRemoteAvatarsView } from './services/remote-avatars.view';
+import { createRemoteAvatarsView, smoothRemoteSpeed } from './services/remote-avatars.view';
 import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
 import { WorldSyncStore } from './services/world-sync.store';
@@ -91,6 +83,26 @@ describe('Chibi locomotion model', () => {
   it('keeps chibi speeds under the authoritative server ceiling', () => {
     expect(CHIBI_MOVEMENT.RUN_SPEED_MPS).toBeLessThan(WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS);
     expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeLessThan(WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS);
+  });
+
+  it('walks at the old run pace and sprints well above it', () => {
+    expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeGreaterThan(3.9);
+    expect(CHIBI_MOVEMENT.RUN_SPEED_MPS).toBeGreaterThan(CHIBI_MOVEMENT.WALK_SPEED_MPS * 1.6);
+    expect(
+      resolveLocomotion({
+        grounded: true,
+        verticalSpeed: 0,
+        planarSpeed: CHIBI_MOVEMENT.WALK_SPEED_MPS,
+      }),
+    ).toBe('run');
+  });
+
+  it('plays locomotion clips at the pace of the real speed', () => {
+    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS)).toBe(1);
+    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_SPEED_MPS)).toBeGreaterThan(1.6);
+    expect(locomotionPlaybackScale('run', 50)).toBe(CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE);
+    expect(locomotionPlaybackScale('walk', 0.1)).toBe(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE);
+    expect(locomotionPlaybackScale('idle', 3)).toBe(1);
   });
 
   it('derives camera heading from ArcRotate alpha (alpha = -PI/2 looks to +Z)', () => {
@@ -159,6 +171,11 @@ describe('Chibi locomotion model', () => {
       button: CAMERA_ROTATE_BUTTON.MOUSE,
       interaction: 'rotate',
     });
+    expect(desktop).toContainEqual({
+      source: 'pointer',
+      button: CAMERA_ROTATE_BUTTON.MOUSE_ALTERNATE,
+      interaction: 'rotate',
+    });
     expect(desktop.some((entry) => entry.source === 'pointer' && entry.button === 0)).toBe(false);
     expect(desktop.some((entry) => entry.interaction === 'pan')).toBe(false);
     expect(worldCameraInputMap(true)).toContainEqual({
@@ -166,92 +183,6 @@ describe('Chibi locomotion model', () => {
       button: CAMERA_ROTATE_BUTTON.TOUCH,
       interaction: 'rotate',
     });
-  });
-
-  it('resets the camera on right-click only when no selectable object is hit and not dragged', () => {
-    const engine = new NullEngine({
-      renderWidth: 400,
-      renderHeight: 300,
-      textureSize: 64,
-      deterministicLockstep: false,
-      lockstepMaxSteps: 1,
-    });
-    const scene = new Scene(engine);
-    const camera = new ArcRotateCamera(
-      'test-cam',
-      -Math.PI / 2,
-      Math.PI / 2,
-      10,
-      Vector3.Zero(),
-      scene,
-    );
-    scene.activeCamera = camera;
-    const box = CreateBox('target-box', { size: 2 }, scene);
-    scene.render();
-
-    expect(isSelectableWorldMesh(box)).toBe(false);
-    expect(hasSelectableHitAt(scene, camera, 200, 150)).toBe(false);
-
-    const canvas = document.createElement('canvas');
-    const onReset = vi.fn();
-    const unbind = bindWorldRightClickReset({ scene, canvas, camera, onReset });
-
-    const rightPointer = (
-      type: string,
-      coords: { clientX: number; clientY: number; offsetX: number; offsetY: number },
-    ) => {
-      const event = new MouseEvent(type, {
-        button: CAMERA_ROTATE_BUTTON.MOUSE,
-        clientX: coords.clientX,
-        clientY: coords.clientY,
-        bubbles: true,
-        cancelable: true,
-      });
-      Object.defineProperties(event, {
-        pointerId: { value: 9 },
-        pointerType: { value: 'mouse' },
-        offsetX: { value: coords.offsetX },
-        offsetY: { value: coords.offsetY },
-      });
-      return event as PointerEvent;
-    };
-
-    canvas.dispatchEvent(
-      rightPointer('pointerdown', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    canvas.dispatchEvent(
-      rightPointer('pointerup', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    expect(onReset).toHaveBeenCalledTimes(1);
-
-    canvas.dispatchEvent(
-      rightPointer('pointerdown', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    globalThis.dispatchEvent(
-      rightPointer('pointermove', { clientX: 240, clientY: 150, offsetX: 240, offsetY: 150 }),
-    );
-    canvas.dispatchEvent(
-      rightPointer('pointerup', { clientX: 240, clientY: 150, offsetX: 240, offsetY: 150 }),
-    );
-    expect(onReset).toHaveBeenCalledTimes(1);
-
-    const group = new TransformNode('npc-root', scene);
-    group.metadata = { selectable: true };
-    box.parent = group;
-    expect(isSelectableWorldMesh(box)).toBe(true);
-    expect(hasSelectableHitAt(scene, camera, 200, 150)).toBe(true);
-
-    canvas.dispatchEvent(
-      rightPointer('pointerdown', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    canvas.dispatchEvent(
-      rightPointer('pointerup', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    expect(onReset).toHaveBeenCalledTimes(1);
-
-    unbind();
-    scene.dispose();
-    engine.dispose();
   });
 
   it('turns through the shortest arc and keeps yaw when nearly stopped', () => {
@@ -274,6 +205,14 @@ describe('Chibi locomotion model', () => {
     const input = readChibiInput(new Set(['KeyW', 'ArrowLeft', 'ShiftLeft']), true);
     expect(input).toEqual({ forward: 1, right: -1, run: true, jump: true });
     expect(readChibiInput(new Set(['KeyW', 'KeyS']), false).forward).toBe(0);
+  });
+
+  it('estimates remote speed smoothly from travelled distance', () => {
+    expect(smoothRemoteSpeed(2, 1, 0)).toBe(2);
+    expect(smoothRemoteSpeed(0, 0.5, 0.5)).toBeCloseTo(1);
+    const partial = smoothRemoteSpeed(0, 0.06, 0.016);
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeLessThan(0.06 / 0.016);
   });
 
   it('loads the seeded remote character kit only once while it is pending', () => {

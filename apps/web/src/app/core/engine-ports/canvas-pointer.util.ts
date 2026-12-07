@@ -13,6 +13,8 @@ interface PendingSecondaryPress {
   readonly startX: number;
   readonly startY: number;
   dragged: boolean;
+  travelPx: number;
+  lastMove: PointerEvent | null;
 }
 
 function pointerIdOf(event: PointerEvent): number {
@@ -48,14 +50,19 @@ export function bindCanvasSecondaryClick(options: SecondaryClickOptions): () => 
       startX: event.clientX,
       startY: event.clientY,
       dragged: false,
+      travelPx: 0,
+      lastMove: null,
     };
   };
 
   const onPointerMove = (event: PointerEvent) => {
-    if (pending?.pointerId !== pointerIdOf(event)) return;
-    if (Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) > maxDragPx) {
-      pending.dragged = true;
-    }
+    // O mesmo evento chega pelo canvas e pelo window; só pode ser somado uma vez.
+    if (pending?.pointerId !== pointerIdOf(event) || pending.lastMove === event) return;
+    pending.lastMove = event;
+    // Com pointer lock o clientX/Y fica congelado; só movementX/Y revela o arraste.
+    pending.travelPx += Math.abs(event.movementX || 0) + Math.abs(event.movementY || 0);
+    const offsetPx = Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY);
+    if (Math.max(offsetPx, pending.travelPx) > maxDragPx) pending.dragged = true;
   };
 
   const onPointerUp = (event: PointerEvent) => {

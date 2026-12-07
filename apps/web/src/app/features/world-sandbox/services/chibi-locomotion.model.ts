@@ -32,7 +32,11 @@ export const CHIBI_MOVEMENT = {
   MAX_STEP_HEIGHT_M: 0.35,
   TURN_RATE_PER_SEC: 18,
   MOVING_THRESHOLD_MPS: 0.15,
-  RUN_THRESHOLD_MPS: WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS * 1.05,
+  WALK_CLIP_REFERENCE_MPS: 2,
+  RUN_CLIP_REFERENCE_MPS: 4,
+  RUN_THRESHOLD_MPS: 3,
+  MIN_PLAYBACK_SCALE: 0.75,
+  MAX_PLAYBACK_SCALE: 1.8,
 } as const;
 
 const TAU = Math.PI * 2;
@@ -178,4 +182,16 @@ export function resolveLocomotion(params: {
   }
   if (params.planarSpeed < CHIBI_MOVEMENT.MOVING_THRESHOLD_MPS) return 'idle';
   return params.planarSpeed > CHIBI_MOVEMENT.RUN_THRESHOLD_MPS ? 'run' : 'walk';
+}
+
+export function locomotionPlaybackScale(locomotion: AvatarLocomotion, planarSpeed: number): number {
+  if (locomotion !== 'walk' && locomotion !== 'run') return 1;
+  const reference =
+    locomotion === 'walk'
+      ? CHIBI_MOVEMENT.WALK_CLIP_REFERENCE_MPS
+      : CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS;
+  return Math.min(
+    CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE,
+    Math.max(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE, planarSpeed / reference),
+  );
 }

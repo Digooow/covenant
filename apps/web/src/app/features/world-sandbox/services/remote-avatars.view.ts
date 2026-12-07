@@ -5,7 +5,21 @@ import {
 } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type { CharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type { RemoteAvatarView } from '../../../core/engine-ports/world-sandbox.port';
+import { locomotionPlaybackScale } from './chibi-locomotion.model';
 import { REMOTE_AVATAR_LOD } from './local-avatar.slot';
+
+const SPEED_SMOOTHING_PER_SEC = 8;
+const MS_PER_SEC = 1000;
+
+export function smoothRemoteSpeed(
+  previousSpeed: number,
+  travelledM: number,
+  dtSec: number,
+): number {
+  if (dtSec <= 0) return previousSpeed;
+  const blend = Math.min(1, dtSec * SPEED_SMOOTHING_PER_SEC);
+  return previousSpeed + (travelledM / dtSec - previousSpeed) * blend;
+}
 
 export interface RemoteAvatarsView {
   readonly render: (views: readonly RemoteAvatarView[], reducedMotion: boolean) => void;
@@ -15,6 +29,8 @@ export interface RemoteAvatarsView {
 export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvatarsView {
   const avatars = new Map<string, CharacterAvatar>();
   const pending = new Set<string>();
+  const speeds = new Map<string, number>();
+  let lastRenderMs: number | null = null;
   let disposed = false;
 
   const spawn = (accountId: string) => {
@@ -34,6 +50,9 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
 
   return {
     render: (views, reducedMotion) => {
+      const nowMs = performance.now();
+      const dtSec = lastRenderMs === null ? 0 : (nowMs - lastRenderMs) / MS_PER_SEC;
+      lastRenderMs = nowMs;
       const seen = new Set<string>();
       for (const view of views) {
         seen.add(view.accountId);
@@ -42,14 +61,25 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
           if (!pending.has(view.accountId)) spawn(view.accountId);
           continue;
         }
+        const travelledM = Math.hypot(
+          view.position.x - avatar.root.position.x,
+          view.position.z - avatar.root.position.z,
+        );
+        const speed = smoothRemoteSpeed(speeds.get(view.accountId) ?? 0, travelledM, dtSec);
+        speeds.set(view.accountId, speed);
         avatar.root.position.set(view.position.x, view.position.y, view.position.z);
         avatar.root.rotation.y = view.yawRad;
-        avatar.animate(view.locomotion, reducedMotion);
+        avatar.animate(
+          view.locomotion,
+          reducedMotion,
+          locomotionPlaybackScale(view.locomotion, speed),
+        );
       }
       for (const [accountId, avatar] of avatars) {
         if (seen.has(accountId)) continue;
         avatar.dispose();
         avatars.delete(accountId);
+        speeds.delete(accountId);
       }
     },
     dispose: () => {

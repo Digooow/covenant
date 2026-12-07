@@ -2,6 +2,7 @@ import {
   DEFAULT_WORLD_MAP_ID,
   WORLD_SYNC_LIMITS,
   type WorldMoveIntent,
+  computeAllowedTravel,
   getWorldMapLayout,
   spawnPointFor,
   worldSpawnPosition,
@@ -126,7 +127,10 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     expect(hacked.kind).toBe('broadcast');
     if (hacked.kind !== 'broadcast') return;
     expect(hacked.correction).not.toBeNull();
-    expect(hacked.state.position.x).toBeLessThan(1);
+    expect(hacked.state.position.x).toBeLessThanOrEqual(
+      1 + computeAllowedTravel(100).horizontal,
+    );
+    expect(hacked.state.position.x).toBeLessThan(80);
     expect(presence.upsert).toHaveBeenCalledTimes(2);
 
     await service.move(

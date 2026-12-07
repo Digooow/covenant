@@ -15,7 +15,7 @@ Os componentes UI não instanciam motores diretamente: a camada de visualizaçã
 
 ## 2. Holograma 3D do Estúdio de Personagem (`/personagem`)
 
-- **`CharacterHologramBabylonRenderer` & `character-hologram-loader.util.ts`:** carregam os modelos `.glb` CC0 em `/assets/models/characters/`, aplicam materiais tintados conforme aparência selecionada, preservam a nomeação GLTF para composição em `Quaternion` (pose heroica relaxada) e garantem fallback 2D/SVG caso o navegador perca contexto WebGL2 (`webglcontextlost`) ou opere em modo `LITE`.
+- **`CharacterHologramBabylonRenderer` & `character-hologram-kit.util.ts`:** montam o personagem modular `chr_kit_*` (LOD de perto em `/assets/game/models/kit/studio/`) a partir da aparência escolhida (corpo, pele, cabelo, cor do cabelo e traje), tocam as animações do rig compartilhado e garantem fallback 2D/SVG caso o navegador perca contexto WebGL2 (`webglcontextlost`) ou opere em modo `LITE`.
 
 ---
 

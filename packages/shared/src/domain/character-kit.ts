@@ -10,6 +10,7 @@ import {
   type CharacterOutfitStyle,
   type CharacterSkinTone,
 } from './character-presets';
+import { CHARACTER_HAIR_COLOR_HEX, CHARACTER_SKIN_TONE_HEX } from './character-kit-choices';
 
 export const CHARACTER_KIT_BASE_URL = '/assets/game/models/kit';
 
@@ -79,24 +80,6 @@ export const DEFAULT_CHARACTER_KIT_LOOK: CharacterKitLook = {
   hairStyle: 'short',
   hairColor: 'obsidian',
   outfitStyle: 'tunic',
-};
-
-const SKIN_TONE_HEX: Readonly<Record<CharacterSkinTone, string>> = {
-  porcelain: '#f1c9a5',
-  sand: '#e0a878',
-  ochre: '#c98b5b',
-  bronze: '#a56a3f',
-  umber: '#7a4a2c',
-  ebony: '#4e2e1d',
-};
-
-const HAIR_COLOR_HEX: Readonly<Record<CharacterHairColor, string>> = {
-  obsidian: '#2a354d',
-  chestnut: '#8b5a34',
-  copper: '#d98a2b',
-  wheat: '#e6c277',
-  ash: '#aea99d',
-  indigo: '#3a419a',
 };
 
 const HAIR_BY_STYLE: Readonly<
@@ -194,8 +177,8 @@ export function resolveCharacterKitLoadout(
     bodyModel: look.bodyModel,
     hair: HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
     equipment: hooded ? FULL_RANGER : EQUIPMENT_BY_OUTFIT[look.outfitStyle],
-    skinColorHex: SKIN_TONE_HEX[look.skinTone],
-    hairColorHex: HAIR_COLOR_HEX[look.hairColor],
+    skinColorHex: CHARACTER_SKIN_TONE_HEX[look.skinTone],
+    hairColorHex: CHARACTER_HAIR_COLOR_HEX[look.hairColor],
   };
 }
 

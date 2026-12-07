@@ -30,6 +30,7 @@ import {
   yawFromPlanarVelocity,
 } from './services/chibi-locomotion.model';
 import { WORLD_FOLLOW_CAMERA, betaClearingGround } from './services/chibi-follow-camera';
+import { LOCAL_AVATAR_LOD, REMOTE_AVATAR_LOD } from './services/local-avatar.slot';
 import { createRemoteAvatarsView } from './services/remote-avatars.view';
 import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
@@ -160,7 +161,7 @@ describe('Chibi locomotion model', () => {
   });
 
   it('loads the seeded remote character kit only once while it is pending', () => {
-    const load = vi.fn(() => new Promise<never>(() => undefined));
+    const load = vi.fn<(url: string) => Promise<never>>(() => new Promise<never>(() => undefined));
     const assets = { load, scene: {} } as unknown as CharacterKitAssets;
     const view = createRemoteAvatarsView(assets);
     const remote = {
@@ -176,6 +177,11 @@ describe('Chibi locomotion model', () => {
     expect(firstBatch).toBeGreaterThan(2);
     expect(load).toHaveBeenCalledTimes(firstBatch);
     expect(load).toHaveBeenCalledWith('/assets/game/models/kit/chr_kit_animations_base.glb');
+    const loaded = load.mock.calls.map(([url]) => url);
+    expect(loaded.some((url) => url.includes('/kit/world/'))).toBe(true);
+    expect(loaded.some((url) => url.includes('/kit/studio/'))).toBe(false);
+    expect(LOCAL_AVATAR_LOD).toBe('studio');
+    expect(REMOTE_AVATAR_LOD).toBe('world');
     expect(seededCharacterKitLook(ACCOUNT_ID)).toEqual(seededCharacterKitLook(ACCOUNT_ID));
     view.dispose();
   });

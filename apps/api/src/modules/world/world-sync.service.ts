@@ -63,6 +63,7 @@ export class WorldSyncService {
     readonly snapshot: WorldPresenceSnapshot;
     readonly left: WorldAvatarLeft | null;
     readonly spawn: WorldSpawn;
+    readonly initialState: WorldAvatarState;
   }> {
     const left = await this.leave(connectionId);
     const layout = getWorldMapLayout(mapId);
@@ -72,22 +73,36 @@ export class WorldSyncService {
       lastKnown,
       account.accountId,
     );
+    const initialState: WorldAvatarState = {
+      accountId: account.accountId,
+      username: account.username,
+      mapId,
+      seq: 0,
+      position,
+      yawRad: 0,
+      locomotion: 'idle',
+      serverTimeMs: nowMs,
+    };
     this.connections.set(connectionId, {
       account,
       mapId,
       layout,
       anchor: { seq: 0, position, serverTimeMs: nowMs },
-      lastPersistMs: 0,
+      lastPersistMs: nowMs,
       lastPositionSavedMs: nowMs,
       rateWindowStartMs: nowMs,
       movesInWindow: 0,
     });
+    await this.presence
+      .upsert(initialState, nowMs)
+      .catch((error: unknown) => this.logPresenceFailure('upsert', error));
     void this.presenceEvents.publish('world.presence.joined', account, mapId);
 
     const avatars = await this.safeSnapshot(mapId, nowMs);
     return {
       left,
       spawn: { mapId, position, restored },
+      initialState,
       snapshot: {
         mapId,
         serverTimeMs: nowMs,

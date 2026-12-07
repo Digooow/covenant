@@ -5,6 +5,9 @@ import {
   logs,
   trace,
 } from '@opentelemetry/api';
+import { sanitizeLogValue } from './log-redactor.util';
+
+export { redactSensitiveText, sanitizeLogValue } from './log-redactor.util';
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
@@ -26,62 +29,12 @@ interface StructuredLogPayload {
   readonly context?: string;
 }
 
-const SENSITIVE_KEY_PATTERN =
-  /(password|passwd|secret|token|cookie|authorization|apikey|api_key|otp|codeverifier|privatekey)/i;
-const BEARER_PATTERN = /Bearer\s+[A-Z0-9\-._~+/]+=*/gi;
-const JWT_PATTERN =
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
-const PEM_KEY_PATTERN =
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
-const EMAIL_PATTERN = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
-const AUTH_HEADER_PAIR_PATTERN =
-  /\b(authorization|cookie|set-cookie)\s*[:=]\s*([^\s;,]+)/gi;
-const SENSITIVE_QUERY_PATTERN =
-  /([?&](?:code|state|token|access_token|id_token|refresh_token|password|secret|otp|otpCode|api_key|apikey)=)([^&#\s]+)/gi;
-const MAX_LOG_DEPTH = 4;
-
 const OTEL_SEVERITY_MAP: Readonly<Record<LogLevel, SeverityNumber>> = {
   debug: SeverityNumber.DEBUG,
   info: SeverityNumber.INFO,
   warn: SeverityNumber.WARN,
   error: SeverityNumber.ERROR,
 };
-
-export function redactSensitiveText(raw: string): string {
-  return raw
-    .replaceAll(PEM_KEY_PATTERN, '[REDACTED_PEM_KEY]')
-    .replaceAll(BEARER_PATTERN, 'Bearer [REDACTED]')
-    .replaceAll(JWT_PATTERN, '[REDACTED_JWT]')
-    .replaceAll(AUTH_HEADER_PAIR_PATTERN, '$1=[REDACTED]')
-    .replaceAll(SENSITIVE_QUERY_PATTERN, '$1[REDACTED]')
-    .replaceAll(EMAIL_PATTERN, '[REDACTED_EMAIL]');
-}
-
-export function sanitizeLogValue(value: unknown, depth = 0): unknown {
-  if (depth > MAX_LOG_DEPTH) {
-    return '[TRUNCATED]';
-  }
-  if (typeof value === 'string') {
-    return redactSensitiveText(value);
-  }
-  if (value instanceof Error) {
-    return redactSensitiveText(value.message);
-  }
-  if (value === null || typeof value !== 'object') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeLogValue(item, depth + 1));
-  }
-
-  const sanitized: Record<string, unknown> = {};
-  for (const [key, entryValue] of Object.entries(value)) {
-    sanitized[key] = SENSITIVE_KEY_PATTERN.test(key)
-      ? '[REDACTED]'
-      : sanitizeLogValue(entryValue, depth + 1);
-  }
-  return sanitized;
-}
 
 function resolveTraceIds(meta?: LogEmitMeta): {
   readonly traceId: string | null;

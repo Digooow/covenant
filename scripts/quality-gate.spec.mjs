@@ -20,6 +20,11 @@ import {
   validatePrismaSchema,
 } from './ci-parity-checks.mjs';
 import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
+import {
+  findInsecureCookieCalls,
+  validateCodeqlSecurityInvariants,
+  validateLoggerRedosSafety,
+} from './security-parity-checks.mjs';
 import { getAllStagesForMode } from './run-verify-suite.mjs';
 import { auditGameBoundaries } from './audit-game-boundaries.mjs';
 import { detectSonarCpdClones, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
@@ -1601,4 +1606,27 @@ test('MEL-08-INFRA — OTel precisa iniciar antes do Nest/http, senão não há 
     'utf8',
   );
   assert.match(instrumentation, /bootstrapPreloadedOtel\(process\.env\)/);
+});
+
+test('MEL-16 — CodeQL SAST security invariants (anti-ReDoS logger, literal secure cookies, keyed crypto digests)', () => {
+  assert.deepEqual(validateCodeqlSecurityInvariants(REPO_ROOT), []);
+  assert.equal(
+    findInsecureCookieCalls('auth.util.ts', "res.cookie('sid', v, { httpOnly: true, secure });")
+      .length,
+    1,
+  );
+  assert.equal(
+    findInsecureCookieCalls(
+      'auth.util.ts',
+      "res.cookie('sid', v, { httpOnly: true, secure: true });",
+    ).length,
+    0,
+  );
+  assert.equal(
+    validateLoggerRedosSafety(
+      String.raw`const PEM = /${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}[\s\S]*?${['-----END', 'PRIVATE KEY-----'].join(' ')}/;`,
+      'logger.ts',
+    ).length,
+    1,
+  );
 });

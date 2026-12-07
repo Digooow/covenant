@@ -169,4 +169,59 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     expect(hasOverflow).toBe(false);
     expect(bff.consoleErrors).toEqual([]);
   });
+
+  test('authenticates into /mundo/explorar, connects to /ws/world-sync, moves avatar, and sees peers on desktop and mobile', async ({
+    page,
+    bff,
+  }) => {
+    await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Apenas essenciais' }).click();
+    const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });
+    await expect(worldCta).toHaveAttribute('aria-disabled', 'true');
+    await worldCta.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('dialog.visitor-dialog')).toBeVisible();
+    await page.locator('#cov-auth-email').fill('kael@covenant.dev');
+    await page.locator('#cov-auth-password').fill('Password1234!');
+    await page.locator('.visitor-dialog__btn-primary').click();
+
+    await expect(page).toHaveURL(/\/mundo\/explorar$/);
+    await expect(page.locator('cov-sandbox-hud')).toBeVisible();
+    await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado', {
+      timeout: 20_000,
+    });
+    await expect(page.locator('.world-sandbox__count')).toContainText('1 por perto');
+
+    const canvas = page.locator('canvas.world-sandbox__canvas');
+    await expect(canvas).toBeVisible();
+    await canvas.click();
+    const baselineIndex = bff.worldMoves.length;
+    await page.keyboard.down('KeyW');
+    await expect
+      .poll(
+        () => {
+          const start = bff.worldMoves[baselineIndex];
+          const latest = bff.worldMoves.at(-1);
+          if (!start || !latest) {
+            return 0;
+          }
+          return Math.hypot(
+            latest.position.x - start.position.x,
+            latest.position.z - start.position.z,
+          );
+        },
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(0.2);
+    await page.keyboard.up('KeyW');
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.locator('cov-world-touch-controls')).toBeAttached();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > globalThis.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    expect(bff.consoleErrors).toEqual([]);
+  });
 });

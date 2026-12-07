@@ -112,5 +112,12 @@ describe('validateApiEnv', () => {
     expect(withGemini.AI_PROVIDER_MODE).toBe('gemini');
     expect(withGemini.LANGGRAPH_CHECKPOINTER).toBe('postgres');
     expect(withGemini.MCP_TRANSPORT_MODE).toBe('stdio');
+    expect(() =>
+      validateApiEnv({
+        ...validEnv,
+        NODE_ENV: 'production',
+        COOKIE_SECURE: 'false',
+      }),
+    ).toThrow(/COOKIE_SECURE/);
   });
 });

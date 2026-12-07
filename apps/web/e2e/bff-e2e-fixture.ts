@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { test as base } from '@playwright/test';
-import type { CharacterSheet, DevkitAgentThreadDetail } from '@covenant/shared';
+import type { CharacterSheet, DevkitAgentThreadDetail, WorldMoveIntent } from '@covenant/shared';
 import { handleE2eCharacterRoute } from './bff-e2e-character.data';
 import { handleE2eDevkitRoute } from './bff-e2e-devkit.data';
+import { installE2eWorldWebSocket } from './bff-e2e-world.data';
 
 const DIST_DIR = path.resolve(__dirname, '..', 'dist', 'covenant-web', 'browser');
 
@@ -185,6 +186,7 @@ async function handleApiRoute(
 export interface BffE2eHarness {
   readonly baseUrl: string;
   readonly consoleErrors: string[];
+  readonly worldMoves: WorldMoveIntent[];
 }
 
 export const test = base.extend<{ bff: BffE2eHarness }>({
@@ -194,6 +196,7 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
     }
 
     const consoleErrors: string[] = [];
+    const worldMoves: WorldMoveIntent[] = [];
     page.on('pageerror', (err) => consoleErrors.push(err.message));
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
@@ -201,14 +204,7 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
       }
     });
 
-    await page.routeWebSocket(/\/socket\.io\//, (ws) => {
-      ws.send('0{"sid":"e2e-ws","upgrades":[],"pingInterval":25000,"pingTimeout":20000}');
-      ws.onMessage((message) => {
-        if (typeof message === 'string' && message.startsWith('40')) {
-          ws.send('40/ws/world,{"sid":"e2e-world"}');
-        }
-      });
-    });
+    await installE2eWorldWebSocket(page, worldMoves);
 
     const characters = new Map<string, CharacterSheet>();
     const devkitThreads = new Map<string, DevkitAgentThreadDetail>();
@@ -230,6 +226,7 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
     await provide({
       baseUrl: `http://127.0.0.1:${addr.port}`,
       consoleErrors,
+      worldMoves,
     });
 
     server.close();

@@ -133,6 +133,14 @@ const STATIC_SCENARIO_EVENT_ROWS: readonly [
     ['copper-and-clove', 'veste-grise', 'sabado-de-zoeira'],
   ],
   [
+    'event:war-prep',
+    'Evento · Tela de Espera, Aventura & Preparação para Guerra',
+    'event',
+    'chilling',
+    'Crescendo gradual fora do combate ativo para telas de espera, aventura e lobby antes de guerras ou eventos.',
+    ['blade-threshold'],
+  ],
+  [
     'event:pve',
     'Evento · Combate PvE & Arena',
     'event',

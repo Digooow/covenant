@@ -77,7 +77,7 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
     expect(cityDeck?.loop).toBe(false);
 
     await advanceTrackOnEnded(cityDeck);
-    expect(director.activeTrack().id).toBe('blade-threshold');
+    expect(director.activeTrack().id).toBe('iron-bites-dark');
 
     let hiddenState = false;
     const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hiddenState);

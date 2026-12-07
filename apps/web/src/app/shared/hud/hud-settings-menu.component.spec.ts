@@ -71,6 +71,15 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
         (group) => group.label === 'Chilling · Cavernas & Submundo — Cavernas & Câmara Sombria',
       ),
     ).toBe(true);
+    const adventureGroup = optgroups.find(
+      (group) =>
+        group.label === 'Chilling · Regiões & Aventura — Aventura, Tela de Espera & Preparação',
+    );
+    expect(adventureGroup?.textContent).toContain('A Blade Upon the Threshold');
+    const battleOptgroups = optgroups.filter((group) => group.label.startsWith('Batalha & Fúria'));
+    expect(
+      battleOptgroups.some((group) => group.textContent?.includes('A Blade Upon the Threshold')),
+    ).toBe(false);
     const cityGroup = optgroups.find((group) => group.label.includes('Cidades & Mercados'));
     expect(cityGroup?.textContent).not.toContain('A Blade Upon the Threshold');
   });

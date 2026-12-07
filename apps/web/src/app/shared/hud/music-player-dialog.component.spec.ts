@@ -58,6 +58,9 @@ describe('MusicPlayerDialogComponent · Player Personalizado', () => {
 
     const chillingItems = root.querySelectorAll('#mpd-panel-chilling .mtb-track');
     expect(chillingItems).toHaveLength(CHILLING_TRACKS.length);
+    expect(root.querySelector('#mpd-panel-chilling')?.textContent).toContain(
+      'A Blade Upon the Threshold',
+    );
     expect(root.querySelector('#mpd-panel-chilling')?.textContent).not.toContain(
       'Where the Gods Complain',
     );
@@ -68,6 +71,9 @@ describe('MusicPlayerDialogComponent · Player Personalizado', () => {
 
     const battleItems = root.querySelectorAll('#mpd-panel-battle .mtb-track');
     expect(battleItems).toHaveLength(BATTLE_TRACKS.length);
+    expect(root.querySelector('#mpd-panel-battle')?.textContent).not.toContain(
+      'A Blade Upon the Threshold',
+    );
     expect(root.querySelector('#mpd-panel-battle')?.textContent).not.toContain(
       'Morning in the High Meadow',
     );

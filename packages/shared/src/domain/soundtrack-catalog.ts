@@ -35,6 +35,7 @@ const MUSIC_TRACK_RAW: readonly string[] = [
   'hub-ascent|Prelude to the Ascent|santuario-estudio|calm|mus_hub_prelude-to-the-ascent.mp3|repeat|0.9|950|800|0|Tema contemplativo para Portal, Hub e Estúdio 3D.',
   'meadow-morning|Morning in the High Meadow|campos-serenos|calm|mus_region_morning-in-the-high-meadow.mp3|repeat|0.88|1100|900|0|Flauta e harpa campestres para planícies e caminhos abertos.',
   'iron-and-willow|Iron and Willow|trilha-celtica|energetic|mus_region_iron-and-willow.mp3|repeat|0.88|1100|900|0|Folk céltico animado para estradas e trilhas serranas.',
+  'blade-threshold|A Blade Upon the Threshold|aventura-preparacao|calm|mus_combat_a-blade-upon-the-threshold.mp3|repeat|0.88|1000|850|0|Crescendo orquestral calmo para aventura, telas de espera e preparação para guerra ou eventos.',
   'city-orchard-bells|Bells at the Orchard Gate|vilas-tradicionais|calm|mus_city_bells-at-the-orchard-gate.mp3|repeat|0.88|1000|850|0|Sinos, alaúde e dança leve nas portas da cidade.',
   'village-well|The Village Well|vilas-tradicionais|calm|mus_city_the-village-well.mp3|repeat|0.88|1000|850|0|Acústico sereno de vila para cidadelas e praças tranquilas.',
   'village-market-stroll|Village Market Stroll|mercados-bazar|energetic|mus_city_village-market-stroll.mp3|repeat|0.88|1000|850|0|Marimba e balanço solar para passeios em feiras e docas.',
@@ -57,7 +58,6 @@ const MUSIC_TRACK_RAW: readonly string[] = [
   'bottled-sunlight|Bottled Sunlight|lofi-lounge|calm|mus_craft_bottled-sunlight.mp3|repeat|0.86|1000|850|0|Piano e chillhop acolhedor com arranjo quente de cordas.',
   "apothecarys-table|The Apothecary's Table|synth-trap-foco|calm|mus_craft_the-apothecarys-table.mp3|repeat|0.88|900|800|0|Dream synthwave atmosférico para concentração e viagens noturnas.",
   'iron-and-ember|Iron and Ember|synth-trap-foco|energetic|mus_craft_iron-and-ember.mp3|repeat|0.88|1000|850|0|Trap atmosférico com subgrave 808 e maré sonora para foco noturno.',
-  'blade-threshold|A Blade Upon the Threshold|combate-orquestral|intense|mus_combat_a-blade-upon-the-threshold.mp3|advance|0.94|280|450|1|Batalha orquestral heroica para encontros PvE e confrontos épicos.',
   'rising-sun-oaths|Oaths of the Rising Sun|anime-power-action|intense|mus_region_oaths-of-the-rising-sun.mp3|advance|0.94|280|450|1|J-rock enérgico de ação anime para combates e duelos rápidos.',
   'ultimate-call|Answering the Ultimate Call|anime-power-action|intense|mus_war_answering-the-ultimate-call.mp3|advance|0.94|280|450|1|Power-pop rock heroico para batalhas de grupo e viradas épicas.',
   'gods-complain|Where the Gods Complain|arena-nu-metal|intense|mus_tavern_where-the-gods-complain.mp3|advance|0.96|260|450|1|Metalcore agressivo para emboscadas PvP e confrontos diretos.',
@@ -141,15 +141,13 @@ export const AMBIENT_ACTIVITY_TRACKS: Readonly<
 export const PVP_COMBAT_PLAYLIST: readonly MusicTrackId[] = [
   'gods-complain',
   'covenant-reigns',
-  'blade-threshold',
+  'iron-bites-dark',
   'iron-crown-vow',
   'claim-the-crown',
-  'iron-bites-dark',
 ];
 
 export const PVE_COMBAT_PLAYLIST: readonly MusicTrackId[] = [
   'covenant-reigns',
-  'blade-threshold',
   'rising-sun-oaths',
   'ultimate-call',
   'iron-bites-dark',

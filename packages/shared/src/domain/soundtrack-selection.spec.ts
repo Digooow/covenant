@@ -92,7 +92,7 @@ describe('seleção manual e player personalizado de trilha sonora', () => {
 
     const nextBattle = resolveNextMusicSelection('gods-complain', 'gods-complain');
     expect(nextBattle).toBe('covenant-reigns');
-    const lastBattleId = BATTLE_TRACKS.at(-1)?.id ?? 'blade-threshold';
+    const lastBattleId = BATTLE_TRACKS.at(-1)?.id ?? 'gods-complain';
     const wrappedBattle = resolveNextMusicSelection(lastBattleId, lastBattleId);
     expect(MUSIC_TRACK_MAP[wrappedBattle as keyof typeof MUSIC_TRACK_MAP].pool).toBe('battle');
   });
@@ -113,6 +113,21 @@ describe('seleção manual e player personalizado de trilha sonora', () => {
     );
     expect(crossBattle.ok).toBe(false);
     expect(crossBattle.reason).toBe('cross-pool-rejected');
+
+    const bladeInBattle = setPoolPinnedTrack(
+      DEFAULT_PLAYER_MUSIC_PREFERENCES,
+      'battle',
+      'blade-threshold',
+    );
+    expect(bladeInBattle.ok).toBe(false);
+    expect(bladeInBattle.reason).toBe('cross-pool-rejected');
+
+    const bladeInChilling = setPoolPinnedTrack(
+      DEFAULT_PLAYER_MUSIC_PREFERENCES,
+      'chilling',
+      'blade-threshold',
+    );
+    expect(bladeInChilling.ok).toBe(true);
 
     expect(
       setTrackAllowedInPool(

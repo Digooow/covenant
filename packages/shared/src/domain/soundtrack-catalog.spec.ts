@@ -20,8 +20,19 @@ import { CITY_MUSIC_CATALOG, REGION_MUSIC_CATALOG } from './soundtrack-scenarios
 describe('soundtrack catalog & adaptive music resolver', () => {
   it('registers all 38 clean Covenant tracks separated cleanly into chilling and battle pools', () => {
     expect(MUSIC_TRACKS).toHaveLength(38);
+    expect(CHILLING_TRACKS).toHaveLength(27);
+    expect(BATTLE_TRACKS).toHaveLength(11);
     expect(new Set(MUSIC_TRACKS.map((track) => track.assetPath)).size).toBe(38);
     expect(CHILLING_TRACKS.length + BATTLE_TRACKS.length).toBe(38);
+    const bladeThreshold = MUSIC_TRACKS.find((track) => track.id === 'blade-threshold');
+    expect(bladeThreshold?.pool).toBe('chilling');
+    expect(bladeThreshold?.energyTier).toBe('calm');
+    expect(bladeThreshold?.endBehavior).toBe('repeat');
+    expect(bladeThreshold?.category).toBe('region');
+    expect(bladeThreshold?.subcategory).toBe('aventura-preparacao');
+    expect(PVP_COMBAT_PLAYLIST).not.toContain('blade-threshold');
+    expect(PVE_COMBAT_PLAYLIST).not.toContain('blade-threshold');
+    expect(WAR_COMBAT_PLAYLIST).not.toContain('blade-threshold');
     expect(
       CHILLING_TRACKS.every((track) => track.pool === 'chilling' && track.energyTier !== 'intense'),
     ).toBe(true);

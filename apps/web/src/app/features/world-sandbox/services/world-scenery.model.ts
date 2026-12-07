@@ -3,6 +3,7 @@ import {
   hexCenter,
   hexTerrainHeight,
   isInsidePlaza,
+  sampleSurfaceHeight,
   wrapIndex,
 } from '@covenant/shared';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
@@ -68,11 +69,13 @@ export function generateChunkScenery(
     if (isInsidePlaza(layout, center)) continue;
     const scaleRange =
       kind === 'tree' ? WORLD_SCENERY_RULES.TREE_SCALE_RANGE : WORLD_SCENERY_RULES.ROCK_SCALE_RANGE;
+    const x = center.x + (random(SCENERY_SALTS.JITTER_X) - 0.5) * WORLD_SCENERY_RULES.JITTER_M * 2;
+    const z = center.z + (random(SCENERY_SALTS.JITTER_Z) - 0.5) * WORLD_SCENERY_RULES.JITTER_M * 2;
     placements.push({
       kind,
-      x: center.x + (random(SCENERY_SALTS.JITTER_X) - 0.5) * WORLD_SCENERY_RULES.JITTER_M * 2,
-      y: height,
-      z: center.z + (random(SCENERY_SALTS.JITTER_Z) - 0.5) * WORLD_SCENERY_RULES.JITTER_M * 2,
+      x,
+      y: sampleSurfaceHeight(layout, { x, z }),
+      z,
       scale: lerp(scaleRange, random(SCENERY_SALTS.SCALE)),
       yawRad: random(SCENERY_SALTS.YAW) * TAU,
       variant: Math.floor(random(SCENERY_SALTS.VARIANT) * WORLD_SCENERY_RULES.VARIANT_COUNT),

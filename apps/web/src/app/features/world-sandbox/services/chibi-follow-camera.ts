@@ -6,6 +6,8 @@ import { cameraHeadingFromAlpha } from './chibi-locomotion.model';
 const TARGET_HEIGHT_M = 0.9;
 const DEFAULT_RADIUS_M = 12;
 const DEFAULT_BETA_RAD = 0.86;
+export const FOLLOW_CAMERA_MIN_RADIUS_M = 3.5;
+export const FOLLOW_CAMERA_MAX_RADIUS_M = 18;
 const FOLLOW_RATE_PER_SEC = 10;
 
 export interface ChibiFollowCamera {
@@ -33,8 +35,8 @@ export function createChibiFollowCamera(
   camera.fov = (40 * Math.PI) / 180;
   camera.minZ = 0.1;
   camera.maxZ = 200;
-  camera.lowerRadiusLimit = 6;
-  camera.upperRadiusLimit = 18;
+  camera.lowerRadiusLimit = FOLLOW_CAMERA_MIN_RADIUS_M;
+  camera.upperRadiusLimit = FOLLOW_CAMERA_MAX_RADIUS_M;
   camera.lowerBetaLimit = 0.35;
   camera.upperBetaLimit = 1.2;
   camera.wheelDeltaPercentage = 0.01;

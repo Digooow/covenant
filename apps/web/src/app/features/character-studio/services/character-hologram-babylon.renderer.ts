@@ -14,12 +14,14 @@ import {
   resizeBabylonCanvas,
 } from '../../../core/engine-ports/babylon-stage.util';
 import type {
+  CharacterHologramMediaState,
   CharacterHologramSceneController,
   CharacterHologramSceneOptions,
 } from '../../../core/engine-ports/avatar-stage.port';
 import {
   type StageOrbitState,
   advanceStageFpsWatchdog,
+  restartStageFpsWatchdog,
   applyCameraOrbit,
   bindStageCanvasListeners,
   createBaseOrbitControls,
@@ -104,6 +106,16 @@ function createFrameRenderer(params: {
   };
 }
 
+function watchedMediaState(
+  state: StageOrbitState,
+  options: CharacterHologramSceneOptions,
+): (media: CharacterHologramMediaState) => void {
+  return (media) => {
+    restartStageFpsWatchdog(state, performance.now());
+    options.onMediaStateChange?.(media);
+  };
+}
+
 function applyStagePalette(
   stage: ReturnType<typeof buildStageObjects>,
   body: CharacterBodyModel,
@@ -149,7 +161,7 @@ function buildController(params: {
         runtime,
         look: activeLook,
         isDisposed: () => state.disposed,
-        onMediaState: options.onMediaStateChange,
+        onMediaState: watchedMediaState(state, options),
       });
     },
     setOriginKey(nextOrigin) {
@@ -222,7 +234,7 @@ export function mountCharacterHologramScene(
     runtime,
     look: options.look,
     isDisposed: () => state.disposed,
-    onMediaState: options.onMediaStateChange,
+    onMediaState: watchedMediaState(state, options),
   });
   return buildController({
     options,

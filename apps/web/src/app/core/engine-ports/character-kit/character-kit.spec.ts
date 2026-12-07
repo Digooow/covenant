@@ -1,6 +1,10 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Skeleton } from '@babylonjs/core/Bones/skeleton';
-import type { Scene } from '@babylonjs/core/scene';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { Scene } from '@babylonjs/core/scene';
+import { prepareKitMeshes } from './character-avatar.assembler';
 import { createCharacterKitAssets } from './character-kit.assets';
 import { skeletonsShareRig, unprefixedName } from './character-kit.rig';
 
@@ -28,7 +32,7 @@ describe('character kit (engine port)', () => {
   it('loads each kit file once and disposes every loaded container', async () => {
     const container = fakeContainer();
     const loadContainer = vi.fn(() => Promise.resolve(container));
-    const assets = createCharacterKitAssets({} as Scene, loadContainer);
+    const assets = createCharacterKitAssets({} as unknown as Scene, loadContainer);
     const first = assets.load('/assets/game/models/kit/chr_kit_body_male.glb');
     const second = assets.load('/assets/game/models/kit/chr_kit_body_male.glb');
     expect(first).toBe(second);
@@ -36,5 +40,24 @@ describe('character kit (engine port)', () => {
     expect(loadContainer).toHaveBeenCalledTimes(1);
     assets.dispose();
     expect(container.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('tints skin and hair and keeps baked occlusion colors opaque', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const skin = CreateBox('skin-part', {}, scene);
+    skin.material = new PBRMaterial('local:skin', scene);
+    skin.hasVertexAlpha = true;
+    const cloth = CreateBox('cloth-part', {}, scene);
+    cloth.material = new PBRMaterial('local:MI_Peasant', scene);
+    cloth.hasVertexAlpha = true;
+    prepareKitMeshes([skin, cloth], { skinColorHex: '#c98b5b', hairColorHex: '#2d150f' });
+    expect(skin.hasVertexAlpha).toBe(false);
+    expect(cloth.hasVertexAlpha).toBe(false);
+    const albedo = (skin.material as PBRMaterial).albedoColor;
+    expect(albedo.r).toBeGreaterThan(albedo.b);
+    expect((cloth.material as PBRMaterial).albedoColor.asArray()).toEqual([1, 1, 1]);
+    scene.dispose();
+    engine.dispose();
   });
 });

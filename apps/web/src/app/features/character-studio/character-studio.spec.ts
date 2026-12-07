@@ -159,11 +159,11 @@ describe('CharacterStudioPageComponent', () => {
     );
   });
 
-  it('syncs bodyModel and originKey changes with the Babylon controller after async mounting', async () => {
-    const setBodyModel = vi.fn();
+  it('syncs the modular look and originKey with the Babylon controller after async mounting', async () => {
+    const setLook = vi.fn();
     const setOriginKey = vi.fn();
     const mockController = {
-      setBodyModel,
+      setLook,
       setOriginKey,
       selectAnimation: vi.fn(),
       setAutoRotate: vi.fn(),
@@ -213,9 +213,22 @@ describe('CharacterStudioPageComponent', () => {
         el.textContent?.includes('Aprendiz de Porto'),
       ) as HTMLButtonElement
     ).click();
+    (compiled.querySelector('[aria-label="Pele Bronze"]') as HTMLButtonElement).click();
+    (compiled.querySelector('[aria-label="Próximo cabelo"]') as HTMLButtonElement).click();
+    (compiled.querySelector('[aria-label="Cabelo Cobre"]') as HTMLButtonElement).click();
+    (compiled.querySelector('[aria-label="Próximo traje"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(setBodyModel).toHaveBeenCalledWith('female');
+    expect(setLook).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        bodyModel: 'female',
+        skinTone: 'bronze',
+        hairStyle: 'long',
+        hairColor: 'copper',
+        outfitStyle: 'cloak',
+      }),
+    );
     expect(setOriginKey).toHaveBeenCalledWith('harbor');
+    expect(compiled.querySelector('.appearance__value')?.textContent).toContain('Longo');
   });
 });

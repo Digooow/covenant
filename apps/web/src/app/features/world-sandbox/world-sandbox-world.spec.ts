@@ -4,13 +4,13 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import {
   DEFAULT_WORLD_MAP_ID,
   getWorldMapLayout,
+  hexTerrainHeight,
   isInsidePlaza,
   worldPeriod,
   worldSpawnPosition,
 } from '@covenant/shared';
 import { IDLE_CHIBI_INPUT, mergeChibiInputs } from './services/chibi-locomotion.model';
 import {
-  buildChunkCollider,
   buildChunkSurface,
   chunkId,
   chunkKeyAt,
@@ -42,27 +42,29 @@ describe('World hex chunks', () => {
     expect(new Set(keys.map(chunkId)).size).toBe(25);
   });
 
-  it('builds hex tops facing up and walls only where the ground steps down', () => {
-    const surface = buildChunkSurface(layout, spawnKey);
+  it('builds a continuous colored lattice through the hex centers, facing up', () => {
+    const surface = buildChunkSurface(layout, { cx: 7, cz: 5 });
+    expect(surface.positions.length / 3).toBe((layout.chunkHexes + 1) ** 2);
+    expect(surface.colors.length / 4).toBe(surface.positions.length / 3);
+    expect(surface.indices).toHaveLength(layout.chunkHexes ** 2 * 6);
     const normals: number[] = [];
     VertexData.ComputeNormals(surface.positions, surface.indices, normals);
-    expect(normals[1]).toBeGreaterThan(0.99);
-    const wall = buildChunkSurface(layout, { cx: spawnKey.cx + 2, cz: spawnKey.cz + 1 });
-    const wallNormals: number[] = [];
-    VertexData.ComputeNormals(wall.positions, wall.indices, wallNormals);
-    expect(wallNormals.every((value) => Number.isFinite(value))).toBe(true);
-    expect(surface.colors.length / 4).toBe(surface.positions.length / 3);
-    expect(surface.indices.length % 3).toBe(0);
-    expect(surface.indices.length).toBeGreaterThanOrEqual(layout.chunkHexes ** 2 * 18);
-  });
-
-  it('builds a collider lattice whose triangles all face up', () => {
-    const collider = buildChunkCollider(layout, { cx: 7, cz: 5 });
-    expect(collider.positions.length / 3).toBe((layout.chunkHexes + 1) ** 2);
-    const normals: number[] = [];
-    VertexData.ComputeNormals(collider.positions, collider.indices, normals);
     for (let offset = 1; offset < normals.length; offset += 3) {
       expect(normals[offset]).toBeGreaterThan(0);
+    }
+    expect(surface.positions[1]).toBe(
+      hexTerrainHeight(layout, 7 * layout.chunkHexes, 5 * layout.chunkHexes),
+    );
+  });
+
+  it('stitches neighbouring chunks without seams', () => {
+    const span = layout.chunkHexes + 1;
+    const left = buildChunkSurface(layout, spawnKey);
+    const right = buildChunkSurface(layout, { cx: spawnKey.cx + 1, cz: spawnKey.cz });
+    for (let row = 0; row < span; row += 1) {
+      const edge = (row * span + span - 1) * 3;
+      const start = row * span * 3;
+      expect(right.positions.slice(start, start + 3)).toEqual(left.positions.slice(edge, edge + 3));
     }
   });
 

@@ -21,6 +21,7 @@ import { skeletonsShareRig, unprefixedName } from './character-kit.rig';
 export interface CharacterAvatar {
   readonly root: TransformNode;
   readonly animate: (locomotion: AvatarLocomotion, reducedMotion: boolean) => void;
+  readonly play: (clip: CharacterKitClip, reducedMotion: boolean) => void;
   readonly dispose: () => void;
 }
 
@@ -120,19 +121,20 @@ export async function createCharacterAvatar(
     ? bindClips(animations, name, collectNodes(bodyRoot as TransformNode))
     : new Map();
   let active: CharacterKitClip | null = null;
+  const play = (clip: CharacterKitClip, reducedMotion: boolean) => {
+    const group = clips.get(clip);
+    if (!group) return;
+    group.speedRatio = reducedMotion ? REDUCED_MOTION_SPEED : 1;
+    if (clip === active) return;
+    if (active) clips.get(active)?.stop();
+    group.start(true, group.speedRatio);
+    active = clip;
+  };
 
   return {
     root,
-    animate: (locomotion, reducedMotion) => {
-      const clip = characterKitClipFor(locomotion);
-      const group = clips.get(clip);
-      if (!group) return;
-      group.speedRatio = reducedMotion ? REDUCED_MOTION_SPEED : 1;
-      if (clip === active) return;
-      if (active) clips.get(active)?.stop();
-      group.start(true, group.speedRatio);
-      active = clip;
-    },
+    animate: (locomotion, reducedMotion) => play(characterKitClipFor(locomotion), reducedMotion),
+    play,
     dispose: () => {
       const materials = new Set(root.getChildMeshes(false).flatMap((mesh) => mesh.material ?? []));
       for (const group of clips.values()) group.dispose();

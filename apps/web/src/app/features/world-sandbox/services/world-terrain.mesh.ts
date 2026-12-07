@@ -11,7 +11,7 @@ const WATER_SIZE_M = 420;
 const WATER_STYLE = { SPECULAR_POWER: 48, ALPHA: 0.82 } as const;
 
 const TERRAIN_COLORS = {
-  WATER: 0x2f8fd0,
+  WATER: 0x2fa9b8,
   WATER_GLINT: 0x9ad7ff,
   MATTE: 0x111111,
 } as const;

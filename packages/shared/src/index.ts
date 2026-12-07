@@ -45,6 +45,16 @@ export {
   type CharacterKitPartFile,
   type CharacterKitSlot,
 } from './domain/character-kit';
+export {
+  CHARACTER_HAIR_COLOR_HEX,
+  CHARACTER_HAIR_COLOR_LABELS,
+  CHARACTER_HAIR_STYLE_LABELS,
+  CHARACTER_KIT_SHOWCASE_CLIPS,
+  CHARACTER_OUTFIT_STYLE_LABELS,
+  CHARACTER_SKIN_TONE_HEX,
+  CHARACTER_SKIN_TONE_LABELS,
+  cycleCharacterChoice,
+} from './domain/character-kit-choices';
 export * from './domain/world-map-layout';
 export * from './domain/world-hex-grid';
 export * from './domain/world-terrain-field';

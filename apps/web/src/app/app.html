@@ -56,3 +56,7 @@
 @defer (when privacy.dialogOpen()) {
   <cov-privacy-consent-dialog />
 }
+
+@defer (when audioDirector.playerDialogOpen()) {
+  <cov-music-player-dialog />
+}

@@ -1000,6 +1000,23 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   const mcpCfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.vscode', 'mcp.json'), 'utf8'));
   assert.ok(mcpCfg.servers?.['covenant-devkit'], '.vscode/mcp.json must register covenant-devkit.');
   assert.ok(mcpCfg.servers?.blender, '.vscode/mcp.json must register blender.');
+
+  assert.ok(fs.existsSync(path.join(REPO_ROOT, 'GEMINI.md')), 'GEMINI.md must exist at repo root.');
+  const requiredBlenderSkills = [
+    'blender-core',
+    'blender-stylized-npr',
+    'blender-character-rigging',
+    'blender-animation',
+    'blender-game-optimization',
+    'blender-export-pipelines',
+    'blender-asset-qa',
+  ];
+  for (const agentRoot of ['.agents', '.claude', '.gemini']) {
+    for (const skill of requiredBlenderSkills) {
+      const skillFile = path.join(REPO_ROOT, agentRoot, 'skills', skill, 'SKILL.md');
+      assert.ok(fs.existsSync(skillFile), `Missing Blender skill parity file: ${skillFile}`);
+    }
+  }
 });
 
 test('Suite 4 — Live Codebase SonarCloud Parity Smoke Check', () => {

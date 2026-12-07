@@ -6,11 +6,22 @@ import {
   DEFAULT_BACKGROUND_MUSIC_MODE,
   DEFAULT_BACKGROUND_SFX_MODE,
   DEFAULT_MUSIC_END_BEHAVIOR,
+  DEFAULT_PLAYER_MUSIC_PREFERENCES,
   MUSIC_SELECTION_ADAPTIVE,
+  type MusicChillingFocus,
   type MusicEndBehavior,
+  type MusicPlayerSource,
+  type MusicPool,
+  type MusicPoolPlayMode,
   type MusicSelection,
+  type MusicTrackId,
+  type PlayerMusicPreferences,
+  type PoolTrackMutationResult,
   parseMusicEndBehavior,
   parseMusicSelection,
+  parsePlayerMusicPreferences,
+  setPoolPinnedTrack,
+  setTrackAllowedInPool,
 } from '@covenant/shared';
 import { PrivacyConsentStore } from './privacy-consent.store';
 
@@ -22,6 +33,7 @@ export const AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY = 'backgroundMusicMode';
 export const AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY = 'backgroundSfxMode';
 export const AUDIO_MUSIC_SELECTION_STORAGE_KEY = 'covenant_audio_music_selection';
 export const AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY = 'covenant_audio_music_end_behavior';
+export const AUDIO_PLAYER_PREFERENCES_STORAGE_KEY = 'covenant_audio_player_prefs';
 
 export const DEFAULT_MUSIC_VOLUME = 0.45;
 
@@ -49,6 +61,9 @@ export class AudioStore {
   );
   private readonly musicSelectionSignal = signal<MusicSelection>(MUSIC_SELECTION_ADAPTIVE);
   private readonly musicEndBehaviorSignal = signal<MusicEndBehavior>(DEFAULT_MUSIC_END_BEHAVIOR);
+  private readonly playerPreferencesSignal = signal<PlayerMusicPreferences>(
+    DEFAULT_PLAYER_MUSIC_PREFERENCES,
+  );
 
   readonly muted = this.mutedSignal.asReadonly();
   readonly sfxEnabled = this.sfxEnabledSignal.asReadonly();
@@ -60,6 +75,8 @@ export class AudioStore {
   readonly musicSelection = this.musicSelectionSignal.asReadonly();
   /** `repeat` repete a faixa atual; `advance` avança para a próxima faixa ao terminar. */
   readonly musicEndBehavior = this.musicEndBehaviorSignal.asReadonly();
+  /** Configurações do Player Personalizado (Modo Mapa vs Player, filtros Chilling vs Batalha e bloqueios). */
+  readonly playerPreferences = this.playerPreferencesSignal.asReadonly();
 
   constructor() {
     this.privacy.registerNonEssentialStorageKey(
@@ -71,6 +88,7 @@ export class AudioStore {
       AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY,
       AUDIO_MUSIC_SELECTION_STORAGE_KEY,
       AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY,
+      AUDIO_PLAYER_PREFERENCES_STORAGE_KEY,
     );
     this.mutedSignal.set(this.readBooleanFlag(AUDIO_MUTED_STORAGE_KEY, false));
     this.sfxEnabledSignal.set(this.readBooleanFlag(AUDIO_SFX_STORAGE_KEY, true));
@@ -93,6 +111,9 @@ export class AudioStore {
     this.musicEndBehaviorSignal.set(
       parseMusicEndBehavior(this.readStorageItem(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY)),
     );
+    this.playerPreferencesSignal.set(
+      this.readPlayerPreferences(AUDIO_PLAYER_PREFERENCES_STORAGE_KEY),
+    );
   }
 
   setMusicSelection(selection: MusicSelection): void {
@@ -105,6 +126,61 @@ export class AudioStore {
     const normalized = parseMusicEndBehavior(behavior);
     this.musicEndBehaviorSignal.set(normalized);
     this.persistValue(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY, normalized);
+    const playMode: MusicPoolPlayMode = normalized === 'repeat' ? 'repeat' : 'sequential';
+    this.updatePlayerPreferences({
+      ...this.playerPreferencesSignal(),
+      chilling: { ...this.playerPreferencesSignal().chilling, playMode },
+    });
+  }
+
+  setPlayerSource(source: MusicPlayerSource): void {
+    this.setMusicSelection(MUSIC_SELECTION_ADAPTIVE);
+    this.updatePlayerPreferences({ ...this.playerPreferencesSignal(), source });
+  }
+
+  setChillingFocus(chillingFocus: MusicChillingFocus): void {
+    this.updatePlayerPreferences({ ...this.playerPreferencesSignal(), chillingFocus });
+  }
+
+  setPoolPlayMode(pool: MusicPool, playMode: MusicPoolPlayMode): void {
+    const current = this.playerPreferencesSignal();
+    const next: PlayerMusicPreferences = {
+      ...current,
+      [pool]: { ...current[pool], playMode },
+    };
+    this.updatePlayerPreferences(next);
+    if (pool === 'chilling') {
+      const syncedBehavior: MusicEndBehavior = playMode === 'repeat' ? 'repeat' : 'advance';
+      this.musicEndBehaviorSignal.set(syncedBehavior);
+      this.persistValue(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY, syncedBehavior);
+    }
+  }
+
+  setTrackAllowedInPool(
+    pool: MusicPool,
+    trackId: MusicTrackId,
+    allowed: boolean,
+  ): PoolTrackMutationResult {
+    const result = setTrackAllowedInPool(this.playerPreferencesSignal(), pool, trackId, allowed);
+    if (result.ok) {
+      this.updatePlayerPreferences(result.preferences);
+    }
+    return result;
+  }
+
+  pinTrackInPool(pool: MusicPool, trackId: MusicTrackId | null): PoolTrackMutationResult {
+    const result = setPoolPinnedTrack(this.playerPreferencesSignal(), pool, trackId);
+    if (result.ok) {
+      this.updatePlayerPreferences(result.preferences);
+    }
+    return result;
+  }
+
+  resetPlayerPreferences(): void {
+    this.musicSelectionSignal.set(MUSIC_SELECTION_ADAPTIVE);
+    this.persistValue(AUDIO_MUSIC_SELECTION_STORAGE_KEY, MUSIC_SELECTION_ADAPTIVE);
+    this.setMusicEndBehavior('repeat');
+    this.updatePlayerPreferences(DEFAULT_PLAYER_MUSIC_PREFERENCES);
   }
 
   toggleMusicEndBehavior(): void {
@@ -184,6 +260,24 @@ export class AudioStore {
     if (raw === null) return fallback;
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? clampVolume(parsed) : fallback;
+  }
+
+  private updatePlayerPreferences(next: PlayerMusicPreferences): void {
+    const sanitized = parsePlayerMusicPreferences(next);
+    this.playerPreferencesSignal.set(sanitized);
+    this.persistValue(AUDIO_PLAYER_PREFERENCES_STORAGE_KEY, JSON.stringify(sanitized));
+  }
+
+  private readPlayerPreferences(key: string): PlayerMusicPreferences {
+    const raw = this.readStorageItem(key);
+    if (!raw) {
+      return DEFAULT_PLAYER_MUSIC_PREFERENCES;
+    }
+    try {
+      return parsePlayerMusicPreferences(JSON.parse(raw));
+    } catch {
+      return DEFAULT_PLAYER_MUSIC_PREFERENCES;
+    }
   }
 
   private persistValue(key: string, value: string): void {

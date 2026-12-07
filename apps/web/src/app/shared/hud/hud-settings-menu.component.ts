@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
+  MUSIC_PLAYER_SOURCE_LABELS,
   MUSIC_SELECTION_ADAPTIVE,
-  MUSIC_TRACK_GROUPS,
+  MUSIC_TRACK_OPTGROUPS,
   type PerfPreference,
   parseMusicSelection,
 } from '@covenant/shared';
@@ -44,7 +45,8 @@ export class HudSettingsMenuComponent {
   private readonly privacy = inject(PrivacyConsentStore);
 
   readonly perfOptions = PERF_OPTIONS;
-  readonly musicGroups = MUSIC_TRACK_GROUPS;
+  readonly musicGroups = MUSIC_TRACK_OPTGROUPS;
+  readonly playerSourceLabels = MUSIC_PLAYER_SOURCE_LABELS;
   readonly displayedScenarioId = computed(() => this.scenarioStore.resolveEffectiveScenarioId());
   readonly isScreenSyncLocked = computed(
     () =>
@@ -67,6 +69,11 @@ export class HudSettingsMenuComponent {
   openPrivacyDialog(): void {
     this.closed.emit();
     this.privacy.openDialog();
+  }
+
+  openMusicPlayer(): void {
+    this.closed.emit();
+    this.audioDirector.openPlayerDialog();
   }
 
   onMusicSelectionChange(event: Event): void {

@@ -1,15 +1,25 @@
-import type { GameMusicState, MusicTrackId, WorldTimeOfDay } from '../schemas/audio.schemas';
 import {
-  CITY_MUSIC_MAP,
+  AMBIENT_MUSIC_ACTIVITY_LABELS,
+  type GameMusicState,
+  type MusicPool,
+  type MusicTrackId,
+  type WorldTimeOfDay,
+} from '../schemas/audio.schemas';
+import {
+  AMBIENT_ACTIVITY_TRACKS,
   MUSIC_TRACK_MAP,
   type MusicTrackSpec,
   PVE_COMBAT_PLAYLIST,
   PVP_COMBAT_PLAYLIST,
+  WAR_COMBAT_PLAYLIST,
+} from './soundtrack-catalog';
+import { resolveCombatPlaylistKind } from './soundtrack-events';
+import {
+  CITY_MUSIC_MAP,
   REGION_MUSIC_MAP,
   type RegionMusicProfile,
-  WAR_COMBAT_PLAYLIST,
   resolveOriginRegionId,
-} from './soundtrack-catalog';
+} from './soundtrack-scenarios';
 
 export {
   applyGameAudioEvent,
@@ -49,15 +59,24 @@ function resolveRegionTrackId(region: RegionMusicProfile, timeOfDay: WorldTimeOf
   return timeOfDay === 'dawn' ? region.dawnTrackId : region.dayTrackId;
 }
 
+export function resolveActiveMusicPool(state: GameMusicState): MusicPool {
+  return resolveCombatPlaylistKind(state) !== null ? 'battle' : 'chilling';
+}
+
 function resolveAmbientWorldResolution(state: GameMusicState): MusicResolution {
+  if (state.ambientActivity !== 'none') {
+    const trackId = AMBIENT_ACTIVITY_TRACKS[state.ambientActivity];
+    const activityLabel = AMBIENT_MUSIC_ACTIVITY_LABELS[state.ambientActivity];
+    return buildResolution(trackId, 35, `Evento: ${activityLabel}`, activityLabel);
+  }
   if (state.inSubterraneanLayer || state.regionId === 'subsolo-cavernas') {
     const underworldRegion = REGION_MUSIC_MAP['subsolo-cavernas'];
     const trackId = resolveRegionTrackId(underworldRegion, state.timeOfDay);
     return buildResolution(
       trackId,
       40,
-      'Camada subterrânea / cavernas / submundo (z < 0)',
-      trackId === 'claim-the-throne' ? 'Submundo · Inferno' : 'Subsolo · Cavernas',
+      'Camada subterrânea / cavernas / subsolo (z < 0)',
+      'Subsolo · Cavernas',
     );
   }
   const night = isNightPhase(state.timeOfDay);

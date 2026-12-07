@@ -1,0 +1,249 @@
+<dialog
+  #playerDialogEl
+  class="cov-dialog mpd-dialog"
+  aria-labelledby="cov-mpd-title"
+  closedby="any"
+  covDialogLightDismiss
+  (close)="onNativeClose()"
+>
+  @if (director.playerDialogOpen()) {
+    @let prefs = audio.playerPreferences();
+    @let activeTrack = director.activeTrack();
+
+    <div class="cov-dialog__card mpd-card">
+      <div class="cov-dialog__header mpd-header">
+        <div class="mpd-title-wrap">
+          <img src="/assets/icons/icon-compass.png" width="24" height="24" alt="" aria-hidden="true" />
+          <div>
+            <span class="cov-badge mpd-badge">{{ director.activePoolLabel() }}</span>
+            <h2 id="cov-mpd-title" class="cov-dialog__title mpd-title">
+              Player Personalizado &amp; Trilhas
+            </h2>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="cov-close-btn"
+          aria-label="Fechar player de música"
+          (click)="director.closePlayerDialog()"
+        ></button>
+      </div>
+
+      <section class="cov-panel-secondary mpd-now" aria-label="Reprodução atual">
+        <div class="mpd-now__meta">
+          <span class="mpd-now__context">
+            {{ director.contextLabel() }} · {{ activeTrack.title }}
+          </span>
+          <span class="mpd-now__sub">{{ activeTrack.mood }}</span>
+        </div>
+        <div class="mpd-now__actions">
+          <button
+            type="button"
+            class="cov-btn mpd-btn-sm"
+            [disabled]="audio.muted() || !audio.musicEnabled()"
+            (click)="director.advanceActivePlaylist()"
+          >
+            Próxima da lista ▸
+          </button>
+          <button
+            type="button"
+            class="cov-btn cov-btn--ghost mpd-btn-sm"
+            (click)="onExcludeCurrent()"
+          >
+            Nunca tocar esta
+          </button>
+        </div>
+      </section>
+
+      <fieldset class="mpd-source-group">
+        <legend class="mpd-legend">Como a música muda durante o jogo</legend>
+        <div class="mpd-source-grid">
+          @for (src of playerSources; track src) {
+            <button
+              type="button"
+              class="cov-chip mpd-source-btn"
+              [attr.aria-pressed]="prefs.source === src"
+              (click)="setSource(src)"
+            >
+              <span>{{ sourceLabels[src] }}</span>
+              <span class="mpd-source-desc">
+                {{
+                  src === 'dynamic'
+                    ? 'Troca ao andar pelos mapas e eventos; quando parado, gira sem repetir.'
+                    : 'Usa suas listas próprias separadas (Chilling em paz, Batalha em luta).'
+                }}
+              </span>
+            </button>
+          }
+        </div>
+      </fieldset>
+
+      @if (feedbackMessage(); as fb) {
+        @if (fb.tone === 'error') {
+          <p class="mpd-msg mpd-msg--error" role="alert">{{ fb.text }}</p>
+        } @else {
+          <output class="mpd-msg mpd-msg--ok" aria-live="polite">{{ fb.text }}</output>
+        }
+      }
+
+      <div class="mpd-tabs" role="tablist" aria-label="Listas e cenários musicais">
+        <button
+          id="mpd-tab-chilling"
+          type="button"
+          role="tab"
+          class="cov-chip mpd-tab"
+          [attr.aria-selected]="activeTab() === 'chilling'"
+          [attr.aria-pressed]="activeTab() === 'chilling'"
+          aria-controls="mpd-panel-chilling"
+          (click)="selectTab('chilling')"
+        >
+          Chilling / Relaxante ({{ chillingAllowedCount() }}/{{ chillingTotalCount }})
+        </button>
+        <button
+          id="mpd-tab-battle"
+          type="button"
+          role="tab"
+          class="cov-chip mpd-tab"
+          [attr.aria-selected]="activeTab() === 'battle'"
+          [attr.aria-pressed]="activeTab() === 'battle'"
+          aria-controls="mpd-panel-battle"
+          (click)="selectTab('battle')"
+        >
+          Batalha &amp; Fúria ({{ battleAllowedCount() }}/{{ battleTotalCount }})
+        </button>
+        <button
+          id="mpd-tab-scenarios"
+          type="button"
+          role="tab"
+          class="cov-chip mpd-tab"
+          [attr.aria-selected]="activeTab() === 'scenarios'"
+          [attr.aria-pressed]="activeTab() === 'scenarios'"
+          aria-controls="mpd-panel-scenarios"
+          (click)="selectTab('scenarios')"
+        >
+          Mapa &amp; Eventos ({{ scenarios.length }})
+        </button>
+      </div>
+
+      <div class="cov-dialog__body mpd-body">
+        @if (activeTab() === 'chilling') {
+          <div id="mpd-panel-chilling" role="tabpanel" aria-labelledby="mpd-tab-chilling" class="mpd-panel">
+            <p class="mpd-rule-note">
+              Lista exclusiva para exploração, cidades, fazenda e ofícios. Músicas de combate/PvP/guerra são proibidas aqui.
+            </p>
+            <div class="mpd-toolbar">
+              <fieldset class="mpd-control-fieldset">
+                <legend class="visually-hidden">Foco da lista Chilling</legend>
+                @for (focus of chillingFocusOptions; track focus) {
+                  <button
+                    type="button"
+                    class="cov-chip mpd-ctrl-chip"
+                    [attr.aria-pressed]="prefs.chillingFocus === focus"
+                    (click)="setChillingFocus(focus)"
+                  >
+                    {{ chillingFocusLabels[focus] }}
+                  </button>
+                }
+              </fieldset>
+              <fieldset class="mpd-control-fieldset">
+                <legend class="visually-hidden">Modo de reprodução Chilling</legend>
+                @for (mode of playModes; track mode) {
+                  <button
+                    type="button"
+                    class="cov-chip mpd-ctrl-chip"
+                    [attr.aria-pressed]="prefs.chilling.playMode === mode"
+                    (click)="setPoolPlayMode('chilling', mode)"
+                  >
+                    {{ playModeLabels[mode] }}
+                  </button>
+                }
+              </fieldset>
+            </div>
+            <cov-music-track-browser
+              pool="chilling"
+              [activeTrackId]="activeTrack.id"
+              [preferences]="prefs"
+              [audioDisabled]="audio.muted() || !audio.musicEnabled()"
+              (toggleTrackAllowed)="onToggleAllowed('chilling', $event)"
+              (pinTrack)="onPinTrack('chilling', $event)"
+              (previewTrack)="onPreviewTrack($event)"
+              (resetFiltersRequested)="setChillingFocus('all')"
+            />
+          </div>
+        } @else if (activeTab() === 'battle') {
+          <div id="mpd-panel-battle" role="tabpanel" aria-labelledby="mpd-tab-battle" class="mpd-panel">
+            <p class="mpd-rule-note mpd-rule-note--battle">
+              Lista exclusiva para Combate PvE, Duelos PvP e Guerra de Guildas. Músicas de Chilling são bloqueadas aqui por regra do jogo.
+            </p>
+            <div class="mpd-toolbar">
+              <fieldset class="mpd-control-fieldset">
+                <legend class="visually-hidden">Modo de reprodução Batalha</legend>
+                @for (mode of playModes; track mode) {
+                  <button
+                    type="button"
+                    class="cov-chip mpd-ctrl-chip"
+                    [attr.aria-pressed]="prefs.battle.playMode === mode"
+                    (click)="setPoolPlayMode('battle', mode)"
+                  >
+                    {{ playModeLabels[mode] }}
+                  </button>
+                }
+              </fieldset>
+            </div>
+            <cov-music-track-browser
+              pool="battle"
+              [activeTrackId]="activeTrack.id"
+              [preferences]="prefs"
+              [audioDisabled]="audio.muted() || !audio.musicEnabled()"
+              (toggleTrackAllowed)="onToggleAllowed('battle', $event)"
+              (pinTrack)="onPinTrack('battle', $event)"
+              (previewTrack)="onPreviewTrack($event)"
+            />
+          </div>
+        } @else {
+          <div id="mpd-panel-scenarios" role="tabpanel" aria-labelledby="mpd-tab-scenarios" class="mpd-panel">
+            <p class="mpd-rule-note">
+              Cada cenário tem sua música padrão e cada evento substitui temporariamente a trilha do mapa atual (respeitando seus bloqueios).
+            </p>
+            <ul class="mpd-scenario-list">
+              @for (item of scenarios; track item.key) {
+                <li class="cov-panel-secondary mpd-scenario-item">
+                  <div class="mpd-scenario-item__head">
+                    <strong>{{ item.label }}</strong>
+                    <span class="cov-badge">
+                      {{ item.pool === 'battle' ? 'Batalha & Fúria' : 'Chilling' }} ·
+                      {{ item.kind === 'event' ? 'Evento' : 'Cenário' }}
+                    </span>
+                  </div>
+                  <p class="mpd-scenario-item__desc">{{ item.summary }}</p>
+                  <div class="mpd-scenario-item__tracks">
+                    @for (id of item.trackIds; track id) {
+                      <span
+                        class="mpd-scenario-track"
+                        [class.is-blocked]="excludedTrackIdsSet().has(id)"
+                      >
+                        {{ trackMap[id].title }}
+                        @if (excludedTrackIdsSet().has(id)) {
+                          <em>(bloqueada)</em>
+                        }
+                      </span>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+
+      <div class="cov-dialog__footer mpd-footer">
+        <button type="button" class="cov-btn cov-btn--ghost" (click)="onResetDefaults()">
+          Restaurar padrão
+        </button>
+        <button type="button" class="cov-btn cov-btn--primary" (click)="director.closePlayerDialog()">
+          Concluir
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

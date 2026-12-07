@@ -7,27 +7,45 @@ import {
   resolveActiveMusicResolution,
 } from './soundtrack-director';
 import {
-  CITY_MUSIC_CATALOG,
+  BATTLE_TRACKS,
+  CHILLING_TRACKS,
   INITIAL_GAME_MUSIC_STATE,
   MUSIC_TRACKS,
   PVE_COMBAT_PLAYLIST,
   PVP_COMBAT_PLAYLIST,
-  REGION_MUSIC_CATALOG,
   WAR_COMBAT_PLAYLIST,
 } from './soundtrack-catalog';
+import { CITY_MUSIC_CATALOG, REGION_MUSIC_CATALOG } from './soundtrack-scenarios';
 
 describe('soundtrack catalog & adaptive music resolver', () => {
-  it('registers all 39 curated Covenant tracks and validates audio event schemas', () => {
-    expect(MUSIC_TRACKS).toHaveLength(39);
-    expect(new Set(MUSIC_TRACKS.map((track) => track.assetPath)).size).toBe(39);
+  it('registers all 38 clean Covenant tracks separated cleanly into chilling and battle pools', () => {
+    expect(MUSIC_TRACKS).toHaveLength(38);
+    expect(new Set(MUSIC_TRACKS.map((track) => track.assetPath)).size).toBe(38);
+    expect(CHILLING_TRACKS.length + BATTLE_TRACKS.length).toBe(38);
+    expect(
+      CHILLING_TRACKS.every((track) => track.pool === 'chilling' && track.energyTier !== 'intense'),
+    ).toBe(true);
+    expect(
+      BATTLE_TRACKS.every((track) => track.pool === 'battle' && track.energyTier === 'intense'),
+    ).toBe(true);
     for (const track of MUSIC_TRACKS) {
       expect(track.assetPath.startsWith('/assets/game/audio/mus_')).toBe(true);
       expect(track.assetPath.endsWith('.mp3')).toBe(true);
+      expect(track.assetPath).not.toContain('running-out-of-road');
       expect(track.gain).toBeGreaterThan(0);
       expect(track.gain).toBeLessThanOrEqual(1);
     }
     expect(REGION_MUSIC_CATALOG).toHaveLength(5);
     expect(CITY_MUSIC_CATALOG).toHaveLength(4);
+
+    for (const region of REGION_MUSIC_CATALOG) {
+      const regionTracks = [region.dawnTrackId, region.dayTrackId, region.nightTrackId];
+      expect(regionTracks.every((id) => CHILLING_TRACKS.some((t) => t.id === id))).toBe(true);
+    }
+    for (const city of CITY_MUSIC_CATALOG) {
+      expect(CHILLING_TRACKS.some((t) => t.id === city.dayTrackId)).toBe(true);
+      expect(CHILLING_TRACKS.some((t) => t.id === city.nightTrackId)).toBe(true);
+    }
 
     expect(
       GameAudioEventSchema.safeParse({ type: 'city.entered', cityId: 'porto-alvor' }).success,
@@ -56,10 +74,10 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     expect(resolveActiveMusicResolution(state).track.id).toBe('meadow-morning');
 
     state = applyGameAudioEvent(state, { type: 'origin.previewed', originKey: 'harbor' });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('rising-sun-oaths');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('midday-veranda');
   });
 
-  it('adapts music per region, per city, and per day/night/subterranean cycles', () => {
+  it('adapts music per region, per city, and per day/night/subterranean/activity events', () => {
     let state = applyGameAudioEvent(INITIAL_GAME_MUSIC_STATE, {
       type: 'world.entered',
       regionId: 'planicie-dos-marcos',
@@ -77,6 +95,13 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     state = applyGameAudioEvent(state, { type: 'city.entered', cityId: 'cidadela-costeira' });
     expect(resolveActiveMusicResolution(state).track.id).toBe('cobblestone-mornings');
 
+    state = applyGameAudioEvent(state, { type: 'activity.changed', activity: 'craft' });
+    expect(resolveActiveMusicResolution(state).track.id).toBe('sunlight-loom');
+
+    state = applyGameAudioEvent(state, { type: 'activity.changed', activity: 'tavern' });
+    expect(resolveActiveMusicResolution(state).track.id).toBe('copper-and-clove');
+
+    state = applyGameAudioEvent(state, { type: 'activity.changed', activity: 'none' });
     state = applyGameAudioEvent(state, { type: 'time.changed', timeOfDay: 'night' });
     expect(resolveActiveMusicResolution(state).track.id).toBe('kingdom-silent-vigil');
 
@@ -91,9 +116,9 @@ describe('soundtrack catalog & adaptive music resolver', () => {
 
     state = applyGameAudioEvent(state, { type: 'time.changed', timeOfDay: 'day' });
     state = applyGameAudioEvent(state, { type: 'layer.changed', inSubterraneanLayer: true });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('decree-of-stone');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('weight-of-ore');
     state = applyGameAudioEvent(state, { type: 'time.changed', timeOfDay: 'night' });
-    expect(resolveActiveMusicResolution(state).track.id).toBe('claim-the-throne');
+    expect(resolveActiveMusicResolution(state).track.id).toBe('apothecarys-table');
   });
 
   it('enforces priority hierarchy for PvP, player attack, and guild war, restoring ambient afterward', () => {
@@ -146,21 +171,9 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     expect(nightEvents).toEqual([{ type: 'time.changed', timeOfDay: 'night' }]);
   });
 
-  it('configures repeat (loop) for maps, regions, cities, and screens, and advance (non-loop) for PvP/combat/war playlists', () => {
-    const ambientCategories = new Set([
-      'screen',
-      'hub',
-      'region',
-      'city',
-      'night',
-      'underworld',
-      'craft',
-      'tavern',
-    ]);
-    const combatTracks = MUSIC_TRACKS.filter(
-      (track) => track.category === 'pvp' || track.category === 'war',
-    );
-    const ambientTracks = MUSIC_TRACKS.filter((track) => ambientCategories.has(track.category));
+  it('configures repeat (loop) for maps, regions, cities, lofi and screens, and advance (non-loop) for all battle tracks', () => {
+    const combatTracks = MUSIC_TRACKS.filter((track) => track.pool === 'battle');
+    const ambientTracks = MUSIC_TRACKS.filter((track) => track.pool === 'chilling');
 
     expect(ambientTracks.length + combatTracks.length).toBe(MUSIC_TRACKS.length);
     for (const track of ambientTracks) {
@@ -172,14 +185,16 @@ describe('soundtrack catalog & adaptive music resolver', () => {
       expect(track.loop).toBe(false);
     }
 
-    const warIds = MUSIC_TRACKS.filter((track) => track.category === 'war').map((t) => t.id);
-    const pvpIds = MUSIC_TRACKS.filter((track) => track.category === 'pvp').map((t) => t.id);
-    expect(new Set(WAR_COMBAT_PLAYLIST)).toEqual(new Set(warIds));
-    expect(WAR_COMBAT_PLAYLIST).toHaveLength(warIds.length);
-    expect(new Set(PVP_COMBAT_PLAYLIST)).toEqual(new Set(pvpIds));
-    expect(PVP_COMBAT_PLAYLIST).toHaveLength(pvpIds.length);
-    expect(new Set(PVE_COMBAT_PLAYLIST)).toEqual(new Set(pvpIds));
-    expect(PVE_COMBAT_PLAYLIST).toHaveLength(pvpIds.length);
+    const battleIdSet = new Set(combatTracks.map((track) => track.id));
+    const coveredCombatIds = new Set([
+      ...WAR_COMBAT_PLAYLIST,
+      ...PVP_COMBAT_PLAYLIST,
+      ...PVE_COMBAT_PLAYLIST,
+    ]);
+    expect(coveredCombatIds).toEqual(battleIdSet);
+    for (const list of [WAR_COMBAT_PLAYLIST, PVP_COMBAT_PLAYLIST, PVE_COMBAT_PLAYLIST]) {
+      expect(list.every((id) => battleIdSet.has(id))).toBe(true);
+    }
   });
 
   it('does not switch ambient screen/region/city music on track.ended, but advances through PvP, PvE, and War tracks', () => {
@@ -195,13 +210,13 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     expect(ambientState.combatTrackIndex).toBe(0);
 
     let pvpState = applyGameAudioEvent(ambientState, { type: 'pvp.entered' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('gods-complain');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe(PVP_COMBAT_PLAYLIST[0]);
     pvpState = applyGameAudioEvent(pvpState, { type: 'track.ended' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('covenant-reigns');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe(PVP_COMBAT_PLAYLIST[1]);
     pvpState = applyGameAudioEvent(pvpState, { type: 'player.attacked', attackerName: 'Vesper' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('covenant-reigns');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe(PVP_COMBAT_PLAYLIST[1]);
     pvpState = applyGameAudioEvent(pvpState, { type: 'track.ended' });
-    expect(resolveActiveMusicResolution(pvpState).track.id).toBe('gods-complain');
+    expect(resolveActiveMusicResolution(pvpState).track.id).toBe(PVP_COMBAT_PLAYLIST[2]);
 
     let warState = applyGameAudioEvent(pvpState, { type: 'war.started', zoneName: 'Porto Alvor' });
     const observedWarOrder: string[] = [resolveActiveMusicResolution(warState).track.id];

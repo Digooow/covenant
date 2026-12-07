@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { MUSIC_TRACK_GROUPS, MUSIC_TRACKS } from '@covenant/shared';
+import { MUSIC_TRACKS, MUSIC_TRACK_OPTGROUPS } from '@covenant/shared';
 import { AUDIO_ELEMENT_FACTORY, type AudioDeckHandle } from '../../core/audio/music-player.service';
 import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
@@ -52,7 +52,7 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  it('lista todas as faixas únicas do catálogo no seletor sem opção Adaptativa repetida', async () => {
+  it('lista todas as faixas únicas do catálogo agrupadas por categoria e subcategoria sem Adaptativa', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/inicio');
     const { root } = render();
@@ -63,8 +63,36 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     expect(optionTexts.some((text) => text?.includes('Adaptativa'))).toBe(false);
     expect(select.value).toBe('hub-ascent');
     const optgroups = Array.from(select.querySelectorAll('optgroup'));
-    expect(optgroups).toHaveLength(MUSIC_TRACK_GROUPS.length);
-    expect(optgroups.some((group) => group.label === 'Cavernas, Submundo & Inferno')).toBe(true);
+    expect(optgroups).toHaveLength(MUSIC_TRACK_OPTGROUPS.length);
+    expect(
+      optgroups.some(
+        (group) => group.label === 'Chilling · Cavernas & Submundo — Cavernas & Câmara Sombria',
+      ),
+    ).toBe(true);
+    const cityGroup = optgroups.find((group) => group.label.includes('Cidades & Mercados'));
+    expect(cityGroup?.textContent).not.toContain('A Blade Upon the Threshold');
+  });
+
+  it('permite abrir o Player Personalizado e bloquear a faixa atual na lista', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/mundo');
+    const { fixture, root } = render();
+    const director = TestBed.inject(GameAudioDirectorStore);
+    director.enterCity('porto-alvor');
+    fixture.detectChanges();
+    expect(director.activeTrack().id).toBe('city-orchard-bells');
+
+    const buttons = Array.from(
+      root.querySelectorAll('#cov-settings-popover .hud-settings-option'),
+    ) as HTMLButtonElement[];
+    buttons.find((btn) => btn.textContent?.includes('Nunca tocar esta'))?.click();
+    fixture.detectChanges();
+    expect(director.activeTrack().id).not.toBe('city-orchard-bells');
+    expect(director.activeTrack().pool).toBe('chilling');
+
+    buttons.find((btn) => btn.textContent?.includes('Player & Listas'))?.click();
+    fixture.detectChanges();
+    expect(director.playerDialogOpen()).toBe(true);
   });
 
   it('troca a música pelo seletor, alterna entre repetir e trocar ao fim e volta ao modo por tela', () => {

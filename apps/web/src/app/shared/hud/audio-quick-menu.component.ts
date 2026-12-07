@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { AudioStore } from '../../core/stores/audio.store';
+import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
 import {
   AudioSettingsControlsComponent,
   BACKGROUND_MODE_LABELS,
@@ -22,6 +23,7 @@ import {
 })
 export class AudioQuickMenuComponent {
   private readonly audio = inject(AudioStore);
+  private readonly director = inject(GameAudioDirectorStore);
   private readonly hostRef = inject(ElementRef<HTMLElement>);
 
   readonly open = signal(false);
@@ -29,6 +31,11 @@ export class AudioQuickMenuComponent {
 
   toggle(): void {
     this.open.update((prev) => !prev);
+  }
+
+  openPlayerDialog(): void {
+    this.open.set(false);
+    this.director.openPlayerDialog();
   }
 
   @HostListener('document:click', ['$event'])

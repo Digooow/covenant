@@ -5,11 +5,8 @@ import type {
   WorldTimeOfDay,
 } from '../schemas/audio.schemas';
 import type { WorldTickerEvent } from '../schemas/events.schemas';
-import {
-  CITY_MUSIC_MAP,
-  INITIAL_GAME_MUSIC_STATE,
-  resolveOriginRegionId,
-} from './soundtrack-catalog';
+import { INITIAL_GAME_MUSIC_STATE } from './soundtrack-catalog';
+import { CITY_MUSIC_MAP, resolveOriginRegionId } from './soundtrack-scenarios';
 
 export type CombatPlaylistKind = 'war' | 'pvp' | 'pve';
 
@@ -49,15 +46,24 @@ const AUDIO_EVENT_HANDLERS: { readonly [K in GameAudioEvent['type']]: EventAppli
       };
     }
     if (event.screen === 'hub' || event.screen === 'devkit') {
-      return { ...state, screen: event.screen, combatState: 'none', underAttackByPlayer: false };
+      return {
+        ...state,
+        screen: event.screen,
+        combatState: 'none',
+        underAttackByPlayer: false,
+        ambientActivity: 'none',
+        ambientTrackIndex: 0,
+      };
     }
-    return { ...state, screen: event.screen };
+    return { ...state, screen: event.screen, ambientTrackIndex: 0 };
   },
   'origin.previewed': (state, event) => ({
     ...state,
     originPreviewKey: event.originKey,
     regionId: resolveOriginRegionId(event.originKey),
     cityId: null,
+    ambientActivity: 'none',
+    ambientTrackIndex: 0,
   }),
   'world.entered': (state, event) => ({
     ...state,
@@ -66,27 +72,48 @@ const AUDIO_EVENT_HANDLERS: { readonly [K in GameAudioEvent['type']]: EventAppli
     cityId: event.cityId ?? null,
     timeOfDay: event.timeOfDay ?? state.timeOfDay,
     inSubterraneanLayer: event.inSubterraneanLayer ?? false,
+    ambientActivity: 'none',
     combatState: 'none',
     underAttackByPlayer: false,
+    ambientTrackIndex: 0,
   }),
   'region.entered': (state, event) => ({
     ...state,
     regionId: event.regionId,
     cityId: null,
     inSubterraneanLayer: event.regionId === 'subsolo-cavernas',
+    ambientActivity: 'none',
+    ambientTrackIndex: 0,
   }),
   'city.entered': (state, event) => ({
     ...state,
     cityId: event.cityId,
     regionId: CITY_MUSIC_MAP[event.cityId].regionId,
     inSubterraneanLayer: false,
+    ambientActivity: 'none',
+    ambientTrackIndex: 0,
   }),
-  'city.exited': (state) => ({ ...state, cityId: null }),
-  'time.changed': (state, event) => ({ ...state, timeOfDay: event.timeOfDay }),
+  'city.exited': (state) => ({
+    ...state,
+    cityId: null,
+    ambientActivity: 'none',
+    ambientTrackIndex: 0,
+  }),
+  'time.changed': (state, event) => ({
+    ...state,
+    timeOfDay: event.timeOfDay,
+    ambientTrackIndex: 0,
+  }),
   'layer.changed': (state, event) => ({
     ...state,
     inSubterraneanLayer: event.inSubterraneanLayer,
     cityId: event.inSubterraneanLayer ? null : state.cityId,
+    ambientTrackIndex: 0,
+  }),
+  'activity.changed': (state, event) => ({
+    ...state,
+    ambientActivity: event.activity,
+    ambientTrackIndex: 0,
   }),
   'combat.pve.started': (state) => ({
     ...state,
@@ -127,7 +154,10 @@ const AUDIO_EVENT_HANDLERS: { readonly [K in GameAudioEvent['type']]: EventAppli
   }),
   'track.ended': (state) => {
     if (resolveCombatPlaylistKind(state) === null) {
-      return state;
+      return {
+        ...state,
+        ambientTrackIndex: state.ambientTrackIndex + 1,
+      };
     }
     return {
       ...state,

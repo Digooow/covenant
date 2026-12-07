@@ -191,16 +191,6 @@
       "createdAt": "2026-12-05"
     },
     {
-      "id": "mus_combat_running-out-of-road",
-      "kind": "audio",
-      "source": "autoral",
-      "temporary": false,
-      "author": "Covenant Audio",
-      "license": "proprietario",
-      "files": ["audio/mus_combat_running-out-of-road.mp3"],
-      "createdAt": "2026-12-05"
-    },
-    {
       "id": "mus_craft_bottled-sunlight",
       "kind": "audio",
       "source": "autoral",

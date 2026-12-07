@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
+  AMBIENT_MUSIC_ACTIVITIES,
+  AMBIENT_MUSIC_ACTIVITY_LABELS,
+  type AmbientMusicActivity,
   CITY_MUSIC_CATALOG,
   type CityId,
   REGION_MUSIC_CATALOG,
@@ -36,6 +39,8 @@ export class WorldAudioPanelComponent {
   readonly regions = REGION_MUSIC_CATALOG;
   readonly cities = CITY_MUSIC_CATALOG;
   readonly timeOptions = TIME_OPTIONS;
+  readonly activityOptions = AMBIENT_MUSIC_ACTIVITIES;
+  readonly activityLabels = AMBIENT_MUSIC_ACTIVITY_LABELS;
 
   readonly playbackBadge = computed(() => {
     switch (this.director.playbackStatus()) {
@@ -69,6 +74,12 @@ export class WorldAudioPanelComponent {
   selectTimeOfDay(phase: WorldTimeOfDay): void {
     this.director.unlockFromUserGesture();
     this.director.setTimeOfDay(phase);
+    this.audioEngine.playUiTone('click');
+  }
+
+  selectActivity(activity: AmbientMusicActivity): void {
+    this.ensureWorldMode();
+    this.director.setAmbientActivity(activity);
     this.audioEngine.playUiTone('click');
   }
 

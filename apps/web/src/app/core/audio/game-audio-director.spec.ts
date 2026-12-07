@@ -87,7 +87,7 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     expect(director.activeTrack().id).toBe('hub-ascent');
 
     director.previewOrigin('harbor');
-    expect(director.activeTrack().id).toBe('rising-sun-oaths');
+    expect(director.activeTrack().id).toBe('midday-veranda');
 
     director.enterWorld({
       regionId: 'planicie-dos-marcos',
@@ -203,6 +203,10 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
 
     clickChip('Paz');
     expect(director.activeTrack().id).toBe('merchants-midnight-shelf');
+
+    clickChip('Ofícios & Fazenda');
+    expect(director.activeTrack().id).toBe('sunlight-loom');
+    expect(director.activeTrack().pool).toBe('chilling');
   });
 
   it('plays the manually selected track, keeps war interrupts and persists the choice under opt-in', async () => {

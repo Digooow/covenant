@@ -43,6 +43,12 @@
   gap: var(--game-space-2);
 }
 
+.audio-quick-player-btn {
+  inline-size: 100%;
+  min-block-size: 2.35rem;
+  font-size: 0.72rem;
+}
+
 @media (max-width: 720px) {
   .audio-quick-popover {
     position: fixed;

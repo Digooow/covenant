@@ -1,22 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MUSIC_END_BEHAVIOR, MUSIC_SELECTION_ADAPTIVE } from '../schemas/audio.schemas';
-import { INITIAL_GAME_MUSIC_STATE, MUSIC_TRACKS } from './soundtrack-catalog';
+import {
+  BATTLE_TRACKS,
+  CHILLING_TRACKS,
+  DEFAULT_PLAYER_MUSIC_PREFERENCES,
+  INITIAL_GAME_MUSIC_STATE,
+  MUSIC_TRACKS,
+  MUSIC_TRACK_MAP,
+} from './soundtrack-catalog';
 import { applyGameAudioEvent } from './soundtrack-director';
 import {
   MUSIC_TRACK_GROUPS,
+  MUSIC_TRACK_OPTGROUPS,
   parseMusicEndBehavior,
   parseMusicSelection,
+  parsePlayerMusicPreferences,
+  resolveAllowedTracksForPool,
   resolveNextMusicSelection,
   resolvePlayableMusicResolution,
+  setPoolPinnedTrack,
+  setTrackAllowedInPool,
 } from './soundtrack-selection';
 
-describe('seleção manual de trilha sonora', () => {
-  it('agrupa todas as faixas por categoria sem perder nenhuma', () => {
+describe('seleção manual e player personalizado de trilha sonora', () => {
+  it('agrupa todas as faixas por categoria e subcategoria sem misturar Chilling e Batalha', () => {
     const groupedIds = MUSIC_TRACK_GROUPS.flatMap((group) => group.tracks.map((track) => track.id));
     expect(groupedIds).toHaveLength(MUSIC_TRACKS.length);
+    expect(MUSIC_TRACK_GROUPS.map((group) => group.category)).toContain('lofi');
     expect(MUSIC_TRACK_GROUPS.map((group) => group.category)).toContain('underworld');
     expect(MUSIC_TRACK_GROUPS.map((group) => group.category)).toContain('craft');
-    expect(MUSIC_TRACK_GROUPS.every((group) => group.label.length > 0)).toBe(true);
+    expect(MUSIC_TRACK_GROUPS.every((group) => group.subcategories.length > 0)).toBe(true);
+    expect(
+      MUSIC_TRACK_GROUPS.every((group) => group.tracks.every((t) => t.pool === group.pool)),
+    ).toBe(true);
+
+    const optgroupIds = MUSIC_TRACK_OPTGROUPS.flatMap((group) =>
+      group.tracks.map((track) => track.id),
+    );
+    expect(optgroupIds).toHaveLength(MUSIC_TRACKS.length);
   });
 
   it('valida a seleção persistida e volta ao modo adaptativo quando inválida', () => {
@@ -62,11 +83,146 @@ describe('seleção manual de trilha sonora', () => {
     expect(combatResolution.track.loop).toBe(false);
   });
 
-  it('avança para a próxima faixa e dá a volta no fim do catálogo', () => {
+  it('mantém separação estrita: avança apenas dentro do mesmo pool sem cruzar Chilling e Batalha', () => {
     expect(resolveNextMusicSelection(MUSIC_SELECTION_ADAPTIVE, 'title-theme')).toBe('hub-ascent');
     expect(resolveNextMusicSelection('hub-ascent', 'title-theme')).toBe('meadow-morning');
-    const lastId = MUSIC_TRACKS.at(-1)?.id ?? 'title-theme';
-    expect(resolveNextMusicSelection(lastId, 'title-theme')).toBe('title-theme');
+    const lastChillingId = CHILLING_TRACKS.at(-1)?.id ?? 'title-theme';
+    const wrappedChilling = resolveNextMusicSelection(lastChillingId, 'title-theme');
+    expect(MUSIC_TRACK_MAP[wrappedChilling as keyof typeof MUSIC_TRACK_MAP].pool).toBe('chilling');
+
+    const nextBattle = resolveNextMusicSelection('gods-complain', 'gods-complain');
+    expect(nextBattle).toBe('covenant-reigns');
+    const lastBattleId = BATTLE_TRACKS.at(-1)?.id ?? 'blade-threshold';
+    const wrappedBattle = resolveNextMusicSelection(lastBattleId, lastBattleId);
+    expect(MUSIC_TRACK_MAP[wrappedBattle as keyof typeof MUSIC_TRACK_MAP].pool).toBe('battle');
+  });
+
+  it('rejeita faixas de Batalha no pool Chilling e vice-versa, inclusive ao sanitizar dados salvos', () => {
+    const crossChill = setPoolPinnedTrack(
+      DEFAULT_PLAYER_MUSIC_PREFERENCES,
+      'chilling',
+      'gods-complain',
+    );
+    expect(crossChill.ok).toBe(false);
+    expect(crossChill.reason).toBe('cross-pool-rejected');
+
+    const crossBattle = setPoolPinnedTrack(
+      DEFAULT_PLAYER_MUSIC_PREFERENCES,
+      'battle',
+      'meadow-morning',
+    );
+    expect(crossBattle.ok).toBe(false);
+    expect(crossBattle.reason).toBe('cross-pool-rejected');
+
+    expect(
+      setTrackAllowedInPool(
+        DEFAULT_PLAYER_MUSIC_PREFERENCES,
+        'chilling',
+        'iron-siege-decree',
+        false,
+      ).ok,
+    ).toBe(false);
+    expect(
+      setTrackAllowedInPool(DEFAULT_PLAYER_MUSIC_PREFERENCES, 'battle', 'title-theme', false).ok,
+    ).toBe(false);
+
+    const polluted = parsePlayerMusicPreferences({
+      source: 'custom',
+      chillingFocus: 'energetic',
+      chilling: {
+        playMode: 'sequential',
+        excludedTrackIds: ['gods-complain', 'sabado-de-zoeira'],
+        pinnedTrackId: 'iron-crown-vow',
+      },
+      battle: {
+        playMode: 'shuffle',
+        excludedTrackIds: ['title-theme', 'covenant-reigns'],
+        pinnedTrackId: 'meadow-morning',
+      },
+    });
+    expect(polluted.chilling.excludedTrackIds).toEqual(['sabado-de-zoeira']);
+    expect(polluted.chilling.pinnedTrackId).toBeNull();
+    expect(polluted.battle.excludedTrackIds).toEqual(['covenant-reigns']);
+    expect(polluted.battle.pinnedTrackId).toBeNull();
+  });
+
+  it('substitui faixa bloqueada, gira playlist parado no mapa e volta ao mapa ao se mover', () => {
+    let prefs = DEFAULT_PLAYER_MUSIC_PREFERENCES;
+    prefs = setTrackAllowedInPool(prefs, 'chilling', 'city-orchard-bells', false).preferences;
+    prefs = {
+      ...prefs,
+      chilling: { ...prefs.chilling, playMode: 'sequential' },
+    };
+
+    let worldState = applyGameAudioEvent(INITIAL_GAME_MUSIC_STATE, {
+      type: 'world.entered',
+      regionId: 'enseada-da-brisa',
+      cityId: 'porto-alvor',
+      timeOfDay: 'day',
+    });
+
+    const firstInCity = resolvePlayableMusicResolution(
+      worldState,
+      MUSIC_SELECTION_ADAPTIVE,
+      'repeat',
+      prefs,
+    );
+    expect(firstInCity.track.id).not.toBe('city-orchard-bells');
+    expect(firstInCity.track.pool).toBe('chilling');
+
+    worldState = applyGameAudioEvent(worldState, { type: 'track.ended' });
+    const secondStationary = resolvePlayableMusicResolution(
+      worldState,
+      MUSIC_SELECTION_ADAPTIVE,
+      'repeat',
+      prefs,
+    );
+    expect(secondStationary.track.id).not.toBe(firstInCity.track.id);
+    expect(secondStationary.track.pool).toBe('chilling');
+
+    worldState = applyGameAudioEvent(worldState, {
+      type: 'region.entered',
+      regionId: 'passo-de-granito',
+    });
+    const movedRegion = resolvePlayableMusicResolution(
+      worldState,
+      MUSIC_SELECTION_ADAPTIVE,
+      'repeat',
+      prefs,
+    );
+    expect(movedRegion.track.id).toBe('iron-and-willow');
+
+    const pinnedBattle = setPoolPinnedTrack(
+      { ...prefs, source: 'custom', chillingFocus: 'energetic' },
+      'battle',
+      'iron-crown-vow',
+    ).preferences;
+    const allowedEnergetic = resolveAllowedTracksForPool('chilling', pinnedBattle);
+    expect(
+      allowedEnergetic.every((t) => t.pool === 'chilling' && t.energyTier === 'energetic'),
+    ).toBe(true);
+    const customIdle = resolvePlayableMusicResolution(
+      worldState,
+      MUSIC_SELECTION_ADAPTIVE,
+      'repeat',
+      pinnedBattle,
+    );
+    expect(customIdle.track.pool).toBe('chilling');
+    expect(customIdle.track.energyTier).toBe('energetic');
+
+    const inCombat = applyGameAudioEvent(worldState, { type: 'pvp.entered' });
+    const customCombat = resolvePlayableMusicResolution(
+      inCombat,
+      MUSIC_SELECTION_ADAPTIVE,
+      'repeat',
+      {
+        ...pinnedBattle,
+        battle: { ...pinnedBattle.battle, playMode: 'repeat' },
+      },
+    );
+    expect(customCombat.track.id).toBe('iron-crown-vow');
+    expect(customCombat.track.pool).toBe('battle');
+    expect(customCombat.track.endBehavior).toBe('repeat');
   });
 
   it('valida o modo de fim de faixa e alterna entre repetir e avançar fora de combate urgente', () => {

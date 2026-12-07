@@ -77,7 +77,7 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
     expect(cityDeck?.loop).toBe(false);
 
     await advanceTrackOnEnded(cityDeck);
-    expect(director.activeTrack().id).toBe('gods-complain');
+    expect(director.activeTrack().id).toBe('blade-threshold');
 
     let hiddenState = false;
     const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hiddenState);
@@ -143,12 +143,19 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
 
     await advanceTrackOnEnded(hubDeck);
     expect(director.activeTrack().id).toBe('meadow-morning');
-    expect(director.musicSelection()).toBe('meadow-morning');
+    expect(director.activeTrack().pool).toBe('chilling');
+    expect(director.musicSelection()).toBe('adaptive');
 
     const nextDeck = mockAudio.created[1];
     expect(nextDeck?.loop).toBe(false);
     await advanceTrackOnEnded(nextDeck);
-    expect(director.activeTrack().id).toBe('paz-do-campo');
+    expect(director.activeTrack().id).toBe('iron-and-willow');
+
+    // Quando sai do local parado e anda para uma cidade do mapa, a trilha acompanha o cenário.
+    director.enterWorld({ regionId: 'enseada-da-brisa', cityId: 'porto-alvor', timeOfDay: 'day' });
+    TestBed.tick();
+    await Promise.resolve();
+    expect(director.activeTrack().id).toBe('city-orchard-bells');
 
     director.toggleMusicEndBehavior();
     TestBed.tick();
@@ -157,6 +164,6 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
     expect(hubDeck?.loop).toBe(true);
 
     await advanceTrackOnEnded(hubDeck);
-    expect(director.activeTrack().id).toBe('paz-do-campo');
+    expect(director.activeTrack().id).toBe('city-orchard-bells');
   });
 });

@@ -1,5 +1,8 @@
 import * as z from 'zod';
 import { CHARACTER_ORIGIN_KEYS } from '../domain/character-presets';
+import { MusicChillingFocusSchema } from './audio-taxonomy.schemas';
+
+export * from './audio-taxonomy.schemas';
 
 export const MUSIC_TRACK_IDS = [
   'title-theme',
@@ -7,7 +10,6 @@ export const MUSIC_TRACK_IDS = [
   'meadow-morning',
   'paz-do-campo',
   'iron-and-willow',
-  'running-out-of-road',
   'march-unyielding',
   'rising-sun-oaths',
   'ultimate-call',
@@ -46,40 +48,52 @@ export const MUSIC_TRACK_IDS = [
 export const MusicTrackIdSchema = z.enum(MUSIC_TRACK_IDS);
 export type MusicTrackId = z.infer<typeof MusicTrackIdSchema>;
 
-export const MUSIC_CATEGORIES = [
-  'screen',
-  'hub',
-  'region',
-  'city',
-  'night',
-  'underworld',
-  'craft',
-  'tavern',
-  'pvp',
-  'war',
-] as const;
-export const MusicCategorySchema = z.enum(MUSIC_CATEGORIES);
-export type MusicCategory = z.infer<typeof MusicCategorySchema>;
-
-export const MUSIC_CATEGORY_LABELS: Readonly<Record<MusicCategory, string>> = {
-  screen: 'Abertura',
-  hub: 'Portal & Estúdio',
-  region: 'Regiões',
-  city: 'Cidades & Mercados',
-  night: 'Noite',
-  underworld: 'Cavernas, Submundo & Inferno',
-  craft: 'Ofícios & Alquimia',
-  tavern: 'Taverna & Festa',
-  pvp: 'Combate',
-  war: 'Guerra & Cerco',
-};
-
 export const MUSIC_END_BEHAVIORS = ['repeat', 'advance'] as const;
 export const MusicEndBehaviorSchema = z.enum(MUSIC_END_BEHAVIORS);
 export type MusicEndBehavior = z.infer<typeof MusicEndBehaviorSchema>;
 export const DEFAULT_MUSIC_END_BEHAVIOR: MusicEndBehavior = 'repeat';
 
-/** Seleção do jogador: `adaptive` segue o diretor musical; um id fixa a faixa escolhida. */
+export const MUSIC_POOL_PLAY_MODES = ['repeat', 'sequential', 'shuffle'] as const;
+export const MusicPoolPlayModeSchema = z.enum(MUSIC_POOL_PLAY_MODES);
+export type MusicPoolPlayMode = z.infer<typeof MusicPoolPlayModeSchema>;
+
+export const MUSIC_POOL_PLAY_MODE_LABELS: Readonly<Record<MusicPoolPlayMode, string>> = {
+  repeat: 'Repetir faixa',
+  sequential: 'Playlist em ordem',
+  shuffle: 'Playlist aleatória',
+};
+
+export const MUSIC_PLAYER_SOURCES = ['dynamic', 'custom'] as const;
+export const MusicPlayerSourceSchema = z.enum(MUSIC_PLAYER_SOURCES);
+export type MusicPlayerSource = z.infer<typeof MusicPlayerSourceSchema>;
+
+export const MUSIC_PLAYER_SOURCE_LABELS: Readonly<Record<MusicPlayerSource, string>> = {
+  dynamic: 'Mapa & Eventos (Oficial)',
+  custom: 'Player Personalizado',
+};
+
+export const MusicPoolPreferencesSchema = z
+  .object({
+    playMode: MusicPoolPlayModeSchema,
+    excludedTrackIds: z.array(MusicTrackIdSchema),
+    pinnedTrackId: MusicTrackIdSchema.nullable(),
+  })
+  .strict();
+
+export type MusicPoolPreferences = z.infer<typeof MusicPoolPreferencesSchema>;
+
+export const PlayerMusicPreferencesSchema = z
+  .object({
+    source: MusicPlayerSourceSchema,
+    chillingFocus: MusicChillingFocusSchema,
+    chilling: MusicPoolPreferencesSchema,
+    battle: MusicPoolPreferencesSchema,
+  })
+  .strict();
+
+export type PlayerMusicPreferences = z.infer<typeof PlayerMusicPreferencesSchema>;
+
+/** Seleção rápida do jogador: `adaptive` segue o diretor/player; um id reproduz a faixa escolhida. */
 export const MUSIC_SELECTION_ADAPTIVE = 'adaptive';
 export const MusicSelectionSchema = z.union([
   z.literal(MUSIC_SELECTION_ADAPTIVE),
@@ -131,6 +145,16 @@ export const COMBAT_MUSIC_STATES = [
 export const CombatMusicStateSchema = z.enum(COMBAT_MUSIC_STATES);
 export type CombatMusicState = z.infer<typeof CombatMusicStateSchema>;
 
+export const AMBIENT_MUSIC_ACTIVITIES = ['none', 'craft', 'tavern'] as const;
+export const AmbientMusicActivitySchema = z.enum(AMBIENT_MUSIC_ACTIVITIES);
+export type AmbientMusicActivity = z.infer<typeof AmbientMusicActivitySchema>;
+
+export const AMBIENT_MUSIC_ACTIVITY_LABELS: Readonly<Record<AmbientMusicActivity, string>> = {
+  none: 'Exploração Livre',
+  craft: 'Ofícios & Fazenda',
+  tavern: 'Taverna & Festa',
+};
+
 export const GameMusicStateSchema = z
   .object({
     screen: GameScreenContextSchema,
@@ -138,6 +162,7 @@ export const GameMusicStateSchema = z
     regionId: RegionIdSchema,
     cityId: CityIdSchema.nullable(),
     originPreviewKey: z.enum(CHARACTER_ORIGIN_KEYS).nullable(),
+    ambientActivity: AmbientMusicActivitySchema,
     combatState: CombatMusicStateSchema,
     warActive: z.boolean(),
     underAttackByPlayer: z.boolean(),
@@ -145,6 +170,7 @@ export const GameMusicStateSchema = z
     activeWarZone: z.string().max(80).nullable(),
     lastAttackerName: z.string().max(48).nullable(),
     combatTrackIndex: z.number().int().min(0),
+    ambientTrackIndex: z.number().int().min(0),
   })
   .strict();
 
@@ -173,6 +199,7 @@ export const GameAudioEventSchema = z.discriminatedUnion('type', [
   simpleAudioEvent('city.exited'),
   z.object({ type: z.literal('time.changed'), timeOfDay: WorldTimeOfDaySchema }).strict(),
   z.object({ type: z.literal('layer.changed'), inSubterraneanLayer: z.boolean() }).strict(),
+  z.object({ type: z.literal('activity.changed'), activity: AmbientMusicActivitySchema }).strict(),
   simpleAudioEvent('combat.pve.started'),
   simpleAudioEvent('combat.ended'),
   simpleAudioEvent('pvp.entered'),

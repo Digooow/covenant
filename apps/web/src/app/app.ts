@@ -22,6 +22,7 @@ import {
 import { ApiCreditsDialogComponent } from './shared/hud/api-credits-dialog.component';
 import { CenariosBackdropComponent } from './shared/hud/cenarios-backdrop.component';
 import { HudTopbarComponent } from './shared/hud/hud-topbar.component';
+import { MusicPlayerDialogComponent } from './shared/hud/music-player-dialog.component';
 import { PrivacyConsentDialogComponent } from './shared/hud/privacy-consent-dialog.component';
 import { PrivacyNoticeBannerComponent } from './shared/hud/privacy-notice-banner.component';
 import { SecuritySettingsDialogComponent } from './shared/hud/security-settings-dialog.component';
@@ -35,6 +36,7 @@ import { VisitorLockDialogComponent } from './shared/hud/visitor-lock-dialog.com
     ApiCreditsDialogComponent,
     CenariosBackdropComponent,
     HudTopbarComponent,
+    MusicPlayerDialogComponent,
     PrivacyNoticeBannerComponent,
     PrivacyConsentDialogComponent,
     VisitorLockDialogComponent,
@@ -52,7 +54,7 @@ export class App implements OnInit {
   private readonly router = inject(Router);
   private readonly systemStatus = inject(SystemStatusStore);
   private readonly ticker = inject(WorldTickerStore);
-  private readonly audioDirector = inject(GameAudioDirectorStore);
+  readonly audioDirector = inject(GameAudioDirectorStore);
   private readonly mainLandmark = inject(MainLandmarkFocusService);
 
   private readonly currentUrl = signal(this.router.url);

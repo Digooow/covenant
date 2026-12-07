@@ -1,0 +1,218 @@
+.mtb-wrap {
+  display: grid;
+  gap: var(--game-space-3);
+}
+
+.mtb-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-1);
+}
+
+.mtb-cat-chip {
+  min-block-size: 2.25rem;
+  font-size: 0.72rem;
+}
+
+.mtb-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+}
+
+.mtb-empty__text {
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.85rem;
+}
+
+.mtb-groups {
+  display: grid;
+  gap: var(--game-space-3);
+}
+
+.mtb-category {
+  display: grid;
+  gap: var(--game-space-2);
+  padding: var(--game-space-3);
+}
+
+.mtb-category__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  border-block-end: 1px solid var(--game-hud-divider);
+  padding-block-end: var(--game-space-1);
+}
+
+.mtb-category__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 0.95rem;
+  color: var(--game-ink-gold);
+}
+
+.mtb-category__count {
+  font-size: 0.72rem;
+  color: var(--game-ink-muted);
+}
+
+.mtb-subcategory {
+  display: grid;
+  gap: var(--game-space-1);
+}
+
+.mtb-sub__title {
+  margin: var(--game-space-1) 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--game-cyan);
+}
+
+.mtb-track-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--game-space-1);
+}
+
+.mtb-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-panel-inset-bg);
+  transition:
+    border-color var(--game-motion-fast-ms) ease,
+    background-color var(--game-motion-fast-ms) ease;
+}
+
+.mtb-track.is-playing {
+  border-color: var(--game-border-gold);
+  background: var(--game-filter-chip-active-bg);
+}
+
+.mtb-track.is-excluded {
+  opacity: 0.62;
+  border-color: var(--game-hud-danger-border);
+}
+
+.mtb-track__info {
+  min-inline-size: 0;
+  flex: 1 1 15rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.mtb-track__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mtb-track__title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--game-ink-primary);
+}
+
+.mtb-track__mood {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+.mtb-pill {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--game-border-silver-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.mtb-pill--energy {
+  color: var(--game-ink-muted);
+  background: var(--game-hud-pill-bg);
+}
+
+.mtb-pill--playing {
+  color: var(--game-hud-ok-ink);
+  border-color: var(--game-hud-ok-border);
+  background: var(--game-hud-ok-surface);
+}
+
+.mtb-pill--pinned {
+  color: var(--game-ink-gold);
+  border-color: var(--game-border-gold);
+  background: var(--game-filter-chip-active-bg);
+}
+
+.mtb-pill--blocked {
+  color: var(--game-hud-error-ink);
+  border-color: var(--game-hud-danger-border);
+  background: var(--game-hud-danger-bg);
+}
+
+.mtb-track__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mtb-action-btn {
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-hud-pill-bg);
+  color: var(--game-ink-primary);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--game-motion-fast-ms) ease,
+    background-color var(--game-motion-fast-ms) ease,
+    color var(--game-motion-fast-ms) ease;
+}
+
+.mtb-action-btn:hover:not(:disabled),
+.mtb-action-btn:focus-visible {
+  border-color: var(--game-border-gold);
+  color: var(--game-ink-gold);
+}
+
+.mtb-action-btn.is-active,
+.mtb-action-btn.is-pinned {
+  border-color: var(--game-border-gold);
+  background: var(--game-filter-chip-active-bg);
+  color: var(--game-ink-gold);
+}
+
+.mtb-action-btn.is-danger {
+  border-color: var(--game-hud-danger-border);
+  background: var(--game-hud-danger-bg);
+  color: var(--game-hud-error-ink);
+}
+
+.mtb-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mtb-track,
+  .mtb-action-btn {
+    transition: none;
+  }
+}

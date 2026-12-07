@@ -1,0 +1,108 @@
+<div class="mtb-wrap">
+  <div class="mtb-cats" role="toolbar" aria-label="Filtrar por categoria musical">
+    <button
+      type="button"
+      class="cov-chip mtb-cat-chip"
+      [attr.aria-pressed]="selectedCategory() === 'all'"
+      (click)="selectCategory('all')"
+    >
+      Todas categorias
+    </button>
+    @for (group of categoryGroups(); track group.category) {
+      <button
+        type="button"
+        class="cov-chip mtb-cat-chip"
+        [attr.aria-pressed]="selectedCategory() === group.category"
+        (click)="selectCategory(group.category)"
+      >
+        {{ group.label }}
+      </button>
+    }
+  </div>
+
+  @if (visibleGroups().length === 0) {
+    <div class="cov-panel-secondary mtb-empty">
+      <p class="mtb-empty__text">Nenhuma música encontrada nesta combinação de categoria e foco.</p>
+      <button type="button" class="cov-btn" (click)="resetAllFilters()">Mostrar todas</button>
+    </div>
+  } @else {
+    <div class="mtb-groups">
+      @for (group of visibleGroups(); track group.category) {
+        <section class="cov-panel-secondary mtb-category" [attr.aria-label]="group.label">
+          <header class="mtb-category__head">
+            <h3 class="mtb-category__title">{{ group.label }}</h3>
+            <span class="mtb-category__count">
+              {{ group.subcategories.length }}
+              {{ group.subcategories.length === 1 ? 'subcategoria' : 'subcategorias' }}
+            </span>
+          </header>
+
+          @for (sub of group.subcategories; track sub.subcategory) {
+            <div class="mtb-subcategory">
+              <h4 class="mtb-sub__title">{{ sub.label }}</h4>
+              <ul class="mtb-track-list">
+                @for (track of sub.tracks; track track.id) {
+                  <li
+                    class="mtb-track"
+                    [class.is-playing]="track.id === activeTrackId()"
+                    [class.is-excluded]="!isAllowed(track.id)"
+                  >
+                    <div class="mtb-track__info">
+                      <div class="mtb-track__title-row">
+                        <span class="mtb-track__title">{{ track.title }}</span>
+                        <span class="mtb-pill mtb-pill--energy">{{ energyLabel(track) }}</span>
+                        @if (track.id === activeTrackId()) {
+                          <span class="mtb-pill mtb-pill--playing">Tocando</span>
+                        }
+                        @if (isPinned(track.id)) {
+                          <span class="mtb-pill mtb-pill--pinned">Favorita</span>
+                        }
+                        @if (!isAllowed(track.id)) {
+                          <span class="mtb-pill mtb-pill--blocked">Nunca tocar</span>
+                        }
+                      </div>
+                      <p class="mtb-track__mood">{{ track.mood }}</p>
+                    </div>
+
+                    <div class="mtb-track__actions">
+                      <button
+                        type="button"
+                        class="mtb-action-btn"
+                        [class.is-active]="track.id === activeTrackId()"
+                        [disabled]="audioDisabled() || !isAllowed(track.id)"
+                        (click)="previewTrack.emit(track.id)"
+                      >
+                        {{ track.id === activeTrackId() ? 'Tocando' : 'Ouvir' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="mtb-action-btn"
+                        [class.is-pinned]="isPinned(track.id)"
+                        [attr.aria-pressed]="isPinned(track.id)"
+                        [disabled]="audioDisabled() || !isAllowed(track.id)"
+                        (click)="pinTrack.emit(isPinned(track.id) ? null : track.id)"
+                      >
+                        {{ isPinned(track.id) ? 'Fixada ✓' : 'Fixar' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="mtb-action-btn"
+                        [class.is-danger]="!isAllowed(track.id)"
+                        [attr.aria-pressed]="!isAllowed(track.id)"
+                        (click)="
+                          toggleTrackAllowed.emit({ trackId: track.id, allowed: !isAllowed(track.id) })
+                        "
+                      >
+                        {{ isAllowed(track.id) ? 'Nunca tocar' : 'Reativar' }}
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }
+</div>

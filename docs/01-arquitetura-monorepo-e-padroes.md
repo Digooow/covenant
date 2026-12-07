@@ -51,8 +51,9 @@ covenant/ (Monorepo Covenant Engine)
 ├── docs/                                  # Documentação arquitetural e guias técnicos IA/MCP/Blender
 ├── infra/                                 # docker/ (Compose, Dockerfile multi-stage) e observability/
 ├── scripts/                               # Portões quality-gate, ui-quality-gate, audit:boundaries, assets:gate, blender/
+├── .agents/, .claude/ & .gemini/            # Regras e skills públicas (arte-* e blender-*)
 ├── .vscode/mcp.json & .mcp.json           # Registro MCP (covenant-devkit + blender)
-└── AGENTS.md / README.md
+└── AGENTS.md / CLAUDE.md / GEMINI.md / README.md
 ```
 
 ---
@@ -60,7 +61,7 @@ covenant/ (Monorepo Covenant Engine)
 ## 2. Fronteira Anti-IP & Qualidade Estética (`--game-*` / `ATLAS-82`)
 
 1. **Namespaces Exclusivos:** toda a UI do front-end utiliza exclusivamente variáveis `--game-*` em [`_tokens.scss`](../apps/web/src/styles/_tokens.scss) e classes `.cov-*` em [`_primitives.scss`](../apps/web/src/styles/_primitives.scss).
-2. **Gate Automatizado (`npm run audit:boundaries`):** valida `packages/`, `apps/`, `scripts/`, `infra/`, `.github/`, `.vscode/`, `.agents/`, `.claude/` e `docs/` garantindo zero importações, tokens ou terminologia de propriedade intelectual externa.
+2. **Gate Automatizado (`npm run audit:boundaries`):** valida `packages/`, `apps/`, `scripts/`, `infra/`, `.github/`, `.vscode/`, `.agents/`, `.claude/`, `.gemini/` e `docs/` garantindo zero importações, tokens ou terminologia de propriedade intelectual externa.
 3. **Gate de Assets (`npm run assets:gate`):** valida a paleta oficial `ATLAS-82` em texturas/sprites e conformidade de licenças CC0/autorais no manifesto [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json).
 
 ---

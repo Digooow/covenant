@@ -95,7 +95,7 @@
         [disabled]="audio.muted() || !audio.musicEnabled()"
         (change)="onMusicSelectionChange($event)"
       >
-        @for (group of musicGroups; track group.category) {
+        @for (group of musicGroups; track group.key) {
           <optgroup [label]="group.label">
             @for (track of group.tracks; track track.id) {
               <option [value]="track.id" [selected]="audioDirector.activeTrack().id === track.id">
@@ -132,7 +132,28 @@
           Trocar faixa ▸
         </button>
       </div>
-      <p class="hud-settings-note">Tocando: {{ audioDirector.activeTrack().title }}</p>
+      <div class="hud-settings-grid">
+        <button
+          type="button"
+          class="hud-settings-option"
+          (click)="openMusicPlayer()"
+        >
+          Player &amp; Listas ♫
+        </button>
+        <button
+          type="button"
+          class="hud-settings-option"
+          [disabled]="audio.muted() || !audio.musicEnabled()"
+          (click)="audioDirector.excludeCurrentTrack()"
+        >
+          Nunca tocar esta
+        </button>
+      </div>
+      <p class="hud-settings-note">
+        Tocando: {{ audioDirector.activeTrack().title }} ·
+        {{ audioDirector.activePoolLabel() }}
+        ({{ playerSourceLabels[audio.playerPreferences().source] }})
+      </p>
     </section>
 
     <section class="hud-settings-section" aria-labelledby="cov-settings-perf-heading">

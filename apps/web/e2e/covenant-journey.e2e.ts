@@ -68,6 +68,24 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(continueBtn).toBeVisible();
     await continueBtn.click();
     await expect(page.locator('#cov-settings-popover')).toContainText('continua no mesmo volume');
+
+    await page
+      .locator('#cov-settings-popover button.hud-settings-option', { hasText: 'Player & Listas' })
+      .click();
+    const playerDialog = page.locator('dialog.mpd-dialog');
+    await expect(playerDialog).toBeVisible();
+    await expect(playerDialog.locator('#mpd-tab-chilling')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await playerDialog.locator('#mpd-tab-battle').click();
+    await expect(playerDialog.locator('#mpd-panel-battle')).toBeVisible();
+    await expect(playerDialog.locator('#mpd-panel-battle')).not.toContainText(
+      'Morning in the High Meadow',
+    );
+    await playerDialog.getByRole('button', { name: 'Concluir' }).click();
+    await expect(playerDialog).toBeHidden();
+
     await page.keyboard.press('Escape');
 
     await page.locator('.hud-modules-trigger').click();

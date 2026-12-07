@@ -46,7 +46,7 @@
 
 - **Renderização 3D Self-Hosted:** `/assets/draco/` e `/assets/havok/HavokPhysics.wasm` copiados no `postbuild` via [`scripts/sync-draco-assets.mjs`](scripts/sync-draco-assets.mjs), com fallback 2D/SVG para `webglcontextlost` e perfil `LITE`.
 - **Pipeline Blender & Paleta `ATLAS-82`:** [`scripts/blender/atlas_studio_addon.py`](scripts/blender/atlas_studio_addon.py) + [`scripts/blender/atlas-palette.json`](scripts/blender/atlas-palette.json) + portão [`scripts/game-assets-gate.mjs`](scripts/game-assets-gate.mjs) (`npm run assets:gate`).
-- **Configuração MCP:** [`.mcp.json`](.mcp.json) e [`.vscode/mcp.json`](.vscode/mcp.json) registram `covenant-devkit` (`COVENANT_REPO_ROOT`) e `blender` (`uvx mcp-for-blender`).
+- **Configuração MCP & Skills Blender:** [`.mcp.json`](.mcp.json) e [`.vscode/mcp.json`](.vscode/mcp.json) registram `covenant-devkit` (`COVENANT_REPO_ROOT`) e `blender` (`uvx mcp-for-blender`); as skills `blender-core`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines` e `blender-asset-qa` (`EL4CTEO/blender-skills`) ficam instaladas em `.agents/skills/`, `.claude/skills/` e `.gemini/skills/` junto às instruções de [`GEMINI.md`](GEMINI.md).
 
 ---
 
@@ -94,8 +94,9 @@ covenant/
 │   └── web/                 # covenant-web (Angular 22 + Babylon.js 9 + Havok WASM + --game-*)
 ├── packages/
 │   └── shared/              # @covenant/shared (Zod v4 + domínio puro)
-├── .agents/                 # Regras e skills públicas de direção visual (`arte-*`)
-├── .claude/                 # Espelho público para Claude Code (`rules/` e `skills/arte-*`)
+├── .agents/                 # Regras e skills públicas (`arte-*` e `blender-*`)
+├── .claude/                 # Espelho público para Claude Code (`rules/` e `skills/`)
+├── .gemini/                 # Skills Blender para Gemini CLI (`skills/blender-*`)
 ├── art-source/              # Fontes-mestre 3D/2D e mockups de UI de referência (ui-mockups/) fora do runtime web
 ├── assets/krita-imagens/    # Fontes autorais Krita
 ├── docs/                    # Documentação arquitetural e guias técnicos

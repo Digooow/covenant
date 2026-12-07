@@ -12,6 +12,8 @@ export { formatUnknownError } from './utils/error-format.util';
 export * from './domain/character-domain';
 export * from './domain/soundtrack-catalog';
 export * from './domain/soundtrack-director';
+export * from './domain/soundtrack-player';
+export * from './domain/soundtrack-scenarios';
 export * from './domain/soundtrack-selection';
 export * from './schemas/character.schemas';
 export * from './schemas/devkit-agent.schemas';

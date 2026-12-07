@@ -82,6 +82,23 @@
   </div>
 
   <div class="wac-group">
+    <span class="wac-label">Atividades Pacíficas (Chilling)</span>
+    <div class="wac-chips">
+      @for (activity of activityOptions; track activity) {
+        <button
+          type="button"
+          class="wac-chip"
+          [class.is-active]="audioState.ambientActivity === activity"
+          [attr.aria-pressed]="audioState.ambientActivity === activity"
+          (click)="selectActivity(activity)"
+        >
+          {{ activityLabels[activity] }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="wac-group">
     <span class="wac-label">Eventos de PvP &amp; Guerra</span>
     <div class="wac-chips">
       <button
@@ -119,6 +136,13 @@
         (click)="triggerCombatState('war')"
       >
         Guerra de Guildas
+      </button>
+      <button
+        type="button"
+        class="wac-chip"
+        (click)="director.openPlayerDialog()"
+      >
+        Player Personalizado ♫
       </button>
     </div>
   </div>

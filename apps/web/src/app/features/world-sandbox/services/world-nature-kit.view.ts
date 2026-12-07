@@ -1,9 +1,7 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
-import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
-import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF';
@@ -11,41 +9,69 @@ import {
   color3FromHexInt,
   ensureSelfHostedDraco,
 } from '../../../core/engine-ports/babylon-stage.util';
+import {
+  type FoliagePalette,
+  FOLIAGE_PALETTES,
+  createFoliageMaterial,
+} from './world-foliage.material';
 import type { SceneryKind } from './world-scenery.model';
 
-const NATURE_MODELS_DIR = '/assets/game/models/env/fal';
+const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 
 interface NatureModel {
   readonly file: string;
   readonly heightM: number;
+  readonly foliage?: FoliagePalette;
 }
 
-const natureModel = (file: string, heightM: number): NatureModel => ({ file, heightM });
+const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
+  file,
+  heightM,
+  foliage,
+});
 
-const TREE_GREEN = natureModel('env_fal_arvore-verde', 4.6);
-const GRASS_FLOWERS = natureModel('env_fal_grama-flores', 0.55);
+const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
+  ['Leaves_Pine', FOLIAGE_PALETTES.pine],
+  ['Leaves_TwistedTree', FOLIAGE_PALETTES.autumn],
+  ['Leaves_NormalTree', FOLIAGE_PALETTES.leaf],
+  ['Grass', FOLIAGE_PALETTES.grass],
+];
+
+const TREE_ROUND = natureModel('env_nature_commontree-1', 5);
+const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: [
-    TREE_GREEN,
-    natureModel('env_fal_pinheiro', 5.2),
-    TREE_GREEN,
-    natureModel('env_fal_arvore-outono', 4.2),
+    TREE_ROUND,
+    TREE_ROUND,
+    natureModel('env_nature_pine-1', 6),
+    natureModel('env_nature_commontree-3', 4.6),
+    natureModel('env_nature_twistedtree-1', 4.4),
+    natureModel('env_nature_pine-3', 5.4),
   ],
   rock: [
-    natureModel('env_fal_pedra-musgo-a', 1.3),
-    natureModel('env_fal_pedra-musgo-b', 1.5),
-    natureModel('env_fal_pedras-cristal', 1.1),
+    natureModel('env_nature_rock-medium-1', 1.1),
+    natureModel('env_nature_rock-medium-2', 1.3),
+    natureModel('env_nature_rock-medium-3', 0.9),
   ],
-  grass: [GRASS_FLOWERS, natureModel('env_fal_grama-flores-b', 0.55)],
-  bush: [natureModel('env_fal_arbusto', 0.95), natureModel('env_fal_samambaia', 0.8)],
+  grass: [
+    GRASS_TALL,
+    natureModel('env_nature_grass-wispy-tall', 0.6),
+    natureModel('env_nature_flower-3-group', 0.5),
+    natureModel('env_nature_flower-4-group', 0.5),
+    GRASS_TALL,
+  ],
+  bush: [
+    natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
+    natureModel('env_nature_bush-common-flowers', 1),
+    natureModel('env_nature_fern-1', 0.8),
+    natureModel('env_nature_mushroom-common', 0.35),
+  ],
 };
 
 const NATURE_LOOK = {
-  SPECULAR: 0x0d0d0d,
-  EMISSIVE: 0x8c8c8c,
-  TEXTURE_LEVEL: 1.35,
-  DIFFUSE: 0x737373,
+  EMISSIVE: 0x595959,
+  DIRECT_INTENSITY: 1.1,
 } as const;
 
 export type NatureKit = Readonly<Record<SceneryKind, readonly Mesh[]>>;
@@ -57,25 +83,50 @@ const loadNatureContainer: NatureContainerLoader = (url, scene) => {
   return LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
 };
 
-function albedoOf(mesh: Mesh): BaseTexture | null {
-  const material = mesh.material;
-  return material instanceof PBRMaterial ? material.albedoTexture : null;
+function foliagePaletteFor(model: NatureModel, material: Material): FoliagePalette | null {
+  const match = FOLIAGE_BY_MATERIAL.find(([prefix]) => material.name.startsWith(prefix));
+  if (!match) return null;
+  return model.foliage ?? match[1];
 }
 
-function paintedMaterial(scene: Scene, name: string, albedo: BaseTexture | null): StandardMaterial {
-  const material = new StandardMaterial(`${name}-mat`, scene);
-  material.diffuseColor = color3FromHexInt(NATURE_LOOK.DIFFUSE);
-  material.diffuseTexture = albedo as Texture | null;
-  material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
-  if (albedo) albedo.level = NATURE_LOOK.TEXTURE_LEVEL;
-  material.specularColor = color3FromHexInt(NATURE_LOOK.SPECULAR);
+function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void {
+  const material = primitive.material;
+  if (!material) return;
+  const palette = foliagePaletteFor(model, material);
+  if (!palette || !(material instanceof PBRMaterial)) {
+    brighten(material);
+    return;
+  }
+  primitive.material = createFoliageMaterial(
+    scene,
+    `${model.file}-${material.name}`,
+    material.albedoTexture,
+    palette,
+    model.heightM,
+  );
+}
+
+function brighten(material: Material | null): void {
+  if (!(material instanceof PBRMaterial)) return;
   material.backFaceCulling = false;
-  return material;
+  material.environmentIntensity = 0;
+  material.directIntensity = NATURE_LOOK.DIRECT_INTENSITY;
+  material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
+  material.emissiveTexture = material.albedoTexture;
+}
+
+function bakedPrimitives(container: AssetContainer): Mesh[] {
+  const primitives = container.meshes.filter(
+    (mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0,
+  );
+  for (const primitive of primitives) {
+    primitive.setParent(null);
+    primitive.bakeCurrentTransformIntoVertices();
+  }
+  return primitives;
 }
 
 function standUpright(mesh: Mesh, heightM: number): void {
-  mesh.setParent(null);
-  mesh.bakeCurrentTransformIntoVertices();
   const bounds = mesh.getBoundingInfo().boundingBox;
   const scale = heightM / Math.max(bounds.maximum.y - bounds.minimum.y, Number.EPSILON);
   const center = bounds.center;
@@ -91,18 +142,17 @@ async function loadTemplate(
 ): Promise<Mesh> {
   const container = await loadContainer(`${NATURE_MODELS_DIR}/${model.file}.glb`, scene);
   container.addAllToScene();
-  const mesh = container.meshes.find(
-    (candidate) => candidate instanceof Mesh && candidate.getTotalVertices() > 0,
-  );
-  if (!(mesh instanceof Mesh)) throw new Error(`Modelo de natureza vazio: ${model.file}.`);
-  standUpright(mesh, model.heightM);
-  mesh.material = paintedMaterial(scene, model.file, albedoOf(mesh));
-  mesh.name = model.file;
-  mesh.isVisible = false;
-  mesh.isPickable = false;
-  for (const other of container.meshes) if (other !== mesh) other.dispose(true);
+  const primitives = bakedPrimitives(container);
+  for (const primitive of primitives) dressPrimitive(scene, model, primitive);
+  const merged = Mesh.MergeMeshes(primitives, true, true, undefined, false, true);
+  if (!merged) throw new Error(`Modelo de natureza vazio: ${model.file}.`);
+  standUpright(merged, model.heightM);
+  merged.name = model.file;
+  merged.isVisible = false;
+  merged.isPickable = false;
+  for (const mesh of container.meshes) if (!mesh.isDisposed()) mesh.dispose(true);
   for (const node of container.transformNodes) node.dispose();
-  return mesh;
+  return merged;
 }
 
 export async function loadNatureKit(

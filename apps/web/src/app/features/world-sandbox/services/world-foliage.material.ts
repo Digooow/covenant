@@ -1,0 +1,137 @@
+import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
+import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Scene } from '@babylonjs/core/scene';
+import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { WORLD_LIGHTING } from './world-sandbox-terrain';
+
+export interface FoliagePalette {
+  readonly shadow: number;
+  readonly mid: number;
+  readonly light: number;
+}
+
+export const FOLIAGE_PALETTES = {
+  leaf: { shadow: 0x2c5b31, mid: 0x5c9a3c, light: 0xb5d36a },
+  autumn: { shadow: 0x8b4a1c, mid: 0xd9822f, light: 0xf2c55c },
+  pine: { shadow: 0x1f4a2e, mid: 0x3f7a3a, light: 0x8ab35a },
+  grass: { shadow: 0x3f6b2a, mid: 0x6fa13f, light: 0xbcd879 },
+} as const satisfies Record<string, FoliagePalette>;
+
+export const FOLIAGE_WIND = {
+  SPEED: 1.6,
+  AMPLITUDE_M: 0.06,
+  SPATIAL_FREQUENCY: 0.35,
+  ALPHA_CUTOFF: 0.28,
+} as const;
+
+const FOLIAGE_VERTEX = `
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+attribute vec2 uv;
+#include<instancesDeclaration>
+uniform mat4 viewProjection;
+uniform float time;
+uniform float heightM;
+uniform vec3 wind;
+varying vec2 vUv;
+varying vec3 vNormal;
+varying float vHeight;
+varying float vOuter;
+void main(void) {
+  #include<instancesVertex>
+  float height = clamp(position.y / heightM, 0.0, 1.0);
+  vec4 worldPos = finalWorld * vec4(position, 1.0);
+  float phase = time * wind.x + (worldPos.x + worldPos.z) * wind.z;
+  float sway = wind.y * height * height;
+  worldPos.x += sin(phase) * sway;
+  worldPos.z += cos(phase * 0.8) * sway * 0.6;
+  vUv = uv;
+  vNormal = normalize(mat3(finalWorld) * normal);
+  vHeight = height;
+  vOuter = clamp(length(position.xz) / (heightM * 0.4), 0.0, 1.0);
+  gl_Position = viewProjection * worldPos;
+}
+`;
+
+const FOLIAGE_FRAGMENT = `
+precision highp float;
+uniform sampler2D leafTexture;
+uniform vec3 shadowColor;
+uniform vec3 midColor;
+uniform vec3 lightColor;
+uniform vec3 sunDirection;
+uniform float alphaCutoff;
+varying vec2 vUv;
+varying vec3 vNormal;
+varying float vHeight;
+varying float vOuter;
+void main(void) {
+  vec4 leaf = texture2D(leafTexture, vUv);
+  if (leaf.a < alphaCutoff) discard;
+  vec3 normal = normalize(vNormal);
+  if (!gl_FrontFacing) normal = -normal;
+  float sun = dot(normal, -sunDirection) * 0.5 + 0.5;
+  float tone = clamp(vHeight * 0.45 + sun * 0.5 + vOuter * 0.35 - 0.2, 0.0, 1.0);
+  vec3 color = tone < 0.5
+    ? mix(shadowColor, midColor, tone * 2.0)
+    : mix(midColor, lightColor, (tone - 0.5) * 2.0);
+  gl_FragColor = vec4(color, 1.0);
+}
+`;
+
+export function createFoliageMaterial(
+  scene: Scene,
+  name: string,
+  leafTexture: BaseTexture | null,
+  palette: FoliagePalette,
+  heightM: number,
+): ShaderMaterial {
+  const material = new ShaderMaterial(
+    name,
+    scene,
+    { vertexSource: FOLIAGE_VERTEX, fragmentSource: FOLIAGE_FRAGMENT },
+    {
+      attributes: ['position', 'normal', 'uv'],
+      uniforms: [
+        'world',
+        'viewProjection',
+        'time',
+        'heightM',
+        'wind',
+        'shadowColor',
+        'midColor',
+        'lightColor',
+        'sunDirection',
+        'alphaCutoff',
+      ],
+      samplers: ['leafTexture'],
+    },
+  );
+  const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
+  if (leafTexture) material.setTexture('leafTexture', leafTexture);
+  material.setFloat('heightM', heightM);
+  material.setVector3(
+    'wind',
+    new Vector3(
+      FOLIAGE_WIND.SPEED,
+      FOLIAGE_WIND.AMPLITUDE_M * heightM,
+      FOLIAGE_WIND.SPATIAL_FREQUENCY,
+    ),
+  );
+  material.setColor3('shadowColor', color3FromHexInt(palette.shadow));
+  material.setColor3('midColor', color3FromHexInt(palette.mid));
+  material.setColor3('lightColor', color3FromHexInt(palette.light));
+  material.setVector3('sunDirection', new Vector3(x, y, z).normalize());
+  material.setFloat('alphaCutoff', FOLIAGE_WIND.ALPHA_CUTOFF);
+  material.backFaceCulling = false;
+  const startedAt = performance.now();
+  const ticker = scene.onBeforeRenderObservable.add(() =>
+    material.setFloat('time', (performance.now() - startedAt) / 1000),
+  );
+  material.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(ticker));
+  return material;
+}

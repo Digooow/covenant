@@ -5,6 +5,7 @@ import {
   type WorldVector3,
   getWorldMapLayout,
   nearestImage,
+  sampleTerrainHeight,
   wrapPosition,
 } from '@covenant/shared';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -97,6 +98,17 @@ function exchangeWithPeers(
     .map((view) => ({ ...view, position: nearestImage(layout, frame.position, view.position) }));
 }
 
+function createWorldFollowCamera(
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+  layout: WorldMapLayout,
+  spawn: Vector3,
+): ChibiFollowCamera {
+  return createChibiFollowCamera(scene, canvas, spawn, (x, z) =>
+    Math.max(layout.waterLevelM, sampleTerrainHeight(layout, x, z)),
+  );
+}
+
 function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: CharacterKitLook): void {
   void local
     .swap(look)
@@ -123,7 +135,7 @@ export async function mountWorldSandboxScene(
   const character = new ChibiCharacterController(scene, spawn);
   const local = await createLocalAvatarSlot(scene, kit, options.look);
   shadows.castTree(local.current().root);
-  const followCamera = createChibiFollowCamera(scene, canvas, spawn);
+  const followCamera = createWorldFollowCamera(scene, canvas, layout, spawn);
   followCamera.resetBehind(0);
   const keyboard = bindChibiKeyboardInput();
   const remotes = createRemoteAvatarsView(kit);
@@ -162,6 +174,7 @@ export async function mountWorldSandboxScene(
     },
     setLook: (look) => swapLook(local, shadows, look),
     resetCamera: () => followCamera.resetBehind(character.yaw),
+    setCameraLocked: (locked) => followCamera.setRotationLocked(locked),
     resize: () => resizeBabylonCanvas(canvas, engine),
     dispose: () => {
       engine.stopRenderLoop();

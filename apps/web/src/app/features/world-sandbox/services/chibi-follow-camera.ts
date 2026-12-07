@@ -1,4 +1,6 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import type { ArcRotateInteraction } from '@babylonjs/core/Cameras/arcRotateCameraMovement';
+import type { InputMapEntry } from '@babylonjs/core/Cameras/inputMapper';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { cameraHeadingFromAlpha } from './chibi-locomotion.model';
@@ -16,6 +18,20 @@ export const WORLD_FOLLOW_CAMERA = {
   GROUND_CLEARANCE_M: 0.6,
   DRAG_SENSIBILITY: 2500,
 } as const;
+
+export const CAMERA_ROTATE_BUTTON = { MOUSE: 2, TOUCH: 0 } as const;
+
+export function worldCameraInputMap(coarsePointer: boolean): InputMapEntry<ArcRotateInteraction>[] {
+  const button = coarsePointer ? CAMERA_ROTATE_BUTTON.TOUCH : CAMERA_ROTATE_BUTTON.MOUSE;
+  return [
+    { source: 'pointer', button, interaction: 'rotate' },
+    { source: 'wheel', interaction: 'zoom' },
+  ];
+}
+
+function suppressContextMenu(event: Event): void {
+  event.preventDefault();
+}
 
 export type GroundHeightSampler = (x: number, z: number) => number;
 
@@ -48,21 +64,11 @@ export interface ChibiFollowCamera {
 
 const FROZEN_DRAG_SENSIBILITY = Number.POSITIVE_INFINITY;
 
-export function createChibiFollowCamera(
-  scene: Scene,
+function configureOrbitControls(
+  camera: ArcRotateCamera,
   canvas: HTMLCanvasElement,
-  feet: Vector3,
-  groundHeightAt: GroundHeightSampler,
-): ChibiFollowCamera {
-  const target = feet.add(new Vector3(0, WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, 0));
-  const camera = new ArcRotateCamera(
-    'world-follow-camera',
-    -Math.PI / 2,
-    WORLD_FOLLOW_CAMERA.DEFAULT_BETA_RAD,
-    WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M,
-    target,
-    scene,
-  );
+  coarsePointer: boolean,
+): void {
   camera.fov = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
   camera.minZ = 0.1;
   camera.maxZ = 200;
@@ -73,7 +79,31 @@ export function createChibiFollowCamera(
   camera.wheelDeltaPercentage = 0.01;
   camera.panningSensibility = 0;
   camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+  camera.movement.input.inputMap = worldCameraInputMap(coarsePointer);
   camera.attachControl(canvas, true);
+  canvas.addEventListener('contextmenu', suppressContextMenu);
+  camera.onDisposeObservable.addOnce(() =>
+    canvas.removeEventListener('contextmenu', suppressContextMenu),
+  );
+}
+
+export function createChibiFollowCamera(
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+  feet: Vector3,
+  groundHeightAt: GroundHeightSampler,
+  coarsePointer: boolean,
+): ChibiFollowCamera {
+  const target = feet.add(new Vector3(0, WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, 0));
+  const camera = new ArcRotateCamera(
+    'world-follow-camera',
+    -Math.PI / 2,
+    WORLD_FOLLOW_CAMERA.DEFAULT_BETA_RAD,
+    WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M,
+    target,
+    scene,
+  );
+  configureOrbitControls(camera, canvas, coarsePointer);
 
   const desired = target.clone();
   let lockedBeta: number | null = null;

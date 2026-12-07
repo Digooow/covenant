@@ -26,17 +26,42 @@
       <span class="hud-popover__hint">{{ quality.badgeLabel() }}</span>
     </div>
 
+    <section class="hud-settings-section" aria-labelledby="cov-settings-screen-sync-heading">
+      <h3 id="cov-settings-screen-sync-heading" class="hud-settings-section__title">
+        Modo por Tela
+      </h3>
+      <button
+        type="button"
+        class="hud-settings-toggle"
+        [class.is-active]="isScreenSyncLocked()"
+        [attr.aria-pressed]="isScreenSyncLocked()"
+        (click)="toggleScreenSyncLock()"
+      >
+        <span>Travar fundo e música por tela</span>
+        <span class="hud-settings-toggle__state">
+          {{ isScreenSyncLocked() ? 'ON' : 'OFF' }}
+        </span>
+      </button>
+      <p class="hud-settings-note">
+        {{
+          isScreenSyncLocked()
+            ? 'Ativo: cada tela alterna para seu cenário e trilha oficiais.'
+            : 'Manual: clique para sincronizar cenário e música de cada tela.'
+        }}
+      </p>
+    </section>
+
     <section class="hud-settings-section" aria-labelledby="cov-settings-scenario-heading">
       <h3 id="cov-settings-scenario-heading" class="hud-settings-section__title">
         Cenário de Fundo
       </h3>
       <div class="hud-settings-grid">
-        @for (item of scenarioStore.scenarios; track item.id) {
+        @for (item of scenarioStore.concreteScenarios; track item.id) {
           <button
             type="button"
             class="hud-settings-option"
-            [class.is-active]="scenarioStore.activeScenario() === item.id"
-            [attr.aria-pressed]="scenarioStore.activeScenario() === item.id"
+            [class.is-active]="displayedScenarioId() === item.id"
+            [attr.aria-pressed]="displayedScenarioId() === item.id"
             (click)="scenarioStore.selectScenario(item.id)"
           >
             {{ item.label }}

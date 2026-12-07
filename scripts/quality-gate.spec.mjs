@@ -872,7 +872,11 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
         runs: [
           {
             results: [
-              { ruleId: 'js/note-only', level: 'note', message: { text: 'Info only' } },
+              {
+                ruleId: 'js/note-only',
+                level: 'note',
+                message: { text: 'Info only' },
+              },
               {
                 ruleId: 'js/suppressed',
                 level: 'error',
@@ -1125,7 +1129,9 @@ test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
   assert.match(findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '', /bundled npm/);
   assert.equal(
     findRunnerBundledNpmError([
-      { command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm' },
+      {
+        command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm',
+      },
     ]),
     null,
   );
@@ -1284,7 +1290,10 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   ].join('\n');
 
   const intraFileClones = detectSonarCpdClones([
-    { file: 'packages/shared/src/domain/sample-catalog.ts', content: repeatedCatalogSample },
+    {
+      file: 'packages/shared/src/domain/sample-catalog.ts',
+      content: repeatedCatalogSample,
+    },
   ]);
   assert.ok(
     intraFileClones.length > 0,
@@ -1343,7 +1352,10 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   ].join('\n');
   assert.equal(
     detectSonarCpdClones([
-      { file: 'packages/shared/src/domain/tuple-catalog.ts', content: tupleCatalogSample },
+      {
+        file: 'packages/shared/src/domain/tuple-catalog.ts',
+        content: tupleCatalogSample,
+      },
     ]).length,
     0,
     'Tuple-mapped catalogs must produce 0 Type-2 CPD clones.',
@@ -1355,8 +1367,14 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   ).join('\n');
   assert.equal(
     detectSonarCpdClones([
-      { file: 'apps/web/src/f1.ts', content: `${sharedImports}\nexport const a = 1;\n` },
-      { file: 'apps/web/src/f2.ts', content: `${sharedImports}\nexport const b = 2;\n` },
+      {
+        file: 'apps/web/src/f1.ts',
+        content: `${sharedImports}\nexport const a = 1;\n`,
+      },
+      {
+        file: 'apps/web/src/f2.ts',
+        content: `${sharedImports}\nexport const b = 2;\n`,
+      },
     ]).length,
     0,
     'Identical import blocks must be ignored by CPD (matching SonarJS).',
@@ -1431,11 +1449,20 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
 
   const synthetic = Buffer.from([255, 0, 0, 255, 10, 20, 30, 120, 200, 180, 90, 220, 0, 0, 0, 0]);
   const rawPng = encodePngRgba(2, 2, synthetic);
-  const preCheck = verifyPngPaletteBuffer(rawPng, { allowAlpha: false, palette });
+  const preCheck = verifyPngPaletteBuffer(rawPng, {
+    allowAlpha: false,
+    palette,
+  });
   assert.equal(preCheck.ok, false);
 
-  const quantizedPng = quantizePngBuffer(rawPng, { allowAlpha: false, palette });
-  const postCheck = verifyPngPaletteBuffer(quantizedPng, { allowAlpha: false, palette });
+  const quantizedPng = quantizePngBuffer(rawPng, {
+    allowAlpha: false,
+    palette,
+  });
+  const postCheck = verifyPngPaletteBuffer(quantizedPng, {
+    allowAlpha: false,
+    palette,
+  });
   assert.equal(postCheck.ok, true);
   assert.equal(postCheck.offPaletteCount, 0);
   assert.equal(postCheck.partialAlphaCount, 0);
@@ -1509,7 +1536,9 @@ test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Co
   const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
   const bgFiles = fs.readdirSync(bgDir);
   assert.equal(
-    bgFiles.some((f) => /floresta-sol|cidade-anime|atlas-bosque-alvor|atlas-cidade-central/i.test(f)),
+    bgFiles.some((f) =>
+      /floresta-sol|cidade-anime|atlas-bosque-alvor|atlas-cidade-central/i.test(f),
+    ),
     false,
   );
   const expectedSlugs = [
@@ -1530,9 +1559,7 @@ test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Co
     path.join(bgDir, 'covenant-cidadela-costeira-portrait.webp'),
   ).size;
   assert.equal(portraitBytes <= 150 * 1024, true, 'Variante mobile deve pesar no máximo 150 KiB');
-  const accountSharpBytes = fs.statSync(
-    path.join(bgDir, 'covenant-account-1920.webp'),
-  ).size;
+  const accountSharpBytes = fs.statSync(path.join(bgDir, 'covenant-account-1920.webp')).size;
   assert.equal(
     accountSharpBytes >= 70 * 1024,
     true,

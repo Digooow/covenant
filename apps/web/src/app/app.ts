@@ -16,6 +16,11 @@ import { PrivacyConsentStore } from './core/stores/privacy-consent.store';
 import { SystemStatusStore } from './core/stores/system-status.store';
 import { WorldTickerStore } from './core/stores/world-ticker.store';
 import {
+  WorldSessionStore,
+  isWorldGameUrl,
+  normalizeRoutePath,
+} from './core/stores/world-session.store';
+import {
   CovMainLandmarkDirective,
   MainLandmarkFocusService,
 } from './shared/directives/main-heading.directive';
@@ -27,6 +32,7 @@ import { PrivacyConsentDialogComponent } from './shared/hud/privacy-consent-dial
 import { PrivacyNoticeBannerComponent } from './shared/hud/privacy-notice-banner.component';
 import { SecuritySettingsDialogComponent } from './shared/hud/security-settings-dialog.component';
 import { VisitorLockDialogComponent } from './shared/hud/visitor-lock-dialog.component';
+import { WorldSessionDockComponent } from './shared/hud/world-session-dock.component';
 
 @Component({
   selector: 'cov-root',
@@ -42,6 +48,7 @@ import { VisitorLockDialogComponent } from './shared/hud/visitor-lock-dialog.com
     VisitorLockDialogComponent,
     SecuritySettingsDialogComponent,
     CovMainLandmarkDirective,
+    WorldSessionDockComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
@@ -51,6 +58,7 @@ export class App implements OnInit {
   readonly apiCredits = inject(ApiCreditsStore);
   readonly auth = inject(AuthStore);
   readonly privacy = inject(PrivacyConsentStore);
+  readonly worldSession = inject(WorldSessionStore);
   private readonly router = inject(Router);
   private readonly systemStatus = inject(SystemStatusStore);
   private readonly ticker = inject(WorldTickerStore);
@@ -58,16 +66,15 @@ export class App implements OnInit {
   private readonly mainLandmark = inject(MainLandmarkFocusService);
 
   private readonly currentUrl = signal(this.router.url);
-  readonly isTitleScreen = computed(() => {
-    const cleanUrl = this.currentUrl().split('?')[0] ?? '/';
-    return cleanUrl === '' || cleanUrl === '/';
-  });
+  readonly isTitleScreen = computed(() => normalizeRoutePath(this.currentUrl()) === '/');
   readonly isCharacterStudio = computed(() => {
-    const cleanUrl = this.currentUrl().split('?')[0] ?? '/';
+    const cleanUrl = normalizeRoutePath(this.currentUrl());
     return cleanUrl === '/personagem' || cleanUrl.startsWith('/personagem/');
   });
-  readonly hideTopbar = computed(() => this.isTitleScreen() || this.isCharacterStudio());
-  readonly hideFooter = computed(() => this.isCharacterStudio());
+  readonly isWorldGame = computed(() => isWorldGameUrl(this.currentUrl()));
+  readonly isFullscreenStage = computed(() => this.isCharacterStudio() || this.isWorldGame());
+  readonly hideTopbar = computed(() => this.isTitleScreen() || this.isFullscreenStage());
+  readonly showFooter = computed(() => this.isTitleScreen() && !this.isFullscreenStage());
 
   constructor() {
     this.router.events

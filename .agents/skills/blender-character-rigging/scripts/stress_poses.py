@@ -18,7 +18,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 ROLES = {  # role -> regex (searched in order of preference: fk controls first)
     "upper_arm": r"^(upper_arm_fk|upper_arm|upperarm|arm|leftarm|rightarm|(left|right)upperarm|mixamorig:(left|right)arm)",
@@ -40,11 +40,11 @@ def _side(name):
 
 
 def _find(arm, role, side=None):
-    pat = re.compile(ROLES[role], re.I)
+    pat = re.compile(ROLES[role], re.IGNORECASE)
     cands = []
     for pb in arm.pose.bones:
-        base = re.sub(r"^(def-|org-|mch-)", "", pb.name, flags=re.I)
-        base = re.sub(r"[._]?(l|r)(\.\d+)?$", "", base, flags=re.I) if role not in ("spine", "head") else base
+        base = re.sub(r"^(def-|org-|mch-)", "", pb.name, flags=re.IGNORECASE)
+        base = re.sub(r"[._]?[lr](\.\d+)?$", "", base, flags=re.IGNORECASE) if role not in ("spine", "head") else base
         if pat.match(base) and (side is None or _side(pb.name) == side):
             if pb.name.lower().startswith(("mch-", "org-")):
                 continue
@@ -53,7 +53,7 @@ def _find(arm, role, side=None):
     return cands[0] if cands else None
 
 
-def _rotate(arm, pb, axis, deg):
+def _rotate(pb, axis, deg):
     """Rotate a pose bone about a WORLD axis through its head (rig-agnostic: ignores bone roll)."""
     bpy.context.view_layer.update()
     head = pb.head.copy()
@@ -74,44 +74,60 @@ POSES = {  # frame -> list of (role, side, world axis, degrees); L side is +X wh
 }
 
 
-def run(armature=None, clear=False, **_):
-    bx.object_mode()
-    arm = bpy.data.objects[armature]
-    act = bpy.data.actions.get("QA_Stress")
-    if clear:
-        if act:
-            bpy.data.actions.remove(act)
-        for pb in arm.pose.bones:
-            pb.matrix_basis = Matrix()
-        return {"ok": True, "cleared": True}
-    for pb in arm.pose.bones:  # Rigify: switch limbs to FK so FK controls drive the pose
-        for k in ("IK_FK",):
-            if k in pb.keys():
-                pb[k] = 1.0
+def _clear_stress_action(arm, act):
     if act:
         bpy.data.actions.remove(act)
-    arm.animation_data_create()
-    act = bpy.data.actions.new("QA_Stress")
-    arm.animation_data.action = act
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix()
+
+
+def _enable_fk_switches(arm):
+    for pb in arm.pose.bones:  # Rigify: switch limbs to FK so FK controls drive the pose
+        if "IK_FK" in pb:
+            pb["IK_FK"] = 1.0
+
+
+def _apply_pose_frame(arm, frame, ops, found):
+    bpy.context.scene.frame_set(frame)
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix()
+    for role, side, axis, deg in ops:
+        pb = _find(arm, role, side)
+        key = f"{role}.{side}" if side else role
+        found[key] = pb.name if pb else None
+        if pb:
+            _rotate(pb, axis, deg)
+    for pb in arm.pose.bones:
+        for path in ("location", "rotation_quaternion", "rotation_euler", "scale"):
+            pb.keyframe_insert(path, frame=frame)
+
+
+def _record_stress_frames(arm):
     found = {}
     bx.select_only([arm])
     bpy.ops.object.mode_set(mode="POSE")
     try:
         for frame, ops in POSES.items():
-            bpy.context.scene.frame_set(frame)
-            for pb in arm.pose.bones:
-                pb.matrix_basis = Matrix()
-            for role, side, axis, deg in ops:
-                pb = _find(arm, role, side)
-                key = f"{role}.{side}" if side else role
-                found[key] = pb.name if pb else None
-                if pb:
-                    _rotate(arm, pb, axis, deg)
-            for pb in arm.pose.bones:
-                for path in ("location", "rotation_quaternion", "rotation_euler", "scale"):
-                    pb.keyframe_insert(path, frame=frame)
+            _apply_pose_frame(arm, frame, ops, found)
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
+    return found
+
+
+def run(armature=None, clear=False, **_):
+    bx.object_mode()
+    arm = bpy.data.objects[armature]
+    act = bpy.data.actions.get("QA_Stress")
+    if clear:
+        _clear_stress_action(arm, act)
+        return {"ok": True, "cleared": True}
+    _enable_fk_switches(arm)
+    if act:
+        bpy.data.actions.remove(act)
+    arm.animation_data_create()
+    act = bpy.data.actions.new("QA_Stress")
+    arm.animation_data.action = act
+    found = _record_stress_frames(arm)
     sc = bpy.context.scene
     sc.frame_start, sc.frame_end = 1, 50
     missing = [k for k, v in found.items() if v is None]

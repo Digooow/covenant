@@ -21,11 +21,15 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 GROUP, TAG, KEY = "NPR_Toon", "NPR_", "npr_toon"
 OUTLINE_MAT, OUTLINE_MOD, NORMAL_ATTR = "NPR_M_Outline", "NPR_Outline", "NPR_OutlineNormal"
 LINEART = "NPR_LineArt"
+BASE_COLOR_SOCKET = "Base Color"
+LIGHT_DIR_SOCKET = "Light Direction"
+SCENE_LIGHTING_SOCKET = "Scene Lighting"
+SHADOW_TINT_SOCKET = "Shadow Tint"
 
 
 def _lin(c):
@@ -82,19 +86,19 @@ def build_group():
     ng = bpy.data.node_groups.get(GROUP) or bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
     ng.nodes.clear()
     ng.interface.clear()
-    for nm, kind, d in (("Base Color", "Color", (0.8, 0.8, 0.8, 1)), ("Light Direction", "Vector", (0.3, -0.5, 0.8)),
-                        ("Scene Lighting", "Float", 0.0), ("Bands", "Float", 2.0), ("Threshold", "Float", 0.0),
-                        ("Softness", "Float", 0.02), ("Shadow Tint", "Color", (0.32, 0.27, 0.52, 1)),
+    for nm, kind, d in ((BASE_COLOR_SOCKET, "Color", (0.8, 0.8, 0.8, 1)), (LIGHT_DIR_SOCKET, "Vector", (0.3, -0.5, 0.8)),
+                        (SCENE_LIGHTING_SOCKET, "Float", 0.0), ("Bands", "Float", 2.0), ("Threshold", "Float", 0.0),
+                        ("Softness", "Float", 0.02), (SHADOW_TINT_SOCKET, "Color", (0.32, 0.27, 0.52, 1)),
                         ("Rim", "Float", 0.0), ("Specular", "Float", 0.0)):
         s = ng.interface.new_socket(nm, in_out="INPUT", socket_type=f"NodeSocket{kind}")
         s.default_value = d
     ng.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
     g = _G(ng)
     gi, go = g.n("NodeGroupInput"), g.n("NodeGroupOutput")
-    I = gi.outputs  # noqa: E741
+    inputs = gi.outputs
     geo = g.n("ShaderNodeNewGeometry")
     N, V = geo.outputs["Normal"], geo.outputs["Incoming"]
-    L = g.vmath("NORMALIZE", I["Light Direction"])
+    L = g.vmath("NORMALIZE", inputs[LIGHT_DIR_SOCKET])
     ndl = g.vmath("DOT_PRODUCT", N, L)
     # scene lighting (EEVEE): luminance of a lit white diffuse, remapped to the same -1..1 range
     s2r = g.n("ShaderNodeShaderToRGB")
@@ -106,29 +110,29 @@ def build_group():
     scene_v.inputs[1].default_value, scene_v.inputs[2].default_value = 0.0, 0.6
     scene_v.inputs[3].default_value, scene_v.inputs[4].default_value = -1.0, 1.0
     shade = g.n("ShaderNodeMix", data_type="FLOAT")
-    g.link(I["Scene Lighting"], shade.inputs[0])
+    g.link(inputs[SCENE_LIGHTING_SOCKET], shade.inputs[0])
     g.link(ndl, shade.inputs[2])
     g.link(scene_v.outputs[0], shade.inputs[3])
     s = shade.outputs[0]
-    lit = g.step(s, I["Threshold"], I["Softness"])
+    lit = g.step(s, inputs["Threshold"], inputs["Softness"])
     # optional mid band (Bands >= 3) halfway between shadow and light, 0.45 above the threshold
-    mid = g.math("MULTIPLY", g.step(s, g.math("ADD", I["Threshold"], 0.45), I["Softness"]),
-                 g.math("GREATER_THAN", I["Bands"], 2.5))
-    shadow_col = g.mix(1.0, I["Base Color"], I["Shadow Tint"], "MULTIPLY")
-    mid_col = g.mix(0.5, shadow_col, I["Base Color"])
-    three = g.math("GREATER_THAN", I["Bands"], 2.5)
-    col = g.mix(lit, shadow_col, g.mix(three, I["Base Color"], g.mix(mid, mid_col, I["Base Color"])))
+    mid = g.math("MULTIPLY", g.step(s, g.math("ADD", inputs["Threshold"], 0.45), inputs["Softness"]),
+                 g.math("GREATER_THAN", inputs["Bands"], 2.5))
+    shadow_col = g.mix(1.0, inputs[BASE_COLOR_SOCKET], inputs[SHADOW_TINT_SOCKET], "MULTIPLY")
+    mid_col = g.mix(0.5, shadow_col, inputs[BASE_COLOR_SOCKET])
+    three = g.math("GREATER_THAN", inputs["Bands"], 2.5)
+    col = g.mix(lit, shadow_col, g.mix(three, inputs[BASE_COLOR_SOCKET], g.mix(mid, mid_col, inputs[BASE_COLOR_SOCKET])))
     # hard specular: N.H above 1 - size (Blinn half vector), only on the lit side
     H = g.vmath("NORMALIZE", g.vmath("ADD", L, V))
-    spec_on = g.math("GREATER_THAN", I["Specular"], 0.0)
-    spec = g.step(g.vmath("DOT_PRODUCT", N, H), g.math("SUBTRACT", 1.0, g.math("MULTIPLY", I["Specular"], 0.03)), 0.002)
+    spec_on = g.math("GREATER_THAN", inputs["Specular"], 0.0)
+    spec = g.step(g.vmath("DOT_PRODUCT", N, H), g.math("SUBTRACT", 1.0, g.math("MULTIPLY", inputs["Specular"], 0.03)), 0.002)
     spec = g.math("MULTIPLY", g.math("MULTIPLY", spec, lit), spec_on)
     col = g.mix(spec, col, (1, 1, 1, 1), "SCREEN")
     # rim: grazing angles on the lit side
     lw = g.n("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.5
-    rim = g.step(lw.outputs["Facing"], g.math("SUBTRACT", 1.0, g.math("MULTIPLY", I["Rim"], 0.35)), 0.02)
-    rim = g.math("MULTIPLY", g.math("MULTIPLY", rim, lit), g.math("GREATER_THAN", I["Rim"], 0.0))
+    rim = g.step(lw.outputs["Facing"], g.math("SUBTRACT", 1.0, g.math("MULTIPLY", inputs["Rim"], 0.35)), 0.02)
+    rim = g.math("MULTIPLY", g.math("MULTIPLY", rim, lit), g.math("GREATER_THAN", inputs["Rim"], 0.0))
     col = g.mix(g.math("MULTIPLY", rim, 0.6), col, (1, 1, 1, 1), "SCREEN")
     em = g.n("ShaderNodeEmission")
     g.link(col, em.inputs["Color"])
@@ -171,8 +175,8 @@ def _drive_light(sock, sun):
         fc = sock.driver_add("default_value", i)
         d = fc.driver
         d.type = "SCRIPTED"
-        for v in list(d.variables):
-            d.variables.remove(v)
+        while d.variables:
+            d.variables.remove(d.variables[-1])
         var = d.variables.new()
         var.name, var.type = "m", "SINGLE_PROP"
         var.targets[0].id, var.targets[0].data_path = sun, f"matrix_world[2][{i}]"
@@ -197,16 +201,16 @@ def _apply_mat(mat, ng, vals, sun):
         gn.location = out.location.x - 220, out.location.y + 220
     # (re)wire on every run: re-running rebuilds the group, which recreates its sockets and drops links
     if bsdf is not None:
-        bc = bsdf.inputs["Base Color"]
+        bc = bsdf.inputs[BASE_COLOR_SOCKET]
         if bc.is_linked:
-            nt.links.new(bc.links[0].from_socket, gn.inputs["Base Color"])
+            nt.links.new(bc.links[0].from_socket, gn.inputs[BASE_COLOR_SOCKET])
         else:
-            gn.inputs["Base Color"].default_value = bc.default_value
+            gn.inputs[BASE_COLOR_SOCKET].default_value = bc.default_value
     nt.links.new(gn.outputs[0], surf)
     for k, v in vals.items():
         gn.inputs[k].default_value = v
     if sun is not None:
-        _drive_light(gn.inputs["Light Direction"], sun)
+        _drive_light(gn.inputs[LIGHT_DIR_SOCKET], sun)
     return True
 
 
@@ -215,8 +219,8 @@ def _remove_mat(mat):
     rec = json.loads(mat.get(KEY, "{}"))
     out = nt.nodes.get(rec.get("out", ""))
     for nd in [nd for nd in nt.nodes if nd.name.startswith(TAG)]:
-        if nd.inputs.get("Light Direction") is not None:
-            nd.inputs["Light Direction"].driver_remove("default_value")
+        if nd.inputs.get(LIGHT_DIR_SOCKET) is not None:
+            nd.inputs[LIGHT_DIR_SOCKET].driver_remove("default_value")
         nt.nodes.remove(nd)
     if out is not None and "from" in rec and rec["from"][0] in nt.nodes:
         nt.links.new(nt.nodes[rec["from"][0]].outputs[rec["from"][1]], out.inputs["Surface"])
@@ -279,42 +283,83 @@ def _line_art(radius, color):
     return ob.name
 
 
-def run(objects=None, bands=2, shadow_tint=(0.6, 0.55, 0.75), threshold=0.0, softness=0.02, rim=0.0,
-        spec=0.0, lighting="key", light=None, outline=0.004, outline_color=(0.05, 0.04, 0.06),
-        outline_group=None, smooth_normals=False, line_art=False, line_radius=0.002, remove=False, **_):
+def _remove_toon_setup(obs, mats, sc, line_art):
+    for m in mats:
+        _remove_mat(m)
+    for o in obs:
+        md = o.modifiers.get(OUTLINE_MOD)
+        if md:
+            o.modifiers.remove(md)
+        idx = o.data.materials.find(OUTLINE_MAT)
+        if idx >= 0:  # the operator removes the object's slot too (materials.pop leaves it empty)
+            o.active_material_index = idx
+            with bpy.context.temp_override(object=o, active_object=o):
+                bpy.ops.object.material_slot_remove()
+        ca = o.data.color_attributes.get(NORMAL_ATTR)
+        if ca:
+            o.data.color_attributes.remove(ca)
+    if KEY in sc:
+        sc.view_settings.view_transform = sc[KEY]
+        del sc[KEY]
+    la = bpy.data.objects.get(LINEART)
+    if la and line_art:
+        bpy.data.objects.remove(la)
+    return {"ok": True, "removed": sorted(m.name for m in mats), "objects": [o.name for o in obs]}
+
+
+def _apply_hull_outlines(obs, outline, outline_color, outline_group):
+    omat = _outline_material(outline_color)
+    for o in obs:
+        if o.data.materials.find(OUTLINE_MAT) < 0:
+            o.data.materials.append(omat)
+        md = o.modifiers.get(OUTLINE_MOD) or o.modifiers.new(OUTLINE_MOD, "SOLIDIFY")
+        md.thickness, md.offset = outline, 1.0  # grow outward only
+        md.use_flip_normals, md.use_rim, md.use_quality_normals = True, False, True
+        md.material_offset = o.data.materials.find(OUTLINE_MAT)  # shell faces use the outline slot
+        if outline_group:
+            md.vertex_group = outline_group if outline_group in o.vertex_groups else ""
+    return {"modifier": OUTLINE_MOD, "thickness_m": outline}
+
+
+def _apply_toon_extras(res, obs, sc, outline_color, line_art, opts):
+    outline = opts.get("outline", 0.004)
+    if outline > 0:
+        res["outline"] = _apply_hull_outlines(obs, outline, outline_color, opts.get("outline_group"))
+    if opts.get("smooth_normals"):
+        res["outline_normals"] = {
+            o.name: {"attribute": NORMAL_ATTR, "min_z": round(smooth_outline_normals(o), 3)}
+            for o in obs
+        }
+    if line_art:
+        res["line_art"] = _line_art(opts.get("line_radius", 0.002), outline_color)
+        if sc.camera is None:
+            res["warning"] = "Line Art needs a scene camera"
+
+
+def run(objects=None, lighting="key", light=None, remove=False, **opts):
+    """Apply or remove reversible NPR toon shading, hull outlines, smoothed outline normals, and Line Art."""
     bx.object_mode()
     sc = bpy.context.scene
     obs = [o for o in bx.objects(objects) if o.type == "MESH"]
     mats = {s.material for o in obs for s in o.material_slots if s.material and s.material.node_tree
             and s.material.name != OUTLINE_MAT}
+    outline_color = opts.get("outline_color", (0.05, 0.04, 0.06))
+    line_art = bool(opts.get("line_art", False))
     if remove:
-        for m in mats:
-            _remove_mat(m)
-        for o in obs:
-            md = o.modifiers.get(OUTLINE_MOD)
-            if md:
-                o.modifiers.remove(md)
-            idx = o.data.materials.find(OUTLINE_MAT)
-            if idx >= 0:  # the operator removes the object's slot too (materials.pop leaves it empty)
-                o.active_material_index = idx
-                with bpy.context.temp_override(object=o, active_object=o):
-                    bpy.ops.object.material_slot_remove()
-            ca = o.data.color_attributes.get(NORMAL_ATTR)
-            if ca:
-                o.data.color_attributes.remove(ca)
-        if KEY in sc:
-            sc.view_settings.view_transform = sc[KEY]
-            del sc[KEY]
-        la = bpy.data.objects.get(LINEART)
-        if la and line_art:
-            bpy.data.objects.remove(la)
-        return {"ok": True, "removed": sorted(m.name for m in mats), "objects": [o.name for o in obs]}
+        return _remove_toon_setup(obs, mats, sc, line_art)
     if lighting not in ("key", "scene"):
         raise ValueError("--lighting must be key or scene")
     sun = _key_light(light) if lighting == "key" else None
     ng = build_group()
-    vals = {"Bands": float(bands), "Threshold": threshold, "Softness": softness, "Shadow Tint": _lin(shadow_tint),
-            "Rim": rim, "Specular": spec, "Scene Lighting": 1.0 if lighting == "scene" else 0.0}
+    vals = {
+        "Bands": float(opts.get("bands", 2)),
+        "Threshold": opts.get("threshold", 0.0),
+        "Softness": opts.get("softness", 0.02),
+        SHADOW_TINT_SOCKET: _lin(opts.get("shadow_tint", (0.6, 0.55, 0.75))),
+        "Rim": opts.get("rim", 0.0),
+        "Specular": opts.get("spec", 0.0),
+        SCENE_LIGHTING_SOCKET: 1.0 if lighting == "scene" else 0.0,
+    }
     done = [m.name for m in mats if _apply_mat(m, ng, vals, sun)]
     if KEY not in sc:
         sc[KEY] = sc.view_settings.view_transform
@@ -328,25 +373,7 @@ def run(objects=None, bands=2, shadow_tint=(0.6, 0.55, 0.75), threshold=0.0, sof
     no_mat = [o.name for o in obs if not any(s.material for s in o.material_slots)]
     if no_mat:
         res["warning"] = f"no material (skipped): {no_mat}"
-    if outline > 0:
-        omat = _outline_material(outline_color)
-        for o in obs:
-            if o.data.materials.find(OUTLINE_MAT) < 0:
-                o.data.materials.append(omat)
-            md = o.modifiers.get(OUTLINE_MOD) or o.modifiers.new(OUTLINE_MOD, "SOLIDIFY")
-            md.thickness, md.offset = outline, 1.0  # grow outward only
-            md.use_flip_normals, md.use_rim, md.use_quality_normals = True, False, True
-            md.material_offset = o.data.materials.find(OUTLINE_MAT)  # shell faces use the outline slot
-            if outline_group:
-                md.vertex_group = outline_group if outline_group in o.vertex_groups else ""
-        res["outline"] = {"modifier": OUTLINE_MOD, "thickness_m": outline}
-    if smooth_normals:
-        res["outline_normals"] = {o.name: {"attribute": NORMAL_ATTR, "min_z": round(smooth_outline_normals(o), 3)}
-                                  for o in obs}
-    if line_art:
-        res["line_art"] = _line_art(line_radius, outline_color)
-        if sc.camera is None:
-            res["warning"] = "Line Art needs a scene camera"
+    _apply_toon_extras(res, obs, sc, outline_color, line_art, opts)
     return res
 
 

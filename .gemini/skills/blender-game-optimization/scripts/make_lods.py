@@ -14,7 +14,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 
 def cleanup(ob, dist=1e-4):
@@ -31,10 +31,50 @@ def cleanup(ob, dist=1e-4):
     return n0 - len(ob.data.vertices)
 
 
+def _ensure_lod_collection(collection):
+    if not collection:
+        return None
+    col = bpy.data.collections.get(collection) or bpy.data.collections.new(collection)
+    if col.name not in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.link(col)
+    return col
+
+
+def _create_lod_level(src, base, ratio, index, col, symmetry):
+    name = f"{base}_LOD{index}"
+    old = bpy.data.objects.get(name)
+    if old:
+        bpy.data.objects.remove(old)
+    lod = src.copy()
+    lod.data = src.data.copy()
+    lod.name = lod.data.name = name
+    for c in ([col] if col else src.users_collection):
+        c.objects.link(lod)
+    # apply existing modifiers into the copy, then decimate
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(src.evaluated_get(dg))
+    old_me, lod.data = lod.data, me
+    bpy.data.meshes.remove(old_me)
+    me.name = name
+    lod.modifiers.clear()
+    d = lod.modifiers.new("Decimate", "DECIMATE")
+    d.decimate_type = "COLLAPSE"
+    d.ratio = ratio
+    d.use_symmetry = symmetry
+    d.use_collapse_triangulate = True
+    with bpy.context.temp_override(object=lod, active_object=lod, selected_objects=[lod],
+                                   selected_editable_objects=[lod]):
+        bpy.ops.object.modifier_apply(modifier=d.name)
+    lod.hide_set(True)
+    lod.hide_render = True
+    return bx.mesh_tris(lod, evaluated=False)
+
+
 def run(objects=None, ratios=None, symmetry=False, do_cleanup=False, rename=False,
         collection=None, **_):
     bx.object_mode()
     ratios = ratios or [0.5, 0.25, 0.125]
+    col = _ensure_lod_collection(collection)
     out = {}
     for src in bx.objects(objects):
         base = src.name.split("_LOD")[0]
@@ -43,41 +83,9 @@ def run(objects=None, ratios=None, symmetry=False, do_cleanup=False, rename=Fals
             rec["cleanup_removed_verts"] = cleanup(src)
         if rename and not src.name.endswith("_LOD0"):
             src.name = f"{base}_LOD0"
-        col = None
-        if collection:
-            col = bpy.data.collections.get(collection) or bpy.data.collections.new(collection)
-            if col.name not in bpy.context.scene.collection.children:
-                bpy.context.scene.collection.children.link(col)
-        tris0 = bx.mesh_tris(src)
-        rec["LOD0"] = tris0
+        rec["LOD0"] = bx.mesh_tris(src)
         for i, ratio in enumerate(ratios, start=1):
-            name = f"{base}_LOD{i}"
-            old = bpy.data.objects.get(name)
-            if old:
-                bpy.data.objects.remove(old)
-            lod = src.copy()
-            lod.data = src.data.copy()
-            lod.name = lod.data.name = name
-            for c in [col] if col else src.users_collection:
-                c.objects.link(lod)
-            # apply existing modifiers into the copy, then decimate
-            dg = bpy.context.evaluated_depsgraph_get()
-            me = bpy.data.meshes.new_from_object(src.evaluated_get(dg))
-            old_me, lod.data = lod.data, me
-            bpy.data.meshes.remove(old_me)
-            me.name = name
-            lod.modifiers.clear()
-            d = lod.modifiers.new("Decimate", "DECIMATE")
-            d.decimate_type = "COLLAPSE"
-            d.ratio = ratio
-            d.use_symmetry = symmetry
-            d.use_collapse_triangulate = True
-            with bpy.context.temp_override(object=lod, active_object=lod, selected_objects=[lod],
-                                           selected_editable_objects=[lod]):
-                bpy.ops.object.modifier_apply(modifier=d.name)
-            lod.hide_set(True)
-            lod.hide_render = True
-            rec[f"LOD{i}"] = bx.mesh_tris(lod, evaluated=False)
+            rec[f"LOD{i}"] = _create_lod_level(src, base, ratio, i, col, symmetry)
         out[src.name] = rec
     return {"ok": True, "lods": out,
             "screen_size_hint": {"LOD1": 0.5, "LOD2": 0.25, "LOD3": 0.125},

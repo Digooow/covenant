@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EnvironmentInjector,
   OnDestroy,
   PLATFORM_ID,
   computed,
@@ -24,31 +25,26 @@ import {
 import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
 import { QualityStore } from '../../core/stores/quality.store';
+import { WorldSessionStore } from '../../core/stores/world-session.store';
 import { SandboxHudComponent } from '../../shared/sandbox-hud/sandbox-hud.component';
 import type {
   HudInventoryItem,
   HudJournalEntry,
 } from '../../shared/sandbox-hud/sandbox-hud.models';
 import {
+  SYNC_STATUS_LABELS,
   activeCharacterJournalEntry,
   hotbarJournalEntry,
   toHudVitals,
 } from './world-sandbox-hud.mappers';
-import { WorldSyncStore, type WorldSyncStatus } from './services/world-sync.store';
+import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
+import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
 import { WorldTouchControlsComponent } from './touch-controls/world-touch-controls.component';
-
-const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
-  idle: 'Sincronização inativa',
-  connecting: 'Conectando ao mundo…',
-  online: 'Sincronizado',
-  offline: 'Offline · modo solo',
-  unauthenticated: 'Sessão expirada · modo solo',
-};
 
 @Component({
   selector: 'cov-world-sandbox-page',
-  imports: [SandboxHudComponent, WorldTouchControlsComponent],
+  imports: [SandboxHudComponent, WorldSessionControlsComponent, WorldTouchControlsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [WorldSyncStore, WorldTouchInputStore],
   templateUrl: './world-sandbox-page.component.html',
@@ -63,6 +59,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly roster = inject(ActiveCharacterStore);
   private readonly quality = inject(QualityStore);
   private readonly loadMounter = inject(WORLD_SANDBOX_MOUNTER);
+  private readonly session = inject(WorldSessionStore);
   readonly sync = inject(WorldSyncStore);
   private readonly touchInput = inject(WorldTouchInputStore);
   readonly mapLayout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
@@ -122,6 +119,14 @@ export class WorldSandboxPageComponent implements OnDestroy {
     return entries;
   });
 
+  private readonly suspension = effect(
+    () => {
+      const suspended = this.session.phase() !== 'playing';
+      if (this.sceneState() === 'ready') this.controller?.setSuspended(suspended);
+    },
+    { injector: inject(EnvironmentInjector), manualCleanup: true },
+  );
+
   constructor() {
     effect(() => {
       if (this.auth.isAuthenticated()) {
@@ -157,6 +162,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.disposed = true;
+    this.suspension.destroy();
     this.controller?.dispose();
     this.controller = null;
   }

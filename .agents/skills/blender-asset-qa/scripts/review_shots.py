@@ -18,7 +18,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 DIRS = {"front": (0, -1, 0.15), "back": (0, 1, 0.15), "right": (1, 0, 0.15), "left": (-1, 0, 0.15),
         "top": (0, -0.001, 1), "bottom": (0, 0.001, -1), "three_quarter": (1, -1, 0.6)}
@@ -32,6 +32,76 @@ def _bounds(obs):
     return (lo + hi) / 2, max((hi - lo).length / 2, 1e-3)
 
 
+def _grid_cols(count):
+    if count <= 3:
+        return count
+    return 2 if count == 4 else 3
+
+
+def _snapshot_render_state(sc):
+    r, sh = sc.render, sc.display.shading
+    return {
+        "engine": r.engine, "rx": r.resolution_x, "ry": r.resolution_y,
+        "pct": r.resolution_percentage, "fp": r.filepath, "cam": sc.camera,
+        "light": sh.light, "color": sh.color_type, "cavity": sh.show_cavity,
+        "outline": sh.show_object_outline, "transp": r.film_transparent,
+    }
+
+
+def _restore_render_state(sc, saved, hidden, temp):
+    r, sh = sc.render, sc.display.shading
+    for o in temp:
+        data = o.data if o.type == "CAMERA" else None
+        bpy.data.objects.remove(o)
+        if data:
+            bpy.data.cameras.remove(data)
+    for o, h in hidden.items():
+        o.hide_render = h
+    r.engine, r.resolution_x, r.resolution_y = saved["engine"], saved["rx"], saved["ry"]
+    r.resolution_percentage, r.filepath, sc.camera = saved["pct"], saved["fp"], saved["cam"]
+    r.film_transparent = saved["transp"]
+    sh.light, sh.color_type, sh.show_cavity = saved["light"], saved["color"], saved["cavity"]
+    sh.show_object_outline = saved["outline"]
+
+
+def _setup_wire_overlays(sc, obs, temp):
+    wire_t = _bounds(obs)[1] * 0.006
+    for o in obs:
+        if o.type != "MESH":
+            continue
+        w = o.copy()
+        w.data = o.data
+        w.modifiers.new("QA_Wire", "WIREFRAME").thickness = wire_t
+        w.color = (0, 0, 0, 1)
+        sc.collection.objects.link(w)
+        temp.append(w)
+        o.color = (0.8, 0.8, 0.8, 1)
+
+
+def _tile_contact_sheet(paths, res, out):
+    imgs = []
+    for p in paths:
+        im = bpy.data.images.load(p, check_existing=False)
+        a = np.empty(res * res * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        imgs.append(a.reshape(res, res, 4))
+        bpy.data.images.remove(im)
+    cols = _grid_cols(len(imgs))
+    rows = math.ceil(len(imgs) / cols)
+    sheet = np.empty((rows * res, cols * res, 4), dtype=np.float32)
+    sheet[:] = imgs[0][0, 0]
+    for i, a in enumerate(imgs):
+        rr, cc = rows - 1 - i // cols, i % cols
+        sheet[rr * res:(rr + 1) * res, cc * res:(cc + 1) * res] = a
+    im = bpy.data.images.new("QA_Sheet", cols * res, rows * res, alpha=True)
+    im.pixels.foreach_set(sheet.ravel())
+    im.filepath_raw = out
+    im.file_format = "PNG"
+    im.save()
+    bpy.data.images.remove(im)
+    return cols, rows
+
+
 def run(objects=None, out="", views=None, mode="solid", res=512, **_):
     bx.object_mode()
     obs = bx.objects(objects, types=("MESH", "CURVE", "FONT", "SURFACE", "CURVES", "VOLUME"))
@@ -42,22 +112,18 @@ def run(objects=None, out="", views=None, mode="solid", res=512, **_):
     out = bpy.path.abspath(out) if out else os.path.join(
         os.path.dirname(bpy.data.filepath) or tempfile.gettempdir(), "review_sheet.png")
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-
-    # snapshot settings we touch, restore after
-    r, sh = sc.render, sc.display.shading
-    saved = dict(engine=r.engine, rx=r.resolution_x, ry=r.resolution_y, pct=r.resolution_percentage,
-                 fp=r.filepath, cam=sc.camera, light=sh.light, color=sh.color_type,
-                 cavity=sh.show_cavity, outline=sh.show_object_outline, transp=r.film_transparent)
+    saved = _snapshot_render_state(sc)
     hidden = {o: o.hide_render for o in sc.objects}
     temp = []
     try:
         for o in sc.objects:
             o.hide_render = o not in obs
+        r, sh = sc.render, sc.display.shading
         r.engine = "BLENDER_WORKBENCH"
         r.resolution_x = r.resolution_y = res
         r.resolution_percentage = 100
         r.film_transparent = False
-        if hasattr(r.image_settings, "media_type"):  # 5.x only; 4.2 needs file_format alone
+        if hasattr(r.image_settings, "media_type"):
             r.image_settings.media_type = "IMAGE"
         r.image_settings.file_format = "PNG"
         sh.light = "STUDIO"
@@ -65,18 +131,7 @@ def run(objects=None, out="", views=None, mode="solid", res=512, **_):
         sh.show_object_outline = True
         sh.color_type = {"random": "RANDOM", "material": "MATERIAL", "wire": "OBJECT"}.get(mode, "SINGLE")
         if mode == "wire":
-            wire_t = _bounds(obs)[1] * 0.006
-            for o in obs:
-                if o.type != "MESH":
-                    continue
-                w = o.copy()
-                w.data = o.data
-                w.modifiers.new("QA_Wire", "WIREFRAME").thickness = wire_t
-                w.color = (0, 0, 0, 1)
-                sc.collection.objects.link(w)
-                temp.append(w)
-                o.color = (0.8, 0.8, 0.8, 1)
-
+            _setup_wire_overlays(sc, obs, temp)
         cam_data = bpy.data.cameras.new("QA_Cam")
         cam_data.lens = 50
         cam = bpy.data.objects.new("QA_Cam", cam_data)
@@ -86,8 +141,7 @@ def run(objects=None, out="", views=None, mode="solid", res=512, **_):
         center, radius = _bounds(obs)
         fov = 2 * math.atan(cam_data.sensor_width / (2 * cam_data.lens))
         dist = radius / math.sin(fov / 2) * 1.05
-        cam_data.clip_end = dist * 4
-        cam_data.clip_start = dist / 1000
+        cam_data.clip_end, cam_data.clip_start = dist * 4, dist / 1000
         paths = []
         for v in views:
             d = Vector(DIRS[v] if isinstance(v, str) else v).normalized()
@@ -97,42 +151,9 @@ def run(objects=None, out="", views=None, mode="solid", res=512, **_):
             r.filepath = p
             bpy.ops.render.render(write_still=True)
             paths.append(p)
-
-        # tile into a contact sheet
-        imgs = []
-        for p in paths:
-            im = bpy.data.images.load(p, check_existing=False)
-            a = np.empty(res * res * 4, dtype=np.float32)
-            im.pixels.foreach_get(a)
-            imgs.append(a.reshape(res, res, 4))
-            bpy.data.images.remove(im)
-        n = len(imgs)
-        cols = n if n <= 3 else 2 if n == 4 else 3  # 1-3 views in one row: no empty cells
-        rows = math.ceil(n / cols)
-        sheet = np.empty((rows * res, cols * res, 4), dtype=np.float32)
-        sheet[:] = imgs[0][0, 0]  # unused cells take the render background, not white
-        for i, a in enumerate(imgs):
-            rr, cc = rows - 1 - i // cols, i % cols  # pixel rows are bottom-up
-            sheet[rr * res:(rr + 1) * res, cc * res:(cc + 1) * res] = a
-        im = bpy.data.images.new("QA_Sheet", cols * res, rows * res, alpha=True)
-        im.pixels.foreach_set(sheet.ravel())
-        im.filepath_raw = out
-        im.file_format = "PNG"
-        im.save()
-        bpy.data.images.remove(im)
+        cols, rows = _tile_contact_sheet(paths, res, out)
     finally:
-        for o in temp:
-            data = o.data if o.type == "CAMERA" else None
-            bpy.data.objects.remove(o)
-            if data:
-                bpy.data.cameras.remove(data)
-        for o, h in hidden.items():
-            o.hide_render = h
-        r.engine, r.resolution_x, r.resolution_y = saved["engine"], saved["rx"], saved["ry"]
-        r.resolution_percentage, r.filepath, sc.camera = saved["pct"], saved["fp"], saved["cam"]
-        r.film_transparent = saved["transp"]
-        sh.light, sh.color_type, sh.show_cavity = saved["light"], saved["color"], saved["cavity"]
-        sh.show_object_outline = saved["outline"]
+        _restore_render_state(sc, saved, hidden, temp)
     return {"ok": True, "sheet": out, "views": paths, "layout": f"{cols}x{rows}", "order": views}
 
 

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { scanRepositorySecrets, validatePrismaSchema } from './ci-parity-checks.mjs';
 import { detectSonarCpdClones, formatSonarCpdClone, isCpdExcluded } from './sonar-cpd-parity.mjs';
 import { findExecutable } from './resolve-executable.mjs';
-import { formatParityFinding, scanFileParity } from './sonar-parity-rules.mjs';
+import { checkMarkdownParity, formatParityFinding, scanFileParity } from './sonar-parity-rules.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -34,13 +34,31 @@ export function isPrettierTrackedFile(rel) {
   return PRETTIER_PATTERNS.some((pattern) => pattern.test(normalized));
 }
 
+export function isMarkdownTrackedFile(rel) {
+  const normalized = normalizeRelPath(rel);
+  if (!normalized.endsWith('.md')) {
+    return false;
+  }
+  if (
+    normalized.startsWith('art-source/') ||
+    normalized.startsWith('docs/privado/') ||
+    normalized.includes('/privado/')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function isParityTrackedFile(rel) {
   const normalized = normalizeRelPath(rel);
   const inTrackedRoot =
     normalized.startsWith('apps/') ||
     normalized.startsWith('packages/') ||
     normalized.startsWith('scripts/') ||
-    normalized.startsWith('infra/');
+    normalized.startsWith('infra/') ||
+    normalized.startsWith('.agents/') ||
+    normalized.startsWith('.claude/') ||
+    normalized.startsWith('.gemini/');
   if (!inTrackedRoot) {
     return false;
   }
@@ -167,6 +185,13 @@ export function runFastCommitChecks(repoRoot = REPO_ROOT) {
     const content = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     const parityFindings = scanFileParity(rel, content);
     failures.push(...parityFindings.map((item) => formatParityFinding(item)));
+  }
+
+  const markdownFiles = stagedFiles.filter((rel) => isMarkdownTrackedFile(rel));
+  for (const rel of markdownFiles) {
+    const content = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+    const mdFindings = checkMarkdownParity(rel, content);
+    failures.push(...mdFindings.map((item) => formatParityFinding(item)));
   }
 
   const prettierFiles = stagedFiles.filter((rel) => isPrettierTrackedFile(rel));

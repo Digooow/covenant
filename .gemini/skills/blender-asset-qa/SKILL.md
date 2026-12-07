@@ -9,9 +9,20 @@ metadata:
 
 # Asset QA (review gate)
 
+## No Covenant (leia primeiro)
+
+Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
+
+- Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
+- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
+- Rode este portão técnico **e depois** o `arte-portao-de-qualidade` (G0–G11). Este não substitui aquele.
+- Perfil padrão: `--profile game`. Para personagem do mundo, confira também o orçamento do LOD (`world` ≈ 1.800, `studio` ≈ 4.500 triângulos).
+
 Never assume a generated or edited mesh is correct. Check it with numbers, then look at it.
 
 ## Procedure
+
 1. **Automated check**, passing one asset's objects together:
    `scripts/qa_check.py -- --objects Body Head Hat --profile game`
    Profiles: `game` (default), `render` (lenient), `print` (watertight required), `roblox` (20k tris/mesh, watertight, no n-gons, ≤4 influences).
@@ -22,8 +33,9 @@ Never assume a generated or edited mesh is correct. Check it with numbers, then 
 4. Report: tris per object, issues fixed, and remaining accepted warnings.
 
 ## What each finding means → fix
+
 | Finding | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `zfighting` A<->B | two surfaces facing the same way within `--eps` (1 mm) that overlap | delete the hidden duplicate, or offset ≥ 2–5 mm along the normal, or boolean/merge them |
 | `back_to_back` | faces touching with opposite normals (boxes glued face-to-face) | delete the hidden faces (wasted tris, bake artifacts) |
 | `floating` | island/object not touching any other part within `--tol` | move it to make contact (snap), bridge it, or join and merge. If floating is intended (sparks, UI), check it separately |
@@ -45,6 +57,7 @@ Never assume a generated or edited mesh is correct. Check it with numbers, then 
 | unused slot / Non-Color base color | leftovers, wrong tag | remove the slot; base color and emission are sRGB |
 
 ## Manual checks the script can't fully judge
+
 - **Silhouette and proportions** at the target camera distance. Compare with references and real-world size (`ob.dimensions`).
 - **Shading artifacts**: smoothing on hard edges (needs sharp edges/weighted normals), and pinching at poles on curved surfaces.
 - **Intersections that look wrong** (a leg clipping a seat), even though they're "attached".
@@ -53,6 +66,7 @@ Never assume a generated or edited mesh is correct. Check it with numbers, then 
 - **Material assignment**: slots and color spaces are checked automatically. Still look at whether each part got the *intended* material.
 
 ## Tuning
+
 - `--eps` is the z-fight distance. Raise it to 0.005 for large environment scenes, and lower it to 0.0002 for tiny jewelry.
 - `--tol` is the contact tolerance for detached parts. Raise it for chunky kitbash.
 - `--no-modifiers` checks the base mesh. By default the evaluated (modifier) result is checked, which is what gets exported.

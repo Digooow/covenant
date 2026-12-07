@@ -134,21 +134,23 @@ SCAN 0 MATCH covenant:* COUNT 100
 1. No **Portal Azure**, abra o Container App **`covenant-api`** (Resource Group **`rg-covenant-prod`**) → **Monitoring** → **Log stream** para acompanhar os logs JSON do `StructuredLoggerService` ao vivo (filtrando por `"level":"error"`).
 2. Pelo terminal local autenticado no Azure CLI:
 
-```bash
-az containerapp logs show \
-  --name covenant-api \
-  --resource-group rg-covenant-prod \
-  --follow
-```
+   ```bash
+   az containerapp logs show \
+     --name covenant-api \
+     --resource-group rg-covenant-prod \
+     --follow
+   ```
 
 3. **Endpoint protegido já existente (`GET /api/v1/system/telemetry`):**
    - Já implementado em [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts), exigindo `@Roles('MODERATOR', 'ADMIN')` e `@Scopes('ops:audit')`.
    - Para consultar com sua própria conta em produção:
      1. Crie sua conta normalmente em `https://covenant-game.pages.dev/`, verifique o e-mail e ative o **MFA (TOTP ou Passkey)**.
      2. Promova apenas a **sua** conta no SQL Editor do Neon (bootstrap administrativo seguro, sem rota HTTP pública):
+
         ```sql
         UPDATE "Account" SET role = 'ADMIN' WHERE username = 'seu_username';
         ```
+
      3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `https://covenant-game.pages.dev/api/v1/system/telemetry` autenticado no navegador.
 
 ### 2.6. Entregabilidade de E-mails (Resend)

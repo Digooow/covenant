@@ -8,6 +8,7 @@ description: Use ao projetar ou implementar HUD, janelas, botões, barras de vit
 Leia `docs/direcao-de-arte/privado/07-ui-hud-molduras-icones-e-tipografia.md`. Tokens: `docs/direcao-de-arte/privado/tokens/_game-tokens.scss`. Combine com as regras do repositório (Angular standalone + signals, SOLID, componentes ≤ ~150 linhas, `P0-CI`/SonarQube).
 
 ## Regras duras
+
 - **Só `--game-*`.** Zero hex literal fora de `_game-tokens.scss`; nenhum prefixo de CSS fora do namespace `--game-*` (REQ-ART-02).
 - **Material, não vidro:** ferro + latão + couro/madeira + pergaminho. Sem glassmorphism, sem gradiente roxo→azul, sem `border-radius` de SaaS (use chanfro 6/12/24 px).
 - **Moldura 9-slice** oficial (canto 24, borda 12) gerada pela Fábrica de Molduras (doc 06 §4).
@@ -18,6 +19,7 @@ Leia `docs/direcao-de-arte/privado/07-ui-hud-molduras-icones-e-tipografia.md`. T
 - **Movimento:** 110/140/220 ms, easing `cubic-bezier(0.22,1,0.36,1)`; respeitar `prefers-reduced-motion` e `data-perf-tier='lite'`.
 
 ## Fluxo
+
 1. Liste os componentes e **especifique ícones/molduras/fonte antes de codar**.
 2. Reutilize o que já existe em `apps/web` (não duplique primitivos).
 3. Implemente com tokens; cubra loading/empty/error/mutating.

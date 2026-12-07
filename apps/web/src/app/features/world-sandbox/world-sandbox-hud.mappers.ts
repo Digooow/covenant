@@ -1,9 +1,18 @@
 import type { CharacterSheet, CharacterVitalsState } from '@covenant/shared';
+import type { WorldSyncStatus } from './services/world-sync.store';
 import type {
   HudInventoryItem,
   HudJournalEntry,
   HudVitalsSnapshot,
 } from '../../shared/sandbox-hud/sandbox-hud.models';
+
+export const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
+  idle: 'Sincronização inativa',
+  connecting: 'Conectando ao mundo…',
+  online: 'Sincronizado',
+  offline: 'Offline · modo solo',
+  unauthenticated: 'Sessão expirada · modo solo',
+};
 
 export const DEFAULT_SANDBOX_VITALS: HudVitalsSnapshot = {
   hpCurrent: 160,

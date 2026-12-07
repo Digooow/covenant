@@ -26,15 +26,18 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   '.mp3': 'audio/mpeg',
 };
 
-function createAccountPayload() {
+function createAccountPayload(role: 'PLAYER' | 'ADMIN' = 'PLAYER') {
   return {
-    id: '550e8400-e29b-41d4-a716-446655440000',
-    username: 'KaelNorte',
-    email: 'kael@covenant.dev',
+    id:
+      role === 'ADMIN'
+        ? '550e8400-e29b-41d4-a716-446655440010'
+        : '550e8400-e29b-41d4-a716-446655440000',
+    username: role === 'ADMIN' ? 'WardenAdmin' : 'KaelNorte',
+    email: role === 'ADMIN' ? 'admin@covenant.dev' : 'kael@covenant.dev',
     emailVerifiedAt: new Date().toISOString(),
-    mfaEnabled: false,
+    mfaEnabled: role === 'ADMIN',
     hasPassword: true,
-    role: 'PLAYER',
+    role,
     lastMapId: 'covenant-haven',
     lastX: 400,
     lastY: 320,
@@ -81,43 +84,63 @@ function serveStaticAsset(pathname: string, res: http.ServerResponse): void {
   fs.createReadStream(targetPath).pipe(res);
 }
 
-function handleAuthRoute(
+function writeAuthSessionJson(
+  res: http.ServerResponse,
+  role: 'PLAYER' | 'ADMIN',
+  extraHeaders?: Record<string, string>,
+): void {
+  writeJson(
+    res,
+    200,
+    {
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: [],
+      expiresInSec: 900,
+      account: createAccountPayload(role),
+    },
+    extraHeaders,
+  );
+}
+
+function handleSessionProbe(req: http.IncomingMessage, res: http.ServerResponse): void {
+  const cookieHeader = req.headers.cookie ?? '';
+  if (cookieHeader.includes('covenant_session=e2e-admin-1')) {
+    writeAuthSessionJson(res, 'ADMIN');
+    return;
+  }
+  if (cookieHeader.includes('covenant_session=e2e-sid-1')) {
+    writeAuthSessionJson(res, 'PLAYER');
+    return;
+  }
+  writeJson(res, 200, { authenticated: false, canRefresh: false });
+}
+
+async function handleLoginPost(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const rawBody = await readRequestBody(req);
+  const parsedBody = rawBody ? (JSON.parse(rawBody) as { readonly email?: string }) : {};
+  const role = parsedBody.email === 'admin@covenant.dev' ? 'ADMIN' : 'PLAYER';
+  const cookieSid = role === 'ADMIN' ? 'e2e-admin-1' : 'e2e-sid-1';
+  writeAuthSessionJson(res, role, {
+    'Set-Cookie': `covenant_session=${cookieSid}; HttpOnly; Path=/; SameSite=Lax`,
+  });
+}
+
+async function handleAuthRoute(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
-): boolean {
-  const hasSessionCookie = (req.headers.cookie ?? '').includes('covenant_session=e2e-sid-1');
-
+): Promise<boolean> {
   if (pathname === '/api/v1/auth/providers') {
     writeJson(res, 200, { googleEnabled: false, webauthnEnabled: true });
     return true;
   }
   if (pathname === '/api/v1/auth/session') {
-    const body = hasSessionCookie
-      ? {
-          authenticated: true,
-          sessionState: 'AUTHENTICATED',
-          mfaMethods: [],
-          expiresInSec: 900,
-          account: createAccountPayload(),
-        }
-      : { authenticated: false, canRefresh: false };
-    writeJson(res, 200, body);
+    handleSessionProbe(req, res);
     return true;
   }
   if (pathname === '/api/v1/auth/login' && req.method === 'POST') {
-    writeJson(
-      res,
-      200,
-      {
-        authenticated: true,
-        sessionState: 'AUTHENTICATED',
-        mfaMethods: [],
-        expiresInSec: 900,
-        account: createAccountPayload(),
-      },
-      { 'Set-Cookie': 'covenant_session=e2e-sid-1; HttpOnly; Path=/; SameSite=Lax' },
-    );
+    await handleLoginPost(req, res);
     return true;
   }
   if (pathname === '/api/v1/auth/logout' && req.method === 'POST') {
@@ -158,7 +181,7 @@ async function handleApiRoute(
     writeJson(res, 202, { accepted: true, count: 1 });
     return true;
   }
-  if (handleAuthRoute(req, res, pathname)) {
+  if (await handleAuthRoute(req, res, pathname)) {
     return true;
   }
   if (

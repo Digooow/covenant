@@ -3,8 +3,9 @@
 Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Format: **old → new** (version).
 
 ## Core / properties
+
 | Old | New |
-|---|---|
+| --- | --- |
 | `scene["cycles"]`, dict access to `bpy.props` values | attribute access only; ID-props and RNA props are separate (5.0) |
 | `bpy.props` `get` without `set` for read-only | `options={'READ_ONLY'}`; `set` without `get` is an error (5.0) |
 | `get_transform`/`set_transform` | new prop callbacks that keep default storage (5.0) |
@@ -16,8 +17,9 @@ Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Form
 | mathutils float64 buffers | float32 buffers; numpy views are non-contiguous (5.0) |
 
 ## Mesh / modeling
+
 | Old | New |
-|---|---|
+| --- | --- |
 | `mesh.use_auto_smooth`, `auto_smooth_angle` | removed (4.1). Use `bpy.ops.object.shade_smooth_by_angle(angle=…)` or the "Smooth by Angle" modifier asset (`shade_auto_smooth`) |
 | `mesh.calc_normals_split()`, `loop.normal` | `mesh.corner_normals` (read-only), `mesh.normals_domain` (4.1) |
 | custom normals need auto smooth | they work directly: `mesh.normals_split_custom_set(...)` (4.1) |
@@ -32,8 +34,9 @@ Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Form
 | `brush.use_automasking_*`, `automasking_*` | `brush.mesh_automasking_settings.*` (5.2) |
 
 ## Nodes
+
 | Old | New |
-|---|---|
+| --- | --- |
 | `ng.inputs.new()` / `ng.outputs.new()` | `ng.interface.new_socket(name, in_out='INPUT', socket_type='NodeSocketFloat')` (4.0) |
 | `mod["Socket_2"] = 1.0`, `mod["Socket_2_use_attribute"]` | `mod.properties.inputs.Socket_2.value = 1.0`; `.type = "ATTRIBUTE"`; `.attribute_name` (5.2). Use `getattr(mod.properties.inputs, sock.identifier)` |
 | Compare / Random Value socket identifiers | changed (5.2): look up by name, not identifier |
@@ -48,8 +51,9 @@ Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Form
 | Point Density texture node | removed (5.0) |
 
 ## Materials / rendering
+
 | Old | New |
-|---|---|
+| --- | --- |
 | engine `BLENDER_EEVEE_NEXT` (4.2–4.5) | `BLENDER_EEVEE` (5.0) |
 | `material.blend_method`, `shadow_method` | `material.surface_render_method` = `DITHERED` / `BLENDED`; `shadow_method` removed (4.2). Use `visible_shadow` on the object |
 | `scene.eevee.use_gtao`, `gtao_distance` | removed; `view_layer.eevee.ambient_occlusion_distance` (5.0) |
@@ -60,8 +64,9 @@ Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Form
 | `bgl`, `Image.bindcode`, GLSL-source shaders | `gpu` module, `gpu.texture.from_image()` (5.0) |
 
 ## Animation / rigging
+
 | Old | New |
-|---|---|
+| --- | --- |
 | `action.fcurves`, `action.groups`, `action.id_root` | slotted/layered actions. `cb = anim_utils.action_ensure_channelbag_for_slot(action, slot)` → `cb.fcurves.new/ensure/find`, `cb.groups`; `slot.target_id_type` (removed in 5.0; slots since 4.4) |
 | `fcurves.new(path, index, action_group)` | `cb.fcurves.new(path, index=0, group_name="")` |
 | assigning `animation_data.action` was enough | also set/check `animation_data.action_slot` (auto-picked on assign if suitable) |
@@ -71,8 +76,9 @@ Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Form
 | `context.space_data.action` | removed (5.0) |
 
 ## Add-ons / UI / misc
+
 | Old | New |
-|---|---|
+| --- | --- |
 | `bl_info` dict add-on | extension with `blender_manifest.toml` (4.2). Legacy add-ons still load |
 | `UILayout.template_list(columns=)` | no effect (deprecated 5.1) |
 | `UIList.layout_type = "GRID"` | removed (5.0) |
@@ -86,8 +92,9 @@ Each row was verified against Blender 5.2.3; the 5.3 section against 5.3.0. Form
 | log output format | changed (5.0). Don't regex-parse the render progress |
 
 ## 5.3 changes (verified on 5.3.0)
+
 | Old | New |
-|---|---|
+| --- | --- |
 | one compositor tree per scene | effects stack `scene.compositor_effects` (`SceneCompositorEffect.node_group`, `enable_for_render`). `scene.compositing_node_group` still works: it gets/sets the **active** effect's group and creates one if none exists |
 | GN Import PLY output `Mesh` | `Geometry` (point cloud for Gaussian-splat PLYs, mesh otherwise). New `GeometryNodeImportSPZ`, `bpy.ops.wm.spz_import` |
 | — | `PointCloud.type` = `POINTS` / `GAUSSIAN_SPLAT` (attributes `scale`, `rotation`, `radiance:base`, `radiance:sh_N`) |

@@ -25,7 +25,7 @@ const DEFAULT_SEO_SPEC: RouteSeoSpec = {
   prefix: '/',
   title: 'Covenant — RPG Autoral Estilizado',
   description:
-    'Covenant Engine: RPG autoral estilizado sem classes com Estúdio 3D em Babylon.js + Havok e mundo vivo.',
+    'Covenant: RPG sandbox estilizado sem classes com forja 3D, evolução pela prática e mundo vivo compartilhado.',
   indexable: true,
 };
 
@@ -34,13 +34,13 @@ const ROUTE_SEO_SPECS: readonly RouteSeoSpec[] = (
     [
       '/inicio',
       'Portal do Aventureiro — Covenant',
-      'Central de módulos, personagem ativo e pulso em tempo real do Covenant Engine.',
+      'Central do aventureiro no Covenant: forje seu herói sem classes, acompanhe crônicas e entre no mundo vivo.',
       true,
     ],
     [
       '/personagem',
       'Estúdio de Personagem 3D — Covenant',
-      'Crie seu personagem sem classes com 7 atributos, radar heptagonal e prévia 3D em Babylon.js + Havok.',
+      'Crie seu personagem sem classes com 7 atributos, radar heptagonal e forja 3D interativa.',
       true,
     ],
     [
@@ -58,13 +58,13 @@ const ROUTE_SEO_SPECS: readonly RouteSeoSpec[] = (
     [
       '/mundo',
       'Mundo Vivo — Covenant',
-      'Exploração 3D e sincronização multi-jogador do Covenant Engine.',
+      'Exploração 3D e presença em tempo real pelas terras vivas de Covenant.',
       false,
     ],
     [
       '/combate',
       'Arena & Guildas — Covenant',
-      'Sistema tático sem classes e contratos de guilda do Covenant Engine.',
+      'Combate tático sem classes e contratos de guilda em Covenant.',
       false,
     ],
     [

@@ -53,7 +53,7 @@ def cli(run, p):
             bpy.ops.wm.save_as_mainfile(filepath=bpy.path.abspath(save))
             result["saved"] = save
         emit(result)
-    except Exception as e:  # report, don't dump a traceback into agent context
+    except (ArithmeticError, AttributeError, LookupError, OSError, RuntimeError, TypeError, ValueError) as e:  # report, don't dump a traceback into agent context
         emit({"ok": False, "error": f"{type(e).__name__}: {e}"})
         if bpy.app.background:
             sys.exit(1)

@@ -1,6 +1,7 @@
 # bpy patterns (Blender 5.2, each block runs standalone; CI executes them)
 
 ## Create a mesh from data (fastest, no operators)
+
 ```python
 import bpy
 verts = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
@@ -12,6 +13,7 @@ bpy.context.scene.collection.objects.link(ob)
 ```
 
 ## bmesh edit (object mode) and write back
+
 ```python
 import bpy, bmesh
 me = bpy.data.meshes.new("BM"); ob = bpy.data.objects.new("BM", me)
@@ -22,9 +24,11 @@ bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.05, segments=2, affect="EDGES", p
 bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
 bm.to_mesh(me); bm.free()
 ```
+
 In Edit Mode use `bm = bmesh.from_edit_mesh(me)` … `bmesh.update_edit_mesh(me)` and don't free it.
 
 ## numpy bulk read/write (100x faster than Python loops)
+
 ```python
 import bpy, numpy as np
 me = bpy.data.meshes.new("NP"); me.from_pydata([(0,0,0),(1,0,0),(0,1,0)], [], [(0,1,2)])
@@ -35,6 +39,7 @@ me.vertices.foreach_set("co", co.ravel()); me.update()
 ```
 
 ## Generic attributes (float/int/bool/color on any domain)
+
 ```python
 import bpy
 me = bpy.data.meshes.new("Attr"); me.from_pydata([(0,0,0),(1,0,0),(0,1,0)], [], [(0,1,2)])
@@ -45,6 +50,7 @@ me.color_attributes.active_color = col
 ```
 
 ## Operator with context override (works headless)
+
 ```python
 import bpy
 me = bpy.data.meshes.new("Ov"); me.from_pydata([(0,0,0),(1,0,0),(0,1,0)], [], [(0,1,2)])
@@ -56,6 +62,7 @@ with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob
 ```
 
 ## Evaluated mesh (modifiers applied) without changing the object
+
 ```python
 import bpy
 me = bpy.data.meshes.new("Ev"); me.from_pydata([(0,0,0),(1,0,0),(0,1,0)], [], [(0,1,2)])
@@ -69,6 +76,7 @@ baked = bpy.data.meshes.new_from_object(eo)  # persistent copy, if you need one
 ```
 
 ## Materials: find nodes by type, link textures
+
 ```python
 import bpy
 mat = bpy.data.materials.new("M")            # already has Principled + Output (5.0+)
@@ -82,6 +90,7 @@ bsdf.inputs["Roughness"].default_value = 0.6
 ```
 
 ## Geometry Nodes modifier inputs (5.2 RNA API)
+
 ```python
 import bpy
 ng = bpy.data.node_groups.new("GN", "GeometryNodeTree")
@@ -97,6 +106,7 @@ getattr(mod.properties.inputs, sock.identifier).value = 2.0
 ```
 
 ## Keyframes with slotted actions (5.0+)
+
 ```python
 import bpy
 from bpy_extras import anim_utils
@@ -110,9 +120,11 @@ for i in range(3):
     fc = cb.fcurves.ensure("location", index=i, group_name="Object Transforms")
     fc.keyframe_points.insert(1, 0.0); fc.keyframe_points.insert(24, 2.0 if i == 0 else 0.0)
 ```
+
 The simple route works too: `ob.keyframe_insert("location", frame=1)` creates the action and slot.
 
 ## Drivers
+
 ```python
 import bpy
 ob = bpy.data.objects.new("Drv", None); bpy.context.scene.collection.objects.link(ob)
@@ -123,9 +135,11 @@ v = d.variables.new(); v.name = "x"; v.type = "TRANSFORMS"
 v.targets[0].id = ctl; v.targets[0].transform_type = "LOC_X"; v.targets[0].transform_space = "LOCAL_SPACE"
 d.expression = "x * 0.5"
 ```
+
 Prefer simple expressions (`var`, `x*0.5`, `max(a,b)`), which run without Python auto-exec. Use `d.type="SUM"/"AVERAGE"` when possible.
 
 ## Append / link from another .blend
+
 ```python
 import bpy, os, tempfile
 src = os.path.join(tempfile.gettempdir(), "bas_lib.blend")
@@ -134,9 +148,11 @@ bpy.data.libraries.write(src, {bpy.data.materials["LibMat"]}, fake_user=True)
 with bpy.data.libraries.load(src, link=False) as (data_from, data_to):  # link=True to link
     data_to.materials = [n for n in data_from.materials if n == "LibMat"]
 ```
+
 Linked objects need a library override to be edited: `ob.override_hierarchy_create(scene, view_layer)`.
 
 ## Collections and safe naming
+
 ```python
 import bpy
 def ensure_collection(name, parent=None):
@@ -150,6 +166,7 @@ ensure_collection("Export").objects.link(ob)
 ```
 
 ## Apply transforms without selection juggling
+
 ```python
 import bpy
 from mathutils import Matrix
@@ -161,9 +178,11 @@ loc, rot, sca = ob.matrix_basis.decompose()
 ob.data.transform(Matrix.LocRotScale(None, rot, sca))   # bake rot+scale into mesh
 ob.matrix_basis = Matrix.Translation(loc)
 ```
+
 For multi-user mesh data, call `ob.data = ob.data.copy()` first, or every user gets transformed.
 
 ## Handlers and timers (live sessions / add-ons)
+
 ```python
 import bpy
 def on_frame(scene, depsgraph=None):
@@ -174,6 +193,7 @@ bpy.app.timers.register(lambda: None, first_interval=0.5)  # return float to rep
 ```
 
 ## Render a still headless
+
 ```python
 import bpy, os, tempfile
 sc = bpy.context.scene

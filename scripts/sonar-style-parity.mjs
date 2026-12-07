@@ -181,39 +181,7 @@ export function checkScssParity(rel, content) {
   return findings;
 }
 
-export function checkPythonParity(rel, content) {
-  const findings = [];
-  const lines = content.split(/\r?\n/);
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const rawLine = lines[i] ?? '';
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
-      continue;
-    }
-    const classMatch = /^\s*class\s+([A-Za-z_]\w*)\b/.exec(rawLine);
-    if (classMatch && !/^_?[A-Z][a-zA-Z0-9]*$/.test(classMatch[1])) {
-      findings.push({
-        rule: 'python:S101',
-        file: rel,
-        line: i + 1,
-        message: `Class name "${classMatch[1]}" must match CapWords naming convention.`,
-      });
-    }
-    const normalized = trimmed.replaceAll(/\s+/g, ' ');
-    if (normalized.startsWith('for ') && normalized.includes(' in list(')) {
-      findings.push({
-        rule: 'python:S7504',
-        file: rel,
-        line: i + 1,
-        message:
-          'Prefer tuple(...) or direct iteration over unnecessary list(...) copy in for loop.',
-      });
-    }
-  }
-
-  return findings;
-}
+export { checkPythonParity } from './sonar-python-parity.mjs';
 
 export function checkDockerfileParity(rel, content) {
   return findLongDockerfileRunLines(content).map((violation) => ({

@@ -1,6 +1,7 @@
 import { type Route, type Routes } from '@angular/router';
-import { adminGuard } from './core/guards/admin.guard';
+import { adminGuard, devkitGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
+import { WORLD_GAME_ROUTE } from './core/stores/world-session.store';
 import type { UnderConstructionModuleId } from './features/under-construction/under-construction.data';
 
 const loadUnderConstruction = () =>
@@ -50,7 +51,7 @@ export const routes: Routes = [
   {
     path: 'devkit',
     title: 'Assistente Devkit IA — Covenant',
-    canActivate: [authGuard],
+    canActivate: [authGuard, devkitGuard],
     loadComponent: () =>
       import('./features/devkit-agent/devkit-agent-page.component').then(
         (m) => m.DevkitAgentPageComponent,
@@ -89,7 +90,7 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'mundo/explorar',
+    path: WORLD_GAME_ROUTE.PATH,
     title: 'Explorar o Mundo Vivo — Covenant',
     canActivate: [authGuard],
     loadComponent: () =>

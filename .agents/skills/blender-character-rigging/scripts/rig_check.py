@@ -18,7 +18,7 @@ import bpy
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 R15 = ["LowerTorso", "UpperTorso", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm",
        "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg",
@@ -49,11 +49,7 @@ def _mirror(name):
     return None
 
 
-def run(armature=None, meshes=None, profile="game", fix=False, limit=4, **_):
-    bx.object_mode()
-    arm = bpy.data.objects[armature]
-    bones = arm.data.bones
-    errors, warnings = [], []
+def _check_skeleton_structure(arm, bones, errors, warnings):
     if any(abs(s - 1) > 1e-4 for s in arm.scale) or any(abs(r) > 1e-4 for r in arm.rotation_euler):
         errors.append(f"armature object transform not applied (scale {tuple(arm.scale)}, rot {tuple(arm.rotation_euler)})")
     roots = [b for b in bones if b.parent is None]
@@ -65,112 +61,138 @@ def run(armature=None, meshes=None, profile="game", fix=False, limit=4, **_):
     zero = [b.name for b in bones if b.length < 1e-5]
     if zero:
         errors.append(f"zero-length bones: {zero[:10]}")
-    unpaired, roll_bad = [], []
-    for b in bones:
-        m = _mirror(b.name)
-        if m and m != b.name:
-            if m not in bones:
-                unpaired.append(b.name)
+    unpaired, roll_bad = _check_mirror_symmetry(bones)
     if unpaired:
         warnings.append(f"L/R bones without mirror partner: {unpaired[:10]}")
-    # mirrored roll check in edit mode data (z-axis of mirrored bones should mirror)
-    for b in bones:
-        m = _mirror(b.name)
-        if m and m in bones and b.name < m:
-            za, zb = b.z_axis, bones[m].z_axis
-            if abs(za.x + zb.x) > 0.05 or abs(za.y - zb.y) > 0.05 or abs(za.z - zb.z) > 0.05:
-                roll_bad.append(b.name)
     if roll_bad:
         warnings.append(f"asymmetric bone roll vs mirror: {roll_bad[:10]} (recalc roll / symmetrize)")
     constrained = [pb.name for pb in arm.pose.bones if arm.data.bones[pb.name].use_deform
                    and any(c.enabled for c in pb.constraints)]  # muted = already baked (bake_action)
     if constrained:
         warnings.append(f"{len(constrained)} deform bones have constraints - bake animation before export")
+    if len(deform) > 300:
+        warnings.append(f"{len(deform)} deform bones - heavy for games")
+    return roots, deform
+
+
+def _check_mirror_symmetry(bones):
+    unpaired, roll_bad = [], []
+    for b in bones:
+        m = _mirror(b.name)
+        if m and m != b.name and m not in bones:
+            unpaired.append(b.name)
+        if m and m in bones and b.name < m:
+            za, zb = b.z_axis, bones[m].z_axis
+            if abs(za.x + zb.x) > 0.05 or abs(za.y - zb.y) > 0.05 or abs(za.z - zb.z) > 0.05:
+                roll_bad.append(b.name)
+    return unpaired, roll_bad
+
+
+def _check_rig_profile(profile, bones, deform, errors, warnings):
     names = [b.name for b in deform]
-    prof = {}
     if profile == "roblox":
         missing = [n for n in R15 if n not in bones]
-        prof["r15_missing"] = missing
         if missing:
             errors.append(f"R15 bones missing: {missing}")
-    elif profile == "unity":
+        return {"r15_missing": missing}
+    if profile == "unity":
         mapped = {}
         for k, p in HUMANOID.items():  # one bone per slot (Rigify 'spine' is the hips, not Spine too)
-            mapped[k] = next((n for n in names if re.search(p, n, re.I) and n not in mapped.values()), None)
-        prof["humanoid_map"] = mapped
+            mapped[k] = next((n for n in names if re.search(p, n, re.IGNORECASE) and n not in mapped.values()), None)
         miss = [k for k, v in mapped.items() if v is None]
         if miss:
             warnings.append(f"Humanoid auto-map may fail for: {miss} (map manually in Unity Avatar)")
-    elif profile == "unreal":
+        return {"humanoid_map": mapped}
+    if profile == "unreal":
         missing = [n for n in UE if n not in bones]
-        prof["mannequin_missing"] = missing
         if missing:
             warnings.append(f"{len(missing)} UE mannequin names missing - IK Retargeter needs manual chains")
-    if len(deform) > 300:
-        warnings.append(f"{len(deform)} deform bones - heavy for games")
+        return {"mannequin_missing": missing}
+    return {}
 
-    skin = {}
+
+def _vertex_has_asymmetry(v, mirror_v, gi):
+    a = {gi.get(g.group): g.weight for g in v.groups}
+    b = {gi.get(g.group): g.weight for g in mirror_v.groups}
+    for n, w in a.items():
+        m = _mirror(n) if n else None
+        if m and abs(w - b.get(m, 0)) > 0.1:
+            return True
+    return False
+
+
+def _sample_weight_asymmetry(verts, gi):
+    kd = KDTree(len(verts))
+    for v in verts:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    asym = 0
+    # bpy_prop_collection rejects stepped slices; step over indices instead
+    for i in range(0, len(verts), max(1, len(verts) // 2000)):
+        v = verts[i]
+        co = v.co.copy()
+        co.x = -co.x
+        _, j, d = kd.find(co)
+        if j is not None and d <= 1e-3 and v.co.x >= 1e-4 and _vertex_has_asymmetry(v, verts[j], gi):
+            asym += 1
+    return asym
+
+
+def _check_skinned_mesh(ob, bones, deform_names, root_names, limit, fix, profile, errors, warnings):
+    if fix:
+        from bind_mesh import cleanup
+        cleanup(ob, limit=limit, clean=0.001)
+        for g in [g for g in ob.vertex_groups if g.name not in bones]:
+            ob.vertex_groups.remove(g)
+    gi = {g.index: g.name for g in ob.vertex_groups}
+    unw = over = unnorm = on_root = on_nondeform = 0
+    for v in ob.data.vertices:
+        ws = [(gi.get(g.group), g.weight) for g in v.groups if g.weight > 1e-4]
+        dws = [w for n, w in ws if n in deform_names]
+        unw += not dws
+        over += len(dws) > limit
+        unnorm += bool(dws) and abs(sum(dws) - 1) > 0.01
+        on_root += any(n in root_names for n, _ in ws)
+        on_nondeform += any(n in bones and n not in deform_names for n, _ in ws)
+    orphan_groups = [g.name for g in ob.vertex_groups if g.name not in bones]
+    empty_deform = [n for n in deform_names if n not in ob.vertex_groups]
+    verts = ob.data.vertices
+    asym = _sample_weight_asymmetry(verts, gi)
+    if unw:
+        errors.append(f"{ob.name}: {unw} unweighted verts (they won't move)")
+    if over:
+        errors.append(f"{ob.name}: {over} verts > {limit} influences")
+    if unnorm:
+        warnings.append(f"{ob.name}: {unnorm} verts with weights not summing to 1")
+    if on_root and profile == "roblox":
+        errors.append(f"{ob.name}: {on_root} verts weighted to root (Roblox forbids)")
+    if orphan_groups:
+        warnings.append(f"{ob.name}: vertex groups without bones {orphan_groups[:5]}")
+    if asym:
+        warnings.append(f"{ob.name}: ~{asym} sampled verts with asymmetric L/R weights (mirror weights?)")
+    return {
+        "verts": len(verts), "unweighted": unw, f"over_{limit}": over, "not_normalized": unnorm,
+        "weights_on_root": on_root, "weights_on_nondeform": on_nondeform,
+        "groups_without_bone": orphan_groups[:10], "asymmetric_verts_sampled": asym,
+        "deform_bones_without_group": len(empty_deform),
+    }
+
+
+def run(armature=None, meshes=None, profile="game", fix=False, limit=4, **_):
+    bx.object_mode()
+    arm = bpy.data.objects[armature]
+    bones = arm.data.bones
+    errors, warnings = [], []
+    roots, deform = _check_skeleton_structure(arm, bones, errors, warnings)
+    prof = _check_rig_profile(profile, bones, deform, errors, warnings)
     obs = bx.objects(meshes) if meshes else [o for o in bpy.data.objects if o.type == "MESH" and any(
         m.type == "ARMATURE" and m.object == arm for m in o.modifiers)]
     deform_names = {b.name for b in deform}
     root_names = {b.name for b in roots}
-    for ob in obs:
-        if fix:
-            from bind_mesh import cleanup
-            cleanup(ob, limit=limit, clean=0.001)
-            for g in [g for g in ob.vertex_groups if g.name not in bones]:
-                ob.vertex_groups.remove(g)
-        gi = {g.index: g.name for g in ob.vertex_groups}
-        unw = over = unnorm = on_root = on_nondeform = 0
-        for v in ob.data.vertices:
-            ws = [(gi.get(g.group), g.weight) for g in v.groups if g.weight > 1e-4]
-            dws = [w for n, w in ws if n in deform_names]
-            unw += not dws
-            over += len(dws) > limit
-            unnorm += bool(dws) and abs(sum(dws) - 1) > 0.01
-            on_root += any(n in root_names for n, _ in ws)
-            on_nondeform += any(n in bones and n not in deform_names for n, _ in ws)
-        orphan_groups = [g.name for g in ob.vertex_groups if g.name not in bones]
-        empty_deform = [n for n in deform_names if n not in ob.vertex_groups]
-        # symmetry: weight of X at v vs mirrored group at mirrored vertex
-        asym = 0
-        kd = KDTree(len(ob.data.vertices))
-        for v in ob.data.vertices:
-            kd.insert(v.co, v.index)
-        kd.balance()
-        verts = ob.data.vertices
-        # bpy_prop_collection rejects stepped slices; step over indices instead
-        for i in range(0, len(verts), max(1, len(verts) // 2000)):
-            v = verts[i]
-            co = v.co.copy()
-            co.x = -co.x
-            _, j, d = kd.find(co)
-            if j is None or d > 1e-3 or v.co.x < 1e-4:
-                continue
-            a = {gi.get(g.group): g.weight for g in v.groups}
-            b = {gi.get(g.group): g.weight for g in verts[j].groups}
-            for n, w in a.items():
-                m = _mirror(n) if n else None
-                if m and abs(w - b.get(m, 0)) > 0.1:
-                    asym += 1
-                    break
-        s = {"verts": len(verts), "unweighted": unw, f"over_{limit}": over, "not_normalized": unnorm,
-             "weights_on_root": on_root, "weights_on_nondeform": on_nondeform,
-             "groups_without_bone": orphan_groups[:10], "asymmetric_verts_sampled": asym,
-             "deform_bones_without_group": len(empty_deform)}
-        skin[ob.name] = s
-        if unw:
-            errors.append(f"{ob.name}: {unw} unweighted verts (they won't move)")
-        if over:
-            errors.append(f"{ob.name}: {over} verts > {limit} influences")
-        if unnorm:
-            warnings.append(f"{ob.name}: {unnorm} verts with weights not summing to 1")
-        if on_root and profile == "roblox":
-            errors.append(f"{ob.name}: {on_root} verts weighted to root (Roblox forbids)")
-        if orphan_groups:
-            warnings.append(f"{ob.name}: vertex groups without bones {orphan_groups[:5]}")
-        if asym:
-            warnings.append(f"{ob.name}: ~{asym} sampled verts with asymmetric L/R weights (mirror weights?)")
+    skin = {
+        ob.name: _check_skinned_mesh(ob, bones, deform_names, root_names, limit, fix, profile, errors, warnings)
+        for ob in obs
+    }
     return {"ok": True, "pass": not errors, "errors": errors, "warnings": warnings,
             "bones": len(bones), "deform_bones": len(deform), "profile": prof, "skin": skin, "fixed": fix}
 

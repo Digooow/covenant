@@ -47,6 +47,7 @@ flowchart LR
 ```
 
 ### Por que existem dois transportes (`in-memory` vs `stdio`)?
+
 - **`in-memory` ([`server.ts`](../apps/mcp/src/server.ts) + `InMemoryTransport`):** usado por padrão pela API NestJS em runtime e testes. Evita custo de abrir subprocesso Node a cada boot e funciona de forma limpa dentro do container Docker (`api.Dockerfile`).
 - **`stdio` ([`index.ts`](../apps/mcp/src/index.ts)):** usado por editores/IDEs (como VS Code e Antigravity via [`.mcp.json`](../.mcp.json) e [`.vscode/mcp.json`](../.vscode/mcp.json)) ou pela API quando `MCP_TRANSPORT_MODE=stdio`. **Regra de segurança:** ao iniciar via `stdio` a partir da API, apenas uma *allowlist* mínima de variáveis de ambiente (`PATH`, `NODE_ENV`, raiz do repo) é repassada — **nunca** `process.env` completo com senhas ou chaves de API.
 
@@ -74,17 +75,23 @@ flowchart LR
 ## 4. Como Testar e Depurar o MCP Localmente
 
 1. **Compilar o servidor MCP:**
+
    ```bash
    npm run build:mcp
    ```
+
 2. **Rodar a suíte de testes MCP (inclui handshake completo via `InMemoryTransport`):**
+
    ```bash
    npm run test:unit:mcp
    ```
+
 3. **Inspecionar em modo CLI `stdio`:**
+
    ```bash
    node apps/mcp/dist/index.js
    ```
+
    *(Aguardará mensagens JSON-RPC 2.0 via entrada padrão e imprimirá `[covenant-devkit] stdio transport connected.` no `stderr`.)*
 
 ---

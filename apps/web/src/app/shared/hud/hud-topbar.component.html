@@ -38,19 +38,8 @@
             </a>
           }
         }
-        @if (auth.canAccessProtectedFeatures()) {
+        @if (auth.canAccessDevkit()) {
           <a routerLink="/devkit" class="hud-nav-link" (click)="closeMenus()">Devkit IA</a>
-        } @else {
-          <button
-            type="button"
-            class="hud-nav-link"
-            covRequiresAccount="Assistente Devkit MCP"
-            lockedDescription="Orquestra ferramentas @covenant/mcp via LangGraph e Gemini com aprovação humana (HITL)."
-            lockedRoute="/devkit"
-            (click)="closeMenus()"
-          >
-            Devkit IA
-          </button>
         }
       </nav>
 

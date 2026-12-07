@@ -9,23 +9,35 @@ metadata:
 
 # Export Pipelines
 
+## No Covenant (leia primeiro)
+
+Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
+
+- Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
+- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
+- **Use Draco, não meshopt:** o Babylon do Covenant só tem o decodificador Draco configurado (`ensureSelfHostedDraco`, `/assets/draco/`). Exporte com `--preset web --draco` (texturas WebP; até 1.024 px).
+- Saída final vai para `apps/web/public/assets/game/models/...` **só quando o responsável pedir**, registrada no `asset-manifest.json` (a suíte 9 do `scripts/quality-gate.spec.mjs` exige GLB e manifesto em sincronia), e passa no `npm run assets:gate`.
+- Só a referência web (`references/godot-web.md`) foi mantida; Roblox, Unity e Unreal foram removidas por não se aplicarem.
+
 The execution model is in `blender-core`. Run `blender-asset-qa` (and `blender-game-optimization` for budgets) **before** exporting.
 
 ## One call
-```
+
+```bash
 scripts/export_asset.py -- --preset unreal_skeletal --objects SK_Hero --out //export/SK_Hero.fbx
 scripts/export_asset.py -- --preset web --collection Export --out //export/scene.glb
 scripts/export_asset.py -- --preset unity --objects SM_A SM_B SM_C --batch --out //export/x.fbx   # one file each, at origin
 ```
+
 Presets: `roblox`, `roblox_gltf`, `unity`, `unity_skeletal`, `unreal`, `unreal_skeletal`, `godot`, `web`, `gltf`, `usd`. Pass any exporter kwarg with `--set key=value`. Every preset is tested with a round-trip that keeps scale and avoids a 100× armature scale.
 
-## Engine reference (load only the one you need)
-- [references/roblox.md](references/roblox.md): MeshParts, avatar bodies (R15), accessories, layered clothing cages, SurfaceAppearance, limits
-- [references/unity.md](references/unity.md): FBX settings, Humanoid rigs, URP/HDRP maps, animation clips
-- [references/unreal.md](references/unreal.md): static/skeletal FBX, root bone, collision UCX, LODs, Nanite, ORM/DirectX
-- [references/godot-web.md](references/godot-web.md): glTF/GLB, import suffixes, three.js/Babylon, compression, KHR extensions
+## Engine reference
+
+- [references/godot-web.md](references/godot-web.md): glTF/GLB, three.js/Babylon, compression, KHR extensions
 
 ## Universal pre-export checklist
+
 1. **Scale**: scene unit scale 1.0, objects at scale 1, rotation applied (except intentional object transforms). The presets handle unit conversion.
 2. **Pivot/origin** where the engine expects it: props at the bottom-center, characters at the world origin between the feet, facing **-Y** (Blender front). Every preset converts that to the engine's forward.
 3. **Modifiers**: the presets export the evaluated mesh. Mirror, bevel and weighted normals are kept; booleans become real geometry.
@@ -37,8 +49,9 @@ Presets: `roblox`, `roblox_gltf`, `unity`, `unity_skeletal`, `unreal`, `unreal_s
 9. **Naming**: unique, ASCII, no spaces. Engines key materials/meshes by name across reimports.
 
 ## Format choice
+
 | Need | Format |
-|---|---|
+| --- | --- |
 | Unity, Unreal (most stable for skeletal) | FBX |
 | Godot, web, Roblox (supported), Unreal 5.x Interchange, Blender↔Blender | glTF 2.0 (`.glb`) |
 | Film/VFX, Omniverse, Apple AR (`.usdz`), layout interchange | USD |
@@ -46,14 +59,17 @@ Presets: `roblox`, `roblox_gltf`, `unity`, `unity_skeletal`, `unreal`, `unreal_s
 | Point caches / deforming sims | Alembic (`wm.alembic_export`) |
 
 ## Verify after export (required)
+
 - The script returns `ok`, the file size, and for `.glb` a parsed summary (meshes, materials, images, animations, skins, tris, extensions). Compare it with what you expected.
 - For FBX/USD: re-import into an empty scene (`import_scene.fbx` / `wm.usd_import`) and check `dimensions`, the armature scale (must be 1, not 100) and the action count.
 - In the engine: scale against a reference (UE mannequin 180 cm, Unity capsule 2 m, Roblox character 5 studs), normals/smoothing, the normal map's green channel, and animation root motion.
 
 ## Collection exporters (re-export in one click, 4.2+)
+
 See `blender-scene-setup`: `collection.exporters` stores the format + settings per collection, and `bpy.ops.wm.collection_export_all()` re-exports everything.
 
 ## Gotchas
+
 - FBX `use_tspace` fails silently on n-gons. Triangulate first (the presets do).
 - `bake_space_transform` (Apply Transform) is experimental. Use it for Unity static meshes only, never with armatures.
 - glTF exports **actions** linked through slots/NLA. An action with no user on the armature is skipped (`export_animation_mode` options: `ACTIONS`, `ACTIVE_ACTIONS`, `NLA_TRACKS`, `SCENE`, `BROADCAST`).

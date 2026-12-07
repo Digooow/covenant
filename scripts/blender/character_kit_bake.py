@@ -6,6 +6,7 @@ import bmesh
 import bpy
 import numpy
 
+BASE_COLOR_INPUT = 'Base Color'
 NORMAL_SOURCE_PATTERN = re.compile(r'(Superhero_(?:Female|Male)|Regular_(?:Female|Male)|Ranger|Peasant|Hair_[12])')
 NORMAL_KEY = 'normal_key'
 SKIPPED_ROLES = ('brows', 'eyes')
@@ -73,6 +74,18 @@ def strip_vertex_colors(objects):
                 unlink_vertex_color(slot.material)
 
 
+def _unlink_vertex_mix(tree, link):
+    mix = link.to_node
+    if mix.type != 'MIX':
+        return
+    texture = next((conn.from_socket for conn in mix.inputs[6].links), None)
+    if texture is None:
+        return
+    for out_link in tuple(mix.outputs[2].links):
+        tree.links.new(texture, out_link.to_socket)
+    tree.nodes.remove(mix)
+
+
 def unlink_vertex_color(material):
     tree = material.node_tree
     if tree is None:
@@ -81,12 +94,7 @@ def unlink_vertex_color(material):
         if node.type != 'VERTEX_COLOR':
             continue
         for link in tuple(node.outputs['Color'].links):
-            mix = link.to_node
-            texture = next((l.from_socket for l in mix.inputs[6].links), None) if mix.type == 'MIX' else None
-            for out_link in tuple(mix.outputs[2].links) if texture is not None else ():
-                tree.links.new(texture, out_link.to_socket)
-            if texture is not None:
-                tree.nodes.remove(mix)
+            _unlink_vertex_mix(tree, link)
         tree.nodes.remove(node)
 
 
@@ -127,7 +135,7 @@ def hook_color(material, image):
     tree = material.node_tree
     texture = tree.nodes.new('ShaderNodeTexImage')
     texture.image = image
-    tree.links.new(texture.outputs['Color'], principled(material).inputs['Base Color'])
+    tree.links.new(texture.outputs['Color'], principled(material).inputs[BASE_COLOR_INPUT])
     return texture
 
 
@@ -221,7 +229,7 @@ def run_bake(target, sources, kind):
 
 
 def base_image(material):
-    links = principled(material).inputs['Base Color'].links
+    links = principled(material).inputs[BASE_COLOR_INPUT].links
     node = links[0].from_node if links else None
     return node.image if node is not None and node.type == 'TEX_IMAGE' else None
 
@@ -292,7 +300,7 @@ def bake_colors(targets, sources, wanted):
         return
 
     def finish(material, texture):
-        material.node_tree.links.new(texture.outputs['Color'], principled(material).inputs['Base Color'])
+        material.node_tree.links.new(texture.outputs['Color'], principled(material).inputs[BASE_COLOR_INPUT])
 
     bake_pass(targets, sources, 'DIFFUSE', wanted, finish, (COLOR_CAGE_M, COLOR_RAY_M))
 
@@ -339,6 +347,14 @@ def keep_largest_island(obj):
     mesh.free()
 
 
+def _enqueue_neighbour_faces(face, seen, stack):
+    for edge in face.edges:
+        for neighbour in edge.link_faces:
+            if neighbour.index not in seen:
+                seen.add(neighbour.index)
+                stack.append(neighbour)
+
+
 def face_islands(mesh):
     seen = set()
     for face in mesh.faces:
@@ -350,11 +366,7 @@ def face_islands(mesh):
         while stack:
             current = stack.pop()
             island.append(current)
-            for edge in current.edges:
-                for neighbour in edge.link_faces:
-                    if neighbour.index not in seen:
-                        seen.add(neighbour.index)
-                        stack.append(neighbour)
+            _enqueue_neighbour_faces(current, seen, stack)
         yield island
 
 

@@ -2,24 +2,17 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import {
   type CharacterKitLook,
   type WorldMapLayout,
-  type WorldVector3,
   getWorldMapLayout,
-  nearestImage,
   sampleTerrainHeight,
-  wrapPosition,
 } from '@covenant/shared';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
 import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
-import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type {
-  LocalAvatarFrame,
-  RemoteAvatarView,
   WorldSandboxSceneController,
   WorldSandboxSceneOptions,
-  WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
 import { ChibiCharacterController } from './chibi-character.controller';
 import {
@@ -29,11 +22,7 @@ import {
   createChibiFollowCamera,
 } from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
-import {
-  type ChibiInputState,
-  locomotionPlaybackScale,
-  mergeChibiInputs,
-} from './chibi-locomotion.model';
+import { type ChibiInputState, IDLE_CHIBI_INPUT, mergeChibiInputs } from './chibi-locomotion.model';
 import { bindClickToMove, withClickToMove } from './click-to-move';
 import { bindRightButtonGuard } from './right-button-guard';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
@@ -42,10 +31,9 @@ import { createWorldChunkStreamer } from './world-chunk-streamer';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
+import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
 import { createFollowingWater } from './world-terrain.mesh';
-
-const MAX_FRAME_DT_SEC = 1 / 20;
-const CAMERA_SNAP_DISTANCE_M = 6;
+import { type WorldGround, bindWorldFrameStep, publishRestingPresence } from './world-frame-step';
 
 function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions): Engine {
   const ultra = options.tier === 'ultra';
@@ -57,11 +45,6 @@ function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxScene
   });
   engine.setHardwareScalingLevel(1 / Math.min(globalThis.devicePixelRatio || 1, ultra ? 2 : 1.25));
   return engine;
-}
-
-interface WorldGround {
-  readonly follow: (x: number, z: number) => void;
-  readonly dispose: () => void;
 }
 
 function createWorldGround(
@@ -83,31 +66,6 @@ function createWorldGround(
       shadows.dispose();
     },
   };
-}
-
-function applyServerCorrection(
-  layout: WorldMapLayout,
-  correction: WorldVector3,
-  character: ChibiCharacterController,
-  followCamera: ChibiFollowCamera,
-): void {
-  const local = nearestImage(layout, character.feetPosition(), correction);
-  const feet = new Vector3(local.x, local.y, local.z);
-  const jumped = Vector3.Distance(feet, character.feetPosition()) > CAMERA_SNAP_DISTANCE_M;
-  character.teleportFeet(feet);
-  if (jumped) followCamera.snapTo(feet);
-}
-
-function exchangeWithPeers(
-  sync: WorldSyncPort,
-  layout: WorldMapLayout,
-  frame: LocalAvatarFrame,
-  nowMs: number,
-): readonly RemoteAvatarView[] {
-  sync.publishLocalFrame({ ...frame, position: wrapPosition(layout, frame.position) }, nowMs);
-  return sync
-    .sampleRemoteAvatars(nowMs)
-    .map((view) => ({ ...view, position: nearestImage(layout, frame.position, view.position) }));
 }
 
 function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
@@ -172,21 +130,6 @@ function bindWorldPlayerInput(
   };
 }
 
-function poseLocalAvatar(
-  avatar: CharacterAvatar,
-  frame: LocalAvatarFrame,
-  reducedMotion: boolean,
-): void {
-  avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
-  avatar.root.rotation.y = frame.yawRad;
-  const planarSpeed = Math.hypot(frame.velocity.x, frame.velocity.z);
-  avatar.animate(
-    frame.locomotion,
-    reducedMotion,
-    locomotionPlaybackScale(frame.locomotion, planarSpeed),
-  );
-}
-
 function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: CharacterKitLook): void {
   void local
     .swap(look)
@@ -215,30 +158,31 @@ export async function mountWorldSandboxScene(
   shadows.castTree(local.current().root);
   const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
   followCamera.resetBehind(0);
-  const playerInput = bindWorldPlayerInput(scene, options, followCamera, character);
+  const playerInput = createPausableInput(
+    () => bindWorldPlayerInput(scene, options, followCamera, character),
+    IDLE_CHIBI_INPUT,
+  );
   const remotes = createRemoteAvatarsView(kit);
   let reducedMotion = options.reducedMotion;
 
-  scene.onAfterPhysicsObservable.add(() => {
-    const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
-    if (dtSec <= 0) return;
-
-    const correction = sync.consumeCorrection();
-    if (correction) applyServerCorrection(layout, correction, character, followCamera);
-
-    const frame = character.update(dtSec, playerInput.read(), followCamera.heading());
-    const avatar = local.current();
-    poseLocalAvatar(avatar, frame, reducedMotion);
-    followCamera.follow(avatar.root.position, dtSec);
-    ground.follow(frame.position.x, frame.position.z);
-    shadows.follow(frame.position.x, frame.position.y, frame.position.z);
-    const nearby = exchangeWithPeers(sync, layout, frame, performance.now());
-    remotes.render(nearby, reducedMotion);
-  });
+  const lastFrame = bindWorldFrameStep(
+    { engine, scene, sync, layout, character, followCamera, local, ground, shadows, remotes },
+    playerInput,
+    () => reducedMotion,
+  );
 
   engine.onContextLostObservable.add(() => options.onContextLost());
   resizeBabylonCanvas(canvas, engine);
-  engine.runRenderLoop(() => scene.render());
+  const renderFrame = () => scene.render();
+  const suspension = bindWorldSceneSuspension(
+    {
+      start: () => engine.runRenderLoop(renderFrame),
+      stop: () => engine.stopRenderLoop(renderFrame),
+    },
+    playerInput,
+    () => resizeBabylonCanvas(canvas, engine),
+    () => publishRestingPresence(sync, layout, lastFrame()),
+  );
 
   return {
     setReducedMotion: (reduced) => {
@@ -246,10 +190,14 @@ export async function mountWorldSandboxScene(
     },
     setLook: (look) => swapLook(local, shadows, look),
     resetCamera: () => followCamera.resetBehind(character.yaw),
-    resize: () => resizeBabylonCanvas(canvas, engine),
+    resize: () => {
+      if (!suspension.suspended()) resizeBabylonCanvas(canvas, engine);
+    },
+    setSuspended: suspension.set,
     dispose: () => {
       engine.stopRenderLoop();
       playerInput.dispose();
+      suspension.dispose();
       remotes.dispose();
       ground.dispose();
       character.dispose();

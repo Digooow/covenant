@@ -178,7 +178,9 @@
           Abrir Forja de Personagem
         </a>
         <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca de Crônicas</a>
-        <a routerLink="/devkit" class="cov-btn cov-btn--ghost"> Abrir Assistente Devkit IA </a>
+        @if (auth.canAccessDevkit()) {
+          <a routerLink="/devkit" class="cov-btn cov-btn--ghost"> Abrir Assistente Devkit IA </a>
+        }
       </div>
     </article>
   </div>

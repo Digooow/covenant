@@ -9,6 +9,7 @@ Usage:
       [--limit 4] [--clean 0.01] [--save out.blend]
   MCP: import bind_mesh; print(bind_mesh.run(armature="rig", meshes=["Body"]))
 """
+import math
 import os
 import sys
 
@@ -16,7 +17,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 
 def _ctx(ob):
@@ -68,7 +69,7 @@ def _height(obs):
     return (max(zs) - min(zs)) if zs else 0.0
 
 
-def _heat_scale(obs, arm):
+def _heat_scale(obs):
     """Factor that brings the rig to ~1.8 m for bone heat; 1.0 when already 0.5-20 m tall."""
     h = _height(obs)
     if h <= 1e-9 or 0.5 <= h <= 20:
@@ -85,6 +86,32 @@ def cleanup(ob, limit=4, clean=0.01):
         bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
 
+def _rescale_for_binding(arm, obs, k, arm_mw):
+    scale_mat = Matrix.Scale(k, 4)
+    mws = [o.matrix_world.copy() for o in obs]
+    arm.matrix_world = scale_mat @ arm_mw  # parent first, then absolute world matrices (meshes may be children)
+    bpy.context.view_layer.update()
+    for o, mw in zip(obs, mws):
+        o.matrix_world = scale_mat @ mw
+    bpy.context.view_layer.update()
+
+
+def _bind_mesh_object(ob, arm, method, limit, clean):
+    used = method
+    if method == "proxy" or (method == "auto" and unweighted(ob, arm) > 0.02 * len(ob.data.vertices)):
+        used = "proxy"
+        _proxy_weights(ob, arm)
+        if not any(m.type == "ARMATURE" for m in ob.modifiers):
+            _parent([ob], arm, "ARMATURE_NAME")
+    if method != "empty":
+        cleanup(ob, limit, clean)
+    mx = max((sum(1 for g in v.groups if g.weight > 1e-4) for v in ob.data.vertices), default=0)
+    return {
+        "method": used, "groups": len(ob.vertex_groups),
+        "unweighted_verts": unweighted(ob, arm), "max_influences": mx,
+    }
+
+
 def run(armature=None, meshes=None, method="auto", limit=4, clean=0.01, **_):
     bx.object_mode()
     arm = bpy.data.objects[armature]
@@ -92,40 +119,23 @@ def run(armature=None, meshes=None, method="auto", limit=4, clean=0.01, **_):
     for ob in obs:  # clean slate: remove previous armature mods / parent
         for m in [m for m in ob.modifiers if m.type == "ARMATURE"]:
             ob.modifiers.remove(m)
-    report = {}
     # Bone heat silently fails at small world sizes (FBX/Mixamo rigs at 0.01 scale: every vertex lands
     # 100% on the root). Bind at human size, then put the armature back (meshes follow as children).
-    k = _heat_scale(obs, arm) if method in ("auto", "proxy") else 1.0
+    k = _heat_scale(obs) if method in ("auto", "proxy") else 1.0
+    is_scaled = not math.isclose(k, 1.0)
     arm_mw = arm.matrix_world.copy()
-    if k != 1.0:
-        S = Matrix.Scale(k, 4)
-        mws = [o.matrix_world.copy() for o in obs]
-        arm.matrix_world = S @ arm_mw  # parent first, then absolute world matrices (meshes may be children)
-        bpy.context.view_layer.update()
-        for o, mw in zip(obs, mws):
-            o.matrix_world = S @ mw
-        bpy.context.view_layer.update()
+    if is_scaled:
+        _rescale_for_binding(arm, obs, k, arm_mw)
     if method in ("auto", "envelope", "empty"):
         kind = {"auto": "ARMATURE_AUTO", "envelope": "ARMATURE_ENVELOPE", "empty": "ARMATURE_NAME"}[method]
         _parent(obs, arm, kind)
-    for ob in obs:
-        used = method
-        if method == "proxy" or (method == "auto" and unweighted(ob, arm) > 0.02 * len(ob.data.vertices)):
-            used = "proxy"
-            _proxy_weights(ob, arm)
-            if not any(m.type == "ARMATURE" for m in ob.modifiers):
-                _parent([ob], arm, "ARMATURE_NAME")
-        if method != "empty":
-            cleanup(ob, limit, clean)
-        mx = max((sum(1 for g in v.groups if g.weight > 1e-4) for v in ob.data.vertices), default=0)
-        report[ob.name] = {"method": used, "groups": len(ob.vertex_groups),
-                           "unweighted_verts": unweighted(ob, arm), "max_influences": mx}
-    if k != 1.0:
+    report = {ob.name: _bind_mesh_object(ob, arm, method, limit, clean) for ob in obs}
+    if is_scaled:
         arm.matrix_world = arm_mw
         bpy.context.view_layer.update()
     bx.select_only([arm])
     out = {"ok": True, "armature": arm.name, "meshes": report}
-    if k != 1.0:
+    if is_scaled:
         out["note"] = f"bound at {k:g}x world scale (rig is {_height(obs):.3g} m tall; heat weights need ~human size)"
     return out
 

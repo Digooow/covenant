@@ -1,6 +1,7 @@
 # 27 — Guia Completo de LangChain e LangGraph (Do Zero ao Grafo HITL)
 
 > **Diferença fundamental em 1 frase:**
+>
 > - **LangChain** = a caixa de peças padronizadas para falar com modelos de IA, embeddings, prompts e ferramentas (`LLM + bindTools`).
 > - **LangGraph** = o maestro/fluxograma com memória que decide **qual nó roda depois**, faz **loops** entre IA e ferramentas e sabe **pausar no banco de dados** esperando aprovação humana (**HITL**).
 

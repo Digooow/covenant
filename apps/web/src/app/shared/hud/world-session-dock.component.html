@@ -1,0 +1,23 @@
+<aside class="world-session-dock" aria-label="Mundo Vivo minimizado">
+  <span class="world-session-dock__pulse" aria-hidden="true"></span>
+  <p class="world-session-dock__label">
+    <strong>Mundo Vivo</strong>
+    <span>conectado em segundo plano</span>
+  </p>
+  <button
+    type="button"
+    class="cov-btn cov-btn--primary world-session-dock__resume"
+    (click)="onResume()"
+  >
+    Voltar ao jogo
+  </button>
+  <button
+    type="button"
+    class="cov-btn cov-btn--ghost world-session-dock__leave"
+    aria-label="Sair do mundo e desconectar"
+    title="Sair do mundo e desconectar"
+    (click)="onLeave()"
+  >
+    Sair
+  </button>
+</aside>

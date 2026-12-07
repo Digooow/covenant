@@ -126,23 +126,30 @@ def uses_hair_shell(lod):
     return lod in SHELL_HAIR_LODS
 
 
+def _append_unseen_neighbors(face, seen, stack):
+    for edge in face.edges:
+        for neighbour in edge.link_faces:
+            if neighbour.index not in seen:
+                seen.add(neighbour.index)
+                stack.append(neighbour)
+
+
+def _trace_face_island(start_face, seen):
+    stack = [start_face]
+    island = []
+    while stack:
+        current = stack.pop()
+        island.append(current)
+        _append_unseen_neighbors(current, seen, stack)
+    return island
+
+
 def island_faces(mesh):
     seen = set()
     for face in mesh.faces:
-        if face.index in seen:
-            continue
-        seen.add(face.index)
-        stack = [face]
-        island = []
-        while stack:
-            current = stack.pop()
-            island.append(current)
-            for edge in current.edges:
-                for neighbour in edge.link_faces:
-                    if neighbour.index not in seen:
-                        seen.add(neighbour.index)
-                        stack.append(neighbour)
-        yield island
+        if face.index not in seen:
+            seen.add(face.index)
+            yield _trace_face_island(face, seen)
 
 
 def island_size(island):

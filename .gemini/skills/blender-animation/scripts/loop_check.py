@@ -18,7 +18,7 @@ from bpy_extras import anim_utils
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 
 def _poses(ob, f, root=None):
@@ -74,10 +74,7 @@ def _check(ob, f0, f1, tol_deg, tol_m, root):
     return pops, hitch
 
 
-def run(object=None, action=None, frames=None, tol_deg=0.5, tol_m=0.001, root_motion=None, fix=False, **_):
-    if not object:
-        raise ValueError("--object is required")
-    ob = bpy.data.objects[object]
+def _load_target_action(ob, action, object_name):
     ad = ob.animation_data
     if action:
         ob.animation_data_create()
@@ -86,25 +83,38 @@ def run(object=None, action=None, frames=None, tol_deg=0.5, tol_m=0.001, root_mo
         if ad.action_slot is None:
             ad.action_slot = next(iter(ad.action_suitable_slots), None)
     if ad is None or ad.action is None:
-        raise ValueError(f"{object} has no action")
-    act = ad.action
-    f0, f1 = (int(frames[0]), int(frames[1])) if frames else (int(round(v)) for v in act.frame_range)
+        raise ValueError(f"{object_name} has no action")
+    return ad, ad.action
+
+
+def _fix_loop_seam(ob, act, ad, f0, f1, root_motion):
+    cb = anim_utils.action_get_channelbag_for_slot(act, ad.action_slot)
+    ground = set()
+    if root_motion and ob.type == "ARMATURE":  # local location axes that point along the ground
+        ml = ob.data.bones[root_motion].matrix_local.to_3x3()
+        ground = {i for i in range(3) if abs(ml.col[i].normalized().z) < 0.5}
+    root_loc_path = f'pose.bones["{root_motion}"].location'
+    n = 0
+    for fc in cb.fcurves:
+        if fc.data_path == root_loc_path and fc.array_index in ground:
+            continue  # root travel is the point of a root-motion clip
+        fc.keyframe_points.insert(f1, fc.evaluate(f0), options={"REPLACE", "FAST"})
+        fc.update()
+        n += 1
+    return n
+
+
+def run(object=None, action=None, frames=None, tol_deg=0.5, tol_m=0.001, root_motion=None, fix=False, **_):
+    if not object:
+        raise ValueError("--object is required")
+    ob = bpy.data.objects[object]
+    ad, act = _load_target_action(ob, action, object)
+    f0, f1 = (int(frames[0]), int(frames[1])) if frames else (round(v) for v in act.frame_range)
     pops, hitch = _check(ob, f0, f1, tol_deg, tol_m, root_motion)
     res = {"ok": True, "object": ob.name, "action": act.name, "frames": [f0, f1], "loops": not pops,
            "pops": pops[:10], "hitches": hitch[:10]}
     if fix and pops:
-        cb = anim_utils.action_get_channelbag_for_slot(act, ad.action_slot)
-        ground = set()
-        if root_motion and ob.type == "ARMATURE":  # local location axes that point along the ground
-            ml = ob.data.bones[root_motion].matrix_local.to_3x3()
-            ground = {i for i in range(3) if abs(ml.col[i].normalized().z) < 0.5}
-        n = 0
-        for fc in cb.fcurves:
-            if fc.data_path == f'pose.bones["{root_motion}"].location' and fc.array_index in ground:
-                continue  # root travel is the point of a root-motion clip
-            fc.keyframe_points.insert(f1, fc.evaluate(f0), options={"REPLACE", "FAST"})
-            fc.update()
-            n += 1
+        n = _fix_loop_seam(ob, act, ad, f0, f1, root_motion)
         pops2, hitch2 = _check(ob, f0, f1, tol_deg, tol_m, root_motion)
         res.update(fixed_curves=n, loops=not pops2, pops=pops2[:10], hitches=hitch2[:10])
     if res["hitches"]:

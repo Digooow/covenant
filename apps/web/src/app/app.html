@@ -17,18 +17,22 @@
   <main
     id="main-content"
     class="app-main"
-    [class.is-fullscreen-stage]="isCharacterStudio()"
+    [class.is-fullscreen-stage]="isFullscreenStage()"
     tabindex="-1"
     covMainLandmark
   >
     <router-outlet />
   </main>
 
-  @if (!privacy.noticeAcknowledged()) {
+  @if (worldSession.minimized()) {
+    <cov-world-session-dock />
+  }
+
+  @if (!privacy.noticeAcknowledged() && !isFullscreenStage()) {
     <cov-privacy-notice-banner />
   }
 
-  @if (!hideFooter()) {
+  @if (showFooter()) {
     <footer class="app-footer" aria-label="Créditos, cookies e aviso legal">
       <button type="button" class="app-footer__link" (click)="apiCredits.openDialog()">
         Créditos &amp; Engines

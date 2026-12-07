@@ -20,7 +20,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 ADD_OPS = {"basic_human": "armature_basic_human_metarig_add", "human": "armature_human_metarig_add",
            "basic_quadruped": "armature_basic_quadruped_metarig_add", "horse": "armature_horse_metarig_add",
@@ -79,6 +79,40 @@ def _generate(meta):
     return rig
 
 
+def _find_deform_parent(bone, deform_names):
+    p = bone.parent
+    while p:
+        if p.name in deform_names and p.name != bone.name:
+            return p.name
+        cand = "DEF-" + p.name[4:] if p.name.startswith(("ORG-", "MCH-")) else None
+        if cand in deform_names and cand != bone.name:
+            return cand
+        p = p.parent
+    return None
+
+
+def _retarget_single_mesh(ob, rig, gs, strip):
+    retargeted = False
+    for m in ob.modifiers:
+        if m.type == "ARMATURE" and m.object == rig:
+            m.object = gs
+            retargeted = True
+    if not retargeted:
+        return False
+    if strip:
+        for g in ob.vertex_groups:
+            g.name = g.name.removeprefix("DEF-")
+    if ob.parent == rig:
+        mw = ob.matrix_world.copy()
+        ob.parent = gs
+        ob.matrix_world = mw
+    return True
+
+
+def _retarget_skinned_meshes(rig, gs, strip):
+    return [ob.name for ob in bpy.data.objects if _retarget_single_mesh(ob, rig, gs, strip)]
+
+
 def game_skeleton(rig, strip=True):
     """root + DEF bones with DEF-only parenting, constrained to the control rig."""
     name = f"GAME_{rig.name}"
@@ -93,18 +127,9 @@ def game_skeleton(rig, strip=True):
     defs = [b for b in rig.data.bones if b.use_deform]
     names = {b.name for b in defs}
 
-    def deform_parent(b):
-        p = b.parent
-        while p:
-            if p.name in names and p.name != b.name:
-                return p.name
-            cand = "DEF-" + p.name[4:] if p.name.startswith(("ORG-", "MCH-")) else None
-            if cand in names and cand != b.name:
-                return cand
-            p = p.parent
-        return None
+    def out_name(bone_name):
+        return bone_name.removeprefix("DEF-") if strip else bone_name
 
-    new = (lambda n: n[4:] if strip and n.startswith("DEF-") else n)
     bx.select_only([gs])
     bpy.ops.object.mode_set(mode="EDIT")
     eb = arm.edit_bones
@@ -112,36 +137,22 @@ def game_skeleton(rig, strip=True):
     root.head, root.tail = (0, 0, 0), (0, 0.1 * max(rig.dimensions.z, 0.1), 0)
     root.use_deform = False
     for b in defs:
-        e = eb.new(new(b.name))
+        e = eb.new(out_name(b.name))
         e.head, e.tail = b.head_local, b.tail_local
         e.matrix = b.matrix_local
         e.use_deform = True
     for b in defs:
-        e = eb[new(b.name)]
-        par = deform_parent(b)
-        e.parent = eb[new(par)] if par else root
+        e = eb[out_name(b.name)]
+        par = _find_deform_parent(b, names)
+        e.parent = eb[out_name(par)] if par else root
         e.use_connect = False
     bpy.ops.object.mode_set(mode="OBJECT")
     for b in defs:
-        c = gs.pose.bones[new(b.name)].constraints.new("COPY_TRANSFORMS")
+        c = gs.pose.bones[out_name(b.name)].constraints.new("COPY_TRANSFORMS")
         c.target, c.subtarget = rig, b.name
     rc = gs.pose.bones["root"].constraints.new("COPY_TRANSFORMS")
     rc.target, rc.subtarget = rig, "root" if "root" in rig.pose.bones else ""
-    # re-target skinned meshes
-    moved = []
-    for ob in bpy.data.objects:
-        for m in ob.modifiers:
-            if m.type == "ARMATURE" and m.object == rig:
-                m.object = gs
-                if strip:
-                    for g in ob.vertex_groups:
-                        if g.name.startswith("DEF-"):
-                            g.name = g.name[4:]
-                if ob.parent == rig:
-                    mw = ob.matrix_world.copy()
-                    ob.parent = gs
-                    ob.matrix_world = mw
-                moved.append(ob.name)
+    moved = _retarget_skinned_meshes(rig, gs, strip)
     return gs, len(defs), moved
 
 

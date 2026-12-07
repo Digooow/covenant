@@ -8,6 +8,7 @@ description: Use SEMPRE antes de criar, revisar ou integrar qualquer asset visua
 Fonte de verdade: `docs/direcao-de-arte/privado/` (privado, nunca citar em README/docs públicos). Leia o doc indicado **só** quando a tarefa tocar o tema.
 
 ## As 10 regras (resumo — detalhes nos docs)
+
 1. **Silhueta primeiro** (preto sólido a 64 px reconhecível) — doc 01/03.
 2. **Regra 3-3-3:** 3 valores · 3 traços marcantes · 3 segundos de leitura.
 3. **Só a paleta ATLAS** (`paleta/atlas.json`, tokens `--game-*`). Zero cor nova, zero `#000`/`#FFF`. Sombra fria, luz quente.
@@ -20,6 +21,7 @@ Fonte de verdade: `docs/direcao-de-arte/privado/` (privado, nunca citar em READM
 10. **Nada entra sem o Portão** G0–G11 — doc 10.
 
 ## Roteamento
+
 | Tarefa | Skill / doc |
 | :--- | :--- |
 | Key Art / Site / Tela Inicial AAA (fotorrealismo) | `arte-keyart-aaa` (Trilha A, banco `ancoras-aaa/`) |
@@ -30,6 +32,7 @@ Fonte de verdade: `docs/direcao-de-arte/privado/` (privado, nunca citar em READM
 | Personagem/roupa/arma (in-game) | doc 05 · Textura/item/VFX/animação: doc 08 |
 
 ## Procedimento
+
 1. Confirme a categoria, a classe de tamanho (XS–Colossal) e o bioma/ofício.
 2. Aplique as regras; peça apenas famílias/degraus da paleta (`--game-ramp-<família>-<1..4>`).
 3. **Nunca** substitua ou simplifique silenciosamente um visual existente (Regra Zero de UI do repositório).
@@ -37,4 +40,5 @@ Fonte de verdade: `docs/direcao-de-arte/privado/` (privado, nunca citar em READM
 5. Registre mudanças de regra no log do doc 10 §6 — não edite cores à mão (use `tools/gerar-paleta.mjs`).
 
 ## Proibições
+
 Glassmorphism, gradiente roxo→azul, emoji como ícone, fonte do sistema, texto < 12 px, branco/preto puro, cor como única diferença de estado, texturas fotográficas, qualquer asset de IA direto no jogo.

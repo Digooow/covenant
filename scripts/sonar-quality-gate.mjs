@@ -239,7 +239,18 @@ function runLocalDuplicationGate(props) {
 }
 
 function runLocalSonarParityGate(props) {
-  const paritySources = Array.from(new Set([...props.sources, 'scripts', 'infra']));
+  const paritySources = Array.from(
+    new Set([
+      ...props.sources,
+      'scripts',
+      'infra',
+      '.agents',
+      '.claude',
+      '.gemini',
+      'docs',
+      '.github',
+    ]),
+  );
   const { filesCount, findings } = scanRepositoryParity(REPO_ROOT, paritySources);
   if (findings.length > 0) {
     console.error(

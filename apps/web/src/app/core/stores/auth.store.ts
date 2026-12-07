@@ -62,7 +62,9 @@ export class AuthStore implements OnDestroy {
   );
   readonly isMfaPending = computed(() => this.sessionState() === 'MFA_PENDING');
   readonly isAuthenticated = computed(() => this.sessionState() === 'AUTHENTICATED');
+  readonly isAdmin = computed(() => this.isAuthenticated() && this.account()?.role === 'ADMIN');
   readonly devFeaturesUnlocked = computed(() => this.accessPolicy.unlockGameFeaturesWithoutLogin);
+  readonly canAccessDevkit = computed(() => this.devFeaturesUnlocked() || this.isAdmin());
   readonly canAccessProtectedFeatures = computed(
     () => this.isAuthenticated() || this.accessPolicy.unlockGameFeaturesWithoutLogin,
   );
@@ -228,21 +230,16 @@ export class AuthStore implements OnDestroy {
     oauthReturn: OAuthCallbackParams,
     done: () => void,
   ): void {
-    if (!parsed?.success) {
-      this.sessionSignal.set(null);
-      if (oauthReturn.authError) this.openGoogleAuthErrorPrompt(oauthReturn.authError);
-      done();
-      return;
-    }
-    if (parsed.data.authenticated) {
-      this.sessionSignal.set(parsed.data);
-      this.handleAuthenticatedOAuthReturn(parsed.data.sessionState, oauthReturn);
+    const session = parsed?.success ? parsed.data : null;
+    if (session?.authenticated) {
+      this.sessionSignal.set(session);
+      this.handleAuthenticatedOAuthReturn(session.sessionState, oauthReturn);
       done();
       return;
     }
     this.sessionSignal.set(null);
     if (oauthReturn.authError) this.openGoogleAuthErrorPrompt(oauthReturn.authError);
-    if (!parsed.data.canRefresh) {
+    if (!session?.canRefresh) {
       done();
       return;
     }

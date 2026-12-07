@@ -86,7 +86,7 @@ export class HomeHubComponent {
   requestAccountLogin(): void {
     this.auth.requestAccountAccess(
       'Entrar ou Criar Conta Covenant',
-      'Salve seus personagens na nuvem, acesse o Assistente Devkit IA e desbloqueie Mundo Vivo e Arena & Guildas.',
+      'Salve seus personagens na nuvem, publique crônicas na Biblioteca e desbloqueie o Mundo Vivo e a Arena & Guildas.',
     );
   }
 }

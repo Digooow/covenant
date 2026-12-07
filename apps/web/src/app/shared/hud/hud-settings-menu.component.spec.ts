@@ -5,8 +5,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MUSIC_TRACKS, MUSIC_TRACK_OPTGROUPS } from '@covenant/shared';
 import { AUDIO_ELEMENT_FACTORY, type AudioDeckHandle } from '../../core/audio/music-player.service';
+import { ApiCreditsStore } from '../../core/stores/api-credits.store';
 import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
+import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
 import { ScenarioStore } from '../../core/stores/scenario.store';
 import { resetBrowserPreferencesState } from '../../testing/test-fixtures.spec-helper';
 import { HudSettingsMenuComponent } from './hud-settings-menu.component';
@@ -231,5 +233,20 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     expect(director.musicSelection()).toBe('adaptive');
     expect(director.activeTrack().id).toBe('meadow-morning');
     expect(select.value).toBe('meadow-morning');
+  });
+
+  it('abre Cookies & LGPD e Créditos & Engines dentro de Configurações', () => {
+    const { root } = render();
+    const privacy = TestBed.inject(PrivacyConsentStore);
+    const credits = TestBed.inject(ApiCreditsStore);
+    const toggles = Array.from(
+      root.querySelectorAll('#cov-settings-popover .hud-settings-toggle'),
+    ) as HTMLButtonElement[];
+
+    toggles.find((btn) => btn.textContent?.includes('Cookies & LGPD'))?.click();
+    expect(privacy.dialogOpen()).toBe(true);
+
+    toggles.find((btn) => btn.textContent?.includes('Créditos & Engines'))?.click();
+    expect(credits.dialogOpen()).toBe(true);
   });
 });

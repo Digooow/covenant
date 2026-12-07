@@ -1,4 +1,3 @@
-import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';

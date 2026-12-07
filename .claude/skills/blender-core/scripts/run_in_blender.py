@@ -23,10 +23,13 @@ import subprocess
 import sys
 
 MARK = "@@JSON@@"
+BLENDER_FOUNDATION = "Blender Foundation"
+BLENDER_DIR_GLOB = "Blender *"
+BLENDER_EXE = "blender.exe"
 
 
 def _ver(path):
-    m = re.search(r"(\d+)\.(\d+)", path)
+    m = re.search(r"(\d{1,4})\.(\d{1,4})", path)
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
@@ -77,9 +80,9 @@ def _wsl_windows_roots(mount_root="/mnt"):
 
 def _native_windows_patterns():
     return [
-        r"C:\Program Files\Blender Foundation\Blender *\blender.exe",
-        os.path.expandvars(r"%LOCALAPPDATA%\Programs\Blender Foundation\Blender *\blender.exe"),
-        r"C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe",
+        rf"C:\Program Files\{BLENDER_FOUNDATION}\{BLENDER_DIR_GLOB}\{BLENDER_EXE}",
+        os.path.expandvars(rf"%LOCALAPPDATA%\Programs\{BLENDER_FOUNDATION}\{BLENDER_DIR_GLOB}\{BLENDER_EXE}"),
+        rf"C:\Program Files (x86)\Steam\steamapps\common\Blender\{BLENDER_EXE}",
     ]
 
 
@@ -87,11 +90,11 @@ def _wsl_windows_patterns(mount_root="/mnt"):
     pats = []
     for root in _wsl_windows_roots(mount_root):
         pats.extend([
-            os.path.join(root, "Program Files", "Blender Foundation", "Blender *", "blender.exe"),
-            os.path.join(root, "Program Files (x86)", "Blender Foundation", "Blender *", "blender.exe"),
-            os.path.join(root, "Program Files (x86)", "Steam", "steamapps", "common", "Blender", "blender.exe"),
-            os.path.join(root, "Program Files", "Steam", "steamapps", "common", "Blender", "blender.exe"),
-            os.path.join(root, "Users", "*", "AppData", "Local", "Programs", "Blender Foundation", "Blender *", "blender.exe"),
+            os.path.join(root, "Program Files", BLENDER_FOUNDATION, BLENDER_DIR_GLOB, BLENDER_EXE),
+            os.path.join(root, "Program Files (x86)", BLENDER_FOUNDATION, BLENDER_DIR_GLOB, BLENDER_EXE),
+            os.path.join(root, "Program Files (x86)", "Steam", "steamapps", "common", "Blender", BLENDER_EXE),
+            os.path.join(root, "Program Files", "Steam", "steamapps", "common", "Blender", BLENDER_EXE),
+            os.path.join(root, "Users", "*", "AppData", "Local", "Programs", BLENDER_FOUNDATION, BLENDER_DIR_GLOB, BLENDER_EXE),
         ])
     return pats
 
@@ -152,13 +155,21 @@ def to_windows_path(arg, exe, force_absolute=False):
         return arg
     value = os.path.expanduser(arg)
     # Blend-relative `//...` and already-Windows paths must not be rewritten.
-    if value.startswith("//") or value.startswith("\\\\"):
+    if value.startswith(("//", "\\\\")):
         return value
     if re.match(r"^[A-Za-z]:[\\/]", value):
         return value
     absolute = os.path.abspath(value) if force_absolute or not os.path.isabs(value) else value
     converted = _wslpath("-w", absolute)
     return converted or absolute
+
+
+def _convert_flag_arg(arg, convert, value_flags):
+    flag, equals, value = arg.partition("=")
+    if equals and flag in value_flags:
+        return flag + equals + convert(flag, value), None
+    pending = flag if not equals and flag in value_flags else None
+    return arg, pending
 
 
 def convert_rest_paths(rest, exe):
@@ -172,24 +183,18 @@ def convert_rest_paths(rest, exe):
         "--heightmap", "--export-heightmap", "--export-splat", "--export-points",
         "--curvature-map", "--ao-map", "--map",
     }
-    list_flags = {"--in", "--clips", "--textures"}
-    value_flags = path_flags | list_flags
+    value_flags = path_flags | {"--in", "--clips", "--textures"}
 
     def convert(flag, value):
-        if flag == "--map" and value == "auto":
-            return value
-        return to_windows_path(value, exe)
+        return value if (flag == "--map" and value == "auto") else to_windows_path(value, exe)
 
     out, pending = [], None
-    for arg in rest:
+    for idx, arg in enumerate(rest):
         if arg == "--":
-            out.extend(rest[len(out):])
+            out.extend(rest[idx:])
             break
         if arg.startswith("-"):
-            flag, equals, value = arg.partition("=")
-            if equals and flag in value_flags:
-                arg = flag + equals + convert(flag, value)
-            pending = flag if not equals and flag in value_flags else None
+            arg, pending = _convert_flag_arg(arg, convert, value_flags)
         elif pending:
             arg = convert(pending, arg)
             if pending in path_flags:
@@ -229,7 +234,7 @@ def main():
         cmd += ["-P", to_windows_path(unmangle(args.script), exe)]
     cmd += ["--"] + convert_rest_paths(rest, exe)
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     except OSError as exc:
         print(json.dumps({"ok": False, "error": f"Could not start Blender: {exc}"}))
         return 2

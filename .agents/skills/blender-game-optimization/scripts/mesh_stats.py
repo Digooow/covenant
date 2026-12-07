@@ -10,7 +10,7 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 # per-ASSET guidance, not hard engine limits (Roblox: 20k tris/mesh, 10,742 tris/R15 body - Creator Hub)
 BUDGETS = {
@@ -29,6 +29,49 @@ def _vram(img):
     return w * h * bpp * 4 / 3  # + mip chain, uncompressed upper bound
 
 
+def _collect_mesh_images(materials):
+    imgs = set()
+    for m in materials:
+        nodes = m.node_tree.nodes if m.node_tree else []
+        for n in nodes:
+            if n.type == "TEX_IMAGE" and n.image:
+                imgs.add(n.image)
+    return imgs
+
+
+def _inspect_object_stats(ob):
+    eo = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = eo.to_mesh()
+    me.calc_loop_triangles()
+    t, v = len(me.loop_triangles), len(me.vertices)
+    eo.to_mesh_clear()
+    used = {s.material for s in ob.material_slots if s.material}
+    arm = next((m.object for m in ob.modifiers if m.type == "ARMATURE" and m.object), None)
+    stats = {
+        "tris": t, "verts": v, "materials": len(used),
+        "modifiers": [m.type for m in ob.modifiers],
+        "uv_maps": len(ob.data.uv_layers),
+        "shape_keys": len(ob.data.shape_keys.key_blocks) if ob.data.shape_keys else 0,
+    }
+    return stats, used, _collect_mesh_images(used), (arm is not None)
+
+
+def _evaluate_budget(budget, total_tris, is_char, mats, tex, bones):
+    b = BUDGETS[budget]
+    lim = b["char_tris"] if is_char else b["prop_tris"]
+    over = []
+    if total_tris > lim:
+        over.append(f"tris {total_tris} > {lim}")
+    if len(mats) > b["materials"]:
+        over.append(f"materials {len(mats)} > {b['materials']} (merge/atlas)")
+    big = [t["name"] for t in tex if max(t["size"]) > b["tex"]]
+    if big:
+        over.append(f"textures > {b['tex']}px: {big}")
+    if b["bones"] and bones > b["bones"]:
+        over.append(f"bones {bones} > {b['bones']}")
+    return {"name": budget, "limits": b, "over": over, "pass": not over}
+
+
 def run(objects=None, budget=None, **_):
     bx.object_mode()
     obs = bx.objects(objects, types=("MESH",))
@@ -36,25 +79,13 @@ def run(objects=None, budget=None, **_):
     total_tris = total_verts = 0
     is_char = False
     for ob in obs:
-        eo = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        me = eo.to_mesh()
-        me.calc_loop_triangles()
-        t, v = len(me.loop_triangles), len(me.vertices)
-        eo.to_mesh_clear()
-        used = {s.material for s in ob.material_slots if s.material}
+        stats, used, ob_imgs, has_arm = _inspect_object_stats(ob)
         mats |= used
-        for m in used:
-            for n in m.node_tree.nodes if m.node_tree else []:
-                if n.type == "TEX_IMAGE" and n.image:
-                    imgs.add(n.image)
-        arm = next((m.object for m in ob.modifiers if m.type == "ARMATURE" and m.object), None)
-        is_char |= arm is not None
-        per[ob.name] = {"tris": t, "verts": v, "materials": len(used),
-                        "modifiers": [m.type for m in ob.modifiers],
-                        "uv_maps": len(ob.data.uv_layers), "shape_keys":
-                        len(ob.data.shape_keys.key_blocks) if ob.data.shape_keys else 0}
-        total_tris += t
-        total_verts += v
+        imgs |= ob_imgs
+        is_char |= has_arm
+        per[ob.name] = stats
+        total_tris += stats["tris"]
+        total_verts += stats["verts"]
     bones = max((len(m.object.data.bones) for ob in obs for m in ob.modifiers
                  if m.type == "ARMATURE" and m.object), default=0)
     tex = [{"name": i.name, "size": list(i.size), "mb": round(_vram(i) / 2**20, 1)} for i in imgs]
@@ -64,19 +95,7 @@ def run(objects=None, budget=None, **_):
            "texture_vram_mb_uncompressed": round(sum(_vram(i) for i in imgs) / 2**20, 1),
            "bones": bones, "kind": "character" if is_char else "prop"}
     if budget:
-        b = BUDGETS[budget]
-        lim = b["char_tris"] if is_char else b["prop_tris"]
-        over = []
-        if total_tris > lim:
-            over.append(f"tris {total_tris} > {lim}")
-        if len(mats) > b["materials"]:
-            over.append(f"materials {len(mats)} > {b['materials']} (merge/atlas)")
-        big = [t["name"] for t in tex if max(t["size"]) > b["tex"]]
-        if big:
-            over.append(f"textures > {b['tex']}px: {big}")
-        if b["bones"] and bones > b["bones"]:
-            over.append(f"bones {bones} > {b['bones']}")
-        rep["budget"] = {"name": budget, "limits": b, "over": over, "pass": not over}
+        rep["budget"] = _evaluate_budget(budget, total_tris, is_char, mats, tex, bones)
     return rep
 
 

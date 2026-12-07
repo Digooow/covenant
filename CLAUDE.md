@@ -95,6 +95,17 @@ A request passes through: global session guard (routes are private unless marked
 - Draco decoders and the Havok WASM are copied into `public/assets` by `scripts/sync-draco-assets.mjs`, which runs automatically as `prestart`/`prebuild`.
 - Production runs on Cloudflare Pages. `apps/web/functions/` and `cloudflare/api-proxy.ts` proxy `/api`, `/health` and `/socket.io` same-origin to the Azure Container Apps API.
 
+## Game-studio skills and agents
+
+Game design work uses the pt-BR skills in `.claude/skills/` (mirrored in `.agents/skills/`) and the subagents in `.claude/agents/`, adapted from Claude Code Game Studios (MIT):
+
+- Skills: `jogo-design-sistema` (one GDD in `docs/design-de-jogo/`), `jogo-revisao-design`, `jogo-balanceamento`, `arquitetura-adr` (ADRs in `docs/adr/`) and `jogo-auditoria-seguranca` (cheats and exploits).
+- Agents: `designer-de-jogo`, `designer-de-economia`, `programador-de-rede`, `lider-de-qa`.
+
+- Blender skills (copied from EL4CTEO/blender-skills, MIT, each with a pt-BR "No Covenant" section that wins on conflict, mirrored across `.agents/skills/`, `.claude/skills/` and `.gemini/skills/`, integrated with `GEMINI.md`): `blender-core` (start here), `blender-asset-qa`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines`. Their scripts need Blender 5.2+; export to the web with `--preset web --draco` (Babylon only decodes Draco). The live bridge is the `blender` MCP server in `.mcp.json`, which needs Blender open on the owner's PC with the MCP for Blender add-on running.
+
+These never override `AGENTS.md` or `docs/ARCHITECTURE.md`.
+
 ## Rules that commonly trip up changes
 
 - **UI Rule Zero:** never replace, simplify or redesign an existing screen, 3D scene, material or animation without explicit user approval. A UI change counts as done only after a real browser before/after check at 1440×900 and 375×812, with no console errors and no horizontal overflow.

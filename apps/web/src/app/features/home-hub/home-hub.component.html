@@ -14,24 +14,14 @@
     </h1>
 
     <p class="hub-hero__subtitle">
-      Crie seu personagem sem classes com prévia 3D Babylon.js + Havok, evolua habilidades em
-      cascata, simule negociações no Bazar e orquestre ferramentas via Devkit IA.
+      Forje um aventureiro sem amarras de classe, evolua habilidades pela prática, negocie no
+      Bazar e desbrave as terras vivas de Covenant.
     </p>
 
     <div class="hub-hero__actions">
       <a routerLink="/personagem" class="cov-btn cov-btn--primary">Criar Personagem</a>
-      @if (auth.canAccessProtectedFeatures()) {
+      @if (auth.canAccessDevkit()) {
         <a routerLink="/devkit" class="cov-btn cov-btn--ghost">Assistente Devkit IA</a>
-      } @else {
-        <button
-          type="button"
-          class="cov-btn cov-btn--ghost"
-          covRequiresAccount="Assistente Devkit MCP"
-          lockedDescription="Orquestra ferramentas @covenant/mcp via LangGraph e Gemini com aprovação humana (HITL)."
-          lockedRoute="/devkit"
-        >
-          Assistente Devkit IA
-        </button>
       }
       @if (!auth.isAuthenticated()) {
         <button type="button" class="cov-btn cov-btn--ghost" (click)="requestAccountLogin()">
@@ -66,7 +56,7 @@
               type="button"
               class="cov-btn cov-btn--ghost"
               covRequiresAccount="Explorar Mundo 3D"
-              lockedDescription="Entre na cena 3D em Babylon.js + Havok com sincronização multi-jogador em tempo real."
+              lockedDescription="Explore as terras de Porto Alvor em 3D e encontre outros aventureiros em tempo real."
               lockedRoute="/mundo/explorar"
             >
               Explorar Mundo 3D

@@ -4,15 +4,15 @@ import os
 import re
 import sys
 
-import bpy
 import bmesh
+import bpy
 import numpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import character_kit_ao  # noqa: E402
-import character_kit_bake  # noqa: E402
-import character_kit_lod  # noqa: E402
-import character_kit_morphs  # noqa: E402
+import character_kit_ao
+import character_kit_bake
+import character_kit_lod
+import character_kit_morphs
 
 BODY_REGIONS = ('head', 'torso', 'arms', 'legs', 'feet')
 OUTFIT_SLOTS = ('head', 'torso', 'arms', 'legs', 'feet')
@@ -110,31 +110,39 @@ def material_role(material, obj_name):
     return None
 
 
+def _neutralize_material_textures(material):
+    for node in material.node_tree.nodes:
+        if node.type == 'TEX_IMAGE' and node.image is not None:
+            node.image = neutralize_image(node.image)
+
+
+def _normalize_material_slot(slot, obj_name, renamed):
+    material = slot.material
+    if material is None:
+        return
+    role = material_role(material, obj_name)
+    if role is None:
+        return
+    if material.name in renamed:
+        slot.material = renamed[material.name]
+        return
+    target = material.copy()
+    target.name = role
+    renamed[material.name] = target
+    slot.material = target
+    if role in ('hair', 'brows'):
+        attach_hair_texture(material.name, target)
+    if role in ('skin', 'hair', 'brows'):
+        _neutralize_material_textures(target)
+
+
 def normalize_materials(objects):
     renamed = {}
     for obj in objects:
         if obj.type != 'MESH':
             continue
         for slot in obj.material_slots:
-            material = slot.material
-            if material is None:
-                continue
-            role = material_role(material, obj.name)
-            if role is None:
-                continue
-            if material.name in renamed:
-                slot.material = renamed[material.name]
-                continue
-            target = material.copy()
-            target.name = role
-            renamed[material.name] = target
-            slot.material = target
-            if role in ('hair', 'brows'):
-                attach_hair_texture(material.name, target)
-            if role in ('skin', 'hair', 'brows'):
-                for node in target.node_tree.nodes:
-                    if node.type == 'TEX_IMAGE' and node.image is not None:
-                        node.image = neutralize_image(node.image)
+            _normalize_material_slot(slot, obj.name, renamed)
 
 
 def attach_hair_texture(source_name, material):
@@ -248,7 +256,7 @@ def select_only(obj):
     bpy.context.view_layer.objects.active = obj
 
 
-def split_body(obj, gender):
+def split_body(obj):
     regions = face_regions(obj)
     select_only(obj)
     parts = {}
@@ -268,7 +276,7 @@ def split_body(obj, gender):
         bpy.ops.mesh.separate(type='SELECTED')
         bpy.ops.object.mode_set(mode='OBJECT')
         regions = face_regions_after_separate(regions, region)
-        separated = [o for o in bpy.context.selected_objects if o != obj][0]
+        separated = next(o for o in bpy.context.selected_objects if o != obj)
         separated.name = f'Body_{region}'
         separated.data.name = f'Body_{region}'
         parts[region] = separated
@@ -334,7 +342,7 @@ def build_body(src, out, gender, manifest):
     finish_detail([body], sources)
     if build_options['morphs']:
         add_body_morphs(body, armature, objects, gender)
-    parts = split_body(body, gender)
+    parts = split_body(body)
     keep = [armature] + [o for o in bpy.data.objects if o.type == 'MESH']
     export_selection(keep, os.path.join(out, f'{FILE_PREFIX}_body_{gender}.glb'))
     manifest['bodies'][gender] = {
@@ -498,21 +506,7 @@ def shell_of(hair, target_tris):
 def island_count(obj):
     mesh = bmesh.new()
     mesh.from_mesh(obj.data)
-    seen = set()
-    islands = 0
-    for face in mesh.faces:
-        if face.index in seen:
-            continue
-        islands += 1
-        stack = [face]
-        seen.add(face.index)
-        while stack:
-            current = stack.pop()
-            for edge in current.edges:
-                for neighbour in edge.link_faces:
-                    if neighbour.index not in seen:
-                        seen.add(neighbour.index)
-                        stack.append(neighbour)
+    islands = sum(1 for _ in character_kit_lod.island_faces(mesh))
     mesh.free()
     return islands
 

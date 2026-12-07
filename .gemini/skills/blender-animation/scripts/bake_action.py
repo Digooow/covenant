@@ -20,7 +20,7 @@ from bpy_extras import anim_utils
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 
 def list_actions():
@@ -53,7 +53,7 @@ def _root_motion(tgt, act, frames, hips, axes):
     root = next((b for b in tgt.pose.bones if b.parent is None), None)
     hp = tgt.pose.bones.get(hips) if hips else None
     if hp is None:  # first child chain bone under root
-        hp = next((b for b in root.children), None) if root else None
+        hp = next(iter(root.children), None) if root else None
     if root is None or hp is None or root == hp:
         return "skipped (need root bone with a hips child)"
     _assign(tgt, act)
@@ -78,10 +78,65 @@ def _root_motion(tgt, act, frames, hips, axes):
     return f"{root.name} carries {axes} motion from {hp.name}"
 
 
+def _resolve_bake_actions(src, tgt, actions):
+    if actions:
+        return [bpy.data.actions[a] for a in actions]
+    has_src_anim = bool(src.animation_data)
+    acts = [
+        a for a in bpy.data.actions
+        if any(s.target_id_type == "OBJECT" for s in a.slots)
+        and not a.name.startswith(("QA_", f"{tgt.name}|"))
+        and has_src_anim
+        and (a == src.animation_data.action or a.use_fake_user or a.users)
+    ]
+    if not acts:
+        raise ValueError("no actions to bake (assign/fake-user them, or pass --actions)")
+    return acts
+
+
+def _bake_single_action(a, src, tgt, same, step, opts, root_motion, hips):
+    _assign(src, a)
+    f0, f1 = round(a.frame_range[0]), round(a.frame_range[1])
+    frames = range(f0, f1 + 1, step)
+    if not same:
+        _mute(tgt, False)
+    name = a.name if same else f"{tgt.name}|{a.name}"
+    old = bpy.data.actions.get(name)
+    if old and old != a:
+        bpy.data.actions.remove(old)
+    new = a if same else bpy.data.actions.new(name)
+    new.use_fake_user = True
+    if not same:
+        _assign(tgt, new)
+    anim_utils.bake_action(tgt, action=new, frames=frames, bake_options=opts)
+    rec = {"clip": a.name, "action": new.name, "frames": [f0, f1]}
+    if root_motion and not same:
+        _mute(tgt, True)
+        rec["root_motion"] = _root_motion(tgt, new, frames, hips, root_motion)
+    new.use_cyclic = a.use_cyclic
+    return rec
+
+
+def _sync_nla_clips(tgt, baked):
+    _mute(tgt, True)
+    # one NLA track per clip (muted) so exporters can find every clip
+    ad = tgt.animation_data
+    for t in [t for t in ad.nla_tracks if t.name.startswith("CLIP_")]:
+        ad.nla_tracks.remove(t)
+    for rec in baked:
+        act = bpy.data.actions[rec["action"]]
+        tr = ad.nla_tracks.new()
+        tr.name = f"CLIP_{rec['clip']}"
+        st = tr.strips.new(rec["clip"], int(act.frame_range[0]), act)
+        tr.mute = True
+        st.name = rec["clip"]
+    ad.action = bpy.data.actions[baked[0]["action"]]
+
+
 def run(source=None, target=None, actions=None, root_motion=None, hips=None, step=1, clean=True,
-        follow=False, list=False, **_):  # noqa: A002
+        follow=False, **opts):
     bx.object_mode()
-    if list:
+    if opts.get("list"):
         return {"ok": True, "actions": list_actions()}
     tgt = bpy.data.objects[target]
     if follow:
@@ -91,53 +146,18 @@ def run(source=None, target=None, actions=None, root_motion=None, hips=None, ste
         return {"ok": True, "following": True}
     src = bpy.data.objects[source]
     same = src == tgt
-    acts = [bpy.data.actions[a] for a in actions] if actions else [
-        a for a in bpy.data.actions if any(s.target_id_type == "OBJECT" for s in a.slots)
-        and not a.name.startswith(("QA_", f"{tgt.name}|")) and (src.animation_data and (
-            a == src.animation_data.action or a.use_fake_user or a.users))]
-    if not acts:
-        raise ValueError("no actions to bake (assign/fake-user them, or pass --actions)")
-    opts = anim_utils.BakeOptions(only_selected=False, do_pose=True, do_object=False, do_visual_keying=True,
-                                  do_constraint_clear=same, do_parents_clear=False, do_clean=clean,
-                                  do_location=True, do_rotation=True, do_scale=True, do_bbone=False,
-                                  do_custom_props=False)
+    acts = _resolve_bake_actions(src, tgt, actions)
+    opts_bake = anim_utils.BakeOptions(
+        only_selected=False, do_pose=True, do_object=False, do_visual_keying=True,
+        do_constraint_clear=same, do_parents_clear=False, do_clean=clean,
+        do_location=True, do_rotation=True, do_scale=True, do_bbone=False,
+        do_custom_props=False,
+    )
     prev = src.animation_data.action if src.animation_data else None
-    baked = []
     tgt.animation_data_create()
-    for a in acts:
-        _assign(src, a)
-        f0, f1 = int(round(a.frame_range[0])), int(round(a.frame_range[1]))
-        frames = range(f0, f1 + 1, step)
-        _mute(tgt, False) if not same else None
-        name = a.name if same else f"{tgt.name}|{a.name}"
-        old = bpy.data.actions.get(name)
-        if old and old != a:
-            bpy.data.actions.remove(old)
-        new = a if same else bpy.data.actions.new(name)
-        new.use_fake_user = True
-        if not same:
-            _assign(tgt, new)
-        anim_utils.bake_action(tgt, action=new, frames=frames, bake_options=opts)
-        rec = {"clip": a.name, "action": new.name, "frames": [f0, f1]}
-        if root_motion and not same:
-            _mute(tgt, True)
-            rec["root_motion"] = _root_motion(tgt, new, frames, hips, root_motion)
-        new.use_cyclic = a.use_cyclic
-        baked.append(rec)
+    baked = [_bake_single_action(a, src, tgt, same, step, opts_bake, root_motion, hips) for a in acts]
     if not same:
-        _mute(tgt, True)
-        # one NLA track per clip (muted) so exporters can find every clip
-        ad = tgt.animation_data
-        for t in [t for t in ad.nla_tracks if t.name.startswith("CLIP_")]:
-            ad.nla_tracks.remove(t)
-        for rec in baked:
-            act = bpy.data.actions[rec["action"]]
-            tr = ad.nla_tracks.new()
-            tr.name = f"CLIP_{rec['clip']}"
-            st = tr.strips.new(rec["clip"], int(act.frame_range[0]), act)
-            tr.mute = True
-            st.name = rec["clip"]
-        ad.action = bpy.data.actions[baked[0]["action"]]
+        _sync_nla_clips(tgt, baked)
     if prev is not None:
         _assign(src, prev)
     return {"ok": True, "baked": baked, "target_constraints_muted": not same}

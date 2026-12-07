@@ -98,9 +98,8 @@ describe('Covenant Shell', () => {
     ).toHaveLength(2);
 
     const lockedButtons = compiled.querySelectorAll('button.hud-menu-item--locked');
-    expect(lockedButtons).toHaveLength(5);
+    expect(lockedButtons).toHaveLength(4);
     expect(lockedButtons[0]?.getAttribute('aria-disabled')).toBe('true');
-    expect(lockedButtons[2]?.textContent).toContain('Assistente Devkit MCP');
 
     const auth = TestBed.inject(AuthStore);
     (lockedButtons[0] as HTMLButtonElement).click();

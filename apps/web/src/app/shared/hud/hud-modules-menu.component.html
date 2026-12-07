@@ -103,7 +103,7 @@
         </span>
       </a>
 
-      @if (auth.canAccessProtectedFeatures()) {
+      @if (auth.canAccessDevkit()) {
         <a
           routerLink="/devkit"
           class="hud-menu-utility"
@@ -126,30 +126,6 @@
             >
           </span>
         </a>
-      } @else {
-        <button
-          type="button"
-          class="hud-menu-utility hud-menu-item--locked"
-          covRequiresAccount="Assistente Devkit MCP"
-          lockedDescription="Orquestra ferramentas @covenant/mcp via LangGraph e Gemini com aprovação humana (HITL)."
-          lockedRoute="/devkit"
-          (click)="onLockedModuleSelected()"
-        >
-          <img
-            class="hud-menu-item__icon"
-            [src]="devkitIcon"
-            width="22"
-            height="22"
-            alt=""
-            aria-hidden="true"
-          />
-          <span class="hud-menu-item__body">
-            <span class="hud-menu-item__title">Assistente Devkit MCP</span>
-            <span class="hud-menu-item__desc"
-              >LangChain + LangGraph + Gemini (Conta Covenant).</span
-            >
-          </span>
-        </button>
       }
 
       @if (auth.canAccessProtectedFeatures()) {
@@ -191,7 +167,7 @@
           />
           <span class="hud-menu-item__body">
             <span class="hud-menu-item__title">Explorar Mundo 3D</span>
-            <span class="hud-menu-item__desc">Protótipo jogável em Babylon.js + Havok.</span>
+            <span class="hud-menu-item__desc">Explore as terras de Porto Alvor em 3ª pessoa.</span>
           </span>
         </a>
       } @else {
@@ -221,7 +197,7 @@
           type="button"
           class="hud-menu-utility hud-menu-item--locked"
           covRequiresAccount="Explorar Mundo 3D"
-          lockedDescription="Entre na cena 3D em Babylon.js + Havok com sincronização multi-jogador em tempo real."
+          lockedDescription="Explore as terras de Porto Alvor em 3D e encontre outros aventureiros em tempo real."
           lockedRoute="/mundo/explorar"
           (click)="onLockedModuleSelected()"
         >
@@ -235,7 +211,7 @@
           />
           <span class="hud-menu-item__body">
             <span class="hud-menu-item__title">Explorar Mundo 3D</span>
-            <span class="hud-menu-item__desc">Protótipo jogável em 3ª pessoa (Conta Covenant).</span>
+            <span class="hud-menu-item__desc">Explore as terras de Porto Alvor (Conta Covenant).</span>
           </span>
         </button>
       }

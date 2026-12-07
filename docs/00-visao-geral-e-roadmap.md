@@ -44,7 +44,7 @@ flowchart TB
 | :--- | :---: | :---: | :--- |
 | **Tela Inicial (`/`) & Hub (`/inicio`)** | Permitido | Permitido | Recepção e acesso às áreas do jogo |
 | **Estúdio de Personagem — Prévia 3D (`/personagem`)** | Permitido (Rascunho Local) | Permitido (Persistência + Alocação) | Criação livre (*classless*) preservando rascunho até login |
-| **Assistente Devkit IA (`/devkit`)** | Bloqueado (`authGuard`) | Permitido (Opt-in LGPD + HITL) | Execução controlada via LangGraph, orçamento Redis Lua e trilha `AuditLog` |
+| **Assistente Devkit IA (`/devkit`)** | Bloqueado (`authGuard` + `devkitGuard`) | Permitido apenas para `ADMIN` (ou modo dev; Opt-in LGPD + HITL) | Execução controlada via LangGraph, orçamento Redis Lua e trilha `AuditLog` |
 | **Mundo (`/mundo`) & Combate (`/combate`)** | Bloqueado (`authGuard`) | Em construção (preview de status) | Módulos de gameplay conectados ao estado persistente e `/ws/world` |
 
 ---

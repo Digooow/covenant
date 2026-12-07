@@ -6,9 +6,7 @@
 .world-sandbox {
   position: relative;
   inline-size: 100%;
-  block-size: clamp(32rem, calc(100dvh - 8.5rem), 54rem);
-  border: 1px solid var(--game-border-gold-soft);
-  border-radius: var(--game-radius-lg);
+  block-size: 100dvh;
   overflow: hidden;
   background: var(--game-canvas);
 }

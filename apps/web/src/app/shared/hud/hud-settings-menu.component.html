@@ -181,9 +181,15 @@
     <cov-audio-settings-controls />
 
     <section class="hud-settings-section" aria-labelledby="cov-settings-privacy-heading">
-      <h3 id="cov-settings-privacy-heading" class="hud-settings-section__title">Privacidade</h3>
+      <h3 id="cov-settings-privacy-heading" class="hud-settings-section__title">
+        Privacidade &amp; Créditos
+      </h3>
       <button type="button" class="hud-settings-toggle" (click)="openPrivacyDialog()">
         <span>Cookies &amp; LGPD</span>
+        <span class="hud-settings-toggle__state">Abrir</span>
+      </button>
+      <button type="button" class="hud-settings-toggle" (click)="openCreditsDialog()">
+        <span>Créditos &amp; Engines</span>
         <span class="hud-settings-toggle__state">Abrir</span>
       </button>
     </section>

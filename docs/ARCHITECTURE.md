@@ -346,13 +346,14 @@ Todo agente de IA ou contribuidor atuando neste repositório deve seguir um ritm
 4. **Portão Obrigatório Pré-Commit/Pré-Push & Documentação Sincronizada:**
    - Durante a escrita e refatoração de código TypeScript, JavaScript, HTML/Angular e CSS/SCSS, aplique proativamente a skill **`sonarqube-clean-code`** e as regras consolidadas em [`21 — Qualidade de Código, SonarQube e Regras`](21-qualidade-de-codigo-sonarqube-e-regras.md) para aprovação já na primeira passagem.
    - Antes de declarar uma entrega pronta para `git commit` ou `git push` (skill **`sonarqube-quality-gate`**), execute na raiz:
+
      ```bash
      npm run typecheck && npm run audit:sonar:local && npm run format:check && npm run test && npm run build
      ```
+
    - Antes do `git push`, verifique também o estado remoto do SonarQube Cloud com `npm run audit:sonar` — o projeto opera sob **tolerância zero** (`Quality Gate OK`, **`0` issues de qualquer severidade**, **`0` Security Hotspots** e **`0` linhas/blocos duplicados**). Qualquer apontamento local ou remoto deve ser corrigido antes do push.
    - Para qualquer mudança de UI, rode também `npm run audit:ui` e realize conferência visual real em Desktop (`1440×900`) e Mobile (`375×812`).
    - Toda criação, alteração estrutural ou remoção exige atualização simultânea do [`README.md`](../README.md) e dos guias impactados em `docs/` (especialmente [`14 — Status Real`](14-status-e-changelog-implementacao.md)).
-
 
 ---
 

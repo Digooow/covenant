@@ -51,7 +51,7 @@ export class HudUserMenuComponent {
     this.closed.emit();
     this.auth.requestAccountAccess(
       'Modo Visitante Ativo',
-      'Experimente o Estúdio de Personagem e a árvore sem classes livremente. Entre ou crie sua conta Covenant para salvar seus personagens na nuvem, usar o Assistente Devkit IA e desbloquear Mundo Vivo e Arena & Guildas.',
+      'Experimente a forja de personagens e o sistema sem classes livremente. Entre ou crie sua conta Covenant para salvar seus heróis, publicar crônicas e explorar o Mundo Vivo e a Arena & Guildas.',
     );
   }
 

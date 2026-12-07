@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { AUTH_ACCESS_POLICY } from '../../core/config/auth-access-policy';
+import { devkitGuard } from '../../core/guards/admin.guard';
 import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
 import { SystemStatusStore } from '../../core/stores/system-status.store';
@@ -36,8 +38,79 @@ describe('HomeHubComponent (MEL-02)', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Modo visitante ativo');
+    expect(host.textContent).toContain('Forje um aventureiro sem amarras de classe');
     expect(host.textContent).toContain('Explorar Mundo 3D');
     expect(host.textContent).toContain('Biblioteca');
+    expect(host.textContent).not.toContain('Assistente Devkit');
+    expect(host.textContent).not.toContain('Babylon.js');
+    expect(host.textContent).not.toContain('Havok');
+  });
+
+  it('shows Devkit IA only for ADMIN accounts or dev policy and guards /devkit route', () => {
+    const httpMock = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthStore);
+    const router = TestBed.inject(Router);
+
+    void auth.restoreSession();
+    flushInitialRequests(httpMock, {
+      authenticated: true,
+      account: createAccountFixture({ role: 'PLAYER' }),
+    });
+
+    const playerFixture = TestBed.createComponent(HomeHubComponent);
+    playerFixture.detectChanges();
+    httpMock
+      .expectOne((req) => req.method === 'GET' && req.url.startsWith('/api/v1/characters'))
+      .flush({ items: [], total: 0, limit: 20, offset: 0 });
+    playerFixture.detectChanges();
+
+    expect((playerFixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Assistente Devkit IA',
+    );
+    const playerDenied = TestBed.runInInjectionContext(() =>
+      devkitGuard({} as never, { url: '/devkit' } as never),
+    );
+    expect(router.serializeUrl(playerDenied as ReturnType<Router['createUrlTree']>)).toBe(
+      '/inicio',
+    );
+
+    void auth.restoreSession();
+    flushInitialRequests(httpMock, {
+      authenticated: true,
+      account: createAccountFixture({ role: 'ADMIN' }),
+    });
+    playerFixture.detectChanges();
+
+    expect((playerFixture.nativeElement as HTMLElement).textContent).toContain(
+      'Assistente Devkit IA',
+    );
+    const adminAllowed = TestBed.runInInjectionContext(() =>
+      devkitGuard({} as never, { url: '/devkit' } as never),
+    );
+    expect(adminAllowed).toBe(true);
+    httpMock.verify();
+  });
+
+  it('shows Devkit IA when dev policy unlocks protected features without login', async () => {
+    TestBed.resetTestingModule();
+    resetBrowserPreferencesState();
+    await TestBed.configureTestingModule({
+      imports: [HomeHubComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AUTH_ACCESS_POLICY, useValue: { unlockGameFeaturesWithoutLogin: true } },
+      ],
+    }).compileComponents();
+
+    const httpMock = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(HomeHubComponent);
+    fixture.detectChanges();
+    flushInitialRequests(httpMock);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Assistente Devkit IA');
   });
 
   it('renders loading, error (with retry), empty and active character + ticker states', () => {

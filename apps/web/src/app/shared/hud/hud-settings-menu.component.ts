@@ -6,6 +6,7 @@ import {
   type PerfPreference,
   parseMusicSelection,
 } from '@covenant/shared';
+import { ApiCreditsStore } from '../../core/stores/api-credits.store';
 import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
 import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
@@ -42,6 +43,7 @@ export class HudSettingsMenuComponent {
   readonly toggled = output<void>();
   readonly closed = output<void>();
 
+  private readonly apiCredits = inject(ApiCreditsStore);
   private readonly privacy = inject(PrivacyConsentStore);
 
   readonly perfOptions = PERF_OPTIONS;
@@ -69,6 +71,11 @@ export class HudSettingsMenuComponent {
   openPrivacyDialog(): void {
     this.closed.emit();
     this.privacy.openDialog();
+  }
+
+  openCreditsDialog(): void {
+    this.closed.emit();
+    this.apiCredits.openDialog();
   }
 
   openMusicPlayer(): void {

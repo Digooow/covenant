@@ -25,13 +25,20 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
+    await expect(page.locator('.app-footer')).toBeVisible();
     await page.locator('#btn-iniciar-jogo').click();
 
     await expect(page).toHaveURL(/\/inicio$/);
     await expect(page.locator('.hud-topbar')).toBeVisible();
+    await expect(page.locator('.app-footer')).toHaveCount(0);
+    await expect(page.locator('.hub-hero__subtitle')).not.toContainText('Babylon.js');
+    await expect(page.locator('.hub-hero__subtitle')).not.toContainText('Devkit IA');
 
     await page.locator('.hud-settings-trigger').click();
     await expect(page.locator('#cov-settings-popover')).toBeVisible();
+    await expect(
+      page.locator('#cov-settings-popover .hud-settings-toggle', { hasText: 'Créditos & Engines' }),
+    ).toBeVisible();
     const musicSelect = page.locator('#cov-music-track');
     await expect(musicSelect).toHaveValue('hub-ascent');
     await expect(musicSelect.locator('option', { hasText: 'Adaptativa' })).toHaveCount(0);
@@ -191,21 +198,34 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     expect(bff.consoleErrors).toEqual([]);
   });
 
-  test('authenticates into /devkit, checks LGPD opt-in, executes LangGraph MCP run and HITL approval on desktop and mobile', async ({
+  test('hides /devkit from visitors/players, exposes it for ADMIN, executes LangGraph MCP run and HITL approval on desktop and mobile', async ({
     page,
     bff,
   }) => {
     await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
-    const devkitCta = page.getByRole('button', { name: 'Assistente Devkit IA' });
-    await expect(devkitCta).toHaveAttribute('aria-disabled', 'true');
-    await devkitCta.focus();
-    await page.keyboard.press('Enter');
+    await expect(page.locator('.app-footer')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Assistente Devkit IA' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Assistente Devkit IA' })).toHaveCount(0);
 
+    await page.getByRole('button', { name: 'Entrar / Criar Conta' }).click();
     await expect(page.locator('dialog.visitor-dialog')).toBeVisible();
     await page.locator('#cov-auth-email').fill('kael@covenant.dev');
     await page.locator('#cov-auth-password').fill('Password1234!');
     await page.locator('.visitor-dialog__btn-primary').click();
+    await expect(page.locator('.hud-pill--account')).toContainText('KaelNorte');
+    await expect(page.getByRole('link', { name: 'Assistente Devkit IA' })).toHaveCount(0);
+
+    await page.locator('.hud-pill--account').click();
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await page.getByRole('button', { name: 'Entrar / Criar Conta' }).click();
+    await page.locator('#cov-auth-email').fill('admin@covenant.dev');
+    await page.locator('#cov-auth-password').fill('Password1234!');
+    await page.locator('.visitor-dialog__btn-primary').click();
+
+    const devkitLink = page.getByRole('link', { name: 'Assistente Devkit IA' });
+    await expect(devkitLink).toBeVisible();
+    await devkitLink.click();
 
     await expect(page).toHaveURL(/\/devkit$/);
     await expect(page.locator('#main-heading')).toContainText('Assistente Devkit MCP');
@@ -249,11 +269,22 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await page.locator('.visitor-dialog__btn-primary').click();
 
     await expect(page).toHaveURL(/\/mundo\/explorar$/);
+    await expect(page.locator('.app-footer')).toHaveCount(0);
     await expect(page.locator('cov-sandbox-hud')).toBeVisible();
     await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado', {
       timeout: 20_000,
     });
     await expect(page.locator('.world-sandbox__count')).toContainText('1 por perto');
+
+    await expect(page.locator('cov-hud-topbar')).toHaveCount(0);
+    await page.getByRole('button', { name: /Minimizar o jogo/ }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.locator('cov-hud-topbar')).toBeVisible();
+    await expect(page.locator('cov-world-session-dock')).toContainText('segundo plano');
+    await page.getByRole('button', { name: 'Voltar ao jogo' }).click();
+    await expect(page).toHaveURL(/\/mundo\/explorar$/);
+    await expect(page.locator('cov-world-session-dock')).toHaveCount(0);
+    await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado');
 
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();

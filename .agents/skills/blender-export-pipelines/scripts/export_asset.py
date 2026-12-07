@@ -19,43 +19,62 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
-FBX_BASE = dict(use_selection=True, object_types={"MESH", "ARMATURE", "EMPTY"}, use_mesh_modifiers=True,
-                mesh_smooth_type="FACE", add_leaf_bones=False, use_armature_deform_only=True,
-                armature_nodetype="NULL", use_triangles=True, use_tspace=True, use_custom_props=False,
-                bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
-                bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, path_mode="AUTO")
-GLTF_BASE = dict(use_selection=True, export_format="GLB", export_yup=True, export_apply=True,
-                 export_texcoords=True, export_normals=True, export_tangents=False,
-                 export_materials="EXPORT", export_image_format="AUTO", export_animations=True,
-                 export_animation_mode="ACTIONS", export_skins=True, export_morph=True,
-                 export_influence_nb=4, export_def_bones=True, export_leaf_bone=False,
-                 export_extras=False, export_cameras=False, export_lights=False)
+USDZ_EXT = ".usdz"
+FBX_BASE = {
+    "use_selection": True, "object_types": {"MESH", "ARMATURE", "EMPTY"}, "use_mesh_modifiers": True,
+    "mesh_smooth_type": "FACE", "add_leaf_bones": False, "use_armature_deform_only": True,
+    "armature_nodetype": "NULL", "use_triangles": True, "use_tspace": True, "use_custom_props": False,
+    "bake_anim": True, "bake_anim_use_all_actions": False, "bake_anim_use_nla_strips": False,
+    "bake_anim_force_startend_keying": True, "bake_anim_simplify_factor": 0.0, "path_mode": "AUTO",
+}
+GLTF_BASE = {
+    "use_selection": True, "export_format": "GLB", "export_yup": True, "export_apply": True,
+    "export_texcoords": True, "export_normals": True, "export_tangents": False,
+    "export_materials": "EXPORT", "export_image_format": "AUTO", "export_animations": True,
+    "export_animation_mode": "ACTIONS", "export_skins": True, "export_morph": True,
+    "export_influence_nb": 4, "export_def_bones": True, "export_leaf_bone": False,
+    "export_extras": False, "export_cameras": False, "export_lights": False,
+}
 
 PRESETS = {
     # Roblox: FBX Unit Scale imports at the same scale (Creator Hub); embed textures; no leaf bones
-    "roblox": ("fbx", dict(apply_scale_options="FBX_SCALE_UNITS", path_mode="COPY", embed_textures=True,
-                           use_tspace=False)),
-    "roblox_gltf": ("gltf", dict(export_influence_nb=4)),
+    "roblox": ("fbx", {
+        "apply_scale_options": "FBX_SCALE_UNITS", "path_mode": "COPY",
+        "embed_textures": True, "use_tspace": False,
+    }),
+    "roblox_gltf": ("gltf", {"export_influence_nb": 4}),
     # Unity: FBX All + Apply Transform -> scale 1, no -90 X rotation on import
-    "unity": ("fbx", dict(apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True,
-                          axis_forward="-Z", axis_up="Y")),
-    "unity_skeletal": ("fbx", dict(apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False,
-                                   axis_forward="-Z", axis_up="Y")),
+    "unity": ("fbx", {
+        "apply_scale_options": "FBX_SCALE_ALL", "bake_space_transform": True,
+        "axis_forward": "-Z", "axis_up": "Y",
+    }),
+    "unity_skeletal": ("fbx", {
+        "apply_scale_options": "FBX_SCALE_ALL", "bake_space_transform": False,
+        "axis_forward": "-Z", "axis_up": "Y",
+    }),
     # Unreal: unit scale in the FBX header (no 100x root scale); smoothing groups; deform bones only
-    "unreal": ("fbx", dict(apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y")),
-    "unreal_skeletal": ("fbx", dict(apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
-                                    primary_bone_axis="Y", secondary_bone_axis="X")),
-    "godot": ("gltf", dict(export_extras=True)),
-    "web": ("gltf", dict(export_image_format="WEBP", export_image_quality=85,
-                         export_meshopt_compression_enable=True)),
+    "unreal": ("fbx", {
+        "apply_scale_options": "FBX_SCALE_UNITS", "axis_forward": "-Z", "axis_up": "Y",
+    }),
+    "unreal_skeletal": ("fbx", {
+        "apply_scale_options": "FBX_SCALE_UNITS", "axis_forward": "-Z", "axis_up": "Y",
+        "primary_bone_axis": "Y", "secondary_bone_axis": "X",
+    }),
+    "godot": ("gltf", {"export_extras": True}),
+    "web": ("gltf", {
+        "export_image_format": "WEBP", "export_image_quality": 85,
+        "export_meshopt_compression_enable": True,
+    }),
     "gltf": ("gltf", {}),
-    "usd": ("usd", dict(selected_objects_only=True, export_materials=True, generate_preview_surface=True,
-                        export_armatures=True, only_deform_bones=True, export_shapekeys=True,
-                        export_textures_mode="NEW", relative_paths=True, convert_orientation=False)),
+    "usd": ("usd", {
+        "selected_objects_only": True, "export_materials": True, "generate_preview_surface": True,
+        "export_armatures": True, "only_deform_bones": True, "export_shapekeys": True,
+        "export_textures_mode": "NEW", "relative_paths": True, "convert_orientation": False,
+    }),
 }
-EXT = {"fbx": ".fbx", "gltf": ".glb", "usd": ".usdz"}
+EXT = {"fbx": ".fbx", "gltf": ".glb", "usd": USDZ_EXT}
 
 
 def glb_summary(path):
@@ -64,7 +83,7 @@ def glb_summary(path):
         magic, _, _ = struct.unpack("<4sII", f.read(12))
         if magic != b"glTF":
             return {"error": "not a GLB"}
-        clen, ctype = struct.unpack("<II", f.read(8))
+        clen, _ = struct.unpack("<II", f.read(8))
         doc = json.loads(f.read(clen))
     tris = 0
     for m in doc.get("meshes", []):
@@ -115,75 +134,115 @@ def _animated(o):
             or bool(sk and sk.animation_data))
 
 
-def run(preset="gltf", objects=None, collection=None, out="", batch=False, no_anim=False,
-        draco=False, set=None, **_):  # noqa: A002
-    bx.object_mode()
+def _base_preset_kwargs(fmt):
+    if fmt == "fbx":
+        return dict(FBX_BASE)
+    if fmt == "gltf":
+        return dict(GLTF_BASE)
+    return {}
+
+
+def _no_anim_kwargs(fmt):
+    if fmt == "fbx":
+        return {"bake_anim": False}
+    if fmt == "gltf":
+        return {"export_animations": False}
+    return {"export_animation": False}
+
+
+def _build_export_kwargs(preset, no_anim, draco, overrides):
     fmt, extra = PRESETS[preset]
-    kw = dict(FBX_BASE if fmt == "fbx" else GLTF_BASE if fmt == "gltf" else {})
+    kw = _base_preset_kwargs(fmt)
     kw.update(extra)
     if no_anim:
-        kw.update({"bake_anim": False} if fmt == "fbx" else {"export_animations": False} if fmt == "gltf"
-                  else {"export_animation": False})
+        kw.update(_no_anim_kwargs(fmt))
     if draco and fmt == "gltf":
         kw.update(export_draco_mesh_compression_enable=True, export_meshopt_compression_enable=False)
-    for item in set or []:
+    for item in overrides or []:
         k, v = item.split("=", 1)
         kw[k] = _coerce(v)
+    return fmt, kw
+
+
+def _collect_mesh_warnings(obs, fmt, kw):
+    warn = [
+        f"{o.name}: unapplied scale {tuple(round(s, 3) for s in o.scale)}"
+        for o in obs if o.type == "MESH" and any(abs(s - 1) > 1e-4 for s in o.scale)
+    ]
+    if fmt == "fbx" and kw.get("use_tspace") and not kw.get("use_triangles"):
+        warn.extend(
+            f"{o.name}: n-gons present; tangents need tris/quads"
+            for o in obs if o.type == "MESH" and any(len(p.vertices) > 4 for p in o.data.polygons)
+        )
+    return warn
+
+
+def _disable_foreign_actions_if_needed(obs, fmt, kw, warn):
+    if not (fmt == "gltf" and kw.get("export_animations") and "export_anim_single_armature" not in kw):
+        return
+    names = {o.name for o in obs}
+    foreign = [
+        a.name for a in bpy.data.actions
+        if any(
+            not names.intersection([u.name for u in s.users()])
+            for s in a.slots if s.target_id_type == "OBJECT" and s.users()
+        )
+    ]
+    if foreign:
+        kw["export_anim_single_armature"] = False
+        warn.append(
+            f"skipped actions that animate non-exported objects: {foreign[:10]}; only the "
+            "exported objects' active action + NLA strips are exported (bake_action adds strips)"
+        )
+
+
+def _execute_export_job(fmt, path, members, root, kw):
+    bx.select_only(members, active=members[0])
+    loc = None
+    if root is not None:
+        loc = root.location.copy()
+        root.location = Vector()
+    jkw = {**kw, "bake_anim": False} if (fmt == "fbx" and kw.get("bake_anim") and not any(_animated(m) for m in members)) else kw
+    try:
+        res = _export(fmt, path, jkw)
+    finally:
+        if loc is not None:
+            root.location = loc
+    ok = res == {"FINISHED"} and os.path.exists(path)
+    rec = {
+        "file": path, "ok": ok,
+        "kb": round(os.path.getsize(path) / 1024, 1) if os.path.exists(path) else 0,
+        "objects": [m.name for m in members],
+    }
+    if path.endswith(".glb") and ok:
+        rec["summary"] = glb_summary(path)
+    return rec
+
+
+def run(preset="gltf", objects=None, collection=None, out="", batch=False, no_anim=False,
+        draco=False, set=None, **_):
+    bx.object_mode()
+    fmt, kw = _build_export_kwargs(preset, no_anim, draco, set)
     obs = _gather(objects, collection)
     if not obs:
         raise ValueError("nothing to export")
-    warn = [f"{o.name}: unapplied scale {tuple(round(s, 3) for s in o.scale)}" for o in obs
-            if o.type == "MESH" and any(abs(s - 1) > 1e-4 for s in o.scale)]
-    warn += [f"{o.name}: n-gons present; tangents need tris/quads" for o in obs
-             if o.type == "MESH" and fmt == "fbx" and kw.get("use_tspace") and not kw.get("use_triangles")
-             and any(len(p.vertices) > 4 for p in o.data.polygons)]
-    # glTF single-armature mode adds EVERY armature action in the file, even ones driving other rigs
-    # (e.g. the Rigify control rig's clip baked onto GAME_*): it lands as a bogus extra clip.
-    if fmt == "gltf" and kw.get("export_animations") and "export_anim_single_armature" not in kw:
-        names = {o.name for o in obs}
-        foreign = []
-        for a in bpy.data.actions:
-            users = [u.name for s in a.slots if s.target_id_type == "OBJECT" for u in s.users()]
-            if users and not names.intersection(users):
-                foreign.append(a.name)
-        if foreign:
-            kw["export_anim_single_armature"] = False
-            warn.append(f"skipped actions that animate non-exported objects: {foreign[:10]}; only the "
-                        "exported objects' active action + NLA strips are exported (bake_action adds strips)")
+    warn = _collect_mesh_warnings(obs, fmt, kw)
+    _disable_foreign_actions_if_needed(obs, fmt, kw, warn)
     out = bpy.path.abspath(out) if out else os.path.join(
         os.path.dirname(bpy.data.filepath) or os.getcwd(), "export", f"{obs[0].name}{EXT[fmt]}")
-    if fmt == "usd" and not out.endswith((".usd", ".usda", ".usdc", ".usdz")):
-        out += ".usdz"
+    if fmt == "usd" and not out.endswith((".usd", ".usda", ".usdc", USDZ_EXT)):
+        out += USDZ_EXT
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    jobs = []
     if batch:
         roots = [o for o in obs if o.parent is None or o.parent not in obs]
-        for r in roots:
-            members = [r] + [c for c in r.children_recursive if c in obs]
-            jobs.append((os.path.join(os.path.dirname(out), f"{r.name}{EXT[fmt]}"), members, r))
+        jobs = [
+            (os.path.join(os.path.dirname(out), f"{r.name}{EXT[fmt]}"),
+             [r] + [c for c in r.children_recursive if c in obs], r)
+            for r in roots
+        ]
     else:
-        jobs.append((out, obs, None))
-    files = []
-    for path, members, root in jobs:
-        bx.select_only(members, active=members[0])
-        loc = None
-        if root is not None:
-            loc = root.location.copy()
-            root.location = Vector()
-        jkw = kw
-        if fmt == "fbx" and kw.get("bake_anim") and not any(_animated(m) for m in members):
-            jkw = dict(kw, bake_anim=False)  # static props: no baked transform "take" in the FBX
-        try:
-            res = _export(fmt, path, jkw)
-        finally:
-            if loc is not None:
-                root.location = loc
-        rec = {"file": path, "ok": res == {"FINISHED"} and os.path.exists(path),
-               "kb": round(os.path.getsize(path) / 1024, 1) if os.path.exists(path) else 0,
-               "objects": [m.name for m in members]}
-        if path.endswith(".glb") and rec["ok"]:
-            rec["summary"] = glb_summary(path)
-        files.append(rec)
+        jobs = [(out, obs, None)]
+    files = [_execute_export_job(fmt, path, members, root, kw) for path, members, root in jobs]
     return {"ok": all(f["ok"] for f in files), "preset": preset, "format": fmt, "files": files,
             "warnings": warn}
 

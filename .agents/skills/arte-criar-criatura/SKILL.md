@@ -8,6 +8,7 @@ description: Use ao conceber, descrever, modelar ou revisar monstros, fauna, pet
 Leia `docs/direcao-de-arte/privado/04-bestiario-sistema-de-criaturas.md` e `03-formas-silhuetas-proporcoes-e-contorno.md`.
 
 ## Passos
+
 1. **Ecologia:** bioma, dieta, função (Doc 08 §6: monstros nunca dropam moedas; valem pelos materiais).
 2. **Família** (quadrúpede, bípede, alado, rastejante, aquático, articulado, amorfo, mineral) → rig e animações compartilhados; sockets `Head/Back/Tail/Mouth`.
 3. **Tier T0–T4** → forma dominante (T0 círculo · T2 triângulo · T3–T4 silhueta não padrão) e telégrafo.
@@ -18,7 +19,9 @@ Leia `docs/direcao-de-arte/privado/04-bestiario-sistema-de-criaturas.md` e `03-f
 8. Preencha a **ficha YAML** (doc 04 §5) e rode o **anti-clone** (doc 04 §7).
 
 ## Saída obrigatória
+
 Ficha YAML + 3 miniaturas de silhueta descritas + lista de animações mínimas + resultado do Teste do Estranho (pendente até 3 pessoas verem a silhueta).
 
 ## Anti-clone (reprova se verdadeiro)
+
 Silhueta lembra criatura existente · fórmula "mascote cabeçudo + olhos grandes + elemento na cauda/orelha" · corpo todo na cor do elemento · deriva de sprites ou arte de terceiros · nome/`speciesKey` remetem a marca registrada.

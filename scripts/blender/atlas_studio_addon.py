@@ -8,12 +8,14 @@ bl_info = {
     "category": "Object",
 }
 
+import json
 import math
 import os
-import json
+from typing import ClassVar
+
 import bmesh
 import bpy
-from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 SIZE_CLASS_SPECS = {
     "XS": (32, 0.75),
@@ -554,7 +556,7 @@ class AtlasStudioSettings(bpy.types.PropertyGroup):
 class AtlasSetupSceneOperator(bpy.types.Operator):
     bl_idname = "atlas_studio.setup_scene"
     bl_label = "Montar Cena Atlas (Cam + Luz + Paleta)"
-    bl_options = {"REGISTER", "UNDO"}
+    bl_options: ClassVar[set[str]] = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         props = context.scene.atlas_studio
@@ -571,7 +573,7 @@ class AtlasSetupSceneOperator(bpy.types.Operator):
 class AtlasApplySwatchOperator(bpy.types.Operator):
     bl_idname = "atlas_studio.apply_swatch"
     bl_label = "Aplicar Cor ATLAS (UV)"
-    bl_options = {"REGISTER", "UNDO"}
+    bl_options: ClassVar[set[str]] = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         props = context.scene.atlas_studio
@@ -579,7 +581,7 @@ class AtlasApplySwatchOperator(bpy.types.Operator):
             count = assign_swatch_uv_to_mesh(context.active_object, props.swatch_name, True, props.repo_root)
             self.report({"INFO"}, f"{count} faces mapeadas para {props.swatch_name}")
             return {"FINISHED"}
-        except Exception as exc:
+        except (ValueError, RuntimeError, OSError) as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
 
@@ -594,7 +596,7 @@ class AtlasExportGlbOperator(bpy.types.Operator):
             res = export_subject_glb(props.asset_name, props.repo_root, props.use_draco)
             self.report({"INFO"}, f"Exportado: {os.path.basename(res['path'])} ({res['sizeKb']} KB)")
             return {"FINISHED"}
-        except Exception as exc:
+        except (ValueError, RuntimeError, OSError) as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
 
@@ -609,7 +611,7 @@ class AtlasRender8DirOperator(bpy.types.Operator):
             files = render_turntable_8dir(props.asset_name, props.size_class, props.repo_root, props.smooth_mode)
             self.report({"INFO"}, f"{len(files)} direcoes salvas em art-source/renders-raw/")
             return {"FINISHED"}
-        except Exception as exc:
+        except (ValueError, RuntimeError, OSError) as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
 

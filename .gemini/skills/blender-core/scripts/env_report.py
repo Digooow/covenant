@@ -11,7 +11,7 @@ import addon_utils
 import bpy
 
 sys.path.insert(0, os.path.dirname(__file__))
-import _bpyx as bx  # noqa: E402
+import _bpyx as bx
 
 
 def _gpu():
@@ -20,7 +20,7 @@ def _gpu():
         prefs.refresh_devices()
         return {"backend": prefs.compute_device_type,
                 "devices": sorted({d.name for d in prefs.devices if d.type != "CPU"})}
-    except Exception as e:
+    except (KeyError, AttributeError, RuntimeError, OSError, TypeError) as e:
         return {"error": str(e)}
 
 

@@ -25,6 +25,7 @@ import { bindChibiKeyboardInput } from './chibi-keyboard-input';
 import { type ChibiInputState, IDLE_CHIBI_INPUT, mergeChibiInputs } from './chibi-locomotion.model';
 import { bindClickToMove, withClickToMove } from './click-to-move';
 import { bindRightButtonGuard } from './right-button-guard';
+import { createStaminaGauge } from './chibi-stamina.model';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
@@ -33,7 +34,12 @@ import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
 import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
 import { createFollowingWater } from './world-terrain.mesh';
-import { type WorldGround, bindWorldFrameStep, publishRestingPresence } from './world-frame-step';
+import {
+  type WorldFrameParts,
+  type WorldGround,
+  bindWorldFrameStep,
+  publishRestingPresence,
+} from './world-frame-step';
 
 function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions): Engine {
   const ultra = options.tier === 'ultra';
@@ -137,6 +143,41 @@ function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: Character
     .catch(() => undefined);
 }
 
+interface AssembledWorld extends WorldFrameParts {
+  readonly kit: ReturnType<typeof createCharacterKitAssets>;
+}
+
+async function assembleWorld(
+  options: WorldSandboxSceneOptions,
+  engine: Engine,
+  scene: Scene,
+): Promise<AssembledWorld> {
+  const layout = getWorldMapLayout(options.mapId);
+  const spawn = spawnVectorFor(layout);
+  const shadows = createWorldShadows(addWorldSandboxLights(scene), options.tier);
+  const ground = createWorldGround(scene, layout, spawn, shadows);
+  const kit = createCharacterKitAssets(scene);
+  const character = new ChibiCharacterController(scene, spawn);
+  const local = await createLocalAvatarSlot(scene, kit, options.look);
+  shadows.castTree(local.current().root);
+  const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
+  followCamera.resetBehind(0);
+  return {
+    engine,
+    scene,
+    sync: options.sync,
+    layout,
+    character,
+    followCamera,
+    kit,
+    local,
+    ground,
+    shadows,
+    remotes: createRemoteAvatarsView(kit),
+    stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
+  };
+}
+
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
 ): Promise<WorldSandboxSceneController> {
@@ -146,30 +187,14 @@ export async function mountWorldSandboxScene(
   applyWorldSky(scene);
   await enableStageHavokPhysics(scene);
 
-  const layout = getWorldMapLayout(options.mapId);
-  const spawn = spawnVectorFor(layout);
-  const shadows = createWorldShadows(addWorldSandboxLights(scene), options.tier);
-  const ground = createWorldGround(scene, layout, spawn, shadows);
-
-  const kit = createCharacterKitAssets(scene);
-
-  const character = new ChibiCharacterController(scene, spawn);
-  const local = await createLocalAvatarSlot(scene, kit, options.look);
-  shadows.castTree(local.current().root);
-  const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
-  followCamera.resetBehind(0);
+  const world = await assembleWorld(options, engine, scene);
+  const { layout, character, followCamera, local, ground, shadows, remotes, stamina, kit } = world;
   const playerInput = createPausableInput(
     () => bindWorldPlayerInput(scene, options, followCamera, character),
     IDLE_CHIBI_INPUT,
   );
-  const remotes = createRemoteAvatarsView(kit);
   let reducedMotion = options.reducedMotion;
-
-  const lastFrame = bindWorldFrameStep(
-    { engine, scene, sync, layout, character, followCamera, local, ground, shadows, remotes },
-    playerInput,
-    () => reducedMotion,
-  );
+  const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion);
 
   engine.onContextLostObservable.add(() => options.onContextLost());
   resizeBabylonCanvas(canvas, engine);
@@ -190,6 +215,7 @@ export async function mountWorldSandboxScene(
     },
     setLook: (look) => swapLook(local, shadows, look),
     resetCamera: () => followCamera.resetBehind(character.yaw),
+    setStaminaMax: stamina.setMax,
     resize: () => {
       if (!suspension.suspended()) resizeBabylonCanvas(canvas, engine);
     },

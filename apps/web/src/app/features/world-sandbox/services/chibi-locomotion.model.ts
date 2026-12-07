@@ -1,10 +1,14 @@
 import { type AvatarLocomotion, WORLD_SYNC_LIMITS } from '@covenant/shared';
+import type { WorldMoveInputState } from '../../../core/engine-ports/world-sandbox.port';
 
-export interface ChibiInputState {
+export interface DashAxis {
   readonly forward: number;
   readonly right: number;
-  readonly run: boolean;
-  readonly jump: boolean;
+}
+
+export interface ChibiInputState extends WorldMoveInputState {
+  readonly superSprint: boolean;
+  readonly dash: DashAxis | null;
 }
 
 export interface PlanarVelocity {
@@ -12,13 +16,24 @@ export interface PlanarVelocity {
   readonly z: number;
 }
 
-export const IDLE_CHIBI_INPUT: ChibiInputState = { forward: 0, right: 0, run: false, jump: false };
+export const IDLE_CHIBI_INPUT: ChibiInputState = {
+  forward: 0,
+  right: 0,
+  run: false,
+  jump: false,
+  superSprint: false,
+  dash: null,
+};
 
 export const CHIBI_MOVEMENT = {
   HEIGHT_M: 1.75,
   CAPSULE_RADIUS_M: 0.3,
   WALK_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS * 0.9,
   RUN_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS * 0.9,
+  SPRINT_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_SPRINT_SPEED_MPS * 0.9,
+  DASH_SPEED_MPS: 15,
+  DASH_DURATION_SEC: 0.16,
+  DASH_COOLDOWN_SEC: 0.5,
   GROUND_ACCEL_MPS2: 28,
   GROUND_DECEL_MPS2: 40,
   AIR_CONTROL_FACTOR: 0.45,
@@ -36,7 +51,7 @@ export const CHIBI_MOVEMENT = {
   RUN_CLIP_REFERENCE_MPS: 4,
   RUN_THRESHOLD_MPS: 3,
   MIN_PLAYBACK_SCALE: 0.75,
-  MAX_PLAYBACK_SCALE: 1.8,
+  MAX_PLAYBACK_SCALE: 2.6,
 } as const;
 
 const TAU = Math.PI * 2;
@@ -47,14 +62,44 @@ function clampAxis(value: number): number {
 
 export function mergeChibiInputs(
   primary: ChibiInputState,
-  secondary: ChibiInputState,
+  secondary: WorldMoveInputState,
 ): ChibiInputState {
   return {
+    ...primary,
     forward: clampAxis(primary.forward + secondary.forward),
     right: clampAxis(primary.right + secondary.right),
     run: primary.run || secondary.run,
     jump: primary.jump || secondary.jump,
   };
+}
+
+function targetSpeed(input: ChibiInputState): number {
+  if (input.superSprint) return CHIBI_MOVEMENT.SPRINT_SPEED_MPS;
+  return input.run ? CHIBI_MOVEMENT.RUN_SPEED_MPS : CHIBI_MOVEMENT.WALK_SPEED_MPS;
+}
+
+function cameraRelative(axis: DashAxis, headingRad: number, scale: number): PlanarVelocity {
+  const sin = Math.sin(headingRad);
+  const cos = Math.cos(headingRad);
+  return {
+    x: (axis.forward * sin + axis.right * cos) * scale,
+    z: (axis.forward * cos - axis.right * sin) * scale,
+  };
+}
+
+export function dashPlanarVelocity(
+  dash: DashAxis,
+  headingRad: number,
+  facingYawRad: number,
+): PlanarVelocity {
+  const magnitude = Math.hypot(dash.forward, dash.right);
+  if (magnitude < 1e-3) {
+    return {
+      x: Math.sin(facingYawRad) * CHIBI_MOVEMENT.DASH_SPEED_MPS,
+      z: Math.cos(facingYawRad) * CHIBI_MOVEMENT.DASH_SPEED_MPS,
+    };
+  }
+  return cameraRelative(dash, headingRad, CHIBI_MOVEMENT.DASH_SPEED_MPS / magnitude);
 }
 
 export function cameraHeadingFromAlpha(alpha: number): number {
@@ -69,14 +114,8 @@ export function computeDesiredPlanarVelocity(
   if (magnitude < 1e-3) {
     return { x: 0, z: 0 };
   }
-  const speed = input.run ? CHIBI_MOVEMENT.RUN_SPEED_MPS : CHIBI_MOVEMENT.WALK_SPEED_MPS;
-  const scale = (speed * Math.min(1, magnitude)) / magnitude;
-  const sin = Math.sin(headingRad);
-  const cos = Math.cos(headingRad);
-  return {
-    x: (input.forward * sin + input.right * cos) * scale,
-    z: (input.forward * cos - input.right * sin) * scale,
-  };
+  const scale = (targetSpeed(input) * Math.min(1, magnitude)) / magnitude;
+  return cameraRelative(input, headingRad, scale);
 }
 
 export function approachPlanarVelocity(

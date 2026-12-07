@@ -17,6 +17,7 @@ import {
   approachPlanarVelocity,
   computeDesiredPlanarVelocity,
   dampAngle,
+  dashPlanarVelocity,
   resolveLocomotion,
   yawFromPlanarVelocity,
 } from './chibi-locomotion.model';
@@ -36,6 +37,9 @@ export class ChibiCharacterController {
   private planar: PlanarVelocity = { x: 0, z: 0 };
   private yawRad = 0;
   private jumpWindow: JumpWindow = GROUNDED_JUMP_WINDOW;
+  private dashSec = 0;
+  private dashCooldownSec = 0;
+  private dashStarted = false;
 
   constructor(
     scene: Scene,
@@ -64,6 +68,13 @@ export class ChibiCharacterController {
     this.controller.setVelocity(Vector3.Zero());
     this.planar = { x: 0, z: 0 };
     this.jumpWindow = GROUNDED_JUMP_WINDOW;
+    this.dashSec = 0;
+  }
+
+  consumeDashStarted(): boolean {
+    const started = this.dashStarted;
+    this.dashStarted = false;
+    return started;
   }
 
   update(dtSec: number, input: ChibiInputState, cameraHeading: number): LocalAvatarFrame {
@@ -76,12 +87,7 @@ export class ChibiCharacterController {
     });
     this.jumpWindow = step.next;
     const contact = this.groundContact(support);
-    this.planar = approachPlanarVelocity(
-      this.planar,
-      computeDesiredPlanarVelocity(input, cameraHeading),
-      dtSec,
-      contact !== 'airborne',
-    );
+    this.steerPlanar(dtSec, input, cameraHeading, contact);
     this.controller.setVelocity(this.commandVelocity(dtSec, contact, step.launch, support));
     this.controller.integrate(dtSec, support, NO_EXTERNAL_GRAVITY);
 
@@ -109,6 +115,32 @@ export class ChibiCharacterController {
 
   dispose(): void {
     this.controller.dispose();
+  }
+
+  private steerPlanar(
+    dtSec: number,
+    input: ChibiInputState,
+    cameraHeading: number,
+    contact: GroundContact,
+  ): void {
+    this.dashCooldownSec = Math.max(0, this.dashCooldownSec - dtSec);
+    if (input.dash && this.dashCooldownSec <= 0 && contact === 'grounded') {
+      this.planar = dashPlanarVelocity(input.dash, cameraHeading, this.yawRad);
+      this.dashSec = CHIBI_MOVEMENT.DASH_DURATION_SEC;
+      this.dashCooldownSec = CHIBI_MOVEMENT.DASH_COOLDOWN_SEC;
+      this.dashStarted = true;
+      return;
+    }
+    if (this.dashSec > 0) {
+      this.dashSec = Math.max(0, this.dashSec - dtSec);
+      return;
+    }
+    this.planar = approachPlanarVelocity(
+      this.planar,
+      computeDesiredPlanarVelocity(input, cameraHeading),
+      dtSec,
+      contact !== 'airborne',
+    );
   }
 
   private groundContact(support: CharacterSurfaceInfo): GroundContact {

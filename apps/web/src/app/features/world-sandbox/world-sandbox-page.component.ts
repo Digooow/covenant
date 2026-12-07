@@ -32,10 +32,11 @@ import type {
   HudJournalEntry,
 } from '../../shared/sandbox-hud/sandbox-hud.models';
 import {
+  type LiveStamina,
   SYNC_STATUS_LABELS,
-  activeCharacterJournalEntry,
-  hotbarJournalEntry,
   toHudVitals,
+  withLiveStamina,
+  worldJournalEntries,
 } from './world-sandbox-hud.mappers';
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
@@ -86,7 +87,9 @@ export class WorldSandboxPageComponent implements OnDestroy {
     () => this.roster.activeCharacter()?.name ?? this.auth.account()?.username ?? 'Viajante Livre',
   );
 
-  readonly hudVitals = computed(() => toHudVitals(this.roster.activeCharacter()?.vitals));
+  private readonly baseVitals = computed(() => toHudVitals(this.roster.activeCharacter()?.vitals));
+  private readonly liveStamina = signal<LiveStamina | null>(null);
+  readonly hudVitals = computed(() => withLiveStamina(this.baseVitals(), this.liveStamina()));
 
   readonly hudItems = computed<readonly HudInventoryItem[]>(() => {
     const kit = this.roster.activeCharacter()?.starterKit ?? [];
@@ -99,25 +102,16 @@ export class WorldSandboxPageComponent implements OnDestroy {
     }));
   });
 
-  readonly hudJournal = computed<readonly HudJournalEntry[]>(() => {
-    const active = this.roster.activeCharacter();
-    const entries: HudJournalEntry[] = [
-      {
-        id: 'world-map',
-        title: `Mapa ativo: ${this.mapLayout.displayName}`,
-        summary: `Estado da rede: ${this.syncLabel()}. ${
-          this.sync.restoredPosition()
-            ? 'Você voltou ao ponto onde parou.'
-            : 'Você chegou pela praça central.'
-        } Use WASD ou o direcional de toque para explorar.`,
-        recordedAt: 'Agora',
-      },
-    ];
-    if (active) entries.unshift(activeCharacterJournalEntry(active));
-    const slotIdx = this.lastActivatedSlot();
-    if (slotIdx !== null) entries.unshift(hotbarJournalEntry(slotIdx, this.hudItems()[slotIdx]));
-    return entries;
-  });
+  readonly hudJournal = computed<readonly HudJournalEntry[]>(() =>
+    worldJournalEntries({
+      active: this.roster.activeCharacter(),
+      mapName: this.mapLayout.displayName,
+      syncLabel: this.syncLabel(),
+      restoredPosition: this.sync.restoredPosition(),
+      slotIndex: this.lastActivatedSlot(),
+      items: this.hudItems(),
+    }),
+  );
 
   private readonly suspension = effect(
     () => {
@@ -145,6 +139,10 @@ export class WorldSandboxPageComponent implements OnDestroy {
     effect(() => {
       const look = this.look();
       this.controller?.setLook(look);
+    });
+    effect(() => {
+      const max = this.baseVitals().staminaMax;
+      this.controller?.setStaminaMax(max);
     });
   }
 
@@ -181,6 +179,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
         look: this.look(),
         sync: this.sync,
         onContextLost: () => this.sceneState.set('failed'),
+        staminaMax: this.baseVitals().staminaMax,
+        onStaminaChange: (current, max) => this.liveStamina.set({ current, max }),
       });
       if (this.disposed) {
         controller.dispose();

@@ -13,13 +13,13 @@ import {
   chunkOrigin,
   splatWeightsAt,
 } from './world-terrain-surface.model';
+import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const spawn = worldSpawnPosition(layout);
 const spawnKey = chunkKeyAt(layout, spawn.x, spawn.z);
 const SPAN = TERRAIN_GRID.CELLS_X + 1;
 const FLAT = { dx: 0, dz: 0 };
-const FIELDS = { campo: 1, floresta: 0, planicie: 0, capimAlto: 0, pedreira: 0, deserto: 0 };
 
 describe('World terrain surface', () => {
   it('builds an upward-facing grid sampled from the smooth surface', () => {
@@ -27,8 +27,6 @@ describe('World terrain surface', () => {
     const vertices = (TERRAIN_GRID.CELLS_X + 1) * (TERRAIN_GRID.CELLS_Z + 1);
     expect(surface.positions).toHaveLength(vertices * 3);
     expect(surface.normals).toHaveLength(vertices * 3);
-    expect(surface.splat).toHaveLength(vertices * 4);
-    expect(surface.tint).toHaveLength(vertices * 3);
     expect(surface.indices).toHaveLength(TERRAIN_GRID.CELLS_X * TERRAIN_GRID.CELLS_Z * 6);
     for (let offset = 1; offset < surface.normals.length; offset += 3) {
       expect(surface.normals[offset]).toBeGreaterThan(0);
@@ -70,20 +68,20 @@ describe('World terrain surface', () => {
 
   it('paints shores with sand, steep slopes with rock and the plaza with a path', () => {
     const far = { x: spawn.x + 400, z: spawn.z + 400 };
-    expect(splatWeightsAt(layout, far, 0.1, FLAT, FIELDS)[2]).toBe(1);
-    expect(splatWeightsAt(layout, far, 3, { dx: 1, dz: 0 }, FIELDS)[1]).toBe(1);
-    expect(splatWeightsAt(layout, spawn, spawn.y, FLAT)[3]).toBe(1);
-    const weights = splatWeightsAt(layout, far, 3, { dx: 0.35, dz: 0.1 });
+    expect(splatWeightsAt(layout, far, 0.1, FLAT).areia).toBe(1);
+    expect(splatWeightsAt(layout, far, 3, { dx: 1, dz: 0 }).rocha).toBe(1);
+    expect(splatWeightsAt(layout, spawn, spawn.y, FLAT).caminho).toBe(1);
+    const weights = Object.values(splatWeightsAt(layout, far, 3, { dx: 0.4, dz: 0.1 }));
     const total = weights.reduce((sum, weight) => sum + weight, 0);
     expect(total).toBeLessThanOrEqual(1 + 1e-9);
     weights.forEach((weight) => expect(weight).toBeGreaterThanOrEqual(0));
   });
 
-  it('lets the biome add rock to quarries and sand to deserts', () => {
-    const quarry = { ...FIELDS, campo: 0, pedreira: 1 };
-    const desert = { ...quarry, pedreira: 0, deserto: 1 };
-    const far = { x: spawn.x + 400, z: spawn.z + 400 };
-    expect(splatWeightsAt(layout, far, 3, FLAT, quarry)[1]).toBeGreaterThan(0.2);
-    expect(splatWeightsAt(layout, far, 3, FLAT, desert)[2]).toBeGreaterThan(0.3);
+  it('packs the twelve blend weights into the three vertex attributes', () => {
+    const surface = buildTerrainSurface(layout, spawnKey);
+    const vertices = surface.positions.length / 3;
+    expect(surface.splat).toHaveLength(TERRAIN_SPLAT_ATTRIBUTES.length);
+    surface.splat.forEach((values) => expect(values).toHaveLength(vertices * 4));
+    expect(Math.max(...(surface.splat[0] ?? []))).toBeGreaterThan(0);
   });
 });

@@ -30,6 +30,7 @@ import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
 import { loadNatureKit } from './world-nature-kit.view';
+import { TERRAIN_TEXTURE_SIZES } from './world-terrain-splat.material';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
@@ -59,8 +60,9 @@ function createWorldGround(
   layout: WorldMapLayout,
   spawn: Vector3,
   shadows: WorldShadows,
+  terrainTextureSize: number,
 ): WorldGround {
-  const streamer = createWorldChunkStreamer(scene, layout, shadows.cast);
+  const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize);
   streamer.prime(spawn.x, spawn.z);
   loadNatureKit(scene)
     .then((kit) => {
@@ -161,7 +163,9 @@ async function assembleWorld(
   const layout = getWorldMapLayout(options.mapId);
   const spawn = spawnVectorFor(layout);
   const shadows = createWorldShadows(addWorldSandboxLights(scene), options.tier);
-  const ground = createWorldGround(scene, layout, spawn, shadows);
+  const terrainTextureSize =
+    options.tier === 'lite' ? TERRAIN_TEXTURE_SIZES.LITE : TERRAIN_TEXTURE_SIZES.FULL;
+  const ground = createWorldGround(scene, layout, spawn, shadows, terrainTextureSize);
   const kit = createCharacterKitAssets(scene);
   const character = new ChibiCharacterController(scene, spawn);
   const local = await createLocalAvatarSlot(scene, kit, options.look);

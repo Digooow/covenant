@@ -4,6 +4,7 @@ import {
   type WorldMapLayout,
   hexColumnSpacing,
   hexRowSpacing,
+  periodicValueNoise,
   sampleBiomeWeights,
   sampleSurfaceHeight,
   sampleTrailWeight,
@@ -11,15 +12,20 @@ import {
   worldSpawnSite,
   wrappedPlanarDelta,
 } from '@covenant/shared';
-import { blendBiomeGround } from './world-biome-ground.model';
+import { blendBiomeFloor } from './world-biome-ground.model';
 import type { ChunkKey } from './world-hex-chunk.model';
+import {
+  EMPTY_SPLAT_WEIGHTS,
+  TERRAIN_SPLAT_ATTRIBUTES,
+  type TerrainBlendLayer,
+  type TerrainSplatWeights,
+} from './world-terrain-layers';
 
 export interface TerrainSurface {
   readonly positions: number[];
   readonly normals: number[];
   readonly indices: number[];
-  readonly splat: number[];
-  readonly tint: number[];
+  readonly splat: readonly number[][];
 }
 
 interface SurfaceGradient {
@@ -42,7 +48,13 @@ const SPLAT_RULES = {
   DIRT_SLOPE_FULL: 0.48,
   PATH_INNER_M: 0.5,
   PATH_OUTER_M: 3.5,
-  BIOME_PATCH_FLOOR: 0.45,
+  STONY_SLOPE_START: 0.36,
+  STONY_SLOPE_FULL: 0.5,
+  FLOWER_PATCH_START: 0.66,
+  FLOWER_PATCH_FULL: 0.8,
+  FLOWER_PATCH_CELL_M: 17,
+  FLOWER_PATCH_SALT: 509,
+  BIOME_PATCH_FLOOR: 0.55,
 } as const;
 
 function band(value: number, start: number, full: number): number {
@@ -66,6 +78,15 @@ export function surfaceGradientAt(layout: WorldMapLayout, point: PlanarPoint): S
   return { dx: (east - west) / (2 * probe), dz: (north - south) / (2 * probe) };
 }
 
+function flowerPatchNoise(layout: WorldMapLayout, point: PlanarPoint): number {
+  return periodicValueNoise(
+    layout,
+    point,
+    SPLAT_RULES.FLOWER_PATCH_CELL_M,
+    SPLAT_RULES.FLOWER_PATCH_SALT,
+  );
+}
+
 function pathWeight(layout: WorldMapLayout, point: PlanarPoint): number {
   const delta = wrappedPlanarDelta(layout, worldSpawnSite(layout).center, point);
   const beyondPlaza = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;
@@ -78,31 +99,40 @@ export function splatWeightsAt(
   height: number,
   gradient: SurfaceGradient,
   biomes: BiomeWeights = sampleBiomeWeights(layout, point),
-): readonly [dirt: number, rock: number, sand: number, path: number] {
+): TerrainSplatWeights {
   const rules = SPLAT_RULES;
-  const ground = blendBiomeGround(biomes);
-  const patchNoise = surfacePatchNoise(layout, point);
-  const variation = rules.BIOME_PATCH_FLOOR + patchNoise;
-  const shore = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
-  const sand = Math.max(shore, Math.min(1, ground.sand * variation));
   const slope = Math.hypot(gradient.dx, gradient.dz);
-  const rock = Math.max(
-    band(slope, rules.ROCK_SLOPE_START, rules.ROCK_SLOPE_FULL),
-    band(height, rules.ROCK_HEIGHT_START_M, rules.ROCK_HEIGHT_START_M + rules.ROCK_HEIGHT_SPAN_M),
-    Math.min(1, ground.rock * variation),
+  const variation = rules.BIOME_PATCH_FLOOR + surfacePatchNoise(layout, point);
+  const weights: Record<TerrainBlendLayer, number> = { ...EMPTY_SPLAT_WEIGHTS };
+  let free = 1;
+  const claim = (layer: TerrainBlendLayer, share: number) => {
+    const taken = Math.min(1, Math.max(0, share)) * free;
+    weights[layer] += taken;
+    free -= taken;
+  };
+  claim('areia', 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M));
+  claim(
+    'rocha',
+    Math.max(
+      band(slope, rules.ROCK_SLOPE_START, rules.ROCK_SLOPE_FULL),
+      band(height, rules.ROCK_HEIGHT_START_M, rules.ROCK_HEIGHT_START_M + rules.ROCK_HEIGHT_SPAN_M),
+    ),
   );
-  const patch = band(patchNoise, rules.DIRT_PATCH_START, rules.DIRT_PATCH_FULL);
-  const dirt = Math.max(
-    patch,
-    band(slope, rules.DIRT_SLOPE_START, rules.DIRT_SLOPE_FULL),
-    Math.min(1, ground.dirt * variation),
+  claim('caminho', Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes)));
+  claim('chao-pedras', band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL));
+  for (const [layer, share] of blendBiomeFloor(biomes)) claim(layer, share * variation);
+  claim(
+    'terra',
+    Math.max(
+      band(surfacePatchNoise(layout, point), rules.DIRT_PATCH_START, rules.DIRT_PATCH_FULL),
+      band(slope, rules.DIRT_SLOPE_START, rules.DIRT_SLOPE_FULL),
+    ),
   );
-  const path = Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes));
-  const free = 1 - sand;
-  const rockShare = rock * free;
-  const pathShare = path * (free - rockShare);
-  const dirtShare = dirt * (free - rockShare - pathShare);
-  return [dirtShare, rockShare, sand, pathShare];
+  claim(
+    'grama-flores',
+    band(flowerPatchNoise(layout, point), rules.FLOWER_PATCH_START, rules.FLOWER_PATCH_FULL),
+  );
+  return weights;
 }
 
 export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): TerrainSurface {
@@ -112,8 +142,7 @@ export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): Terr
   const stepZ = (layout.chunkHexes * hexRowSpacing(layout.hexRadiusM)) / CELLS_Z;
   const positions: number[] = [];
   const normals: number[] = [];
-  const splat: number[] = [];
-  const tint: number[] = [];
+  const splat = TERRAIN_SPLAT_ATTRIBUTES.map((): number[] => []);
   const indices: number[] = [];
   for (let row = 0; row <= CELLS_Z; row += 1) {
     for (let col = 0; col <= CELLS_X; col += 1) {
@@ -123,9 +152,10 @@ export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): Terr
       const length = Math.hypot(gradient.dx, 1, gradient.dz);
       positions.push(point.x, height, point.z);
       normals.push(-gradient.dx / length, 1 / length, -gradient.dz / length);
-      const biomes = sampleBiomeWeights(layout, point);
-      splat.push(...splatWeightsAt(layout, point, height, gradient, biomes));
-      tint.push(...blendBiomeGround(biomes).tint);
+      const weights = splatWeightsAt(layout, point, height, gradient);
+      TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
+        splat[group]?.push(...attribute.layers.map((layer) => weights[layer]));
+      });
     }
   }
   const span = CELLS_X + 1;
@@ -136,5 +166,5 @@ export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): Terr
       indices.push(lower, lower + 1, upper, lower + 1, upper + 1, upper);
     }
   }
-  return { positions, normals, indices, splat, tint };
+  return { positions, normals, indices, splat };
 }

@@ -1,94 +1,107 @@
 import { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
+import {
+  PAINTED_TERRAIN_LOOK,
+  TERRAIN_LAYERS,
+  TERRAIN_SPLAT_ATTRIBUTES,
+  type TerrainLook,
+} from './world-terrain-layers';
+import {
+  type TerrainTextureArray,
+  type TerrainTextureArrayFactory,
+  createTerrainTextureArray,
+} from './world-terrain-texture-array';
 
-export const TERRAIN_SPLAT_ATTRIBUTE = 'splat';
-export const TERRAIN_TINT_ATTRIBUTE = 'terrainTint';
+export const TERRAIN_TEXTURE_SIZES = { FULL: 1024, LITE: 512 } as const;
+
 const TERRAIN_PLUGIN_PRIORITY = 200;
-
-export const TERRAIN_LAYERS = ['grama', 'terra', 'rocha', 'areia', 'caminho'] as const;
-export type TerrainLayer = (typeof TERRAIN_LAYERS)[number];
-
-export interface TerrainLook {
-  readonly id: string;
-  readonly textureRoot: string;
-  readonly tileMetres: Readonly<Record<TerrainLayer, number>>;
-}
-
-export const PAINTED_TERRAIN_LOOK: TerrainLook = {
-  id: 'pintado',
-  textureRoot: 'assets/game/textures/terrain',
-  tileMetres: { grama: 5, terra: 4.5, rocha: 7, areia: 5, caminho: 4 },
-};
-
-const TERRAIN_TEXTURE_FORMAT = 'webp';
-const TERRAIN_ANISOTROPY = 8;
-
-const SAMPLER_NAMES: Readonly<Record<TerrainLayer, string>> = {
-  grama: 'terrainGrassSampler',
-  terra: 'terrainDirtSampler',
-  rocha: 'terrainRockSampler',
-  areia: 'terrainSandSampler',
-  caminho: 'terrainPathSampler',
-};
+const TERRAIN_SAMPLER = 'terrainLayers';
+const TILE_UNIFORMS = ['terrainTilesA', 'terrainTilesB', 'terrainTilesC', 'terrainTilesD'] as const;
+const FLOATS_PER_VEC4 = 4;
+const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
 
 class TerrainSplatDefines extends MaterialDefines {
   TERRAIN_SPLAT = false;
 }
 
+const VERTEX_DEFINITIONS = TERRAIN_SPLAT_ATTRIBUTES.map(
+  ({ name, varying }) => `attribute vec4 ${name};\nvarying vec4 ${varying};`,
+).join('\n');
+
+const VERTEX_MAIN_END = TERRAIN_SPLAT_ATTRIBUTES.map(
+  ({ name, varying }) => `${varying} = ${name};`,
+).join('\n');
+
 const FRAGMENT_DEFINITIONS = `
-varying vec4 vSplat;
-varying vec3 vTerrainTint;
-uniform sampler2D terrainGrassSampler;
-uniform sampler2D terrainDirtSampler;
-uniform sampler2D terrainRockSampler;
-uniform sampler2D terrainSandSampler;
-uniform sampler2D terrainPathSampler;
-vec3 terrainTile(sampler2D layer, vec2 coords, float tileMetres) {
-  vec2 uv = coords / tileMetres;
-  vec2 far = mat2(0.8, -0.6, 0.6, 0.8) * coords / (tileMetres * 3.7) + 0.37;
-  return mix(texture2D(layer, uv).rgb, texture2D(layer, far).rgb, 0.35);
+${TERRAIN_SPLAT_ATTRIBUTES.map(({ varying }) => `varying vec4 ${varying};`).join('\n')}
+uniform highp sampler2DArray ${TERRAIN_SAMPLER};
+float terrainTileFor(int layer) {
+  vec4 group = layer < 4 ? terrainTilesA : layer < 8 ? terrainTilesB : layer < 12 ? terrainTilesC : terrainTilesD;
+  int lane = layer - (layer / 4) * 4;
+  return lane == 0 ? group.x : lane == 1 ? group.y : lane == 2 ? group.z : group.w;
 }
-vec3 terrainTriplanar(sampler2D layer, vec3 position, vec3 normal, float tileMetres) {
+vec3 terrainPlanar(int layer, vec2 coords, float tileMetres) {
+  vec3 near = texture(${TERRAIN_SAMPLER}, vec3(coords / tileMetres, float(layer))).rgb;
+  vec2 far = mat2(0.8, -0.6, 0.6, 0.8) * coords / (tileMetres * 4.3) + 0.37;
+  float macro = dot(texture(${TERRAIN_SAMPLER}, vec3(far, float(layer))).rgb, vec3(0.3333));
+  return near * (0.72 + 0.56 * macro);
+}
+vec3 terrainLayerColor(int layer, vec3 position, vec3 normal) {
+  float tileMetres = terrainTileFor(layer);
+  if (layer != ${ROCK_LAYER_INDEX}) return terrainPlanar(layer, position.xz, tileMetres);
   vec3 weights = pow(abs(normal), vec3(4.0));
   weights /= weights.x + weights.y + weights.z;
-  return texture2D(layer, position.zy / tileMetres).rgb * weights.x
-    + terrainTile(layer, position.xz, tileMetres) * weights.y
-    + texture2D(layer, position.xy / tileMetres).rgb * weights.z;
+  return texture(${TERRAIN_SAMPLER}, vec3(position.zy / tileMetres, float(layer))).rgb * weights.x
+    + terrainPlanar(layer, position.xz, tileMetres) * weights.y
+    + texture(${TERRAIN_SAMPLER}, vec3(position.xy / tileMetres, float(layer))).rgb * weights.z;
 }
 `;
 
 const FRAGMENT_DIFFUSE = `
 #ifdef TERRAIN_SPLAT
-float terrainGrassWeight = clamp(1.0 - vSplat.x - vSplat.y - vSplat.z - vSplat.w, 0.0, 1.0);
-vec3 terrainGrass = terrainTile(terrainGrassSampler, vPositionW.xz, terrainTileMetres.x) * vTerrainTint;
-vec3 terrainDirt = terrainTile(terrainDirtSampler, vPositionW.xz, terrainTileMetres.y);
-vec3 terrainRock = terrainTriplanar(terrainRockSampler, vPositionW, normalize(vNormalW), terrainTileMetres.z);
-vec3 terrainSand = terrainTile(terrainSandSampler, vPositionW.xz, terrainTileMetres.w);
-vec3 terrainPath = terrainTile(terrainPathSampler, vPositionW.xz, terrainPathTileMetres);
-baseColor.rgb = terrainGrass * terrainGrassWeight + terrainDirt * vSplat.x + terrainRock * vSplat.y
-  + terrainSand * vSplat.z + terrainPath * vSplat.w;
+float terrainWeights[${TERRAIN_LAYERS.length}];
+terrainWeights[0] = clamp(1.0 - dot(vSplat, vec4(1.0)) - dot(vSplatB, vec4(1.0)) - dot(vSplatC, vec4(1.0)), 0.0, 1.0);
+${TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
+  ['x', 'y', 'z', 'w'].map(
+    (lane, index) => `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}.${lane};`,
+  ),
+).join('\n')}
+vec3 terrainNormal = normalize(vNormalW);
+vec3 terrainColor = vec3(0.0);
+float terrainTotal = 0.0;
+for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) {
+  float weight = terrainWeights[layer];
+  if (weight < 0.004) continue;
+  vec3 layerColor = terrainLayerColor(layer, vPositionW, terrainNormal);
+  float sharpened = weight * pow(dot(layerColor, vec3(0.3333)) + 0.35, 4.0);
+  terrainColor += layerColor * sharpened;
+  terrainTotal += sharpened;
+}
+baseColor.rgb = terrainColor / max(terrainTotal, 0.0001);
 #endif
 `;
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
-  private readonly textures: ReadonlyMap<TerrainLayer, Texture>;
+  private readonly layers: TerrainTextureArray;
+  private readonly tiles: readonly number[];
 
-  constructor(
-    material: StandardMaterial,
-    private readonly look: TerrainLook,
-  ) {
+  constructor(material: StandardMaterial, look: TerrainLook, layers: TerrainTextureArray) {
     super(material, 'TerrainSplat', TERRAIN_PLUGIN_PRIORITY, { TERRAIN_SPLAT: false });
-    this.textures = loadLayerTextures(material.getScene(), look);
+    this.layers = layers;
+    this.tiles = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
     this._enable(true);
   }
 
-  static attach(material: StandardMaterial, look: TerrainLook): TerrainSplatPlugin {
-    return new TerrainSplatPlugin(material, look);
+  static attach(
+    material: StandardMaterial,
+    look: TerrainLook,
+    layers: TerrainTextureArray,
+  ): TerrainSplatPlugin {
+    return new TerrainSplatPlugin(material, look, layers);
   }
 
   override getClassName(): string {
@@ -100,11 +113,11 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override getAttributes(attributes: string[]): void {
-    attributes.push(TERRAIN_SPLAT_ATTRIBUTE, TERRAIN_TINT_ATTRIBUTE);
+    attributes.push(...TERRAIN_SPLAT_ATTRIBUTES.map((attribute) => attribute.name));
   }
 
   override getSamplers(samplers: string[]): void {
-    samplers.push(...Object.values(SAMPLER_NAMES));
+    samplers.push(TERRAIN_SAMPLER);
   }
 
   override getUniforms(): {
@@ -112,34 +125,24 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     fragment: string;
   } {
     return {
-      ubo: [
-        { name: 'terrainTileMetres', size: 4, type: 'vec4' },
-        { name: 'terrainPathTileMetres', size: 1, type: 'float' },
-      ],
-      fragment: 'uniform vec4 terrainTileMetres;\nuniform float terrainPathTileMetres;',
+      ubo: TILE_UNIFORMS.map((name) => ({ name, size: FLOATS_PER_VEC4, type: 'vec4' })),
+      fragment: TILE_UNIFORMS.map((name) => `uniform vec4 ${name};`).join('\n'),
     };
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const tiles = this.look.tileMetres;
-    uniformBuffer.updateFloat4(
-      'terrainTileMetres',
-      tiles.grama,
-      tiles.terra,
-      tiles.rocha,
-      tiles.areia,
-    );
-    uniformBuffer.updateFloat('terrainPathTileMetres', tiles.caminho);
-    for (const [layer, texture] of this.textures) {
-      uniformBuffer.setTexture(SAMPLER_NAMES[layer], texture);
-    }
+    TILE_UNIFORMS.forEach((name, group) => {
+      const at = (lane: number) => this.tiles[group * FLOATS_PER_VEC4 + lane] ?? 1;
+      uniformBuffer.updateFloat4(name, at(0), at(1), at(2), at(3));
+    });
+    uniformBuffer.setTexture(TERRAIN_SAMPLER, this.layers.texture);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === 'vertex') {
       return {
-        CUSTOM_VERTEX_DEFINITIONS: `attribute vec4 ${TERRAIN_SPLAT_ATTRIBUTE};\nattribute vec3 ${TERRAIN_TINT_ATTRIBUTE};\nvarying vec4 vSplat;\nvarying vec3 vTerrainTint;`,
-        CUSTOM_VERTEX_MAIN_END: `vSplat = ${TERRAIN_SPLAT_ATTRIBUTE};\nvTerrainTint = ${TERRAIN_TINT_ATTRIBUTE};`,
+        CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFINITIONS,
+        CUSTOM_VERTEX_MAIN_END: VERTEX_MAIN_END,
       };
     }
     return {
@@ -149,34 +152,23 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override isReadyForSubMesh(): boolean {
-    return [...this.textures.values()].every((texture) => texture.isReady());
+    return this.layers.isLoaded();
   }
 
   override dispose(): void {
-    for (const texture of this.textures.values()) texture.dispose();
+    this.layers.texture.dispose();
   }
-}
-
-function loadLayerTextures(scene: Scene, look: TerrainLook): ReadonlyMap<TerrainLayer, Texture> {
-  return new Map(
-    TERRAIN_LAYERS.map((layer) => {
-      const texture = new Texture(
-        `${look.textureRoot}/tex_terreno_${layer}.${TERRAIN_TEXTURE_FORMAT}`,
-        scene,
-      );
-      texture.anisotropicFilteringLevel = TERRAIN_ANISOTROPY;
-      return [layer, texture] as const;
-    }),
-  );
 }
 
 export function createTerrainSplatMaterial(
   scene: Scene,
+  textureSize: number = TERRAIN_TEXTURE_SIZES.FULL,
   look: TerrainLook = PAINTED_TERRAIN_LOOK,
+  createLayers: TerrainTextureArrayFactory = createTerrainTextureArray,
 ): StandardMaterial {
   const material = new StandardMaterial(`world-terrain-${look.id}`, scene);
   material.diffuseColor = Color3.White();
   material.specularColor = Color3.Black();
-  TerrainSplatPlugin.attach(material, look);
+  TerrainSplatPlugin.attach(material, look, createLayers(scene, look, textureSize));
   return material;
 }

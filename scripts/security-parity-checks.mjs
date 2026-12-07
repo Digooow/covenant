@@ -56,7 +56,9 @@ export function findInsecureCookieCalls(relPath, content) {
 export function validateLoggerRedosSafety(content, relPath) {
   const findings = [];
   if (content.includes(String.raw`[\s\S]*?`)) {
-    findings.push(`${relPath}: backtracking multiline wildcard [\\s\\S]*? is forbidden (ReDoS).`);
+    findings.push(
+      String.raw`${relPath}: backtracking multiline wildcard [\s\S]*? is forbidden (ReDoS).`,
+    );
   }
   if (/\[A-Za-z0-9._%+-]+\+@\[A-Za-z0-9.-\]+\\\./.test(content)) {
     findings.push(`${relPath}: backtracking email regex is forbidden (ReDoS).`);

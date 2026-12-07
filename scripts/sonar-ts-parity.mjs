@@ -8,7 +8,19 @@ import {
 import { checkModuleImportExportParity } from './sonar-ts-module-parity.mjs';
 
 const SPEC_FILE_SUFFIXES = ['.spec.ts', '.e2e-spec.ts', '.spec-helper.ts', '.spec.mjs'];
-const WINDOWS_ESCAPE_TARGETS = new Set('dDsSwWbBpP.+*?^$()[]{}|');
+const DISALLOWED_STRING_RAW_PARENT_KINDS = new Set([
+  ts.SyntaxKind.ImportDeclaration,
+  ts.SyntaxKind.ExportDeclaration,
+  ts.SyntaxKind.ExternalModuleReference,
+  ts.SyntaxKind.LiteralType,
+  ts.SyntaxKind.JsxAttribute,
+]);
+const NAMED_PROPERTY_PARENT_KINDS = new Set([
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.PropertySignature,
+  ts.SyntaxKind.PropertyDeclaration,
+  ts.SyntaxKind.EnumMember,
+]);
 const ALLOWED_COMPARISON_OPS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.EqualsEqualsToken,
@@ -54,25 +66,66 @@ function isSpecFile(rel) {
   return SPEC_FILE_SUFFIXES.some((suffix) => rel.endsWith(suffix));
 }
 
-function isSegmentChar(ch) {
-  return Boolean(ch) && ch !== '\\' && ch !== '/' && !/\s/.test(ch);
+function isDisallowedStringRawParent(node) {
+  const parent = node.parent;
+  if (!parent) {
+    return false;
+  }
+  if (DISALLOWED_STRING_RAW_PARENT_KINDS.has(parent.kind)) {
+    return true;
+  }
+  if (ts.isBindingElement(parent)) {
+    return parent.propertyName === node;
+  }
+  return NAMED_PROPERTY_PARENT_KINDS.has(parent.kind) && parent.name === node;
 }
 
-function hasRawEscapeOrWinPath(unescaped) {
-  for (let i = 0; i < unescaped.length; i += 1) {
-    if (unescaped[i] !== '\\') {
+function inspectStringRawSegment(raw, text, checkTemplateCollisions = false) {
+  if (text.endsWith('\\')) {
+    return 'blocked';
+  }
+  if (checkTemplateCollisions && (text.includes('`') || text.includes('${'))) {
+    return 'blocked';
+  }
+  let hasEscapedBackslash = false;
+  let i = 0;
+  while (i < raw.length) {
+    if (raw[i] !== '\\') {
+      i += 1;
       continue;
     }
-    const next = unescaped[i + 1] ?? '';
-    if (WINDOWS_ESCAPE_TARGETS.has(next)) {
-      return true;
+    if (raw[i + 1] !== '\\') {
+      return 'blocked';
     }
-    const prev = unescaped[i - 1] ?? '';
-    if (isSegmentChar(prev) && isSegmentChar(next)) {
-      return true;
-    }
+    hasEscapedBackslash = true;
+    i += 2;
   }
-  return false;
+  return hasEscapedBackslash ? 'prefer-raw' : 'clean';
+}
+
+function shouldPreferStringRaw(sourceFile, node) {
+  if (!node.parent || isDisallowedStringRawParent(node)) {
+    return false;
+  }
+  if (ts.isTaggedTemplateExpression(node.parent) && node.parent.template === node) {
+    return false;
+  }
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    const raw = node.getText(sourceFile).slice(1, -1);
+    return inspectStringRawSegment(raw, node.text, ts.isStringLiteral(node)) === 'prefer-raw';
+  }
+  if (!ts.isTemplateExpression(node)) {
+    return false;
+  }
+  const segments = [
+    { raw: node.head.getText(sourceFile).slice(1, -2), text: node.head.text },
+    ...node.templateSpans.map((span) => ({
+      raw: span.literal.getText(sourceFile).slice(1, ts.isTemplateMiddle(span.literal) ? -2 : -1),
+      text: span.literal.text,
+    })),
+  ];
+  const states = segments.map((seg) => inspectStringRawSegment(seg.raw, seg.text));
+  return !states.includes('blocked') && states.includes('prefer-raw');
 }
 
 function checkForOfAndElementAccess(rel, sourceFile, node, findings) {
@@ -196,18 +249,15 @@ function checkTernaryStringsAndGlobals(rel, sourceFile, node, findings) {
   checkOptionalChainIf(rel, sourceFile, node, findings);
   checkFloorZeroTernary(rel, sourceFile, node, findings);
 
-  if (ts.isStringLiteral(node)) {
-    const raw = node.getText(sourceFile).slice(1, -1);
-    if (raw.includes('\\\\') && hasRawEscapeOrWinPath(node.text)) {
-      addFinding(
-        findings,
-        'typescript:S7780',
-        rel,
-        sourceFile,
-        node,
-        'Prefer String.raw to avoid escaping backslashes.',
-      );
-    }
+  if (shouldPreferStringRaw(sourceFile, node)) {
+    addFinding(
+      findings,
+      'typescript:S7780',
+      rel,
+      sourceFile,
+      node,
+      'Prefer String.raw to avoid escaping backslashes.',
+    );
   }
 
   checkBrowserGlobalUsage(rel, sourceFile, node, findings);

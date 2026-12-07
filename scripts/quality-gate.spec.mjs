@@ -291,10 +291,34 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     ),
     'typescript:S7780',
   );
+  assertHasRule(
+    checkTypeScriptParity('apps/api/src/a.ts', "const nl = '\\\\n';"),
+    'typescript:S7780',
+  );
+  assertHasRule(
+    checkTypeScriptParity(
+      'scripts/security-parity-checks.mjs',
+      'const msg = `${relPath}: backtracking multiline wildcard [\\\\s\\\\S]*? is forbidden.`;',
+    ),
+    'typescript:S7780',
+  );
+  assertHasRule(
+    checkTypeScriptParity('scripts/security-parity-checks.mjs', 'const pat = `[\\\\s\\\\S]*?`;'),
+    'typescript:S7780',
+  );
   assert.equal(
     checkTypeScriptParity(
       'apps/web/src/a.ts',
-      "const bin = String.raw`C:\\Program Files\\Chrome\\chrome.exe`;\nconst norm = p.replaceAll('\\\\', '/');",
+      [
+        'const bin = String.raw`C:\\Program Files\\Chrome\\chrome.exe`;',
+        'const msg = String.raw`${relPath}: wildcard [\\s\\S]*? forbidden.`;',
+        "const norm = p.replaceAll('\\\\', '/').replaceAll(String.raw`\\n`, '\\n');",
+        'const endBs = `${relPath}\\\\`;',
+        'const headBs = `foo\\\\${relPath}[\\\\s\\\\S]`;',
+        "const mixedEsc = 'line1\\n\\\\s+';",
+        "type Key = 'a\\\\b';",
+        "const obj = { 'a\\\\b': 1 };",
+      ].join('\n'),
     ).length,
     0,
   );
@@ -975,7 +999,7 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
 });
 
 test('Suite 4 — Live Codebase SonarCloud Parity Smoke Check', () => {
-  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT, ['apps', 'packages']);
+  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT);
   assert.ok(filesCount > 0, 'Expected source files to be scanned.');
   assert.equal(
     findings.length,
@@ -1622,11 +1646,19 @@ test('MEL-16 — CodeQL SAST security invariants (anti-ReDoS logger, literal sec
     ).length,
     0,
   );
-  assert.equal(
-    validateLoggerRedosSafety(
-      String.raw`const PEM = /${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}[\s\S]*?${['-----END', 'PRIVATE KEY-----'].join(' ')}/;`,
-      'logger.ts',
-    ).length,
-    1,
+  const redosFindings = validateLoggerRedosSafety(
+    String.raw`const PEM = /${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}[\s\S]*?${['-----END', 'PRIVATE KEY-----'].join(' ')}/;`,
+    'logger.ts',
+  );
+  assert.equal(redosFindings.length, 1);
+  assert.match(redosFindings[0], /\[\s*\\s\\S\]\*\?/);
+  assert.deepEqual(validateLoggerRedosSafety('const safe = true;', 'logger.ts'), []);
+  const securityParitySrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'security-parity-checks.mjs'),
+    'utf8',
+  );
+  assert.deepEqual(
+    checkTypeScriptParity('scripts/security-parity-checks.mjs', securityParitySrc),
+    [],
   );
 });

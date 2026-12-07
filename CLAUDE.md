@@ -98,7 +98,7 @@ A request passes through: global session guard (routes are private unless marked
 ## Rules that commonly trip up changes
 
 - **UI Rule Zero:** never replace, simplify or redesign an existing screen, 3D scene, material or animation without explicit user approval. A UI change counts as done only after a real browser before/after check at 1440×900 and 375×812, with no console errors and no horizontal overflow.
-- Leave `assets/krita-imagens/`, `art-source/` and `apps/web/public/assets/` alone unless asked. New game assets must pass `npm run assets:gate`. Visual and art work follows `.agents/rules/arte-identidade-visual.md` and the `.agents/skills/arte-*` skills; never reference `docs/direcao-de-arte/privado/` in public docs or commits.
+- Leave `assets/krita-imagens/`, `art-source/` and `apps/web/public/assets/` alone unless asked. New game assets must pass `npm run assets:gate`. Visual and art work follows `.agents/rules/arte-identidade-visual.md` and the `.agents/skills/arte-*` skills (mirrored for Claude Code in `.claude/rules/` and `.claude/skills/`); never reference `docs/direcao-de-arte/privado/` in public docs or commits.
 - **Size limits:** services and stores stay around 300 lines or less, and components around 150–200. Use guard clauses with early returns, no `any`, and no magic strings or numbers (use typed constants or enums). Generic names such as `dataHandler`, `processor`, `manager`, `temp` or `res` are banned. Add new providers or strategies through registration, not growing `if`/`switch` chains.
 - Avoid Type-2 clones. Never write arrays of 5 or more same-shaped object literals; use tuples plus `.map()` or a typed factory.
 - Every new or changed controller, service, repository, guard, pipe, store or component ships with its `.spec.ts`.

@@ -1,5 +1,5 @@
 import { InjectionToken } from '@angular/core';
-import type { CharacterBodyModel, CharacterOriginKey, HardwareTier } from '@covenant/shared';
+import type { CharacterKitLook, CharacterOriginKey, HardwareTier } from '@covenant/shared';
 
 export interface CharacterHologramClipInfo {
   readonly index: number;
@@ -20,7 +20,7 @@ export interface CharacterHologramSceneOptions {
   readonly tier: HardwareTier;
   readonly reducedMotion: boolean;
   readonly autoRotate: boolean;
-  readonly bodyModel: CharacterBodyModel;
+  readonly look: CharacterKitLook;
   readonly originKey: CharacterOriginKey;
   readonly stageStyle?: 'pavilion' | 'hologram';
   readonly enablePhysics?: boolean;
@@ -30,7 +30,7 @@ export interface CharacterHologramSceneOptions {
 }
 
 export interface CharacterHologramSceneController {
-  readonly setBodyModel: (bodyModel: CharacterBodyModel) => void;
+  readonly setLook: (look: CharacterKitLook) => void;
   readonly setOriginKey: (originKey: CharacterOriginKey) => void;
   readonly selectAnimation: (index: number) => void;
   readonly setAutoRotate: (enabled: boolean) => void;

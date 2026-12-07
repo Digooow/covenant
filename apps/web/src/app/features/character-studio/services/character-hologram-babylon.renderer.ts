@@ -2,7 +2,7 @@ import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import type { CharacterBodyModel, CharacterOriginKey } from '@covenant/shared';
+import type { CharacterBodyModel, CharacterKitLook, CharacterOriginKey } from '@covenant/shared';
 import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
 import {
   type StageHologramPalette,
@@ -17,7 +17,6 @@ import type {
   CharacterHologramSceneController,
   CharacterHologramSceneOptions,
 } from '../../../core/engine-ports/avatar-stage.port';
-import { syncAnimationGroupsMotion } from '../../../core/engine-ports/stage-animation.util';
 import {
   type StageOrbitState,
   advanceStageFpsWatchdog,
@@ -28,13 +27,13 @@ import {
   startStageRafLoop,
 } from '../../../core/engine-ports/stage-orbit.util';
 import {
-  type CharacterStageRuntime,
-  clearCharacterAnchor,
-  createCharacterStageRuntime,
-  loadCharacterModelForBody,
-  selectRuntimeAnimation,
-  tickCharacterProceduralIdle,
-} from './character-hologram-loader.util';
+  type StudioAvatarRuntime,
+  createStudioAvatarRuntime,
+  disposeStudioAvatar,
+  selectStudioClip,
+  showStudioLook,
+  syncStudioMotion,
+} from './character-hologram-kit.util';
 
 const ORIGIN_ACCENT: Readonly<Record<CharacterOriginKey, number>> = {
   settler: 0xfbbf24,
@@ -67,14 +66,13 @@ function resolveStageFraming(stageStyle: CharacterHologramSceneOptions['stageSty
 
 function buildStageObjects(scene: Scene, options: CharacterHologramSceneOptions) {
   const isPavilion = options.stageStyle === 'pavilion';
-  const palette = resolvePalette(options.bodyModel, options.originKey);
+  const palette = resolvePalette(options.look.bodyModel, options.originKey);
   const rimLight = addBabylonStageLights(
     scene,
     palette.primary,
     isPavilion ? 'pavilion' : 'hologram',
   );
   const modelAnchor = new TransformNode('char-model-anchor', scene);
-  // Pavilhão: sombra de contato sobre o piso do cenário. Ficha: apenas o modelo, fundo transparente.
   if (isPavilion) {
     createPavilionContactShadow(scene);
   }
@@ -85,7 +83,7 @@ function createFrameRenderer(params: {
   readonly scene: Scene;
   readonly camera: FreeCamera;
   readonly stage: ReturnType<typeof buildStageObjects>;
-  readonly runtime: CharacterStageRuntime;
+  readonly runtime: StudioAvatarRuntime;
   readonly state: StageOrbitState;
   readonly targetY: number;
   readonly onLowFps: () => void;
@@ -99,12 +97,7 @@ function createFrameRenderer(params: {
     if (!state.reducedMotion && state.autoRotate && !state.dragging) {
       state.orbitAngle += dt * orbitSpeed;
     }
-    syncAnimationGroupsMotion(
-      runtime.animationGroups,
-      runtime.activeClipIndex,
-      state.reducedMotion,
-    );
-    tickCharacterProceduralIdle(runtime.proceduralPose, now * 0.001, state.reducedMotion);
+    syncStudioMotion(runtime, state.reducedMotion);
     applyCameraOrbit(camera, state, targetY);
     scene.render();
     advanceStageFpsWatchdog(state, now, onLowFps);
@@ -125,7 +118,7 @@ function buildController(params: {
   readonly scene: Scene;
   readonly engine: Engine;
   readonly stage: ReturnType<typeof buildStageObjects>;
-  readonly runtime: CharacterStageRuntime;
+  readonly runtime: StudioAvatarRuntime;
   readonly state: StageOrbitState;
   readonly defaultPitch: number;
   readonly defaultRadius: number;
@@ -146,25 +139,24 @@ function buildController(params: {
     cleanupListeners,
     resize,
   } = params;
-  let activeBody = options.bodyModel;
+  let activeLook: CharacterKitLook = options.look;
   let activeOrigin = options.originKey;
   return {
-    setBodyModel(nextBody) {
-      if (nextBody === activeBody) return;
-      activeBody = nextBody;
-      applyStagePalette(stage, activeBody, activeOrigin);
-      void loadCharacterModelForBody({
+    setLook(nextLook) {
+      activeLook = nextLook;
+      applyStagePalette(stage, activeLook.bodyModel, activeOrigin);
+      void showStudioLook({
         runtime,
-        bodyModel: activeBody,
+        look: activeLook,
         isDisposed: () => state.disposed,
         onMediaState: options.onMediaStateChange,
       });
     },
     setOriginKey(nextOrigin) {
       activeOrigin = nextOrigin;
-      applyStagePalette(stage, activeBody, activeOrigin);
+      applyStagePalette(stage, activeLook.bodyModel, activeOrigin);
     },
-    selectAnimation: (index) => selectRuntimeAnimation(runtime, index),
+    selectAnimation: (index) => selectStudioClip(runtime, index),
     ...createBaseOrbitControls({
       state,
       renderFrame,
@@ -175,11 +167,9 @@ function buildController(params: {
     dispose() {
       if (state.disposed) return;
       state.disposed = true;
-      runtime.requestEpoch += 1;
-      runtime.abortController?.abort();
       if (state.rafId !== null) cancelAnimationFrame(state.rafId);
       cleanupListeners();
-      clearCharacterAnchor(runtime);
+      disposeStudioAvatar(runtime);
       disposeBabylonStage(scene, engine);
     },
   };
@@ -203,7 +193,7 @@ export function mountCharacterHologramScene(
     orbitPitch: defaultPitch,
     cameraRadius: defaultRadius,
   });
-  const runtime = createCharacterStageRuntime(scene, stage.modelAnchor);
+  const runtime = createStudioAvatarRuntime(scene, stage.modelAnchor);
   const resize = () => resizeBabylonCanvas(canvas, engine, 240);
   resize();
 
@@ -228,9 +218,9 @@ export function mountCharacterHologramScene(
     onResize: resize,
   });
   startLoop();
-  void loadCharacterModelForBody({
+  void showStudioLook({
     runtime,
-    bodyModel: options.bodyModel,
+    look: options.look,
     isDisposed: () => state.disposed,
     onMediaState: options.onMediaStateChange,
   });

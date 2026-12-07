@@ -96,7 +96,7 @@ covenant/
 │   └── shared/              # @covenant/shared (Zod v4 + domínio puro)
 ├── .agents/                 # Regras e skills públicas de direção visual (`arte-*`)
 ├── .claude/                 # Espelho público para Claude Code (`rules/` e `skills/arte-*`)
-├── art-source/              # Fontes-mestre 3D/2D preservadas fora do bundle de runtime
+├── art-source/              # Fontes-mestre 3D/2D e mockups de UI de referência (ui-mockups/) fora do runtime web
 ├── assets/krita-imagens/    # Fontes autorais Krita
 ├── docs/                    # Documentação arquitetural e guias técnicos
 ├── infra/                   # Docker Compose, api.Dockerfile e stack Grafana/OTel/Prometheus/Loki/Tempo

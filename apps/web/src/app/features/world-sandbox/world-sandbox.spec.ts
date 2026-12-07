@@ -17,7 +17,10 @@ import { WorldSandboxPageComponent } from './world-sandbox-page.component';
 import { readChibiInput } from './services/chibi-keyboard-input';
 import {
   CHIBI_MOVEMENT,
+  GROUNDED_JUMP_WINDOW,
   IDLE_CHIBI_INPUT,
+  advanceJumpWindow,
+  airborneVerticalSpeed,
   approachPlanarVelocity,
   cameraHeadingFromAlpha,
   computeDesiredPlanarVelocity,
@@ -26,6 +29,7 @@ import {
   shortestAngleDelta,
   yawFromPlanarVelocity,
 } from './services/chibi-locomotion.model';
+import { WORLD_FOLLOW_CAMERA, betaClearingGround } from './services/chibi-follow-camera';
 import { LOCAL_AVATAR_LOD, REMOTE_AVATAR_LOD } from './services/local-avatar.slot';
 import { createRemoteAvatarsView } from './services/remote-avatars.view';
 import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
@@ -87,6 +91,51 @@ describe('Chibi locomotion model', () => {
     expect(ground.z).toBeCloseTo(CHIBI_MOVEMENT.GROUND_ACCEL_MPS2 * 0.1);
     expect(air.z).toBeLessThan(ground.z);
     expect(approachPlanarVelocity(target, target, 0.1, true)).toEqual(target);
+  });
+
+  it('launches a buffered jump inside the coyote window only once', () => {
+    const airborne = { supported: false, jumpPressed: false, verticalSpeed: 0, dtSec: 0.05 };
+    const leaving = advanceJumpWindow(GROUNDED_JUMP_WINDOW, airborne);
+    expect(leaving.launch).toBe(false);
+    expect(leaving.next.coyoteSec).toBeCloseTo(CHIBI_MOVEMENT.COYOTE_SEC - 0.05);
+
+    const late = advanceJumpWindow(leaving.next, { ...airborne, jumpPressed: true, dtSec: 0.02 });
+    expect(late.launch).toBe(true);
+    expect(late.next.ascending).toBe(true);
+
+    const rising = { ...airborne, verticalSpeed: 3 };
+    const supportedWhileRising = { ...rising, supported: true, jumpPressed: true };
+    expect(advanceJumpWindow(late.next, supportedWhileRising).launch).toBe(false);
+  });
+
+  it('remembers a jump pressed just before landing', () => {
+    const falling = { supported: false, jumpPressed: true, verticalSpeed: -4, dtSec: 0.05 };
+    const expired = advanceJumpWindow({ coyoteSec: 0, bufferSec: 0, ascending: false }, falling);
+    expect(expired.launch).toBe(false);
+    const landed = advanceJumpWindow(expired.next, {
+      ...falling,
+      supported: true,
+      jumpPressed: false,
+    });
+    expect(landed.launch).toBe(true);
+  });
+
+  it('falls faster than it rises and caps fall speed under the server limit', () => {
+    expect(airborneVerticalSpeed(2, 0.1)).toBeCloseTo(2 - CHIBI_MOVEMENT.RISE_GRAVITY_MPS2 * 0.1);
+    expect(airborneVerticalSpeed(-2, 0.1)).toBeCloseTo(-2 - CHIBI_MOVEMENT.FALL_GRAVITY_MPS2 * 0.1);
+    expect(airborneVerticalSpeed(-50, 1)).toBe(-CHIBI_MOVEMENT.MAX_FALL_SPEED_MPS);
+    expect(CHIBI_MOVEMENT.MAX_FALL_SPEED_MPS).toBeLessThan(
+      WORLD_SYNC_LIMITS.MAX_VERTICAL_SPEED_MPS,
+    );
+  });
+
+  it('lifts the orbit camera above the ground without touching free angles', () => {
+    const pose = { alpha: -Math.PI / 2, beta: 1.45, radius: 9, target: { x: 0, y: 1, z: 0 } };
+    expect(betaClearingGround(pose, () => -5)).toBeCloseTo(pose.beta);
+    const lifted = betaClearingGround(pose, () => 2);
+    const eyeY = pose.target.y + pose.radius * Math.cos(lifted);
+    expect(eyeY).toBeCloseTo(2 + WORLD_FOLLOW_CAMERA.GROUND_CLEARANCE_M);
+    expect(betaClearingGround(pose, () => 50)).toBe(WORLD_FOLLOW_CAMERA.MIN_BETA_RAD);
   });
 
   it('turns through the shortest arc and keeps yaw when nearly stopped', () => {
@@ -242,5 +291,16 @@ describe('WorldSandboxPageComponent', () => {
     fixture.componentInstance.onHotbarSlotActivated(2);
     fixture.detectChanges();
     expect(fixture.componentInstance.hudJournal()[0]?.title).toBe('Atalho 3');
+
+    const lockButton = host.querySelector('[aria-pressed]');
+    expect(lockButton?.textContent).toContain('Câmera travada');
+    const component = fixture.componentInstance;
+    component.onKeydown(new KeyboardEvent('keydown', { code: 'KeyC' }));
+    fixture.detectChanges();
+    expect(component.cameraLocked()).toBe(false);
+    expect(lockButton?.textContent).toContain('Câmera solta');
+    component.onKeydown(new KeyboardEvent('keydown', { code: 'KeyC', repeat: true }));
+    component.onKeydown(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    expect(component.cameraLocked()).toBe(false);
   });
 });

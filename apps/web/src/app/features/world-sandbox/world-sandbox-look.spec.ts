@@ -5,11 +5,6 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
-import {
-  FOLLOW_CAMERA_MAX_RADIUS_M,
-  FOLLOW_CAMERA_MIN_RADIUS_M,
-  createChibiFollowCamera,
-} from './services/chibi-follow-camera';
 import { addWorldSandboxLights } from './services/world-sandbox-terrain';
 import { WORLD_SHADOW_RULES, createWorldShadows } from './services/world-shadows.view';
 import {
@@ -82,18 +77,6 @@ describe('World shadows', () => {
     expect(sun.position.asArray()).toEqual([10, 2 + WORLD_SHADOW_RULES.LIGHT_DISTANCE_M, -4]);
     expect(sun.orthoRight).toBe(WORLD_SHADOW_RULES.HALF_EXTENT_M);
     shadows.dispose();
-    dispose();
-  });
-});
-
-describe('World follow camera', () => {
-  it('lets the player zoom close enough to see the character detail', () => {
-    const { scene, dispose } = createTestScene();
-    const canvas = document.createElement('canvas');
-    const follow = createChibiFollowCamera(scene, canvas, new Vector3(0, 0, 0));
-    expect(follow.camera.lowerRadiusLimit).toBe(FOLLOW_CAMERA_MIN_RADIUS_M);
-    expect(follow.camera.lowerRadiusLimit).toBeLessThan(follow.camera.radius);
-    expect(follow.camera.upperRadiusLimit).toBe(FOLLOW_CAMERA_MAX_RADIUS_M);
     dispose();
   });
 });

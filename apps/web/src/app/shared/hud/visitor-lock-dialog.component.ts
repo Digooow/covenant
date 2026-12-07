@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { type AuthDialogMode, AuthStore } from '../../core/stores/auth.store';
+import { CovenantCrestMarkComponent } from '../components/covenant-crest-mark.component';
 import { DialogLightDismissDirective } from '../directives/dialog-light-dismiss.directive';
 import {
   type AuthValidationField,
@@ -19,7 +20,7 @@ import {
 
 @Component({
   selector: 'cov-visitor-lock-dialog',
-  imports: [DialogLightDismissDirective],
+  imports: [DialogLightDismissDirective, CovenantCrestMarkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './visitor-lock-dialog.component.html',
   styleUrl: './visitor-lock-dialog.component.scss',
@@ -33,6 +34,7 @@ export class VisitorLockDialogComponent {
   readonly email = signal('');
   readonly password = signal('');
   readonly otpCode = signal('');
+  readonly showPassword = signal(false);
   readonly useBackupCode = signal(false);
   readonly resetCodeRequested = signal(false);
   readonly localValidationError = signal<string | null>(null);
@@ -61,6 +63,7 @@ export class VisitorLockDialogComponent {
       }
       this.localValidationError.set(null);
       this.invalidField.set(null);
+      this.showPassword.set(false);
       this.mode.set(prompt.initialMode ?? 'login');
       const loggedAccount = this.auth.account();
       if (loggedAccount && !this.email()) this.email.set(loggedAccount.email);
@@ -81,10 +84,23 @@ export class VisitorLockDialogComponent {
     return this.auth.isAuthenticated() ? 'Fechar' : 'Continuar como Visitante';
   }
 
+  togglePasswordVisibility(): void {
+    this.showPassword.update((visible) => !visible);
+  }
+
+  onCancelPrompt(): void {
+    if (this.mode() === 'mfa-challenge') {
+      this.auth.logout();
+      return;
+    }
+    this.auth.dismissVisitorPrompt();
+  }
+
   switchMode(nextMode: AuthDialogMode): void {
     this.mode.set(nextMode);
     this.localValidationError.set(null);
     this.invalidField.set(null);
+    this.showPassword.set(false);
     this.otpCode.set('');
     this.auth.clearMutationFeedback();
   }
@@ -178,6 +194,7 @@ export class VisitorLockDialogComponent {
     if (dialog) dialog.returnValue = '';
     this.localValidationError.set(null);
     this.invalidField.set(null);
+    this.showPassword.set(false);
     this.password.set('');
     this.otpCode.set('');
     this.auth.dismissVisitorPrompt();

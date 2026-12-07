@@ -239,13 +239,11 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
 
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();
-    await expect(page.locator('.world-sandbox__hint')).toContainText('gira/reseta');
+    await expect(page.locator('.world-sandbox__hint')).toContainText('1× para, 2× recentra');
+    await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toHaveCount(0);
+    await expect(page.locator('.world-sandbox__reset')).toContainText('Recentrar câmera');
     const canvasBox = await canvas.boundingBox();
     if (canvasBox) {
-      await page.keyboard.press('KeyC');
-      await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toContainText(
-        'Câmera solta',
-      );
       const cx = canvasBox.x + canvasBox.width / 2;
       const cy = canvasBox.y + canvasBox.height / 2;
       await page.mouse.move(cx, cy);
@@ -253,10 +251,8 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
       await page.mouse.move(cx + 90, cy, { steps: 4 });
       await page.mouse.up({ button: 'right' });
       await page.mouse.click(cx, cy, { button: 'right' });
-      await page.keyboard.press('KeyC');
-      await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toContainText(
-        'Câmera travada',
-      );
+      await page.mouse.click(cx, cy, { button: 'right' });
+      await page.mouse.click(cx, cy, { button: 'right' });
     }
     await canvas.click();
     const baselineIndex = bff.worldMoves.length;

@@ -63,10 +63,7 @@ export interface ChibiFollowCamera {
   readonly follow: (feet: Vector3, dtSec: number) => void;
   readonly snapTo: (feet: Vector3) => void;
   readonly resetBehind: (yawRad: number) => void;
-  readonly setRotationLocked: (locked: boolean) => void;
 }
-
-const FROZEN_DRAG_SENSIBILITY = Number.POSITIVE_INFINITY;
 
 function configureOrbitControls(
   camera: ArcRotateCamera,
@@ -106,12 +103,8 @@ export function createChibiFollowCamera(
   configureOrbitControls(camera, canvas, coarsePointer);
 
   const desired = target.clone();
-  let lockedBeta: number | null = null;
-  const setDragSensibility = (sensibility: number) => {
-    camera.angularSensibilityX = sensibility;
-    camera.angularSensibilityY = sensibility;
-  };
-  setDragSensibility(WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY);
+  camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
+  camera.angularSensibilityY = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   return {
     camera,
     heading: () => cameraHeadingFromAlpha(camera.alpha),
@@ -119,9 +112,8 @@ export function createChibiFollowCamera(
       desired.set(nextFeet.x, nextFeet.y + WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, nextFeet.z);
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       camera.setTarget(Vector3.Lerp(camera.target, desired, t), false, false, true);
-      const preferredBeta = lockedBeta ?? camera.beta;
       camera.beta = betaClearingGround(
-        { alpha: camera.alpha, beta: preferredBeta, radius: camera.radius, target: camera.target },
+        { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target },
         groundHeightAt,
       );
     },
@@ -134,11 +126,6 @@ export function createChibiFollowCamera(
       camera.alpha = Math.atan2(-Math.cos(yawRad), -Math.sin(yawRad));
       camera.beta = WORLD_FOLLOW_CAMERA.DEFAULT_BETA_RAD;
       camera.radius = WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M;
-      if (lockedBeta !== null) lockedBeta = camera.beta;
-    },
-    setRotationLocked: (locked) => {
-      lockedBeta = locked ? camera.beta : null;
-      setDragSensibility(locked ? FROZEN_DRAG_SENSIBILITY : WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY);
     },
   };
 }
@@ -185,6 +172,7 @@ export function bindWorldRightClickReset(params: {
   const { scene, canvas, camera, onReset } = params;
   return bindCanvasSecondaryClick({
     canvas,
+    requiredClicks: 2,
     onSecondaryClick: (event) => {
       if (hasSelectableHitAt(scene, camera, event.offsetX, event.offsetY)) return;
       onReset();

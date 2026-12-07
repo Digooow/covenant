@@ -1,4 +1,5 @@
 import type { HttpTestingController } from '@angular/common/http/testing';
+import type { AudioDeckHandle } from '../core/audio/music-player.service';
 import {
   type AccountProfile,
   CHARACTER_INITIAL_PRESETS,
@@ -135,5 +136,18 @@ export function createCharacterSheetFixture(overrides?: Partial<CharacterSheet>)
     createdAt: now,
     updatedAt: now,
     ...overrides,
+  };
+}
+
+export function createSilentAudioDeck(): AudioDeckHandle {
+  return {
+    src: '',
+    loop: false,
+    volume: 1,
+    muted: false,
+    preload: 'auto',
+    paused: true,
+    play: () => Promise.resolve(),
+    pause: () => undefined,
   };
 }

@@ -4,7 +4,7 @@
       #worldCanvas
       class="world-sandbox__canvas"
       tabindex="0"
-      aria-label="Cena 3D do Mundo Vivo. Use WASD, setas ou clique no chão para andar, clique direito para parar, Shift para disparar, Espaço para pular e C para travar ou soltar a câmera."
+      aria-label="Cena 3D do Mundo Vivo. Use WASD, setas ou clique no chão para andar, clique direito para parar, dois cliques direitos para recentrar a câmera, arraste com o botão direito ou do meio para girar, Shift para disparar e Espaço para pular."
     ></canvas>
   }
 
@@ -16,23 +16,14 @@
           <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
         }
       </output>
-      <button
-        type="button"
-        class="cov-btn world-sandbox__reset"
-        [attr.aria-pressed]="cameraLocked()"
-        (click)="onToggleCameraLock()"
-      >
-        {{ cameraLocked() ? 'Câmera travada' : 'Câmera solta' }}
-      </button>
       <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
         Recentrar câmera
       </button>
     </div>
 
     <p class="world-sandbox__hint">
-      <kbd>W A S D</kbd> ou clique andar · clique direito para · <kbd>Shift</kbd> disparar ·
-      <kbd>Espaço</kbd> pular · <kbd>C</kbd> trava/solta a câmera · arrastar com o botão direito ou
-      do meio gira · roda aproxima
+      <kbd>W A S D</kbd> ou clique andar · botão direito: 1× para, 2× recentra, arrastar gira · botão
+      do meio gira · <kbd>Shift</kbd> disparar · <kbd>Espaço</kbd> pular · roda aproxima
     </p>
   </div>
 

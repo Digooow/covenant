@@ -246,7 +246,6 @@ export async function mountWorldSandboxScene(
     },
     setLook: (look) => swapLook(local, shadows, look),
     resetCamera: () => followCamera.resetBehind(character.yaw),
-    setCameraLocked: (locked) => followCamera.setRotationLocked(locked),
     resize: () => resizeBabylonCanvas(canvas, engine),
     dispose: () => {
       engine.stopRenderLoop();

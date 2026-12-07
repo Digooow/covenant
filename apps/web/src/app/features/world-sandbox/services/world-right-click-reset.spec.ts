@@ -60,12 +60,24 @@ describe('Reset de câmera no clique direito', () => {
       return event as PointerEvent;
     };
 
-    canvas.dispatchEvent(
-      rightPointer('pointerdown', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    canvas.dispatchEvent(
-      rightPointer('pointerup', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
+    const dispatchRightClick = (timeStamp: number) => {
+      canvas.dispatchEvent(
+        rightPointer('pointerdown', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
+      );
+      const up = rightPointer('pointerup', {
+        clientX: 200,
+        clientY: 150,
+        offsetX: 200,
+        offsetY: 150,
+      });
+      Object.defineProperty(up, 'timeStamp', { value: timeStamp });
+      canvas.dispatchEvent(up);
+    };
+
+    dispatchRightClick(100);
+    expect(onReset).not.toHaveBeenCalled();
+
+    dispatchRightClick(240);
     expect(onReset).toHaveBeenCalledTimes(1);
 
     canvas.dispatchEvent(
@@ -85,12 +97,8 @@ describe('Reset de câmera no clique direito', () => {
     expect(isSelectableWorldMesh(box)).toBe(true);
     expect(hasSelectableHitAt(scene, camera, 200, 150)).toBe(true);
 
-    canvas.dispatchEvent(
-      rightPointer('pointerdown', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
-    canvas.dispatchEvent(
-      rightPointer('pointerup', { clientX: 200, clientY: 150, offsetX: 200, offsetY: 150 }),
-    );
+    dispatchRightClick(500);
+    dispatchRightClick(620);
     expect(onReset).toHaveBeenCalledTimes(1);
 
     unbind();

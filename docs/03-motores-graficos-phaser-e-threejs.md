@@ -9,7 +9,7 @@ Os componentes UI não instanciam motores diretamente: a camada de visualizaçã
 - **`AvatarStagePort` (`avatar-stage.port.ts`):** interface agnóstica para montar, atualizar aparência, rotacionar e descartar palcos 3D de personagem sem acoplar o componente ao Babylon.js.
 - **`babylon-stage.util.ts`:** inicialização padronizada de `Engine` (respeitando `devicePixelRatio` dos perfis `ULTRA`/`BALANCED`/`LITE`), `Scene`, `ArcRotateCamera`, iluminação PBR (`HemisphericLight` + `DirectionalLight`), resize reativo e descarte determinístico (`dispose()`).
 - **`babylon-physics.util.ts`:** configuração de `DracoDecoder` apontando para `/assets/draco/` e inicialização lazy de `HavokPhysics({ locateFile })` apontando para `/assets/havok/HavokPhysics.wasm` sob `@defer`.
-- **`stage-orbit.util.ts`, `canvas-pointer.util.ts` & `stage-animation.util.ts`:** controle de órbita por clique e arraste esquerdo no canvas, clique direito para resetar câmera e travar/destravar auto-giro via `bindCanvasSecondaryClick`, transições de pose e animação *idle* procedural quando um arquivo `.glb` não traz trilhas esqueléticas.
+- **`stage-orbit.util.ts`, `canvas-pointer.util.ts` & `stage-animation.util.ts`:** controle de órbita por clique e arraste esquerdo no canvas e detecção de clique secundário com suporte opcional a múltiplos cliques (`requiredClicks`, janela `400 ms` e tolerância de *pointer lock*) via `bindCanvasSecondaryClick` (1 clique direito para resetar câmera e travar/destravar auto-giro no Estúdio `/personagem`; 2 cliques direitos para recentrar câmera em `/mundo/explorar`), transições de pose e animação *idle* procedural quando um arquivo `.glb` não traz trilhas esqueléticas.
 
 ---
 

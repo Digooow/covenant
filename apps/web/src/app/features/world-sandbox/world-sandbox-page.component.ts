@@ -34,12 +34,9 @@ import {
   hotbarJournalEntry,
   toHudVitals,
 } from './world-sandbox-hud.mappers';
-import { isTypingTarget } from './services/chibi-keyboard-input';
 import { WorldSyncStore, type WorldSyncStatus } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldTouchControlsComponent } from './touch-controls/world-touch-controls.component';
-
-const CAMERA_LOCK_KEY = 'KeyC';
 
 const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
   idle: 'Sincronização inativa',
@@ -58,7 +55,6 @@ const SYNC_STATUS_LABELS: Record<WorldSyncStatus, string> = {
   styleUrl: './world-sandbox-page.component.scss',
   host: {
     '(window:resize)': 'onResize()',
-    '(window:keydown)': 'onKeydown($event)',
   },
 })
 export class WorldSandboxPageComponent implements OnDestroy {
@@ -78,7 +74,6 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   readonly sceneState = signal<'loading' | 'ready' | 'failed'>('loading');
   readonly lastActivatedSlot = signal<number | null>(null);
-  readonly cameraLocked = signal(true);
   readonly canUseWebGl = computed(
     () =>
       this.isBrowser && this.quality.profile().webgl2Supported && this.sceneState() !== 'failed',
@@ -146,10 +141,6 @@ export class WorldSandboxPageComponent implements OnDestroy {
       const look = this.look();
       this.controller?.setLook(look);
     });
-    effect(() => {
-      const locked = this.cameraLocked();
-      this.controller?.setCameraLocked(locked);
-    });
   }
 
   onHotbarSlotActivated(slotIndex: number): void {
@@ -158,15 +149,6 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   onResetCamera(): void {
     this.controller?.resetCamera();
-  }
-
-  onToggleCameraLock(): void {
-    this.cameraLocked.update((locked) => !locked);
-  }
-
-  onKeydown(event: KeyboardEvent): void {
-    if (event.code !== CAMERA_LOCK_KEY || event.repeat || isTypingTarget(event.target)) return;
-    this.onToggleCameraLock();
   }
 
   onResize(): void {
@@ -200,7 +182,6 @@ export class WorldSandboxPageComponent implements OnDestroy {
       }
       this.controller = controller;
       controller.setLook(this.look());
-      controller.setCameraLocked(this.cameraLocked());
       this.sceneState.set('ready');
       this.sync.connect(this.mapLayout.mapId);
     } catch {

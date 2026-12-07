@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
-import { AUDIO_ELEMENT_FACTORY, type AudioDeckHandle } from './core/audio/music-player.service';
+import { AUDIO_ELEMENT_FACTORY } from './core/audio/music-player.service';
 import { AUTH_ACCESS_POLICY } from './core/config/auth-access-policy';
 import { ApiCreditsStore } from './core/stores/api-credits.store';
 import { AudioStore } from './core/stores/audio.store';
@@ -16,10 +16,23 @@ import { TitleScreenComponent } from './features/title-screen/title-screen.compo
 import { UnderConstructionComponent } from './features/under-construction/under-construction.component';
 import {
   createAccountFixture,
-  flushInitialRequests,
   createCharacterSheetFixture,
+  createSilentAudioDeck,
+  flushInitialRequests,
   resetBrowserPreferencesState,
 } from './testing/test-fixtures.spec-helper';
+
+function mountShellApp() {
+  const fixture = TestBed.createComponent(App);
+  fixture.detectChanges();
+  flushInitialRequests(TestBed.inject(HttpTestingController));
+  return fixture;
+}
+
+function setInputValue(input: HTMLInputElement, value: string): void {
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
 
 describe('Covenant Shell', () => {
   beforeEach(async () => {
@@ -96,9 +109,7 @@ describe('Covenant Shell', () => {
 
   it('focuses #main-heading in place when activating the skip link and hides chrome on /personagem', async () => {
     const router = TestBed.inject(Router);
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    flushInitialRequests(TestBed.inject(HttpTestingController));
+    const fixture = mountShellApp();
 
     await router.navigateByUrl('/personagem');
     await fixture.whenStable();
@@ -119,9 +130,7 @@ describe('Covenant Shell', () => {
 
   it('manages scenarios, auto-rotation, and hardware quality from the topbar Settings menu', async () => {
     const router = TestBed.inject(Router);
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    flushInitialRequests(TestBed.inject(HttpTestingController));
+    const fixture = mountShellApp();
     await router.navigateByUrl('/inicio');
     await fixture.whenStable();
     fixture.detectChanges();
@@ -181,9 +190,7 @@ describe('Covenant Shell', () => {
     const httpMock = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
 
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    flushInitialRequests(httpMock);
+    const fixture = mountShellApp();
 
     await router.navigateByUrl('/inicio');
     await fixture.whenStable();
@@ -273,9 +280,7 @@ describe('Covenant Shell', () => {
   });
 
   it('renders compact footer with Credits & Engines and Cookies & LGPD dialogs', async () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    flushInitialRequests(TestBed.inject(HttpTestingController));
+    const fixture = mountShellApp();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -318,9 +323,7 @@ describe('Covenant Shell', () => {
 
   it('shows Google OAuth in login and register modes and targets field errors cleanly in VisitorLockDialog', async () => {
     const httpMock = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    flushInitialRequests(httpMock);
+    const fixture = mountShellApp();
 
     const auth = TestBed.inject(AuthStore);
     auth.requestAccountAccess('Conta Covenant', 'Teste Google e validação.');
@@ -330,8 +333,21 @@ describe('Covenant Shell', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     const dialog = compiled.querySelector('dialog.visitor-dialog') as HTMLDialogElement;
+    expect(dialog.classList.contains('cov-dialog')).toBe(true);
+    expect(dialog.querySelector('cov-crest-mark')).not.toBeNull();
+    expect(dialog.querySelector('.cov-divider')).not.toBeNull();
+    expect(dialog.querySelector('.cov-panel-secondary.auth-panel')).not.toBeNull();
     expect(dialog.textContent).toContain('Entrar com Google');
     expect(dialog.querySelector('#cov-auth-google-hint')).not.toBeNull();
+
+    const passwordLoginInput = dialog.querySelector('#cov-auth-password') as HTMLInputElement;
+    const pwdToggle = dialog.querySelector('.auth-pwd-toggle') as HTMLButtonElement;
+    expect(passwordLoginInput.type).toBe('password');
+    expect(pwdToggle.getAttribute('aria-pressed')).toBe('false');
+    pwdToggle.click();
+    fixture.detectChanges();
+    expect(passwordLoginInput.type).toBe('text');
+    expect(pwdToggle.getAttribute('aria-pressed')).toBe('true');
 
     const tabs = Array.from(dialog.querySelectorAll('.auth-tabs__btn')) as HTMLButtonElement[];
     const registerTab = tabs.find((btn) => btn.textContent?.includes('Criar Conta'));
@@ -339,6 +355,7 @@ describe('Covenant Shell', () => {
     fixture.detectChanges();
 
     expect(dialog.textContent).toContain('Criar conta com Google');
+    expect((dialog.querySelector('#cov-auth-password') as HTMLInputElement).type).toBe('password');
 
     const usernameInput = dialog.querySelector('#cov-auth-player-name') as HTMLInputElement;
     const emailInput = dialog.querySelector('#cov-auth-email') as HTMLInputElement;
@@ -346,12 +363,9 @@ describe('Covenant Shell', () => {
     expect(usernameInput.getAttribute('autocomplete')).toBe('nickname');
     expect(emailInput.getAttribute('autocomplete')).toBe('username');
 
-    usernameInput.value = 'Arka  Exorzi';
-    usernameInput.dispatchEvent(new Event('input'));
-    emailInput.value = 'arka@covenant.dev';
-    emailInput.dispatchEvent(new Event('input'));
-    passwordInput.value = 'Forte!@#2026$%';
-    passwordInput.dispatchEvent(new Event('input'));
+    setInputValue(usernameInput, 'Arka  Exorzi');
+    setInputValue(emailInput, 'arka@covenant.dev');
+    setInputValue(passwordInput, 'Forte!@#2026$%');
     (dialog.querySelector('form.auth-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
@@ -359,8 +373,7 @@ describe('Covenant Shell', () => {
     expect(usernameInput.getAttribute('aria-invalid')).toBe('true');
     expect(passwordInput.getAttribute('aria-invalid')).toBe('false');
 
-    usernameInput.value = 'Arka Exorzi';
-    usernameInput.dispatchEvent(new Event('input'));
+    setInputValue(usernameInput, 'Arka Exorzi');
     (dialog.querySelector('form.auth-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
@@ -412,23 +425,13 @@ describe('Covenant Shell', () => {
   it('allows toggling minimize music mode (Parar / Diminuir / Continuar) directly from the Title Screen', () => {
     TestBed.resetTestingModule();
     resetBrowserPreferencesState();
-    const silentDeck = (): AudioDeckHandle => ({
-      src: '',
-      loop: false,
-      volume: 1,
-      muted: false,
-      preload: 'auto',
-      paused: true,
-      play: () => Promise.resolve(),
-      pause: () => undefined,
-    });
     TestBed.configureTestingModule({
       imports: [TitleScreenComponent],
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AUDIO_ELEMENT_FACTORY, useValue: silentDeck },
+        { provide: AUDIO_ELEMENT_FACTORY, useValue: createSilentAudioDeck },
       ],
     });
     const fixture = TestBed.createComponent(TitleScreenComponent);

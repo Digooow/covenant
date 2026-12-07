@@ -1,22 +1,53 @@
 <dialog
   #dialogEl
-  class="visitor-dialog"
+  class="cov-dialog visitor-dialog"
   aria-labelledby="cov-visitor-title"
   closedby="any"
   covDialogLightDismiss
   (close)="onNativeClose()"
 >
   @if (auth.visitorPrompt(); as prompt) {
-    <div class="visitor-dialog__card">
-      <div class="visitor-dialog__badge" aria-hidden="true">CONTA COVENANT</div>
-      <h2 id="cov-visitor-title" class="visitor-dialog__title">{{ prompt.title }}</h2>
+    <div class="cov-dialog__card visitor-dialog__card">
+      <div class="cov-dialog__header visitor-dialog__head">
+        <div class="visitor-dialog__title-wrap">
+          <span class="visitor-dialog__crest" aria-hidden="true">
+            <cov-crest-mark variant="geometric" [size]="28" svgClass="visitor-dialog__crest-svg" />
+          </span>
+          <div class="visitor-dialog__heading-copy">
+            <span class="cov-badge visitor-dialog__badge" aria-hidden="true">
+              {{ mode() === 'mfa-challenge' ? 'VERIFICAÇÃO 2FA' : 'CONTA COVENANT' }}
+            </span>
+            <h2 id="cov-visitor-title" class="cov-dialog__title visitor-dialog__title">
+              {{ prompt.title }}
+            </h2>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="cov-close-btn"
+          [attr.aria-label]="cancelButtonLabel()"
+          (click)="onCancelPrompt()"
+        ></button>
+      </div>
+
       <p class="visitor-dialog__desc">{{ prompt.description }}</p>
 
       @if (prompt.targetRoute) {
         <p class="visitor-dialog__meta">
-          Rota protegida: <code>{{ prompt.targetRoute }}</code>
+          <img
+            src="/assets/icons/icon-lock.png"
+            width="16"
+            height="16"
+            alt=""
+            aria-hidden="true"
+            class="visitor-dialog__meta-icon"
+          />
+          <span>Rota protegida:</span>
+          <code>{{ prompt.targetRoute }}</code>
         </p>
       }
+
+      <hr class="cov-divider" />
 
       @if (mode() !== 'mfa-challenge') {
         <fieldset class="auth-tabs">
@@ -42,202 +73,246 @@
         </fieldset>
       }
 
-      <form class="auth-form" novalidate (submit)="onSubmit($event)">
-        @if (mode() === 'mfa-challenge') {
-          <div class="auth-field">
-            <label for="cov-auth-otp" class="auth-field__label">
-              {{ useBackupCode() ? 'Código de Backup (8 caracteres)' : 'Código do Authenticator App (6 dígitos)' }}
-            </label>
-            <input
-              id="cov-auth-otp"
-              name="otpCode"
-              type="text"
-              [attr.inputmode]="useBackupCode() ? 'text' : 'numeric'"
-              [attr.maxlength]="useBackupCode() ? 16 : 6"
-              class="auth-field__input tabular-nums"
-              [value]="otpCode()"
-              autocomplete="one-time-code"
-              [placeholder]="useBackupCode() ? 'ABCD-EFGH' : '000000'"
-              required
-              [attr.aria-invalid]="isFieldInvalid('otpCode')"
-              (input)="onInputChange('otpCode', $event)"
-            />
-          </div>
-
-          <div class="auth-links">
-            <button
-              type="button"
-              class="auth-links__btn"
-              (click)="useBackupCode.set(!useBackupCode()); otpCode.set('')"
-            >
-              {{ useBackupCode() ? 'Usar código TOTP do app' : 'Usar um código de backup' }}
-            </button>
-            @if (auth.mfaMethods().includes('passkey')) {
-              <button
-                type="button"
-                class="auth-links__btn"
-                (click)="onPasskeySignIn()"
-                [disabled]="isSubmitting()"
-              >
-                Confirmar com Passkey
-              </button>
-            }
-          </div>
-        } @else {
-          @if (mode() === 'register') {
-            <div class="auth-field">
-              <label for="cov-auth-player-name" class="auth-field__label">Nome de Jogador</label>
-              <span id="cov-auth-player-name-hint" class="auth-field__hint">
-                3 a 24 caracteres: letras sem acento, números, espaços simples, "_" ou "-".
-              </span>
-              <input
-                id="cov-auth-player-name"
-                name="playerName"
-                type="text"
-                class="auth-field__input"
-                [value]="username()"
-                autocomplete="nickname"
-                spellcheck="false"
-                placeholder="Ex.: Kael Norte"
-                required
-                [attr.aria-invalid]="isFieldInvalid('username')"
-                aria-describedby="cov-auth-player-name-hint cov-auth-error"
-                (input)="onInputChange('username', $event)"
-              />
-            </div>
-          }
-
-          <div class="auth-field">
-            <label for="cov-auth-email" class="auth-field__label">E-mail</label>
-            <input
-              id="cov-auth-email"
-              name="email"
-              type="email"
-              inputmode="email"
-              class="auth-field__input"
-              [value]="email()"
-              [autocomplete]="mode() === 'verify-email' ? 'email' : 'username'"
-              spellcheck="false"
-              placeholder="aventura@covenant.dev"
-              required
-              [attr.aria-invalid]="isFieldInvalid('email')"
-              aria-describedby="cov-auth-error"
-              (input)="onInputChange('email', $event)"
-            />
-          </div>
-
-          @if (mode() === 'verify-email' || (mode() === 'forgot' && resetCodeRequested())) {
-            <div class="auth-field">
-              <label for="cov-auth-otp" class="auth-field__label">Código OTP (6 dígitos)</label>
-              <span class="auth-field__hint">Válido por 10 minutos • máximo de 3 tentativas.</span>
-              <input
-                id="cov-auth-otp"
-                name="otpCode"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                class="auth-field__input tabular-nums"
-                [value]="otpCode()"
-                autocomplete="one-time-code"
-                placeholder="000000"
-                required
-                [attr.aria-invalid]="isFieldInvalid('otpCode')"
-                (input)="onInputChange('otpCode', $event)"
-              />
-            </div>
-          }
-
-          @if (mode() === 'login' || mode() === 'register' || (mode() === 'forgot' && resetCodeRequested())) {
-            <div class="auth-field">
-              <label for="cov-auth-password" class="auth-field__label">
-                {{ mode() === 'forgot' ? 'Nova Senha' : 'Senha' }}
-              </label>
-              @if (mode() === 'register' || mode() === 'forgot') {
-                <span id="cov-auth-pwd-hint" class="auth-field__hint">
-                  Mínimo de 8 caracteres — aceita maiúsculas, minúsculas, números e símbolos (!&#64;#$%...).
-                </span>
-              }
-              <input
-                id="cov-auth-password"
-                name="password"
-                type="password"
-                class="auth-field__input"
-                [value]="password()"
-                [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
-                required
-                [attr.aria-invalid]="isFieldInvalid('password')"
-                [attr.aria-describedby]="mode() === 'register' || mode() === 'forgot' ? 'cov-auth-pwd-hint cov-auth-error' : 'cov-auth-error'"
-                (input)="onInputChange('password', $event)"
-              />
-            </div>
-          }
-
-          <div class="auth-links">
-            @if (mode() === 'login') {
-              <button type="button" class="auth-links__btn" (click)="switchMode('forgot')">
-                Esqueci minha senha (OTP)
-              </button>
-              <button type="button" class="auth-links__btn" (click)="switchMode('verify-email')">
-                Verificar e-mail com código
-              </button>
-            } @else if (mode() === 'forgot') {
-              <button type="button" class="auth-links__btn" (click)="resetCodeRequested.set(true)">
-                Já tenho o código OTP
-              </button>
-              <button type="button" class="auth-links__btn" (click)="onRequestForgotOtp()" [disabled]="isSubmitting()">
-                Enviar / reenviar código OTP
-              </button>
+      <div class="cov-dialog__body visitor-dialog__body">
+        <form class="auth-form" novalidate (submit)="onSubmit($event)">
+          <div class="cov-panel-secondary auth-panel">
+            @if (mode() === 'forgot') {
+              <p class="auth-panel__subtitle">Recuperação de senha via código OTP</p>
             } @else if (mode() === 'verify-email') {
-              <button type="button" class="auth-links__btn" (click)="onResendVerificationOtp()" [disabled]="isSubmitting()">
-                Reenviar código de verificação
-              </button>
+              <p class="auth-panel__subtitle">Confirmação de e-mail via código OTP</p>
+            }
+
+            @if (mode() === 'mfa-challenge') {
+              <div class="auth-field">
+                <label for="cov-auth-otp" class="auth-field__label">
+                  {{
+                    useBackupCode()
+                      ? 'Código de Backup (8 caracteres)'
+                      : 'Código do Authenticator App (6 dígitos)'
+                  }}
+                </label>
+                <input
+                  id="cov-auth-otp"
+                  name="otpCode"
+                  type="text"
+                  [attr.inputmode]="useBackupCode() ? 'text' : 'numeric'"
+                  [attr.maxlength]="useBackupCode() ? 16 : 6"
+                  class="auth-field__input auth-field__input--otp tabular-nums"
+                  [value]="otpCode()"
+                  autocomplete="one-time-code"
+                  [placeholder]="useBackupCode() ? 'ABCD-EFGH' : '000000'"
+                  required
+                  [attr.aria-invalid]="isFieldInvalid('otpCode')"
+                  (input)="onInputChange('otpCode', $event)"
+                />
+              </div>
+
+              <div class="auth-links">
+                <button
+                  type="button"
+                  class="auth-links__btn"
+                  (click)="useBackupCode.set(!useBackupCode()); otpCode.set('')"
+                >
+                  {{ useBackupCode() ? 'Usar código TOTP do app' : 'Usar um código de backup' }}
+                </button>
+                @if (auth.mfaMethods().includes('passkey')) {
+                  <button
+                    type="button"
+                    class="auth-links__btn"
+                    (click)="onPasskeySignIn()"
+                    [disabled]="isSubmitting()"
+                  >
+                    Confirmar com Passkey
+                  </button>
+                }
+              </div>
+            } @else {
+              @if (mode() === 'register') {
+                <div class="auth-field">
+                  <label for="cov-auth-player-name" class="auth-field__label">
+                    Nome de Jogador
+                  </label>
+                  <span id="cov-auth-player-name-hint" class="auth-field__hint">
+                    3 a 24 caracteres: letras sem acento, números, espaços simples, "_" ou "-".
+                  </span>
+                  <input
+                    id="cov-auth-player-name"
+                    name="playerName"
+                    type="text"
+                    class="auth-field__input"
+                    [value]="username()"
+                    autocomplete="nickname"
+                    spellcheck="false"
+                    placeholder="Ex.: Kael Norte"
+                    required
+                    [attr.aria-invalid]="isFieldInvalid('username')"
+                    aria-describedby="cov-auth-player-name-hint cov-auth-error"
+                    (input)="onInputChange('username', $event)"
+                  />
+                </div>
+              }
+
+              <div class="auth-field">
+                <label for="cov-auth-email" class="auth-field__label">E-mail</label>
+                <input
+                  id="cov-auth-email"
+                  name="email"
+                  type="email"
+                  inputmode="email"
+                  class="auth-field__input"
+                  [value]="email()"
+                  [autocomplete]="mode() === 'verify-email' ? 'email' : 'username'"
+                  spellcheck="false"
+                  placeholder="aventura@covenant.dev"
+                  required
+                  [attr.aria-invalid]="isFieldInvalid('email')"
+                  aria-describedby="cov-auth-error"
+                  (input)="onInputChange('email', $event)"
+                />
+              </div>
+
+              @if (mode() === 'verify-email' || (mode() === 'forgot' && resetCodeRequested())) {
+                <div class="auth-field">
+                  <label for="cov-auth-otp" class="auth-field__label">Código OTP (6 dígitos)</label>
+                  <span class="auth-field__hint">Válido por 10 minutos · máximo de 3 tentativas.</span>
+                  <input
+                    id="cov-auth-otp"
+                    name="otpCode"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="6"
+                    class="auth-field__input auth-field__input--otp tabular-nums"
+                    [value]="otpCode()"
+                    autocomplete="one-time-code"
+                    placeholder="000000"
+                    required
+                    [attr.aria-invalid]="isFieldInvalid('otpCode')"
+                    (input)="onInputChange('otpCode', $event)"
+                  />
+                </div>
+              }
+
+              @if (
+                mode() === 'login' ||
+                mode() === 'register' ||
+                (mode() === 'forgot' && resetCodeRequested())
+              ) {
+                <div class="auth-field">
+                  <label for="cov-auth-password" class="auth-field__label">
+                    {{ mode() === 'forgot' ? 'Nova Senha' : 'Senha' }}
+                  </label>
+                  @if (mode() === 'register' || mode() === 'forgot') {
+                    <span id="cov-auth-pwd-hint" class="auth-field__hint">
+                      Mínimo de 8 caracteres — aceita maiúsculas, minúsculas, números e símbolos
+                      (!&#64;#$%...).
+                    </span>
+                  }
+                  <div class="auth-input-wrap">
+                    <input
+                      id="cov-auth-password"
+                      name="password"
+                      [type]="showPassword() ? 'text' : 'password'"
+                      class="auth-field__input auth-field__input--password"
+                      [value]="password()"
+                      [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+                      placeholder="••••••••••••"
+                      required
+                      [attr.aria-invalid]="isFieldInvalid('password')"
+                      [attr.aria-describedby]="
+                        mode() === 'register' || mode() === 'forgot'
+                          ? 'cov-auth-pwd-hint cov-auth-error'
+                          : 'cov-auth-error'
+                      "
+                      (input)="onInputChange('password', $event)"
+                    />
+                    <button
+                      type="button"
+                      class="auth-pwd-toggle"
+                      [attr.aria-label]="showPassword() ? 'Ocultar senha' : 'Mostrar senha'"
+                      [attr.aria-pressed]="showPassword()"
+                      (click)="togglePasswordVisibility()"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                        @if (showPassword()) {
+                          <path d="M4 4l16 16" />
+                        }
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              }
+
+              <div class="auth-links">
+                @if (mode() === 'login') {
+                  <button type="button" class="auth-links__btn" (click)="switchMode('forgot')">
+                    Esqueci minha senha (OTP)
+                  </button>
+                  <button
+                    type="button"
+                    class="auth-links__btn"
+                    (click)="switchMode('verify-email')"
+                  >
+                    Verificar e-mail com código
+                  </button>
+                } @else if (mode() === 'forgot') {
+                  <button
+                    type="button"
+                    class="auth-links__btn"
+                    (click)="resetCodeRequested.set(true)"
+                  >
+                    Já tenho o código OTP
+                  </button>
+                  <button
+                    type="button"
+                    class="auth-links__btn"
+                    (click)="onRequestForgotOtp()"
+                    [disabled]="isSubmitting()"
+                  >
+                    Enviar / reenviar código OTP
+                  </button>
+                  <button type="button" class="auth-links__btn" (click)="switchMode('login')">
+                    Voltar para Entrar
+                  </button>
+                } @else if (mode() === 'verify-email') {
+                  <button
+                    type="button"
+                    class="auth-links__btn"
+                    (click)="onResendVerificationOtp()"
+                    [disabled]="isSubmitting()"
+                  >
+                    Reenviar código de verificação
+                  </button>
+                  <button type="button" class="auth-links__btn" (click)="switchMode('login')">
+                    Voltar para Entrar
+                  </button>
+                }
+              </div>
             }
           </div>
-        }
 
-        @if (activeErrorMessage(); as errorMsg) {
-          <p id="cov-auth-error" class="auth-form__error" role="alert">{{ errorMsg }}</p>
-        }
-        @if (activeSuccessMessage(); as okMsg) {
-          <output class="auth-form__success" aria-live="polite">{{ okMsg }}</output>
-        }
-
-        @if (mode() === 'login' || mode() === 'register') {
-          <div class="auth-sso">
-            @if (mode() === 'login') {
-              <button
-                type="button"
-                class="visitor-dialog__btn-secondary"
-                [disabled]="isSubmitting()"
-                (click)="onPasskeySignIn()"
-              >
-                <img src="/assets/icons/icon-passkey.png" width="16" height="16" alt="" aria-hidden="true" />
-                <span>Entrar com Passkey</span>
-              </button>
-            }
-            <button
-              type="button"
-              class="visitor-dialog__btn-secondary"
-              [disabled]="isSubmitting() || !auth.providers().googleEnabled"
-              [attr.aria-describedby]="!auth.providers().googleEnabled ? 'cov-auth-google-hint' : null"
-              (click)="auth.signInWithGoogle()"
-            >
-              <img src="/assets/icons/icon-google.png" width="16" height="16" alt="" aria-hidden="true" />
-              <span>{{ mode() === 'register' ? 'Criar conta com Google' : 'Entrar com Google' }}</span>
-            </button>
-          </div>
-          @if (!auth.providers().googleEnabled) {
-            <p id="cov-auth-google-hint" class="auth-sso__hint">
-              Login com Google (OAuth 2.0 PKCE) indisponível neste servidor no momento — entre com
-              e-mail e senha ou Passkey.
-            </p>
+          @if (activeErrorMessage(); as errorMsg) {
+            <p id="cov-auth-error" class="auth-form__error" role="alert">{{ errorMsg }}</p>
           }
-        }
+          @if (activeSuccessMessage(); as okMsg) {
+            <output class="auth-form__success" aria-live="polite">{{ okMsg }}</output>
+          }
 
-        <div class="visitor-dialog__actions">
           <button
             type="submit"
-            class="visitor-dialog__btn-primary"
+            class="cov-btn cov-btn--primary visitor-dialog__btn-primary"
             [disabled]="isSubmitting()"
             [attr.aria-busy]="isSubmitting()"
           >
@@ -256,16 +331,76 @@
             }
           </button>
 
-          <button
-            type="button"
-            class="visitor-dialog__btn-secondary"
-            autofocus
-            (click)="mode() === 'mfa-challenge' ? auth.logout() : auth.dismissVisitorPrompt()"
-          >
-            {{ cancelButtonLabel() }}
-          </button>
-        </div>
-      </form>
+          @if (mode() === 'login' || mode() === 'register') {
+            <div class="auth-or" aria-hidden="true">
+              <span class="auth-or__line"></span>
+              <span class="auth-or__label">ou acesse com</span>
+              <span class="auth-or__line"></span>
+            </div>
+
+            <div class="auth-sso" [class.auth-sso--single]="mode() === 'register'">
+              @if (mode() === 'login') {
+                <button
+                  type="button"
+                  class="cov-btn cov-btn--secondary visitor-dialog__sso-btn"
+                  [disabled]="isSubmitting()"
+                  (click)="onPasskeySignIn()"
+                >
+                  <img
+                    src="/assets/icons/icon-passkey.png"
+                    width="20"
+                    height="20"
+                    alt=""
+                    aria-hidden="true"
+                    class="visitor-dialog__sso-icon"
+                  />
+                  <span>Entrar com Passkey</span>
+                </button>
+              }
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary visitor-dialog__sso-btn"
+                [disabled]="isSubmitting() || !auth.providers().googleEnabled"
+                [attr.aria-describedby]="
+                  !auth.providers().googleEnabled ? 'cov-auth-google-hint' : null
+                "
+                (click)="auth.signInWithGoogle()"
+              >
+                <img
+                  src="/assets/icons/icon-google.png"
+                  width="20"
+                  height="20"
+                  alt=""
+                  aria-hidden="true"
+                  class="visitor-dialog__sso-icon"
+                />
+                <span>
+                  {{ mode() === 'register' ? 'Criar conta com Google' : 'Entrar com Google' }}
+                </span>
+              </button>
+            </div>
+
+            @if (!auth.providers().googleEnabled) {
+              <p id="cov-auth-google-hint" class="auth-sso__hint">
+                Login com Google (OAuth 2.0 PKCE) indisponível neste servidor no momento — entre com
+                e-mail e senha ou Passkey.
+              </p>
+            }
+          }
+        </form>
+      </div>
+
+      <div class="cov-dialog__footer visitor-dialog__footer">
+        <span class="visitor-dialog__footer-note">Sessão segura BFF · cookies HttpOnly</span>
+        <button
+          type="button"
+          class="cov-btn cov-btn--ghost visitor-dialog__btn-secondary"
+          autofocus
+          (click)="onCancelPrompt()"
+        >
+          {{ cancelButtonLabel() }}
+        </button>
+      </div>
     </div>
   }
 </dialog>

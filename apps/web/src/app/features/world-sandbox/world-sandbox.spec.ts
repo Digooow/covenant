@@ -347,15 +347,10 @@ describe('WorldSandboxPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.hudJournal()[0]?.title).toBe('Atalho 3');
 
-    const lockButton = host.querySelector('[aria-pressed]');
-    expect(lockButton?.textContent).toContain('Câmera travada');
-    const component = fixture.componentInstance;
-    component.onKeydown(new KeyboardEvent('keydown', { code: 'KeyC' }));
-    fixture.detectChanges();
-    expect(component.cameraLocked()).toBe(false);
-    expect(lockButton?.textContent).toContain('Câmera solta');
-    component.onKeydown(new KeyboardEvent('keydown', { code: 'KeyC', repeat: true }));
-    component.onKeydown(new KeyboardEvent('keydown', { code: 'KeyW' }));
-    expect(component.cameraLocked()).toBe(false);
+    expect(host.querySelector('.world-sandbox__controls [aria-pressed]')).toBeNull();
+    expect(host.querySelector('.world-sandbox__reset')?.textContent).toContain('Recentrar câmera');
+    expect(host.querySelector('.world-sandbox__hint')?.textContent).toContain(
+      '1× para, 2× recentra',
+    );
   });
 });

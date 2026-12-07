@@ -21,6 +21,7 @@ import {
 } from './ci-parity-checks.mjs';
 import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
 import {
+  findCodeqlSensitiveAuthMethodNames,
   findInsecureCookieCalls,
   validateCodeqlSecurityInvariants,
   validateLoggerRedosSafety,
@@ -1727,6 +1728,14 @@ test('MEL-16 — CodeQL SAST security invariants (anti-ReDoS logger, literal sec
   assert.equal(redosFindings.length, 1);
   assert.match(redosFindings[0], /\[\s*\\s\\S\]\*\?/);
   assert.deepEqual(validateLoggerRedosSafety('const safe = true;', 'logger.ts'), []);
+  assert.equal(
+    findCodeqlSensitiveAuthMethodNames('async promoteToAuthenticated(s: string) {', 's.ts').length,
+    1,
+  );
+  assert.deepEqual(
+    findCodeqlSensitiveAuthMethodNames('async promoteVerifiedSession(s: string) {', 's.ts'),
+    [],
+  );
   const securityParitySrc = fs.readFileSync(
     path.join(REPO_ROOT, 'scripts', 'security-parity-checks.mjs'),
     'utf8',

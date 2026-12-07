@@ -138,3 +138,17 @@ test('ci-remote-status & remote-env pass SonarCloud JS/TS parity rules', () => {
     assert.deepEqual(checkTypeScriptParity(rel, src), []);
   }
 });
+
+test('CI Web stability invariants — no deep @babylonjs/core vi.mock and safe headless pointer lock', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '..');
+  const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  assert.doesNotMatch(
+    read('apps/web/src/app/features/world-sandbox/services/world-terrain-texture-array.spec.ts'),
+    /vi\.mock\(['"]@babylonjs\/core/,
+  );
+  assert.match(
+    read('apps/web/src/app/features/world-sandbox/services/right-button-guard.ts'),
+    /pointerlockchange/,
+  );
+  assert.match(read('apps/web/e2e/bff-e2e-fixture.ts'), /requestPointerLock/);
+});

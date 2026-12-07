@@ -33,6 +33,12 @@ async function decodeLayerPixels(url: string, size: number): Promise<Uint8Clampe
   return context.getImageData(0, 0, size, size).data;
 }
 
+export interface TerrainArrayTexture extends BaseTexture {
+  update(data: Uint8Array): void;
+}
+
+export type TerrainArrayTextureFactory = (scene: Scene, size: number) => TerrainArrayTexture;
+
 export interface TerrainTextureArray {
   readonly texture: BaseTexture;
   readonly isLoaded: () => boolean;
@@ -44,13 +50,7 @@ export type TerrainTextureArrayFactory = (
   size: number,
 ) => TerrainTextureArray;
 
-export function createTerrainTextureArray(
-  scene: Scene,
-  look: TerrainLook,
-  size: number,
-): TerrainTextureArray {
-  let loaded = false;
-  const layerBytes = size * size * RGBA_CHANNELS;
+function createBabylonTextureArray(scene: Scene, size: number): TerrainArrayTexture {
   const texture = new RawTexture2DArray(
     null,
     size,
@@ -65,6 +65,18 @@ export function createTerrainTextureArray(
   texture.wrapU = Texture.WRAP_ADDRESSMODE;
   texture.wrapV = Texture.WRAP_ADDRESSMODE;
   texture.anisotropicFilteringLevel = TERRAIN_ANISOTROPY;
+  return texture;
+}
+
+export function createTerrainTextureArray(
+  scene: Scene,
+  look: TerrainLook,
+  size: number,
+  createTexture: TerrainArrayTextureFactory = createBabylonTextureArray,
+): TerrainTextureArray {
+  let loaded = false;
+  const layerBytes = size * size * RGBA_CHANNELS;
+  const texture = createTexture(scene, size);
   void Promise.all(
     TERRAIN_LAYERS.map((layer) => decodeLayerPixels(terrainTextureUrl(look, layer), size)),
   )

@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   DEFAULT_WORLD_MAP_ID,
+  WORLD_SYNC_LIMITS,
   WORLD_SYNC_SOCKET_EVENTS,
   type WorldAvatarLeft,
   type WorldAvatarState,
@@ -18,6 +19,8 @@ import { KafkaService } from '../src/infra/kafka.service';
 import { PrismaService } from '../src/infra/prisma.service';
 import { RedisService } from '../src/infra/redis.service';
 import { SessionService } from '../src/modules/auth/session.service';
+
+const STEP_ACCEPTED_AT_ANY_ELAPSED_M = WORLD_SYNC_LIMITS.POSITION_EPSILON_M / 2;
 
 interface WorldRedisMock {
   readonly ping: jest.Mock;
@@ -243,7 +246,7 @@ describe('WorldSyncGateway WebSocket Multiplayer (e2e)', () => {
       mapId: DEFAULT_WORLD_MAP_ID,
       seq: 1,
       position: {
-        x: p1Spawn.position.x + 0.15,
+        x: p1Spawn.position.x + STEP_ACCEPTED_AT_ANY_ELAPSED_M,
         y: p1Spawn.position.y,
         z: p1Spawn.position.z,
       },

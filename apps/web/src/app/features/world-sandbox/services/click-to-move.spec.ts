@@ -31,7 +31,7 @@ describe('Click to move', () => {
     const feet = { x: 0, y: 0, z: 0 };
     const heading = Math.PI / 3;
     const input = steerTowardsDestination(feet, { x: 4, y: 0, z: 0 }, heading);
-    expect(input?.run).toBe(true);
+    expect(input?.run).toBe(false);
     const velocity = computeDesiredPlanarVelocity(input ?? IDLE_CHIBI_INPUT, heading);
     expect(velocity.x).toBeGreaterThan(0);
     expect(velocity.z).toBeCloseTo(0);
@@ -43,7 +43,7 @@ describe('Click to move', () => {
   });
 
   it('lets the keyboard override and cancel mouse movement', () => {
-    const steered = { ...IDLE_CHIBI_INPUT, forward: 1, run: true };
+    const steered = { ...IDLE_CHIBI_INPUT, forward: 1 };
     const clickToMove: ClickToMove = {
       steer: vi.fn(() => steered),
       cancel: vi.fn(),
@@ -54,7 +54,11 @@ describe('Click to move', () => {
     expect(withClickToMove(keyboard, clickToMove, feet, 0)).toBe(keyboard);
     expect(clickToMove.cancel).toHaveBeenCalledTimes(1);
 
-    const jumpOnly = { ...IDLE_CHIBI_INPUT, jump: true };
-    expect(withClickToMove(jumpOnly, clickToMove, feet, 0)).toEqual({ ...steered, jump: true });
+    const sprintJump = { ...IDLE_CHIBI_INPUT, run: true, jump: true };
+    expect(withClickToMove(sprintJump, clickToMove, feet, 0)).toEqual({
+      ...steered,
+      run: true,
+      jump: true,
+    });
   });
 });

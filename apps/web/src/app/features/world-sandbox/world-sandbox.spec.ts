@@ -24,6 +24,7 @@ import {
   approachPlanarVelocity,
   cameraHeadingFromAlpha,
   computeDesiredPlanarVelocity,
+  locomotionPlaybackScale,
   dampAngle,
   resolveLocomotion,
   shortestAngleDelta,
@@ -36,7 +37,7 @@ import {
   worldCameraInputMap,
 } from './services/chibi-follow-camera';
 import { LOCAL_AVATAR_LOD, REMOTE_AVATAR_LOD } from './services/local-avatar.slot';
-import { createRemoteAvatarsView } from './services/remote-avatars.view';
+import { createRemoteAvatarsView, smoothRemoteSpeed } from './services/remote-avatars.view';
 import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
 import { WorldSyncStore } from './services/world-sync.store';
@@ -82,6 +83,26 @@ describe('Chibi locomotion model', () => {
   it('keeps chibi speeds under the authoritative server ceiling', () => {
     expect(CHIBI_MOVEMENT.RUN_SPEED_MPS).toBeLessThan(WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS);
     expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeLessThan(WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS);
+  });
+
+  it('walks at the old run pace and sprints well above it', () => {
+    expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeGreaterThan(3.9);
+    expect(CHIBI_MOVEMENT.RUN_SPEED_MPS).toBeGreaterThan(CHIBI_MOVEMENT.WALK_SPEED_MPS * 1.6);
+    expect(
+      resolveLocomotion({
+        grounded: true,
+        verticalSpeed: 0,
+        planarSpeed: CHIBI_MOVEMENT.WALK_SPEED_MPS,
+      }),
+    ).toBe('run');
+  });
+
+  it('plays locomotion clips at the pace of the real speed', () => {
+    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS)).toBe(1);
+    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_SPEED_MPS)).toBeGreaterThan(1.6);
+    expect(locomotionPlaybackScale('run', 50)).toBe(CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE);
+    expect(locomotionPlaybackScale('walk', 0.1)).toBe(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE);
+    expect(locomotionPlaybackScale('idle', 3)).toBe(1);
   });
 
   it('derives camera heading from ArcRotate alpha (alpha = -PI/2 looks to +Z)', () => {
@@ -150,6 +171,11 @@ describe('Chibi locomotion model', () => {
       button: CAMERA_ROTATE_BUTTON.MOUSE,
       interaction: 'rotate',
     });
+    expect(desktop).toContainEqual({
+      source: 'pointer',
+      button: CAMERA_ROTATE_BUTTON.MOUSE_ALTERNATE,
+      interaction: 'rotate',
+    });
     expect(desktop.some((entry) => entry.source === 'pointer' && entry.button === 0)).toBe(false);
     expect(desktop.some((entry) => entry.interaction === 'pan')).toBe(false);
     expect(worldCameraInputMap(true)).toContainEqual({
@@ -179,6 +205,14 @@ describe('Chibi locomotion model', () => {
     const input = readChibiInput(new Set(['KeyW', 'ArrowLeft', 'ShiftLeft']), true);
     expect(input).toEqual({ forward: 1, right: -1, run: true, jump: true });
     expect(readChibiInput(new Set(['KeyW', 'KeyS']), false).forward).toBe(0);
+  });
+
+  it('estimates remote speed smoothly from travelled distance', () => {
+    expect(smoothRemoteSpeed(2, 1, 0)).toBe(2);
+    expect(smoothRemoteSpeed(0, 0.5, 0.5)).toBeCloseTo(1);
+    const partial = smoothRemoteSpeed(0, 0.06, 0.016);
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeLessThan(0.06 / 0.016);
   });
 
   it('loads the seeded remote character kit only once while it is pending', () => {

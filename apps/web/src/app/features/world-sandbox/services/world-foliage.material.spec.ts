@@ -38,10 +38,10 @@ describe('Foliage material', () => {
     const { scene, dispose } = createTestScene();
     const before = scene.onBeforeRenderObservable.observers.length;
     const material = createFoliageMaterial(scene, 'pinho', null, FOLIAGE_PALETTES.pine, 6);
-    expect(scene.onBeforeRenderObservable.observers.length).toBe(before + 1);
+    expect(scene.onBeforeRenderObservable.observers).toHaveLength(before + 1);
     material.dispose();
     await new Promise((settle) => setTimeout(settle, 0));
-    expect(scene.onBeforeRenderObservable.observers.length).toBe(before);
+    expect(scene.onBeforeRenderObservable.observers).toHaveLength(before);
     dispose();
   });
 });

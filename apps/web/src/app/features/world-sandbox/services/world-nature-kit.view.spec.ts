@@ -52,7 +52,7 @@ describe('Nature kit', () => {
 
   it('merges each model into one hidden template standing on the ground at its height', async () => {
     const { scene, dispose } = createTestScene();
-    const kit = await loadNatureKit(scene, async () => fakeContainer(scene));
+    const kit = await loadNatureKit(scene, () => Promise.resolve(fakeContainer(scene)));
     const tree = first(kit.tree);
     expect(kit.tree).toHaveLength(NATURE_KIT_CATALOG.tree.length);
     expect(tree.isVisible).toBe(false);
@@ -65,7 +65,7 @@ describe('Nature kit', () => {
 
   it('swaps leaf materials for the foliage shader and keeps bark as PBR', async () => {
     const { scene, dispose } = createTestScene();
-    const kit = await loadNatureKit(scene, async () => fakeContainer(scene));
+    const kit = await loadNatureKit(scene, () => Promise.resolve(fakeContainer(scene)));
     const material = first(kit.bush).material as MultiMaterial;
     const kinds = material.subMaterials.map((sub) => sub?.constructor);
     expect(kinds).toContain(ShaderMaterial);

@@ -185,3 +185,10 @@ test('Varredura completa Python e Markdown do repositorio retorna 0 violacoes', 
   assert.ok(filesCount > 0, 'Expected parity scan to inspect repository files.');
   assert.deepEqual(findings, []);
 });
+
+test('Regressao Pylance: scripts bpy nao herdam o typeCheckingMode strict do editor', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'pyrightconfig.json'), 'utf8'));
+  assert.equal(config.typeCheckingMode, 'off');
+  assert.equal(config.reportUndefinedVariable, 'error');
+  assert.equal(config.reportMissingImports, 'none');
+});

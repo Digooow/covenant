@@ -1,0 +1,7 @@
+{
+  "typeCheckingMode": "off",
+  "reportUndefinedVariable": "error",
+  "reportInvalidTypeForm": "none",
+  "reportMissingImports": "none",
+  "reportMissingModuleSource": "none"
+}

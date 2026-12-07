@@ -203,6 +203,20 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     ).length,
     0,
   );
+  assertHasRule(
+    checkTypeScriptParity(
+      'scripts/sample-check.mjs',
+      "function check(segs) { const states = segs.map((s) => s.raw); return !states.includes('blocked') && states.includes('raw'); }",
+    ),
+    'typescript:S7776',
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'scripts/sample-check.mjs',
+      "function check(segs) { const states = new Set(segs.map((s) => s.raw)); return !states.has('blocked') && states.has('raw'); }",
+    ).length,
+    0,
+  );
   assert.equal(
     checkTypeScriptParity(
       'apps/web/src/a.ts',

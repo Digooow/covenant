@@ -6,6 +6,10 @@ import {
   checkTopLevelCatchMjs,
 } from './sonar-ts-call-parity.mjs';
 import { checkModuleImportExportParity } from './sonar-ts-module-parity.mjs';
+import {
+  checkLocalArraySetPreference,
+  collectConstArrayNames,
+} from './sonar-ts-collection-parity.mjs';
 
 const SPEC_FILE_SUFFIXES = ['.spec.ts', '.e2e-spec.ts', '.spec-helper.ts', '.spec.mjs'];
 const DISALLOWED_STRING_RAW_PARENT_KINDS = new Set([
@@ -124,8 +128,8 @@ function shouldPreferStringRaw(sourceFile, node) {
       text: span.literal.text,
     })),
   ];
-  const states = segments.map((seg) => inspectStringRawSegment(seg.raw, seg.text));
-  return !states.includes('blocked') && states.includes('prefer-raw');
+  const states = new Set(segments.map((seg) => inspectStringRawSegment(seg.raw, seg.text)));
+  return !states.has('blocked') && states.has('prefer-raw');
 }
 
 function checkForOfAndElementAccess(rel, sourceFile, node, findings) {
@@ -263,26 +267,6 @@ function checkTernaryStringsAndGlobals(rel, sourceFile, node, findings) {
   checkBrowserGlobalUsage(rel, sourceFile, node, findings);
 }
 
-function collectConstArrayNames(sourceFile) {
-  const names = new Set();
-  for (const stmt of sourceFile.statements) {
-    if (!ts.isVariableStatement(stmt)) {
-      continue;
-    }
-    for (const decl of stmt.declarationList.declarations) {
-      if (
-        ts.isIdentifier(decl.name) &&
-        /^[A-Z][A-Z0-9_]*$/.test(decl.name.text) &&
-        decl.initializer &&
-        ts.isArrayLiteralExpression(decl.initializer)
-      ) {
-        names.add(decl.name.text);
-      }
-    }
-  }
-  return names;
-}
-
 export function checkTypeScriptParity(rel, content) {
   const kind = rel.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const sourceFile = ts.createSourceFile(rel, content, ts.ScriptTarget.Latest, true, kind);
@@ -300,6 +284,7 @@ export function checkTypeScriptParity(rel, content) {
     checkTernaryStringsAndGlobals(rel, sourceFile, node, findings);
     checkDefaultObjectParams(rel, sourceFile, node, findings);
     checkConsecutiveArrayPush(rel, sourceFile, node, findings);
+    checkLocalArraySetPreference(rel, sourceFile, node, findings);
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);

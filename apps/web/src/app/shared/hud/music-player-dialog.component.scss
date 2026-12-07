@@ -84,7 +84,30 @@
   justify-items: start;
   gap: 0.2rem;
   padding: var(--game-space-2) var(--game-space-3);
+  border-radius: var(--game-radius-sm);
+  border: 1px solid var(--game-border-silver-soft);
+  background: var(--game-filter-chip-bg);
+  color: var(--game-ink-primary);
+  font: inherit;
   text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--game-motion-fast-ms) ease,
+    background-color var(--game-motion-fast-ms) ease,
+    color var(--game-motion-fast-ms) ease;
+}
+
+.mpd-source-btn:hover,
+.mpd-source-btn:focus-visible,
+.mpd-source-btn.is-active {
+  border-color: var(--game-border-gold);
+  background: var(--game-filter-chip-active-bg);
+  color: var(--game-ink-gold);
+}
+
+.mpd-source-title {
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .mpd-source-desc {
@@ -211,4 +234,38 @@
 .mpd-scenario-track.is-blocked {
   border-color: var(--game-hud-danger-border);
   color: var(--game-hud-error-ink);
+}
+
+@media (max-width: 720px) {
+  .mpd-dialog {
+    inline-size: calc(100vw - 0.75rem);
+    max-block-size: calc(100dvh - 1rem);
+  }
+
+  .mpd-card {
+    max-block-size: calc(100dvh - 1rem);
+    overflow-y: auto;
+    padding: var(--game-space-3);
+    gap: var(--game-space-2);
+  }
+
+  .mpd-title {
+    font-size: 1.05rem;
+  }
+
+  .mpd-source-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mpd-body {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding-inline-end: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mpd-source-btn {
+    transition: none;
+  }
 }

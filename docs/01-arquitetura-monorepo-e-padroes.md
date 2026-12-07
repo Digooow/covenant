@@ -43,8 +43,8 @@ covenant/ (Monorepo Covenant Engine)
 │   └── shared/                            # Contratos únicos (@covenant/shared — Zod v4 + Domínio puro)
 │       └── src/
 │           ├── constants/                 # platform.constants.ts (rotas, cenários e escopos)
-│           ├── domain/                    # character-{bazaar,domain,presets,progression,rules,skill-catalog}.ts + soundtrack-{catalog,director,selection}.ts
-│           ├── schemas/                   # audio, auth, character, devkit-agent, environment, events, health, rbac, telemetry
+│           ├── domain/                    # character-{bazaar,domain,presets,progression,rules,skill-catalog}.ts + soundtrack-{catalog,director,events,player,scenarios,selection}.ts
+│           ├── schemas/                   # audio, audio-taxonomy, auth, character, devkit-agent, environment, events, health, rbac, telemetry
 │           └── types/                     # AsyncState e helpers tipados
 │
 ├── art-source/ & assets/krita-imagens/    # Fontes-mestre 3D/2D & Krita preservadas fora do runtime web

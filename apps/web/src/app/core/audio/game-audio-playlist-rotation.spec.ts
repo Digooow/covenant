@@ -161,9 +161,9 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
     TestBed.tick();
     await Promise.resolve();
     expect(director.musicEndBehavior()).toBe('repeat');
-    expect(hubDeck?.loop).toBe(true);
+    expect(nextDeck?.loop).toBe(true);
 
-    await advanceTrackOnEnded(hubDeck);
+    await advanceTrackOnEnded(nextDeck);
     expect(director.activeTrack().id).toBe('city-orchard-bells');
   });
 });

@@ -61,11 +61,12 @@
           @for (src of playerSources; track src) {
             <button
               type="button"
-              class="cov-chip mpd-source-btn"
+              class="mpd-source-btn"
+              [class.is-active]="prefs.source === src"
               [attr.aria-pressed]="prefs.source === src"
               (click)="setSource(src)"
             >
-              <span>{{ sourceLabels[src] }}</span>
+              <span class="mpd-source-title">{{ sourceLabels[src] }}</span>
               <span class="mpd-source-desc">
                 {{
                   src === 'dynamic'

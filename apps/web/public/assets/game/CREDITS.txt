@@ -12,17 +12,18 @@ Add credits below for every external asset integrated under apps/web/public/asse
   - JetBrains Mono (JetBrains, SIL Open Font License 1.1)
 - Project-authored Covenant Brand, UI-Kit, Icons & Scenic Backdrops:
   - apps/web/public/assets/brand/, apps/web/public/assets/ui-kit/, apps/web/public/assets/icons/, apps/web/public/assets/backgrounds/
-- Project-authored Covenant Adaptive Soundtrack (apps/web/public/assets/game/audio/ — 39 faixas curadas e catalogadas em packages/shared/src/domain/soundtrack-catalog.ts):
+- Project-authored Covenant Adaptive Soundtrack (apps/web/public/assets/game/audio/ — 38 faixas curadas e catalogadas em packages/shared/src/domain/soundtrack-catalog.ts, divididas em Chilling / Relaxante [26] e Batalha & Fúria [12]):
   - mus_screen_title-theme.mp3 (Abertura · Tela Inicial)
   - mus_hub_prelude-to-the-ascent.mp3 (Portal, Estúdio & Hub)
-  - mus_region_morning-in-the-high-meadow.mp3 / mus_region_a-paz-do-campo.mp3 / mus_region_iron-and-willow.mp3 / mus_region_oaths-of-the-rising-sun.mp3 / mus_combat_running-out-of-road.mp3 / mus_war_march-of-the-unyielding.mp3 / mus_war_answering-the-ultimate-call.mp3 (Regiões, Estradas & Expedições)
-  - mus_city_bells-at-the-orchard-gate.mp3 / mus_combat_a-blade-upon-the-threshold.mp3 / mus_city_village-market-stroll.mp3 / mus_city_the-village-well.mp3 / mus_city_cobblestone-mornings.mp3 / mus_city_midday-veranda.mp3 (Cidades & Mercados)
-  - mus_night_a-kingdoms-silent-vigil.mp3 / mus_night_flute-among-the-fallen.mp3 / mus_night_the-merchants-midnight-shelf.mp3 (Noite & Vigília)
-  - mus_war_decree-of-stone.mp3 / mus_craft_weight-of-ore.mp3 / mus_war_claim-the-throne.mp3 / mus_combat_iron-bites-the-dark.mp3 (Cavernas, Submundo & Inferno)
-  - mus_craft_*.mp3 — 8 faixas dedicadas a Ofícios, Forja & Alquimia
-  - mus_tavern_sabado-de-zoeira.mp3 / mus_night_sous-la-veste-grise.mp3 / mus_city_copper-and-clove.mp3 / mus_craft_the-apothecarys-table.mp3 (Taverna & Festa)
-  - mus_tavern_where-the-gods-complain.mp3 / mus_war_covenant-reigns.mp3 (Combate & PvP)
-  - mus_war_vow-of-the-iron-crown.mp3 / mus_war_claim-the-crown.mp3 / mus_war_iron-siege-decree.mp3 (Guerra & Cerco)
+  - mus_region_morning-in-the-high-meadow.mp3 / mus_region_iron-and-willow.mp3 (Regiões & Trilhas)
+  - mus_city_bells-at-the-orchard-gate.mp3 / mus_city_the-village-well.mp3 / mus_city_village-market-stroll.mp3 / mus_craft_temper-and-quench.mp3 (Cidades, Vilas, Mercados & Bazar)
+  - mus_night_a-kingdoms-silent-vigil.mp3 / mus_night_flute-among-the-fallen.mp3 (Noite & Ruínas)
+  - mus_craft_weight-of-ore.mp3 (Cavernas & Submundo)
+  - mus_craft_hearth-and-hammer.mp3 / mus_craft_measured-glass-and-root.mp3 / mus_craft_the-alchemists-counting-room.mp3 / mus_craft_sunlight-on-the-loom.mp3 / mus_craft_the-carpenters-afternoon.mp3 (Ofícios & Fazenda)
+  - mus_city_copper-and-clove.mp3 / mus_night_sous-la-veste-grise.mp3 / mus_tavern_sabado-de-zoeira.mp3 (Taverna & Festa)
+  - mus_region_a-paz-do-campo.mp3 / mus_city_cobblestone-mornings.mp3 / mus_city_midday-veranda.mp3 / mus_night_the-merchants-midnight-shelf.mp3 / mus_craft_bottled-sunlight.mp3 / mus_craft_the-apothecarys-table.mp3 / mus_craft_iron-and-ember.mp3 (Chill, Lo-Fi & Synth Moderno)
+  - mus_combat_a-blade-upon-the-threshold.mp3 / mus_region_oaths-of-the-rising-sun.mp3 / mus_war_answering-the-ultimate-call.mp3 / mus_tavern_where-the-gods-complain.mp3 / mus_war_covenant-reigns.mp3 / mus_combat_iron-bites-the-dark.mp3 (Combate & Arena PvP)
+  - mus_war_march-of-the-unyielding.mp3 / mus_war_decree-of-stone.mp3 / mus_war_vow-of-the-iron-crown.mp3 / mus_war_claim-the-crown.mp3 / mus_war_claim-the-throne.mp3 / mus_war_iron-siege-decree.mp3 (Guerra, Cerco & Boss Raid)
 - Modular character kit (apps/web/public/assets/game/models/kit/, chr_kit_*.glb, temporary):
   - Author: Quaternius (https://quaternius.com)
   - Packs: Universal Base Characters, Modular Character Outfits - Fantasy, Universal Animation Library

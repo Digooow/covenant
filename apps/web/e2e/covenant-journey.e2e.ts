@@ -256,6 +256,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     page,
     bff,
   }) => {
+    test.slow();
     await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });

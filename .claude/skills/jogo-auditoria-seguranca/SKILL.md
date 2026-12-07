@@ -5,7 +5,7 @@ description: Use para auditar trapaças e exploits do jogo (multiplayer, saves, 
 
 # Auditoria de Segurança do Jogo
 
-Adaptado do Claude Code Game Studios (MIT). A segurança da plataforma (auth, sessões, CSP, CodeQL) já está em `docs/13-dossie-de-seguranca-e-blindagem.md` e `docs/04`; esta skill foca no que é específico de jogo. Pode usar o agente `engenheiro-de-seguranca`.
+Adaptado do Claude Code Game Studios (MIT). A segurança da plataforma (auth, sessões, CSP, CodeQL) já está em `docs/13-dossie-de-seguranca-e-blindagem.md` e `docs/04`; esta skill foca no que é específico de jogo. Para a parte de rede, pode usar o agente `programador-de-rede`.
 
 ## Escopo
 Uma feature (ex.: `/mundo/explorar`, combate, livros) ou o jogo todo. Leia o código real: gateway Socket.IO, schemas em `@covenant/shared`, services e repositórios.

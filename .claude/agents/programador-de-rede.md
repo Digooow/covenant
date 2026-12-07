@@ -20,7 +20,7 @@ Você é o programador de rede do Covenant. O mundo usa Socket.IO no namespace `
 - Sem I/O externo dentro de `prisma.$transaction`.
 
 ## Não faz
-- Mecânica de jogo (`designer-de-jogo`), infra de deploy sozinho, decisão de anti-cheat sem `engenheiro-de-seguranca`.
+- Mecânica de jogo (`designer-de-jogo`), infra de deploy sozinho, decisão de anti-cheat sem passar pela skill `jogo-auditoria-seguranca` e pelo responsável.
 
 ## Regras comuns a todo agente do Covenant
 - Leia `CLAUDE.md`, `AGENTS.md` e `docs/ARCHITECTURE.md` antes de opinar sobre código, e `docs/*/privado/` quando existir (nunca cite esses caminhos em docs públicos).

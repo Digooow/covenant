@@ -8,7 +8,7 @@ description: Use para escrever ou completar o documento de design (GDD) de um si
 Adaptado do Claude Code Game Studios (MIT).
 
 ## Antes de começar
-1. Leia `CLAUDE.md`, `AGENTS.md`, o índice `docs/design-de-jogo/00-indice-de-sistemas.md` (se não existir, rode `jogo-mapa-sistemas` antes ou trate o sistema como avulso) e os GDDs das dependências (só as seções Dependências, Fórmulas, Casos de Borda e Ajustes).
+1. Leia `CLAUDE.md`, `AGENTS.md`, o índice `docs/design-de-jogo/00-indice-de-sistemas.md` se existir (se não, crie-o com a tabela `Sistema | Camada | Prioridade | Depende de | Status | Doc` ou trate o sistema como avulso) e os GDDs das dependências (só as seções Dependências, Fórmulas, Casos de Borda e Ajustes).
 2. Leia `docs/*/privado/` quando existir. Specs privadas prevalecem; não copie trechos privados para o GDD público sem o responsável pedir.
 3. Confira o que o código já faz (`packages/shared/src/domain`, schemas Zod, módulos da API, features do web). O GDD descreve o jogo; não invente o que contradiz código validado sem marcar como mudança.
 4. Se o arquivo já existir, preencha só seções vazias ou com `[A definir]`. Nunca sobrescreva seção escrita.

@@ -23,7 +23,7 @@ Obrigatórias: Visão Geral, Regras Detalhadas, Casos de Borda, Dependências, C
 - Respeita o Covenant: servidor-autoritativo, validação Zod, sem estado em memória na API, paginação, orçamento de desempenho do `docs/11`, identidade Atlas.
 
 ## 4. Olhares especialistas (opcional, para sistemas grandes)
-Aplique os pontos de vista dos agentes `designer-de-jogo`, `designer-de-sistemas`, `designer-de-economia`, `programador-de-rede` e `lider-de-qa` conforme o tema. Mostre discordâncias em vez de escondê-las.
+Aplique os pontos de vista dos agentes `designer-de-jogo`, `designer-de-economia`, `programador-de-rede` e `lider-de-qa` conforme o tema. Mostre discordâncias em vez de escondê-las.
 
 ## 5. Relatório
 ```markdown

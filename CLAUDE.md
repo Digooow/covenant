@@ -97,12 +97,10 @@ A request passes through: global session guard (routes are private unless marked
 
 ## Game-studio skills and agents
 
-Game design and production work uses the pt-BR skills in `.claude/skills/` (mirrored in `.agents/skills/`) and the subagents in `.claude/agents/`, adapted from Claude Code Game Studios (MIT):
+Game design work uses the pt-BR skills in `.claude/skills/` (mirrored in `.agents/skills/`) and the subagents in `.claude/agents/`, adapted from Claude Code Game Studios (MIT):
 
-- Design: `jogo-mapa-sistemas` (systems index), `jogo-design-sistema` (one GDD), `jogo-design-rapido` (small changes), `jogo-revisao-design`, `jogo-balanceamento`. GDDs live in `docs/design-de-jogo/`.
-- Engineering: `arquitetura-adr` (ADRs in `docs/adr/`), `jogo-perfil-desempenho`, `jogo-auditoria-seguranca`, `divida-tecnica` (register in `docs/18`).
-- QA and scope: `jogo-plano-qa`, `jogo-relatorio-bug`, `jogo-relatorio-playtest`, `jogo-checagem-escopo`.
-- Agents: `designer-de-jogo`, `designer-de-sistemas`, `designer-de-economia`, `construtor-de-mundo`, `programador-de-gameplay`, `programador-de-rede`, `artista-tecnico`, `analista-de-desempenho`, `engenheiro-de-seguranca`, `lider-de-qa`, `designer-de-ux`, `diretor-narrativo`.
+- Skills: `jogo-design-sistema` (one GDD in `docs/design-de-jogo/`), `jogo-revisao-design`, `jogo-balanceamento`, `arquitetura-adr` (ADRs in `docs/adr/`) and `jogo-auditoria-seguranca` (cheats and exploits).
+- Agents: `designer-de-jogo`, `designer-de-economia`, `programador-de-rede`, `lider-de-qa`.
 
 These never override `AGENTS.md` or `docs/ARCHITECTURE.md`.
 

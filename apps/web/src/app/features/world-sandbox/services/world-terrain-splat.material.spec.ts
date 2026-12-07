@@ -3,10 +3,19 @@ import { Scene } from '@babylonjs/core/scene';
 import {
   PAINTED_TERRAIN_LOOK,
   TERRAIN_LAYERS,
-  TERRAIN_SPLAT_ATTRIBUTE,
+  TERRAIN_SPLAT_ATTRIBUTES,
+} from './world-terrain-layers';
+import {
+  TERRAIN_TEXTURE_SIZES,
   TerrainSplatPlugin,
   createTerrainSplatMaterial,
 } from './world-terrain-splat.material';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { type TerrainTextureArray, terrainTextureUrl } from './world-terrain-texture-array';
+
+function fakeLayers(scene: Scene, loaded: () => boolean): TerrainTextureArray {
+  return { texture: new Texture(null, scene), isLoaded: loaded };
+}
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
   const engine = new NullEngine();
@@ -20,38 +29,84 @@ function createTestScene(): { readonly scene: Scene; readonly dispose: () => voi
   };
 }
 
+function pluginOf(scene: Scene, loaded: () => boolean = () => true): TerrainSplatPlugin | null {
+  const material = createTerrainSplatMaterial(
+    scene,
+    TERRAIN_TEXTURE_SIZES.LITE,
+    PAINTED_TERRAIN_LOOK,
+    (target) => fakeLayers(target, loaded),
+  );
+  return material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat') ?? null;
+}
+
 describe('Terrain splat material', () => {
-  it('attaches the splat plugin with one texture per ground layer', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('offline'))),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('attaches the splat plugin with a matte white base', () => {
     const { scene, dispose } = createTestScene();
-    const material = createTerrainSplatMaterial(scene);
-    const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
-    expect(plugin).toBeInstanceOf(TerrainSplatPlugin);
-    const textures = scene.textures.map((texture) => texture.name);
-    for (const layer of TERRAIN_LAYERS) {
-      expect(textures.some((name) => name.endsWith(`/tex_terreno_${layer}.webp`))).toBe(true);
-    }
+    const material = createTerrainSplatMaterial(
+      scene,
+      TERRAIN_TEXTURE_SIZES.FULL,
+      PAINTED_TERRAIN_LOOK,
+      (target) => fakeLayers(target, () => true),
+    );
+    expect(material.pluginManager?.getPlugin('TerrainSplat')).toBeInstanceOf(TerrainSplatPlugin);
     expect(material.specularColor.asArray()).toEqual([0, 0, 0]);
     dispose();
   });
 
-  it('declares the splat attribute, the five samplers and the shader hooks', () => {
+  it('declares the three weight attributes, one array sampler and four tile uniforms', () => {
     const { scene, dispose } = createTestScene();
-    const material = createTerrainSplatMaterial(scene, PAINTED_TERRAIN_LOOK);
-    const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+    const plugin = pluginOf(scene);
     const attributes: string[] = [];
     const samplers: string[] = [];
     plugin?.getAttributes(attributes);
     plugin?.getSamplers(samplers);
-    expect(attributes).toEqual([TERRAIN_SPLAT_ATTRIBUTE]);
-    expect(samplers).toHaveLength(TERRAIN_LAYERS.length);
-    expect(plugin?.getCustomCode('vertex')?.['CUSTOM_VERTEX_MAIN_END']).toContain('vSplat');
-    expect(plugin?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain(
-      'terrainGrassWeight',
-    );
-    expect(plugin?.getUniforms().ubo.map((uniform) => uniform.name)).toEqual([
-      'terrainTileMetres',
-      'terrainPathTileMetres',
-    ]);
+    expect(attributes).toEqual(TERRAIN_SPLAT_ATTRIBUTES.map((attribute) => attribute.name));
+    expect(samplers).toEqual(['terrainLayers']);
+    expect(plugin?.getUniforms().ubo).toHaveLength(4);
     dispose();
+  });
+
+  it('blends every layer in the fragment shader and forwards the weights from the vertex', () => {
+    const { scene, dispose } = createTestScene();
+    const plugin = pluginOf(scene);
+    const vertex = plugin?.getCustomCode('vertex') ?? {};
+    const fragment = plugin?.getCustomCode('fragment') ?? {};
+    for (const { varying } of TERRAIN_SPLAT_ATTRIBUTES) {
+      expect(vertex['CUSTOM_VERTEX_MAIN_END']).toContain(varying);
+    }
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain(
+      `float terrainWeights[${TERRAIN_LAYERS.length}]`,
+    );
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('sampler2DArray');
+    dispose();
+  });
+
+  it('waits for the texture array before drawing', () => {
+    const { scene, dispose } = createTestScene();
+    let loaded = false;
+    const plugin = pluginOf(scene, () => loaded);
+    expect(plugin?.isReadyForSubMesh()).toBe(false);
+    loaded = true;
+    expect(plugin?.isReadyForSubMesh()).toBe(true);
+    dispose();
+  });
+
+  it('points every layer at its own painted texture', () => {
+    for (const layer of TERRAIN_LAYERS) {
+      expect(terrainTextureUrl(PAINTED_TERRAIN_LOOK, layer)).toBe(
+        `assets/game/textures/terrain/tex_terreno_${layer}.webp`,
+      );
+    }
   });
 });

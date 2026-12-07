@@ -538,13 +538,21 @@
       "temporary": true,
       "author": "Covenant (gerado com fal-ai/z-image/turbo/tiling, curado e ajustado)",
       "license": "proprietario",
-      "description": "Texturas sem emenda do chão do mundo, pintadas à mão: grama, terra, rocha, areia e caminho (1024², WebP), misturadas no terreno por altura, inclinação e manchas",
+      "description": "Texturas sem emenda do chão do mundo, pintadas à mão (1024², WebP): grama, terra, rocha, areia, caminho, chão de pedras, cascalho, folhas, musgo, grama seca, terra rachada, lama e grama com flores, misturadas no terreno por pesos por vértice num Texture2DArray",
       "files": [
         "textures/terrain/tex_terreno_grama.webp",
         "textures/terrain/tex_terreno_terra.webp",
         "textures/terrain/tex_terreno_rocha.webp",
         "textures/terrain/tex_terreno_areia.webp",
-        "textures/terrain/tex_terreno_caminho.webp"
+        "textures/terrain/tex_terreno_caminho.webp",
+        "textures/terrain/tex_terreno_chao-pedras.webp",
+        "textures/terrain/tex_terreno_cascalho.webp",
+        "textures/terrain/tex_terreno_folhas.webp",
+        "textures/terrain/tex_terreno_musgo.webp",
+        "textures/terrain/tex_terreno_grama-seca.webp",
+        "textures/terrain/tex_terreno_terra-rachada.webp",
+        "textures/terrain/tex_terreno_lama.webp",
+        "textures/terrain/tex_terreno_grama-flores.webp"
       ],
       "createdAt": "2026-12-07"
     }

@@ -21,11 +21,11 @@ import {
   placeChunkScenery,
 } from './world-scenery.view';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
-import {
-  TERRAIN_SPLAT_ATTRIBUTE,
-  createTerrainSplatMaterial,
-} from './world-terrain-splat.material';
+import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
+import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 import { buildTerrainSurface } from './world-terrain-surface.model';
+
+const SPLAT_STRIDE = 4;
 
 export const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
@@ -58,7 +58,9 @@ function createSurfaceMesh(context: StreamerContext, key: ChunkKey): Mesh {
   data.normals = surface.normals;
   data.indices = surface.indices;
   data.applyToMesh(mesh);
-  mesh.setVerticesData(TERRAIN_SPLAT_ATTRIBUTE, surface.splat, false, 4);
+  TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
+    mesh.setVerticesData(attribute.name, surface.splat[group] ?? [], false, SPLAT_STRIDE);
+  });
   mesh.material = context.material;
   mesh.receiveShadows = true;
   mesh.isPickable = false;
@@ -108,12 +110,13 @@ export function createWorldChunkStreamer(
   scene: Scene,
   layout: WorldMapLayout,
   cast: ShadowCaster,
+  terrainTextureSize: number = TERRAIN_TEXTURE_SIZES.FULL,
 ): WorldChunkStreamer {
   const spawn = worldSpawnPosition(layout);
   const context: StreamerContext = {
     scene,
     layout,
-    material: createTerrainSplatMaterial(scene),
+    material: createTerrainSplatMaterial(scene, terrainTextureSize),
     templates: createSceneryTemplates(scene),
     cast,
     spawn,

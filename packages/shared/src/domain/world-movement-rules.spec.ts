@@ -33,8 +33,8 @@ describe('world-movement-rules (autoridade de movimento)', () => {
     });
   });
 
-  it('accepts a legitimate run step inside the tolerance window', () => {
-    const step = WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS * 0.1;
+  it('accepts a legitimate super sprint step inside the tolerance window', () => {
+    const step = WORLD_SYNC_LIMITS.MAX_SPRINT_SPEED_MPS * 0.1;
     const verdict = resolveAuthoritativeMove(
       anchor,
       { seq: 11, position: { x: step, y: 0, z: 0 } },

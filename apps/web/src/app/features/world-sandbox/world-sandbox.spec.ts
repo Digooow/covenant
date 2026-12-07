@@ -73,7 +73,7 @@ describe('Chibi locomotion model', () => {
     expect(strafe.z).toBeCloseTo(-CHIBI_MOVEMENT.WALK_SPEED_MPS);
 
     const diagonal = computeDesiredPlanarVelocity(
-      { forward: 1, right: 1, run: true, jump: false },
+      { ...IDLE_CHIBI_INPUT, forward: 1, right: 1, run: true },
       0,
     );
     expect(Math.hypot(diagonal.x, diagonal.z)).toBeCloseTo(CHIBI_MOVEMENT.RUN_SPEED_MPS);
@@ -85,9 +85,11 @@ describe('Chibi locomotion model', () => {
     expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeLessThan(WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS);
   });
 
-  it('walks at the old run pace and sprints well above it', () => {
-    expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeGreaterThan(3.9);
-    expect(CHIBI_MOVEMENT.RUN_SPEED_MPS).toBeGreaterThan(CHIBI_MOVEMENT.WALK_SPEED_MPS * 1.6);
+  it('walks faster than the old run pace and super sprints well above the run', () => {
+    expect(CHIBI_MOVEMENT.WALK_SPEED_MPS).toBeGreaterThan(4.9);
+    expect(CHIBI_MOVEMENT.RUN_SPEED_MPS).toBeGreaterThan(CHIBI_MOVEMENT.WALK_SPEED_MPS * 1.5);
+    expect(CHIBI_MOVEMENT.SPRINT_SPEED_MPS).toBeGreaterThan(CHIBI_MOVEMENT.RUN_SPEED_MPS * 1.4);
+    expect(CHIBI_MOVEMENT.SPRINT_SPEED_MPS).toBeLessThan(WORLD_SYNC_LIMITS.MAX_SPRINT_SPEED_MPS);
     expect(
       resolveLocomotion({
         grounded: true,
@@ -203,7 +205,7 @@ describe('Chibi locomotion model', () => {
 
   it('reads keyboard codes into input', () => {
     const input = readChibiInput(new Set(['KeyW', 'ArrowLeft', 'ShiftLeft']), true);
-    expect(input).toEqual({ forward: 1, right: -1, run: true, jump: true });
+    expect(input).toEqual({ ...IDLE_CHIBI_INPUT, forward: 1, right: -1, run: true, jump: true });
     expect(readChibiInput(new Set(['KeyW', 'KeyS']), false).forward).toBe(0);
   });
 

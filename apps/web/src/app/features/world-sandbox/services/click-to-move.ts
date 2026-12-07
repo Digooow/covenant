@@ -22,6 +22,7 @@ export interface GroundRay {
 
 export const CLICK_TO_MOVE = {
   MOVE_BUTTON: 0,
+  DOUBLE_CLICK_WINDOW_MS: 300,
   ARRIVE_RADIUS_M: 0.2,
   SLOWDOWN_RADIUS_M: 0.8,
   MAX_PICK_DISTANCE_M: 80,
@@ -51,6 +52,11 @@ function createDestinationMarker(scene: Scene): Mesh {
   marker.isPickable = false;
   marker.setEnabled(false);
   return marker;
+}
+
+function showDestinationMarker(marker: Mesh, point: GroundPoint | null): void {
+  marker.setEnabled(point !== null);
+  if (point) marker.position.set(point.x, point.y + CLICK_TO_MOVE.MARKER_LIFT_M, point.z);
 }
 
 const MOUSE_POINTER_TYPES = new Set(['mouse', 'pen']);
@@ -114,8 +120,22 @@ export function steerTowardsDestination(
   };
 }
 
+export function isDoubleClick(previousMs: number, nowMs: number): boolean {
+  return nowMs - previousMs <= CLICK_TO_MOVE.DOUBLE_CLICK_WINDOW_MS;
+}
+
+export function createDoubleClickDetector(): (nowMs: number) => boolean {
+  let lastMs = Number.NEGATIVE_INFINITY;
+  return (nowMs) => {
+    const doubled = isDoubleClick(lastMs, nowMs);
+    lastMs = doubled ? Number.NEGATIVE_INFINITY : nowMs;
+    return doubled;
+  };
+}
+
 export interface ClickToMove {
   readonly steer: (feet: GroundPoint, headingRad: number) => ChibiInputState | null;
+  readonly superSprint: () => boolean;
   readonly cancel: () => void;
   readonly dispose: () => void;
 }
@@ -128,36 +148,31 @@ export function bindClickToMove(
 ): ClickToMove {
   let destination: GroundPoint | null = null;
   let held = false;
-  let pointerX = 0;
-  let pointerY = 0;
+  let sprinting = false;
+  const doubleClicked = createDoubleClickDetector();
+  const pointer = { x: 0, y: 0 };
   const marker = createDestinationMarker(scene);
-  const showMarker = (point: GroundPoint | null) => {
-    marker.setEnabled(point !== null);
-    if (point) marker.position.set(point.x, point.y + CLICK_TO_MOVE.MARKER_LIFT_M, point.z);
-  };
 
   const pickGround = () => {
-    const ray = CreatePickingRay(scene, pointerX, pointerY, null, camera);
+    const ray = CreatePickingRay(scene, pointer.x, pointer.y, null, camera);
     return rayTerrainHit(ray, groundHeightAt);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    pointer.x = event.offsetX;
+    pointer.y = event.offsetY;
   };
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== CLICK_TO_MOVE.MOVE_BUTTON || !MOUSE_POINTER_TYPES.has(event.pointerType))
       return;
     held = true;
-    pointerX = event.offsetX;
-    pointerY = event.offsetY;
+    sprinting = doubleClicked(event.timeStamp);
+    onPointerMove(event);
     destination = pickGround() ?? destination;
-  };
-  const onPointerMove = (event: PointerEvent) => {
-    pointerX = event.offsetX;
-    pointerY = event.offsetY;
   };
   const onPointerUp = (event: PointerEvent) => {
     if (event.button === CLICK_TO_MOVE.MOVE_BUTTON) held = false;
   };
-  const release = () => {
-    held = false;
-  };
+  const release = () => (held = false);
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
@@ -169,14 +184,19 @@ export function bindClickToMove(
       if (held) destination = pickGround() ?? destination;
       if (!destination) return null;
       const input = steerTowardsDestination(feet, destination, headingRad);
-      if (!input && !held) destination = null;
-      showMarker(destination);
+      if (!input && !held) {
+        destination = null;
+        sprinting = false;
+      }
+      showDestinationMarker(marker, destination);
       return input;
     },
+    superSprint: () => sprinting,
     cancel: () => {
       destination = null;
       held = false;
-      showMarker(null);
+      sprinting = false;
+      showDestinationMarker(marker, null);
     },
     dispose: () => {
       canvas.removeEventListener('pointerdown', onPointerDown);
@@ -200,5 +220,12 @@ export function withClickToMove(
     return direct;
   }
   const steered = clickToMove.steer(feet, headingRad);
-  return steered ? { ...steered, run: direct.run, jump: direct.jump } : direct;
+  if (!steered) return direct;
+  return {
+    ...steered,
+    run: direct.run,
+    jump: direct.jump,
+    superSprint: direct.superSprint || clickToMove.superSprint(),
+    dash: direct.dash,
+  };
 }

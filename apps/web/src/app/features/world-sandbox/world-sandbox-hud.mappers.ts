@@ -45,6 +45,19 @@ export function toHudVitals(vitals: CharacterVitalsState | undefined): HudVitals
   };
 }
 
+export interface LiveStamina {
+  readonly current: number;
+  readonly max: number;
+}
+
+export function withLiveStamina(
+  vitals: HudVitalsSnapshot,
+  live: LiveStamina | null,
+): HudVitalsSnapshot {
+  if (!live) return vitals;
+  return { ...vitals, staminaCurrent: live.current, staminaMax: live.max };
+}
+
 export function activeCharacterJournalEntry(active: CharacterSheet): HudJournalEntry {
   return {
     id: 'active-char',
@@ -64,4 +77,32 @@ export function hotbarJournalEntry(
     summary: slotItem ? `Item selecionado: ${slotItem.name}.` : 'Slot da hotbar vazio.',
     recordedAt: 'Ação local',
   };
+}
+
+export interface WorldJournalContext {
+  readonly active: CharacterSheet | null | undefined;
+  readonly mapName: string;
+  readonly syncLabel: string;
+  readonly restoredPosition: boolean;
+  readonly slotIndex: number | null;
+  readonly items: readonly HudInventoryItem[];
+}
+
+export function worldJournalEntries(context: WorldJournalContext): readonly HudJournalEntry[] {
+  const arrival = context.restoredPosition
+    ? 'Você voltou ao ponto onde parou.'
+    : 'Você chegou pela praça central.';
+  const entries: HudJournalEntry[] = [
+    {
+      id: 'world-map',
+      title: `Mapa ativo: ${context.mapName}`,
+      summary: `Estado da rede: ${context.syncLabel}. ${arrival} Use WASD ou o direcional de toque para explorar.`,
+      recordedAt: 'Agora',
+    },
+  ];
+  if (context.active) entries.unshift(activeCharacterJournalEntry(context.active));
+  if (context.slotIndex !== null) {
+    entries.unshift(hotbarJournalEntry(context.slotIndex, context.items[context.slotIndex]));
+  }
+  return entries;
 }

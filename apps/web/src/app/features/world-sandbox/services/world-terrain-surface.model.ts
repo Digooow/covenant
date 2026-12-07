@@ -3,18 +3,24 @@ import {
   type WorldMapLayout,
   hexColumnSpacing,
   hexRowSpacing,
+  periodicValueNoise,
   sampleSurfaceHeight,
   surfacePatchNoise,
   worldSpawnSite,
   wrappedPlanarDelta,
 } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
+import {
+  EMPTY_SPLAT_WEIGHTS,
+  TERRAIN_SPLAT_ATTRIBUTES,
+  type TerrainSplatWeights,
+} from './world-terrain-layers';
 
 export interface TerrainSurface {
   readonly positions: number[];
   readonly normals: number[];
   readonly indices: number[];
-  readonly splat: number[];
+  readonly splat: readonly number[][];
 }
 
 interface SurfaceGradient {
@@ -37,6 +43,12 @@ const SPLAT_RULES = {
   DIRT_SLOPE_FULL: 0.48,
   PATH_INNER_M: 0.5,
   PATH_OUTER_M: 3.5,
+  STONY_SLOPE_START: 0.36,
+  STONY_SLOPE_FULL: 0.5,
+  FLOWER_PATCH_START: 0.66,
+  FLOWER_PATCH_FULL: 0.8,
+  FLOWER_PATCH_CELL_M: 17,
+  FLOWER_PATCH_SALT: 509,
 } as const;
 
 function band(value: number, start: number, full: number): number {
@@ -60,6 +72,15 @@ export function surfaceGradientAt(layout: WorldMapLayout, point: PlanarPoint): S
   return { dx: (east - west) / (2 * probe), dz: (north - south) / (2 * probe) };
 }
 
+function flowerPatchNoise(layout: WorldMapLayout, point: PlanarPoint): number {
+  return periodicValueNoise(
+    layout,
+    point,
+    SPLAT_RULES.FLOWER_PATCH_CELL_M,
+    SPLAT_RULES.FLOWER_PATCH_SALT,
+  );
+}
+
 function pathWeight(layout: WorldMapLayout, point: PlanarPoint): number {
   const delta = wrappedPlanarDelta(layout, worldSpawnSite(layout).center, point);
   const beyondPlaza = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;
@@ -71,7 +92,7 @@ export function splatWeightsAt(
   point: PlanarPoint,
   height: number,
   gradient: SurfaceGradient,
-): readonly [dirt: number, rock: number, sand: number, path: number] {
+): TerrainSplatWeights {
   const rules = SPLAT_RULES;
   const sand = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
   const slope = Math.hypot(gradient.dx, gradient.dz);
@@ -90,7 +111,22 @@ export function splatWeightsAt(
   const rockShare = rock * free;
   const pathShare = path * (free - rockShare);
   const dirtShare = dirt * (free - rockShare - pathShare);
-  return [dirtShare, rockShare, sand, pathShare];
+  const flowers = band(
+    flowerPatchNoise(layout, point),
+    rules.FLOWER_PATCH_START,
+    rules.FLOWER_PATCH_FULL,
+  );
+  const grassLeft = free - rockShare - pathShare - dirtShare;
+  const stony = band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL) * dirtShare;
+  return {
+    ...EMPTY_SPLAT_WEIGHTS,
+    terra: dirtShare - stony,
+    rocha: rockShare,
+    areia: sand,
+    caminho: pathShare,
+    'chao-pedras': stony,
+    'grama-flores': flowers * grassLeft,
+  };
 }
 
 export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): TerrainSurface {
@@ -100,7 +136,7 @@ export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): Terr
   const stepZ = (layout.chunkHexes * hexRowSpacing(layout.hexRadiusM)) / CELLS_Z;
   const positions: number[] = [];
   const normals: number[] = [];
-  const splat: number[] = [];
+  const splat = TERRAIN_SPLAT_ATTRIBUTES.map((): number[] => []);
   const indices: number[] = [];
   for (let row = 0; row <= CELLS_Z; row += 1) {
     for (let col = 0; col <= CELLS_X; col += 1) {
@@ -110,7 +146,10 @@ export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): Terr
       const length = Math.hypot(gradient.dx, 1, gradient.dz);
       positions.push(point.x, height, point.z);
       normals.push(-gradient.dx / length, 1 / length, -gradient.dz / length);
-      splat.push(...splatWeightsAt(layout, point, height, gradient));
+      const weights = splatWeightsAt(layout, point, height, gradient);
+      TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
+        splat[group]?.push(...attribute.layers.map((layer) => weights[layer]));
+      });
     }
   }
   const span = CELLS_X + 1;

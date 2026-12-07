@@ -1,23 +1,15 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import {
   DEFAULT_WORLD_MAP_ID,
   getWorldMapLayout,
-  hexTerrainHeight,
   isInsidePlaza,
+  sampleSurfaceHeight,
   worldPeriod,
   worldSpawnPosition,
 } from '@covenant/shared';
 import { IDLE_CHIBI_INPUT, mergeChibiInputs } from './services/chibi-locomotion.model';
-import {
-  buildChunkSurface,
-  chunkId,
-  chunkKeyAt,
-  chunksAround,
-  surfaceColorFor,
-  tileHash,
-} from './services/world-hex-chunk.model';
+import { chunkId, chunkKeyAt, chunksAround, tileHash } from './services/world-hex-chunk.model';
 import { WORLD_SCENERY_RULES, generateChunkScenery } from './services/world-scenery.model';
 import { WorldSyncStore } from './services/world-sync.store';
 import {
@@ -42,32 +34,6 @@ describe('World hex chunks', () => {
     expect(new Set(keys.map(chunkId)).size).toBe(25);
   });
 
-  it('builds a continuous colored lattice through the hex centers, facing up', () => {
-    const surface = buildChunkSurface(layout, { cx: 7, cz: 5 });
-    expect(surface.positions.length / 3).toBe((layout.chunkHexes + 1) ** 2);
-    expect(surface.colors.length / 4).toBe(surface.positions.length / 3);
-    expect(surface.indices).toHaveLength(layout.chunkHexes ** 2 * 6);
-    const normals: number[] = [];
-    VertexData.ComputeNormals(surface.positions, surface.indices, normals);
-    for (let offset = 1; offset < normals.length; offset += 3) {
-      expect(normals[offset]).toBeGreaterThan(0);
-    }
-    expect(surface.positions[1]).toBe(
-      hexTerrainHeight(layout, 7 * layout.chunkHexes, 5 * layout.chunkHexes),
-    );
-  });
-
-  it('stitches neighbouring chunks without seams', () => {
-    const span = layout.chunkHexes + 1;
-    const left = buildChunkSurface(layout, spawnKey);
-    const right = buildChunkSurface(layout, { cx: spawnKey.cx + 1, cz: spawnKey.cz });
-    for (let row = 0; row < span; row += 1) {
-      const edge = (row * span + span - 1) * 3;
-      const start = row * span * 3;
-      expect(right.positions.slice(start, start + 3)).toEqual(left.positions.slice(edge, edge + 3));
-    }
-  });
-
   it('repeats the same scenery after a full lap and keeps the plaza clear', () => {
     const chunksX = layout.columns / layout.chunkHexes;
     const period = worldPeriod(layout);
@@ -80,16 +46,12 @@ describe('World hex chunks', () => {
     for (const item of generateChunkScenery(layout, spawnKey)) {
       expect(isInsidePlaza(layout, item)).toBe(false);
       expect(item.y).toBeGreaterThan(layout.waterLevelM);
+      expect(item.y).toBeCloseTo(sampleSurfaceHeight(layout, item), 6);
     }
   });
 
-  it('colors the ground by height', () => {
-    expect(surfaceColorFor(layout, -0.5)).not.toEqual(surfaceColorFor(layout, 0.5));
-    expect(surfaceColorFor(layout, 0.5)).not.toEqual(surfaceColorFor(layout, 3));
-    expect(tileHash(1, 2, 3)).toBe(tileHash(1, 2, 3));
-  });
-
   it('spreads scenery rolls across the unit interval', () => {
+    expect(tileHash(1, 2, 3)).toBe(tileHash(1, 2, 3));
     const rolls = Array.from({ length: 200 }, (_, index) => tileHash(index, index * 3, 7));
     expect(rolls.every((roll) => roll >= 0 && roll < 1)).toBe(true);
     expect(

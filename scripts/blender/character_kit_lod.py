@@ -13,7 +13,7 @@ LOD_BUDGETS = {
         'head': 250, 'torso': 380, 'arms': 260, 'legs': 180, 'feet': 150, 'facial_hair': 100,
     },
 }
-TEXTURE_PX = {'world': 256}
+TEXTURE_PX = {'world': 512}
 SHELL_HAIR_LODS = ('world',)
 FACIAL_HAIR = ('beard',)
 BAKED_LODS = ('studio', 'world')

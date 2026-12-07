@@ -28,10 +28,14 @@ export interface CharacterAvatar {
 const CLIP_BLEND_SPEED = 0.1;
 const REDUCED_MOTION_SPEED = 0.6;
 
-function tintMaterials(entries: InstantiatedEntries, loadout: CharacterKitLoadout): void {
+export function prepareKitMeshes(
+  meshes: readonly AbstractMesh[],
+  loadout: Pick<CharacterKitLoadout, 'skinColorHex' | 'hairColorHex'>,
+): void {
   const skin = Color3.FromHexString(loadout.skinColorHex).toLinearSpace();
   const hair = Color3.FromHexString(loadout.hairColorHex).toLinearSpace();
-  for (const node of entries.rootNodes.flatMap((root) => root.getChildMeshes(false))) {
+  for (const node of meshes) {
+    node.hasVertexAlpha = false;
     const material = node.material;
     if (!(material instanceof PBRMaterial)) continue;
     const role = unprefixedName(material.name);
@@ -40,10 +44,14 @@ function tintMaterials(entries: InstantiatedEntries, loadout: CharacterKitLoadou
   }
 }
 
+function meshesOf(entries: InstantiatedEntries): AbstractMesh[] {
+  return entries.rootNodes.flatMap((root) => root.getChildMeshes(false));
+}
+
 function attachPart(entries: InstantiatedEntries, body: Skeleton, parent: TransformNode): boolean {
   const own = entries.skeletons[0];
   if (!own || !skeletonsShareRig(body, own)) return false;
-  for (const mesh of entries.rootNodes.flatMap((root) => root.getChildMeshes(false))) {
+  for (const mesh of meshesOf(entries)) {
     if (mesh.skeleton) mesh.skeleton = body;
     mesh.parent = parent;
   }
@@ -110,13 +118,13 @@ export async function createCharacterAvatar(
     bodyRoot.parent = root;
     for (const container of partContainers) {
       const entries = container.instantiateModelsToScene(prefix, true, { doNotInstantiate: true });
-      tintMaterials(entries, loadout);
+      prepareKitMeshes(meshesOf(entries), loadout);
       if (attachPart(entries, skeleton, bodyRoot as TransformNode)) extras.push(entries);
       else entries.dispose();
     }
     hideCoveredRegions(bodyRoot as TransformNode, loadout);
   }
-  tintMaterials(body, loadout);
+  prepareKitMeshes(meshesOf(body), loadout);
   const clips = bodyRoot
     ? bindClips(animations, name, collectNodes(bodyRoot as TransformNode))
     : new Map();

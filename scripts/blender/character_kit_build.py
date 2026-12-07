@@ -9,6 +9,7 @@ import bmesh
 import numpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import character_kit_ao  # noqa: E402
 import character_kit_bake  # noqa: E402
 import character_kit_lod  # noqa: E402
 import character_kit_morphs  # noqa: E402
@@ -52,11 +53,10 @@ MATERIAL_ROLES = (
     (re.compile(r'^MI_Eyes'), 'eyes'),
 )
 NEUTRAL_TARGET_LUMA = 0.92
-MAX_TEXTURE_PX = 512
+MAX_TEXTURE_PX = 1024
 RIG_ROOT_BONE = 'root'
 RIG_TOP_BONE = 'pelvis'
 FILE_PREFIX = 'chr_kit'
-PALETTE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'atlas-palette.json')
 HEAD_BONE = 'Head'
 SKULL_WEIGHT = 0.95
 SHELL_MIN_ISLANDS = 20
@@ -65,7 +65,6 @@ head_bounds = {}
 morph_fields = {}
 build_options = {'lod': None, 'morphs': False}
 _neutral_cache = {}
-_atlas_cache = {}
 _hair_textures = {}
 
 
@@ -102,65 +101,6 @@ def read_pixels(image):
     return pixels.reshape(-1, 4), width, height
 
 
-def linear_to_oklab(rgb):
-    lms = rgb @ numpy.array(
-        [
-            [0.4122214708, 0.2119034982, 0.0883024619],
-            [0.5363325363, 0.6806995451, 0.2817188376],
-            [0.0514459929, 0.1073969566, 0.6299787005],
-        ],
-        dtype=numpy.float32,
-    )
-    lms = numpy.cbrt(lms)
-    return lms @ numpy.array(
-        [
-            [0.2104542553, 1.9779984951, 0.0259040371],
-            [0.7936177850, -2.4285922050, 0.7827717662],
-            [-0.0040720468, 0.4505937099, -0.8086757660],
-        ],
-        dtype=numpy.float32,
-    )
-
-
-def srgb_to_linear(srgb):
-    return numpy.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
-
-
-def atlas_palette():
-    if 'linear' in _atlas_cache:
-        return _atlas_cache['linear'], _atlas_cache['lab']
-    with open(PALETTE_PATH, encoding='utf-8') as handle:
-        raw = json.load(handle)
-    hexes = [h for f in raw['familias'].values() for h in f['passos']]
-    hexes += [h for p in raw['peles'].values() for h in p['passos']]
-    hexes += [e['hex'] for e in raw['especiais'].values()]
-    srgb = numpy.array([[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in hexes], dtype=numpy.float32)
-    linear = srgb_to_linear(srgb).astype(numpy.float32)
-    _atlas_cache['linear'] = linear
-    _atlas_cache['lab'] = linear_to_oklab(linear)
-    return _atlas_cache['linear'], _atlas_cache['lab']
-
-
-def quantize_to_atlas(image):
-    cached = _neutral_cache.get(f'atlas:{image.name}')
-    if cached is not None:
-        return cached
-    rgba, width, height = read_pixels(image)
-    linear, lab = atlas_palette()
-    pixel_lab = linear_to_oklab(numpy.clip(rgba[:, :3], 0.0, 1.0))
-    nearest = numpy.empty(len(pixel_lab), dtype=numpy.int64)
-    for start in range(0, len(pixel_lab), 65536):
-        chunk = pixel_lab[start:start + 65536]
-        distances = ((chunk[:, None, :] - lab[None, :, :]) ** 2).sum(axis=2)
-        nearest[start:start + 65536] = distances.argmin(axis=1)
-    rgba[:, :3] = linear[nearest]
-    quantized = bpy.data.images.new(f'{image.name}_Atlas', width, height, alpha=True)
-    quantized.pixels.foreach_set(rgba.reshape(-1))
-    quantized.pack()
-    _neutral_cache[f'atlas:{image.name}'] = quantized
-    return quantized
-
-
 def material_role(material, obj_name):
     for pattern, role in MATERIAL_ROLES:
         if pattern.search(material.name):
@@ -181,7 +121,6 @@ def normalize_materials(objects):
                 continue
             role = material_role(material, obj.name)
             if role is None:
-                quantize_material(material)
                 continue
             if material.name in renamed:
                 slot.material = renamed[material.name]
@@ -196,18 +135,6 @@ def normalize_materials(objects):
                 for node in target.node_tree.nodes:
                     if node.type == 'TEX_IMAGE' and node.image is not None:
                         node.image = neutralize_image(node.image)
-
-
-def quantize_material(material):
-    if material.get('atlas_quantized'):
-        return
-    material['atlas_quantized'] = True
-    for node in material.node_tree.nodes:
-        if node.type != 'TEX_IMAGE' or node.image is None:
-            continue
-        if node.image.colorspace_settings.name != 'sRGB':
-            continue
-        node.image = quantize_to_atlas(node.image)
 
 
 def attach_hair_texture(source_name, material):
@@ -355,7 +282,19 @@ def face_regions_after_separate(regions, removed):
     return [region for region in regions if region != removed]
 
 
+def limit_textures(objects):
+    limit = texture_limit()
+    for material in character_kit_bake.materials_of([o for o in objects if o.type == 'MESH']):
+        for node in material.node_tree.nodes:
+            image = node.image if node.type == 'TEX_IMAGE' else None
+            if image is not None and max(image.size) > limit:
+                image.scale(min(image.size[0], limit), min(image.size[1], limit))
+
+
 def export_selection(objects, path, with_animations=False):
+    if not with_animations:
+        limit_textures(objects)
+        character_kit_ao.bake_vertex_ao(objects)
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:
         obj.select_set(True)
@@ -377,6 +316,7 @@ def export_selection(objects, path, with_animations=False):
         export_yup=True,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
+        **character_kit_ao.export_options(),
     )
 
 
@@ -512,7 +452,7 @@ def finish_detail(meshes, sources, recolor=False):
         return
     character_kit_bake.bake_normals(meshes, sources, texture_limit())
     if recolor:
-        character_kit_bake.bake_colors(meshes, sources, is_outfit_material, quantize_to_atlas)
+        character_kit_bake.bake_colors(meshes, sources, is_outfit_material)
     character_kit_bake.discard(sources)
 
 

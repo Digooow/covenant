@@ -42,7 +42,7 @@ const CAMERA_SNAP_DISTANCE_M = 6;
 
 function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions): Engine {
   const ultra = options.tier === 'ultra';
-  const engine = new Engine(canvas, ultra, {
+  const engine = new Engine(canvas, options.tier !== 'lite', {
     preserveDrawingBuffer: false,
     stencil: false,
     audioEngine: false,

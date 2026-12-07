@@ -287,12 +287,11 @@ def flatten_flipped(image):
     image.pixels.foreach_set(rgba.reshape(-1))
 
 
-def bake_colors(targets, sources, wanted, quantize):
+def bake_colors(targets, sources, wanted):
     if not sources:
         return
 
     def finish(material, texture):
-        texture.image = quantize(texture.image)
         material.node_tree.links.new(texture.outputs['Color'], principled(material).inputs['Base Color'])
 
     bake_pass(targets, sources, 'DIFFUSE', wanted, finish, (COLOR_CAGE_M, COLOR_RAY_M))

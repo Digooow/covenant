@@ -135,11 +135,19 @@ export function bindStageCanvasListeners(params: {
   };
 }
 
+const FPS_WATCHDOG_GRACE_MS = 1500;
+
+export function restartStageFpsWatchdog(state: StageOrbitState, now: number): void {
+  state.fpsWindowStart = now + FPS_WATCHDOG_GRACE_MS;
+  state.fpsFrames = 0;
+}
+
 export function advanceStageFpsWatchdog(
   state: StageOrbitState,
   now: number,
   onLowFps: () => void,
 ): void {
+  if (now < state.fpsWindowStart) return;
   state.fpsFrames += 1;
   if (state.lowFpsReported || now - state.fpsWindowStart < 3000) return;
   const avgFps = (state.fpsFrames * 1000) / (now - state.fpsWindowStart);

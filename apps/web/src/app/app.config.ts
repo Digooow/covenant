@@ -6,8 +6,9 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouteReuseStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
+import { WorldSessionReuseStrategy } from './core/routing/world-session-reuse.strategy';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { telemetryTraceInterceptor } from './core/interceptors/telemetry-trace.interceptor';
 import { SeoMetaService } from './core/seo/seo-meta.service';
@@ -27,6 +28,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
+    { provide: RouteReuseStrategy, useClass: WorldSessionReuseStrategy },
     provideHttpClient(withInterceptors([telemetryTraceInterceptor, authInterceptor])),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => {

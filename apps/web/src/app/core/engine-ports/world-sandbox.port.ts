@@ -56,6 +56,7 @@ export interface WorldSandboxSceneController {
   readonly setLook: (look: CharacterKitLook) => void;
   readonly resetCamera: () => void;
   readonly resize: () => void;
+  readonly setSuspended: (suspended: boolean) => void;
   readonly dispose: () => void;
 }
 

@@ -107,8 +107,8 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
 
     effect(() => {
       const ctrl = this.controllerSignal();
-      const bodyModel = this.bodyModel();
-      if (ctrl) ctrl.setBodyModel(bodyModel);
+      const look = this.appearance();
+      if (ctrl) ctrl.setLook(look);
     });
 
     effect(() => {
@@ -161,7 +161,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
         tier: this.quality.tier(),
         reducedMotion: this.quality.reducedMotion(),
         autoRotate: this.autoRotate(),
-        bodyModel: this.bodyModel(),
+        look: this.appearance(),
         originKey: this.originKey(),
         stageStyle: isFullscreen ? 'pavilion' : 'hologram',
         enablePhysics: isFullscreen,

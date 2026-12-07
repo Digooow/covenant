@@ -5,7 +5,7 @@ import {
 } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type { CharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type { RemoteAvatarView } from '../../../core/engine-ports/world-sandbox.port';
-import { WORLD_AVATAR_LOD } from './local-avatar.slot';
+import { REMOTE_AVATAR_LOD } from './local-avatar.slot';
 
 export interface RemoteAvatarsView {
   readonly render: (views: readonly RemoteAvatarView[], reducedMotion: boolean) => void;
@@ -19,7 +19,10 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
 
   const spawn = (accountId: string) => {
     pending.add(accountId);
-    const loadout = resolveCharacterKitLoadout(seededCharacterKitLook(accountId), WORLD_AVATAR_LOD);
+    const loadout = resolveCharacterKitLoadout(
+      seededCharacterKitLook(accountId),
+      REMOTE_AVATAR_LOD,
+    );
     createCharacterAvatar(assets, `remote-${accountId}`, loadout)
       .then((avatar) => {
         pending.delete(accountId);

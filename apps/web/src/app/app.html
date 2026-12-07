@@ -17,12 +17,16 @@
   <main
     id="main-content"
     class="app-main"
-    [class.is-fullscreen-stage]="isCharacterStudio()"
+    [class.is-fullscreen-stage]="isFullscreenStage()"
     tabindex="-1"
     covMainLandmark
   >
     <router-outlet />
   </main>
+
+  @if (worldSession.minimized()) {
+    <cov-world-session-dock />
+  }
 
   @if (!privacy.noticeAcknowledged()) {
     <cov-privacy-notice-banner />

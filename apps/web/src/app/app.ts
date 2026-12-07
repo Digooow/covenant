@@ -15,6 +15,7 @@ import { GameAudioDirectorStore } from './core/stores/game-audio-director.store'
 import { PrivacyConsentStore } from './core/stores/privacy-consent.store';
 import { SystemStatusStore } from './core/stores/system-status.store';
 import { WorldTickerStore } from './core/stores/world-ticker.store';
+import { WorldSessionStore, isWorldGameUrl } from './core/stores/world-session.store';
 import {
   CovMainLandmarkDirective,
   MainLandmarkFocusService,
@@ -26,6 +27,7 @@ import { PrivacyConsentDialogComponent } from './shared/hud/privacy-consent-dial
 import { PrivacyNoticeBannerComponent } from './shared/hud/privacy-notice-banner.component';
 import { SecuritySettingsDialogComponent } from './shared/hud/security-settings-dialog.component';
 import { VisitorLockDialogComponent } from './shared/hud/visitor-lock-dialog.component';
+import { WorldSessionDockComponent } from './shared/hud/world-session-dock.component';
 
 @Component({
   selector: 'cov-root',
@@ -40,6 +42,7 @@ import { VisitorLockDialogComponent } from './shared/hud/visitor-lock-dialog.com
     VisitorLockDialogComponent,
     SecuritySettingsDialogComponent,
     CovMainLandmarkDirective,
+    WorldSessionDockComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
@@ -49,6 +52,7 @@ export class App implements OnInit {
   readonly apiCredits = inject(ApiCreditsStore);
   readonly auth = inject(AuthStore);
   readonly privacy = inject(PrivacyConsentStore);
+  readonly worldSession = inject(WorldSessionStore);
   private readonly router = inject(Router);
   private readonly systemStatus = inject(SystemStatusStore);
   private readonly ticker = inject(WorldTickerStore);
@@ -64,8 +68,10 @@ export class App implements OnInit {
     const cleanUrl = this.currentUrl().split('?')[0] ?? '/';
     return cleanUrl === '/personagem' || cleanUrl.startsWith('/personagem/');
   });
-  readonly hideTopbar = computed(() => this.isTitleScreen() || this.isCharacterStudio());
-  readonly hideFooter = computed(() => this.isCharacterStudio());
+  readonly isWorldGame = computed(() => isWorldGameUrl(this.currentUrl()));
+  readonly isFullscreenStage = computed(() => this.isCharacterStudio() || this.isWorldGame());
+  readonly hideTopbar = computed(() => this.isTitleScreen() || this.isFullscreenStage());
+  readonly hideFooter = computed(() => this.isFullscreenStage());
 
   constructor() {
     this.router.events

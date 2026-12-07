@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.world-session-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--game-space-2);
+}
+
+.world-session-controls__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+
+  svg {
+    flex: 0 0 auto;
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .world-session-controls {
+    justify-content: flex-start;
+  }
+
+  .world-session-controls__text {
+    display: none;
+  }
+}

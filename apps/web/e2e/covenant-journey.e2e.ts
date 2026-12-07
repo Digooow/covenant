@@ -237,6 +237,16 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     });
     await expect(page.locator('.world-sandbox__count')).toContainText('1 por perto');
 
+    await expect(page.locator('cov-hud-topbar')).toHaveCount(0);
+    await page.getByRole('button', { name: /Minimizar o jogo/ }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.locator('cov-hud-topbar')).toBeVisible();
+    await expect(page.locator('cov-world-session-dock')).toContainText('segundo plano');
+    await page.getByRole('button', { name: 'Voltar ao jogo' }).click();
+    await expect(page).toHaveURL(/\/mundo\/explorar$/);
+    await expect(page.locator('cov-world-session-dock')).toHaveCount(0);
+    await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado');
+
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();
     await expect(page.locator('.world-sandbox__hint')).toContainText('1× para, 2× recentra');

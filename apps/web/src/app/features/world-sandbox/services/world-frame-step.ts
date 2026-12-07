@@ -1,0 +1,123 @@
+import type { Engine } from '@babylonjs/core/Engines/engine';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Scene } from '@babylonjs/core/scene';
+import {
+  type WorldMapLayout,
+  type WorldVector3,
+  nearestImage,
+  wrapPosition,
+} from '@covenant/shared';
+import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
+import type {
+  LocalAvatarFrame,
+  RemoteAvatarView,
+  WorldSyncPort,
+} from '../../../core/engine-ports/world-sandbox.port';
+import type { ChibiCharacterController } from './chibi-character.controller';
+import type { ChibiFollowCamera } from './chibi-follow-camera';
+import { type ChibiInputState, locomotionPlaybackScale } from './chibi-locomotion.model';
+import type { LocalAvatarSlot } from './local-avatar.slot';
+import type { createRemoteAvatarsView } from './remote-avatars.view';
+import type { WorldShadows } from './world-shadows.view';
+import { restingFrame } from './world-session-suspension';
+
+const MAX_FRAME_DT_SEC = 1 / 20;
+const CAMERA_SNAP_DISTANCE_M = 6;
+
+export interface WorldGround {
+  readonly follow: (x: number, z: number) => void;
+  readonly dispose: () => void;
+}
+
+function applyServerCorrection(
+  layout: WorldMapLayout,
+  correction: WorldVector3,
+  character: ChibiCharacterController,
+  followCamera: ChibiFollowCamera,
+): void {
+  const local = nearestImage(layout, character.feetPosition(), correction);
+  const feet = new Vector3(local.x, local.y, local.z);
+  const jumped = Vector3.Distance(feet, character.feetPosition()) > CAMERA_SNAP_DISTANCE_M;
+  character.teleportFeet(feet);
+  if (jumped) followCamera.snapTo(feet);
+}
+
+function exchangeWithPeers(
+  sync: WorldSyncPort,
+  layout: WorldMapLayout,
+  frame: LocalAvatarFrame,
+  nowMs: number,
+): readonly RemoteAvatarView[] {
+  sync.publishLocalFrame({ ...frame, position: wrapPosition(layout, frame.position) }, nowMs);
+  return sync
+    .sampleRemoteAvatars(nowMs)
+    .map((view) => ({ ...view, position: nearestImage(layout, frame.position, view.position) }));
+}
+
+function poseLocalAvatar(
+  avatar: CharacterAvatar,
+  frame: LocalAvatarFrame,
+  reducedMotion: boolean,
+): void {
+  avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
+  avatar.root.rotation.y = frame.yawRad;
+  const planarSpeed = Math.hypot(frame.velocity.x, frame.velocity.z);
+  avatar.animate(
+    frame.locomotion,
+    reducedMotion,
+    locomotionPlaybackScale(frame.locomotion, planarSpeed),
+  );
+}
+
+export function publishRestingPresence(
+  sync: WorldSyncPort,
+  layout: WorldMapLayout,
+  frame: LocalAvatarFrame | null,
+): void {
+  if (!frame) return;
+  const resting = restingFrame(frame);
+  sync.publishLocalFrame(
+    { ...resting, position: wrapPosition(layout, resting.position) },
+    performance.now(),
+  );
+}
+
+export interface WorldFrameParts {
+  readonly engine: Engine;
+  readonly scene: Scene;
+  readonly sync: WorldSyncPort;
+  readonly layout: WorldMapLayout;
+  readonly character: ChibiCharacterController;
+  readonly followCamera: ChibiFollowCamera;
+  readonly local: LocalAvatarSlot;
+  readonly ground: WorldGround;
+  readonly shadows: WorldShadows;
+  readonly remotes: ReturnType<typeof createRemoteAvatarsView>;
+}
+
+export function bindWorldFrameStep(
+  parts: WorldFrameParts,
+  playerInput: { readonly read: () => ChibiInputState },
+  reducedMotion: () => boolean,
+): () => LocalAvatarFrame | null {
+  const { engine, scene, sync, layout, character, followCamera, local, ground, shadows } = parts;
+  let lastFrame: LocalAvatarFrame | null = null;
+  scene.onAfterPhysicsObservable.add(() => {
+    const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
+    if (dtSec <= 0) return;
+
+    const correction = sync.consumeCorrection();
+    if (correction) applyServerCorrection(layout, correction, character, followCamera);
+
+    const frame = character.update(dtSec, playerInput.read(), followCamera.heading());
+    lastFrame = frame;
+    const avatar = local.current();
+    poseLocalAvatar(avatar, frame, reducedMotion());
+    followCamera.follow(avatar.root.position, dtSec);
+    ground.follow(frame.position.x, frame.position.z);
+    shadows.follow(frame.position.x, frame.position.y, frame.position.z);
+    const nearby = exchangeWithPeers(sync, layout, frame, performance.now());
+    parts.remotes.render(nearby, reducedMotion());
+  });
+  return () => lastFrame;
+}

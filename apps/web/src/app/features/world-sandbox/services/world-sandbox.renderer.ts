@@ -5,6 +5,7 @@ import {
   type WorldVector3,
   getWorldMapLayout,
   nearestImage,
+  sampleTerrainHeight,
   wrapPosition,
 } from '@covenant/shared';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -20,9 +21,14 @@ import type {
   WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
 import { ChibiCharacterController } from './chibi-character.controller';
-import { type ChibiFollowCamera, createChibiFollowCamera } from './chibi-follow-camera';
+import {
+  type ChibiFollowCamera,
+  type GroundHeightSampler,
+  createChibiFollowCamera,
+} from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
-import { mergeChibiInputs } from './chibi-locomotion.model';
+import { type ChibiInputState, mergeChibiInputs } from './chibi-locomotion.model';
+import { bindClickToMove, withClickToMove } from './click-to-move';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
@@ -36,7 +42,7 @@ const CAMERA_SNAP_DISTANCE_M = 6;
 
 function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions): Engine {
   const ultra = options.tier === 'ultra';
-  const engine = new Engine(canvas, ultra, {
+  const engine = new Engine(canvas, options.tier !== 'lite', {
     preserveDrawingBuffer: false,
     stencil: false,
     audioEngine: false,
@@ -97,6 +103,59 @@ function exchangeWithPeers(
     .map((view) => ({ ...view, position: nearestImage(layout, frame.position, view.position) }));
 }
 
+function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
+  return (x, z) => Math.max(layout.waterLevelM, sampleTerrainHeight(layout, x, z));
+}
+
+function createWorldFollowCamera(
+  scene: Scene,
+  options: WorldSandboxSceneOptions,
+  layout: WorldMapLayout,
+  spawn: Vector3,
+): ChibiFollowCamera {
+  return createChibiFollowCamera(
+    scene,
+    options.canvas,
+    spawn,
+    groundHeightSampler(layout),
+    options.coarsePointer,
+  );
+}
+
+interface WorldPlayerInput {
+  readonly read: () => ChibiInputState;
+  readonly dispose: () => void;
+}
+
+function bindWorldPlayerInput(
+  scene: Scene,
+  options: WorldSandboxSceneOptions,
+  followCamera: ChibiFollowCamera,
+  character: ChibiCharacterController,
+): WorldPlayerInput {
+  const layout = getWorldMapLayout(options.mapId);
+  const keyboard = bindChibiKeyboardInput();
+  const clickToMove = bindClickToMove(
+    scene,
+    options.canvas,
+    followCamera.camera,
+    groundHeightSampler(layout),
+  );
+  return {
+    read: () =>
+      withClickToMove(
+        mergeChibiInputs(keyboard.consume(), options.touchInput.consume()),
+        clickToMove,
+        character.feetPosition(),
+        followCamera.heading(),
+      ),
+    dispose: () => {
+      keyboard.dispose();
+      clickToMove.dispose();
+    },
+  };
+}
+
 function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: CharacterKitLook): void {
   void local
     .swap(look)
@@ -107,7 +166,7 @@ function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: Character
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
 ): Promise<WorldSandboxSceneController> {
-  const { canvas, sync, touchInput } = options;
+  const { canvas, sync } = options;
   const engine = createWorldEngine(canvas, options);
   const scene = new Scene(engine);
   applyWorldSky(scene);
@@ -123,9 +182,9 @@ export async function mountWorldSandboxScene(
   const character = new ChibiCharacterController(scene, spawn);
   const local = await createLocalAvatarSlot(scene, kit, options.look);
   shadows.castTree(local.current().root);
-  const followCamera = createChibiFollowCamera(scene, canvas, spawn);
+  const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
   followCamera.resetBehind(0);
-  const keyboard = bindChibiKeyboardInput();
+  const playerInput = bindWorldPlayerInput(scene, options, followCamera, character);
   const remotes = createRemoteAvatarsView(kit);
   let reducedMotion = options.reducedMotion;
 
@@ -136,11 +195,7 @@ export async function mountWorldSandboxScene(
     const correction = sync.consumeCorrection();
     if (correction) applyServerCorrection(layout, correction, character, followCamera);
 
-    const frame = character.update(
-      dtSec,
-      mergeChibiInputs(keyboard.consume(), touchInput.consume()),
-      followCamera.heading(),
-    );
+    const frame = character.update(dtSec, playerInput.read(), followCamera.heading());
     const avatar = local.current();
     avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
     avatar.root.rotation.y = frame.yawRad;
@@ -162,10 +217,11 @@ export async function mountWorldSandboxScene(
     },
     setLook: (look) => swapLook(local, shadows, look),
     resetCamera: () => followCamera.resetBehind(character.yaw),
+    setCameraLocked: (locked) => followCamera.setRotationLocked(locked),
     resize: () => resizeBabylonCanvas(canvas, engine),
     dispose: () => {
       engine.stopRenderLoop();
-      keyboard.dispose();
+      playerInput.dispose();
       remotes.dispose();
       ground.dispose();
       character.dispose();

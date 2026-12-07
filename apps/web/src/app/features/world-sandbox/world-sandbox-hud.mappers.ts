@@ -1,5 +1,9 @@
-import type { CharacterVitalsState } from '@covenant/shared';
-import type { HudVitalsSnapshot } from '../../shared/sandbox-hud/sandbox-hud.models';
+import type { CharacterSheet, CharacterVitalsState } from '@covenant/shared';
+import type {
+  HudInventoryItem,
+  HudJournalEntry,
+  HudVitalsSnapshot,
+} from '../../shared/sandbox-hud/sandbox-hud.models';
 
 export const DEFAULT_SANDBOX_VITALS: HudVitalsSnapshot = {
   hpCurrent: 160,
@@ -29,5 +33,26 @@ export function toHudVitals(vitals: CharacterVitalsState | undefined): HudVitals
     thirstCurrent: vitals.thirstCurrent,
     fatigueCurrent: vitals.fatigueCurrent,
     carryCapacityKg: vitals.carryCapacityKg,
+  };
+}
+
+export function activeCharacterJournalEntry(active: CharacterSheet): HudJournalEntry {
+  return {
+    id: 'active-char',
+    title: `${active.name} · ${active.originLabel}`,
+    summary: `Região inicial: ${active.startingRegionName}. Capacidade de carga: ${active.vitals.carryCapacityKg} kg.`,
+    recordedAt: 'Ficha ativa',
+  };
+}
+
+export function hotbarJournalEntry(
+  slotIndex: number,
+  slotItem: HudInventoryItem | undefined,
+): HudJournalEntry {
+  return {
+    id: `slot-${slotIndex}`,
+    title: `Atalho ${slotIndex + 1}`,
+    summary: slotItem ? `Item selecionado: ${slotItem.name}.` : 'Slot da hotbar vazio.',
+    recordedAt: 'Ação local',
   };
 }

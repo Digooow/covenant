@@ -19,11 +19,18 @@ export const CHIBI_MOVEMENT = {
   CAPSULE_RADIUS_M: 0.3,
   WALK_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS * 0.9,
   RUN_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS * 0.9,
-  GROUND_ACCEL_MPS2: 16,
-  GROUND_DECEL_MPS2: 20,
-  AIR_CONTROL_FACTOR: 0.35,
-  JUMP_SPEED_MPS: 4.4,
-  TURN_RATE_PER_SEC: 12,
+  GROUND_ACCEL_MPS2: 28,
+  GROUND_DECEL_MPS2: 40,
+  AIR_CONTROL_FACTOR: 0.45,
+  JUMP_SPEED_MPS: 5.2,
+  RISE_GRAVITY_MPS2: 13.5,
+  FALL_GRAVITY_MPS2: 22,
+  MAX_FALL_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_VERTICAL_SPEED_MPS * 0.9,
+  COYOTE_SEC: 0.1,
+  JUMP_BUFFER_SEC: 0.12,
+  GROUND_STICK_SPEED_MPS: 3,
+  MAX_STEP_HEIGHT_M: 0.35,
+  TURN_RATE_PER_SEC: 18,
   MOVING_THRESHOLD_MPS: 0.15,
   RUN_THRESHOLD_MPS: WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS * 1.05,
 } as const;
@@ -112,6 +119,53 @@ export function yawFromPlanarVelocity(velocity: PlanarVelocity, fallbackYaw: num
   return Math.hypot(velocity.x, velocity.z) < CHIBI_MOVEMENT.MOVING_THRESHOLD_MPS
     ? fallbackYaw
     : Math.atan2(velocity.x, velocity.z);
+}
+
+export interface JumpWindow {
+  readonly coyoteSec: number;
+  readonly bufferSec: number;
+  readonly ascending: boolean;
+}
+
+export interface JumpWindowStep {
+  readonly next: JumpWindow;
+  readonly launch: boolean;
+}
+
+export const GROUNDED_JUMP_WINDOW: JumpWindow = {
+  coyoteSec: CHIBI_MOVEMENT.COYOTE_SEC,
+  bufferSec: 0,
+  ascending: false,
+};
+
+export function advanceJumpWindow(
+  previous: JumpWindow,
+  params: {
+    readonly supported: boolean;
+    readonly jumpPressed: boolean;
+    readonly verticalSpeed: number;
+    readonly dtSec: number;
+  },
+): JumpWindowStep {
+  const dtSec = Math.max(0, params.dtSec);
+  const ascending = previous.ascending && params.verticalSpeed > 0;
+  const bufferSec = params.jumpPressed
+    ? CHIBI_MOVEMENT.JUMP_BUFFER_SEC
+    : Math.max(0, previous.bufferSec - dtSec);
+  const coyoteSec =
+    params.supported && !ascending
+      ? CHIBI_MOVEMENT.COYOTE_SEC
+      : Math.max(0, previous.coyoteSec - dtSec);
+  if (bufferSec > 0 && coyoteSec > 0) {
+    return { next: { coyoteSec: 0, bufferSec: 0, ascending: true }, launch: true };
+  }
+  return { next: { coyoteSec, bufferSec, ascending }, launch: false };
+}
+
+export function airborneVerticalSpeed(verticalSpeed: number, dtSec: number): number {
+  const gravity =
+    verticalSpeed > 0 ? CHIBI_MOVEMENT.RISE_GRAVITY_MPS2 : CHIBI_MOVEMENT.FALL_GRAVITY_MPS2;
+  return Math.max(-CHIBI_MOVEMENT.MAX_FALL_SPEED_MPS, verticalSpeed - gravity * Math.max(0, dtSec));
 }
 
 export function resolveLocomotion(params: {

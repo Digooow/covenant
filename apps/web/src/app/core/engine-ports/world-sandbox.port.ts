@@ -44,6 +44,7 @@ export interface WorldSandboxSceneOptions {
   readonly mapId: WorldMapId;
   readonly touchInput: WorldMoveInputSource;
   readonly tier: HardwareTier;
+  readonly coarsePointer: boolean;
   readonly reducedMotion: boolean;
   readonly look: CharacterKitLook;
   readonly sync: WorldSyncPort;
@@ -54,6 +55,7 @@ export interface WorldSandboxSceneController {
   readonly setReducedMotion: (reduced: boolean) => void;
   readonly setLook: (look: CharacterKitLook) => void;
   readonly resetCamera: () => void;
+  readonly setCameraLocked: (locked: boolean) => void;
   readonly resize: () => void;
   readonly dispose: () => void;
 }

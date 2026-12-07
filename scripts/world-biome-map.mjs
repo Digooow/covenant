@@ -92,7 +92,8 @@ function renderMap({ layout, center, sizeM, pixels }) {
         z: center.z + (pixels / 2 - row) * metresPerPixel,
       };
       const color = pixelColor(layout, point, metresPerPixel);
-      const near = Math.abs(col - pixels / 2) < SPAWN_MARK_PX && Math.abs(row - pixels / 2) < SPAWN_MARK_PX;
+      const near =
+        Math.abs(col - pixels / 2) < SPAWN_MARK_PX && Math.abs(row - pixels / 2) < SPAWN_MARK_PX;
       rgb.set((near ? SPAWN_COLOR : color).map(Math.round), (row * pixels + col) * 3);
       if (color !== WATER_COLOR) {
         const weights = sampleBiomeWeights(layout, point);
@@ -116,7 +117,12 @@ const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const period = worldPeriod(layout);
 const spawn = worldSpawnPosition(layout);
 const sizeM = Number(values.size ?? Math.min(period.x, period.z));
-const { png, counts } = renderMap({ layout, center: spawn, sizeM, pixels: Number(values.pixels) });
+const { png, counts } = renderMap({
+  layout,
+  center: spawn,
+  sizeM,
+  pixels: Number(values.pixels),
+});
 writeFileSync(resolve(values.out), png);
 const land = Object.values(counts).reduce((sum, value) => sum + value, 0) || 1;
 for (const biome of WORLD_BIOMES) {

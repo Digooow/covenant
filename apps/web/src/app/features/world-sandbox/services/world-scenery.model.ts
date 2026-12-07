@@ -21,6 +21,7 @@ export const SCENERY_KINDS = [
   'bush',
   'fern',
   'grass',
+  'tallGrass',
   'flowers',
 ] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
@@ -59,10 +60,10 @@ export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
   },
   floresta: {
     props: [
-      ['tree', 0.26],
-      ['pine', 0.16],
+      ['tree', 0.34],
+      ['pine', 0.2],
       ['bush', 0.1],
-      ['fern', 0.08],
+      ['fern', 0.06],
       ['rock', 0.02],
     ],
     cover: [
@@ -85,8 +86,11 @@ export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
       ['tree', 0.006],
       ['bush', 0.02],
     ],
-    cover: [['grass', 0.8]],
-    coverRolls: 3,
+    cover: [
+      ['tallGrass', 0.85],
+      ['grass', 0.1],
+    ],
+    coverRolls: 5,
   },
   pedreira: {
     props: [
@@ -101,7 +105,6 @@ export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
     props: [
       ['rock', 0.03],
       ['boulder', 0.012],
-      ['bush', 0.005],
     ],
     cover: [],
     coverRolls: 0,
@@ -124,6 +127,7 @@ const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {
   bush: [0.8, 1.3],
   fern: [0.8, 1.3],
   grass: [0.9, 1.6],
+  tallGrass: [1.8, 2.8],
   flowers: [0.8, 1.3],
 };
 
@@ -206,7 +210,13 @@ function hexPlacements(
   ];
   return rolls.flatMap(([kind, salt, spreadM]) => {
     if (!kind || !fitsHeight(kind, height, layout)) return [];
-    const placement = placementAt(layout, kind, scatter(center, random, salt, spreadM), random, salt);
+    const placement = placementAt(
+      layout,
+      kind,
+      scatter(center, random, salt, spreadM),
+      random,
+      salt,
+    );
     return placement ? [placement] : [];
   });
 }
@@ -222,6 +232,11 @@ export function generateChunkScenery(
     const random: HexRandom = (salt) => tileHash(col, row, salt + seedSalt);
     const height = hexTerrainHeight(layout, index.col, index.row);
     if (height <= layout.waterLevelM) return [];
-    return hexPlacements(layout, hexCenter(layout.hexRadiusM, index.col, index.row), height, random);
+    return hexPlacements(
+      layout,
+      hexCenter(layout.hexRadiusM, index.col, index.row),
+      height,
+      random,
+    );
   });
 }

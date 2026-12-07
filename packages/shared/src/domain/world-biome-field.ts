@@ -167,7 +167,11 @@ function trailLevel(layout: WorldMapLayout, point: PlanarPoint, spawnLevel: numb
   const delta = wrappedPlanarDelta(layout, worldSpawnSite(layout).center, point);
   const pull =
     1 -
-    smoothstep(TRAIL_FIELD.SPAWN_PULL_INNER_M, TRAIL_FIELD.SPAWN_PULL_OUTER_M, Math.hypot(delta.x, delta.z));
+    smoothstep(
+      TRAIL_FIELD.SPAWN_PULL_INNER_M,
+      TRAIL_FIELD.SPAWN_PULL_OUTER_M,
+      Math.hypot(delta.x, delta.z),
+    );
   return TRAIL_FIELD.MEDIAN_LEVEL + (spawnLevel - TRAIL_FIELD.MEDIAN_LEVEL) * pull;
 }
 

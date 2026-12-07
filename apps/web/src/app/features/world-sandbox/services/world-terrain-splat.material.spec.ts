@@ -4,6 +4,7 @@ import {
   PAINTED_TERRAIN_LOOK,
   TERRAIN_LAYERS,
   TERRAIN_SPLAT_ATTRIBUTE,
+  TERRAIN_TINT_ATTRIBUTE,
   TerrainSplatPlugin,
   createTerrainSplatMaterial,
 } from './world-terrain-splat.material';
@@ -42,7 +43,7 @@ describe('Terrain splat material', () => {
     const samplers: string[] = [];
     plugin?.getAttributes(attributes);
     plugin?.getSamplers(samplers);
-    expect(attributes).toEqual([TERRAIN_SPLAT_ATTRIBUTE]);
+    expect(attributes).toEqual([TERRAIN_SPLAT_ATTRIBUTE, TERRAIN_TINT_ATTRIBUTE]);
     expect(samplers).toHaveLength(TERRAIN_LAYERS.length);
     expect(plugin?.getCustomCode('vertex')?.['CUSTOM_VERTEX_MAIN_END']).toContain('vSplat');
     expect(plugin?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain(

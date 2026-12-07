@@ -11,7 +11,7 @@ export interface BiomeGround {
 
 export const BIOME_GROUND: Readonly<Record<WorldBiome, BiomeGround>> = {
   campo: { dirt: 0, rock: 0, sand: 0, tint: [1, 1, 1] },
-  floresta: { dirt: 0.5, rock: 0, sand: 0, tint: [0.7, 0.84, 0.64] },
+  floresta: { dirt: 0.7, rock: 0, sand: 0, tint: [0.66, 0.8, 0.6] },
   planicie: { dirt: 0, rock: 0, sand: 0, tint: [1.1, 1.06, 0.8] },
   capimAlto: { dirt: 0.05, rock: 0, sand: 0, tint: [1.22, 1.02, 0.6] },
   pedreira: { dirt: 0.3, rock: 0.6, sand: 0, tint: [0.92, 0.92, 0.8] },

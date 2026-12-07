@@ -56,6 +56,7 @@
     "assets:quantize": "node scripts/game-assets-gate.mjs quantize",
     "assets:backdrops": "node scripts/generate-backdrop-variants.mjs",
     "assets:verify-palette": "node scripts/game-assets-gate.mjs verify-palette",
+    "world:biome-map": "npm run build:shared && node scripts/world-biome-map.mjs",
     "assets:gate": "node scripts/game-assets-gate.mjs verify-manifest",
     "verify:commit": "node scripts/verify-commit-fast.mjs",
     "verify:push": "node scripts/run-verify-suite.mjs --mode=push"

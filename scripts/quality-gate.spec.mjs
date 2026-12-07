@@ -1509,19 +1509,35 @@ test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Co
   const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
   const bgFiles = fs.readdirSync(bgDir);
   assert.equal(
-    bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)),
+    bgFiles.some((f) => /floresta-sol|cidade-anime|atlas-bosque-alvor|atlas-cidade-central/i.test(f)),
     false,
   );
-  assert.equal(bgFiles.includes('atlas-bosque-alvor.svg'), true);
-  assert.equal(bgFiles.includes('atlas-cidade-central.svg'), true);
-  for (const variant of ['portrait', '1280', '1920']) {
-    const variantPath = path.join(bgDir, `covenant-cidadela-costeira-${variant}.webp`);
-    assert.equal(fs.existsSync(variantPath), true, `Variante ausente: ${variant}`);
+  const expectedSlugs = [
+    'covenant-cidadela-costeira',
+    'covenant-portal',
+    'covenant-title',
+    'covenant-character-creation',
+    'covenant-hud',
+    'covenant-account',
+  ];
+  for (const slug of expectedSlugs) {
+    for (const variant of ['portrait', '1280', '1920']) {
+      const variantPath = path.join(bgDir, `${slug}-${variant}.webp`);
+      assert.equal(fs.existsSync(variantPath), true, `Variante ausente: ${slug}-${variant}`);
+    }
   }
   const portraitBytes = fs.statSync(
     path.join(bgDir, 'covenant-cidadela-costeira-portrait.webp'),
   ).size;
   assert.equal(portraitBytes <= 150 * 1024, true, 'Variante mobile deve pesar no máximo 150 KiB');
+  const accountSharpBytes = fs.statSync(
+    path.join(bgDir, 'covenant-account-1920.webp'),
+  ).size;
+  assert.equal(
+    accountSharpBytes >= 70 * 1024,
+    true,
+    'Porto ao Crepúsculo (1920) deve permanecer nítido (>= 70 KiB)',
+  );
 
   const faviconSvg = fs.readFileSync(
     path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'favicon.svg'),

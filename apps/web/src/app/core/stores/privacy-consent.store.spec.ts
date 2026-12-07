@@ -32,7 +32,7 @@ describe('PrivacyConsentStore & Cloudflare Proxy', () => {
 
   it('persists covenant_consent cookie, clears non-essential localStorage on essential-only, and suppresses banner after choice', async () => {
     window.localStorage.setItem('covenant_perf_pref', 'lite');
-    window.localStorage.setItem('covenant_cenario_ativo', 'cidade');
+    window.localStorage.setItem('covenant_cenario_ativo', 'cidadela');
 
     const privacy = TestBed.inject(PrivacyConsentStore);
     const quality = TestBed.inject(QualityStore);

@@ -47,9 +47,14 @@ export class GameAudioDirectorStore {
 
   readonly state = this.stateSignal.asReadonly();
   readonly resolution = computed(() =>
-    resolvePlayableMusicResolution(this.stateSignal(), this.audioStore.musicSelection()),
+    resolvePlayableMusicResolution(
+      this.stateSignal(),
+      this.audioStore.musicSelection(),
+      this.audioStore.musicEndBehavior(),
+    ),
   );
   readonly musicSelection = this.audioStore.musicSelection;
+  readonly musicEndBehavior = this.audioStore.musicEndBehavior;
   readonly activeTrack = computed(() => this.resolution().track);
   readonly transitionReason = computed(() => this.resolution().reason);
   readonly contextLabel = computed(() => this.resolution().contextLabel);
@@ -131,6 +136,11 @@ export class GameAudioDirectorStore {
     );
   }
 
+  toggleMusicEndBehavior(): void {
+    this.audioStore.toggleMusicEndBehavior();
+    this.unlockFromUserGesture();
+  }
+
   previewOrigin(originKey: CharacterOriginKey): void {
     this.dispatch({ type: 'origin.previewed', originKey });
   }
@@ -185,11 +195,16 @@ export class GameAudioDirectorStore {
   }
 
   private handleTrackEnded(): void {
-    if (this.resolution().track.endBehavior !== 'advance') {
+    const current = this.resolution();
+    if (current.track.endBehavior !== 'advance') {
       return;
     }
-    this.dispatch({ type: 'track.ended' });
-    this.syncPlayerWithCurrentResolution();
+    if (current.track.urgentInterrupt) {
+      this.dispatch({ type: 'track.ended' });
+      this.syncPlayerWithCurrentResolution();
+      return;
+    }
+    this.skipToNextTrack();
   }
 
   private syncPlayerWithCurrentResolution(): void {

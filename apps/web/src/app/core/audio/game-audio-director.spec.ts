@@ -238,6 +238,13 @@ describe('Game Audio Director & Dual-Deck MusicPlayerService', () => {
     director.selectMusic('adaptive');
     expect(director.activeTrack().id).toBe('hub-ascent');
     expect(globalThis.localStorage.getItem('covenant_audio_music_selection')).toBe('adaptive');
+
+    director.toggleMusicEndBehavior();
+    expect(director.musicEndBehavior()).toBe('advance');
+    expect(globalThis.localStorage.getItem('covenant_audio_music_end_behavior')).toBe('advance');
+
+    privacy.acceptEssentialOnly();
+    expect(globalThis.localStorage.getItem('covenant_audio_music_end_behavior')).toBeNull();
   });
 
   it('supports off (Parar), low (Diminuir 25%), and keep (Continuar) when minimized or blurred, including mid-crossfade', async () => {

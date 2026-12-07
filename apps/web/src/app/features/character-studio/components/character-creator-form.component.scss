@@ -38,50 +38,6 @@
   pointer-events: auto;
 }
 
-.creator-orbit-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.creator-orbit-arrow,
-.creator-orbit-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-block-size: 2rem;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--game-glass-border-gold);
-  border-radius: var(--game-radius-pill);
-  background: var(--game-glass-control-bg-dense);
-  backdrop-filter: var(--game-glass-control-blur);
-  color: var(--game-ink-primary);
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-shadow: var(--game-glass-text-shadow);
-  cursor: pointer;
-  transition:
-    border-color var(--game-motion-fast-ms) ease,
-    color var(--game-motion-fast-ms) ease;
-}
-
-.creator-orbit-arrow {
-  min-inline-size: 2rem;
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.creator-orbit-arrow:hover,
-.creator-orbit-pill:hover,
-.creator-orbit-pill[aria-pressed='true'] {
-  border-color: var(--game-gold);
-  color: var(--game-ink-gold);
-}
-
 .creator-actions {
   display: flex;
   flex-wrap: wrap;
@@ -203,8 +159,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .creator-orbit-arrow,
-  .creator-orbit-pill,
   .creator-back-btn,
   .creator-submit-btn {
     transition: none;

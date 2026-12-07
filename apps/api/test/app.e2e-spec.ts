@@ -278,7 +278,11 @@ describe('Covenant API (e2e)', () => {
       .expect(400);
   });
 
-  it('validates Google OAuth callback query and Passkey UUID param at the HTTP edge via ZodValidationPipe', async () => {
+  it('validates Google OAuth start/callback query and Passkey UUID param at the HTTP edge via ZodValidationPipe', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/google/start?returnTo=//evil.com')
+      .expect(400);
+
     await request(app.getHttpServer())
       .get('/api/v1/auth/google/callback?code=abc&state=invalid!state')
       .expect(400);

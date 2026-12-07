@@ -1,11 +1,16 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runJscpd } from 'jscpd';
+import {
+  buildGithubHeaders,
+  fetchJson,
+  loadLocalDotEnv,
+  parseGithubSlug,
+  runGitSafe,
+} from './remote-env.mjs';
 import { formatSonarCpdClone, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
 import { formatParityFinding, scanRepositoryParity } from './sonar-parity-rules.mjs';
-import { findExecutable } from './resolve-executable.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_SONAR_HOST = 'https://sonarcloud.io';
@@ -14,7 +19,6 @@ const DEFAULT_MIN_TOKENS = '95';
 const DEFAULT_TIMEOUT_SEC = 420;
 const DEFAULT_POLL_SEC = 15;
 const DOCS_ONLY_GRACE_SEC = 45;
-const REQUEST_TIMEOUT_MS = 15_000;
 const IGNORED_IMPORT_PATTERN = String.raw`^import\s+[\s\S]*?from\s+['"][^'"]+['"];?$`;
 
 function parsePositiveInt(rawValue, fallback) {
@@ -125,22 +129,6 @@ function readSonarProperties(repoRoot) {
   };
 }
 
-function runGitSafe(args) {
-  const gitBin = findExecutable('git');
-  if (!gitBin) {
-    return '';
-  }
-  try {
-    return execFileSync(gitBin, args, {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return '';
-  }
-}
-
 function trimTrailingSlashes(value) {
   let end = value.length;
   while (end > 0 && value[end - 1] === '/') {
@@ -150,15 +138,9 @@ function trimTrailingSlashes(value) {
 }
 
 function inferProjectKeyFromGit() {
-  const remoteUrl = runGitSafe(['remote', 'get-url', 'origin']);
-  if (!remoteUrl) {
-    return '';
-  }
-  const match = remoteUrl.match(/[:/]([^/:]+)\/([^/]+?)(?:\.git)?$/);
-  if (!match) {
-    return '';
-  }
-  return `${match[1]}_${match[2]}`;
+  const remoteUrl = runGitSafe(REPO_ROOT, ['remote', 'get-url', 'origin']);
+  const slug = parseGithubSlug(remoteUrl);
+  return slug ? slug.replace('/', '_') : '';
 }
 
 function resolveHostUrl(cliHost) {
@@ -274,18 +256,6 @@ function runLocalSonarParityGate(props) {
   );
 }
 
-async function fetchJson(url, headers = {}) {
-  const response = await fetch(url, {
-    headers,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(`HTTP ${response.status} from ${url}: ${body.slice(0, 300)}`);
-  }
-  return response.json();
-}
-
 function buildSonarHeaders() {
   const token = process.env.SONAR_TOKEN?.trim();
   if (!token) {
@@ -294,18 +264,6 @@ function buildSonarHeaders() {
   return {
     Accept: 'application/json',
     Authorization: `Bearer ${token}`,
-  };
-}
-
-function buildGithubHeaders() {
-  const token = process.env.GITHUB_TOKEN?.trim();
-  if (!token) {
-    return null;
-  }
-  return {
-    Accept: 'application/vnd.github+json',
-    Authorization: `Bearer ${token}`,
-    'X-GitHub-Api-Version': '2022-11-28',
   };
 }
 
@@ -343,7 +301,7 @@ async function detectSourcesChanged(options, sources) {
     }
   }
 
-  const changedOutput = runGitSafe([
+  const changedOutput = runGitSafe(REPO_ROOT, [
     'diff-tree',
     '--no-commit-id',
     '--name-only',
@@ -525,7 +483,7 @@ function evaluateStrictMetrics(measuresMap, isPullRequest) {
 }
 
 function printUnpushedWarning() {
-  const aheadCountRaw = runGitSafe(['rev-list', '@{u}..HEAD', '--count']);
+  const aheadCountRaw = runGitSafe(REPO_ROOT, ['rev-list', '@{u}..HEAD', '--count']);
   const aheadCount = Number.parseInt(aheadCountRaw || '0', 10);
   if (aheadCount > 0) {
     console.warn(
@@ -727,6 +685,7 @@ async function main() {
   }
 
   if (options.mode === 'remote') {
+    loadLocalDotEnv(REPO_ROOT);
     await runRemoteSonarGate(options, props);
     return;
   }

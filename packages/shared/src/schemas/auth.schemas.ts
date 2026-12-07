@@ -306,6 +306,19 @@ export const AccountDataExportSchema = z.object({
 
 export type AccountDataExport = z.infer<typeof AccountDataExportSchema>;
 
+export const SAFE_INTERNAL_ROUTE_PATTERN = /^\/(?:[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)?$/;
+
+export const GoogleOAuthStartQuerySchema = z.object({
+  returnTo: z
+    .string()
+    .trim()
+    .max(128)
+    .regex(SAFE_INTERNAL_ROUTE_PATTERN, 'Rota de retorno OAuth inválida.')
+    .optional(),
+});
+
+export type GoogleOAuthStartQuery = z.infer<typeof GoogleOAuthStartQuerySchema>;
+
 export const GoogleOAuthCallbackQuerySchema = z.object({
   code: z.string().trim().min(1).max(2048).optional(),
   state: z

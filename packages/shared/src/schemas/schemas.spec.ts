@@ -6,6 +6,7 @@ import {
   AuthSessionResponseSchema,
   DisableTotpSchema,
   GoogleOAuthCallbackQuerySchema,
+  GoogleOAuthStartQuerySchema,
   LoginAccountSchema,
   MfaChallengeVerifySchema,
   PRIVACY_CONSENT_VERSION,
@@ -277,6 +278,23 @@ describe('shared schemas boundary validation', () => {
       { error: '' },
     ]) {
       expect(GoogleOAuthCallbackQuerySchema.safeParse(invalidQuery).success).toBe(false);
+    }
+
+    expect(GoogleOAuthStartQuerySchema.parse({})).toEqual({});
+    expect(GoogleOAuthStartQuerySchema.parse({ returnTo: '/inicio' })).toEqual({
+      returnTo: '/inicio',
+    });
+    expect(GoogleOAuthStartQuerySchema.parse({ returnTo: '/mundo/explorar' })).toEqual({
+      returnTo: '/mundo/explorar',
+    });
+    for (const badReturn of [
+      '//evil.com',
+      '/inicio?x=1',
+      '/..',
+      'https://covenant.dev',
+      'inicio',
+    ]) {
+      expect(GoogleOAuthStartQuerySchema.safeParse({ returnTo: badReturn }).success).toBe(false);
     }
 
     expect(PasskeyIdParamSchema.parse('550e8400-e29b-41d4-a716-446655440055')).toBe(

@@ -76,6 +76,16 @@ export class AccountOAuthRepository {
     });
   }
 
+  findGoogleLinkByAccountId(accountId: string): Promise<{
+    readonly id: string;
+    readonly providerAccountId: string;
+  } | null> {
+    return this.prisma.accountOAuthAccount.findFirst({
+      where: { accountId, provider: 'google' },
+      select: { id: true, providerAccountId: true },
+    });
+  }
+
   async createGoogleLink(params: {
     readonly accountId: string;
     readonly providerAccountId: string;

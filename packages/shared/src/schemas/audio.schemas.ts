@@ -77,6 +77,7 @@ export const MUSIC_CATEGORY_LABELS: Readonly<Record<MusicCategory, string>> = {
 export const MUSIC_END_BEHAVIORS = ['repeat', 'advance'] as const;
 export const MusicEndBehaviorSchema = z.enum(MUSIC_END_BEHAVIORS);
 export type MusicEndBehavior = z.infer<typeof MusicEndBehaviorSchema>;
+export const DEFAULT_MUSIC_END_BEHAVIOR: MusicEndBehavior = 'repeat';
 
 /** Seleção do jogador: `adaptive` segue o diretor musical; um id fixa a faixa escolhida. */
 export const MUSIC_SELECTION_ADAPTIVE = 'adaptive';

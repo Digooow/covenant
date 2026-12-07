@@ -211,7 +211,8 @@
                 [disabled]="isSubmitting()"
                 (click)="onPasskeySignIn()"
               >
-                Entrar com Passkey
+                <img src="/assets/icons/icon-passkey.png" width="16" height="16" alt="" aria-hidden="true" />
+                <span>Entrar com Passkey</span>
               </button>
             }
             <button
@@ -221,13 +222,14 @@
               [attr.aria-describedby]="!auth.providers().googleEnabled ? 'cov-auth-google-hint' : null"
               (click)="auth.signInWithGoogle()"
             >
-              {{ mode() === 'register' ? 'Criar conta com Google' : 'Entrar com Google' }}
+              <img src="/assets/icons/icon-google.png" width="16" height="16" alt="" aria-hidden="true" />
+              <span>{{ mode() === 'register' ? 'Criar conta com Google' : 'Entrar com Google' }}</span>
             </button>
           </div>
           @if (!auth.providers().googleEnabled) {
             <p id="cov-auth-google-hint" class="auth-sso__hint">
-              Google OAuth (PKCE): defina <code>GOOGLE_CLIENT_ID</code> e
-              <code>GOOGLE_CLIENT_SECRET</code> no <code>.env</code> da API para habilitar.
+              Login com Google (OAuth 2.0 PKCE) indisponível neste servidor no momento — entre com
+              e-mail e senha ou Passkey.
             </p>
           }
         }

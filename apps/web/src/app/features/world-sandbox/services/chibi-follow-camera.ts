@@ -1,8 +1,13 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { ArcRotateInteraction } from '@babylonjs/core/Cameras/arcRotateCameraMovement';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { InputMapEntry } from '@babylonjs/core/Cameras/inputMapper';
+import { Pick } from '@babylonjs/core/Culling/ray.pure';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
+import { bindCanvasSecondaryClick } from '../../../core/engine-ports/canvas-pointer.util';
 import { cameraHeadingFromAlpha } from './chibi-locomotion.model';
 
 export const WORLD_FOLLOW_CAMERA = {
@@ -141,4 +146,53 @@ export function createChibiFollowCamera(
       setDragSensibility(locked ? FROZEN_DRAG_SENSIBILITY : WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY);
     },
   };
+}
+
+export interface SelectableWorldMetadata {
+  readonly selectable?: boolean;
+}
+
+export function isSelectableWorldMesh(mesh: AbstractMesh): boolean {
+  if (!mesh.isEnabled() || !mesh.isVisible || !mesh.isPickable) return false;
+  let current: Node | null = mesh;
+  while (current) {
+    const meta = current.metadata as SelectableWorldMetadata | null | undefined;
+    if (meta?.selectable === true) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+export function hasSelectableHitAt(
+  scene: Scene,
+  camera: Camera,
+  offsetX: number,
+  offsetY: number,
+): boolean {
+  const pick = Pick(
+    scene,
+    offsetX,
+    offsetY,
+    (mesh) => mesh.isEnabled() && mesh.isVisible && mesh.isPickable,
+    false,
+    camera,
+  );
+  const pickedMesh = pick?.hit ? pick.pickedMesh : null;
+  return pickedMesh ? isSelectableWorldMesh(pickedMesh) : false;
+}
+
+export function bindWorldRightClickReset(params: {
+  readonly scene: Scene;
+  readonly canvas: HTMLCanvasElement;
+  readonly camera: Camera;
+  readonly onReset: () => void;
+}): () => void {
+  const { scene, canvas, camera, onReset } = params;
+  return bindCanvasSecondaryClick({
+    canvas,
+    onSecondaryClick: (event) => {
+      if (hasSelectableHitAt(scene, camera, event.offsetX, event.offsetY)) return;
+      onReset();
+    },
+  });
 }

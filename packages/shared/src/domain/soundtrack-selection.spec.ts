@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MUSIC_SELECTION_ADAPTIVE } from '../schemas/audio.schemas';
+import { DEFAULT_MUSIC_END_BEHAVIOR, MUSIC_SELECTION_ADAPTIVE } from '../schemas/audio.schemas';
 import { INITIAL_GAME_MUSIC_STATE, MUSIC_TRACKS } from './soundtrack-catalog';
 import { applyGameAudioEvent } from './soundtrack-director';
 import {
   MUSIC_TRACK_GROUPS,
+  parseMusicEndBehavior,
   parseMusicSelection,
   resolveNextMusicSelection,
   resolvePlayableMusicResolution,
@@ -66,5 +67,41 @@ describe('seleção manual de trilha sonora', () => {
     expect(resolveNextMusicSelection('hub-ascent', 'title-theme')).toBe('meadow-morning');
     const lastId = MUSIC_TRACKS.at(-1)?.id ?? 'title-theme';
     expect(resolveNextMusicSelection(lastId, 'title-theme')).toBe('title-theme');
+  });
+
+  it('valida o modo de fim de faixa e alterna entre repetir e avançar fora de combate urgente', () => {
+    expect(parseMusicEndBehavior('advance')).toBe('advance');
+    expect(parseMusicEndBehavior('repeat')).toBe('repeat');
+    expect(parseMusicEndBehavior('invalido')).toBe(DEFAULT_MUSIC_END_BEHAVIOR);
+
+    const hubState = applyGameAudioEvent(INITIAL_GAME_MUSIC_STATE, {
+      type: 'screen.changed',
+      screen: 'hub',
+    });
+
+    const adaptiveAdvance = resolvePlayableMusicResolution(
+      hubState,
+      MUSIC_SELECTION_ADAPTIVE,
+      'advance',
+    );
+    expect(adaptiveAdvance.track.id).toBe('hub-ascent');
+    expect(adaptiveAdvance.track.endBehavior).toBe('advance');
+    expect(adaptiveAdvance.track.loop).toBe(false);
+
+    const manualAdvance = resolvePlayableMusicResolution(hubState, 'sabado-de-zoeira', 'advance');
+    expect(manualAdvance.track.id).toBe('sabado-de-zoeira');
+    expect(manualAdvance.track.endBehavior).toBe('advance');
+    expect(manualAdvance.track.loop).toBe(false);
+
+    const manualRepeat = resolvePlayableMusicResolution(hubState, 'iron-siege-decree', 'repeat');
+    expect(manualRepeat.track.id).toBe('iron-siege-decree');
+    expect(manualRepeat.track.endBehavior).toBe('repeat');
+    expect(manualRepeat.track.loop).toBe(true);
+
+    const pvpState = applyGameAudioEvent(hubState, { type: 'pvp.entered' });
+    const urgentPvp = resolvePlayableMusicResolution(pvpState, 'sabado-de-zoeira', 'repeat');
+    expect(urgentPvp.track.id).toBe('gods-complain');
+    expect(urgentPvp.track.endBehavior).toBe('advance');
+    expect(urgentPvp.track.loop).toBe(false);
   });
 });

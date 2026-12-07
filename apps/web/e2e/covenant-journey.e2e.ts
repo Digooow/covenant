@@ -32,6 +32,34 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
 
     await page.locator('.hud-settings-trigger').click();
     await expect(page.locator('#cov-settings-popover')).toBeVisible();
+    const musicSelect = page.locator('#cov-music-track');
+    await expect(musicSelect).toHaveValue('hub-ascent');
+    await expect(musicSelect.locator('option', { hasText: 'Adaptativa' })).toHaveCount(0);
+    await expect(
+      page.locator('#cov-settings-popover button.hud-settings-option', { hasText: /^Adaptativa$/ }),
+    ).toHaveCount(0);
+    const endBehaviorBtn = page.locator('#cov-settings-popover button.hud-settings-option', {
+      hasText: 'Ao fim:',
+    });
+    await expect(endBehaviorBtn).toContainText('Ao fim: Repetir');
+    await endBehaviorBtn.click();
+    await expect(endBehaviorBtn).toContainText('Ao fim: Trocar');
+    await page
+      .locator('#cov-settings-popover button.hud-settings-option', { hasText: 'Trocar faixa' })
+      .click();
+    await expect(musicSelect).toHaveValue('meadow-morning');
+    await expect(page.locator('#cov-settings-popover')).toContainText(
+      'Tocando: Morning in the High Meadow',
+    );
+    const screenLockBtn = page.locator('#cov-settings-popover button.hud-settings-toggle', {
+      hasText: 'Travar fundo e música por tela',
+    });
+    await expect(screenLockBtn).toHaveAttribute('aria-pressed', 'false');
+    await screenLockBtn.click();
+    await expect(screenLockBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(musicSelect).toHaveValue('hub-ascent');
+    await expect(endBehaviorBtn).toContainText('Ao fim: Repetir');
+
     const continueBtn = page
       .locator('#cov-settings-popover fieldset.hud-settings-subgroup')
       .first()
@@ -91,6 +119,22 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page.locator('.creator-panel--left')).toBeVisible();
     await expect(page.locator('.creator-panel--right')).toBeVisible();
     await expect(page.locator('.creator-attr-row')).toHaveCount(7);
+    await expect(page.locator('.creator-orbit-controls')).toHaveCount(0);
+
+    const stageCanvas = page.locator('canvas.char-stage__canvas');
+    if (await stageCanvas.count()) {
+      await expect(stageCanvas).toHaveCSS('pointer-events', 'auto');
+      const box = await stageCanvas.boundingBox();
+      if (box) {
+        const cx = box.x + box.width / 2;
+        const cy = box.y + box.height / 2;
+        await page.mouse.move(cx, cy);
+        await page.mouse.down({ button: 'left' });
+        await page.mouse.move(cx + 80, cy + 15, { steps: 4 });
+        await page.mouse.up({ button: 'left' });
+        await page.mouse.click(cx, cy, { button: 'right' });
+      }
+    }
 
     await page.locator('#char-name').fill('Kael Norte');
     await page.locator('.creator-model-card', { hasText: 'Aventureira' }).click();
@@ -195,6 +239,25 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
 
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();
+    await expect(page.locator('.world-sandbox__hint')).toContainText('gira/reseta');
+    const canvasBox = await canvas.boundingBox();
+    if (canvasBox) {
+      await page.keyboard.press('KeyC');
+      await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toContainText(
+        'Câmera solta',
+      );
+      const cx = canvasBox.x + canvasBox.width / 2;
+      const cy = canvasBox.y + canvasBox.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(cx + 90, cy, { steps: 4 });
+      await page.mouse.up({ button: 'right' });
+      await page.mouse.click(cx, cy, { button: 'right' });
+      await page.keyboard.press('KeyC');
+      await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toContainText(
+        'Câmera travada',
+      );
+    }
     await canvas.click();
     const baselineIndex = bff.worldMoves.length;
     await page.keyboard.down('KeyW');

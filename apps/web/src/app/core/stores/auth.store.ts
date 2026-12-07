@@ -20,6 +20,7 @@ import {
   AuthCrossTabSyncService,
   type OAuthCallbackParams,
   type SecurityFeedbackBanner,
+  buildGoogleOAuthStartUrl,
 } from './auth-cross-tab-sync.service';
 import {
   type AuthDialogMode,
@@ -126,9 +127,14 @@ export class AuthStore implements OnDestroy {
   }
 
   signInWithGoogle = () => {
-    if (!this.providersSignal().googleEnabled) return;
-    globalThis.location.assign('/api/v1/auth/google/start');
+    if (this.providersSignal().googleEnabled)
+      globalThis.location.assign(this.resolveGoogleStartUrl());
   };
+
+  resolveGoogleStartUrl = () =>
+    buildGoogleOAuthStartUrl(
+      this.visitorPromptSignal()?.targetRoute ?? globalThis.location?.pathname,
+    );
 
   verifyEmailOtp(input: VerifyEmailOtpInput): void {
     if (!this.beginSubmitting()) return;

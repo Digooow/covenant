@@ -170,6 +170,10 @@
 
 .auth-sso > button {
   flex: 1 1 10rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--game-space-2);
 }
 
 .auth-sso__hint {

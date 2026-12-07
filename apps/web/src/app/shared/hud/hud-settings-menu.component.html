@@ -91,19 +91,14 @@
       <select
         id="cov-music-track"
         class="hud-settings-select"
+        [value]="audioDirector.activeTrack().id"
         [disabled]="audio.muted() || !audio.musicEnabled()"
         (change)="onMusicSelectionChange($event)"
       >
-        <option
-          [value]="adaptiveSelection"
-          [selected]="audioDirector.musicSelection() === adaptiveSelection"
-        >
-          Adaptativa (Oficial)
-        </option>
         @for (group of musicGroups; track group.category) {
           <optgroup [label]="group.label">
             @for (track of group.tracks; track track.id) {
-              <option [value]="track.id" [selected]="audioDirector.musicSelection() === track.id">
+              <option [value]="track.id" [selected]="audioDirector.activeTrack().id === track.id">
                 {{ track.title }}
               </option>
             }
@@ -114,12 +109,19 @@
         <button
           type="button"
           class="hud-settings-option"
-          [class.is-active]="audioDirector.musicSelection() === adaptiveSelection"
-          [attr.aria-pressed]="audioDirector.musicSelection() === adaptiveSelection"
+          [class.is-active]="audioDirector.musicEndBehavior() === 'advance'"
+          [attr.aria-pressed]="audioDirector.musicEndBehavior() === 'advance'"
+          [attr.title]="
+            audioDirector.musicEndBehavior() === 'advance'
+              ? 'Ao terminar a faixa, avança automaticamente para a próxima música'
+              : 'Repete a faixa atual continuamente até você trocar'
+          "
           [disabled]="audio.muted() || !audio.musicEnabled()"
-          (click)="audioDirector.selectMusic(adaptiveSelection)"
+          (click)="audioDirector.toggleMusicEndBehavior()"
         >
-          Adaptativa
+          {{
+            audioDirector.musicEndBehavior() === 'advance' ? 'Ao fim: Trocar' : 'Ao fim: Repetir'
+          }}
         </button>
         <button
           type="button"

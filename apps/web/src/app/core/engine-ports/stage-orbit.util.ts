@@ -1,5 +1,6 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { bindCanvasSecondaryClick } from './canvas-pointer.util';
 
 export interface StageOrbitState {
   autoRotate: boolean;
@@ -43,14 +44,18 @@ export function createStageOrbitState(params: {
   };
 }
 
+const STAGE_RIGHT_CLICK_MAX_DRAG_PX = 12;
+
 function bindPointerAndWheel(params: {
   readonly canvas: HTMLCanvasElement;
   readonly state: StageOrbitState;
   readonly minRadius: number;
   readonly maxRadius: number;
+  readonly onSecondaryClick?: () => void;
 }): () => void {
-  const { canvas, state, minRadius, maxRadius } = params;
+  const { canvas, state, minRadius, maxRadius, onSecondaryClick } = params;
   const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType !== 'touch' && event.button !== 0) return;
     state.dragging = true;
     state.lastPointerX = event.clientX;
     state.lastPointerY = event.clientY;
@@ -65,7 +70,10 @@ function bindPointerAndWheel(params: {
     state.lastPointerX = event.clientX;
     state.lastPointerY = event.clientY;
   };
-  const onPointerUp = () => {
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' || event.button === 0) state.dragging = false;
+  };
+  const onDragCancel = () => {
     state.dragging = false;
   };
   const onWheel = (event: WheelEvent) => {
@@ -75,14 +83,27 @@ function bindPointerAndWheel(params: {
       Math.min(maxRadius, state.cameraRadius + event.deltaY * 0.002),
     );
   };
+  const unbindSecondaryClick = onSecondaryClick
+    ? bindCanvasSecondaryClick({
+        canvas,
+        maxDragPx: STAGE_RIGHT_CLICK_MAX_DRAG_PX,
+        canStart: () => !state.dragging,
+        onSecondaryClick,
+      })
+    : () => undefined;
   canvas.addEventListener('pointerdown', onPointerDown);
   globalThis.addEventListener('pointermove', onPointerMove);
   globalThis.addEventListener('pointerup', onPointerUp);
+  globalThis.addEventListener('pointercancel', onDragCancel);
+  globalThis.addEventListener('blur', onDragCancel);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   return () => {
+    unbindSecondaryClick();
     canvas.removeEventListener('pointerdown', onPointerDown);
     globalThis.removeEventListener('pointermove', onPointerMove);
     globalThis.removeEventListener('pointerup', onPointerUp);
+    globalThis.removeEventListener('pointercancel', onDragCancel);
+    globalThis.removeEventListener('blur', onDragCancel);
     canvas.removeEventListener('wheel', onWheel);
   };
 }
@@ -92,13 +113,28 @@ export function bindStageCanvasListeners(params: {
   readonly state: StageOrbitState;
   readonly minRadius: number;
   readonly maxRadius: number;
+  readonly onSecondaryClick?: () => void;
   readonly onVisibilityResume: () => void;
   readonly onContextLost: () => void;
   readonly onResize: () => void;
 }): () => void {
-  const { canvas, state, minRadius, maxRadius, onVisibilityResume, onContextLost, onResize } =
-    params;
-  const unbindInput = bindPointerAndWheel({ canvas, state, minRadius, maxRadius });
+  const {
+    canvas,
+    state,
+    minRadius,
+    maxRadius,
+    onSecondaryClick,
+    onVisibilityResume,
+    onContextLost,
+    onResize,
+  } = params;
+  const unbindInput = bindPointerAndWheel({
+    canvas,
+    state,
+    minRadius,
+    maxRadius,
+    onSecondaryClick,
+  });
 
   const onVisibilityChange = () => {
     if (document.hidden && state.rafId !== null) {
@@ -218,7 +254,8 @@ export function createBaseOrbitControls(params: {
       state.orbitAngle = 0;
       state.orbitPitch = defaultPitch;
       state.cameraRadius = defaultRadius;
-      renderFrame(performance.now());
+      state.lastFrameMs = performance.now();
+      renderFrame(state.lastFrameMs);
     },
     resize,
   };

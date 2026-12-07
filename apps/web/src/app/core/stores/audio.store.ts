@@ -5,8 +5,11 @@ import {
   BackgroundAudioModeSchema,
   DEFAULT_BACKGROUND_MUSIC_MODE,
   DEFAULT_BACKGROUND_SFX_MODE,
+  DEFAULT_MUSIC_END_BEHAVIOR,
   MUSIC_SELECTION_ADAPTIVE,
+  type MusicEndBehavior,
   type MusicSelection,
+  parseMusicEndBehavior,
   parseMusicSelection,
 } from '@covenant/shared';
 import { PrivacyConsentStore } from './privacy-consent.store';
@@ -18,6 +21,7 @@ export const AUDIO_MUSIC_VOLUME_STORAGE_KEY = 'covenant_audio_music_volume';
 export const AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY = 'backgroundMusicMode';
 export const AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY = 'backgroundSfxMode';
 export const AUDIO_MUSIC_SELECTION_STORAGE_KEY = 'covenant_audio_music_selection';
+export const AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY = 'covenant_audio_music_end_behavior';
 
 export const DEFAULT_MUSIC_VOLUME = 0.45;
 
@@ -44,6 +48,7 @@ export class AudioStore {
     DEFAULT_BACKGROUND_SFX_MODE,
   );
   private readonly musicSelectionSignal = signal<MusicSelection>(MUSIC_SELECTION_ADAPTIVE);
+  private readonly musicEndBehaviorSignal = signal<MusicEndBehavior>(DEFAULT_MUSIC_END_BEHAVIOR);
 
   readonly muted = this.mutedSignal.asReadonly();
   readonly sfxEnabled = this.sfxEnabledSignal.asReadonly();
@@ -53,6 +58,8 @@ export class AudioStore {
   readonly backgroundSfxMode = this.backgroundSfxModeSignal.asReadonly();
   /** `adaptive` segue o diretor musical; um id de faixa fixa a música escolhida pelo jogador. */
   readonly musicSelection = this.musicSelectionSignal.asReadonly();
+  /** `repeat` repete a faixa atual; `advance` avança para a próxima faixa ao terminar. */
+  readonly musicEndBehavior = this.musicEndBehaviorSignal.asReadonly();
 
   constructor() {
     this.privacy.registerNonEssentialStorageKey(
@@ -63,6 +70,7 @@ export class AudioStore {
       AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY,
       AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY,
       AUDIO_MUSIC_SELECTION_STORAGE_KEY,
+      AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY,
     );
     this.mutedSignal.set(this.readBooleanFlag(AUDIO_MUTED_STORAGE_KEY, false));
     this.sfxEnabledSignal.set(this.readBooleanFlag(AUDIO_SFX_STORAGE_KEY, true));
@@ -82,12 +90,27 @@ export class AudioStore {
     this.musicSelectionSignal.set(
       parseMusicSelection(this.readStorageItem(AUDIO_MUSIC_SELECTION_STORAGE_KEY)),
     );
+    this.musicEndBehaviorSignal.set(
+      parseMusicEndBehavior(this.readStorageItem(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY)),
+    );
   }
 
   setMusicSelection(selection: MusicSelection): void {
     const normalized = parseMusicSelection(selection);
     this.musicSelectionSignal.set(normalized);
     this.persistValue(AUDIO_MUSIC_SELECTION_STORAGE_KEY, normalized);
+  }
+
+  setMusicEndBehavior(behavior: MusicEndBehavior): void {
+    const normalized = parseMusicEndBehavior(behavior);
+    this.musicEndBehaviorSignal.set(normalized);
+    this.persistValue(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY, normalized);
+  }
+
+  toggleMusicEndBehavior(): void {
+    const next: MusicEndBehavior =
+      this.musicEndBehaviorSignal() === 'repeat' ? 'advance' : 'repeat';
+    this.setMusicEndBehavior(next);
   }
 
   setBackgroundMusicMode(mode: BackgroundAudioMode): void {

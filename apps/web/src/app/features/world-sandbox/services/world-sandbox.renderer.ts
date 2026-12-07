@@ -24,6 +24,7 @@ import { ChibiCharacterController } from './chibi-character.controller';
 import {
   type ChibiFollowCamera,
   type GroundHeightSampler,
+  bindWorldRightClickReset,
   createChibiFollowCamera,
 } from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
@@ -141,6 +142,12 @@ function bindWorldPlayerInput(
     followCamera.camera,
     groundHeightSampler(layout),
   );
+  const unbindRightClickReset = bindWorldRightClickReset({
+    scene,
+    canvas: options.canvas,
+    camera: followCamera.camera,
+    onReset: () => followCamera.resetBehind(character.yaw),
+  });
   return {
     read: () =>
       withClickToMove(
@@ -152,6 +159,7 @@ function bindWorldPlayerInput(
     dispose: () => {
       keyboard.dispose();
       clickToMove.dispose();
+      unbindRightClickReset();
     },
   };
 }

@@ -118,4 +118,45 @@ describe('Game Audio Director Combat Playlist Rotation', () => {
     expect(director.activeTrack().id).toBe('gods-complain');
     expect(titleDeck?.loop).toBe(false);
   });
+
+  it('permite alternar entre repetir a faixa atual e avançar para a próxima ao terminar fora de combate', async () => {
+    const router = TestBed.inject(Router);
+    const director = TestBed.inject(GameAudioDirectorStore);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    await router.navigateByUrl('/inicio');
+    TestBed.tick();
+    flushInitialRequests(httpMock);
+
+    director.unlockFromUserGesture();
+    await Promise.resolve();
+    const hubDeck = mockAudio.created[0];
+    expect(director.activeTrack().id).toBe('hub-ascent');
+    expect(director.musicEndBehavior()).toBe('repeat');
+    expect(hubDeck?.loop).toBe(true);
+
+    director.toggleMusicEndBehavior();
+    TestBed.tick();
+    await Promise.resolve();
+    expect(director.musicEndBehavior()).toBe('advance');
+    expect(hubDeck?.loop).toBe(false);
+
+    await advanceTrackOnEnded(hubDeck);
+    expect(director.activeTrack().id).toBe('meadow-morning');
+    expect(director.musicSelection()).toBe('meadow-morning');
+
+    const nextDeck = mockAudio.created[1];
+    expect(nextDeck?.loop).toBe(false);
+    await advanceTrackOnEnded(nextDeck);
+    expect(director.activeTrack().id).toBe('paz-do-campo');
+
+    director.toggleMusicEndBehavior();
+    TestBed.tick();
+    await Promise.resolve();
+    expect(director.musicEndBehavior()).toBe('repeat');
+    expect(hubDeck?.loop).toBe(true);
+
+    await advanceTrackOnEnded(hubDeck);
+    expect(director.activeTrack().id).toBe('paz-do-campo');
+  });
 });

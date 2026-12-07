@@ -125,6 +125,20 @@ function applyStagePalette(
   stage.rimLight.diffuse = color3FromHexInt(next.primary);
 }
 
+function presentStageLook(
+  runtime: StudioAvatarRuntime,
+  look: CharacterKitLook,
+  state: StageOrbitState,
+  options: CharacterHologramSceneOptions,
+): void {
+  void showStudioLook({
+    runtime,
+    look,
+    isDisposed: () => state.disposed,
+    onMediaState: watchedMediaState(state, options),
+  });
+}
+
 function buildController(params: {
   readonly options: CharacterHologramSceneOptions;
   readonly scene: Scene;
@@ -132,50 +146,24 @@ function buildController(params: {
   readonly stage: ReturnType<typeof buildStageObjects>;
   readonly runtime: StudioAvatarRuntime;
   readonly state: StageOrbitState;
-  readonly defaultPitch: number;
-  readonly defaultRadius: number;
-  readonly renderFrame: (now: number) => void;
+  readonly controls: ReturnType<typeof createBaseOrbitControls>;
   readonly cleanupListeners: () => void;
-  readonly resize: () => void;
 }): CharacterHologramSceneController {
-  const {
-    options,
-    scene,
-    engine,
-    stage,
-    runtime,
-    state,
-    defaultPitch,
-    defaultRadius,
-    renderFrame,
-    cleanupListeners,
-    resize,
-  } = params;
+  const { options, scene, engine, stage, runtime, state, controls, cleanupListeners } = params;
   let activeLook: CharacterKitLook = options.look;
   let activeOrigin = options.originKey;
   return {
     setLook(nextLook) {
       activeLook = nextLook;
       applyStagePalette(stage, activeLook.bodyModel, activeOrigin);
-      void showStudioLook({
-        runtime,
-        look: activeLook,
-        isDisposed: () => state.disposed,
-        onMediaState: watchedMediaState(state, options),
-      });
+      presentStageLook(runtime, activeLook, state, options);
     },
     setOriginKey(nextOrigin) {
       activeOrigin = nextOrigin;
       applyStagePalette(stage, activeLook.bodyModel, activeOrigin);
     },
     selectAnimation: (index) => selectStudioClip(runtime, index),
-    ...createBaseOrbitControls({
-      state,
-      renderFrame,
-      defaultPitch,
-      defaultRadius,
-      resize,
-    }),
+    ...controls,
     dispose() {
       if (state.disposed) return;
       state.disposed = true;
@@ -187,17 +175,58 @@ function buildController(params: {
   };
 }
 
+function createStageSecondaryHandler(
+  state: StageOrbitState,
+  controls: ReturnType<typeof createBaseOrbitControls>,
+  onAutoRotateChange?: (autoRotate: boolean) => void,
+): () => void {
+  return () => {
+    const nextAutoRotate = !state.autoRotate;
+    controls.setAutoRotate(nextAutoRotate);
+    onAutoRotateChange?.(nextAutoRotate);
+    controls.resetCamera();
+  };
+}
+
+function bindAndStartStage(params: {
+  readonly options: CharacterHologramSceneOptions;
+  readonly engine: Engine;
+  readonly state: StageOrbitState;
+  readonly minRadius: number;
+  readonly maxRadius: number;
+  readonly renderFrame: (now: number) => void;
+  readonly controls: ReturnType<typeof createBaseOrbitControls>;
+  readonly resize: () => void;
+}): () => void {
+  const { options, engine, state, minRadius, maxRadius, renderFrame, controls, resize } = params;
+  const startLoop = startStageRafLoop({ state, renderFrame });
+  const contextObs = engine.onContextLostObservable.add(() => options.onContextLost());
+  const cleanupListeners = bindStageCanvasListeners({
+    canvas: options.canvas,
+    state,
+    minRadius,
+    maxRadius,
+    onSecondaryClick: createStageSecondaryHandler(state, controls, options.onAutoRotateChange),
+    onVisibilityResume: startLoop,
+    onContextLost: options.onContextLost,
+    onResize: resize,
+  });
+  startLoop();
+  return () => {
+    engine.onContextLostObservable.remove(contextObs);
+    cleanupListeners();
+  };
+}
+
 export function mountCharacterHologramScene(
   options: CharacterHologramSceneOptions,
 ): CharacterHologramSceneController {
   const { canvas } = options;
-  const framing = resolveStageFraming(options.stageStyle);
-  const { defaultPitch, defaultRadius, targetY, minRadius, maxRadius } = framing;
-
+  const { defaultPitch, defaultRadius, targetY, minRadius, maxRadius } = resolveStageFraming(
+    options.stageStyle,
+  );
   const { engine, scene, camera } = createBabylonStageAndCamera(canvas, options.tier);
-  if (options.enablePhysics) {
-    void enableStageHavokPhysics(scene);
-  }
+  if (options.enablePhysics) void enableStageHavokPhysics(scene);
   const stage = buildStageObjects(scene, options);
   const state = createStageOrbitState({
     autoRotate: options.autoRotate,
@@ -218,24 +247,24 @@ export function mountCharacterHologramScene(
     targetY,
     onLowFps: options.onLowFps,
   });
-  const startLoop = startStageRafLoop({ state, renderFrame });
-  const contextObs = engine.onContextLostObservable.add(() => options.onContextLost());
-  const cleanupListeners = bindStageCanvasListeners({
-    canvas,
+  const controls = createBaseOrbitControls({
+    state,
+    renderFrame,
+    defaultPitch,
+    defaultRadius,
+    resize,
+  });
+  const cleanupListeners = bindAndStartStage({
+    options,
+    engine,
     state,
     minRadius,
     maxRadius,
-    onVisibilityResume: startLoop,
-    onContextLost: options.onContextLost,
-    onResize: resize,
+    renderFrame,
+    controls,
+    resize,
   });
-  startLoop();
-  void showStudioLook({
-    runtime,
-    look: options.look,
-    isDisposed: () => state.disposed,
-    onMediaState: watchedMediaState(state, options),
-  });
+  presentStageLook(runtime, options.look, state, options);
   return buildController({
     options,
     scene,
@@ -243,13 +272,7 @@ export function mountCharacterHologramScene(
     stage,
     runtime,
     state,
-    defaultPitch,
-    defaultRadius,
-    renderFrame,
-    cleanupListeners: () => {
-      engine.onContextLostObservable.remove(contextObs);
-      cleanupListeners();
-    },
-    resize,
+    controls,
+    cleanupListeners,
   });
 }

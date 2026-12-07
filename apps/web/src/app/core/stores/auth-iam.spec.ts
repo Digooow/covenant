@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { routes } from '../../app.routes';
 import { createAccountFixture } from '../../testing/test-fixtures.spec-helper';
+import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
 import { AuthStore } from './auth.store';
 import { SecurityIamStore } from './security-iam.store';
 
@@ -271,5 +272,26 @@ describe('AuthStore & SecurityIamStore', () => {
     await expect(first).resolves.toBeUndefined();
     expect(auth.isAuthenticated()).toBe(true);
     expect(auth.account()?.role).toBe('ADMIN');
+  });
+
+  it('builds safe Google OAuth start URLs preserving /inicio or protected targetRoute', () => {
+    expect(buildGoogleOAuthStartUrl('/')).toBe('/api/v1/auth/google/start');
+    expect(buildGoogleOAuthStartUrl('/inicio')).toBe(
+      '/api/v1/auth/google/start?returnTo=%2Finicio',
+    );
+    expect(buildGoogleOAuthStartUrl('//evil.com')).toBe('/api/v1/auth/google/start');
+
+    const auth = TestBed.inject(AuthStore);
+    const originalUrl = `${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`;
+    globalThis.history.replaceState(null, '', '/inicio');
+    try {
+      expect(auth.resolveGoogleStartUrl()).toBe('/api/v1/auth/google/start?returnTo=%2Finicio');
+      auth.requestAccountAccess('Explorar', 'Entrar', '/mundo/explorar');
+      expect(auth.resolveGoogleStartUrl()).toBe(
+        '/api/v1/auth/google/start?returnTo=%2Fmundo%2Fexplorar',
+      );
+    } finally {
+      globalThis.history.replaceState(null, '', originalUrl || '/');
+    }
   });
 });

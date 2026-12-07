@@ -323,5 +323,26 @@ describe('Covenant API E2E (Simulated Google OAuth PKCE & Session Cache)', () =>
     expect(replayRes.headers['location']).toContain(
       'authError=oauth_state_invalid',
     );
+
+    const returnToStart = await request(app.getHttpServer())
+      .get('/api/v1/auth/google/start?returnTo=/inicio')
+      .expect(302);
+    const returnToState =
+      new URL(returnToStart.headers['location'] as string).searchParams.get(
+        'state',
+      ) ?? '';
+    const returnToBind = extractCookiePair(
+      returnToStart.headers,
+      'covenant_oauth_bind',
+    );
+    const returnToCallback = await request(app.getHttpServer())
+      .get(
+        `/api/v1/auth/google/callback?code=oauth_code_2&state=${returnToState}`,
+      )
+      .set('Cookie', returnToBind ?? '')
+      .expect(302);
+    expect(returnToCallback.headers['location']).toBe(
+      'http://127.0.0.1:4200/inicio',
+    );
   });
 });

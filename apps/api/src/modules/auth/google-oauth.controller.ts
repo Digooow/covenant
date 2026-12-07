@@ -12,6 +12,8 @@ import { Throttle } from '@nestjs/throttler';
 import {
   type GoogleOAuthCallbackQuery,
   GoogleOAuthCallbackQuerySchema,
+  type GoogleOAuthStartQuery,
+  GoogleOAuthStartQuerySchema,
 } from '@covenant/shared';
 import type { Request, Response } from 'express';
 import {
@@ -42,9 +44,21 @@ export class GoogleOAuthController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Get('start')
   async startGoogleAuth(
+    @Query(new ZodValidationPipe(GoogleOAuthStartQuerySchema))
+    query: GoogleOAuthStartQuery,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
+    if (!this.googleOAuth.isConfigured()) {
+      res.redirect(
+        this.googleOAuth.buildFrontendErrorRedirect(
+          'google_not_configured',
+          query.returnTo,
+        ),
+      );
+      return;
+    }
+
     const { sessionCookieName } = this.sessionService.getCookieNames();
     const rawSid = readSessionCookie(req, sessionCookieName);
     const existingSession =
@@ -55,7 +69,10 @@ export class GoogleOAuthController {
         : null;
 
     const { authorizeUrl, bindCookieValue } =
-      await this.googleOAuth.createAuthorizationRequest(linkAccountId);
+      await this.googleOAuth.createAuthorizationRequest(
+        linkAccountId,
+        query.returnTo,
+      );
 
     writeOAuthBindCookie(res, this.sessionService, bindCookieValue);
     res.redirect(authorizeUrl);
@@ -70,12 +87,19 @@ export class GoogleOAuthController {
     @Req() req: RequestWithTrace,
     @Res() res: Response,
   ): Promise<void> {
-    const baseRedirect = this.googleOAuth.getFrontendRedirectBase();
     const oauthBindCookieName = clearOAuthBindCookie(res, this.sessionService);
     const bindCookie = readSessionCookie(req, oauthBindCookieName);
 
     if (query.error || !query.code || !query.state) {
-      res.redirect(`${baseRedirect}/?authError=google_cancelled`);
+      const returnPath = query.state
+        ? await this.googleOAuth.consumeCancelledReturnPath(query.state)
+        : '/';
+      res.redirect(
+        this.googleOAuth.buildFrontendErrorRedirect(
+          'google_cancelled',
+          returnPath,
+        ),
+      );
       return;
     }
 
@@ -98,7 +122,9 @@ export class GoogleOAuthController {
 
       res.redirect(outcome.redirectUrl);
     } catch {
-      res.redirect(`${baseRedirect}/?authError=google_auth_failed`);
+      res.redirect(
+        this.googleOAuth.buildFrontendErrorRedirect('google_auth_failed'),
+      );
     }
   }
 

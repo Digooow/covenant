@@ -15,6 +15,10 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
     prisma.accountOAuthAccount.findUnique.mockResolvedValueOnce({
       accountId,
     } as never);
+    prisma.accountOAuthAccount.findFirst.mockResolvedValueOnce({
+      id: 'oauth-row-1',
+      providerAccountId: 'sub-1',
+    } as never);
     prisma.accountOAuthAccount.create.mockResolvedValue({} as never);
     prisma.accountOAuthAccount.deleteMany.mockResolvedValue({ count: 1 });
 
@@ -25,6 +29,10 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
     });
     expect(await repo.findOwnerByGoogleAccountId('sub-1')).toEqual({
       accountId,
+    });
+    expect(await repo.findGoogleLinkByAccountId(accountId)).toEqual({
+      id: 'oauth-row-1',
+      providerAccountId: 'sub-1',
     });
 
     await repo.createGoogleLink({

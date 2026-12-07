@@ -1,6 +1,5 @@
 <form class="creator-stage" (submit)="onSubmit($event)" novalidate>
   <cov-character-avatar-preview
-    #avatarStageRef
     [appearance]="store.draftAppearance()"
     [displayName]="store.draftName()"
     [originKey]="store.draftOriginKey()"
@@ -21,44 +20,6 @@
           } @else if (mut.status === 'success') {
             <p class="creator-feedback creator-feedback--ok" aria-live="polite">{{ mut.message }}</p>
           }
-        }
-
-        @if (avatarStage()?.canUseWebGl()) {
-          <fieldset class="creator-orbit-controls">
-            <legend class="visually-hidden">Controles do modelo 3D</legend>
-            <button
-              type="button"
-              class="creator-orbit-arrow"
-              aria-label="Girar personagem para a esquerda"
-              (click)="nudgeAvatar(-0.45)"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              class="creator-orbit-pill"
-              [attr.aria-pressed]="avatarStage()?.autoRotate()"
-              (click)="toggleAvatarRotate()"
-            >
-              {{ avatarStage()?.autoRotate() ? 'Pausar Giro' : 'Girar' }}
-            </button>
-            <button
-              type="button"
-              class="creator-orbit-pill"
-              aria-label="Resetar rotação do personagem"
-              (click)="resetAvatarCamera()"
-            >
-              ⟲
-            </button>
-            <button
-              type="button"
-              class="creator-orbit-arrow"
-              aria-label="Girar personagem para a direita"
-              (click)="nudgeAvatar(0.45)"
-            >
-              ›
-            </button>
-          </fieldset>
         }
 
         <div class="creator-actions">

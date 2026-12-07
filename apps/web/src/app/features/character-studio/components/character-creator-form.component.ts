@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AudioEngineService } from '../../../core/audio/audio-engine.service';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { CharacterStudioStore } from '../services/character-studio.store';
 import { CharacterAvatarPreviewComponent } from './character-avatar-preview.component';
@@ -22,23 +21,6 @@ import { CreatorIdentityPanelComponent } from './creator-identity-panel.componen
 export class CharacterCreatorFormComponent {
   readonly store = inject(CharacterStudioStore);
   readonly auth = inject(AuthStore);
-  private readonly audioEngine = inject(AudioEngineService);
-  readonly avatarStage = viewChild<CharacterAvatarPreviewComponent>('avatarStageRef');
-
-  nudgeAvatar(delta: number): void {
-    this.avatarStage()?.onNudge(delta);
-    this.audioEngine.playUiTone('click');
-  }
-
-  toggleAvatarRotate(): void {
-    this.avatarStage()?.onToggleAutoRotate();
-    this.audioEngine.playUiTone('click');
-  }
-
-  resetAvatarCamera(): void {
-    this.avatarStage()?.onResetCamera();
-    this.audioEngine.playUiTone('click');
-  }
 
   onSubmit(event: Event): void {
     event.preventDefault();

@@ -52,18 +52,22 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  it('lista o modo adaptativo e todas as faixas do catálogo no seletor', () => {
+  it('lista todas as faixas únicas do catálogo no seletor sem opção Adaptativa repetida', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/inicio');
     const { root } = render();
     const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
     expect(select).not.toBeNull();
-    expect(select.options).toHaveLength(MUSIC_TRACKS.length + 1);
-    expect(select.options[0]?.textContent?.trim()).toBe('Adaptativa (Oficial)');
+    expect(select.options).toHaveLength(MUSIC_TRACKS.length);
+    const optionTexts = Array.from(select.options).map((opt) => opt.textContent?.trim());
+    expect(optionTexts.some((text) => text?.includes('Adaptativa'))).toBe(false);
+    expect(select.value).toBe('hub-ascent');
     const optgroups = Array.from(select.querySelectorAll('optgroup'));
     expect(optgroups).toHaveLength(MUSIC_TRACK_GROUPS.length);
     expect(optgroups.some((group) => group.label === 'Cavernas, Submundo & Inferno')).toBe(true);
   });
 
-  it('troca a música pelo seletor, pelo botão de próxima faixa e volta ao adaptativo', () => {
+  it('troca a música pelo seletor, alterna entre repetir e trocar ao fim e volta ao modo por tela', () => {
     const { fixture, root } = render();
     const director = TestBed.inject(GameAudioDirectorStore);
     const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
@@ -78,13 +82,33 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     const buttons = Array.from(
       root.querySelectorAll('#cov-settings-popover .hud-settings-option'),
     ) as HTMLButtonElement[];
+    expect(buttons.some((btn) => btn.textContent?.trim() === 'Adaptativa')).toBe(false);
+
     buttons.find((btn) => btn.textContent?.includes('Trocar faixa'))?.click();
     fixture.detectChanges();
     expect(director.musicSelection()).toBe('covenant-reigns');
+    expect(select.value).toBe('covenant-reigns');
 
-    buttons.find((btn) => btn.textContent?.trim() === 'Adaptativa')?.click();
+    const endBehaviorBtn = buttons.find((btn) => btn.textContent?.includes('Ao fim:')) as
+      HTMLButtonElement | undefined;
+    expect(endBehaviorBtn?.textContent?.trim()).toBe('Ao fim: Repetir');
+    expect(endBehaviorBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    endBehaviorBtn?.click();
+    fixture.detectChanges();
+    expect(director.musicEndBehavior()).toBe('advance');
+    expect(endBehaviorBtn?.textContent?.trim()).toBe('Ao fim: Trocar');
+    expect(endBehaviorBtn?.getAttribute('aria-pressed')).toBe('true');
+
+    const lockToggle = Array.from(
+      root.querySelectorAll('#cov-settings-popover .hud-settings-toggle'),
+    ).find((btn) =>
+      btn.textContent?.includes('Travar fundo e música por tela'),
+    ) as HTMLButtonElement;
+    lockToggle.click();
     fixture.detectChanges();
     expect(director.musicSelection()).toBe('adaptive');
+    expect(director.musicEndBehavior()).toBe('repeat');
   });
 
   it('desabilita o seletor quando a música está desligada', () => {
@@ -154,9 +178,11 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     ).find((btn) =>
       btn.textContent?.includes('Travar fundo e música por tela'),
     ) as HTMLButtonElement;
+    const select = root.querySelector('#cov-music-track') as HTMLSelectElement;
     expect(lockToggle.getAttribute('aria-pressed')).toBe('true');
     expect(scenarioStore.resolveEffectiveScenarioId()).toBe('portal');
     expect(director.activeTrack().id).toBe('hub-ascent');
+    expect(select.value).toBe('hub-ascent');
 
     lockToggle.click();
     fixture.detectChanges();
@@ -176,5 +202,6 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
     expect(scenarioStore.resolveEffectiveScenarioId()).toBe('vale');
     expect(director.musicSelection()).toBe('adaptive');
     expect(director.activeTrack().id).toBe('meadow-morning');
+    expect(select.value).toBe('meadow-morning');
   });
 });

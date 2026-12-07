@@ -204,6 +204,10 @@ describe('GoogleOAuthService (OIDC RS256 verification & safe account linking)', 
             return 'google-secret-xyz';
           case 'GOOGLE_REDIRECT_URI':
             return 'http://127.0.0.1:4200/api/v1/auth/google/callback';
+          case 'SESSION_TTL_SEC':
+            return 900;
+          case 'REFRESH_TTL_DAYS':
+            return 7;
           default:
             return '';
         }
@@ -286,5 +290,171 @@ describe('GoogleOAuthService (OIDC RS256 verification & safe account linking)', 
     expect(exchangeAuthorizationCode).toHaveBeenCalledTimes(1);
     expect(first.sessionSid).toBe('sid-1');
     expect(second.redirectUrl).toContain('authError=oauth_state_invalid');
+  });
+
+  it('normalizes accented/emoji Google names, blocks linking a second Google account, and sanitizes returnTo redirects', async () => {
+    const configMock = {
+      get: jest.fn((key: keyof ApiEnvConfig) => {
+        switch (key) {
+          case 'APP_ENCRYPTION_KEY':
+            return '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+          case 'WEBAUTHN_ORIGIN':
+            return 'http://127.0.0.1:4200';
+          case 'GOOGLE_CLIENT_ID':
+            return 'google-client-123';
+          case 'GOOGLE_CLIENT_SECRET':
+            return 'google-secret-xyz';
+          case 'GOOGLE_REDIRECT_URI':
+            return 'http://127.0.0.1:4200/api/v1/auth/google/callback';
+          case 'SESSION_TTL_SEC':
+            return 900;
+          case 'REFRESH_TTL_DAYS':
+            return 7;
+          default:
+            return '';
+        }
+      }),
+    } as unknown as ConfigService<ApiEnvConfig, true>;
+
+    const createGoogleAccountWithOutbox = jest
+      .fn()
+      .mockImplementation(
+        (params: { readonly username: string; readonly email: string }) =>
+          Promise.resolve({
+            status: 'created' as const,
+            account: {
+              id: '550e8400-e29b-41d4-a716-446655440010',
+              username: params.username,
+              email: params.email,
+              emailVerifiedAt: new Date(),
+              mfaEnabled: false,
+              role: 'PLAYER' as const,
+              lastMapId: 'covenant-haven',
+              lastX: 400,
+              lastY: 320,
+              createdAt: new Date(),
+            },
+          }),
+      );
+    const createGoogleLink = jest.fn();
+    const accountOAuthRepoMock = {
+      findAccountByGoogleAccountId: jest.fn().mockResolvedValue(null),
+      findOwnerByGoogleAccountId: jest.fn().mockResolvedValue(null),
+      findGoogleLinkByAccountId: jest.fn().mockResolvedValue({
+        id: 'oauth-existing',
+        providerAccountId: 'google-sub-original',
+      }),
+      createGoogleLink,
+      createGoogleAccountWithOutbox,
+    } as unknown as AccountOAuthRepository;
+    const accountRepoMock = {
+      findAuthRecordByEmail: jest.fn().mockResolvedValue(null),
+    } as unknown as AccountRepository;
+
+    const redisStore = new Map<string, string>();
+    const redisMock = {
+      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
+        redisStore.set(key, JSON.stringify(value));
+        return Promise.resolve();
+      }),
+      setStringEx: jest.fn().mockResolvedValue(undefined),
+      addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
+      consumeJson: jest.fn((key: string) => {
+        const raw = redisStore.get(key);
+        redisStore.delete(key);
+        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
+      }),
+    } as unknown as RedisService;
+
+    const crypto = new CryptoService(configMock);
+    const sessionService = new SessionService(redisMock, crypto, configMock);
+    const service = new GoogleOAuthService(
+      redisMock,
+      crypto,
+      configMock,
+      new GoogleOAuthHttpClient(),
+      new GoogleOidcVerifier(redisMock),
+      new GoogleAccountLinker(
+        accountRepoMock,
+        accountOAuthRepoMock,
+        new AccountSessionIssuer(
+          {
+            createRefreshToken: jest.fn().mockResolvedValue(undefined),
+          } as unknown as AuthTokenRepository,
+          crypto,
+          sessionService,
+          configMock,
+        ),
+        new AuthOutboxPublisher(crypto),
+      ),
+    );
+
+    const accentedOutcome = await service.resolveAccount(
+      {
+        iss: 'https://accounts.google.com',
+        aud: 'google-client-123',
+        sub: 'google-sub-accent',
+        email: 'joao@example.com',
+        email_verified: true,
+        nonce: 'n1',
+        exp: Math.floor(Date.now() / 1000) + 300,
+        name: 'João Conceição',
+      },
+      null,
+      null,
+      '/inicio',
+    );
+    expect(createGoogleAccountWithOutbox).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'Joao_Conceicao' }),
+    );
+    expect(accentedOutcome.redirectUrl).toBe('http://127.0.0.1:4200/inicio');
+
+    await service.resolveAccount(
+      {
+        iss: 'https://accounts.google.com',
+        aud: 'google-client-123',
+        sub: 'google-sub-emoji',
+        email: 'hero@example.com',
+        email_verified: true,
+        nonce: 'n2',
+        exp: Math.floor(Date.now() / 1000) + 300,
+        name: '✨🎮✨',
+      },
+      null,
+      null,
+      '/mundo/explorar',
+    );
+    expect(createGoogleAccountWithOutbox).toHaveBeenLastCalledWith(
+      expect.objectContaining({ username: 'hero' }),
+    );
+
+    const duplicateLinkOutcome = await service.resolveAccount(
+      {
+        iss: 'https://accounts.google.com',
+        aud: 'google-client-123',
+        sub: 'google-sub-second',
+        email: 'other@example.com',
+        email_verified: true,
+        nonce: 'n3',
+        exp: Math.floor(Date.now() / 1000) + 300,
+      },
+      '550e8400-e29b-41d4-a716-446655440010',
+      null,
+      '/inicio',
+    );
+    expect(duplicateLinkOutcome.redirectUrl).toBe(
+      'http://127.0.0.1:4200/inicio?authError=google_already_linked',
+    );
+    expect(createGoogleLink).not.toHaveBeenCalled();
+
+    const started = await service.createAuthorizationRequest(null, '/inicio');
+    const startedState =
+      new URL(started.authorizeUrl).searchParams.get('state') ?? '';
+    expect(await service.consumeCancelledReturnPath(startedState)).toBe(
+      '/inicio',
+    );
+    expect(
+      service.buildFrontendErrorRedirect('google_cancelled', '/mundo/explorar'),
+    ).toBe('http://127.0.0.1:4200/?authError=google_cancelled');
   });
 });

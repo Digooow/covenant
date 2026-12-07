@@ -18,6 +18,7 @@ import {
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../http/api-error.util';
+import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
 import { AuthStore } from './auth.store';
 
 export type SecurityOverviewState =
@@ -212,7 +213,7 @@ export class SecurityIamStore {
   }
 
   linkGoogle(): void {
-    globalThis.location.assign('/api/v1/auth/google/start');
+    globalThis.location.assign(buildGoogleOAuthStartUrl(globalThis.location?.pathname));
   }
 
   async unlinkGoogle(): Promise<void> {

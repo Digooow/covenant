@@ -1,7 +1,19 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, inject } from '@angular/core';
-import { type AuthSessionResponse, AuthSessionResponseSchema } from '@covenant/shared';
+import {
+  type AuthSessionResponse,
+  AuthSessionResponseSchema,
+  SAFE_INTERNAL_ROUTE_PATTERN,
+} from '@covenant/shared';
 import { Observable, finalize, shareReplay } from 'rxjs';
+
+export function buildGoogleOAuthStartUrl(preferredPath?: string): string {
+  const candidate = preferredPath?.trim() ?? '';
+  if (!candidate || candidate === '/' || !SAFE_INTERNAL_ROUTE_PATTERN.test(candidate)) {
+    return '/api/v1/auth/google/start';
+  }
+  return `/api/v1/auth/google/start?returnTo=${encodeURIComponent(candidate)}`;
+}
 
 const AUTH_SYNC_CHANNEL_NAME = 'covenant_auth_sync';
 const AUTH_REFRESH_LOCK_NAME = 'covenant-auth-refresh';
@@ -145,6 +157,8 @@ export class AuthCrossTabSyncService implements OnDestroy {
         return 'Esta conta Google já está vinculada a outra conta.';
       case 'verify_email_before_google_link':
         return 'Verifique o e-mail da sua conta antes de vincular o Google.';
+      case 'google_not_configured':
+        return 'Login com Google ainda não está habilitado neste servidor.';
       default:
         return 'Não foi possível autenticar com o Google. Tente novamente.';
     }

@@ -165,6 +165,9 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
         originKey: this.originKey(),
         stageStyle: isFullscreen ? 'pavilion' : 'hologram',
         enablePhysics: isFullscreen,
+        onAutoRotateChange: (next) => {
+          if (!this.disposed) this.autoRotate.set(next);
+        },
         onMediaStateChange: (next) => {
           if (!this.disposed) this.mediaState.set(next);
         },

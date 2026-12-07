@@ -36,6 +36,11 @@ describe('CharacterStudioPageComponent', () => {
     expect(compiled.querySelectorAll('.creator-origin-card')).toHaveLength(3);
     expect(compiled.querySelectorAll('.creator-attr-row')).toHaveLength(7);
     expect(compiled.querySelector('.creator-underline-input')).not.toBeNull();
+    expect(compiled.querySelector('.creator-orbit-controls')).toBeNull();
+    expect(compiled.querySelector('.creator-back-btn')?.textContent).toContain('Voltar');
+    expect(compiled.querySelector('.creator-submit-btn')?.textContent).toContain(
+      'Criar Personagem',
+    );
     expect(compiled.querySelector('cov-character-radar-chart')).toBeNull();
     expect(compiled.querySelector('.audio-quick-trigger')?.textContent).toContain(
       'Ao minimizar: Parar',

@@ -7,6 +7,9 @@ import { RedisService } from '../../infra/redis.service';
 import {
   GoogleAccountLinker,
   type GoogleAccountResolutionResult,
+  buildGoogleRedirectUrl,
+  resolvePublicOAuthReturnPath,
+  sanitizeOAuthReturnPath,
 } from './google-account-linker.service';
 import { GoogleOAuthHttpClient } from './google-oauth-http.client';
 import {
@@ -28,6 +31,7 @@ interface StoredOAuthState {
   readonly nonce: string;
   readonly bindHash: string;
   readonly linkAccountId: string | null;
+  readonly returnPath?: string;
 }
 
 @Injectable()
@@ -55,7 +59,26 @@ export class GoogleOAuthService {
     return this.config.get('WEBAUTHN_ORIGIN', { infer: true }).trim();
   }
 
-  async createAuthorizationRequest(linkAccountId: string | null): Promise<{
+  buildFrontendErrorRedirect(errorCode: string, returnTo?: string): string {
+    const returnPath = resolvePublicOAuthReturnPath(
+      sanitizeOAuthReturnPath(returnTo),
+    );
+    return buildGoogleRedirectUrl(this.getFrontendRedirectBase(), returnPath, {
+      authError: errorCode,
+    });
+  }
+
+  async consumeCancelledReturnPath(state: string): Promise<string> {
+    const stored = await this.redis.consumeJson<StoredOAuthState>(
+      this.stateKey(state),
+    );
+    return sanitizeOAuthReturnPath(stored?.returnPath);
+  }
+
+  async createAuthorizationRequest(
+    linkAccountId: string | null,
+    returnTo?: string,
+  ): Promise<{
     readonly authorizeUrl: string;
     readonly bindCookieValue: string;
   }> {
@@ -69,12 +92,14 @@ export class GoogleOAuthService {
     const nonce = randomBytes(24).toString('base64url');
     const codeVerifier = randomBytes(48).toString('base64url');
     const bindCookieValue = randomBytes(24).toString('base64url');
+    const returnPath = sanitizeOAuthReturnPath(returnTo);
 
     const stored: StoredOAuthState = {
       codeVerifier,
       nonce,
       bindHash: this.crypto.sha256Hex(bindCookieValue),
       linkAccountId,
+      returnPath,
     };
 
     await this.redis.setJsonEx(
@@ -113,7 +138,6 @@ export class GoogleOAuthService {
     readonly bindCookieValue: string | undefined;
     readonly traceId: string | null;
   }): Promise<GoogleAccountResolutionResult> {
-    const baseRedirect = this.getFrontendRedirectBase();
     const stateRedisKey = this.stateKey(params.state);
     const stored =
       await this.redis.consumeJson<StoredOAuthState>(stateRedisKey);
@@ -126,7 +150,12 @@ export class GoogleOAuthService {
         stored.bindHash,
       )
     ) {
-      return { redirectUrl: `${baseRedirect}/?authError=oauth_state_invalid` };
+      return {
+        redirectUrl: this.buildFrontendErrorRedirect(
+          'oauth_state_invalid',
+          stored?.returnPath,
+        ),
+      };
     }
 
     const clientId = this.config
@@ -154,19 +183,26 @@ export class GoogleOAuthService {
       fetchJwks: () => this.httpClient.fetchJwks(),
     });
 
-    return this.resolveAccount(claims, stored.linkAccountId, params.traceId);
+    return this.resolveAccount(
+      claims,
+      stored.linkAccountId,
+      params.traceId,
+      stored.returnPath,
+    );
   }
 
   resolveAccount(
     claims: VerifiedGoogleClaims,
     linkAccountId: string | null,
     traceId: string | null,
+    returnPath = '/',
   ): Promise<GoogleAccountResolutionResult> {
     return this.accountLinker.resolveAccount(
       claims,
       linkAccountId,
       traceId,
       this.getFrontendRedirectBase(),
+      returnPath,
     );
   }
 

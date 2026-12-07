@@ -45,7 +45,6 @@ export class HudSettingsMenuComponent {
 
   readonly perfOptions = PERF_OPTIONS;
   readonly musicGroups = MUSIC_TRACK_GROUPS;
-  readonly adaptiveSelection = MUSIC_SELECTION_ADAPTIVE;
   readonly displayedScenarioId = computed(() => this.scenarioStore.resolveEffectiveScenarioId());
   readonly isScreenSyncLocked = computed(
     () =>
@@ -62,6 +61,7 @@ export class HudSettingsMenuComponent {
     }
     this.scenarioStore.selectScenario('contextual');
     this.audioDirector.selectMusic(MUSIC_SELECTION_ADAPTIVE);
+    this.audio.setMusicEndBehavior('repeat');
   }
 
   openPrivacyDialog(): void {

@@ -17,6 +17,7 @@ const TEST_STORAGE_KEYS = [
   'covenant_audio_music',
   'covenant_audio_music_volume',
   'covenant_audio_music_selection',
+  'covenant_audio_music_end_behavior',
   'covenant_lgpd_ack',
   'covenant_active_character',
   'covenant_systems_sidebar_pinned',

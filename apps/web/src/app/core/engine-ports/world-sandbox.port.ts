@@ -44,6 +44,7 @@ export interface WorldSandboxSceneOptions {
   readonly mapId: WorldMapId;
   readonly touchInput: WorldMoveInputSource;
   readonly tier: HardwareTier;
+  readonly coarsePointer: boolean;
   readonly reducedMotion: boolean;
   readonly look: CharacterKitLook;
   readonly sync: WorldSyncPort;

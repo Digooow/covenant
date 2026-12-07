@@ -29,7 +29,12 @@ import {
   shortestAngleDelta,
   yawFromPlanarVelocity,
 } from './services/chibi-locomotion.model';
-import { WORLD_FOLLOW_CAMERA, betaClearingGround } from './services/chibi-follow-camera';
+import {
+  CAMERA_ROTATE_BUTTON,
+  WORLD_FOLLOW_CAMERA,
+  betaClearingGround,
+  worldCameraInputMap,
+} from './services/chibi-follow-camera';
 import { LOCAL_AVATAR_LOD, REMOTE_AVATAR_LOD } from './services/local-avatar.slot';
 import { createRemoteAvatarsView } from './services/remote-avatars.view';
 import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
@@ -136,6 +141,22 @@ describe('Chibi locomotion model', () => {
     const eyeY = pose.target.y + pose.radius * Math.cos(lifted);
     expect(eyeY).toBeCloseTo(2 + WORLD_FOLLOW_CAMERA.GROUND_CLEARANCE_M);
     expect(betaClearingGround(pose, () => 50)).toBe(WORLD_FOLLOW_CAMERA.MIN_BETA_RAD);
+  });
+
+  it('rotates the camera with the right mouse button and leaves the left one free', () => {
+    const desktop = worldCameraInputMap(false);
+    expect(desktop).toContainEqual({
+      source: 'pointer',
+      button: CAMERA_ROTATE_BUTTON.MOUSE,
+      interaction: 'rotate',
+    });
+    expect(desktop.some((entry) => entry.source === 'pointer' && entry.button === 0)).toBe(false);
+    expect(desktop.some((entry) => entry.interaction === 'pan')).toBe(false);
+    expect(worldCameraInputMap(true)).toContainEqual({
+      source: 'pointer',
+      button: CAMERA_ROTATE_BUTTON.TOUCH,
+      interaction: 'rotate',
+    });
   });
 
   it('turns through the shortest arc and keeps yaw when nearly stopped', () => {

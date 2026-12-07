@@ -3,7 +3,7 @@ import {
   type CharacterKitLook,
   type WorldMapLayout,
   getWorldMapLayout,
-  sampleTerrainHeight,
+  sampleSurfaceHeight,
 } from '@covenant/shared';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -81,7 +81,7 @@ function createWorldGround(
 }
 
 function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
-  return (x, z) => Math.max(layout.waterLevelM, sampleTerrainHeight(layout, x, z));
+  return (x, z) => Math.max(layout.waterLevelM, sampleSurfaceHeight(layout, { x, z }));
 }
 
 function createWorldFollowCamera(

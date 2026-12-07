@@ -11,13 +11,7 @@ import {
   worldSpawnPosition,
   wrapIndex,
 } from '@covenant/shared';
-import {
-  type ChunkKey,
-  buildChunkSurface,
-  chunkId,
-  chunkKeyAt,
-  chunksAround,
-} from './world-hex-chunk.model';
+import { type ChunkKey, chunkId, chunkKeyAt, chunksAround } from './world-hex-chunk.model';
 import { buildSpawnPlaza } from './world-plaza.view';
 import { generateChunkScenery } from './world-scenery.model';
 import {
@@ -27,7 +21,12 @@ import {
   placeChunkScenery,
 } from './world-scenery.view';
 import type { NatureKit } from './world-nature-kit.view';
-import { WORLD_STATIC_BODY, createChunkMaterial } from './world-terrain.mesh';
+import { WORLD_STATIC_BODY } from './world-terrain.mesh';
+import {
+  TERRAIN_SPLAT_ATTRIBUTE,
+  createTerrainSplatMaterial,
+} from './world-terrain-splat.material';
+import { buildTerrainSurface } from './world-terrain-surface.model';
 
 export const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
@@ -55,14 +54,14 @@ interface StreamerContext {
 }
 
 function createSurfaceMesh(context: StreamerContext, key: ChunkKey): Mesh {
-  const surface = buildChunkSurface(context.layout, key);
+  const surface = buildTerrainSurface(context.layout, key);
   const mesh = new Mesh(`world-chunk-${chunkId(key)}`, context.scene);
   const data = new VertexData();
   data.positions = surface.positions;
+  data.normals = surface.normals;
   data.indices = surface.indices;
-  data.colors = surface.colors;
   data.applyToMesh(mesh);
-  mesh.convertToFlatShadedMesh();
+  mesh.setVerticesData(TERRAIN_SPLAT_ATTRIBUTE, surface.splat, false, 4);
   mesh.material = context.material;
   mesh.receiveShadows = true;
   mesh.isPickable = false;
@@ -117,7 +116,7 @@ export function createWorldChunkStreamer(
   const context: StreamerContext = {
     scene,
     layout,
-    material: createChunkMaterial(scene),
+    material: createTerrainSplatMaterial(scene),
     templates: createSceneryTemplates(scene),
     cast,
     nature: null,

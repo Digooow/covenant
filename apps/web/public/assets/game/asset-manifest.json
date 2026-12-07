@@ -530,6 +530,23 @@
       "description": "Kit de personagem modular: animações compartilhadas do rig",
       "files": ["models/kit/chr_kit_animations_base.glb"],
       "createdAt": "2026-12-06"
+    },
+    {
+      "id": "tex_terreno_pintado",
+      "kind": "texture",
+      "source": "ia-fal",
+      "temporary": true,
+      "author": "Covenant (gerado com fal-ai/z-image/turbo/tiling, curado e ajustado)",
+      "license": "proprietario",
+      "description": "Texturas sem emenda do chão do mundo, pintadas à mão: grama, terra, rocha, areia e caminho (1024², WebP), misturadas no terreno por altura, inclinação e manchas",
+      "files": [
+        "textures/terrain/tex_terreno_grama.webp",
+        "textures/terrain/tex_terreno_terra.webp",
+        "textures/terrain/tex_terreno_rocha.webp",
+        "textures/terrain/tex_terreno_areia.webp",
+        "textures/terrain/tex_terreno_caminho.webp"
+      ],
+      "createdAt": "2026-12-07"
     }
   ]
 }

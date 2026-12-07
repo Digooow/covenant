@@ -46,6 +46,7 @@ describe('Click to move', () => {
     const steered = { ...IDLE_CHIBI_INPUT, forward: 1 };
     const clickToMove: ClickToMove = {
       steer: vi.fn(() => steered),
+      superSprint: vi.fn(() => false),
       cancel: vi.fn(),
       dispose: vi.fn(),
     };

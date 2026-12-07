@@ -8,7 +8,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
 import { bindCanvasSecondaryClick } from '../../../core/engine-ports/canvas-pointer.util';
-import { cameraHeadingFromAlpha } from './chibi-locomotion.model';
+import { cameraHeadingFromAlpha, shortestAngleDelta } from './chibi-locomotion.model';
 
 export const WORLD_FOLLOW_CAMERA = {
   TARGET_HEIGHT_M: 1.1,
@@ -55,6 +55,11 @@ export function betaClearingGround(pose: OrbitPose, groundHeightAt: GroundHeight
   if (eyeY >= floorY) return pose.beta;
   const cosine = Math.min(1, (floorY - pose.target.y) / pose.radius);
   return Math.max(WORLD_FOLLOW_CAMERA.MIN_BETA_RAD, Math.acos(cosine));
+}
+
+export function alphaBehindYaw(currentAlpha: number, yawRad: number): number {
+  const behind = Math.atan2(-Math.cos(yawRad), -Math.sin(yawRad));
+  return currentAlpha + shortestAngleDelta(currentAlpha, behind);
 }
 
 export interface ChibiFollowCamera {
@@ -123,9 +128,7 @@ export function createChibiFollowCamera(
       camera.getViewMatrix(true);
     },
     resetBehind: (yawRad) => {
-      camera.alpha = Math.atan2(-Math.cos(yawRad), -Math.sin(yawRad));
-      camera.beta = WORLD_FOLLOW_CAMERA.DEFAULT_BETA_RAD;
-      camera.radius = WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M;
+      camera.alpha = alphaBehindYaw(camera.alpha, yawRad);
     },
   };
 }

@@ -41,7 +41,9 @@ export function computeAllowedTravel(elapsedMs: number): {
   const epsilon = WORLD_SYNC_LIMITS.POSITION_EPSILON_M;
   return {
     horizontal:
-      WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS * WORLD_SYNC_LIMITS.SPEED_TOLERANCE_FACTOR * windowSec +
+      WORLD_SYNC_LIMITS.MAX_SPRINT_SPEED_MPS *
+        WORLD_SYNC_LIMITS.SPEED_TOLERANCE_FACTOR *
+        windowSec +
       epsilon,
     vertical: WORLD_SYNC_LIMITS.MAX_VERTICAL_SPEED_MPS * windowSec + epsilon,
   };

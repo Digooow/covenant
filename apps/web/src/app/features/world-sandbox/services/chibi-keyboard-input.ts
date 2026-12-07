@@ -1,4 +1,6 @@
-import type { ChibiInputState } from './chibi-locomotion.model';
+import type { ChibiInputState, DashAxis } from './chibi-locomotion.model';
+
+export const DOUBLE_TAP_WINDOW_MS = 280;
 
 const FORWARD_KEYS = new Set(['KeyW', 'ArrowUp']);
 const BACKWARD_KEYS = new Set(['KeyS', 'ArrowDown']);
@@ -14,6 +16,53 @@ const HANDLED_KEYS = new Set([
   ...RUN_KEYS,
   ...JUMP_KEYS,
 ]);
+
+const DASH_BY_KEY = new Map<string, DashAxis>([
+  ...[...FORWARD_KEYS].map((key): [string, DashAxis] => [key, { forward: 1, right: 0 }]),
+  ...[...BACKWARD_KEYS].map((key): [string, DashAxis] => [key, { forward: -1, right: 0 }]),
+  ...[...LEFT_KEYS].map((key): [string, DashAxis] => [key, { forward: 0, right: -1 }]),
+  ...[...RIGHT_KEYS].map((key): [string, DashAxis] => [key, { forward: 0, right: 1 }]),
+]);
+
+export function isDoubleTap(previousMs: number | undefined, nowMs: number): boolean {
+  return previousMs !== undefined && nowMs - previousMs <= DOUBLE_TAP_WINDOW_MS;
+}
+
+export interface KeyboardTapState {
+  readonly superSprint: boolean;
+  readonly dash: DashAxis | null;
+}
+
+export function createTapTracker() {
+  const lastTapMs = new Map<string, number>();
+  let superSprint = false;
+  let dash: DashAxis | null = null;
+  const groupOf = (code: string) =>
+    RUN_KEYS.has(code) ? 'run' : JSON.stringify(DASH_BY_KEY.get(code));
+  return {
+    press: (code: string, nowMs: number) => {
+      const group = groupOf(code);
+      const doubled = isDoubleTap(lastTapMs.get(group), nowMs);
+      lastTapMs.set(group, doubled ? Number.NEGATIVE_INFINITY : nowMs);
+      if (!doubled) return;
+      if (RUN_KEYS.has(code)) superSprint = true;
+      else dash = DASH_BY_KEY.get(code) ?? null;
+    },
+    release: (pressed: ReadonlySet<string>) => {
+      if (![...RUN_KEYS].some((key) => pressed.has(key))) superSprint = false;
+    },
+    consume: (): KeyboardTapState => {
+      const state = { superSprint, dash };
+      dash = null;
+      return state;
+    },
+    reset: () => {
+      lastTapMs.clear();
+      superSprint = false;
+      dash = null;
+    },
+  };
+}
 
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -35,12 +84,20 @@ function axis(
   return (has(positive) ? 1 : 0) - (has(negative) ? 1 : 0);
 }
 
-export function readChibiInput(pressed: ReadonlySet<string>, jumpQueued: boolean): ChibiInputState {
+const NO_TAPS: KeyboardTapState = { superSprint: false, dash: null };
+
+export function readChibiInput(
+  pressed: ReadonlySet<string>,
+  jumpQueued: boolean,
+  taps: KeyboardTapState = NO_TAPS,
+): ChibiInputState {
   return {
     forward: axis(pressed, FORWARD_KEYS, BACKWARD_KEYS),
     right: axis(pressed, RIGHT_KEYS, LEFT_KEYS),
     run: [...RUN_KEYS].some((key) => pressed.has(key)),
     jump: jumpQueued,
+    superSprint: taps.superSprint,
+    dash: taps.dash,
   };
 }
 
@@ -51,6 +108,7 @@ export interface ChibiKeyboardInput {
 
 export function bindChibiKeyboardInput(target: Window = globalThis.window): ChibiKeyboardInput {
   const pressed = new Set<string>();
+  const taps = createTapTracker();
   let jumpQueued = false;
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -58,13 +116,16 @@ export function bindChibiKeyboardInput(target: Window = globalThis.window): Chib
     if (JUMP_KEYS.has(event.code) && isActivatableControl(event.target)) return;
     event.preventDefault();
     if (JUMP_KEYS.has(event.code) && !event.repeat) jumpQueued = true;
+    if (!event.repeat && !JUMP_KEYS.has(event.code)) taps.press(event.code, event.timeStamp);
     pressed.add(event.code);
   };
   const onKeyUp = (event: KeyboardEvent) => {
     pressed.delete(event.code);
+    taps.release(pressed);
   };
   const onBlur = () => {
     pressed.clear();
+    taps.reset();
     jumpQueued = false;
   };
 
@@ -74,7 +135,7 @@ export function bindChibiKeyboardInput(target: Window = globalThis.window): Chib
 
   return {
     consume: () => {
-      const state = readChibiInput(pressed, jumpQueued);
+      const state = readChibiInput(pressed, jumpQueued, taps.consume());
       jumpQueued = false;
       return state;
     },

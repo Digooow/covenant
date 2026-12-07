@@ -119,15 +119,22 @@ describe('World touch input', () => {
     expect(store.consume()).toEqual({ forward: 0.5, right: 0, run: false, jump: true });
     expect(store.consume().jump).toBe(false);
     store.releaseStick();
-    expect(store.consume()).toEqual({ ...IDLE_CHIBI_INPUT });
+    expect(store.consume()).toEqual({ forward: 0, right: 0, run: false, jump: false });
   });
 
   it('merges keyboard and touch input with clamped axes', () => {
     const merged = mergeChibiInputs(
-      { forward: 1, right: 0, run: false, jump: false },
+      { ...IDLE_CHIBI_INPUT, forward: 1, superSprint: true },
       { forward: 0.8, right: -0.4, run: true, jump: true },
     );
-    expect(merged).toEqual({ forward: 1, right: -0.4, run: true, jump: true });
+    expect(merged).toEqual({
+      ...IDLE_CHIBI_INPUT,
+      forward: 1,
+      right: -0.4,
+      run: true,
+      jump: true,
+      superSprint: true,
+    });
   });
 });
 

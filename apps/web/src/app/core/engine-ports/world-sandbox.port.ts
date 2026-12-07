@@ -49,12 +49,15 @@ export interface WorldSandboxSceneOptions {
   readonly look: CharacterKitLook;
   readonly sync: WorldSyncPort;
   readonly onContextLost: () => void;
+  readonly staminaMax: number;
+  readonly onStaminaChange: (current: number, max: number) => void;
 }
 
 export interface WorldSandboxSceneController {
   readonly setReducedMotion: (reduced: boolean) => void;
   readonly setLook: (look: CharacterKitLook) => void;
   readonly resetCamera: () => void;
+  readonly setStaminaMax: (max: number) => void;
   readonly resize: () => void;
   readonly setSuspended: (suspended: boolean) => void;
   readonly dispose: () => void;

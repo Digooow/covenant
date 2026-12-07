@@ -15,6 +15,7 @@ import type {
 } from '../../../core/engine-ports/world-sandbox.port';
 import type { ChibiCharacterController } from './chibi-character.controller';
 import type { ChibiFollowCamera } from './chibi-follow-camera';
+import type { StaminaGauge } from './chibi-stamina.model';
 import { type ChibiInputState, locomotionPlaybackScale } from './chibi-locomotion.model';
 import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
@@ -93,6 +94,22 @@ export interface WorldFrameParts {
   readonly ground: WorldGround;
   readonly shadows: WorldShadows;
   readonly remotes: ReturnType<typeof createRemoteAvatarsView>;
+  readonly stamina: StaminaGauge;
+}
+
+function steerCharacter(
+  parts: WorldFrameParts,
+  input: ChibiInputState,
+  dtSec: number,
+): LocalAvatarFrame {
+  const gated = parts.stamina.gate(input);
+  const frame = parts.character.update(dtSec, gated, parts.followCamera.heading());
+  parts.stamina.settle({
+    sprinting: gated.superSprint && (gated.forward !== 0 || gated.right !== 0),
+    dashed: parts.character.consumeDashStarted(),
+    dtSec,
+  });
+  return frame;
 }
 
 export function bindWorldFrameStep(
@@ -109,7 +126,7 @@ export function bindWorldFrameStep(
     const correction = sync.consumeCorrection();
     if (correction) applyServerCorrection(layout, correction, character, followCamera);
 
-    const frame = character.update(dtSec, playerInput.read(), followCamera.heading());
+    const frame = steerCharacter(parts, playerInput.read(), dtSec);
     lastFrame = frame;
     const avatar = local.current();
     poseLocalAvatar(avatar, frame, reducedMotion());

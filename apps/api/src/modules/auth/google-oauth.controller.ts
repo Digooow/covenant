@@ -24,7 +24,11 @@ import { readSessionCookie } from '../../common/guards/session-auth.guard';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { GoogleOAuthService } from './google-oauth.service';
-import { REFRESH_COOKIE_PATH, writeAuthCookies } from './session-cookies.util';
+import {
+  clearOAuthBindCookie,
+  writeAuthCookies,
+  writeOAuthBindCookie,
+} from './session-cookies.util';
 import { SessionService } from './session.service';
 
 @Controller('auth/google')
@@ -41,9 +45,7 @@ export class GoogleOAuthController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    const { sessionCookieName, oauthBindCookieName, secure, sameSite, domain } =
-      this.sessionService.getCookieNames();
-    const oauthSameSite = sameSite === 'strict' ? 'lax' : sameSite;
+    const { sessionCookieName } = this.sessionService.getCookieNames();
     const rawSid = readSessionCookie(req, sessionCookieName);
     const existingSession =
       await this.sessionService.getSessionByRawSid(rawSid);
@@ -55,14 +57,7 @@ export class GoogleOAuthController {
     const { authorizeUrl, bindCookieValue } =
       await this.googleOAuth.createAuthorizationRequest(linkAccountId);
 
-    res.cookie(oauthBindCookieName, bindCookieValue, {
-      httpOnly: true,
-      sameSite: oauthSameSite,
-      secure,
-      path: REFRESH_COOKIE_PATH,
-      maxAge: 300_000,
-      ...(domain ? { domain } : {}),
-    });
+    writeOAuthBindCookie(res, this.sessionService, bindCookieValue);
     res.redirect(authorizeUrl);
   }
 
@@ -76,18 +71,8 @@ export class GoogleOAuthController {
     @Res() res: Response,
   ): Promise<void> {
     const baseRedirect = this.googleOAuth.getFrontendRedirectBase();
-    const { oauthBindCookieName, secure, sameSite, domain } =
-      this.sessionService.getCookieNames();
-    const oauthSameSite = sameSite === 'strict' ? 'lax' : sameSite;
+    const oauthBindCookieName = clearOAuthBindCookie(res, this.sessionService);
     const bindCookie = readSessionCookie(req, oauthBindCookieName);
-
-    res.clearCookie(oauthBindCookieName, {
-      httpOnly: true,
-      sameSite: oauthSameSite,
-      secure,
-      path: REFRESH_COOKIE_PATH,
-      ...(domain ? { domain } : {}),
-    });
 
     if (query.error || !query.code || !query.state) {
       res.redirect(`${baseRedirect}/?authError=google_cancelled`);

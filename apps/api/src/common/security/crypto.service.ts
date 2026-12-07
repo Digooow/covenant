@@ -1,7 +1,6 @@
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
   createHmac,
   hkdfSync,
   randomBytes,
@@ -99,8 +98,13 @@ export class CryptoService {
       .digest('hex');
   }
 
-  sha256Hex(rawToken: string): string {
-    return createHash('sha256').update(rawToken).digest('hex');
+  /**
+   * Computes a keyed HMAC-SHA256 digest for internal opaque token/identifier
+   * indexing (sessions, refresh tokens, lookup keys). User passwords must use
+   * Argon2id rather than this method.
+   */
+  sha256Hex(value: string): string {
+    return this.hmacSha256Hex('sha256-digest', value);
   }
 
   safeEqualHex(leftHex: string, rightHex: string): boolean {

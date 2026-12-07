@@ -8,17 +8,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
 import { AuthStore } from '../../core/stores/auth.store';
 import { QualityStore } from '../../core/stores/quality.store';
-import {
-  type ScenarioDefinition,
-  ScenarioStore,
-  resolveLockedRouteScenarioId,
-  resolveRouteScenarioId,
-} from '../../core/stores/scenario.store';
+import { type ScenarioDefinition, ScenarioStore } from '../../core/stores/scenario.store';
 
 const DEFAULT_VIEWPORT_WIDTH_PX = 1280;
 const DEFAULT_VIEWPORT_HEIGHT_PX = 720;
@@ -54,30 +46,17 @@ export class CenariosBackdropComponent implements OnDestroy {
   readonly scenarioStore = inject(ScenarioStore);
   private readonly quality = inject(QualityStore);
   private readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly viewport = signal<ViewportMetrics>(this.readViewport());
-  private readonly currentUrl = signal(this.router.url);
 
   readonly hasOverlayModal = computed(
     () => this.auth.securityModalOpen() || this.auth.visitorPrompt() !== null,
   );
 
-  readonly effectiveScenarioId = computed(() => {
-    const lockedScenario = resolveLockedRouteScenarioId(this.currentUrl());
-    if (lockedScenario) {
-      return lockedScenario;
-    }
-    const selected = this.scenarioStore.activeScenario();
-    if (selected !== 'contextual') {
-      return selected;
-    }
-    if (this.auth.securityModalOpen()) {
-      return 'crepusculo';
-    }
-    return resolveRouteScenarioId(this.currentUrl());
-  });
+  readonly effectiveScenarioId = computed(() =>
+    this.scenarioStore.resolveEffectiveScenarioId(this.auth.securityModalOpen()),
+  );
 
   private readonly variant = computed<'portrait' | 'compact' | 'full'>(() => {
     const { width, height, pixelRatio } = this.viewport();
@@ -95,15 +74,6 @@ export class CenariosBackdropComponent implements OnDestroy {
   };
 
   constructor() {
-    this.router.events
-      .pipe(
-        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-        takeUntilDestroyed(),
-      )
-      .subscribe((event) => {
-        this.currentUrl.set(event.urlAfterRedirects);
-      });
-
     if (this.isBrowser) {
       globalThis.addEventListener('resize', this.onResize, { passive: true });
     }

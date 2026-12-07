@@ -146,11 +146,10 @@ describe('Covenant Shell', () => {
     const scenarioButtons = Array.from(
       compiled.querySelectorAll('#cov-settings-popover .hud-settings-option'),
     ) as HTMLButtonElement[];
-    const cidadelaBtn = scenarioButtons.find(
-      (btn) => btn.textContent?.trim() === 'Cidadela Costeira',
+    expect(scenarioButtons.some((btn) => btn.textContent?.trim() === 'Por Tela (Oficial)')).toBe(
+      false,
     );
-    expect(cidadelaBtn).toBeDefined();
-    cidadelaBtn?.click();
+    scenarioButtons.find((btn) => btn.textContent?.trim() === 'Cidadela Costeira')?.click();
     fixture.detectChanges();
     expect(scenarioStore.activeScenario()).toBe('cidadela');
     expect(scenarioStore.autoEnabled()).toBe(false);
@@ -162,13 +161,18 @@ describe('Covenant Shell', () => {
       /\/assets\/backgrounds\/covenant-cidadela-costeira-(1920|1280|portrait)\.webp$/,
     );
 
-    const autoBtn = compiled.querySelector('.hud-settings-toggle') as HTMLButtonElement;
-    autoBtn.click();
+    const toggles = Array.from(
+      compiled.querySelectorAll('#cov-settings-popover .hud-settings-toggle'),
+    ) as HTMLButtonElement[];
+    toggles.find((btn) => btn.textContent?.includes('Rotação automática'))?.click();
     fixture.detectChanges();
     expect(scenarioStore.autoEnabled()).toBe(true);
 
-    const liteBtn = scenarioButtons.find((btn) => btn.textContent?.trim() === 'Lite');
-    liteBtn?.click();
+    toggles.find((btn) => btn.textContent?.includes('Travar fundo e música por tela'))?.click();
+    fixture.detectChanges();
+    expect(scenarioStore.activeScenario()).toBe('contextual');
+
+    scenarioButtons.find((btn) => btn.textContent?.trim() === 'Lite')?.click();
     fixture.detectChanges();
     expect(quality.tier()).toBe('lite');
   });

@@ -118,7 +118,7 @@ sequenceDiagram
    - Prefixos **`__Host-`** quando sobre HTTPS sem atributo `Domain`:
      - Cookie de Sessão: `__Host-pv_session` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`).
      - Cookie de Refresh: `__Host-pv_refresh` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/v1/auth`).
-   - Em desenvolvimento HTTP local (`http://127.0.0.1:4200`), manter nomes sem `__Host-` com flag `COOKIE_SECURE=false` somente quando `NODE_ENV=development`.
+   - Em desenvolvimento HTTP local (`http://127.0.0.1:4200`), manter nomes sem prefixo `__Host-` quando `COOKIE_SECURE=false` somente fora de produção (`env.schema.ts` bloqueia `COOKIE_SECURE=false` com `NODE_ENV=production`), enquanto [`session-cookies.util.ts`](../apps/api/src/modules/auth/session-cookies.util.ts) sempre declara flags literais `httpOnly: true` e `secure: true` e [`CryptoService.sha256Hex`](../apps/api/src/common/security/crypto.service.ts) usa HMAC-SHA256 chaveado via HKDF.
 4. **Expurgo Automático de Sessões:**
    - Cron/worker leve diário removendo `RefreshToken` cujo `expiresAt < NOW() - INTERVAL '7 days'` ou revogados há mais de 30 dias.
 5. **Regra de Segredos e Políticas de Senha:**
@@ -247,7 +247,7 @@ O `helmet()` atual precisa de configuração explícita por ambiente para proteg
    - **Varredura de Imagem (Trivy):** `aquasecurity/trivy-action` pinado por commit SHA imutável (`v0.36.0`) falhando o pipeline em vulnerabilidades `CRITICAL` na imagem `covenant-api:ci`;
    - **Backing Services Reais no CI:** job dedicado `integration-e2e` provisionando `postgres:16-alpine`, `redis:7-alpine` e `apache/kafka:3.9.2` reais, aplicando `prisma migrate deploy` e executando [app.integration-spec.ts](../apps/api/test/app.integration-spec.ts), separado da suíte HTTP edge ([app.e2e-spec.ts](../apps/api/test/app.e2e-spec.ts)).
 3. **Observabilidade de Segurança (Alertas Acionáveis):**
-   - Eventos estruturados com `errorCode` explícito em [StructuredLoggerService](../apps/api/src/common/telemetry/structured-logger.service.ts) (com redação automática de segredos/tokens/PII):
+   - Eventos estruturados com `errorCode` explícito em [StructuredLoggerService](../apps/api/src/common/telemetry/structured-logger.service.ts) (com redação automática $O(n)$ anti-ReDoS em [`log-redactor.util.ts`](../apps/api/src/common/telemetry/log-redactor.util.ts) de segredos/tokens/PEM/e-mail/PII e checagem preventiva em [`security-parity-checks.mjs`](../scripts/security-parity-checks.mjs)):
      - `REFRESH_REUSE_DETECTED`
      - `LOGIN_RATE_LIMIT_HIT`
      - `CSRF_ORIGIN_BLOCKED`

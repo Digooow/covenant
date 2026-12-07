@@ -1,10 +1,15 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
 import { type ScenarioId, ScenarioIdSchema } from '@covenant/shared';
+import { filter } from 'rxjs';
 import { PrivacyConsentStore } from './privacy-consent.store';
 import { QualityStore } from './quality.store';
 
 export { ScenarioIdSchema, type ScenarioId } from '@covenant/shared';
+
+export type ConcreteScenarioId = Exclude<ScenarioId, 'contextual'>;
 
 export interface ScenarioDefinition {
   readonly id: ScenarioId;
@@ -20,11 +25,7 @@ export interface ScenarioDefinition {
 
 const DEFAULT_SCENARIO_ID: ScenarioId = 'contextual';
 
-type ConcreteScenarioTuple = readonly [
-  id: Exclude<ScenarioId, 'contextual' | 'floresta' | 'cidade'>,
-  label: string,
-  slug: string,
-];
+type ConcreteScenarioTuple = readonly [id: ConcreteScenarioId, label: string, slug: string];
 
 const CONCRETE_SCENARIO_TUPLES: readonly ConcreteScenarioTuple[] = [
   ['portal', 'Terraço do Portal', 'covenant-portal'],
@@ -45,25 +46,13 @@ export const CONCRETE_SCENARIOS: readonly ScenarioDefinition[] = CONCRETE_SCENAR
   }),
 );
 
-export const SCENARIOS_CATALOG: readonly ScenarioDefinition[] = [
-  {
-    id: 'contextual',
-    label: 'Por Tela (Oficial)',
-    desktopSrc: '/assets/backgrounds/covenant-portal-1920.webp',
-    compactSrc: '/assets/backgrounds/covenant-portal-1280.webp',
-    portraitSrc: '/assets/backgrounds/covenant-portal-portrait.webp',
-    isContextual: true,
-  },
-  ...CONCRETE_SCENARIOS,
-];
-
 /** Rotas com cenário fixo, que ignoram a escolha manual de Configurações. */
 export function resolveLockedRouteScenarioId(url: string): 'criacao' | null {
   const cleanUrl = url.split('?')[0] ?? '/';
   return cleanUrl.startsWith('/personagem') ? 'criacao' : null;
 }
 
-export function resolveRouteScenarioId(url: string): Exclude<ScenarioId, 'contextual'> {
+export function resolveRouteScenarioId(url: string): ConcreteScenarioId {
   const cleanUrl = url.split('?')[0] ?? '/';
   if (cleanUrl === '' || cleanUrl === '/') {
     return 'titulo';
@@ -80,12 +69,7 @@ export function resolveRouteScenarioId(url: string): Exclude<ScenarioId, 'contex
 
 function resolveCatalogScenarioId(raw: unknown): ScenarioId {
   const parsed = ScenarioIdSchema.safeParse(raw);
-  if (!parsed.success) {
-    return DEFAULT_SCENARIO_ID;
-  }
-  return SCENARIOS_CATALOG.some((item) => item.id === parsed.data)
-    ? parsed.data
-    : DEFAULT_SCENARIO_ID;
+  return parsed.success ? parsed.data : DEFAULT_SCENARIO_ID;
 }
 
 const SCENARIO_ROTATION_MS = 12000;
@@ -98,19 +82,23 @@ export class ScenarioStore implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly quality = inject(QualityStore);
   private readonly privacy = inject(PrivacyConsentStore);
+  private readonly router = inject(Router, { optional: true });
 
   private readonly activeScenarioSignal = signal<ScenarioId>(this.loadInitialScenario());
   private readonly autoEnabledSignal = signal<boolean>(this.loadInitialAuto());
   private readonly transitioningToCleanupSignal = signal(false);
+  private readonly currentUrlSignal = signal<string>(this.router?.url ?? '/');
 
-  readonly scenarios = SCENARIOS_CATALOG;
+  readonly scenarios = CONCRETE_SCENARIOS;
   readonly concreteScenarios = CONCRETE_SCENARIOS;
   readonly activeScenario = this.activeScenarioSignal.asReadonly();
-  readonly activeScenarioLabel = computed(
-    () =>
-      SCENARIOS_CATALOG.find((item) => item.id === this.activeScenarioSignal())?.label ??
-      'Por Tela (Oficial)',
+  readonly routeScenarioId = computed<ConcreteScenarioId>(() =>
+    resolveRouteScenarioId(this.currentUrlSignal()),
   );
+  readonly activeScenarioLabel = computed(() => {
+    const targetId = this.resolveEffectiveScenarioId();
+    return CONCRETE_SCENARIOS.find((item) => item.id === targetId)?.label ?? 'Terraço do Portal';
+  });
   readonly autoEnabled = this.autoEnabledSignal.asReadonly();
   readonly keepInactiveAttached = this.transitioningToCleanupSignal.asReadonly();
 
@@ -121,10 +109,34 @@ export class ScenarioStore implements OnDestroy {
   };
 
   constructor() {
+    this.router?.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        this.currentUrlSignal.set(event.urlAfterRedirects);
+      });
+
     if (this.isBrowser) {
       document.addEventListener('visibilitychange', this.onVisibilityChange);
       this.syncRotationTimer();
     }
+  }
+
+  resolveEffectiveScenarioId(securityModalOpen = false): ConcreteScenarioId {
+    const lockedScenario = resolveLockedRouteScenarioId(this.currentUrlSignal());
+    if (lockedScenario) {
+      return lockedScenario;
+    }
+    const selected = this.activeScenarioSignal();
+    if (selected !== 'contextual') {
+      return selected;
+    }
+    if (securityModalOpen) {
+      return 'crepusculo';
+    }
+    return this.routeScenarioId();
   }
 
   selectScenario(id: ScenarioId, manualInteraction = true): void {

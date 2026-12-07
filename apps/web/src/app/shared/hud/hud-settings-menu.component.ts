@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   MUSIC_SELECTION_ADAPTIVE,
   MUSIC_TRACK_GROUPS,
@@ -46,6 +46,23 @@ export class HudSettingsMenuComponent {
   readonly perfOptions = PERF_OPTIONS;
   readonly musicGroups = MUSIC_TRACK_GROUPS;
   readonly adaptiveSelection = MUSIC_SELECTION_ADAPTIVE;
+  readonly displayedScenarioId = computed(() => this.scenarioStore.resolveEffectiveScenarioId());
+  readonly isScreenSyncLocked = computed(
+    () =>
+      this.scenarioStore.activeScenario() === 'contextual' &&
+      !this.scenarioStore.autoEnabled() &&
+      this.audioDirector.musicSelection() === MUSIC_SELECTION_ADAPTIVE,
+  );
+
+  toggleScreenSyncLock(): void {
+    if (this.isScreenSyncLocked()) {
+      this.scenarioStore.selectScenario(this.scenarioStore.resolveEffectiveScenarioId());
+      this.audioDirector.selectMusic(this.audioDirector.activeTrack().id);
+      return;
+    }
+    this.scenarioStore.selectScenario('contextual');
+    this.audioDirector.selectMusic(MUSIC_SELECTION_ADAPTIVE);
+  }
 
   openPrivacyDialog(): void {
     this.closed.emit();

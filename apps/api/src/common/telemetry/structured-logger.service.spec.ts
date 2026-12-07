@@ -1,4 +1,7 @@
-import { StructuredLoggerService } from './structured-logger.service';
+import {
+  StructuredLoggerService,
+  redactSensitiveText,
+} from './structured-logger.service';
 
 describe('StructuredLoggerService (PII & secret log scrubbing)', () => {
   it('redacts sensitive object keys while preserving normal metadata fields', () => {
@@ -135,5 +138,25 @@ describe('StructuredLoggerService (PII & secret log scrubbing)', () => {
     };
     expect(errEntry.error_code).toBe('INTERNAL_LOG_ERROR');
     expect(errEntry.message).toContain('[TRUNCATED]');
+  });
+
+  it('redacts PEM private keys and e-mails cleanly in linear time without ReDoS', () => {
+    const rsaBegin = ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ');
+    const rsaEnd = ['-----END', 'RSA PRIVATE KEY-----'].join(' ');
+    const pkcs8Begin = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
+    const pemSample = `Key leaked: ${rsaBegin}\nSECRET_BODY\n${rsaEnd} for user.name+tag@sub.covenant.dev.`;
+    expect(redactSensitiveText(pemSample)).toBe(
+      'Key leaked: [REDACTED_PEM_KEY] for [REDACTED_EMAIL].',
+    );
+    expect(
+      redactSensitiveText('invalid foo@bar or foo@bar.1 or foo@bar.com_x'),
+    ).toBe('invalid foo@bar or foo@bar.1 or foo@bar.com_x');
+
+    const hostilePem = pkcs8Begin.repeat(10_000);
+    const hostileEmail = `${'a.b-c_'.repeat(5_000)}@1.1.1.`;
+    const startedMs = performance.now();
+    expect(redactSensitiveText(hostilePem)).toBe(hostilePem);
+    expect(redactSensitiveText(hostileEmail)).toBe(hostileEmail);
+    expect(performance.now() - startedMs).toBeLessThan(100);
   });
 });

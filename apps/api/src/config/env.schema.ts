@@ -47,6 +47,54 @@ function validateS3Env(
   }
 }
 
+function validateCookieAndTransportEnv(
+  env: {
+    readonly NODE_ENV: 'development' | 'test' | 'production';
+    readonly COOKIE_SECURE: boolean;
+    readonly COOKIE_SAMESITE: 'lax' | 'strict' | 'none';
+    readonly MAIL_TRANSPORT: 'smtp' | 'resend';
+    readonly RESEND_API_KEY: string;
+    readonly KAFKA_SASL_MECHANISM: string;
+    readonly KAFKA_SASL_USERNAME: string;
+    readonly KAFKA_SASL_PASSWORD: string;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (env.NODE_ENV === 'production' && !env.COOKIE_SECURE) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['COOKIE_SECURE'],
+      message: 'COOKIE_SECURE=true é obrigatório quando NODE_ENV=production.',
+    });
+  }
+  if (env.COOKIE_SAMESITE === 'none' && !env.COOKIE_SECURE) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['COOKIE_SECURE'],
+      message: 'COOKIE_SECURE=true é obrigatório quando COOKIE_SAMESITE=none.',
+    });
+  }
+  if (env.MAIL_TRANSPORT === 'resend' && env.RESEND_API_KEY.trim().length < 8) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['RESEND_API_KEY'],
+      message: 'RESEND_API_KEY é obrigatória quando MAIL_TRANSPORT=resend.',
+    });
+  }
+  if (
+    env.KAFKA_SASL_MECHANISM.length > 0 &&
+    (env.KAFKA_SASL_USERNAME.trim().length === 0 ||
+      env.KAFKA_SASL_PASSWORD.trim().length === 0)
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['KAFKA_SASL_USERNAME'],
+      message:
+        'KAFKA_SASL_USERNAME e KAFKA_SASL_PASSWORD são obrigatórios quando KAFKA_SASL_MECHANISM está definido.',
+    });
+  }
+}
+
 function validateUnpooledDatabaseUrl(
   rawUrl: string,
   ctx: z.RefinementCtx,
@@ -187,41 +235,8 @@ const ApiEnvSchema = z
     MCP_TRANSPORT_MODE: z.enum(['in-memory', 'stdio']).default('in-memory'),
   })
   .superRefine((env, ctx) => {
-    if (
-      env.MAIL_TRANSPORT === 'resend' &&
-      env.RESEND_API_KEY.trim().length < 8
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['RESEND_API_KEY'],
-        message: 'RESEND_API_KEY é obrigatória quando MAIL_TRANSPORT=resend.',
-      });
-    }
-
-    if (env.COOKIE_SAMESITE === 'none' && !env.COOKIE_SECURE) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['COOKIE_SECURE'],
-        message:
-          'COOKIE_SECURE=true é obrigatório quando COOKIE_SAMESITE=none.',
-      });
-    }
-
+    validateCookieAndTransportEnv(env, ctx);
     validateS3Env(env, ctx);
-
-    if (
-      env.KAFKA_SASL_MECHANISM.length > 0 &&
-      (env.KAFKA_SASL_USERNAME.trim().length === 0 ||
-        env.KAFKA_SASL_PASSWORD.trim().length === 0)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['KAFKA_SASL_USERNAME'],
-        message:
-          'KAFKA_SASL_USERNAME e KAFKA_SASL_PASSWORD são obrigatórios quando KAFKA_SASL_MECHANISM está definido.',
-      });
-    }
-
     validateUnpooledDatabaseUrl(env.DATABASE_URL_UNPOOLED, ctx);
 
     const otlpEndpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT.trim();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateApiDockerfileBuildContext } from './docker-parity-checks.mjs';
 import { scanRepositorySecrets } from './secrets-parity-checks.mjs';
+import { validateCodeqlSecurityInvariants } from './security-parity-checks.mjs';
 
 export {
   findLongDockerfileRunLines,
@@ -289,10 +290,13 @@ function runCli() {
   if (runAll || args.has('--secrets')) {
     const { filesCount, findings } = scanRepositorySecrets(REPO_ROOT);
     const errors = findings.map((f) => `[secrets:${f.rule}] ${f.file}:${f.line}`);
+    errors.push(...validateCodeqlSecurityInvariants(REPO_ROOT));
     if (errors.length > 0) {
       failures.push(...errors);
     } else {
-      console.log(`[ci-parity:secrets] PASSED: 0 secret findings across ${filesCount} files.`);
+      console.log(
+        `[ci-parity:secrets] PASSED: 0 secret/CodeQL findings across ${filesCount} files.`,
+      );
     }
   }
 

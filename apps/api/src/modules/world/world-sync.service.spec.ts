@@ -131,14 +131,14 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
       1 + computeAllowedTravel(100).horizontal,
     );
     expect(hacked.state.position.x).toBeLessThan(80);
-    expect(presence.upsert).toHaveBeenCalledTimes(1);
+    expect(presence.upsert).toHaveBeenCalledTimes(2);
 
     await service.move(
       'socket-1',
       buildIntent(3, 0.5),
       1_000 + WORLD_SYNC_LIMITS.PRESENCE_PERSIST_INTERVAL_MS,
     );
-    expect(presence.upsert).toHaveBeenCalledTimes(2);
+    expect(presence.upsert).toHaveBeenCalledTimes(3);
   });
 
   it('rate-limits floods of move intents per connection', async () => {

@@ -20,6 +20,11 @@ import {
   validatePrismaSchema,
 } from './ci-parity-checks.mjs';
 import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
+import {
+  findInsecureCookieCalls,
+  validateCodeqlSecurityInvariants,
+  validateLoggerRedosSafety,
+} from './security-parity-checks.mjs';
 import { getAllStagesForMode } from './run-verify-suite.mjs';
 import { auditGameBoundaries } from './audit-game-boundaries.mjs';
 import { detectSonarCpdClones, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
@@ -286,10 +291,34 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     ),
     'typescript:S7780',
   );
+  assertHasRule(
+    checkTypeScriptParity('apps/api/src/a.ts', "const nl = '\\\\n';"),
+    'typescript:S7780',
+  );
+  assertHasRule(
+    checkTypeScriptParity(
+      'scripts/security-parity-checks.mjs',
+      'const msg = `${relPath}: backtracking multiline wildcard [\\\\s\\\\S]*? is forbidden.`;',
+    ),
+    'typescript:S7780',
+  );
+  assertHasRule(
+    checkTypeScriptParity('scripts/security-parity-checks.mjs', 'const pat = `[\\\\s\\\\S]*?`;'),
+    'typescript:S7780',
+  );
   assert.equal(
     checkTypeScriptParity(
       'apps/web/src/a.ts',
-      "const bin = String.raw`C:\\Program Files\\Chrome\\chrome.exe`;\nconst norm = p.replaceAll('\\\\', '/');",
+      [
+        'const bin = String.raw`C:\\Program Files\\Chrome\\chrome.exe`;',
+        'const msg = String.raw`${relPath}: wildcard [\\s\\S]*? forbidden.`;',
+        "const norm = p.replaceAll('\\\\', '/').replaceAll(String.raw`\\n`, '\\n');",
+        'const endBs = `${relPath}\\\\`;',
+        'const headBs = `foo\\\\${relPath}[\\\\s\\\\S]`;',
+        "const mixedEsc = 'line1\\n\\\\s+';",
+        "type Key = 'a\\\\b';",
+        "const obj = { 'a\\\\b': 1 };",
+      ].join('\n'),
     ).length,
     0,
   );
@@ -843,7 +872,11 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
         runs: [
           {
             results: [
-              { ruleId: 'js/note-only', level: 'note', message: { text: 'Info only' } },
+              {
+                ruleId: 'js/note-only',
+                level: 'note',
+                message: { text: 'Info only' },
+              },
               {
                 ruleId: 'js/suppressed',
                 level: 'error',
@@ -970,7 +1003,7 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
 });
 
 test('Suite 4 — Live Codebase SonarCloud Parity Smoke Check', () => {
-  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT, ['apps', 'packages']);
+  const { filesCount, findings } = scanRepositoryParity(REPO_ROOT);
   assert.ok(filesCount > 0, 'Expected source files to be scanned.');
   assert.equal(
     findings.length,
@@ -1096,7 +1129,9 @@ test('Suite 6 — Docker Build Context & Root Lifecycle Simulation (Runs 4594284
   assert.match(findRunnerBundledNpmError([{ command: 'apt-get update' }]) ?? '', /bundled npm/);
   assert.equal(
     findRunnerBundledNpmError([
-      { command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm' },
+      {
+        command: 'apt-get update && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm',
+      },
     ]),
     null,
   );
@@ -1255,7 +1290,10 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   ].join('\n');
 
   const intraFileClones = detectSonarCpdClones([
-    { file: 'packages/shared/src/domain/sample-catalog.ts', content: repeatedCatalogSample },
+    {
+      file: 'packages/shared/src/domain/sample-catalog.ts',
+      content: repeatedCatalogSample,
+    },
   ]);
   assert.ok(
     intraFileClones.length > 0,
@@ -1314,7 +1352,10 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   ].join('\n');
   assert.equal(
     detectSonarCpdClones([
-      { file: 'packages/shared/src/domain/tuple-catalog.ts', content: tupleCatalogSample },
+      {
+        file: 'packages/shared/src/domain/tuple-catalog.ts',
+        content: tupleCatalogSample,
+      },
     ]).length,
     0,
     'Tuple-mapped catalogs must produce 0 Type-2 CPD clones.',
@@ -1326,8 +1367,14 @@ test('Suite 8 — Code Duplication & SonarCloud Type-2 CPD Parity Gate', () => {
   ).join('\n');
   assert.equal(
     detectSonarCpdClones([
-      { file: 'apps/web/src/f1.ts', content: `${sharedImports}\nexport const a = 1;\n` },
-      { file: 'apps/web/src/f2.ts', content: `${sharedImports}\nexport const b = 2;\n` },
+      {
+        file: 'apps/web/src/f1.ts',
+        content: `${sharedImports}\nexport const a = 1;\n`,
+      },
+      {
+        file: 'apps/web/src/f2.ts',
+        content: `${sharedImports}\nexport const b = 2;\n`,
+      },
     ]).length,
     0,
     'Identical import blocks must be ignored by CPD (matching SonarJS).',
@@ -1402,11 +1449,20 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
 
   const synthetic = Buffer.from([255, 0, 0, 255, 10, 20, 30, 120, 200, 180, 90, 220, 0, 0, 0, 0]);
   const rawPng = encodePngRgba(2, 2, synthetic);
-  const preCheck = verifyPngPaletteBuffer(rawPng, { allowAlpha: false, palette });
+  const preCheck = verifyPngPaletteBuffer(rawPng, {
+    allowAlpha: false,
+    palette,
+  });
   assert.equal(preCheck.ok, false);
 
-  const quantizedPng = quantizePngBuffer(rawPng, { allowAlpha: false, palette });
-  const postCheck = verifyPngPaletteBuffer(quantizedPng, { allowAlpha: false, palette });
+  const quantizedPng = quantizePngBuffer(rawPng, {
+    allowAlpha: false,
+    palette,
+  });
+  const postCheck = verifyPngPaletteBuffer(quantizedPng, {
+    allowAlpha: false,
+    palette,
+  });
   assert.equal(postCheck.ok, true);
   assert.equal(postCheck.offPaletteCount, 0);
   assert.equal(postCheck.partialAlphaCount, 0);
@@ -1480,19 +1536,35 @@ test('Suite 10 — Visual Anti-IP Regression Guard (Clean Atlas Backgrounds & Co
   const bgDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'backgrounds');
   const bgFiles = fs.readdirSync(bgDir);
   assert.equal(
-    bgFiles.some((f) => /floresta-sol|cidade-anime/i.test(f)),
+    bgFiles.some((f) =>
+      /floresta-sol|cidade-anime|atlas-bosque-alvor|atlas-cidade-central/i.test(f),
+    ),
     false,
   );
-  assert.equal(bgFiles.includes('atlas-bosque-alvor.svg'), true);
-  assert.equal(bgFiles.includes('atlas-cidade-central.svg'), true);
-  for (const variant of ['portrait', '1280', '1920']) {
-    const variantPath = path.join(bgDir, `covenant-cidadela-costeira-${variant}.webp`);
-    assert.equal(fs.existsSync(variantPath), true, `Variante ausente: ${variant}`);
+  const expectedSlugs = [
+    'covenant-cidadela-costeira',
+    'covenant-portal',
+    'covenant-title',
+    'covenant-character-creation',
+    'covenant-hud',
+    'covenant-account',
+  ];
+  for (const slug of expectedSlugs) {
+    for (const variant of ['portrait', '1280', '1920']) {
+      const variantPath = path.join(bgDir, `${slug}-${variant}.webp`);
+      assert.equal(fs.existsSync(variantPath), true, `Variante ausente: ${slug}-${variant}`);
+    }
   }
   const portraitBytes = fs.statSync(
     path.join(bgDir, 'covenant-cidadela-costeira-portrait.webp'),
   ).size;
   assert.equal(portraitBytes <= 150 * 1024, true, 'Variante mobile deve pesar no máximo 150 KiB');
+  const accountSharpBytes = fs.statSync(path.join(bgDir, 'covenant-account-1920.webp')).size;
+  assert.equal(
+    accountSharpBytes >= 70 * 1024,
+    true,
+    'Porto ao Crepúsculo (1920) deve permanecer nítido (>= 70 KiB)',
+  );
 
   const faviconSvg = fs.readFileSync(
     path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'favicon.svg'),
@@ -1601,4 +1673,35 @@ test('MEL-08-INFRA — OTel precisa iniciar antes do Nest/http, senão não há 
     'utf8',
   );
   assert.match(instrumentation, /bootstrapPreloadedOtel\(process\.env\)/);
+});
+
+test('MEL-16 — CodeQL SAST security invariants (anti-ReDoS logger, literal secure cookies, keyed crypto digests)', () => {
+  assert.deepEqual(validateCodeqlSecurityInvariants(REPO_ROOT), []);
+  assert.equal(
+    findInsecureCookieCalls('auth.util.ts', "res.cookie('sid', v, { httpOnly: true, secure });")
+      .length,
+    1,
+  );
+  assert.equal(
+    findInsecureCookieCalls(
+      'auth.util.ts',
+      "res.cookie('sid', v, { httpOnly: true, secure: true });",
+    ).length,
+    0,
+  );
+  const redosFindings = validateLoggerRedosSafety(
+    String.raw`const PEM = /${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}[\s\S]*?${['-----END', 'PRIVATE KEY-----'].join(' ')}/;`,
+    'logger.ts',
+  );
+  assert.equal(redosFindings.length, 1);
+  assert.match(redosFindings[0], /\[\s*\\s\\S\]\*\?/);
+  assert.deepEqual(validateLoggerRedosSafety('const safe = true;', 'logger.ts'), []);
+  const securityParitySrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'security-parity-checks.mjs'),
+    'utf8',
+  );
+  assert.deepEqual(
+    checkTypeScriptParity('scripts/security-parity-checks.mjs', securityParitySrc),
+    [],
+  );
 });

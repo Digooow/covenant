@@ -10,8 +10,6 @@ export const ScenarioIdSchema = z.enum([
   'criacao',
   'vale',
   'crepusculo',
-  'floresta',
-  'cidade',
 ]);
 export type ScenarioId = z.infer<typeof ScenarioIdSchema>;
 

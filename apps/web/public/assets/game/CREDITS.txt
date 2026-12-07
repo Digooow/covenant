@@ -32,3 +32,8 @@ Add credits below for every external asset integrated under apps/web/public/asse
 - World ground textures (apps/web/public/assets/game/textures/terrain/tex_terreno_*.webp, temporary):
   - Generated with fal.ai (fal-ai/z-image/turbo/tiling, seamless tiling), curated and color-graded by the Covenant team
   - License: proprietary (Covenant), commercial use under the generator's terms
+- Stylized nature props (apps/web/public/assets/game/models/env/nature/env_nature_*.glb, temporary):
+  - Author: Quaternius (https://quaternius.com)
+  - Pack: Stylized Nature MegaKit
+  - License: CC0 1.0 Universal (Public Domain)
+  - Optimized with gltf-transform (Draco, WebP 512); foliage recolored at runtime by world-foliage.material.ts

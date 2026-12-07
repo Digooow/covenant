@@ -26,6 +26,7 @@ import {
   createSceneryTemplates,
   placeChunkScenery,
 } from './world-scenery.view';
+import type { NatureKit } from './world-nature-kit.view';
 import { WORLD_STATIC_BODY, createChunkMaterial } from './world-terrain.mesh';
 
 export const WORLD_STREAMING = {
@@ -38,6 +39,7 @@ export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly loadedCount: () => number;
+  readonly useNatureKit: (kit: NatureKit) => void;
   readonly dispose: () => void;
 }
 
@@ -47,6 +49,7 @@ interface StreamerContext {
   readonly material: StandardMaterial;
   readonly templates: SceneryTemplates;
   readonly cast: ShadowCaster;
+  nature: NatureKit | null;
   readonly spawn: WorldVector3;
   readonly spawnKey: ChunkKey;
 }
@@ -117,12 +120,21 @@ export function createWorldChunkStreamer(
     material: createChunkMaterial(scene),
     templates: createSceneryTemplates(scene),
     cast,
+    nature: null,
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
   };
   const loaded = new Map<string, { readonly key: ChunkKey; readonly parts: IDisposable[] }>();
 
+  const lastFocus = { x: spawn.x, z: spawn.z };
+  const releaseAll = () => {
+    for (const chunk of loaded.values()) for (const part of chunk.parts) part.dispose();
+    loaded.clear();
+  };
+
   const sync = (x: number, z: number, budget: number) => {
+    lastFocus.x = x;
+    lastFocus.z = z;
     const center = chunkKeyAt(layout, x, z);
     let built = 0;
     for (const key of chunksAround(center, WORLD_STREAMING.VIEW_RADIUS_CHUNKS)) {
@@ -143,9 +155,11 @@ export function createWorldChunkStreamer(
     prime: (x, z) => sync(x, z, Number.POSITIVE_INFINITY),
     update: (x, z) => sync(x, z, WORLD_STREAMING.BUILDS_PER_FRAME),
     loadedCount: () => loaded.size,
-    dispose: () => {
-      for (const chunk of loaded.values()) for (const part of chunk.parts) part.dispose();
-      loaded.clear();
+    useNatureKit: (kit) => {
+      context.nature = kit;
+      releaseAll();
+      sync(lastFocus.x, lastFocus.z, Number.POSITIVE_INFINITY);
     },
+    dispose: releaseAll,
   };
 }

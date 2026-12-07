@@ -9,7 +9,11 @@ import type { LocalAvatarFrame } from '../../../core/engine-ports/world-sandbox.
 import {
   CHIBI_MOVEMENT,
   type ChibiInputState,
+  GROUNDED_JUMP_WINDOW,
+  type JumpWindow,
   type PlanarVelocity,
+  advanceJumpWindow,
+  airborneVerticalSpeed,
   approachPlanarVelocity,
   computeDesiredPlanarVelocity,
   dampAngle,
@@ -19,14 +23,19 @@ import {
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
-const GRAVITY = new Vector3(0, -9.81, 0);
+const NO_EXTERNAL_GRAVITY = Vector3.Zero();
 const HALF_HEIGHT_OFFSET = new Vector3(0, CHIBI_MOVEMENT.HEIGHT_M / 2, 0);
 const KILL_PLANE_Y = -20;
+const SOLVER_FULL_RESPONSE = 1;
+const SOLVER_MAX_ACCELERATION_MPS2 = 10_000;
+
+type GroundContact = 'grounded' | 'leaving' | 'airborne';
 
 export class ChibiCharacterController {
   private readonly controller: PhysicsCharacterController;
   private planar: PlanarVelocity = { x: 0, z: 0 };
   private yawRad = 0;
+  private jumpWindow: JumpWindow = GROUNDED_JUMP_WINDOW;
 
   constructor(
     scene: Scene,
@@ -37,6 +46,9 @@ export class ChibiCharacterController {
       { capsuleHeight: CHIBI_MOVEMENT.HEIGHT_M, capsuleRadius: CHIBI_MOVEMENT.CAPSULE_RADIUS_M },
       scene,
     );
+    this.controller.acceleration = SOLVER_FULL_RESPONSE;
+    this.controller.maxAcceleration = SOLVER_MAX_ACCELERATION_MPS2;
+    this.controller.maxStepHeight = CHIBI_MOVEMENT.MAX_STEP_HEIGHT_M;
   }
 
   get yaw(): number {
@@ -51,14 +63,27 @@ export class ChibiCharacterController {
     this.controller.setPosition(feet.add(HALF_HEIGHT_OFFSET));
     this.controller.setVelocity(Vector3.Zero());
     this.planar = { x: 0, z: 0 };
+    this.jumpWindow = GROUNDED_JUMP_WINDOW;
   }
 
   update(dtSec: number, input: ChibiInputState, cameraHeading: number): LocalAvatarFrame {
     const support = this.controller.checkSupport(dtSec, DOWN);
-    const grounded = support.supportedState === CharacterSupportedState.SUPPORTED;
-    const velocity = this.computeVelocity(dtSec, input, cameraHeading, support);
-    this.controller.setVelocity(velocity);
-    this.controller.integrate(dtSec, support, GRAVITY);
+    const step = advanceJumpWindow(this.jumpWindow, {
+      supported: support.supportedState === CharacterSupportedState.SUPPORTED,
+      jumpPressed: input.jump,
+      verticalSpeed: this.controller.getVelocity().y,
+      dtSec,
+    });
+    this.jumpWindow = step.next;
+    const contact = this.groundContact(support);
+    this.planar = approachPlanarVelocity(
+      this.planar,
+      computeDesiredPlanarVelocity(input, cameraHeading),
+      dtSec,
+      contact !== 'airborne',
+    );
+    this.controller.setVelocity(this.commandVelocity(dtSec, contact, step.launch, support));
+    this.controller.integrate(dtSec, support, NO_EXTERNAL_GRAVITY);
 
     if (this.controller.getPosition().y < KILL_PLANE_Y) this.teleportFeet(this.spawnFeet);
     this.yawRad = dampAngle(
@@ -69,14 +94,15 @@ export class ChibiCharacterController {
     );
 
     const feet = this.feetPosition();
+    const velocity = this.controller.getVelocity();
     return {
       position: { x: feet.x, y: feet.y, z: feet.z },
       velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
       yawRad: this.yawRad,
       locomotion: resolveLocomotion({
-        grounded: grounded && !input.jump,
+        grounded: !step.launch && contact !== 'airborne',
         verticalSpeed: velocity.y,
-        planarSpeed: Math.hypot(this.planar.x, this.planar.z),
+        planarSpeed: Math.hypot(velocity.x, velocity.z),
       }),
     };
   }
@@ -85,28 +111,32 @@ export class ChibiCharacterController {
     this.controller.dispose();
   }
 
-  private computeVelocity(
+  private groundContact(support: CharacterSurfaceInfo): GroundContact {
+    if (this.jumpWindow.ascending) return 'airborne';
+    if (support.supportedState === CharacterSupportedState.SUPPORTED) return 'grounded';
+    return this.jumpWindow.coyoteSec > 0 ? 'leaving' : 'airborne';
+  }
+
+  private commandVelocity(
     dtSec: number,
-    input: ChibiInputState,
-    heading: number,
+    contact: GroundContact,
+    launch: boolean,
     surface: CharacterSurfaceInfo,
   ): Vector3 {
-    const grounded = surface.supportedState === CharacterSupportedState.SUPPORTED;
-    const current = this.controller.getVelocity();
-    const desired = computeDesiredPlanarVelocity(input, heading);
-    this.planar = approachPlanarVelocity(this.planar, desired, dtSec, grounded);
-    if (!grounded) {
-      return new Vector3(this.planar.x, current.y + GRAVITY.y * dtSec, this.planar.z);
+    if (launch) return new Vector3(this.planar.x, CHIBI_MOVEMENT.JUMP_SPEED_MPS, this.planar.z);
+    if (contact === 'leaving') {
+      return new Vector3(this.planar.x, -CHIBI_MOVEMENT.GROUND_STICK_SPEED_MPS, this.planar.z);
     }
-    if (input.jump) {
-      return new Vector3(this.planar.x, CHIBI_MOVEMENT.JUMP_SPEED_MPS, this.planar.z);
+    if (contact === 'airborne') {
+      const verticalSpeed = airborneVerticalSpeed(this.controller.getVelocity().y, dtSec);
+      return new Vector3(this.planar.x, verticalSpeed, this.planar.z);
     }
     const forward = new Vector3(Math.sin(this.yawRad), 0, Math.cos(this.yawRad));
     return this.controller.calculateMovement(
       dtSec,
       forward,
       surface.averageSurfaceNormal,
-      current,
+      this.controller.getVelocity(),
       surface.averageSurfaceVelocity,
       new Vector3(this.planar.x, 0, this.planar.z),
       UP,

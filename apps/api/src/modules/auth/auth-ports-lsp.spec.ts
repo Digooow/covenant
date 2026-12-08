@@ -166,7 +166,7 @@ describe('DIP Ports & LSP Substitution Invariants (OtpStore, SessionRepository, 
       mfaMethods: [],
     });
 
-    const promoted = await sessionService.promoteToAuthenticated(
+    const promoted = await sessionService.promoteVerifiedSession(
       pending.rawSid,
     );
     expect(promoted?.rawSid).toBeTruthy();

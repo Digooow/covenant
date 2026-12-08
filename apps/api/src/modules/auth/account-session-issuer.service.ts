@@ -145,7 +145,7 @@ export class AccountSessionIssuer {
     readonly refreshToken: string;
     readonly sessionSid: string;
   }> {
-    const promoted = await this.sessionService.promoteToAuthenticated(rawSid);
+    const promoted = await this.sessionService.promoteVerifiedSession(rawSid);
     if (!promoted) {
       throw new UnauthorizedException('Sessão expirada. Faça login novamente.');
     }

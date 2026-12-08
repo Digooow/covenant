@@ -1,6 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import {
   type CharacterKitLook,
+  type HardwareTier,
   type WorldMapLayout,
   getWorldMapLayout,
   sampleSurfaceHeight,
@@ -34,6 +35,11 @@ import { loadNatureKit } from './world-nature-kit.view';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
+import {
+  WORLD_VIEW_PROFILES,
+  type WorldViewDistances,
+  worldViewDistances,
+} from './world-far-terrain.model';
 import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
 import { createFollowingWater } from './world-terrain.mesh';
 import {
@@ -60,16 +66,23 @@ function createWorldGround(
   layout: WorldMapLayout,
   spawn: Vector3,
   shadows: WorldShadows,
-  terrainTextureSize: number,
+  tier: HardwareTier,
 ): WorldGround {
-  const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize);
+  const terrainTextureSize =
+    tier === 'lite' ? TERRAIN_TEXTURE_SIZES.LITE : TERRAIN_TEXTURE_SIZES.FULL;
+  const view = WORLD_VIEW_PROFILES[tier];
+  const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view);
   streamer.prime(spawn.x, spawn.z);
   loadNatureKit(scene)
     .then((kit) => {
       if (!scene.isDisposed) streamer.useNatureKit(kit);
     })
     .catch(() => undefined);
-  const water = createFollowingWater(scene, layout);
+  const water = createFollowingWater(
+    scene,
+    layout,
+    worldViewDistances(layout, view).cameraMaxZ * 2,
+  );
   return {
     follow: (x, z) => {
       streamer.update(x, z);
@@ -80,6 +93,10 @@ function createWorldGround(
       shadows.dispose();
     },
   };
+}
+
+function viewDistancesFor(options: WorldSandboxSceneOptions): WorldViewDistances {
+  return worldViewDistances(getWorldMapLayout(options.mapId), WORLD_VIEW_PROFILES[options.tier]);
 }
 
 function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
@@ -163,14 +180,13 @@ async function assembleWorld(
   const layout = getWorldMapLayout(options.mapId);
   const spawn = spawnVectorFor(layout);
   const shadows = createWorldShadows(addWorldSandboxLights(scene), options.tier);
-  const terrainTextureSize =
-    options.tier === 'lite' ? TERRAIN_TEXTURE_SIZES.LITE : TERRAIN_TEXTURE_SIZES.FULL;
-  const ground = createWorldGround(scene, layout, spawn, shadows, terrainTextureSize);
+  const ground = createWorldGround(scene, layout, spawn, shadows, options.tier);
   const kit = createCharacterKitAssets(scene);
   const character = new ChibiCharacterController(scene, spawn);
   const local = await createLocalAvatarSlot(scene, kit, options.look);
   shadows.castTree(local.current().root);
   const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
+  followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
   followCamera.resetBehind(0);
   return {
     engine,
@@ -194,7 +210,12 @@ export async function mountWorldSandboxScene(
   const { canvas, sync } = options;
   const engine = createWorldEngine(canvas, options);
   const scene = new Scene(engine);
-  applyWorldSky(scene);
+  const distances = viewDistancesFor(options);
+  applyWorldSky(scene, {
+    fogStartM: distances.fogStartM,
+    fogEndM: distances.fogEndM,
+    domeDiameterM: distances.skyDomeDiameterM,
+  });
   await enableStageHavokPhysics(scene);
 
   const world = await assembleWorld(options, engine, scene);

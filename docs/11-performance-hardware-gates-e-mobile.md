@@ -19,6 +19,8 @@ Essa experiência real motivou estender a mesma disciplina de desempenho — **o
 
 ---
 
+> **Mundo 3D (`/mundo/explorar`):** o diagnóstico das travadas de 2026-12-08, o que o navegador permite ou limita e o plano por fases (Web Workers, orçamento por quadro, *thin instances*, WebGPU, medidor de FPS e metas por máquina) estão no [doc 29](29-plano-desempenho-do-mundo-3d.md). O *FpsWatchdog* desta seção existe hoje só no Estúdio de Personagem; ligá-lo no mundo é a Fase 5 daquele plano.
+
 ## 2. Detecção Automática de Hardware e Perfis Adaptativos (`ULTRA`, `BALANCED`, `LITE`)
 
 Ao inicializar a plataforma (`apps/web`), o serviço `HardwareDetectorService` inspeciona de forma não bloqueante as capacidades reais do dispositivo do usuário e escolhe o perfil ideal antes de instanciar engines 2D/3D ou baixar assets pesados:

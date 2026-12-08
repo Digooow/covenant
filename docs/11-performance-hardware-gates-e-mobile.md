@@ -63,7 +63,8 @@ flowchart TD
 ### 2.3. Degradação Dinâmica em Tempo de Execução (*FpsWatchdog*)
 
 - Mesmo se um aparelho declarar boas especificações no papel (ex.: modo economia de bateria ativo ou superaquecimento térmico), um monitor leve baseado em janela deslizante de `requestAnimationFrame` observa os quadros durante cenas ativas:
-  - Se `180` quadros consecutivos (~3 segundos) registrarem **média abaixo de `45 FPS`** ou picos frequentes de frame `> 30ms`, o `AdaptiveQualityManager` reduz o tier em um degrau (`ULTRA -> BALANCED` ou `BALANCED -> LITE`) em tempo real e notifica discretamente no HUD.
+  - Se quadros consecutivos (~3 segundos) registrarem **média abaixo do alvo** (`< 35 FPS` no Estúdio e `< 45 FPS` planejado no Mundo), o gerenciador reduz o tier em um degrau (`ULTRA -> BALANCED` ou `BALANCED -> LITE`) em tempo real via `QualityStore.downgradeAutoTier()` e notifica discretamente no HUD.
+  - **Estado atual no código:** `advanceStageFpsWatchdog` ([`stage-orbit.util.ts`](../apps/web/src/app/core/engine-ports/stage-orbit.util.ts)) já protege o Estúdio de Personagem (`/personagem`), enquanto a integração em `/mundo/explorar` ([`world-sandbox.renderer.ts`](../apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts)) e a distinção de GPUs integradas em [`QualityStore`](../apps/web/src/app/core/stores/quality.store.ts) fazem parte de **`MEL-26`**.
   - O usuário pode fixar manualmente sua preferência (**Auto / Ultra / Balanceado / Lite**) no menu de configurações do HUD.
 
 ---
@@ -125,11 +126,11 @@ Nenhuma estimativa subjetiva: toda camada tem metas numéricas verificáveis.
    - [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) no Angular observa nativamente via `PerformanceObserver` as métricas `largest-contentful-paint` (`LCP`), `layout-shift` (`CLS`) e `longtask` (`LONG_TASK`), anexando a rota normalizada e o perfil de hardware ativo (`ULTRA` / `BALANCED` / `LITE`) sem nenhum dado pessoal (sem PII) e respeitando estritamente o opt-in `PrivacyConsentStore.optionalTelemetryEnabled()`.
    - Ao sair ou ocultar a página (`visibilitychange` -> `hidden`), envia em JSON (`fetch(..., { keepalive: true, credentials: 'same-origin' })`) para `POST /api/v1/telemetry/rum` ([`ClientTelemetryController`](../apps/api/src/modules/system/client-telemetry.controller.ts)), alimentando o histograma `web.vitals.value` no OpenTelemetry Collector -> Prometheus/Grafana ([doc 19](19-observabilidade-telemetria-e-monitoramento.md)).
    - Em paralelo, [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) propaga `traceparent` W3C nas chamadas `/api/*` e [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) encaminha crashes de UI (sob opt-in LGPD) para `POST /api/v1/telemetry/errors` -> `TelemetryIngestionService` (log estruturado + métrica).
-2. **Painel Técnico Ativável (`PerfHUD` para Desenvolvimento e Portfólio):**
-   - Um atalho discreto (`Ctrl+Shift+P` ou opção de diagnóstico no HUD) exibe um medidor compacto ao vivo com:
-     - **FPS atual e frame time (ms)**;
-     - **Hardware Tier ativo (`ULTRA` / `BALANCED` / `LITE`)** com alternância imediata para comparação ao vivo;
-     - **Uso de memória JS (`performance.memory` quando disponível)** e contadores do Babylon.js (`scene.meshes.length`, `scene.textures.length`, `drawCalls`);
+2. **Painel Técnico Ativável (`PerfHUD` para Desenvolvimento e Diagnóstico — Planejado em `MEL-26`):**
+   - Um atalho discreto (`Ctrl+Shift+P` ou opção de diagnóstico no HUD) exibirá um medidor compacto ao vivo com:
+     - **FPS atual e frame time (`ms`, separando script/CPU vs GPU quando disponível)**;
+     - **Hardware Tier ativo (`ULTRA` / `BALANCED` / `LITE`), backend (`WebGPU` / `WebGL2`) e GPU detectada (`UNMASKED_RENDERER_WEBGL`)** com alternância imediata para comparação ao vivo;
+     - **Uso de memória JS (`performance.memory` quando disponível) e contadores do Babylon.js (`scene.meshes.length`, `scene.textures.length`, `drawCalls`)**;
      - **Últimas latências HTTP/WebSocket e Cache Hit/Miss**.
 
 ---
@@ -169,3 +170,40 @@ flowchart LR
 5. **Gate 5 — Teste de Carga (`k6`) e Resiliência sob Caos:**
    - Script `k6` em ambiente de staging/CI simula usuários virtuais criando personagens, executando runs `/devkit` e disparando eventos WebSocket, falhando automaticamente caso `p95` ultrapasse o SLO ou falhas `5xx` superem `0.5%`.
    - Cenário automatizado de caos valida degradação segura se serviços externos (Gemini/OAuth/SMTP) responderem `500`/timeout (fallback resiliente) e reprocessamento limpo sem duplicação quando o broker Kafka reinicia.
+
+---
+
+## 7. Diagnóstico de Gargalos no Mundo 3D e Plano de Aproveitamento Máximo do Hardware (`MEL-26` a `MEL-29`)
+
+### 7.1. Por que um Jogo no Navegador Pode Travar com Baixo Uso Aparente de CPU
+
+- **Saturação de *Main Thread* única vs. múltiplos núcleos ociosos:** por padrão, JavaScript, Angular, geração procedural de terreno, física Havok WASM ([`babylon-physics.util.ts`](../apps/web/src/app/core/engine-ports/babylon-physics.util.ts)) e chamadas WebGL2 executam em **1 única thread de CPU**. Em processadores multi-core (ex.: 8 núcleos / 16 threads), saturar 100% dessa única thread aparece no sistema operacional como apenas `~6%–12%` de uso global de CPU, mas já ultrapassa o orçamento de `16,6 ms` (`60 FPS`) e gera travamentos severos.
+- **Overhead de WebGL2 e ausência de `SharedArrayBuffer`:** chamadas WebGL2 passam pela camada de tradução **ANGLE** (OpenGL ES -> Direct3D 11 / Metal / Vulkan) por *draw call*, sem *Compute Shaders* nem *Render Bundles*. Além disso, threads WASM via `SharedArrayBuffer` permanecem bloqueadas enquanto os headers **`Cross-Origin-Opener-Policy`** (`COOP`) e **`Cross-Origin-Embedder-Policy`** (`COEP`) não estiverem habilitados em [`_headers`](../apps/web/public/_headers).
+- **Limites reais da sandbox Web vs. potencial desbloqueável:** navegadores mantêm limites de heap por aba, orçamento de VRAM gerenciado pelo processo GPU e sincronização de quadros pelo *V-Sync* do monitor (`requestAnimationFrame`, escalando até `120–240 Hz` em monitores de alta taxa). Porém, combinando **pool de Web Workers + `OffscreenCanvas` + `COOP`/`COEP` + `WebGPUEngine` + texturas `KTX2`**, o motor passa a utilizar múltiplos núcleos de CPU e a GPU moderna com eficiência próxima à de aplicações nativas.
+
+### 7.2. Gargalos Mapeados no Código Atual de `/mundo/explorar`
+
+| Área | Evidência Verificada no Código | Impacto na CPU / GPU |
+| :--- | :--- | :--- |
+| **Shader & VRAM do Terreno** | [`world-terrain-splat.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-splat.material.ts) executa loop nas **13 camadas** por pixel (2 leituras por camada em `terrainPlanar` + **4 leituras triplanares** em `rocha`); [`world-terrain-texture-array.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-texture-array.ts) decodifica 13 `.webp` na CPU e envia `RawTexture2DArray` **RGBA descomprimido** (`1024²` no `ultra` e no `balanced`, `~52 MiB` base / `~69 MiB` com mipmaps, anisotropia `8`) somado a MSAA e `DPR` até `2.0`. | Explosão de *fill-rate*, largura de banda de textura e picos de RAM/GC no boot do mundo. |
+| **Geração Síncrona & Colisão `MESH`** | [`world-terrain-surface.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-surface.model.ts) gera `44×38` células (`3.344` tris) chamando `sampleSurfaceHeight` **5× por vértice**; [`world-chunk-streamer.ts`](../apps/web/src/app/features/world-sandbox/services/world-chunk-streamer.ts) cria **25 chunks** síncronos no `prime()` (`83.600` tris) com `PhysicsShapeType.MESH` no Havok e reitera os chunks todo frame em `ground.follow()`. | Travamento na abertura/transição de chunks e alto custo de CPU/BVH no Havok WASM. |
+| **Sombras & Folhagem** | [`world-shadows.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-shadows.view.ts) cria `ShadowGenerator` `2048`/`1024` com `PCF` (`QUALITY_MEDIUM`) e move `sun.position` todo frame; [`world-foliage.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-foliage.material.ts) usa `discard` + `backFaceCulling = false` com `onBeforeRenderObservable` separado por primitiva em [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts). | Dupla renderização completa de sombra todo frame, quebra de *early-Z* na GPU e quebras de *batching*. |
+| **Detecção de GPU & Watchdog** | [`QualityStore`](../apps/web/src/app/core/stores/quality.store.ts) detecta software rasterizer (`SwiftShader`/`llvmpipe`), mas classifica GPUs integradas de notebooks/PCs com `> 4` threads como `ultra`; `FpsWatchdog` só roda no Estúdio, não em [`world-sandbox.renderer.ts`](../apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts), e `PerfHUD` ainda não existe. | Hardware modesto com GPU integrada fica preso no `ultra` sem rebaixamento automático nem telemetria visual. |
+| **DOM & Compositor sobre WebGL** | [`app.html`](../apps/web/src/app/app.html) mantém `<cov-cenarios-backdrop />` montado em rotas fullscreen 3D, [`cenarios-backdrop.component.ts`](../apps/web/src/app/shared/hud/cenarios-backdrop.component.ts) anexa todos os 6 cenários `1920px` no tier `ultra`, e há controles com `backdrop-filter: blur(...)` em [`_primitives.scss`](../apps/web/src/styles/_primitives.scss). | Camadas extras na GPU do navegador e custo adicional de composição sobre o canvas WebGL. |
+
+### 7.3. Plano Estruturado em 4 Fases (`MEL-26` a `MEL-29`)
+
+1. **Fase 1 (`MEL-26` — Prioridade P0): Estancar o Lag Atual do Mundo 3D + `PerfHUD` + `FpsWatchdog`:**
+   - **Terreno enxuto na GPU:** substituir o loop das 13 camadas no `TerrainSplatPlugin` pelas **Top-4 camadas dominantes** (máx. 4–6 leituras por fragmento), manter `1024²` exclusivo do `ultra` (`512²` no `balanced`, `256²/512²` no `lite`) e reduzir anisotropia para `4` (`ultra`) / `2` (`balanced`).
+   - **Streaming e colisão leves:** só recalcular `chunksAround` quando `chunkId` mudar ou houver `staleScenery`, limitar o `prime()` síncrono ao anel `radius = 1` (`9` chunks, streamando `radius = 2` no `BUILDS_PER_FRAME`), usar malha de colisão simplificada no `PhysicsAggregate` do terreno e congelar matrizes (`freezeWorldMatrix()`) das instâncias estáticas.
+   - **Sombras, folhagem e cena:** desabilitar `cast` em arbustos pequenos (`bush`), fazer *snap* da luz de sombra em grade com `refreshRate` adaptado no `balanced`, unificar o tick de `time` da folhagem em **1 observable compartilhado**, migrar `grass`/`bush` sem colisor para `ThinInstances`, ativar `scene.skipPointerMovePicking = true`, ocultar `<cov-cenarios-backdrop />` em `isFullscreenStage()` e anexar apenas o cenário ativo.
+   - **Proteção dinâmica & medição:** conectar `FpsWatchdog` em [`world-sandbox.renderer.ts`](../apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts), refinar a detecção de GPU integrada em [`QualityStore`](../apps/web/src/app/core/stores/quality.store.ts) e entregar o **`PerfHUD` (`Ctrl+Shift+P`)**.
+2. **Fase 2 (`MEL-27` — Prioridade P1): CPU Multi-Core Real (`Web Workers` + `COOP`/`COEP` + `OffscreenCanvas`):**
+   - Mover `buildTerrainSurface` (alturas, normais e pesos de splat) e o empacotamento das texturas para um **pool de Web Workers** escalado por `navigator.hardwareConcurrency`, retornando buffers tipados via `Transferable` (zero-copy).
+   - Configurar `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: credentialless` em [`_headers`](../apps/web/public/_headers) (validando Google OAuth e scripts externos) para habilitar `SharedArrayBuffer` e threads WASM.
+   - Executar Babylon.js + `HavokPhysics` em Worker dedicado via **`OffscreenCanvas`**, desacoplando o loop 3D da *main thread* Angular/DOM.
+3. **Fase 3 (`MEL-28` — Prioridade P1): GPU Moderna (`WebGPUEngine` + `KTX2` / BasisU + `LOD`):**
+   - Inicializar `WebGPUEngine` (nativo no `@babylonjs/core` `9.x`) quando suportado, com fallback automático para `Engine` (WebGL2), destravando *Render Bundles*, menor overhead por *draw call* e futuros *Compute Shaders*.
+   - Substituir o `RawTexture2DArray` RGBA descomprimido por texturas **`.ktx2` (BasisU / UASTC / ETC1S)** e compactar `.glb` com `gltfpack -tc`, cortando o uso de VRAM e eliminando decodificação na CPU; aplicar LOD geométrico em árvores e rochas por distância.
+4. **Fase 4 (`MEL-29` — Prioridade P1): Fechar Gate 3 Automatizado de Performance 3D no CI:**
+   - Implementar na suíte Playwright (`apps/web/e2e/`) a medição contínua de *frame time* `p95`, ausência de *long tasks* (`> 50 ms`) durante navegação no mapa e verificação de `0` malhas/materiais/texturas retidos após `dispose()` (materializando o Gate 3 da Seção 6).

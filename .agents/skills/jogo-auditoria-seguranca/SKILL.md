@@ -21,6 +21,8 @@ Uma feature (ex.: `/mundo/explorar`, combate, livros) ou o jogo todo. Leia o có
 6. **Ranking e conquistas:** pontuação calculada no servidor; envio do cliente nunca aceito direto.
 7. **Dependências:** libs novas do jogo (física, rede) com versão sem CVE conhecido (`npm audit`).
 
+8. **Blindagem de Runtime, Concorrência, 3D & Infra (`covenant-blindagem-tecnica`):** checar claim/CAS atômico (`updateMany` condicional) e reserva/estorno Lua antes de chamadas LLM/MCP; `try/catch` com `dispose()` de `Engine`/`Scene` antes de `await` e zero `catch {}` silencioso; proibição de `$queryRawUnsafe`/`$executeRawUnsafe`; higiene de `dependencies` na raiz vs `api.Dockerfile` e bind `127.0.0.1:` nas portas de `docker-compose.yml`.
+
 ## Classificação
 
 CRÍTICO (exploit remoto, perda de dados de outra conta, economia quebrada) · ALTO · MÉDIO · BAIXO · Risco aceito (com justificativa do responsável).
@@ -35,4 +37,4 @@ CRÍTICO (exploit remoto, perda de dados de outra conta, economia quebrada) · A
 ### Quando reauditar
 ```
 
-Cada correção vem com teste (unitário ou E2E) que prova o exploit fechado, e regra local quando der (`scripts/security-parity-checks.mjs` + `scripts/quality-gate.spec.mjs`).
+Cada correção vem com teste (unitário ou E2E, incluindo concorrência com `Promise.all` e cleanup de falha `await`) que prova o exploit/defeito fechado, e regra bloqueante local + CI/CD (`scripts/security-parity-checks.mjs`, `scripts/ci-parity-checks.mjs`, `scripts/quality-gate.spec.mjs` e `.github/workflows/ci.yml`).

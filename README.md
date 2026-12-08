@@ -95,7 +95,7 @@ covenant/
 │   └── web/                 # covenant-web (Angular 22 + Babylon.js 9 + Havok WASM + --game-*)
 ├── packages/
 │   └── shared/              # @covenant/shared (Zod v4 + domínio puro)
-├── .agents/                 # Regras e skills públicas: direção visual (`arte-*`), design de jogo (`jogo-*`), `arquitetura-adr` e Blender (`blender-*`)
+├── .agents/                 # Regras e skills públicas: blindagem técnica (`covenant-blindagem-tecnica`), direção visual (`arte-*`), design de jogo (`jogo-*`), `arquitetura-adr` e Blender (`blender-*`)
 ├── .claude/                 # Espelho para Claude Code (`rules/`, `skills/` e `agents/` com 4 especialistas de jogo)
 ├── .gemini/                 # Espelho de skills Blender para Gemini CLI (`skills/blender-*`)
 ├── art-source/              # Fontes-mestre 3D/2D e mockups de UI de referência (ui-mockups/) fora do runtime web

@@ -44,7 +44,11 @@ export function isolineDistance(
   probeM: number,
 ): number {
   const value = field(point);
-  const dx = (field({ x: point.x + probeM, z: point.z }) - field({ x: point.x - probeM, z: point.z })) / (2 * probeM);
-  const dz = (field({ x: point.x, z: point.z + probeM }) - field({ x: point.x, z: point.z - probeM })) / (2 * probeM);
+  const dx =
+    (field({ x: point.x + probeM, z: point.z }) - field({ x: point.x - probeM, z: point.z })) /
+    (2 * probeM);
+  const dz =
+    (field({ x: point.x, z: point.z + probeM }) - field({ x: point.x, z: point.z - probeM })) /
+    (2 * probeM);
   return Math.abs(value) / Math.max(Math.hypot(dx, dz), Number.EPSILON);
 }

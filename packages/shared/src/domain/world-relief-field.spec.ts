@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_WORLD_MAP_ID } from '../schemas/world-sync.schemas';
 import { type BiomeWeights, WORLD_BIOMES, type WorldBiome } from './world-biome-field';
 import { getWorldMapLayout, worldPeriod } from './world-map-layout';
-import { BIOME_RELIEF, RELIEF_FEATURES, RELIEF_FIELD, applyBiomeRelief } from './world-relief-field';
+import {
+  BIOME_RELIEF,
+  RELIEF_FEATURES,
+  RELIEF_FIELD,
+  applyBiomeRelief,
+} from './world-relief-field';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const period = worldPeriod(layout);

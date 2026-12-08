@@ -12,14 +12,33 @@ type ReliefOctave = readonly [cellM: number, share: number, salt: number];
 type CutProfile = readonly [cellM: number, salt: number, halfWidthM: number, wallM: number];
 
 export const RELIEF_FIELD = {
-  HILLS: { AMPLITUDE_M: 5, OCTAVES: [[150, 0.75, 2_003], [60, 0.25, 2_011]] },
-  MOUNTAINS: { AMPLITUDE_M: 26, OCTAVES: [[260, 0.7, 2_101], [95, 0.3, 2_111]] },
+  HILLS: {
+    AMPLITUDE_M: 5,
+    OCTAVES: [
+      [150, 0.75, 2_003],
+      [60, 0.25, 2_011],
+    ],
+  },
+  MOUNTAINS: {
+    AMPLITUDE_M: 26,
+    OCTAVES: [
+      [260, 0.7, 2_101],
+      [95, 0.3, 2_111],
+    ],
+  },
   TERRACE_STEP_M: 2.4,
   TERRACE_EDGE: 0.18,
   DUNES: { AMPLITUDE_M: 1.6, WAVES_X: 170, WAVES_Z: 55, WARP_CELL_M: 90, WARP_SALT: 2_201 },
   CANYON: { PROFILE: [560, 2_301, 6, 7], DEPTH_M: 10 },
   RAVINE: { PROFILE: [240, 2_401, 1.4, 2.2], DEPTH_M: 3 },
-  VOLCANO: { CELL_M: 420, SALT: 2_501, RADIUS_M: 120, HEIGHT_M: 30, CRATER_M: 22, CRATER_DEPTH_M: 9 },
+  VOLCANO: {
+    CELL_M: 420,
+    SALT: 2_501,
+    RADIUS_M: 120,
+    HEIGHT_M: 30,
+    CRATER_M: 22,
+    CRATER_DEPTH_M: 9,
+  },
   SWAMP: { BASE_M: 0.3, POOL_CELL_M: 26, POOL_SALT: 2_601, POOL_START: 0.5, POOL_DEPTH_M: 0.6 },
   ISOLINE_PROBE_M: 1,
   MEDIAN_LEVEL: 0.5,
@@ -77,7 +96,8 @@ function octaveSum(
   shape: (value: number) => number,
 ): number {
   return octaves.reduce(
-    (sum, [cellM, share, salt]) => sum + shape(periodicValueNoise(layout, point, cellM, salt)) * share,
+    (sum, [cellM, share, salt]) =>
+      sum + shape(periodicValueNoise(layout, point, cellM, salt)) * share,
     0,
   );
 }

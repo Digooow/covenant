@@ -9,6 +9,8 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.angular']);
 const DEFAULT_EXCLUDED_PREFIXES = ['apps/api/prisma/migrations/', 'apps/web/public/assets/draco/'];
 const DEFAULT_EXCLUDED_SUFFIXES = ['.spec.ts', '.e2e-spec.ts'];
 const SOURCE_EXTENSION_REGEX = /\.(?:ts|js|mjs|cjs)$/;
+const GLOB_DEEP_DIR_TOKEN = '\0GLOB_DEEP_DIR\0';
+const GLOB_DEEP_ANY_TOKEN = '\0GLOB_DEEP_ANY\0';
 
 const NORMALIZED_LITERAL_KINDS = new Set([
   ts.SyntaxKind.StringLiteral,
@@ -26,9 +28,11 @@ function globToRegExp(glob) {
   const normalized = normalizeRelPath(glob.trim());
   const escaped = normalized
     .replaceAll(/[.+^${}()|[\]\\]/g, String.raw`\$&`)
-    .replaceAll('**/', '(?:.*/)?')
-    .replaceAll('**', '.*')
-    .replaceAll('*', '[^/]*');
+    .replaceAll('**/', GLOB_DEEP_DIR_TOKEN)
+    .replaceAll('**', GLOB_DEEP_ANY_TOKEN)
+    .replaceAll('*', '[^/]*')
+    .replaceAll(GLOB_DEEP_DIR_TOKEN, '(?:.*/)?')
+    .replaceAll(GLOB_DEEP_ANY_TOKEN, '.*');
   return new RegExp(`^${escaped}$`);
 }
 

@@ -14,10 +14,10 @@ export const WORLD_SKY_COLORS = {
 } as const satisfies Record<string, Rgb>;
 
 export const WORLD_SKY_RULES = {
-  DOME_DIAMETER_M: 320,
+  DOME_DIAMETER_M: 2600,
   SEGMENTS: 24,
-  FOG_START_M: 40,
-  FOG_END_M: 130,
+  FOG_START_M: 750,
+  FOG_END_M: 1200,
   ZENITH_CURVE: 0.6,
 } as const;
 
@@ -35,9 +35,9 @@ export function skyColorAt(elevation: number): Rgb {
   );
 }
 
-function paintDome(dome: Mesh): void {
+function paintDome(dome: Mesh, diameterM: number): void {
   const positions = dome.getVerticesData(VertexBuffer.PositionKind) ?? [];
-  const radius = WORLD_SKY_RULES.DOME_DIAMETER_M / 2;
+  const radius = diameterM / 2;
   const colors: number[] = [];
   for (let index = 1; index < positions.length; index += 3) {
     colors.push(...skyColorAt((positions[index] ?? 0) / radius), 1);
@@ -54,23 +54,35 @@ function createSkyMaterial(scene: Scene): StandardMaterial {
   return material;
 }
 
-export function applyWorldSky(scene: Scene): Mesh {
+export interface WorldSkyRange {
+  readonly fogStartM: number;
+  readonly fogEndM: number;
+  readonly domeDiameterM: number;
+}
+
+const DEFAULT_SKY_RANGE: WorldSkyRange = {
+  fogStartM: WORLD_SKY_RULES.FOG_START_M,
+  fogEndM: WORLD_SKY_RULES.FOG_END_M,
+  domeDiameterM: WORLD_SKY_RULES.DOME_DIAMETER_M,
+};
+
+export function applyWorldSky(scene: Scene, range: WorldSkyRange = DEFAULT_SKY_RANGE): Mesh {
   const [r, g, b] = WORLD_SKY_COLORS.HORIZON;
   scene.clearColor = new Color4(r, g, b, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogColor = new Color3(r, g, b);
-  scene.fogStart = WORLD_SKY_RULES.FOG_START_M;
-  scene.fogEnd = WORLD_SKY_RULES.FOG_END_M;
+  scene.fogStart = range.fogStartM;
+  scene.fogEnd = range.fogEndM;
   const dome = CreateSphere(
     'world-sky',
     {
-      diameter: WORLD_SKY_RULES.DOME_DIAMETER_M,
+      diameter: range.domeDiameterM,
       segments: WORLD_SKY_RULES.SEGMENTS,
       sideOrientation: Mesh.BACKSIDE,
     },
     scene,
   );
-  paintDome(dome);
+  paintDome(dome, range.domeDiameterM);
   dome.material = createSkyMaterial(scene);
   dome.infiniteDistance = true;
   dome.isPickable = false;

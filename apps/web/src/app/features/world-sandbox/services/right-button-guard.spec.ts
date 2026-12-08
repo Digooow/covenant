@@ -108,4 +108,62 @@ describe('Right button guard', () => {
     release();
     canvas.remove();
   });
+
+  it('exits pointer lock when requestPointerLock settles after pointerup', async () => {
+    const canvas = document.createElement('canvas');
+    let lockedEl: Element | null = null;
+    let resolveLock: (() => void) | undefined;
+    Object.defineProperty(canvas, 'requestPointerLock', {
+      value: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveLock = () => {
+              lockedEl = canvas;
+              resolve();
+            };
+          }),
+      ),
+    });
+    const exitSpy = vi.fn(() => {
+      lockedEl = null;
+    });
+    const originalLockDesc = Object.getOwnPropertyDescriptor(document, 'pointerLockElement');
+    const originalExitDesc = Object.getOwnPropertyDescriptor(document, 'exitPointerLock');
+    Object.defineProperty(document, 'pointerLockElement', {
+      configurable: true,
+      get: () => lockedEl,
+    });
+    Object.defineProperty(document, 'exitPointerLock', {
+      configurable: true,
+      value: exitSpy,
+    });
+    document.body.appendChild(canvas);
+
+    try {
+      const release = bindRightButtonGuard(canvas, vi.fn());
+      canvas.dispatchEvent(pointer('pointerdown', { button: RIGHT_BUTTON_GUARD.BUTTON }));
+      document.dispatchEvent(
+        pointer('pointerup', { button: RIGHT_BUTTON_GUARD.BUTTON, timeStamp: 50 }),
+      );
+      expect(exitSpy).not.toHaveBeenCalled();
+
+      resolveLock?.();
+      await Promise.resolve();
+      expect(exitSpy).toHaveBeenCalledTimes(1);
+      expect(lockedEl).toBeNull();
+      release();
+    } finally {
+      if (originalLockDesc) {
+        Object.defineProperty(document, 'pointerLockElement', originalLockDesc);
+      } else {
+        Reflect.deleteProperty(document, 'pointerLockElement');
+      }
+      if (originalExitDesc) {
+        Object.defineProperty(document, 'exitPointerLock', originalExitDesc);
+      } else {
+        Reflect.deleteProperty(document, 'exitPointerLock');
+      }
+      canvas.remove();
+    }
+  });
 });

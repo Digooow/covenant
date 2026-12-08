@@ -1,5 +1,4 @@
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
@@ -22,11 +21,14 @@ import {
 } from './world-scenery.view';
 import type { NatureKit } from './world-nature-kit.view';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
-import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
+import { createTerrainMesh, createWorldFarTerrain } from './world-far-terrain';
+import {
+  WORLD_VIEW_PROFILES,
+  type WorldViewProfile,
+  withBorderSkirts,
+} from './world-far-terrain.model';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
-import { buildTerrainSurface } from './world-terrain-surface.model';
-
-const SPLAT_STRIDE = 4;
+import { TERRAIN_GRID, buildTerrainSurface } from './world-terrain-surface.model';
 
 export const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
@@ -38,6 +40,7 @@ export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly loadedCount: () => number;
+  readonly farTileCount: () => number;
   readonly useNatureKit: (kit: NatureKit) => void;
   readonly dispose: () => void;
 }
@@ -54,20 +57,18 @@ interface StreamerContext {
 }
 
 function createSurfaceMesh(context: StreamerContext, key: ChunkKey): Mesh {
-  const surface = buildTerrainSurface(context.layout, key);
-  const mesh = new Mesh(`world-chunk-${chunkId(key)}`, context.scene);
-  const data = new VertexData();
-  data.positions = surface.positions;
-  data.normals = surface.normals;
-  data.indices = surface.indices;
-  data.applyToMesh(mesh);
-  TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
-    mesh.setVerticesData(attribute.name, surface.splat[group] ?? [], false, SPLAT_STRIDE);
-  });
-  mesh.material = context.material;
+  const surface = withBorderSkirts(
+    buildTerrainSurface(context.layout, key),
+    TERRAIN_GRID.CELLS_X,
+    TERRAIN_GRID.CELLS_Z,
+  );
+  const mesh = createTerrainMesh(
+    context.scene,
+    `world-chunk-${chunkId(key)}`,
+    surface,
+    context.material,
+  );
   mesh.receiveShadows = true;
-  mesh.isPickable = false;
-  mesh.freezeWorldMatrix();
   return mesh;
 }
 
@@ -123,14 +124,14 @@ function isFarFrom(center: ChunkKey, key: ChunkKey): boolean {
   return Math.max(Math.abs(key.cx - center.cx), Math.abs(key.cz - center.cz)) > limit;
 }
 
-export function createWorldChunkStreamer(
+function createStreamerContext(
   scene: Scene,
   layout: WorldMapLayout,
   cast: ShadowCaster,
-  terrainTextureSize: number = TERRAIN_TEXTURE_SIZES.FULL,
-): WorldChunkStreamer {
+  terrainTextureSize: number,
+): StreamerContext {
   const spawn = worldSpawnPosition(layout);
-  const context: StreamerContext = {
+  return {
     scene,
     layout,
     material: createTerrainSplatMaterial(scene, terrainTextureSize),
@@ -140,13 +141,27 @@ export function createWorldChunkStreamer(
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
   };
+}
+
+export function createWorldChunkStreamer(
+  scene: Scene,
+  layout: WorldMapLayout,
+  cast: ShadowCaster,
+  terrainTextureSize: number = TERRAIN_TEXTURE_SIZES.FULL,
+  view: WorldViewProfile = WORLD_VIEW_PROFILES.balanced,
+): WorldChunkStreamer {
+  const context = createStreamerContext(scene, layout, cast, terrainTextureSize);
   const loaded = new Map<string, LoadedChunk>();
   const staleScenery = new Set<string>();
+  const far = createWorldFarTerrain(scene, layout, context.material, view, (cx, cz) =>
+    loaded.has(chunkId({ cx, cz })),
+  );
 
   const releaseAll = () => {
     for (const chunk of loaded.values()) releaseChunk(chunk);
     loaded.clear();
     staleScenery.clear();
+    far.dispose();
   };
 
   const refreshScenery = (budget: number) => {
@@ -170,6 +185,7 @@ export function createWorldChunkStreamer(
       const id = chunkId(key);
       if (loaded.has(id)) continue;
       loaded.set(id, buildChunk(context, key));
+      far.markChunkChanged(key);
       built += 1;
     }
     for (const [id, chunk] of loaded) {
@@ -177,7 +193,9 @@ export function createWorldChunkStreamer(
       releaseChunk(chunk);
       loaded.delete(id);
       staleScenery.delete(id);
+      far.markChunkChanged(chunk.key);
     }
+    far.follow(center);
     refreshScenery(budget - built);
   };
 
@@ -185,6 +203,7 @@ export function createWorldChunkStreamer(
     prime: (x, z) => sync(x, z, Number.POSITIVE_INFINITY),
     update: (x, z) => sync(x, z, WORLD_STREAMING.BUILDS_PER_FRAME),
     loadedCount: () => loaded.size,
+    farTileCount: far.tileCount,
     useNatureKit: (kit) => {
       context.nature = kit;
       for (const id of loaded.keys()) staleScenery.add(id);

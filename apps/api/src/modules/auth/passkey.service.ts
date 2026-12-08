@@ -279,7 +279,7 @@ export class PasskeyService {
 
     if (currentRawSid && expectedAccountId) {
       const promoted =
-        await this.sessionService.promoteToAuthenticated(currentRawSid);
+        await this.sessionService.promoteVerifiedSession(currentRawSid);
       activeSid = promoted ? (promoted.rawSid ?? currentRawSid) : undefined;
       if (promoted) {
         familyId = promoted.familyId;

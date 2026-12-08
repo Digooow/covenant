@@ -1,32 +1,30 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
 import { PAINTED_TERRAIN_LOOK, TERRAIN_LAYERS } from './world-terrain-layers';
-import { createTerrainTextureArray, terrainTextureUrl } from './world-terrain-texture-array';
+import {
+  type TerrainArrayTexture,
+  createTerrainTextureArray,
+  terrainTextureUrl,
+} from './world-terrain-texture-array';
 
-const uploads = vi.hoisted(() => [] as Uint8Array[]);
-
-vi.mock('@babylonjs/core/Materials/Textures/rawTexture2DArray', () => ({
-  RawTexture2DArray: class {
-    anisotropicFilteringLevel = 1;
-    wrapU = 0;
-    wrapV = 0;
-    update(data: Uint8Array): void {
+function createFakeArrayTexture(scene: Scene, uploads: Uint8Array[]): TerrainArrayTexture {
+  return Object.assign(new Texture(null, scene), {
+    update: (data: Uint8Array) => {
       uploads.push(data);
-    }
-    dispose(): void {
-      uploads.length = 0;
-    }
-  },
-}));
+    },
+  });
+}
 
 const SIZE = 2;
 
 describe('Terrain texture array', () => {
   let engine: NullEngine;
   let scene: Scene;
+  let uploads: Uint8Array[];
 
   beforeEach(() => {
-    uploads.length = 0;
+    uploads = [];
     engine = new NullEngine();
     scene = new Scene(engine);
   });
@@ -61,7 +59,9 @@ describe('Terrain texture array', () => {
         }
       },
     );
-    const layers = createTerrainTextureArray(scene, PAINTED_TERRAIN_LOOK, SIZE);
+    const layers = createTerrainTextureArray(scene, PAINTED_TERRAIN_LOOK, SIZE, (target) =>
+      createFakeArrayTexture(target, uploads),
+    );
     expect(layers.isLoaded()).toBe(false);
     await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
     expect(uploads[0]?.length).toBe(SIZE * SIZE * 4 * TERRAIN_LAYERS.length);
@@ -73,7 +73,9 @@ describe('Terrain texture array', () => {
       'fetch',
       vi.fn(() => Promise.resolve({ ok: false })),
     );
-    const layers = createTerrainTextureArray(scene, PAINTED_TERRAIN_LOOK, SIZE);
+    const layers = createTerrainTextureArray(scene, PAINTED_TERRAIN_LOOK, SIZE, (target) =>
+      createFakeArrayTexture(target, uploads),
+    );
     await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
     expect(uploads[0]?.every((value) => value === uploads[0]?.[0])).toBe(true);
   });

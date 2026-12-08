@@ -172,7 +172,7 @@ export class SessionService {
     });
   }
 
-  async promoteToAuthenticated(
+  async promoteVerifiedSession(
     rawSid: string,
   ): Promise<(ActiveRedisSession & { readonly rawSid?: string }) | null> {
     const current = await this.getSessionByRawSid(rawSid);

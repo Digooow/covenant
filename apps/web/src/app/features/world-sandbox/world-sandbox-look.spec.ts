@@ -44,6 +44,16 @@ describe('World sky', () => {
     expect(scene.fogColor.asArray()).toEqual([...WORLD_SKY_COLORS.HORIZON]);
     dispose();
   });
+
+  it('pushes the fog and the dome out to the requested view distance', () => {
+    const { scene, dispose } = createTestScene();
+    const dome = applyWorldSky(scene, { fogStartM: 1200, fogEndM: 1900, domeDiameterM: 5000 });
+    expect(scene.fogStart).toBe(1200);
+    expect(scene.fogEnd).toBe(1900);
+    const extent = dome.getBoundingInfo().boundingBox.extendSize;
+    expect(extent.x).toBeCloseTo(2500, 0);
+    dispose();
+  });
 });
 
 describe('World shadows', () => {

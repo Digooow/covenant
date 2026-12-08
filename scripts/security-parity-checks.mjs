@@ -1,6 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const CODEQL_PASSWORD_HEURISTIC =
+  /(?:passwd|password|passcode|passphrase|oauth|(?:^|[_-])mfa(?:$|[_-]))/i;
+const ALLOWED_OAUTH_COOKIE_HELPERS = new Set(['writeOAuthBindCookie', 'clearOAuthBindCookie']);
+const DECL_PREFIXES = ['export ', 'public ', 'private ', 'protected ', 'async ', 'function '];
+const METHOD_DECL_RE = /^([a-zA-Z_]\w*)\s*\(/;
+const NON_METHOD_KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'constructor']);
+
+function extractMethodDeclName(rawLine) {
+  let trimmed = rawLine.trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const prefix of DECL_PREFIXES) {
+      if (trimmed.startsWith(prefix)) {
+        trimmed = trimmed.slice(prefix.length).trimStart();
+        changed = true;
+      }
+    }
+  }
+  const match = METHOD_DECL_RE.exec(trimmed);
+  return match ? match[1] : null;
+}
+
 function collectApiTsFiles(dirPath, out = []) {
   if (!fs.existsSync(dirPath)) {
     return out;
@@ -66,6 +89,23 @@ export function validateLoggerRedosSafety(content, relPath) {
   return findings;
 }
 
+export function findCodeqlSensitiveAuthMethodNames(content, relPath) {
+  const findings = [];
+  const lines = content.split(/\r?\n/);
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const name = extractMethodDeclName(lines[idx]);
+    if (!name || NON_METHOD_KEYWORDS.has(name) || ALLOWED_OAUTH_COOKIE_HELPERS.has(name)) {
+      continue;
+    }
+    if (CODEQL_PASSWORD_HEURISTIC.test(name)) {
+      findings.push(
+        `${relPath}:${idx + 1} method "${name}" matches CodeQL SensitiveDataHeuristics (avoid accidental "oauth"/"ToAuth" or password tokens on session helpers).`,
+      );
+    }
+  }
+  return findings;
+}
+
 export function validateCodeqlSecurityInvariants(repoRoot) {
   const errors = [];
   const apiSrcDir = path.join(repoRoot, 'apps', 'api', 'src');
@@ -73,6 +113,18 @@ export function validateCodeqlSecurityInvariants(repoRoot) {
     const relPath = path.relative(repoRoot, filePath).replaceAll('\\', '/');
     const content = fs.readFileSync(filePath, 'utf8');
     errors.push(...findInsecureCookieCalls(relPath, content));
+  }
+
+  for (const relAuthFile of [
+    'apps/api/src/modules/auth/session.service.ts',
+    'apps/api/src/modules/auth/session-cookies.util.ts',
+  ]) {
+    const fullPath = path.join(repoRoot, relAuthFile);
+    if (fs.existsSync(fullPath)) {
+      errors.push(
+        ...findCodeqlSensitiveAuthMethodNames(fs.readFileSync(fullPath, 'utf8'), relAuthFile),
+      );
+    }
   }
 
   for (const relLogger of [

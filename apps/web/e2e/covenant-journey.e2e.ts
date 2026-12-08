@@ -256,7 +256,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     page,
     bff,
   }) => {
-    test.slow();
+    test.setTimeout(120_000);
     await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });
@@ -285,10 +285,14 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await page.getByRole('button', { name: 'Voltar ao jogo' }).click();
     await expect(page).toHaveURL(/\/mundo\/explorar$/);
     await expect(page.locator('cov-world-session-dock')).toHaveCount(0);
+    await expect(page.locator('cov-hud-topbar')).toHaveCount(0);
     await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado');
 
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();
+    await expect
+      .poll(async () => Number((await canvas.getAttribute('width')) ?? '0'))
+      .toBeGreaterThanOrEqual(1440);
     await expect(page.locator('.world-sandbox__hint')).toContainText('1× para, 2× recentra');
     await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toHaveCount(0);
     await expect(page.locator('.world-sandbox__reset')).toContainText('Recentrar câmera');

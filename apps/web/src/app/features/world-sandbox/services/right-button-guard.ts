@@ -72,14 +72,28 @@ export function bindRightButtonGuard(canvas: HTMLCanvasElement, onTap: () => voi
   const page = canvas.ownerDocument;
   let pressedAtMs: number | null = null;
   let travelPx = 0;
+  let disposed = false;
 
+  const releasePointerLockIfIdle = () => {
+    if (
+      (pressedAtMs === null || disposed) &&
+      page.pointerLockElement === canvas &&
+      typeof page.exitPointerLock === 'function'
+    ) {
+      page.exitPointerLock();
+    }
+  };
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== RIGHT_BUTTON_GUARD.BUTTON || !MOUSE_POINTER_TYPES.has(event.pointerType))
       return;
     event.preventDefault();
     pressedAtMs = event.timeStamp;
     travelPx = 0;
-    void Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
+    if (typeof canvas.requestPointerLock === 'function') {
+      void Promise.resolve(canvas.requestPointerLock())
+        .then(releasePointerLockIfIdle)
+        .catch(() => undefined);
+    }
   };
   const onPointerMove = (event: PointerEvent) => {
     if (pressedAtMs === null) return;
@@ -91,20 +105,26 @@ export function bindRightButtonGuard(canvas: HTMLCanvasElement, onTap: () => voi
   };
   const onPointerUp = (event: PointerEvent) => {
     if (event.button !== RIGHT_BUTTON_GUARD.BUTTON || pressedAtMs === null) return;
-    if (page.pointerLockElement === canvas) page.exitPointerLock();
-    if (isRightButtonTap(travelPx, event.timeStamp - pressedAtMs)) onTap();
+    const tapped = isRightButtonTap(travelPx, event.timeStamp - pressedAtMs);
     pressedAtMs = null;
+    releasePointerLockIfIdle();
+    if (tapped) onTap();
   };
 
   const releasePageWide = bindPageWideSuppression(canvas);
   canvas.addEventListener('pointerdown', onPointerDown);
   page.addEventListener('pointermove', onPointerMove);
   page.addEventListener('pointerup', onPointerUp);
+  page.addEventListener('pointerlockchange', releasePointerLockIfIdle);
 
   return () => {
+    disposed = true;
+    pressedAtMs = null;
+    releasePointerLockIfIdle();
     releasePageWide();
     canvas.removeEventListener('pointerdown', onPointerDown);
     page.removeEventListener('pointermove', onPointerMove);
     page.removeEventListener('pointerup', onPointerUp);
+    page.removeEventListener('pointerlockchange', releasePointerLockIfIdle);
   };
 }

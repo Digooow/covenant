@@ -227,6 +227,27 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
       }
     });
 
+    await page.addInitScript(() => {
+      let lockedElement: Element | null = null;
+      const setLocked = (element: Element | null) => {
+        lockedElement = element;
+        queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
+      };
+      Object.defineProperty(document, 'pointerLockElement', {
+        configurable: true,
+        get: () => lockedElement,
+      });
+      Element.prototype.requestPointerLock = function (this: Element): Promise<void> {
+        setLocked(this);
+        return Promise.resolve();
+      };
+      Document.prototype.exitPointerLock = () => {
+        if (lockedElement !== null) {
+          setLocked(null);
+        }
+      };
+    });
+
     await installE2eWorldWebSocket(page, worldMoves);
 
     const characters = new Map<string, CharacterSheet>();

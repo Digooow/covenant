@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WORLD_MAP_ID } from '../schemas/world-sync.schemas';
 import { getWorldMapLayout, worldPeriod } from './world-map-layout';
-import { sampleNaturalHeight, worldSpawnPosition } from './world-terrain-field';
+import { RELIEF_FIELD } from './world-relief-field';
+import {
+  resolveSpawnPosition,
+  sampleNaturalHeight,
+  sampleTerrainHeight,
+  worldSpawnPosition,
+} from './world-terrain-field';
 import {
   WORLD_SURFACE_SHAPE,
   periodicValueNoise,
+  sampleSurfaceGround,
   sampleSurfaceHeight,
   surfacePatchNoise,
 } from './world-terrain-surface';
@@ -53,7 +60,8 @@ describe('world-terrain-surface (relevo suave)', () => {
     expect(Number.isFinite(sampleSurfaceHeight(layout, outside))).toBe(true);
   });
 
-  it('leaves seas at their natural depth and never digs land below the shore', () => {
+  it('leaves seas at their natural depth and only digs land as deep as canyons go', () => {
+    const deepestCut = -(RELIEF_FIELD.CANYON.DEPTH_M + RELIEF_FIELD.RAVINE.DEPTH_M + 1);
     let seaChecked = 0;
     for (let step = 0; step < 400; step += 1) {
       const point = { x: step * 97.3, z: step * 53.9 };
@@ -63,9 +71,28 @@ describe('world-terrain-surface (relevo suave)', () => {
         seaChecked += 1;
         expect(surface).toBeCloseTo(natural, 6);
       } else {
-        expect(surface).toBeGreaterThanOrEqual(0);
+        expect(surface).toBeGreaterThanOrEqual(deepestCut);
       }
     }
     expect(seaChecked).toBeGreaterThan(0);
   });
+
+  it('restores a player standing on the carved surface below the old hex height', () => {
+    const carved = findCarvedPoint();
+    const ground = sampleSurfaceGround(layout, carved.x, carved.z);
+    const lastKnown = { x: carved.x, y: ground, z: carved.z };
+    expect(ground).toBeLessThan(sampleTerrainHeight(layout, carved.x, carved.z) - 1);
+    expect(resolveSpawnPosition(layout, lastKnown, 'a', sampleSurfaceGround).restored).toBe(true);
+  });
 });
+
+function findCarvedPoint(): { readonly x: number; readonly z: number } {
+  const step = 37;
+  for (let x = -3000; x < 3000; x += step) {
+    for (let z = -3000; z < 3000; z += step) {
+      const natural = sampleTerrainHeight(layout, x, z);
+      if (natural > 0 && sampleSurfaceGround(layout, x, z) < natural - 2) return { x, z };
+    }
+  }
+  throw new Error('nenhum ponto escavado encontrado');
+}

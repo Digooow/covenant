@@ -30,9 +30,9 @@ export const BIOME_FLOOR: Readonly<Record<WorldBiome, BiomeFloor>> = {
     ['terra-rachada', 0.6],
   ],
   vulcanico: [
-    ['chao-pedras', 0.55],
-    ['rocha', 0.45],
-    ['cascalho', 0.4],
+    ['rocha', 0.7],
+    ['chao-pedras', 0.5],
+    ['cascalho', 0.15],
   ],
 };
 

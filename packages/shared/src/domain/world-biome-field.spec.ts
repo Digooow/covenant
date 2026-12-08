@@ -44,8 +44,7 @@ describe('world-biome-field (biomas determinísticos)', () => {
   });
 
   it('keeps the climate inside the unit square', () => {
-    const [moisture, ruggedness] = sampleClimate(layout, { x: 123, z: 456 });
-    for (const value of [moisture, ruggedness]) {
+    for (const value of sampleClimate(layout, { x: 123, z: 456 })) {
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThanOrEqual(1);
     }
@@ -66,7 +65,7 @@ describe('world-biome-field (biomas determinísticos)', () => {
     }
     for (const biome of WORLD_BIOMES) {
       const share = (counts.get(biome) ?? 0) / land.length;
-      expect(share).toBeGreaterThan(0.05);
+      expect(share).toBeGreaterThan(0.03);
       expect(share).toBeLessThan(0.4);
     }
   });
@@ -81,18 +80,14 @@ describe('world-biome-field (biomas determinísticos)', () => {
   });
 
   it('picks biomes in proportion to their weights and blends tables linearly', () => {
-    const weights = {
-      campo: 0.25,
-      floresta: 0.75,
-      planicie: 0,
-      capimAlto: 0,
-      pedreira: 0,
-      deserto: 0,
-    };
+    const none = Object.fromEntries(WORLD_BIOMES.map((biome) => [biome, 0])) as Record<
+      (typeof WORLD_BIOMES)[number],
+      number
+    >;
+    const weights = { ...none, campo: 0.25, floresta: 0.75 };
     expect(pickBiome(weights, 0.1)).toBe('campo');
     expect(pickBiome(weights, 0.5)).toBe('floresta');
     expect(pickBiome(weights, 1)).toBe('floresta');
-    const table = { campo: 4, floresta: 8, planicie: 0, capimAlto: 0, pedreira: 0, deserto: 0 };
-    expect(blendBiomes(weights, table)).toBeCloseTo(7, 9);
+    expect(blendBiomes(weights, { ...none, campo: 4, floresta: 8 })).toBeCloseTo(7, 9);
   });
 });

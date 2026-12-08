@@ -39,6 +39,8 @@ const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
 
 const TREE_ROUND = natureModel('env_nature_commontree-1', 5);
 const STRAW_PALETTE: FoliagePalette = { shadow: 0x7a6a2a, mid: 0xc9a94a, light: 0xeed98a };
+const REED_PALETTE: FoliagePalette = { shadow: 0x2f4a2a, mid: 0x5a7a3a, light: 0x9fb46a };
+const WITHERED_PALETTE: FoliagePalette = { shadow: 0x4a3f33, mid: 0x7a6a55, light: 0xa8977e };
 const TREE_TALL = natureModel('env_nature_commontree-3', 4.6);
 const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
 
@@ -70,6 +72,11 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
     natureModel('env_nature_grass-common-tall', 0.6, STRAW_PALETTE),
     natureModel('env_nature_grass-wispy-tall', 0.6, STRAW_PALETTE),
   ],
+  reed: [
+    natureModel('env_nature_grass-wispy-tall', 0.6, REED_PALETTE),
+    natureModel('env_nature_grass-common-tall', 0.6, REED_PALETTE),
+  ],
+  deadTree: [natureModel('env_nature_twistedtree-1', 4.4, WITHERED_PALETTE)],
   flowers: [
     natureModel('env_nature_flower-3-group', 0.5),
     natureModel('env_nature_flower-4-group', 0.5),
@@ -79,6 +86,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
 export const NATURE_CULL_DISTANCE_M: Partial<Record<SceneryKind, number>> = {
   grass: 55,
   tallGrass: 60,
+  reed: 60,
   flowers: 55,
   fern: 70,
   bush: 95,

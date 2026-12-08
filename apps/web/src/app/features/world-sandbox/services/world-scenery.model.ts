@@ -22,7 +22,9 @@ export const SCENERY_KINDS = [
   'fern',
   'grass',
   'tallGrass',
+  'reed',
   'flowers',
+  'deadTree',
 ] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
 
@@ -58,19 +60,47 @@ export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
     ],
     coverRolls: 1,
   },
+  campoFlorido: {
+    props: [
+      ['flowers', 0.3],
+      ['bush', 0.02],
+    ],
+    cover: [
+      ['flowers', 0.55],
+      ['grass', 0.3],
+    ],
+    coverRolls: 3,
+  },
   floresta: {
     props: [
-      ['tree', 0.34],
-      ['pine', 0.2],
-      ['bush', 0.1],
+      ['tree', 0.48],
+      ['pine', 0.26],
+      ['bush', 0.12],
       ['fern', 0.06],
       ['rock', 0.02],
     ],
     cover: [
-      ['fern', 0.2],
-      ['grass', 0.1],
+      ['fern', 0.3],
+      ['flowers', 0.12],
+      ['grass', 0.12],
+      ['bush', 0.06],
     ],
-    coverRolls: 1,
+    coverRolls: 2,
+  },
+  bosque: {
+    props: [
+      ['tree', 0.12],
+      ['pine', 0.04],
+      ['bush', 0.06],
+      ['flowers', 0.06],
+      ['rock', 0.01],
+    ],
+    cover: [
+      ['grass', 0.3],
+      ['flowers', 0.2],
+      ['fern', 0.06],
+    ],
+    coverRolls: 2,
   },
   planicie: {
     props: [
@@ -87,10 +117,22 @@ export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
       ['bush', 0.02],
     ],
     cover: [
-      ['tallGrass', 0.85],
-      ['grass', 0.1],
+      ['tallGrass', 0.9],
+      ['grass', 0.08],
     ],
-    coverRolls: 5,
+    coverRolls: 8,
+  },
+  pantano: {
+    props: [
+      ['deadTree', 0.06],
+      ['bush', 0.04],
+      ['fern', 0.06],
+    ],
+    cover: [
+      ['reed', 0.6],
+      ['fern', 0.12],
+    ],
+    coverRolls: 3,
   },
   pedreira: {
     props: [
@@ -105,6 +147,15 @@ export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
     props: [
       ['rock', 0.03],
       ['boulder', 0.012],
+    ],
+    cover: [],
+    coverRolls: 0,
+  },
+  vulcanico: {
+    props: [
+      ['boulder', 0.1],
+      ['rock', 0.12],
+      ['deadTree', 0.01],
     ],
     cover: [],
     coverRolls: 0,
@@ -128,7 +179,9 @@ const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {
   fern: [0.8, 1.3],
   grass: [0.9, 1.6],
   tallGrass: [1.8, 2.8],
-  flowers: [0.8, 1.3],
+  reed: [1.6, 2.6],
+  deadTree: [0.7, 1.1],
+  flowers: [1.1, 1.8],
 };
 
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);

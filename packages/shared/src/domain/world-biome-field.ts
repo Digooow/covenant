@@ -1,38 +1,49 @@
 import { type PlanarPoint } from './world-hex-grid';
 import { type WorldMapLayout, wrappedPlanarDelta } from './world-map-layout';
 import { sampleNaturalHeight, worldSpawnSite } from './world-terrain-field';
-import { periodicValueNoise } from './world-terrain-surface';
+import { isolineDistance, periodicValueNoise } from './world-periodic-noise';
 
 export const WORLD_BIOMES = [
   'campo',
+  'campoFlorido',
   'floresta',
+  'bosque',
   'planicie',
   'capimAlto',
+  'pantano',
   'pedreira',
   'deserto',
+  'vulcanico',
 ] as const;
 export type WorldBiome = (typeof WORLD_BIOMES)[number];
 export type BiomeWeights = Readonly<Record<WorldBiome, number>>;
 
-type ClimateCenter = readonly [moisture: number, ruggedness: number];
-type ClimateNiche = readonly [moisture: number, ruggedness: number, reach: number];
+type Climate = readonly [moisture: number, ruggedness: number, heat: number];
+type ClimateNiche = readonly [moisture: number, ruggedness: number, heat: number, reach: number];
 
 export const BIOME_CLIMATE: Readonly<Record<WorldBiome, ClimateNiche>> = {
-  campo: [0.5, 0.45, 0.05],
-  floresta: [0.85, 0.5, 0.02],
-  planicie: [0.28, 0.22, 0],
-  capimAlto: [0.62, 0.12, 0],
-  pedreira: [0.45, 1, -0.06],
-  deserto: [0.05, 0.55, -0.01],
+  campo: [0.5, 0.4, 0.5, 0.05],
+  campoFlorido: [0.62, 0.3, 0.62, 0.01],
+  floresta: [0.92, 0.5, 0.4, 0.025],
+  bosque: [0.72, 0.5, 0.55, 0],
+  planicie: [0.3, 0.22, 0.45, 0],
+  capimAlto: [0.42, 0.12, 0.72, 0],
+  pantano: [0.98, 0.1, 0.5, -0.02],
+  pedreira: [0.4, 0.95, 0.4, -0.02],
+  deserto: [0.06, 0.5, 0.85, -0.012],
+  vulcanico: [0.15, 0.95, 1, -0.04],
 };
 
 export const BIOME_FIELD = {
-  MOISTURE: { CELL_M: 520, DETAIL_CELL_M: 170, SALT: 701, DETAIL_SALT: 709 },
-  RUGGEDNESS: { CELL_M: 610, DETAIL_CELL_M: 190, SALT: 811, DETAIL_SALT: 821 },
-  WARP: { CELL_M: 240, AMPLITUDE_M: 70, SALT_X: 907, SALT_Z: 919 },
-  DETAIL_SHARE: 0.3,
+  LAYERS: [
+    { CELL_M: 900, DETAIL_CELL_M: 300, SALT: 701, DETAIL_SALT: 709 },
+    { CELL_M: 1_050, DETAIL_CELL_M: 330, SALT: 811, DETAIL_SALT: 821 },
+    { CELL_M: 980, DETAIL_CELL_M: 310, SALT: 1_301, DETAIL_SALT: 1_309 },
+  ],
+  WARP: { CELL_M: 380, AMPLITUDE_M: 110, SALT_X: 907, SALT_Z: 919 },
+  DETAIL_SHARE: 0.25,
   CONTRAST: 2.2,
-  SHARPNESS: 70,
+  SHARPNESS: 55,
   SPAWN_CALM_INNER_M: 80,
   SPAWN_CALM_OUTER_M: 210,
   SPAWN_CALM_WOBBLE_M: 55,
@@ -53,15 +64,21 @@ export const TRAIL_FIELD = {
   FADE_M: 1.2,
   MIN_LAND_HEIGHT_M: 0.45,
   LAND_FADE_M: 0.35,
+  AFFINITY_START: 0.3,
+  AFFINITY_FULL: 0.6,
 } as const;
 
 export const BIOME_TRAIL_AFFINITY: BiomeWeights = {
   campo: 1,
-  floresta: 0.7,
+  campoFlorido: 0.9,
+  floresta: 0.6,
+  bosque: 0.85,
   planicie: 1,
   capimAlto: 0.85,
-  pedreira: 0.9,
+  pantano: 0.5,
+  pedreira: 0.5,
   deserto: 0.45,
+  vulcanico: 0.1,
 };
 
 const SPAWN_BIOME: WorldBiome = 'campo';
@@ -83,14 +100,11 @@ function warpedPoint(layout: WorldMapLayout, point: PlanarPoint): PlanarPoint {
   };
 }
 
-interface ClimateLayer {
-  readonly CELL_M: number;
-  readonly DETAIL_CELL_M: number;
-  readonly SALT: number;
-  readonly DETAIL_SALT: number;
-}
-
-function climateValue(layout: WorldMapLayout, point: PlanarPoint, layer: ClimateLayer): number {
+function climateValue(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  layer: (typeof BIOME_FIELD.LAYERS)[number],
+): number {
   const share = BIOME_FIELD.DETAIL_SHARE;
   const broad = periodicValueNoise(layout, point, layer.CELL_M, layer.SALT);
   const detail = periodicValueNoise(layout, point, layer.DETAIL_CELL_M, layer.DETAIL_SALT);
@@ -98,12 +112,12 @@ function climateValue(layout: WorldMapLayout, point: PlanarPoint, layer: Climate
   return clamp01(0.5 + (mixed - 0.5) * BIOME_FIELD.CONTRAST);
 }
 
-export function sampleClimate(layout: WorldMapLayout, point: PlanarPoint): ClimateCenter {
+export function sampleClimate(layout: WorldMapLayout, point: PlanarPoint): Climate {
   const warped = warpedPoint(layout, point);
-  return [
-    climateValue(layout, warped, BIOME_FIELD.MOISTURE),
-    climateValue(layout, warped, BIOME_FIELD.RUGGEDNESS),
-  ];
+  const [moisture, ruggedness, heat] = BIOME_FIELD.LAYERS.map((layer) =>
+    climateValue(layout, warped, layer),
+  );
+  return [moisture ?? 0, ruggedness ?? 0, heat ?? 0];
 }
 
 function spawnCalm(layout: WorldMapLayout, point: PlanarPoint): number {
@@ -115,10 +129,11 @@ function spawnCalm(layout: WorldMapLayout, point: PlanarPoint): number {
 }
 
 export function sampleBiomeWeights(layout: WorldMapLayout, point: PlanarPoint): BiomeWeights {
-  const [moisture, ruggedness] = sampleClimate(layout, point);
+  const climate = sampleClimate(layout, point);
   const raw = WORLD_BIOMES.map((biome) => {
-    const [centerMoisture, centerRuggedness, reach] = BIOME_CLIMATE[biome];
-    const distanceSq = (moisture - centerMoisture) ** 2 + (ruggedness - centerRuggedness) ** 2;
+    const [moisture, ruggedness, heat, reach] = BIOME_CLIMATE[biome];
+    const distanceSq =
+      (climate[0] - moisture) ** 2 + (climate[1] - ruggedness) ** 2 + (climate[2] - heat) ** 2;
     return Math.exp(-BIOME_FIELD.SHARPNESS * (distanceSq - reach));
   });
   const total = raw.reduce((sum, value) => sum + value, 0) || 1;
@@ -180,14 +195,12 @@ function distanceToTrail(
   point: PlanarPoint,
   network: readonly [number, number, number],
 ): number {
-  const probe = TRAIL_FIELD.GRADIENT_PROBE_M;
   const spawnLevel = networkField(layout, worldSpawnSite(layout).center, network);
-  const at = (x: number, z: number) =>
-    networkField(layout, { x, z }, network) - trailLevel(layout, { x, z }, spawnLevel);
-  const value = at(point.x, point.z);
-  const dx = (at(point.x + probe, point.z) - at(point.x - probe, point.z)) / (2 * probe);
-  const dz = (at(point.x, point.z + probe) - at(point.x, point.z - probe)) / (2 * probe);
-  return Math.abs(value) / Math.max(Math.hypot(dx, dz), Number.EPSILON);
+  return isolineDistance(
+    (probe) => networkField(layout, probe, network) - trailLevel(layout, probe, spawnLevel),
+    point,
+    TRAIL_FIELD.GRADIENT_PROBE_M,
+  );
 }
 
 export function sampleTrailWeight(
@@ -195,7 +208,8 @@ export function sampleTrailWeight(
   point: PlanarPoint,
   weights: BiomeWeights = sampleBiomeWeights(layout, point),
 ): number {
-  const width = TRAIL_FIELD.HALF_WIDTH_M * blendBiomes(weights, BIOME_TRAIL_AFFINITY);
+  const affinity = blendBiomes(weights, BIOME_TRAIL_AFFINITY);
+  const width = TRAIL_FIELD.HALF_WIDTH_M * affinity;
   const nearest = Math.min(
     ...TRAIL_FIELD.NETWORKS.map((network) => distanceToTrail(layout, point, network)),
   );
@@ -205,5 +219,6 @@ export function sampleTrailWeight(
     TRAIL_FIELD.MIN_LAND_HEIGHT_M + TRAIL_FIELD.LAND_FADE_M,
     sampleNaturalHeight(layout, point),
   );
-  return onTrail * land;
+  const welcome = smoothstep(TRAIL_FIELD.AFFINITY_START, TRAIL_FIELD.AFFINITY_FULL, affinity);
+  return onTrail * land * welcome;
 }

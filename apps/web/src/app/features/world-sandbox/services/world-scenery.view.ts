@@ -121,6 +121,7 @@ export interface PlacementContext {
 const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
   'tree',
   'pine',
+  'deadTree',
   'rock',
   'boulder',
   'bush',
@@ -192,6 +193,7 @@ const FALLBACK_PLACERS: Partial<
 > = {
   tree: placeTree,
   pine: placeTree,
+  deadTree: placeTree,
   rock: placeRock,
   boulder: placeRock,
 };

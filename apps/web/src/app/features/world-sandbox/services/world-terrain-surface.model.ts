@@ -110,7 +110,8 @@ export function splatWeightsAt(
     weights[layer] += taken;
     free -= taken;
   };
-  claim('areia', 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M));
+  const shore = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
+  claim('areia', shore * (1 - biomes.pantano));
   claim(
     'rocha',
     Math.max(

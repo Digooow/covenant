@@ -15,6 +15,7 @@ type ColliderSize = readonly [radiusM: number, heightM: number];
 export const SCENERY_COLLIDER_SIZES: Partial<Record<SceneryKind, ColliderSize>> = {
   tree: [0.28, 2.2],
   pine: [0.32, 2.2],
+  deadTree: [0.3, 2.2],
   rock: [0.42, 0.8],
   boulder: [0.45, 0.85],
 };

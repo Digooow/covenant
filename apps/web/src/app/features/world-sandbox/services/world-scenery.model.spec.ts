@@ -9,9 +9,9 @@ import { chunkKeyAt } from './world-hex-chunk.model';
 import { BIOME_FLORA, WORLD_SCENERY_RULES, generateChunkScenery } from './world-scenery.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
-const FOREST_POINT = { x: -102, z: 102 };
-const DESERT_POINT = { x: 26, z: 263 };
-const TALL_KINDS = new Set(['tree', 'pine']);
+const FOREST_POINT = { x: -52, z: -395 };
+const DESERT_POINT = { x: 697, z: -1474 };
+const TALL_KINDS = new Set(['tree', 'pine', 'deadTree']);
 
 function sceneryAround(point: { x: number; z: number }) {
   return generateChunkScenery(layout, chunkKeyAt(layout, point.x, point.z));

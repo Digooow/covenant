@@ -8,6 +8,7 @@ import {
   getWorldMapLayout,
   sampleBiomeWeights,
   sampleNaturalHeight,
+  sampleSurfaceHeight,
   sampleTrailWeight,
   worldPeriod,
   worldSpawnPosition,
@@ -15,11 +16,15 @@ import {
 
 const BIOME_MAP_COLORS = {
   campo: [126, 176, 84],
-  floresta: [38, 92, 46],
+  campoFlorido: [214, 150, 196],
+  floresta: [30, 78, 40],
+  bosque: [78, 130, 64],
   planicie: [182, 196, 112],
   capimAlto: [196, 170, 76],
+  pantano: [70, 96, 74],
   pedreira: [132, 128, 122],
   deserto: [228, 200, 140],
+  vulcanico: [70, 52, 52],
 };
 const WATER_COLOR = [64, 132, 168];
 const TRAIL_COLOR = [150, 96, 52];
@@ -73,10 +78,27 @@ function biomeColor(weights) {
   );
 }
 
+const SHADE_LIGHT = [-0.6, 0.55, 0.6];
+const SHADE_STRENGTH = 0.9;
+
+function hillShade(layout, point, metresPerPixel) {
+  const step = Math.max(1, metresPerPixel);
+  const east = sampleSurfaceHeight(layout, { x: point.x + step, z: point.z });
+  const north = sampleSurfaceHeight(layout, { x: point.x, z: point.z + step });
+  const here = sampleSurfaceHeight(layout, point);
+  const nx = -(east - here) / step;
+  const nz = -(north - here) / step;
+  const length = Math.hypot(nx, 1, nz);
+  const lit = (nx * SHADE_LIGHT[0] + SHADE_LIGHT[1] + nz * SHADE_LIGHT[2]) / length;
+  return { here, shade: 1 + (lit - SHADE_LIGHT[1]) * SHADE_STRENGTH };
+}
+
 function pixelColor(layout, point, metresPerPixel) {
   if (sampleNaturalHeight(layout, point) <= layout.waterLevelM) return WATER_COLOR;
+  const { here, shade } = hillShade(layout, point, metresPerPixel);
+  if (here <= layout.waterLevelM) return WATER_COLOR;
   const weights = sampleBiomeWeights(layout, point);
-  const color = biomeColor(weights);
+  const color = biomeColor(weights).map((value) => Math.min(255, Math.max(0, value * shade)));
   const trail = metresPerPixel <= 4 ? sampleTrailWeight(layout, point, weights) : 0;
   return color.map((value, channel) => value + (TRAIL_COLOR[channel] - value) * trail);
 }

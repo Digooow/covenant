@@ -1228,6 +1228,7 @@ test('Suite 7 — Deploy Workflow, Edge Config, Prisma & Full-Stage Hook Parity'
   const expectedLocalTestStages = [
     'audit:secrets',
     'audit:boundaries',
+    'audit:sonar:loc',
     'audit:prisma',
     'format:check',
     'build:shared',

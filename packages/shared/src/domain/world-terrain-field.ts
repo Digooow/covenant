@@ -192,17 +192,20 @@ export function spawnPointFor(layout: WorldMapLayout, accountId: string): WorldV
   });
 }
 
+export type WorldGroundSampler = (layout: WorldMapLayout, x: number, z: number) => number;
+
 export function resolveSpawnPosition(
   layout: WorldMapLayout,
   lastKnown: WorldVector3 | null,
   accountId = '',
+  groundAt: WorldGroundSampler = sampleTerrainHeight,
 ): { readonly position: WorldVector3; readonly restored: boolean } {
   const fresh = { position: spawnPointFor(layout, accountId), restored: false };
   if (!lastKnown) {
     return fresh;
   }
   const wrapped = wrapPosition(layout, lastKnown);
-  const ground = sampleTerrainHeight(layout, wrapped.x, wrapped.z);
+  const ground = groundAt(layout, wrapped.x, wrapped.z);
   if (wrapped.y < ground - WORLD_TERRAIN_SHAPE.FALLEN_TOLERANCE_M) {
     return fresh;
   }

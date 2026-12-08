@@ -1,0 +1,128 @@
+# Catálogo de Relevo, Biomas e Estruturas do Mundo
+
+> Status: Em design · Atualizado: 2026-12-07 · Camada: Mundo · Prioridade: Alta
+
+## Resumo
+
+Lista de referência das formas de relevo, biomas, corpos d'água e estruturas que existem no mundo real e em mundos de fantasia. Serve de cardápio para o gerador determinístico do mundo: cada item diz onde aparece, como pode ser gerado e em que estado está no jogo.
+
+## Como ler
+
+- **Origem:** `Real` existe na natureza; `Fantasia` só existe em mundos mágicos; `Ambos` tem versão real e versão mágica.
+- **Status:** `Feito` já aparece em `/mundo/explorar`; `Próximo` está na fila imediata; `Futuro` depende de outro sistema (água corrente, cavernas, construção, magia).
+- **Como gerar:** técnica sugerida dentro do gerador atual, que é periódico (dá a volta nas bordas) e igual para todos os clientes. Ruído periódico, isolinhas, ruído com cristas (_ridged_), distorção de domínio e escavação por máscara são as ferramentas principais.
+- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo) e, no cliente, em `world-scenery.model.ts` (vegetação e pedras por bioma) e `world-biome-ground.model.ts` (chão por bioma).
+
+## 1. Biomas
+
+| Bioma | Origem | Como é | Status |
+| :--- | :--- | :--- | :--- |
+| Campo | Real | Grama baixa, flores esparsas, árvores isoladas, trilhas de terra | Feito |
+| Campo florido | Real | Só grama e flores densas, quase sem árvores | Próximo |
+| Floresta fechada | Real | Árvores coladas, arbustos, samambaias, cogumelos, flores na sombra, chão de folhas | Feito (densificar) |
+| Bosque espaçado | Real | Árvores com clareiras entre elas, grama e flores no chão | Próximo |
+| Planície | Real | Campo aberto e plano com grama curta e manchas de terra | Feito |
+| Capim alto (savana) | Real | Capim dourado alto e denso, árvores raras | Feito (densificar) |
+| Pântano | Real | Baixadas alagadas, lama, juncos, árvores retorcidas, névoa | Próximo |
+| Pedreira | Real | Chão de pedra e cascalho, rochedos, paredões e degraus | Feito (ganha relevo) |
+| Deserto | Real | Areia, terra rachada, rochas isoladas, dunas | Feito (ganha dunas) |
+| Região vulcânica | Real | Chão de pedra escura, cones, crateras, rachaduras com brilho | Próximo |
+| Tundra | Real | Grama rasteira clara, pedras com musgo, solo frio | Futuro |
+| Neve e geleira | Real | Neve, gelo azul, picos | Futuro |
+| Mangue | Real | Árvores sobre raízes na beira do mar salgado | Futuro |
+| Floresta de bambu | Real | Hastes altas e finas, luz filtrada | Futuro |
+| Selva | Real | Vegetação em camadas, cipós, árvores enormes | Futuro |
+| Floresta de cogumelos gigantes | Fantasia | Cogumelos do tamanho de árvores, esporos brilhando | Futuro |
+| Bosque de cristal | Fantasia | Árvores e pedras de cristal que refletem a luz | Futuro |
+| Terra corrompida | Fantasia | Chão escuro, vegetação morta, veios roxos | Futuro |
+| Prado feérico | Fantasia | Flores luminosas, anéis de cogumelos, vagalumes | Futuro |
+
+## 2. Relevo de elevação
+
+| Estrutura | Origem | Como é | Como gerar | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Colina | Real | Morro baixo e arredondado | Ruído suave de baixa frequência somado à altura | Próximo |
+| Morro e coxilha | Real | Sequência de ondulações no campo | Duas oitavas de ruído suave | Próximo |
+| Montanha | Real | Elevação alta com encostas íngremes | Ruído com cristas e amplitude alta | Próximo |
+| Cordilheira e serra | Real | Linha de montanhas com cristas contínuas | Cristas alongadas por distorção de domínio | Próximo |
+| Pico | Real | Ponto mais alto, pontudo | Cristas ao quadrado nos máximos | Próximo |
+| Planalto e chapada | Real | Topo plano e alto cercado de encostas | Platô por corte suave da altura (`smoothstep`) | Futuro |
+| Mesa e butte | Real | Morro isolado de topo plano e paredes retas | Platô em manchas pequenas com borda dura | Futuro |
+| Escarpa e falésia | Real | Paredão vertical, muitas vezes na costa | Degrau brusco numa isolinha | Futuro |
+| Duna | Real | Ondas de areia alinhadas pelo vento | Ondas senoidais distorcidas, só no deserto | Próximo |
+| Vulcão (cone) | Real | Cone com cratera no topo | Cone radial em pontos sorteados com cratera escavada | Próximo |
+| Terraço | Ambos | Degraus nas encostas (naturais ou de cultivo) | Quantização suave da altura | Futuro |
+| Montanha flutuante | Fantasia | Ilha de pedra suspensa no ar | Malha separada do chão, sem colisão com o terreno | Futuro |
+| Espiral de pedra | Fantasia | Torre natural retorcida | Modelo 3D posicionado por bioma | Futuro |
+
+## 3. Relevo de depressão e cortes
+
+| Estrutura | Origem | Como é | Como gerar | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Vale | Real | Terreno baixo entre elevações | Inverso das cristas, amplitude média | Próximo |
+| Cânion | Real | Vale muito fundo de paredes verticais | Escavação ao longo de isolinha, com paredes em degraus | Próximo |
+| Barranco e ravina | Real | Corte de erosão estreito no barro | Escavação estreita e rasa ao longo de isolinha | Próximo |
+| Fenda e rachadura | Ambos | Abertura estreita e funda no chão | Isolinha fina com perfil em V | Próximo |
+| Garganta e desfiladeiro | Real | Passagem estreita entre paredões | Cânion curto entre duas montanhas | Futuro |
+| Cratera | Ambos | Buraco circular de impacto ou vulcão | Bacia radial com borda elevada | Próximo |
+| Dolina | Real | Afundamento circular do solo | Bacia radial sem borda | Futuro |
+| Baixada alagada | Real | Terreno abaixo da água em manchas | Escavação rasa por máscara no pântano | Próximo |
+| Abismo | Fantasia | Fenda sem fundo visível | Corte com névoa e limite de queda | Futuro |
+
+## 4. Água
+
+| Estrutura | Origem | Como é | Status |
+| :--- | :--- | :--- | :--- |
+| Mar e oceano | Real | Água salgada sem fim | Feito (mar raso) |
+| Praia | Real | Faixa de areia na beira | Feito |
+| Lago e lagoa | Real | Água parada cercada de terra | Futuro |
+| Poça e charco | Real | Água rasa em baixadas, comum no pântano | Próximo |
+| Rio e riacho | Real | Água corrente em canal | Futuro |
+| Cachoeira | Real | Queda d'água num degrau do relevo | Futuro |
+| Delta e estuário | Real | Rio se abrindo no mar | Futuro |
+| Fonte termal e gêiser | Real | Água quente, vapor e jatos | Futuro |
+| Rio de lava | Ambos | Lava escorrendo em canal | Futuro |
+| Lago encantado | Fantasia | Água que brilha ou reflete outro lugar | Futuro |
+
+## 5. Geologia e superfícies
+
+| Estrutura | Origem | Como é | Status |
+| :--- | :--- | :--- | :--- |
+| Afloramento rochoso | Real | Rocha saindo do chão | Feito (rochedos) |
+| Matacão e campo de blocos | Real | Pedras grandes espalhadas | Feito |
+| Chão de cascalho | Real | Pedrisco solto | Próximo (textura nova) |
+| Terra rachada | Real | Solo seco em placas | Próximo (textura nova) |
+| Basalto e obsidiana | Real | Pedra escura vulcânica, colunas | Futuro (textura) |
+| Caverna e gruta | Real | Abertura para o subsolo | Futuro |
+| Arco natural | Real | Rocha em forma de ponte | Futuro |
+| Veio de minério | Ambos | Faixa de minério na rocha | Futuro (mineração) |
+| Geodo e cristais | Ambos | Cristais saindo da pedra | Futuro |
+| Pedra rúnica natural | Fantasia | Rocha com marcas mágicas que brilham | Futuro |
+
+## 6. Estruturas mágicas e construídas
+
+| Estrutura | Origem | Como é | Status |
+| :--- | :--- | :--- | :--- |
+| Trilha de terra | Real | Caminho batido ligando regiões | Feito |
+| Estrada de pedra | Real | Caminho calçado entre povoados | Futuro |
+| Ponte | Real | Travessia de rio ou fenda | Futuro |
+| Ruína | Ambos | Restos de construção antiga | Futuro |
+| Círculo de pedras | Ambos | Pedras em roda | Futuro |
+| Árvore ancestral | Fantasia | Árvore gigante única numa região | Futuro |
+| Portal | Fantasia | Arco que leva a outro lugar | Futuro |
+| Fenda arcana | Fantasia | Rachadura com energia mágica | Futuro |
+| Cristal de mana | Fantasia | Cristal gigante que alimenta magia | Futuro |
+
+## Regras de geração
+
+- Todo item gerado é **determinístico**: depende só da semente do mapa e da posição, então todos os clientes veem o mesmo mundo.
+- Todo item é **periódico**: respeita a volta do mundo nas duas direções sem emenda visível.
+- A **praça de spawn** fica sempre plana e em campo; relevo e biomas fortes só aparecem a partir de uma distância segura dela.
+- Relevo forte (montanha, cânion, vulcão) depende do bioma: montanhas e crateras em pedreira e região vulcânica, dunas no deserto, baixadas no pântano, colinas nos campos.
+- Orçamento de celular: vegetação baixa some pela distância e colisões são agrupadas por pedaço do mundo.
+
+## Questões em Aberto
+
+- Variações dentro de um mesmo bioma (florestas, desertos e pedreiras diferentes entre si) ficam para uma próxima etapa.
+- Água corrente (rios, cachoeiras) exige malha de água própria; entra depois do relevo.
+- Biomas de frio e de fantasia dependem de modelos e texturas novos.

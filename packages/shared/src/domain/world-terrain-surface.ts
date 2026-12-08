@@ -1,6 +1,10 @@
 import { type PlanarPoint } from './world-hex-grid';
-import { type WorldMapLayout, worldPeriod, wrappedPlanarDelta } from './world-map-layout';
+import { type WorldMapLayout, wrappedPlanarDelta } from './world-map-layout';
+import { fade, periodicValueNoise } from './world-periodic-noise';
+import { applyBiomeRelief } from './world-relief-field';
 import { sampleNaturalHeight, worldSpawnSite } from './world-terrain-field';
+
+export { periodicValueNoise } from './world-periodic-noise';
 
 type NoiseOctave = readonly [cellM: number, amplitudeM: number, salt: number];
 
@@ -17,43 +21,6 @@ export const WORLD_SURFACE_SHAPE = {
   PATCH_SALT: 401,
 } as const;
 
-const NOISE_HASH = { I: 374_761_393, J: 668_265_263, MIX: 1_274_126_177, RANGE: 4_294_967_296 };
-
-function latticeValue(i: number, j: number, salt: number): number {
-  let state = (Math.imul(i, NOISE_HASH.I) ^ Math.imul(j, NOISE_HASH.J) ^ salt) >>> 0;
-  state = Math.imul(state ^ (state >>> 13), NOISE_HASH.MIX) >>> 0;
-  return ((state ^ (state >>> 16)) >>> 0) / NOISE_HASH.RANGE;
-}
-
-function fade(t: number): number {
-  return t * t * (3 - 2 * t);
-}
-
-function wrapCell(index: number, cells: number): number {
-  return ((index % cells) + cells) % cells;
-}
-
-export function periodicValueNoise(
-  layout: WorldMapLayout,
-  point: PlanarPoint,
-  cellM: number,
-  salt: number,
-): number {
-  const period = worldPeriod(layout);
-  const cellsX = Math.max(1, Math.round(period.x / cellM));
-  const cellsZ = Math.max(1, Math.round(period.z / cellM));
-  const gx = (point.x / period.x) * cellsX;
-  const gz = (point.z / period.z) * cellsZ;
-  const i0 = Math.floor(gx);
-  const j0 = Math.floor(gz);
-  const tx = fade(gx - i0);
-  const tz = fade(gz - j0);
-  const at = (i: number, j: number) => latticeValue(wrapCell(i, cellsX), wrapCell(j, cellsZ), salt);
-  const top = at(i0, j0) + (at(i0 + 1, j0) - at(i0, j0)) * tx;
-  const bottom = at(i0, j0 + 1) + (at(i0 + 1, j0 + 1) - at(i0, j0 + 1)) * tx;
-  return top + (bottom - top) * tz;
-}
-
 function detailRelief(layout: WorldMapLayout, point: PlanarPoint): number {
   return DETAIL_OCTAVES.reduce(
     (sum, [cellM, amplitudeM, salt]) =>
@@ -69,8 +36,9 @@ function clamp01(value: number): number {
 export function sampleSurfaceHeight(layout: WorldMapLayout, point: PlanarPoint): number {
   const natural = sampleNaturalHeight(layout, point);
   const landWeight = clamp01(natural / WORLD_SURFACE_SHAPE.DETAIL_FADE_IN_M);
-  const shaped =
+  const detailed =
     natural + Math.max(-natural * landWeight, detailRelief(layout, point)) * landWeight;
+  const shaped = detailed + (applyBiomeRelief(layout, point, detailed) - detailed) * landWeight;
   const site = worldSpawnSite(layout);
   const delta = wrappedPlanarDelta(layout, site.center, point);
   const distance = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;
@@ -85,4 +53,8 @@ export function surfacePatchNoise(layout: WorldMapLayout, point: PlanarPoint): n
     WORLD_SURFACE_SHAPE.PATCH_CELL_M,
     WORLD_SURFACE_SHAPE.PATCH_SALT,
   );
+}
+
+export function sampleSurfaceGround(layout: WorldMapLayout, x: number, z: number): number {
+  return sampleSurfaceHeight(layout, { x, z });
 }

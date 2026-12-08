@@ -15,6 +15,7 @@ import {
   getWorldMapLayout,
   resolveAuthoritativeMove,
   resolveSpawnPosition,
+  sampleSurfaceGround,
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { WorldLastPositionStore } from './world-last-position.store';
@@ -72,6 +73,7 @@ export class WorldSyncService {
       layout,
       lastKnown,
       account.accountId,
+      sampleSurfaceGround,
     );
     const initialState: WorldAvatarState = {
       accountId: account.accountId,

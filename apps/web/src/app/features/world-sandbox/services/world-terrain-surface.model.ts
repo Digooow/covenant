@@ -1,18 +1,23 @@
 import {
+  type BiomeWeights,
   type PlanarPoint,
   type WorldMapLayout,
   hexColumnSpacing,
   hexRowSpacing,
   periodicValueNoise,
+  sampleBiomeWeights,
   sampleSurfaceHeight,
+  sampleTrailWeight,
   surfacePatchNoise,
   worldSpawnSite,
   wrappedPlanarDelta,
 } from '@covenant/shared';
+import { blendBiomeFloor } from './world-biome-ground.model';
 import type { ChunkKey } from './world-hex-chunk.model';
 import {
   EMPTY_SPLAT_WEIGHTS,
   TERRAIN_SPLAT_ATTRIBUTES,
+  type TerrainBlendLayer,
   type TerrainSplatWeights,
 } from './world-terrain-layers';
 
@@ -49,6 +54,7 @@ const SPLAT_RULES = {
   FLOWER_PATCH_FULL: 0.8,
   FLOWER_PATCH_CELL_M: 17,
   FLOWER_PATCH_SALT: 509,
+  BIOME_PATCH_FLOOR: 0.55,
 } as const;
 
 function band(value: number, start: number, full: number): number {
@@ -92,41 +98,42 @@ export function splatWeightsAt(
   point: PlanarPoint,
   height: number,
   gradient: SurfaceGradient,
+  biomes: BiomeWeights = sampleBiomeWeights(layout, point),
 ): TerrainSplatWeights {
   const rules = SPLAT_RULES;
-  const sand = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
   const slope = Math.hypot(gradient.dx, gradient.dz);
-  const rock = Math.max(
-    band(slope, rules.ROCK_SLOPE_START, rules.ROCK_SLOPE_FULL),
-    band(height, rules.ROCK_HEIGHT_START_M, rules.ROCK_HEIGHT_START_M + rules.ROCK_HEIGHT_SPAN_M),
-  );
-  const patch = band(
-    surfacePatchNoise(layout, point),
-    rules.DIRT_PATCH_START,
-    rules.DIRT_PATCH_FULL,
-  );
-  const dirt = Math.max(patch, band(slope, rules.DIRT_SLOPE_START, rules.DIRT_SLOPE_FULL));
-  const path = pathWeight(layout, point);
-  const free = 1 - sand;
-  const rockShare = rock * free;
-  const pathShare = path * (free - rockShare);
-  const dirtShare = dirt * (free - rockShare - pathShare);
-  const flowers = band(
-    flowerPatchNoise(layout, point),
-    rules.FLOWER_PATCH_START,
-    rules.FLOWER_PATCH_FULL,
-  );
-  const grassLeft = free - rockShare - pathShare - dirtShare;
-  const stony = band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL) * dirtShare;
-  return {
-    ...EMPTY_SPLAT_WEIGHTS,
-    terra: dirtShare - stony,
-    rocha: rockShare,
-    areia: sand,
-    caminho: pathShare,
-    'chao-pedras': stony,
-    'grama-flores': flowers * grassLeft,
+  const variation = rules.BIOME_PATCH_FLOOR + surfacePatchNoise(layout, point);
+  const weights: Record<TerrainBlendLayer, number> = { ...EMPTY_SPLAT_WEIGHTS };
+  let free = 1;
+  const claim = (layer: TerrainBlendLayer, share: number) => {
+    const taken = Math.min(1, Math.max(0, share)) * free;
+    weights[layer] += taken;
+    free -= taken;
   };
+  const shore = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
+  claim('areia', shore * (1 - biomes.pantano));
+  claim(
+    'rocha',
+    Math.max(
+      band(slope, rules.ROCK_SLOPE_START, rules.ROCK_SLOPE_FULL),
+      band(height, rules.ROCK_HEIGHT_START_M, rules.ROCK_HEIGHT_START_M + rules.ROCK_HEIGHT_SPAN_M),
+    ),
+  );
+  claim('caminho', Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes)));
+  claim('chao-pedras', band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL));
+  for (const [layer, share] of blendBiomeFloor(biomes)) claim(layer, share * variation);
+  claim(
+    'terra',
+    Math.max(
+      band(surfacePatchNoise(layout, point), rules.DIRT_PATCH_START, rules.DIRT_PATCH_FULL),
+      band(slope, rules.DIRT_SLOPE_START, rules.DIRT_SLOPE_FULL),
+    ),
+  );
+  claim(
+    'grama-flores',
+    band(flowerPatchNoise(layout, point), rules.FLOWER_PATCH_START, rules.FLOWER_PATCH_FULL),
+  );
+  return weights;
 }
 
 export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): TerrainSurface {

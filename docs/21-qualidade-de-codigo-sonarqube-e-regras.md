@@ -28,6 +28,7 @@ A régua padrão do Sonar ("Sonar way") tolera até `3%` de duplicação ou code
 | **Duplicação de Código (CPD)** | **`0` linhas** e **`0` blocos** (`0.00%`) | `npm run audit:duplication` (`jscpd`) + `sonarqube` |
 | **ESLint + SonarJS + Paridade Local** | **`0` erros e `0` warnings** (`--max-warnings=0`) | `npm run audit:sonar:local` e job `verify` |
 | **Formatação e Tipagem** | `0` desvios Prettier / `0` erros `tsc --noEmit` | `npm run format:check`, `npm run typecheck` e job `verify` |
+| **Linhas analisadas (plano Free privado, limite `50.000`)** | **`<= 47.500`** linhas de código estimadas (margem de 5%) | `npm run audit:sonar:loc` ([`sonar-loc-budget.mjs`](../scripts/sonar-loc-budget.mjs)) + `test:quality-gates` |
 
 > **Proibido mascarar apontamentos:** não utilize `// NOSONAR`, `@SuppressWarnings`, `/* cpd-ignore */` ou supressões amplas de `eslint-disable` para esconder dívida real. Corrija na origem extraindo helpers, diretivas, componentes ou fixtures compartilhados.
 
@@ -129,6 +130,7 @@ As regras estáticas atuam em conjunto com **Gitleaks**, **CodeQL** e **SonarClo
 | **Complexidade & Aninhamento** | `complexity <= 15`, `max-depth <= 3`, `max-params <= 7` | [`eslint.base.mjs`](../eslint.base.mjs) |
 | **Detector CPD (`jscpd` + `sonar-cpd-parity`)** | Type-1 (`jscpd`: `min-lines=10`, `min-tokens=95`, `threshold=0`) + Type-2 (`sonar-cpd-parity.mjs`: literais normalizados para `LITERAL`, `min-lines=10`, `min-tokens=100`, inclusive intra-arquivo) | [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs) + [`scripts/sonar-cpd-parity.mjs`](../scripts/sonar-cpd-parity.mjs) |
 | **Exclusões CPD** | Apenas `**/*.spec.ts`, `**/*.e2e-spec.ts` e migrations geradas | [`.sonarcloud.properties`](../.sonarcloud.properties) |
+| **Exclusões de análise (orçamento de LOC)** | Só o que não é lógica de produto: `**/*.json` (config e dados), `apps/web/public/**` (assets estáticos), `**/.vscode/**`, `**/eslint.config.mjs` e `**/*.scss` (regras `css:*` seguem no `checkScssParity` local). Código gerado, testes e build já ficavam fora. Nunca exclua `*.ts`/`*.html` de produto para caber no limite. | [`.sonarcloud.properties`](../.sonarcloud.properties) |
 
 Sempre que dois blocos compartilharem lógica ou markup repetitivo, extraia para função pura em `*.util.ts`, contrato em `@covenant/shared`, componente reutilizável ou helper em `*.spec-helper.ts`. Para **catálogos de dados (`>= 5` objetos com chaves iguais e strings)** ou configurações repetitivas, declare **tabelas de tuplas + `.map(...)`** ou *factories* tipadas (`createOriginSpec(...)`, `createAttributeAllocation([...])`) — evitando clones **Type-2** no SonarCloud.
 

@@ -16,6 +16,7 @@ export const TEST_LOCAL_WAVES = [
   [
     'audit:secrets',
     'audit:boundaries',
+    'audit:sonar:loc',
     'audit:prisma',
     'format:check',
     'build:shared',
@@ -44,6 +45,7 @@ export const PUSH_WAVES = [
   [
     'audit:secrets',
     'audit:boundaries',
+    'audit:sonar:loc',
     'audit:prisma',
     'format:check',
     'audit:deps',

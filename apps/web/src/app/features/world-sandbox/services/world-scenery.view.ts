@@ -4,13 +4,11 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
 import type { NatureKit } from './world-nature-kit.view';
 import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
-import { WORLD_STATIC_BODY } from './world-terrain.mesh';
+import { buildSceneryColliders } from './world-scenery-colliders';
 
 const TREE_SHAPE = {
   TRUNK_HEIGHT_M: 1.4,
@@ -120,28 +118,19 @@ export interface PlacementContext {
   readonly nature: NatureKit | null;
 }
 
-const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'rock', 'bush']);
+const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
+  'tree',
+  'pine',
+  'deadTree',
+  'rock',
+  'boulder',
+  'bush',
+]);
 
-function natureCollider(
-  { scene, templates }: PlacementContext,
-  placement: SceneryPlacement,
-  visual: AbstractMesh,
-  name: string,
-): IDisposable[] {
-  if (placement.kind === 'rock') {
-    return [new PhysicsAggregate(visual, PhysicsShapeType.BOX, WORLD_STATIC_BODY, scene)];
-  }
-  if (placement.kind !== 'tree') return [];
-  const trunk = templates.trunk.createInstance(`${name}-collider`);
-  trunk.isVisible = false;
-  trunk.scaling.setAll(placement.scale);
-  trunk.position.set(
-    placement.x,
-    placement.y + (TREE_SHAPE.TRUNK_HEIGHT_M * placement.scale) / 2,
-    placement.z,
-  );
-  const body = new PhysicsAggregate(trunk, PhysicsShapeType.CYLINDER, WORLD_STATIC_BODY, scene);
-  return [body, trunk];
+function settle(mesh: AbstractMesh): AbstractMesh {
+  mesh.isPickable = false;
+  mesh.freezeWorldMatrix();
+  return mesh;
 }
 
 function placeNature(
@@ -155,11 +144,11 @@ function placeNature(
   visual.rotation.y = placement.yawRad;
   visual.position.set(placement.x, placement.y, placement.z);
   if (NATURE_SHADOW_KINDS.has(placement.kind)) context.cast(visual);
-  return [...natureCollider(context, placement, visual, name), visual];
+  return [settle(visual)];
 }
 
 function placeTree(
-  { scene, templates, cast }: PlacementContext,
+  { templates, cast }: PlacementContext,
   tree: SceneryPlacement,
   name: string,
 ): IDisposable[] {
@@ -178,14 +167,13 @@ function placeTree(
         tree.scale,
     tree.z,
   );
-  const body = new PhysicsAggregate(trunk, PhysicsShapeType.CYLINDER, WORLD_STATIC_BODY, scene);
   cast(trunk);
   cast(crown);
-  return [body, crown, trunk];
+  return [settle(crown), settle(trunk)];
 }
 
 function placeRock(
-  { scene, templates, cast }: PlacementContext,
+  { templates, cast }: PlacementContext,
   rock: SceneryPlacement,
   name: string,
 ): IDisposable[] {
@@ -193,9 +181,30 @@ function placeRock(
   mesh.scaling.set(rock.scale, rock.scale * ROCK_SHAPE.SQUASH, rock.scale);
   mesh.rotation.y = rock.yawRad;
   mesh.position.set(rock.x, rock.y + ROCK_SHAPE.LIFT_FACTOR * rock.scale, rock.z);
-  const body = new PhysicsAggregate(mesh, PhysicsShapeType.SPHERE, WORLD_STATIC_BODY, scene);
   cast(mesh);
-  return [body, mesh];
+  return [settle(mesh)];
+}
+
+const FALLBACK_PLACERS: Partial<
+  Record<
+    SceneryKind,
+    (context: PlacementContext, placement: SceneryPlacement, name: string) => IDisposable[]
+  >
+> = {
+  tree: placeTree,
+  pine: placeTree,
+  deadTree: placeTree,
+  rock: placeRock,
+  boulder: placeRock,
+};
+
+function placeVisual(
+  context: PlacementContext,
+  placement: SceneryPlacement,
+  name: string,
+): IDisposable[] {
+  if (context.nature) return placeNature(context, context.nature, placement, name);
+  return FALLBACK_PLACERS[placement.kind]?.(context, placement, name) ?? [];
 }
 
 export function placeChunkScenery(
@@ -203,15 +212,8 @@ export function placeChunkScenery(
   placements: readonly SceneryPlacement[],
   prefix: string,
 ): IDisposable[] {
-  const { nature } = context;
-  if (nature) {
-    return placements.flatMap((placement, index) =>
-      placeNature(context, nature, placement, `${prefix}-${placement.kind}-${index}`),
-    );
-  }
-  return placements.flatMap((placement, index) => {
-    if (placement.kind === 'tree') return placeTree(context, placement, `${prefix}-tree-${index}`);
-    if (placement.kind === 'rock') return placeRock(context, placement, `${prefix}-rock-${index}`);
-    return [];
-  });
+  const visuals = placements.flatMap((placement, index) =>
+    placeVisual(context, placement, `${prefix}-${placement.kind}-${index}`),
+  );
+  return [...visuals, ...buildSceneryColliders(context.scene, placements, `${prefix}-colliders`)];
 }

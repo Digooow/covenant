@@ -50,7 +50,7 @@ covenant/ (Monorepo Covenant Engine)
 ├── art-source/ & assets/krita-imagens/    # Fontes-mestre 3D/2D & Krita preservadas fora do runtime web
 ├── docs/                                  # Documentação arquitetural e guias técnicos IA/MCP/Blender
 ├── infra/                                 # docker/ (Compose, Dockerfile multi-stage) e observability/
-├── scripts/                               # Portões quality-gate, ui-quality-gate, audit:boundaries, assets:gate, blender/
+├── scripts/                               # Portões quality-gate, ui-quality-gate, audit:boundaries, assets:gate, world-biome-map (mapa de biomas), blender/
 ├── .agents/, .claude/ & .gemini/            # Regras e skills públicas (arte-* e blender-*)
 ├── .vscode/mcp.json & .mcp.json           # Registro MCP (covenant-devkit + blender)
 └── AGENTS.md / CLAUDE.md / GEMINI.md / README.md

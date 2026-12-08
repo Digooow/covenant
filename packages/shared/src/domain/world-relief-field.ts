@@ -1,0 +1,207 @@
+import {
+  type BiomeWeights,
+  WORLD_BIOMES,
+  type WorldBiome,
+  sampleBiomeWeights,
+} from './world-biome-field';
+import { type PlanarPoint } from './world-hex-grid';
+import { type WorldMapLayout, worldPeriod } from './world-map-layout';
+import { isolineDistance, periodicValueNoise, wrapCell } from './world-periodic-noise';
+
+type ReliefOctave = readonly [cellM: number, share: number, salt: number];
+type CutProfile = readonly [cellM: number, salt: number, halfWidthM: number, wallM: number];
+
+export const RELIEF_FIELD = {
+  HILLS: {
+    AMPLITUDE_M: 5,
+    OCTAVES: [
+      [150, 0.75, 2_003],
+      [60, 0.25, 2_011],
+    ],
+  },
+  MOUNTAINS: {
+    AMPLITUDE_M: 26,
+    OCTAVES: [
+      [260, 0.7, 2_101],
+      [95, 0.3, 2_111],
+    ],
+  },
+  TERRACE_STEP_M: 2.4,
+  TERRACE_EDGE: 0.18,
+  DUNES: { AMPLITUDE_M: 1.6, WAVES_X: 170, WAVES_Z: 55, WARP_CELL_M: 90, WARP_SALT: 2_201 },
+  CANYON: { PROFILE: [560, 2_301, 6, 7], DEPTH_M: 10 },
+  RAVINE: { PROFILE: [240, 2_401, 1.4, 2.2], DEPTH_M: 3 },
+  VOLCANO: {
+    CELL_M: 420,
+    SALT: 2_501,
+    RADIUS_M: 120,
+    HEIGHT_M: 30,
+    CRATER_M: 22,
+    CRATER_DEPTH_M: 9,
+  },
+  SWAMP: { BASE_M: 0.3, POOL_CELL_M: 26, POOL_SALT: 2_601, POOL_START: 0.5, POOL_DEPTH_M: 0.6 },
+  ISOLINE_PROBE_M: 1,
+  MEDIAN_LEVEL: 0.5,
+} as const;
+
+export const RELIEF_FEATURES = [
+  'hills',
+  'mountains',
+  'terraces',
+  'dunes',
+  'canyon',
+  'ravine',
+  'volcano',
+  'swamp',
+] as const;
+export type ReliefFeature = (typeof RELIEF_FEATURES)[number];
+type FeatureShares = readonly [number, number, number, number, number, number, number, number];
+
+export const BIOME_RELIEF: Readonly<Record<WorldBiome, FeatureShares>> = {
+  campo: [0.5, 0, 0, 0, 0, 0.4, 0, 0],
+  campoFlorido: [0.6, 0, 0, 0, 0, 0, 0, 0],
+  floresta: [1, 0.15, 0, 0, 0, 0.2, 0, 0],
+  bosque: [0.9, 0.1, 0, 0, 0, 0.3, 0, 0],
+  planicie: [0.2, 0, 0, 0, 0.2, 0.8, 0, 0],
+  capimAlto: [0.4, 0, 0, 0, 0, 0.8, 0, 0],
+  pantano: [0, 0, 0, 0, 0, 0, 0, 1],
+  pedreira: [0.6, 1, 1, 0, 0.6, 0.3, 0, 0],
+  deserto: [0.3, 0.2, 0, 1, 1, 0.3, 0, 0],
+  vulcanico: [0.4, 0.7, 0, 0, 0.3, 1, 1, 0],
+};
+
+function featureShare(weights: BiomeWeights, feature: ReliefFeature): number {
+  const column = RELIEF_FEATURES.indexOf(feature);
+  return WORLD_BIOMES.reduce(
+    (sum, biome) => sum + weights[biome] * (BIOME_RELIEF[biome][column] ?? 0),
+    0,
+  );
+}
+
+const TAU = Math.PI * 2;
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = clamp01((value - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+function octaveSum(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  octaves: readonly ReliefOctave[],
+  shape: (value: number) => number,
+): number {
+  return octaves.reduce(
+    (sum, [cellM, share, salt]) =>
+      sum + shape(periodicValueNoise(layout, point, cellM, salt)) * share,
+    0,
+  );
+}
+
+function ridge(value: number): number {
+  const crest = 1 - Math.abs(value * 2 - 1);
+  return crest * crest;
+}
+
+function terrace(height: number): number {
+  const { TERRACE_STEP_M, TERRACE_EDGE } = RELIEF_FIELD;
+  const level = Math.floor(height / TERRACE_STEP_M);
+  const within = height / TERRACE_STEP_M - level;
+  return (level + smoothstep(1 - TERRACE_EDGE, 1, within)) * TERRACE_STEP_M;
+}
+
+function dunes(layout: WorldMapLayout, point: PlanarPoint): number {
+  const { AMPLITUDE_M, WAVES_X, WAVES_Z, WARP_CELL_M, WARP_SALT } = RELIEF_FIELD.DUNES;
+  const period = worldPeriod(layout);
+  const warp = periodicValueNoise(layout, point, WARP_CELL_M, WARP_SALT) * TAU;
+  const phase = TAU * (WAVES_X * (point.x / period.x) + WAVES_Z * (point.z / period.z)) + warp;
+  return (0.5 + 0.5 * Math.sin(phase)) ** 2 * AMPLITUDE_M;
+}
+
+function cutDepth(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  [cellM, salt, halfWidthM, wallM]: CutProfile,
+): number {
+  const distance = isolineDistance(
+    (probe) => periodicValueNoise(layout, probe, cellM, salt) - RELIEF_FIELD.MEDIAN_LEVEL,
+    point,
+    RELIEF_FIELD.ISOLINE_PROBE_M,
+  );
+  return 1 - smoothstep(halfWidthM, halfWidthM + wallM, distance);
+}
+
+function volcanoLift(layout: WorldMapLayout, point: PlanarPoint): number {
+  const { CELL_M, SALT, RADIUS_M, HEIGHT_M, CRATER_M, CRATER_DEPTH_M } = RELIEF_FIELD.VOLCANO;
+  const period = worldPeriod(layout);
+  const cellsX = Math.max(1, Math.round(period.x / CELL_M));
+  const cellsZ = Math.max(1, Math.round(period.z / CELL_M));
+  const sizeX = period.x / cellsX;
+  const sizeZ = period.z / cellsZ;
+  const baseI = Math.floor(point.x / sizeX);
+  const baseJ = Math.floor(point.z / sizeZ);
+  let lift = 0;
+  for (let di = -1; di <= 1; di += 1) {
+    for (let dj = -1; dj <= 1; dj += 1) {
+      const i = baseI + di;
+      const j = baseJ + dj;
+      const jitter = { x: wrapCell(i, cellsX) * sizeX, z: wrapCell(j, cellsZ) * sizeZ };
+      const cx = (i + 0.2 + 0.6 * periodicValueNoise(layout, jitter, sizeX, SALT)) * sizeX;
+      const cz = (j + 0.2 + 0.6 * periodicValueNoise(layout, jitter, sizeX, SALT + 1)) * sizeZ;
+      const distance = Math.hypot(point.x - cx, point.z - cz);
+      const cone = clamp01(1 - distance / RADIUS_M) ** 1.6 * HEIGHT_M;
+      const crater = (1 - smoothstep(CRATER_M * 0.4, CRATER_M, distance)) * CRATER_DEPTH_M;
+      lift = Math.max(lift, cone - crater);
+    }
+  }
+  return lift;
+}
+
+function swampHeight(layout: WorldMapLayout, point: PlanarPoint): number {
+  const { BASE_M, POOL_CELL_M, POOL_SALT, POOL_START, POOL_DEPTH_M } = RELIEF_FIELD.SWAMP;
+  const pool = smoothstep(
+    POOL_START,
+    POOL_START + 0.12,
+    periodicValueNoise(layout, point, POOL_CELL_M, POOL_SALT),
+  );
+  return BASE_M - pool * POOL_DEPTH_M;
+}
+
+function whenShared(share: number, compute: () => number): number {
+  return share > 0 ? share * compute() : 0;
+}
+
+export function applyBiomeRelief(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  height: number,
+  weights: BiomeWeights = sampleBiomeWeights(layout, point),
+): number {
+  const { HILLS, MOUNTAINS, CANYON, RAVINE } = RELIEF_FIELD;
+  const share = (feature: ReliefFeature) => featureShare(weights, feature);
+  const hills = whenShared(
+    share('hills'),
+    () => octaveSum(layout, point, HILLS.OCTAVES, (value) => value) * HILLS.AMPLITUDE_M,
+  );
+  const rawMountain = whenShared(
+    share('mountains'),
+    () => octaveSum(layout, point, MOUNTAINS.OCTAVES, ridge) * MOUNTAINS.AMPLITUDE_M,
+  );
+  const mountain = rawMountain + (terrace(rawMountain) - rawMountain) * share('terraces');
+  const lifted =
+    height +
+    hills +
+    mountain +
+    whenShared(share('dunes'), () => dunes(layout, point)) +
+    whenShared(share('volcano'), () => volcanoLift(layout, point));
+  const carved =
+    lifted -
+    whenShared(share('canyon'), () => cutDepth(layout, point, CANYON.PROFILE) * CANYON.DEPTH_M) -
+    whenShared(share('ravine'), () => cutDepth(layout, point, RAVINE.PROFILE) * RAVINE.DEPTH_M);
+  const swamp = share('swamp');
+  return carved + (swampHeight(layout, point) - carved) * swamp;
+}

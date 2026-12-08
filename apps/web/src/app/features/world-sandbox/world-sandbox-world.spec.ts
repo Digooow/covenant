@@ -10,7 +10,7 @@ import {
 } from '@covenant/shared';
 import { IDLE_CHIBI_INPUT, mergeChibiInputs } from './services/chibi-locomotion.model';
 import { chunkId, chunkKeyAt, chunksAround, tileHash } from './services/world-hex-chunk.model';
-import { WORLD_SCENERY_RULES, generateChunkScenery } from './services/world-scenery.model';
+import { generateChunkScenery } from './services/world-scenery.model';
 import { WorldSyncStore } from './services/world-sync.store';
 import {
   TOUCH_STICK_RULES,
@@ -54,9 +54,7 @@ describe('World hex chunks', () => {
     expect(tileHash(1, 2, 3)).toBe(tileHash(1, 2, 3));
     const rolls = Array.from({ length: 200 }, (_, index) => tileHash(index, index * 3, 7));
     expect(rolls.every((roll) => roll >= 0 && roll < 1)).toBe(true);
-    expect(
-      rolls.filter((roll) => roll < WORLD_SCENERY_RULES.TREE_CHANCE * 5).length,
-    ).toBeGreaterThan(0);
+    expect(rolls.filter((roll) => roll < 0.2).length).toBeGreaterThan(0);
   });
 });
 

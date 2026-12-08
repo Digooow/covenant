@@ -1,6 +1,8 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import {
   DEFAULT_WORLD_MAP_ID,
+  WORLD_BIOMES,
+  type WorldBiome,
   getWorldMapLayout,
   sampleSurfaceHeight,
   worldPeriod,
@@ -20,6 +22,11 @@ const spawn = worldSpawnPosition(layout);
 const spawnKey = chunkKeyAt(layout, spawn.x, spawn.z);
 const SPAN = TERRAIN_GRID.CELLS_X + 1;
 const FLAT = { dx: 0, dz: 0 };
+const onlyBiome = (biome: WorldBiome) =>
+  Object.fromEntries(WORLD_BIOMES.map((name) => [name, name === biome ? 1 : 0])) as Record<
+    WorldBiome,
+    number
+  >;
 
 describe('World terrain surface', () => {
   it('builds an upward-facing grid sampled from the smooth surface', () => {
@@ -68,13 +75,20 @@ describe('World terrain surface', () => {
 
   it('paints shores with sand, steep slopes with rock and the plaza with a path', () => {
     const far = { x: spawn.x + 400, z: spawn.z + 400 };
-    expect(splatWeightsAt(layout, far, 0.1, FLAT).areia).toBe(1);
+    expect(splatWeightsAt(layout, far, 0.1, FLAT, onlyBiome('campo')).areia).toBe(1);
     expect(splatWeightsAt(layout, far, 3, { dx: 1, dz: 0 }).rocha).toBe(1);
     expect(splatWeightsAt(layout, spawn, spawn.y, FLAT).caminho).toBe(1);
     const weights = Object.values(splatWeightsAt(layout, far, 3, { dx: 0.4, dz: 0.1 }));
     const total = weights.reduce((sum, weight) => sum + weight, 0);
     expect(total).toBeLessThanOrEqual(1 + 1e-9);
     weights.forEach((weight) => expect(weight).toBeGreaterThanOrEqual(0));
+  });
+
+  it('keeps swamp shores muddy instead of sandy', () => {
+    const far = { x: spawn.x + 400, z: spawn.z + 400 };
+    const swamp = splatWeightsAt(layout, far, 0.1, FLAT, onlyBiome('pantano'));
+    expect(swamp.areia).toBe(0);
+    expect(swamp.lama).toBeGreaterThan(0);
   });
 
   it('packs the twelve blend weights into the three vertex attributes', () => {

@@ -1,5 +1,10 @@
 import { type BiomeWeights, type WorldBiome, WORLD_BIOMES } from '@covenant/shared';
-import { BIOME_FLOOR, blendBiomeFloor } from './world-biome-ground.model';
+import {
+  BIOME_FLOOR,
+  blendBareGround,
+  blendBiomeFloor,
+  rockLineAt,
+} from './world-biome-ground.model';
 
 function only(biome: WorldBiome): BiomeWeights {
   return Object.fromEntries(
@@ -27,5 +32,15 @@ describe('Biome floor', () => {
     expect(layersOf('pantano')).toContain('lama');
     expect(layersOf('floresta')).toContain('folhas');
     expect(layersOf('vulcanico')).toContain('chao-pedras');
+  });
+
+  it('closes stone and sand floors with bare ground so no grass shows under them', () => {
+    expect(blendBareGround(only('deserto'))).toEqual([['areia', 1]]);
+    expect(blendBareGround(only('pedreira'))).toEqual([['cascalho', 1]]);
+    expect(blendBareGround(only('campo'))).toEqual([]);
+  });
+
+  it('turns hilltops into rock early in the quarry and almost never in the green', () => {
+    expect(rockLineAt(only('pedreira'))).toBeLessThan(rockLineAt(only('floresta')));
   });
 });

@@ -1,10 +1,11 @@
-import { type BiomeWeights, type WorldBiome, WORLD_BIOMES } from '@covenant/shared';
+import { type BiomeWeights, type WorldBiome, WORLD_BIOMES, blendBiomes } from '@covenant/shared';
+import { BIOME_ECOLOGY } from './world-biome-ecology.model';
 import type { TerrainBlendLayer } from './world-terrain-layers';
 
 export type BiomeFloor = readonly (readonly [TerrainBlendLayer, number])[];
 
 export const BIOME_FLOOR: Readonly<Record<WorldBiome, BiomeFloor>> = {
-  campo: [['grama-flores', 0.08]],
+  campo: [],
   campoFlorido: [['grama-flores', 0.85]],
   floresta: [
     ['folhas', 0.7],
@@ -46,4 +47,34 @@ export function blendBiomeFloor(weights: BiomeWeights): BiomeFloor {
     }
   }
   return [...shares];
+}
+
+export function blendBareGround(weights: BiomeWeights): BiomeFloor {
+  const shares = new Map<TerrainBlendLayer, number>();
+  for (const biome of WORLD_BIOMES) {
+    const layer = BIOME_ECOLOGY[biome].bareGround;
+    if (!layer || weights[biome] <= 0) continue;
+    shares.set(layer, (shares.get(layer) ?? 0) + weights[biome]);
+  }
+  return [...shares];
+}
+
+const GREEN_ROCK_LINE_M = 26;
+const STONY_ROCK_LINE_M = 9;
+
+export const BIOME_ROCK_LINE_M: BiomeWeights = {
+  campo: GREEN_ROCK_LINE_M,
+  campoFlorido: GREEN_ROCK_LINE_M,
+  floresta: GREEN_ROCK_LINE_M,
+  bosque: GREEN_ROCK_LINE_M,
+  planicie: GREEN_ROCK_LINE_M,
+  capimAlto: GREEN_ROCK_LINE_M,
+  pantano: GREEN_ROCK_LINE_M,
+  pedreira: STONY_ROCK_LINE_M,
+  deserto: STONY_ROCK_LINE_M,
+  vulcanico: STONY_ROCK_LINE_M,
+};
+
+export function rockLineAt(weights: BiomeWeights): number {
+  return blendBiomes(weights, BIOME_ROCK_LINE_M);
 }

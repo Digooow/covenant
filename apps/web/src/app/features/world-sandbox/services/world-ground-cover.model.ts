@@ -5,6 +5,7 @@ import {
   sampleBiomeWeights,
   sampleSurfaceHeight,
 } from '@covenant/shared';
+import { blendCarpet, carpetSoil, sharpenBiomeWeights } from './world-biome-ecology.model';
 import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
 
 export interface GrassProfile {
@@ -35,15 +36,7 @@ export const GROUND_COVER_RULES = {
   TILE_M: 8,
   SAMPLE_M: 2,
   SHORE_MARGIN_M: 0.2,
-  FLOWERS_PER_M2: 0.75,
-  FLOWER_BASELINE: 0.04,
-  FLOWER_FIELD_SHARE: 0.6,
-  LUSH_FLOWER_SHARE: 0.9,
-  LUSH_MOSS_SHARE: 0.4,
-  LUSH_LEAVES_SHARE: 0.3,
-  LUSH_BARE_SHARE: 0.3,
-  FOREST_GROVE_SHARE: 0.7,
-  FOREST_SWAMP_SHARE: 0.4,
+  FLOWERS_PER_M2: 2.5,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
 
@@ -67,29 +60,20 @@ export function coverNoise(x: number, z: number, salt: number): number {
 }
 
 export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): GroundCover | null {
-  const rules = GROUND_COVER_RULES;
   const height = sampleSurfaceHeight(layout, point);
-  if (height < layout.waterLevelM + rules.SHORE_MARGIN_M) return null;
+  if (height < layout.waterLevelM + GROUND_COVER_RULES.SHORE_MARGIN_M) return null;
   const biomes = sampleBiomeWeights(layout, point);
   const weights = splatWeightsAt(layout, point, height, surfaceGradientAt(layout, point), biomes);
-  const claimed = Object.values(weights).reduce((sum, value) => sum + value, 0);
-  const lush =
-    Math.max(0, 1 - claimed) +
-    weights['grama-flores'] * rules.LUSH_FLOWER_SHARE +
-    weights.musgo * rules.LUSH_MOSS_SHARE +
-    weights.folhas * rules.LUSH_LEAVES_SHARE +
-    (weights.terra + weights.cascalho + weights['chao-pedras']) * rules.LUSH_BARE_SHARE;
-  const forest = Math.min(
-    1,
-    biomes.floresta +
-      biomes.bosque * rules.FOREST_GROVE_SHARE +
-      biomes.pantano * rules.FOREST_SWAMP_SHARE,
-  );
-  const flowers =
-    weights['grama-flores'] +
-    biomes.campoFlorido * rules.FLOWER_FIELD_SHARE +
-    rules.FLOWER_BASELINE;
-  return { height, lush, dry: weights['grama-seca'], forest, flowers };
+  const [grass, dryness, flowers, ferns] = blendCarpet(sharpenBiomeWeights(biomes));
+  const soil = carpetSoil(weights);
+  const carpet = grass * soil;
+  return {
+    height,
+    lush: carpet * (1 - dryness),
+    dry: carpet * dryness,
+    forest: ferns * soil,
+    flowers: flowers * soil,
+  };
 }
 
 export function shaftForestAt(layout: WorldMapLayout, point: PlanarPoint): number {

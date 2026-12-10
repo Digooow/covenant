@@ -91,6 +91,25 @@ describe('World terrain surface', () => {
     expect(swamp.lama).toBeGreaterThan(0);
   });
 
+  it('closes the desert and quarry floors with no grass left under them', () => {
+    const far = { x: spawn.x + 400, z: spawn.z + 400 };
+    for (const biome of ['deserto', 'pedreira', 'vulcanico'] as const) {
+      const weights = Object.values(splatWeightsAt(layout, far, 3, FLAT, onlyBiome(biome)));
+      expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('keeps flower patches and flat hilltop rock out of the plain meadow', () => {
+    const far = { x: spawn.x + 400, z: spawn.z + 400 };
+    for (const step of [0, 37, 91, 143]) {
+      const point = { x: far.x + step, z: far.z - step };
+      const meadow = splatWeightsAt(layout, point, 12, FLAT, onlyBiome('campo'));
+      expect(meadow['grama-flores']).toBe(0);
+      expect(meadow.rocha).toBe(0);
+    }
+    expect(splatWeightsAt(layout, far, 12, FLAT, onlyBiome('pedreira')).rocha).toBeGreaterThan(0);
+  });
+
   it('packs the twelve blend weights into the three vertex attributes', () => {
     const surface = buildTerrainSurface(layout, spawnKey);
     const vertices = surface.positions.length / 3;

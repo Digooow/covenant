@@ -21,6 +21,7 @@ apps/web/public/assets/*
 !apps/web/public/assets/models
 !apps/web/public/assets/textures
 !apps/web/public/assets/game
+apps/web/public/assets/game/audio
 docs/*
 !docs/*.md
 docs/direcao-de-arte/

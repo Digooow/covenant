@@ -154,7 +154,7 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
       deployPath,
       'Missing .github/workflows/deploy.yml.',
       [
-        'docker build -f infra/docker/api.Dockerfile',
+        'file: infra/docker/api.Dockerfile',
         'prisma migrate deploy',
         'id: db-secret',
         'npm run audit:ui',

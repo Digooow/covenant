@@ -8,11 +8,10 @@ import {
   type ClaimedOutboxEvent,
   OutboxEventRepository,
 } from './outbox-event.repository';
+import { OUTBOX_POLL_TIMING, OutboxPollSchedule } from './outbox-poll-schedule';
 
 const OUTBOX_BATCH_SIZE = 25;
 const OUTBOX_LEASE_SECONDS = 60;
-const OUTBOX_IDLE_POLL_MS = 750;
-const OUTBOX_BUSY_POLL_MS = 100;
 const MAX_OUTBOX_RETRIES = 5;
 const MAX_LAST_ERROR_LENGTH = 500;
 
@@ -21,6 +20,8 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   private currentBatchPromise: Promise<void> | null = null;
+  private pendingDelayMs = 0;
+  private readonly schedule = new OutboxPollSchedule(Date.now());
 
   constructor(
     private readonly outboxRepository: OutboxEventRepository,
@@ -33,7 +34,20 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     if (this.config.get('NODE_ENV', { infer: true }) === 'test') {
       return;
     }
-    this.scheduleNext(OUTBOX_BUSY_POLL_MS);
+    this.scheduleNext(OUTBOX_POLL_TIMING.BUSY_MS);
+  }
+
+  markActivity(): void {
+    this.schedule.markActivity(Date.now());
+    const isSleeping =
+      this.pollTimer !== null &&
+      this.currentBatchPromise === null &&
+      this.pendingDelayMs > OUTBOX_POLL_TIMING.ACTIVE_IDLE_MS;
+    if (!isSleeping) {
+      return;
+    }
+    clearTimeout(this.pollTimer ?? undefined);
+    this.scheduleNext(OUTBOX_POLL_TIMING.BUSY_MS);
   }
 
   async processPendingBatch(): Promise<number> {
@@ -91,7 +105,9 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     if (this.stopped) {
       return;
     }
+    this.pendingDelayMs = delayMs;
     this.pollTimer = setTimeout(() => {
+      this.pollTimer = null;
       this.currentBatchPromise = this.runSafeTick();
     }, delayMs);
   }
@@ -112,9 +128,11 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     } finally {
       this.currentBatchPromise = null;
       this.scheduleNext(
-        processedCount >= OUTBOX_BATCH_SIZE
-          ? OUTBOX_BUSY_POLL_MS
-          : OUTBOX_IDLE_POLL_MS,
+        this.schedule.nextDelayMs(
+          processedCount,
+          OUTBOX_BATCH_SIZE,
+          Date.now(),
+        ),
       );
     }
   }

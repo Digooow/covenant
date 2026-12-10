@@ -12,7 +12,8 @@ import {
   worldSpawnSite,
   wrappedPlanarDelta,
 } from '@covenant/shared';
-import { blendBiomeFloor } from './world-biome-ground.model';
+import { blendCarpet, sharpenBiomeWeights } from './world-biome-ecology.model';
+import { blendBareGround, blendBiomeFloor, rockLineAt } from './world-biome-ground.model';
 import type { ChunkKey } from './world-hex-chunk.model';
 import {
   EMPTY_SPLAT_WEIGHTS,
@@ -40,7 +41,6 @@ const SPLAT_RULES = {
   SAND_FADE_M: 0.45,
   ROCK_SLOPE_START: 0.5,
   ROCK_SLOPE_FULL: 0.85,
-  ROCK_HEIGHT_START_M: 9,
   ROCK_HEIGHT_SPAN_M: 4,
   DIRT_PATCH_START: 0.7,
   DIRT_PATCH_FULL: 0.84,
@@ -55,6 +55,7 @@ const SPLAT_RULES = {
   FLOWER_PATCH_CELL_M: 17,
   FLOWER_PATCH_SALT: 509,
   BIOME_PATCH_FLOOR: 0.55,
+  FLOWER_PATCH_AFFINITY: 3,
 } as const;
 
 function band(value: number, start: number, full: number): number {
@@ -102,6 +103,8 @@ export function splatWeightsAt(
 ): TerrainSplatWeights {
   const rules = SPLAT_RULES;
   const slope = Math.hypot(gradient.dx, gradient.dz);
+  const ecology = sharpenBiomeWeights(biomes);
+  const rockLine = rockLineAt(ecology);
   const variation = rules.BIOME_PATCH_FLOOR + surfacePatchNoise(layout, point);
   const weights: Record<TerrainBlendLayer, number> = { ...EMPTY_SPLAT_WEIGHTS };
   let free = 1;
@@ -111,17 +114,18 @@ export function splatWeightsAt(
     free -= taken;
   };
   const shore = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
-  claim('areia', shore * (1 - biomes.pantano));
+  claim('areia', shore * (1 - ecology.pantano));
   claim(
     'rocha',
     Math.max(
       band(slope, rules.ROCK_SLOPE_START, rules.ROCK_SLOPE_FULL),
-      band(height, rules.ROCK_HEIGHT_START_M, rules.ROCK_HEIGHT_START_M + rules.ROCK_HEIGHT_SPAN_M),
+      band(height, rockLine, rockLine + rules.ROCK_HEIGHT_SPAN_M),
     ),
   );
   claim('caminho', Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes)));
   claim('chao-pedras', band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL));
-  for (const [layer, share] of blendBiomeFloor(biomes)) claim(layer, share * variation);
+  for (const [layer, share] of blendBiomeFloor(ecology)) claim(layer, share * variation);
+  for (const [layer, share] of blendBareGround(ecology)) claim(layer, share);
   claim(
     'terra',
     Math.max(
@@ -129,9 +133,11 @@ export function splatWeightsAt(
       band(slope, rules.DIRT_SLOPE_START, rules.DIRT_SLOPE_FULL),
     ),
   );
+  const flowerAffinity = Math.min(1, blendCarpet(ecology)[2] * rules.FLOWER_PATCH_AFFINITY);
   claim(
     'grama-flores',
-    band(flowerPatchNoise(layout, point), rules.FLOWER_PATCH_START, rules.FLOWER_PATCH_FULL),
+    band(flowerPatchNoise(layout, point), rules.FLOWER_PATCH_START, rules.FLOWER_PATCH_FULL) *
+      flowerAffinity,
   );
   return weights;
 }

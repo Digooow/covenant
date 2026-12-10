@@ -1,32 +1,31 @@
 import {
+  type BiomeWeights,
   type PlanarPoint,
   type WorldBiome,
   type WorldMapLayout,
   hexCenter,
   hexTerrainHeight,
   isInsidePlaza,
-  pickBiome,
   sampleBiomeWeights,
   sampleSurfaceHeight,
   sampleTrailWeight,
   wrapIndex,
 } from '@covenant/shared';
+import {
+  BIOME_ECOLOGY,
+  type PropOdds,
+  type SceneryKind,
+  bareShare,
+  groveMaskAt,
+  fitsSubstrate,
+  sharpenBiomeWeights,
+  standFitness,
+  territoryBiome,
+} from './world-biome-ecology.model';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
+import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
 
-export const SCENERY_KINDS = [
-  'tree',
-  'pine',
-  'rock',
-  'boulder',
-  'bush',
-  'fern',
-  'grass',
-  'tallGrass',
-  'reed',
-  'flowers',
-  'deadTree',
-] as const;
-export type SceneryKind = (typeof SCENERY_KINDS)[number];
+export { SCENERY_KINDS, type SceneryKind } from './world-biome-ecology.model';
 
 export interface SceneryPlacement {
   readonly kind: SceneryKind;
@@ -37,130 +36,6 @@ export interface SceneryPlacement {
   readonly yawRad: number;
   readonly variant: number;
 }
-
-type PropOdds = readonly (readonly [SceneryKind, number])[];
-
-interface BiomeFlora {
-  readonly props: PropOdds;
-  readonly cover: PropOdds;
-  readonly coverRolls: number;
-}
-
-export const BIOME_FLORA: Readonly<Record<WorldBiome, BiomeFlora>> = {
-  campo: {
-    props: [
-      ['tree', 0.02],
-      ['bush', 0.03],
-      ['rock', 0.01],
-      ['flowers', 0.05],
-    ],
-    cover: [
-      ['grass', 0.22],
-      ['flowers', 0.14],
-    ],
-    coverRolls: 1,
-  },
-  campoFlorido: {
-    props: [
-      ['flowers', 0.3],
-      ['bush', 0.02],
-    ],
-    cover: [
-      ['flowers', 0.55],
-      ['grass', 0.3],
-    ],
-    coverRolls: 3,
-  },
-  floresta: {
-    props: [
-      ['tree', 0.48],
-      ['pine', 0.26],
-      ['bush', 0.12],
-      ['fern', 0.06],
-      ['rock', 0.02],
-    ],
-    cover: [
-      ['fern', 0.3],
-      ['flowers', 0.12],
-      ['grass', 0.12],
-      ['bush', 0.06],
-    ],
-    coverRolls: 2,
-  },
-  bosque: {
-    props: [
-      ['tree', 0.12],
-      ['pine', 0.04],
-      ['bush', 0.06],
-      ['flowers', 0.06],
-      ['rock', 0.01],
-    ],
-    cover: [
-      ['grass', 0.3],
-      ['flowers', 0.2],
-      ['fern', 0.06],
-    ],
-    coverRolls: 2,
-  },
-  planicie: {
-    props: [
-      ['tree', 0.004],
-      ['bush', 0.01],
-      ['rock', 0.006],
-    ],
-    cover: [['grass', 0.16]],
-    coverRolls: 1,
-  },
-  capimAlto: {
-    props: [
-      ['tree', 0.006],
-      ['bush', 0.02],
-    ],
-    cover: [
-      ['tallGrass', 0.9],
-      ['grass', 0.08],
-    ],
-    coverRolls: 8,
-  },
-  pantano: {
-    props: [
-      ['deadTree', 0.06],
-      ['bush', 0.04],
-      ['fern', 0.06],
-    ],
-    cover: [
-      ['reed', 0.6],
-      ['fern', 0.12],
-    ],
-    coverRolls: 3,
-  },
-  pedreira: {
-    props: [
-      ['boulder', 0.12],
-      ['rock', 0.2],
-      ['bush', 0.015],
-    ],
-    cover: [['grass', 0.05]],
-    coverRolls: 1,
-  },
-  deserto: {
-    props: [
-      ['rock', 0.03],
-      ['boulder', 0.012],
-    ],
-    cover: [],
-    coverRolls: 0,
-  },
-  vulcanico: {
-    props: [
-      ['boulder', 0.1],
-      ['rock', 0.12],
-      ['deadTree', 0.01],
-    ],
-    cover: [],
-    coverRolls: 0,
-  },
-};
 
 export const WORLD_SCENERY_RULES = {
   TREE_MIN_HEIGHT_M: 0.75,
@@ -187,7 +62,7 @@ const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);
 
 const SCENERY_SALTS = {
-  BIOME: 5,
+  FITNESS: 5,
   PICK: 11,
   JITTER_X: 23,
   JITTER_Z: 37,
@@ -218,19 +93,65 @@ function fitsHeight(kind: SceneryKind, height: number, layout: WorldMapLayout): 
   return height > minimum;
 }
 
-function placementAt(
-  layout: WorldMapLayout,
-  kind: SceneryKind,
+interface HexContext {
+  readonly layout: WorldMapLayout;
+  readonly center: PlanarPoint;
+  readonly height: number;
+  readonly random: HexRandom;
+  readonly biomes: BiomeWeights;
+}
+
+interface Ownership {
+  readonly biome: WorldBiome;
+  readonly weight: number;
+}
+
+interface PropRoll {
+  readonly kind: SceneryKind;
+  readonly salt: number;
+  readonly spreadM: number;
+}
+
+function scatter(hex: HexContext, salt: number, spreadM: number): PlanarPoint {
+  return {
+    x: hex.center.x + (hex.random(SCENERY_SALTS.JITTER_X + salt) - 0.5) * spreadM * 2,
+    z: hex.center.z + (hex.random(SCENERY_SALTS.JITTER_Z + salt) - 0.5) * spreadM * 2,
+  };
+}
+
+function survivesEcology(
+  hex: HexContext,
+  roll: PropRoll,
   point: PlanarPoint,
-  random: HexRandom,
-  salt: number,
-): SceneryPlacement | null {
+  surfaceY: number,
+  owner: Ownership,
+): boolean {
+  const { layout, biomes } = hex;
+  const stand = standFitness({
+    kind: roll.kind,
+    ownerWeight: owner.weight,
+    grove: groveMaskAt(layout, point, BIOME_ECOLOGY[owner.biome].groves),
+  });
+  if (hex.random(SCENERY_SALTS.FITNESS + roll.salt) >= stand) return false;
+  return fitsSubstrate(roll.kind, () =>
+    bareShare(splatWeightsAt(layout, point, surfaceY, surfaceGradientAt(layout, point), biomes)),
+  );
+}
+
+function placementAt(hex: HexContext, roll: PropRoll, owner: Ownership): SceneryPlacement | null {
+  const { layout, random } = hex;
+  const point = scatter(hex, roll.salt, roll.spreadM);
   if (isInsidePlaza(layout, point)) return null;
-  if (sampleTrailWeight(layout, point) > WORLD_SCENERY_RULES.TRAIL_CLEARANCE) return null;
+  if (sampleTrailWeight(layout, point, hex.biomes) > WORLD_SCENERY_RULES.TRAIL_CLEARANCE) {
+    return null;
+  }
+  const y = sampleSurfaceHeight(layout, point);
+  if (!survivesEcology(hex, roll, point, y, owner)) return null;
+  const { kind, salt } = roll;
   return {
     kind,
     x: point.x,
-    y: sampleSurfaceHeight(layout, point),
+    y,
     z: point.z,
     scale: lerp(SCALE_RANGES[kind], random(SCENERY_SALTS.SCALE + salt)),
     yawRad: random(SCENERY_SALTS.YAW + salt) * TAU,
@@ -238,38 +159,27 @@ function placementAt(
   };
 }
 
-function scatter(center: PlanarPoint, random: HexRandom, salt: number, spreadM: number) {
-  return {
-    x: center.x + (random(SCENERY_SALTS.JITTER_X + salt) - 0.5) * spreadM * 2,
-    z: center.z + (random(SCENERY_SALTS.JITTER_Z + salt) - 0.5) * spreadM * 2,
-  };
-}
-
-function hexPlacements(
-  layout: WorldMapLayout,
-  center: PlanarPoint,
-  height: number,
-  random: HexRandom,
-): SceneryPlacement[] {
-  const biome = pickBiome(sampleBiomeWeights(layout, center), random(SCENERY_SALTS.BIOME));
-  const flora = BIOME_FLORA[biome];
+function hexRolls(hex: HexContext, odds: PropOdds, coverOdds: PropOdds, coverRolls: number) {
   const rolls: (readonly [SceneryKind | null, number, number])[] = [
-    [rollKind(flora.props, random(SCENERY_SALTS.PICK)), 0, WORLD_SCENERY_RULES.JITTER_M],
-    ...Array.from({ length: flora.coverRolls }, (_, index) => {
+    [rollKind(odds, hex.random(SCENERY_SALTS.PICK)), 0, WORLD_SCENERY_RULES.JITTER_M],
+    ...Array.from({ length: coverRolls }, (_, index) => {
       const salt = SCENERY_SALTS.COVER_STRIDE * (index + 1);
-      const kind = rollKind(flora.cover, random(SCENERY_SALTS.PICK + salt));
+      const kind = rollKind(coverOdds, hex.random(SCENERY_SALTS.PICK + salt));
       return [kind, salt, WORLD_SCENERY_RULES.COVER_SPREAD_M] as const;
     }),
   ];
-  return rolls.flatMap(([kind, salt, spreadM]) => {
-    if (!kind || !fitsHeight(kind, height, layout)) return [];
-    const placement = placementAt(
-      layout,
-      kind,
-      scatter(center, random, salt, spreadM),
-      random,
-      salt,
-    );
+  return rolls.flatMap(([kind, salt, spreadM]): PropRoll[] =>
+    kind && fitsHeight(kind, hex.height, hex.layout) ? [{ kind, salt, spreadM }] : [],
+  );
+}
+
+function hexPlacements(hex: HexContext): SceneryPlacement[] {
+  const ecology = sharpenBiomeWeights(hex.biomes);
+  const biome = territoryBiome(hex.layout, hex.center, ecology);
+  const owner: Ownership = { biome, weight: ecology[biome] };
+  const { props, cover, coverRolls } = BIOME_ECOLOGY[biome];
+  return hexRolls(hex, props, cover, coverRolls).flatMap((roll) => {
+    const placement = placementAt(hex, roll, owner);
     return placement ? [placement] : [];
   });
 }
@@ -285,11 +195,8 @@ export function generateChunkScenery(
     const random: HexRandom = (salt) => tileHash(col, row, salt + seedSalt);
     const height = hexTerrainHeight(layout, index.col, index.row);
     if (height <= layout.waterLevelM) return [];
-    return hexPlacements(
-      layout,
-      hexCenter(layout.hexRadiusM, index.col, index.row),
-      height,
-      random,
-    );
+    const center = hexCenter(layout.hexRadiusM, index.col, index.row);
+    const biomes = sampleBiomeWeights(layout, center);
+    return hexPlacements({ layout, center, height, random, biomes });
   });
 }

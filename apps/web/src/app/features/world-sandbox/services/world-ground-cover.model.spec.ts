@@ -2,6 +2,11 @@ import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldSpawnPosition } from '@co
 import { GRASS_PROFILES, coverNoise, groundCoverAt } from './world-ground-cover.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+const MEADOW_POINT = { x: -60, z: 90 };
+const QUARRY_POINT = { x: 250, z: -560 };
+const DESERT_POINT = { x: 697, z: -1474 };
+const FOREST_POINT = { x: -52, z: -395 };
+const FLOWER_POINT = { x: -309, z: 20 };
 
 describe('Ground cover model', () => {
   it('gives the richest grass to ultra and the lightest to lite', () => {
@@ -25,7 +30,23 @@ describe('Ground cover model', () => {
     expect(cover).not.toBeNull();
     expect(cover?.lush).toBeGreaterThanOrEqual(0);
     expect(cover?.forest).toBeLessThanOrEqual(1);
-    expect(cover?.flowers).toBeGreaterThan(0);
+    expect(cover?.flowers).toBeGreaterThanOrEqual(0);
+  });
+
+  it('grows a pure grass carpet in the meadow and no carpet in the quarry or desert', () => {
+    const meadow = groundCoverAt(layout, MEADOW_POINT);
+    expect(meadow?.lush).toBeGreaterThan(0.5);
+    expect(meadow?.flowers).toBe(0);
+    expect(meadow?.forest).toBe(0);
+    for (const point of [QUARRY_POINT, DESERT_POINT]) {
+      const bare = groundCoverAt(layout, point);
+      expect((bare?.lush ?? 0) + (bare?.dry ?? 0) + (bare?.flowers ?? 0)).toBe(0);
+    }
+  });
+
+  it('fills the forest floor with ferns and the flower field with flowers', () => {
+    expect(groundCoverAt(layout, FOREST_POINT)?.forest).toBeGreaterThan(0.5);
+    expect(groundCoverAt(layout, FLOWER_POINT)?.flowers).toBeGreaterThan(0.5);
   });
 
   it('grows nothing under water', () => {

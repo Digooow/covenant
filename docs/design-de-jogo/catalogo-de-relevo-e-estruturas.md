@@ -11,13 +11,13 @@ Lista de referência das formas de relevo, biomas, corpos d'água e estruturas q
 - **Origem:** `Real` existe na natureza; `Fantasia` só existe em mundos mágicos; `Ambos` tem versão real e versão mágica.
 - **Status:** `Feito` já aparece em `/mundo/explorar`; `Próximo` está na fila imediata; `Futuro` depende de outro sistema (água corrente, cavernas, construção, magia).
 - **Como gerar:** técnica sugerida dentro do gerador atual, que é periódico (dá a volta nas bordas) e igual para todos os clientes. Ruído periódico, isolinhas, ruído com cristas (_ridged_), distorção de domínio e escavação por máscara são as ferramentas principais.
-- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo) e, no cliente, em `world-scenery.model.ts` (vegetação e pedras por bioma) e `world-biome-ground.model.ts` (chão por bioma).
+- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo) e, no cliente, em `world-biome-ecology.model.ts` (o que cada bioma pode ter e onde), `world-scenery.model.ts` (posiciona árvores, pedras e plantas), `world-ground-cover.model.ts` (tapete de grama, flores e samambaias) e `world-biome-ground.model.ts` (chão por bioma).
 
 ## 1. Biomas
 
 | Bioma | Origem | Como é | Status |
 | :--- | :--- | :--- | :--- |
-| Campo | Real | Grama baixa, flores esparsas, árvores isoladas, trilhas de terra | Feito |
+| Campo | Real | Tapete de grama limpo, bosquetes raros de árvores e arbustos, trilhas de terra | Feito |
 | Campo florido | Real | Só grama e flores densas, quase sem árvores | Próximo |
 | Floresta fechada | Real | Árvores coladas, arbustos, samambaias, cogumelos, flores na sombra, chão de folhas | Feito (densificar) |
 | Bosque espaçado | Real | Árvores com clareiras entre elas, grama e flores no chão | Próximo |
@@ -36,6 +36,32 @@ Lista de referência das formas de relevo, biomas, corpos d'água e estruturas q
 | Bosque de cristal | Fantasia | Árvores e pedras de cristal que refletem a luz | Futuro |
 | Terra corrompida | Fantasia | Chão escuro, vegetação morta, veios roxos | Futuro |
 | Prado feérico | Fantasia | Flores luminosas, anéis de cogumelos, vagalumes | Futuro |
+
+### 1.1. Ecologia por bioma (o que nasce onde)
+
+Cada bioma tem um conjunto **exclusivo** de cobertura, peças e árvores ([`world-biome-ecology.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-biome-ecology.model.ts)). Nada de um bioma aparece no meio de outro.
+
+| Bioma | Tapete (grama / seca / flores / samambaia) | Peças | Árvores | Chão que sobra |
+| :--- | :--- | :--- | :--- | :--- |
+| Campo | 100% / 8% / 0 / 0 | tufos de grama | bosquetes raros (12% da área) | grama |
+| Campo florido | 85% / 0 / 100% / 0 | tufos de flores | nenhuma | grama com flores |
+| Floresta | 30% / 0 / 0 / 100% | samambaias, arbustos | quase tudo (90% da área), com clareiras | folhas e musgo |
+| Bosque | 90% / 5% / 12% / 35% | grama, samambaias | bosquetes em 42% da área | folhas e grama |
+| Planície | 75% / 35% / 0 / 0 | tufos de grama | nenhuma | grama seca |
+| Capim alto | 50% / 60% / 0 / 0 | só capim alto | nenhuma | grama seca |
+| Pântano | 35% / 0 / 0 / 25% | juncos, árvores mortas, arbustos | nenhuma viva | lama e musgo |
+| Pedreira | nenhum | rochas e rochedos | nenhuma | cascalho |
+| Deserto | nenhum | rochas e rochedos raros | nenhuma | areia |
+| Região vulcânica | nenhum | rochas, rochedos, árvore morta rara | nenhuma | rocha |
+
+Regras que valem para todos:
+
+- **Planta só em terra, pedra só em chão de pedra.** Grama, flores, samambaias, arbustos e árvores não nascem onde o chão é rocha, areia, cascalho, chão de pedras, terra rachada ou trilha; rochas e rochedos só nascem nesses chãos. A vegetação segue exatamente a textura do chão.
+- **Pedreira, deserto e região vulcânica fecham o chão** com a camada nua do bioma, sem buracos de grama por baixo.
+- **Topo de morro vira rocha** a 9 m nos biomas de pedra e só a 26 m nos verdes (antes um morro de 10 m no meio do campo virava pedra).
+- **Árvores em bosquetes**, não espalhadas: uma máscara de ruído (células de 26 m) diz onde cada bioma tem mata; fora dela só há grama.
+- **Dono do ponto:** cada hexágono pertence a um único bioma (o mais forte, com a borda recortada em manchas de ~9 m), em vez de sortear um bioma vizinho a cada hexágono.
+- **Borda suave:** os pesos dos biomas são afinados (potência 3, sobras abaixo de 2% somem), então a mistura entre dois biomas ocupa uma faixa estreita. Árvores e rochedos rareiam perto da borda (a mata se abre antes de virar pedreira) e o tapete de grama vai sumindo junto com a textura do chão.
 
 ## 2. Relevo de elevação
 

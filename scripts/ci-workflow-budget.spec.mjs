@@ -20,6 +20,21 @@ test('ci.yml cancels superseded runs, skips docs-only changes and caches Docker 
   }
 });
 
+test('ci.yml skips heavy jobs on PR merge pushes and runs only changed areas', () => {
+  const ciYml = readWorkflow('ci.yml');
+  assert.ok(ciYml.includes('node scripts/ci-changed-areas.mjs --mode=ci'));
+  assert.equal(ciYml.match(/needs\.changes\.outputs\.pr_merge != 'true'/g)?.length, 3);
+  assert.equal(ciYml.match(/needs\.changes\.outputs\.web == 'true'/g)?.length, 2);
+  assert.ok((ciYml.match(/needs\.changes\.outputs\.api == 'true'/g)?.length ?? 0) >= 4);
+});
+
+test('deploy.yml only deploys the targets that changed', () => {
+  const deployYml = readWorkflow('deploy.yml');
+  assert.ok(deployYml.includes('node scripts/ci-changed-areas.mjs --mode=deploy'));
+  assert.ok(deployYml.includes("if: needs.changes.outputs.api == 'true'"));
+  assert.ok(deployYml.includes("needs.changes.outputs.web == 'true'"));
+});
+
 test('docs-gate.yml keeps secret and boundary checks on docs-only changes', () => {
   const docsGateYml = readWorkflow('docs-gate.yml');
   for (const docsPath of DOCS_ONLY_PATHS) {

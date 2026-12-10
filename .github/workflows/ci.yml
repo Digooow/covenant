@@ -29,8 +29,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changed Areas & PR Merge Pushes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.areas.outputs.api }}
+      web: ${{ steps.areas.outputs.web }}
+      pr_merge: ${{ steps.areas.outputs.pr_merge }}
+    steps:
+      - name: Checkout CI scripts only
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Resolve changed areas (api/web) and PR merge pushes
+        id: areas
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci-changed-areas.mjs --mode=ci
+
   verify:
     name: Build, Lint, Typecheck, Security & Unit/Edge Tests
+    needs: [changes]
+    if: needs.changes.outputs.pr_merge != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -81,6 +107,7 @@ jobs:
         run: npm run test
 
       - name: Run API HTTP edge E2E tests (mocked infra)
+        if: needs.changes.outputs.api == 'true'
         env:
           NODE_ENV: test
           API_PORT: 3000
@@ -107,15 +134,19 @@ jobs:
         run: npm run build
 
       - name: Run UI Quality Gate (Contrast, Text Fit & Typography)
+        if: needs.changes.outputs.web == 'true'
         run: npm run audit:ui
 
       - name: Run Playwright Frontend E2E user journeys
+        if: needs.changes.outputs.web == 'true'
         run: npm run test:e2e:web
 
       - name: Set up Docker Buildx (layer cache)
+        if: needs.changes.outputs.api == 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: Validate production API Docker image build
+        if: needs.changes.outputs.api == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -127,6 +158,7 @@ jobs:
           cache-to: type=gha,scope=api-image,mode=max
 
       - name: Scan production API Docker image (Trivy)
+        if: needs.changes.outputs.api == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: covenant-api:ci
@@ -227,6 +259,8 @@ jobs:
 
   sast:
     name: SAST Security Scan (CodeQL)
+    needs: [changes]
+    if: needs.changes.outputs.pr_merge != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -264,6 +298,8 @@ jobs:
 
   integration-e2e:
     name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)
+    needs: [changes]
+    if: needs.changes.outputs.pr_merge != 'true' && needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

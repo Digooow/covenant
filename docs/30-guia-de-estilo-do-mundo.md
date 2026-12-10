@@ -54,16 +54,20 @@ Prancha visual das 3 direções e destas paletas: arquivo `estilo-mundo/opcoes-d
 
 O jogo roda no navegador: o gargalo é **download inicial**, **memória de vídeo** e **draw calls** no WebGL2/WebGPU, não a beleza de um asset isolado. Câmera híbrida de 2 a 30 m. "Perto" = LOD0 até ~25 m; "longe" = LOD1; árvores ganham impostor (cartão) além do alcance do LOD1. Referência: personagem com ~4,5 mil triângulos perto e ~1,8 mil longe (faixa do responsável para personagens e montarias: 2.500–5.000).
 
-| Classe                    | Triângulos perto / longe | Materiais | Textura máxima                   | Observação                                                                  |
-| :------------------------ | :----------------------: | :-------: | :------------------------------- | :-------------------------------------------------------------------------- |
-| Árvore grande             |  1.500 / 500 + impostor  |    ≤ 2    | 512² por objeto ou atlas do kit  | Tronco e copa podem ser 2 materiais; folha com alpha recortado (sem blend). |
-| Pinheiro                  |       1.200 / 400        |    ≤ 2    | 512² ou atlas do kit             | Camadas de saia em tufo.                                                    |
-| Arbusto                   |        500 / 150         |     1     | atlas do kit                     | Some por distância (como hoje).                                             |
-| Rocha média (até 1,2 m)   |      300–600 / 150       |     1     | triplanar com as camadas do chão | Ignora a UV da IA (§5.3).                                                   |
-| Rochedo (3–5 m)           |       1.500 / 400        |     1     | triplanar                        | Colisão por casco simplificado.                                             |
-| Planta / tufo / flor      |        ≤ 200 / —         |     1     | atlas do kit                     | Cartões cruzados; instanciado (_thin instances_).                           |
-| Prop de vila (baú, móvel) |      300–1.500 / —       |     1     | 512² (bake) ou _trim sheet_      | Smart UV + bake da textura da IA (§5.4).                                    |
-| Construção                |  conforme peça modular   |    1–2    | _trim sheet_ 1024² compartilhada | Várias construções num só material (§5.4).                                  |
+| Classe                     | Triângulos perto / longe | Materiais | Textura máxima                   | Observação                                                                  |
+| :------------------------- | :----------------------: | :-------: | :------------------------------- | :-------------------------------------------------------------------------- |
+| Árvore grande              |  1.500 / 500 + impostor  |    ≤ 2    | 512² por objeto ou atlas do kit  | Tronco e copa podem ser 2 materiais; folha com alpha recortado (sem blend). |
+| Pinheiro                   |       1.200 / 400        |    ≤ 2    | 512² ou atlas do kit             | Camadas de saia em tufo.                                                    |
+| Arbusto                    |     500–1.500 / 300¹     |     1     | atlas do kit                     | Some por distância (como hoje).                                             |
+| Rocha média (até 1,2 m)    |     800–1.500 / 300      |     1     | triplanar com as camadas do chão | Ignora a UV da IA (§5.3).                                                   |
+| Rochedo (3–5 m)            |       1.500 / 400        |     1     | triplanar                        | Colisão por casco simplificado.                                             |
+| Flor (tufo de 4–5)         |  200–350 por flor / —¹   |     1     | atlas do kit (flor clara + tint) | Tufo montado no Blender; instanciado (_thin instances_).                    |
+| Tufo de grama              |        ≤ 300 / —¹        |     1     | atlas do kit                     | Cartões cruzados ou lâminas; instanciado.                                   |
+| Folhas, gravetos, cogumelo |      500–1.000 / —       |     1     | atlas do kit                     | Detalhe de chão de floresta.                                                |
+| Prop de vila (baú, móvel)  |      300–1.500 / —       |     1     | 512² (bake) ou _trim sheet_      | Smart UV + bake da textura da IA (§5.4).                                    |
+| Construção                 |  conforme peça modular   |    1–2    | _trim sheet_ 1024² compartilhada | Várias construções num só material (§5.4).                                  |
+
+¹ **A decidir com o responsável:** a conversa de referência sugeriu 1.500–3.000 triângulos para arbustos e tufos de flor/grama. Como esses objetos se repetem milhares de vezes num raio de 25–35 m, 3.000 por tufo daria milhões de triângulos na tela; a proposta é gerar até 1.500 no Tripo e decimar para os valores acima, comparando lado a lado antes de fechar.
 
 Resolução máxima: **512² para props** e **1024² para terreno, atlas de kit de bioma e _trim sheets_**. No `lite`, metade. Produção: `.glb` com Draco e texturas `.ktx2` (Basis Universal) assim que o carregamento KTX2 estiver ligado (§5.6); até lá, WebP.
 
@@ -165,12 +169,46 @@ Exemplos: `env_floresta_arvore-carvalho-a.glb`, `env_pedreira_rochedo-b.glb`, `e
 
 ---
 
-## 8. Fluxo de produção com IA (modelos 3D e texturas)
+## 8. Regras do pipeline (instruções do responsável, 2026-12-10)
+
+### 8.1. Prévia antes de gastar
+
+- **Toda peça tem prévia visual aprovada antes de gastar crédito.** A prévia é uma imagem 2D do objeto isolado (fundo branco, sem base de terra) no estilo deste guia.
+- Fonte preferida da prévia: o app do Gemini do responsável (sem custo extra), com os prompts escritos aqui no padrão da skill `arte-prompts-ia`. Imagens pagas no fal só com pedido explícito; o responsável acha caro para volume (≈ US$ 0,15 por imagem no nano banana).
+- Prompts sempre no estilo "pintado com relevo" (_stylized hand-painted, soft painted shading, chunky readable shapes_). Prompts com _realistic_ ou foto-realismo ficam fora: conflitam com a direção aprovada.
+
+### 8.2. Tripo (assinatura do responsável)
+
+| Motor              |    Créditos    | Malha                              | Uso no Covenant                                                        |
+| :----------------- | :------------: | :--------------------------------- | :--------------------------------------------------------------------- |
+| P1.0 – Rápido      |       35       | triângulos, 500–20.000             | **Padrão** para tudo que é rígido: árvore, rocha, flor, arbusto, prop. |
+| P2.0 – Malha Smart |      100       | quads, 500–25.000, peças separadas | Só o que dobra: personagens, criaturas (fora deste guia).              |
+| H2.5 / H3.0        |       15       | triângulos densos                  | Rascunho barato de forma; depois Retopolog ou bake no Blender.         |
+| H3.1               |       30       | triângulos densos, quinas nítidas  | Construções e peças de destaque, sempre com Retopolog.                 |
+| H3.5 (prévia)      | 70 (140 cheio) | até 5 milhões                      | Só monumento único, com OK específico.                                 |
+
+- **Número de gerações sempre 1.** Nunca Textura 8K. Privacidade ligada (modelos fora da galeria pública).
+- Contagem de polígonos personalizada ligada, no teto da classe (§4).
+- **Um objeto isolado por geração**, fundo branco, sem base de terra, sem vaso. Nunca uma cena inteira.
+- Os testes grátis do Studio só valem clicando na interface web; chamadas pelo MCP gastam do saldo.
+- O Tripo **não** faz chão: pele do terreno é textura 2D sem emenda (Krita, Blender ou IA de imagem). O Tripo só faz o que fica **sobre** o chão (pedras, arbustos, flores, tufos, folhas, gravetos).
+
+### 8.3. Milhares de variações sem gerar milhares de modelos
+
+O mundo precisa de milhares de plantas e árvores diferentes entre si. Isso sai de **poucos modelos base + variação por código**, não de uma geração por planta:
+
+- Gerar a flor/folhagem em cor clara e aplicar **tint por instância** (`ThinInstances` com buffer de cor) a partir da paleta do bioma (§3): um modelo vira tulipas rosa, lilás, salmão e amarelas.
+- Rotação Y livre, escala 0,7×–1,3×, inclinação leve e fase de vento diferente por instância.
+- Tufos montados no Blender (4–5 cópias giradas num `.glb`), para cada instância já colocar um grupo.
+- Montagem por partes (_kitbash_): troncos, copas e galhos combinados por script geram árvores diferentes do mesmo kit.
+- Instâncias 3D só num raio de ~25–35 m do jogador; além disso, a textura do chão pintada com as cores do bioma e a neblina assumem.
+
+## 9. Fluxo de produção com IA (modelos 3D e texturas)
 
 > **Regra de créditos:** nenhuma geração, texturização ou remalha paga roda sem o OK escrito do responsável para aquele lote. Cada lote é proposto com o que será gerado, ferramenta e modelo, quantidade e custo estimado.
 
-1. **Imagem de conceito:** reaproveitar recortes já aprovados (folha de referência) sempre que possível; quando faltar, gerar conceito com o bloco de estilo da skill `arte-prompts-ia`, mudando só o assunto.
-2. **Modelo 3D (imagem → 3D):** formas robustas e legíveis (evitar peças finas que quebram ao decimar), textura ligada, limite de faces perto do teto da classe (§4) e iluminação removida da textura (_delight_). Exportar `.glb`.
+1. **Prévia (§8.1):** reaproveitar recortes já aprovados (folha de referência) sempre que possível; quando faltar, gerar a prévia no Gemini com o bloco de estilo da skill `arte-prompts-ia`, mudando só o assunto. Só segue com o OK do responsável.
+2. **Modelo 3D (imagem → 3D, Tripo P1.0 com 1 geração, §8.2):** formas robustas e legíveis (evitar peças finas que quebram ao decimar), textura ligada, limite de faces perto do teto da classe (§4) e iluminação removida da textura (_delight_). Exportar `.glb`.
 3. **Blender (gratuito), automatizado por `scripts/blender/process_tripo_asset.py` (a criar):** importa o `.glb` bruto (a IA entrega 30–100 mil triângulos, UV fragmentada e luz assada), decima até o teto da classe mantendo a silhueta, põe a origem no centro da base (Y = 0 no jogo), gera a máscara de quina/curvatura, faz Smart UV + bake 512² nos props (rochas pulam a UV e usam triplanar), gera o LOD1 e exporta `--preset web --draco` (`blender-export-pipelines`), sempre passando pelo `blender-asset-qa`.
 4. **Texturas de chão:** modelo de _tiling_ em 1024², conferência 3×3, `cavidade_empacotar.py` gera `_cor` e `_nar`.
 5. **No jogo:** antes × depois a 1440×900 e 375×812, números do `PerfHUD` quando existir, manifesto + `assets:gate`, OK do responsável.
@@ -179,19 +217,19 @@ O selo de IA no jogo: a proibição geral de "asset de IA direto no jogo" da dir
 
 ---
 
-## 9. Etapas de implementação
+## 10. Etapas de implementação
 
 Cada etapa é um PR pequeno, com spec, antes × depois e docs no mesmo PR.
 
 | Etapa | Entrega                                                                                                                                                                                                                                            | Custo de crédito |
 | :---: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------: |
 |   1   | Este guia + regra curta `pipeline-assets-mundo.md` em `.claude/rules/` e `.agents/rules/` apontando para cá.                                                                                                                                       |      nenhum      |
-|   2   | Lote piloto (1 árvore, 1 rocha, 1 planta, 1 textura de chão) com o fluxo do §8; resultado registrado aqui.                                                                                                                                         |    só com OK     |
+|   2   | Lote piloto (1 árvore, 1 rocha, 1 planta, 1 textura de chão) com o fluxo do §9, prévia aprovada antes; resultado registrado aqui.                                                                                                                  |    só com OK     |
 |   3   | `scripts/blender/process_tripo_asset.py` (decimação, pivô, máscara de quina, bake, LOD1, export Draco).                                                                                                                                            |      nenhum      |
 |   4   | Biblioteca de materiais em `apps/web/src/app/core/engine-ports/materials/`: triplanar para rochas, material de prop estilizado (máscara de quina), mistura do chão com ruído macro (evolução do `TerrainSplatPlugin`, sem trocar o look aprovado). |      nenhum      |
 |   5   | KTX2 nos `.glb` (transcodificador servido como o Draco) e depois no chão (MEL-28).                                                                                                                                                                 |      nenhum      |
 |   6   | Vilas: _trim sheets_, material de janela com _interior mapping_, Parallax seletivo em calçamento e ruínas.                                                                                                                                         |    só com OK     |
 
-## 10. Lote piloto
+## 11. Lote piloto
 
 Antes de produzir em escala, o lote piloto valida o fluxo inteiro. O lote e o custo são propostos na conversa do projeto e só rodam com OK. Resultado do piloto e ajustes deste guia entram aqui.

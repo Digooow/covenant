@@ -25,7 +25,6 @@ export type SceneryKind = (typeof SCENERY_KINDS)[number];
 
 export type PropOdds = readonly (readonly [SceneryKind, number])[];
 
-/** Densidades do tapete (0..1 do perfil): grama, parte seca, flores e samambaias. */
 export type BiomeCarpet = readonly [grass: number, dryness: number, flowers: number, ferns: number];
 
 export interface BiomeEcology {
@@ -33,9 +32,7 @@ export interface BiomeEcology {
   readonly props: PropOdds;
   readonly cover: PropOdds;
   readonly coverRolls: number;
-  /** Fração do bioma coberta por bosquetes onde árvores e arbustos podem nascer. */
   readonly groves: number;
-  /** Camada que cobre todo o chão que sobra (sem grama por baixo). */
   readonly bareGround: TerrainBlendLayer | null;
 }
 
@@ -190,7 +187,6 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Estreita a faixa de transição: cada ponto fica com um ou dois biomes, nunca uma sopa. */
 export function sharpenBiomeWeights(weights: BiomeWeights): BiomeWeights {
   const { SHARPEN_POWER, SHARPEN_CUTOFF } = ECOLOGY_RULES;
   const raised = WORLD_BIOMES.map((biome) => {
@@ -203,7 +199,6 @@ export function sharpenBiomeWeights(weights: BiomeWeights): BiomeWeights {
   ) as BiomeWeights;
 }
 
-/** Dono do ponto: o bioma mais forte, com borda recortada em manchas de ~9 m. */
 export function territoryBiome(
   layout: WorldMapLayout,
   point: PlanarPoint,
@@ -231,7 +226,6 @@ export function groveMaskAt(layout: WorldMapLayout, point: PlanarPoint, groves: 
   const broad = periodicValueNoise(layout, point, rules.GROVE_CELL_M, rules.GROVE_SALT);
   const detail = periodicValueNoise(layout, point, rules.GROVE_DETAIL_CELL_M, rules.GROVE_SALT + 1);
   const value = broad * (1 - rules.GROVE_DETAIL_SHARE) + detail * rules.GROVE_DETAIL_SHARE;
-  // O ruído misturado se concentra no meio; o espalhamento converte a fração de área em limiar.
   const median = rules.GROVE_NOISE_MEDIAN;
   const threshold = median + (median - groves) * rules.GROVE_QUANTILE_SPREAD;
   return smoothstep(threshold - rules.GROVE_FADE, threshold + rules.GROVE_FADE, value);
@@ -269,7 +263,6 @@ export interface PlacementSite {
   readonly grove: number;
 }
 
-/** Chance (0..1) de um elemento ficar de pé pelas regras de bosquete e de borda do bioma. */
 export function standFitness(site: PlacementSite): number {
   const rules = ECOLOGY_RULES;
   const grove = GROVE_KINDS.has(site.kind) ? site.grove : 1;
@@ -279,7 +272,6 @@ export function standFitness(site: PlacementSite): number {
   return grove * edge;
 }
 
-/** Plantas só em terra e pedras só em chão de pedra; o chão só é lido quando importa. */
 export function fitsSubstrate(kind: SceneryKind, readBare: () => number): boolean {
   const substrate = KIND_SUBSTRATE[kind];
   if (substrate === 'any') return true;

@@ -49,7 +49,6 @@ export function blendBiomeFloor(weights: BiomeWeights): BiomeFloor {
   return [...shares];
 }
 
-/** Chão nu que fecha o resto do piso dos biomas de pedra e areia: nada de grama por baixo. */
 export function blendBareGround(weights: BiomeWeights): BiomeFloor {
   const shares = new Map<TerrainBlendLayer, number>();
   for (const biome of WORLD_BIOMES) {
@@ -63,7 +62,6 @@ export function blendBareGround(weights: BiomeWeights): BiomeFloor {
 const GREEN_ROCK_LINE_M = 26;
 const STONY_ROCK_LINE_M = 9;
 
-/** Altura a partir da qual o topo vira rocha: cedo na pedreira, quase nunca no verde. */
 export const BIOME_ROCK_LINE_M: BiomeWeights = {
   campo: GREEN_ROCK_LINE_M,
   campoFlorido: GREEN_ROCK_LINE_M,

@@ -126,3 +126,4 @@ Lista de referência das formas de relevo, biomas, corpos d'água e estruturas q
 - Variações dentro de um mesmo bioma (florestas, desertos e pedreiras diferentes entre si) ficam para uma próxima etapa.
 - Água corrente (rios, cachoeiras) exige malha de água própria; entra depois do relevo.
 - Biomas de frio e de fantasia dependem de modelos e texturas novos.
+- Ferramenta de voo/navegação livre do criador (`MEL-34`) para percorrer os biomas e ajustar o mapa em velocidade alta, e ferramenta unificada de movimentação/construção de cenários (`MEL-35`) compartilhando o mesmo posicionador 3D tanto para autoria de cenários quanto para os jogadores plantarem, construirem e fundarem vilas e cidades.

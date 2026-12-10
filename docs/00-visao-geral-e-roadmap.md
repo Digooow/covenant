@@ -57,7 +57,7 @@ flowchart TB
 | **Marco 2** | **Estúdio 3D & Pipeline Blender `ATLAS-82`** | **Concluído** | Holograma Babylon.js 9 + Havok WASM (`/personagem`), modelos `.glb` CC0, add-on `atlas_studio_addon.py` e gate `assets:gate`. |
 | **Marco 3** | **Devkit IA + RAG Híbrido + MCP** | **Concluído** | `DevkitAgentModule` com `StateGraph`, `PostgresSaver`, `@covenant/mcp/server`, RAG `pgvector` + FTS e interface `/devkit`. |
 | **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (Código) / Ops Cloud** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); resta ativação externa de OTLP (Grafana Cloud)/Web Analytics/monitor de uptime/Search Console (sem Sentry por decisão de evitar ferramenta duplicada). |
-| **Marco 5** | **Exploração do Mundo (`/mundo`) & Combate (`/combate`)** | **Planejado** | Cenas 3D navegáveis no Babylon.js 9 + Havok WASM, inventário, criaturas `ATLAS-82` e loop tático em tempo real (`MEL-14`). |
+| **Marco 5** | **Exploração do Mundo (`/mundo`) & Combate (`/combate`)** | **Planejado** | Cenas 3D navegáveis no Babylon.js 9 + Havok WASM, ferramenta de voo/navegação livre do criador (`MEL-34`), ferramenta unificada de cenários, plantio, construção e criação de vilas/cidades (`MEL-35`), inventário, criaturas `ATLAS-82` e loop tático em tempo real (`MEL-14`). |
 
 ---
 

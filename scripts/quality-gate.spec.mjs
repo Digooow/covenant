@@ -414,6 +414,12 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
       .length,
     0,
   );
+  const pushMember = (a, b) => `export function f(g) {\n  g.${a}.push(1);\n  this.${b}.push(2);\n}`;
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', pushMember('p', 'p').replace('g.p', 'this.p')),
+    'javascript:S7778',
+  );
+  assert.equal(checkTypeScriptParity('apps/web/src/a.ts', pushMember('p', 'n')).length, 0);
 
   assertHasRule(
     checkTypeScriptParity(

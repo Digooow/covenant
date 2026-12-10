@@ -22,6 +22,12 @@ const TERRAIN_PLUGIN_PRIORITY = 200;
 const TERRAIN_SAMPLER = 'terrainLayers';
 const TILE_UNIFORMS = ['terrainTilesA', 'terrainTilesB', 'terrainTilesC', 'terrainTilesD'] as const;
 const FLOATS_PER_VEC4 = 4;
+const TERRAIN_CALM = {
+  START_M: '22.0',
+  END_M: '130.0',
+  MAX_SHARE: '0.7',
+  MIP_BIAS: '4.0',
+} as const;
 const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
 
 class TerrainSplatDefines extends MaterialDefines {
@@ -39,13 +45,16 @@ const VERTEX_MAIN_END = TERRAIN_SPLAT_ATTRIBUTES.map(
 const FRAGMENT_DEFINITIONS = `
 ${TERRAIN_SPLAT_ATTRIBUTES.map(({ varying }) => `varying vec4 ${varying};`).join('\n')}
 uniform highp sampler2DArray ${TERRAIN_SAMPLER};
+float terrainCalm = 0.0;
 float terrainTileFor(int layer) {
   vec4 group = layer < 4 ? terrainTilesA : layer < 8 ? terrainTilesB : layer < 12 ? terrainTilesC : terrainTilesD;
   int lane = layer - (layer / 4) * 4;
   return lane == 0 ? group.x : lane == 1 ? group.y : lane == 2 ? group.z : group.w;
 }
 vec3 terrainPlanar(int layer, vec2 coords, float tileMetres) {
-  vec3 near = texture(${TERRAIN_SAMPLER}, vec3(coords / tileMetres, float(layer))).rgb;
+  vec3 uvw = vec3(coords / tileMetres, float(layer));
+  vec3 near = texture(${TERRAIN_SAMPLER}, uvw).rgb;
+  if (terrainCalm > 0.0) near = mix(near, texture(${TERRAIN_SAMPLER}, uvw, ${TERRAIN_CALM.MIP_BIAS}).rgb, terrainCalm);
   vec2 far = mat2(0.8, -0.6, 0.6, 0.8) * coords / (tileMetres * 4.3) + 0.37;
   float macro = dot(texture(${TERRAIN_SAMPLER}, vec3(far, float(layer))).rgb, vec3(0.3333));
   return near * (0.72 + 0.56 * macro);
@@ -54,7 +63,7 @@ vec3 terrainLayerColor(int layer, vec3 position, vec3 normal) {
   float tileMetres = terrainTileFor(layer);
   if (layer != ${ROCK_LAYER_INDEX}) return terrainPlanar(layer, position.xz, tileMetres);
   vec3 weights = pow(abs(normal), vec3(4.0));
-  weights /= weights.x + weights.y + weights.z;
+  weights /= max(weights.x + weights.y + weights.z, 0.0001);
   return texture(${TERRAIN_SAMPLER}, vec3(position.zy / tileMetres, float(layer))).rgb * weights.x
     + terrainPlanar(layer, position.xz, tileMetres) * weights.y
     + texture(${TERRAIN_SAMPLER}, vec3(position.xy / tileMetres, float(layer))).rgb * weights.z;
@@ -70,7 +79,8 @@ ${TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
     (lane, index) => `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}.${lane};`,
   ),
 ).join('\n')}
-vec3 terrainNormal = normalize(vNormalW);
+vec3 terrainNormal = vNormalW / max(length(vNormalW), 0.0001);
+terrainCalm = smoothstep(${TERRAIN_CALM.START_M}, ${TERRAIN_CALM.END_M}, distance(vPositionW, vEyePosition.xyz)) * ${TERRAIN_CALM.MAX_SHARE};
 vec3 terrainColor = vec3(0.0);
 float terrainTotal = 0.0;
 for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) {

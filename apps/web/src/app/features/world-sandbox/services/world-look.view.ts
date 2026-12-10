@@ -1,20 +1,16 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
-import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 
 export const WORLD_LOOK = {
-  HAZE_DENSITY: 0.0008,
-  BLOOM_THRESHOLD: 0.92,
-  BLOOM_WEIGHT: 0.18,
-  BLOOM_KERNEL: 48,
-  BLOOM_SCALE: 0.5,
-  EXPOSURE: 1,
-  CONTRAST: 1.18,
-  VIGNETTE_WEIGHT: 1.2,
-  SATURATION: 12,
+  HAZE_DENSITY: 0.0005,
+  MSAA_SAMPLES: { ultra: 4, balanced: 2, lite: 1 },
+  EXPOSURE: 1.04,
+  CONTRAST: 1.1,
+  VIGNETTE_WEIGHT: 0.7,
+  SATURATION: 18,
   SHADOW_HUE: 220,
   SHADOW_DENSITY: 25,
   SHADOW_SATURATION: 30,
@@ -49,17 +45,13 @@ function warmCurves(): ColorCurves {
 
 export function applyWorldLook(scene: Scene, camera: Camera, tier: HardwareTier): WorldLook {
   if (tier === 'lite') return NO_LOOK;
-  const look = new DefaultRenderingPipeline('world-look', true, scene, [camera]);
-  look.fxaaEnabled = true;
-  look.bloomEnabled = true;
-  look.bloomThreshold = WORLD_LOOK.BLOOM_THRESHOLD;
-  look.bloomWeight = WORLD_LOOK.BLOOM_WEIGHT;
-  look.bloomKernel = WORLD_LOOK.BLOOM_KERNEL;
-  look.bloomScale = WORLD_LOOK.BLOOM_SCALE;
+  const look = new DefaultRenderingPipeline('world-look', false, scene, [camera]);
+  look.samples = WORLD_LOOK.MSAA_SAMPLES[tier];
+  look.fxaaEnabled = false;
+  look.bloomEnabled = false;
   look.imageProcessingEnabled = true;
   const processing = look.imageProcessing;
-  processing.toneMappingEnabled = true;
-  processing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+  processing.toneMappingEnabled = false;
   processing.exposure = WORLD_LOOK.EXPOSURE;
   processing.contrast = WORLD_LOOK.CONTRAST;
   processing.vignetteEnabled = true;

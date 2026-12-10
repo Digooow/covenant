@@ -10,6 +10,7 @@ import {
   type CharacterTrainingState,
   type CreateCharacterInput,
   CreateCharacterSchema,
+  DEFAULT_CHARACTER_FACE,
   ZERO_ATTRIBUTE_ALLOCATION,
   buildCharacterVitalsState,
   buildInitialAttributes,
@@ -37,6 +38,7 @@ export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
   hairColor: 'obsidian',
   outfitStyle: 'tunic',
   outfitColor: 'forest',
+  ...DEFAULT_CHARACTER_FACE,
 };
 
 export const PRESENCE_MODE_LABELS: Readonly<Record<CharacterPresenceMode, string>> = {

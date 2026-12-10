@@ -17,6 +17,7 @@ import {
 } from '@covenant/shared';
 import type { CharacterKitAssets } from './character-kit.assets';
 import { skeletonsShareRig, unprefixedName } from './character-kit.rig';
+import { applyCharacterFace, hideBodyHead } from './character-face.assembler';
 
 export interface CharacterAvatar {
   readonly root: TransformNode;
@@ -106,11 +107,12 @@ export async function createCharacterAvatar(
   name: string,
   loadout: CharacterKitLoadout,
 ): Promise<CharacterAvatar> {
-  const parts = characterKitPartFiles(loadout);
+  const parts = characterKitPartFiles(loadout).map((part) => part.url);
+  const faceFiles = loadout.face?.files ?? [];
   const [bodyContainer, animations, ...partContainers] = await Promise.all([
     assets.load(characterKitBodyFile(loadout.bodyModel, loadout.lod)),
     assets.load(characterKitAnimationFile()),
-    ...parts.map((part) => assets.load(part.url)),
+    ...[...parts, ...faceFiles].map((url) => assets.load(url)),
   ]);
   const root = new TransformNode(`${name}-root`, assets.scene);
   const prefix = (source: string) => `${name}:${source}`;
@@ -120,13 +122,15 @@ export async function createCharacterAvatar(
   const extras: InstantiatedEntries[] = [];
   if (bodyRoot && skeleton) {
     bodyRoot.parent = root;
-    for (const container of partContainers) {
+    partContainers.forEach((container, index) => {
       const entries = container.instantiateModelsToScene(prefix, true, { doNotInstantiate: true });
       prepareKitMeshes(meshesOf(entries), loadout);
+      if (loadout.face && index >= parts.length) applyCharacterFace(meshesOf(entries), loadout.face);
       if (attachPart(entries, skeleton, bodyRoot as TransformNode)) extras.push(entries);
       else entries.dispose();
-    }
+    });
     hideCoveredRegions(bodyRoot as TransformNode, loadout);
+    if (loadout.face) hideBodyHead(meshesOf(body));
   }
   prepareKitMeshes(meshesOf(body), loadout);
   const clips = bodyRoot

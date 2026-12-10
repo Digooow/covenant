@@ -31,6 +31,8 @@ import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
 import { loadNatureKit } from './world-nature-kit.view';
+import { createGrassField } from './world-grass-field.view';
+import { applyWorldHaze, applyWorldLook } from './world-look.view';
 import { TERRAIN_TEXTURE_SIZES } from './world-terrain-splat.material';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
@@ -91,12 +93,15 @@ function createWorldGround(
     layout,
     worldViewDistances(layout, view).cameraMaxZ * 2,
   );
+  const grass = createGrassField(scene, layout, tier);
   return {
     follow: (x, z) => {
       streamer.update(x, z);
+      grass.update(x, z);
       water.follow(x, z);
     },
     dispose: () => {
+      grass.dispose();
       streamer.dispose();
       shadows.dispose();
     },
@@ -195,6 +200,7 @@ async function assembleWorld(
   shadows.castTree(local.current().root);
   const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
   followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
+  applyWorldLook(scene, followCamera.camera, options.tier);
   followCamera.resetBehind(0);
   return {
     engine,
@@ -224,6 +230,7 @@ export async function mountWorldSandboxScene(
     fogEndM: distances.fogEndM,
     domeDiameterM: distances.skyDomeDiameterM,
   });
+  applyWorldHaze(scene, options.tier);
   await enableStageHavokPhysics(scene);
 
   const world = await assembleWorld(options, engine, scene);

@@ -1,0 +1,51 @@
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import { GRASS_PROFILES } from './world-ground-cover.model';
+import { createGrassField, tilesAround } from './world-grass-field.view';
+
+function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  return {
+    scene,
+    dispose: () => {
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}
+
+const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+
+describe('Grass field view', () => {
+  it('orders wanted tiles from the nearest outwards', () => {
+    const tiles = tilesAround(0, 0, GRASS_PROFILES.lite.radiusM);
+    expect(tiles.length).toBeGreaterThan(4);
+    expect(tiles[0]?.distance).toBeLessThanOrEqual(tiles.at(-1)?.distance ?? 0);
+  });
+
+  it('streams one tile per update and drops tiles left behind', () => {
+    const { scene, dispose } = createTestScene();
+    const field = createGrassField(scene, layout, 'lite');
+    field.update(-309, 20);
+    field.update(-309, 20);
+    expect(field.tileCount()).toBe(2);
+    const meshes = scene.meshes.filter((mesh) => mesh.name.startsWith('world-grass-'));
+    expect(meshes.length).toBeGreaterThan(0);
+    field.update(5000, 5000);
+    expect(field.tileCount()).toBe(1);
+    dispose();
+  });
+
+  it('disposes every tile mesh and material', () => {
+    const { scene, dispose } = createTestScene();
+    const field = createGrassField(scene, layout, 'ultra');
+    field.update(-309, 20);
+    field.dispose();
+    expect(field.tileCount()).toBe(0);
+    expect(scene.meshes.filter((mesh) => mesh.name.startsWith('world-'))).toHaveLength(0);
+    expect(scene.materials.some((material) => material.name === 'world-grass-field')).toBe(false);
+    dispose();
+  });
+});

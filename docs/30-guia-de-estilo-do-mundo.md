@@ -86,7 +86,7 @@ Personagens seguem o orçamento próprio do kit humano (hoje ~4,5 mil perto e ~1
 
 | Item                                   | `ultra` | `balanced` e celular |  `lite`  |
 | :------------------------------------- | :-----: | :------------------: | :------: |
-| Raio de grama, flores e folhas 3D      |  50 m   |         35 m         |   20 m   |
+| Raio de grama, flores e folhas 3D      |  48 m   |         34 m         |   20 m   |
 | Densidade de grama/flores (relativa)   |  100%   |         60%          |   30%    |
 | Raio do LOD0/LOD1 das árvores e rochas |  60 m   |         40 m         |   25 m   |
 | Triângulos de cenário na tela (meta)   | ≤ 6 mi  |       ≤ 2,5 mi       | ≤ 0,8 mi |
@@ -234,6 +234,19 @@ O mundo precisa de milhares de plantas e árvores diferentes entre si. Isso sai 
 - Tufos montados no Blender (4–5 cópias giradas num `.glb`), para cada instância já colocar um grupo.
 - Montagem por partes (_kitbash_): troncos, copas e galhos combinados por script geram árvores diferentes do mesmo kit.
 - Instâncias 3D só no raio do perfil (§4.2: 50 m no `ultra`, 35 m no `balanced`, 20 m no `lite`); além disso, a textura do chão pintada com as cores do bioma e a neblina assumem.
+
+### 8.4. Grama, flores e sub-bosque feitos por código (implementado)
+
+Grama e florzinha não vêm do Tripo. O tapete que cobre o chão é gerado no navegador, de graça, a partir das camadas do chão e dos biomas:
+
+- [`world-ground-cover.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-ground-cover.model.ts) lê, a cada 2 m, quanto do chão é grama, grama seca, floresta e flores, e define os perfis (raio 48 / 34 / 20 m, tufos por m² 14 / 10 / 7 e lâminas por tufo 14 / 11 / 8 no `ultra` / `balanced` / `lite`).
+- [`world-grass-scatter.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-scatter.model.ts) espalha tufos, flores e samambaias em blocos de 8 m, com altura do chão interpolada, giro, escala e tom por instância (determinístico, igual para todos os jogadores).
+- [`world-grass-geometry.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-geometry.model.ts) monta as malhas base: tufo de lâminas finas, flor com caule e pétalas, samambaia de 9 frondes e o raio de sol.
+- [`world-grass.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass.material.ts) pinta do escuro na base ao claro na ponta, balança com vento e rajadas, some aos poucos na borda do raio tomando a cor do chão e recebe a mesma névoa da cena. Os raios de sol são planos aditivos que só aparecem dentro da floresta fechada (não no `lite`).
+- [`world-grass-field.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-field.view.ts) carrega um bloco por quadro, do mais perto para o mais longe, com `ThinInstances`, e descarta os que ficaram para trás.
+- [`world-look.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-look.view.ts) liga a névoa exponencial do horizonte e o acabamento de tela (brilho suave, tom neutro, contraste e cor) no `balanced` e no `ultra`.
+
+Os modelos do Tripo ficam para as peças médias (arbusto, folhas largas), usados perto do original, e entram por lote aprovado.
 
 ## 9. Fluxo de produção com IA (modelos 3D e texturas)
 

@@ -9,11 +9,41 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
-  deploy-api-azure:
-    name: Deploy API to Azure Container Apps
+  changes:
+    name: Detect Changed Deploy Targets (API/Web)
     if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CLOUD_DEPLOY == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.areas.outputs.api }}
+      web: ${{ steps.areas.outputs.web }}
+    steps:
+      - name: Checkout CI scripts only
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Resolve changed deploy targets
+        id: areas
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci-changed-areas.mjs --mode=deploy
+
+  deploy-api-azure:
+    name: Deploy API to Azure Container Apps
+    needs: [changes]
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
       CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
@@ -82,9 +112,12 @@ jobs:
 
   deploy-web-cloudflare:
     name: Deploy Angular Web to Cloudflare Pages
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CLOUD_DEPLOY == 'true'
-    needs: deploy-api-azure
+    needs: [changes, deploy-api-azure]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.web == 'true' &&
+      contains(fromJSON('["success", "skipped"]'), needs.deploy-api-azure.result)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository

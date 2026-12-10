@@ -214,9 +214,22 @@ export function lightShaftGeometry(sunDirection: Vec3): PlantGeometry {
     const sx = Math.cos(yaw) * SHAFT.HALF_WIDTH_M;
     const sz = Math.sin(yaw) * SHAFT.HALF_WIDTH_M;
     const start = geo.positions.length / 3;
-    geo.positions.push(-sx, 0, -sz, sx, 0, sz);
-    geo.positions.push(top[0] + sx * SHAFT.TOP_FLARE, top[1], top[2] + sz * SHAFT.TOP_FLARE);
-    geo.positions.push(top[0] - sx * SHAFT.TOP_FLARE, top[1], top[2] - sz * SHAFT.TOP_FLARE);
+    const flareX = sx * SHAFT.TOP_FLARE;
+    const flareZ = sz * SHAFT.TOP_FLARE;
+    geo.positions.push(
+      -sx,
+      0,
+      -sz,
+      sx,
+      0,
+      sz,
+      top[0] + flareX,
+      top[1],
+      top[2] + flareZ,
+      top[0] - flareX,
+      top[1],
+      top[2] - flareZ,
+    );
     geo.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
     geo.uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
     geo.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);

@@ -74,8 +74,24 @@ class BatchWriter {
   add(x: number, y: number, z: number, yaw: number, spread: number, lift: number): void {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
-    this.matrices.push(spread * c, 0, -spread * s, 0, 0, lift, 0, 0);
-    this.matrices.push(spread * s, 0, spread * c, 0, x, y, z, 1);
+    this.matrices.push(
+      spread * c,
+      0,
+      -spread * s,
+      0,
+      0,
+      lift,
+      0,
+      0,
+      spread * s,
+      0,
+      spread * c,
+      0,
+      x,
+      y,
+      z,
+      1,
+    );
   }
 
   tint(r: number, g: number, b: number, a: number): void {

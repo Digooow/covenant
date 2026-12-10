@@ -42,7 +42,21 @@ function getPushTargetName(stmt) {
   if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'push') {
     return null;
   }
-  return ts.isIdentifier(callee.expression) ? callee.expression.text : null;
+  return memberChainText(callee.expression);
+}
+
+function memberChainText(expr) {
+  if (ts.isIdentifier(expr)) {
+    return expr.text;
+  }
+  if (expr.kind === ts.SyntaxKind.ThisKeyword) {
+    return 'this';
+  }
+  if (!ts.isPropertyAccessExpression(expr)) {
+    return null;
+  }
+  const base = memberChainText(expr.expression);
+  return base ? `${base}.${expr.name.text}` : null;
 }
 
 function checkConsecutiveArrayPush(rel, sourceFile, node, findings) {

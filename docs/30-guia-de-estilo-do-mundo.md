@@ -52,29 +52,31 @@ Prancha visual das 3 direções e destas paletas: arquivo `estilo-mundo/opcoes-d
 
 ## 4. Orçamento por classe de asset e por perfil gráfico
 
-### 4.0. Princípio: o asset nasce no `ultra` e desce por LOD
+### 4.0. Princípio: web leve e boa, desktop guardado
 
-Instrução do responsável (2026-12-10): o motor do navegador vai usar cada vez mais do PC, o jogo vai para desktop e celular, e os perfis vão do `lite` ao `ultra`. Por isso os assets **não** são feitos ultraleves:
+Instruções do responsável (2026-12-10):
 
-- **O modelo é gerado "pesado" e vira o LOD0 do `ultra`** (gráfico máximo), com o teto de um PC de 16 GB de RAM e placa dedicada (perfil P3 do [doc 29 §7](29-plano-desempenho-do-mundo-3d.md)) rodando a cena cheia sem travar.
-- **Cada asset sai do Blender com a cadeia inteira desde o primeiro dia:** LOD0 (`ultra`), LOD1 (`balanced` e celular), LOD2 (`lite`) e, nas árvores, impostor. Texturas em três tamanhos. Nada de refazer asset quando o jogo for para desktop ou celular.
-- O original da IA (sem reduzir) fica em `art-source/` como fonte mestra, para gerar LODs melhores no futuro (cliente desktop, WebGPU).
-- O jogo escolhe o LOD e a textura pelo tier (`QualityStore`), e a distância troca LOD dentro do tier.
+- **A versão web foi pensada para ser mais leve:** jogar sem um PC forte e fazer tarefas mais simples. No navegador entra **só o que roda bem**, do `lite` ao `ultra`, medido no `PerfHUD` (MEL-27) nos perfis P1–P4 e M1 do [doc 29](29-plano-desempenho-do-mundo-3d.md).
+- **Os gráficos melhores não são descartados:** o modelo gerado pela IA (malha pesada, texturas grandes) é a **fonte mestra** e fica guardado em `art-source/`, com uma versão "desktop" otimizada, para uso exclusivo no cliente de PC do futuro. Se um nível não rodar bem na web, ele sai do jogo web e continua guardado.
+- **Cada asset sai do Blender com a cadeia inteira desde o primeiro dia:** mestre e versão desktop (guardados), LOD0 do `ultra` web, LOD1 (`balanced` e celular), LOD2 (`lite`) e, nas árvores, impostor. Texturas em vários tamanhos. Nada de refazer asset quando o jogo for para desktop ou celular.
+- O jogo web escolhe o LOD e a textura pelo tier (`QualityStore`), e a distância troca LOD dentro do tier. Os tetos do `ultra` web abaixo são o máximo permitido: se a medição mostrar que não rodam bem, o `ultra` web usa o LOD do `balanced` e o LOD0 fica guardado para o desktop.
 
-### 4.1. Triângulos por perfil (o que vai no jogo)
+### 4.1. Triângulos por perfil
 
-| Classe                      | `ultra` (LOD0) | `balanced` e celular (LOD1) | `lite` (LOD2) | Longe (todos)       |
-| :-------------------------- | :------------: | :-------------------------: | :-----------: | :------------------ |
-| Árvore grande               |     6.000      |            2.500            |     1.000     | impostor (cartão)   |
-| Pinheiro                    |     4.500      |            1.800            |      800      | impostor            |
-| Arbusto                     |     3.000      |            1.200            |      400      | some                |
-| Rocha média (até 1,2 m)     |     1.500      |             800             |      300      | LOD2                |
-| Rochedo (3–5 m)             |     4.000      |            1.500            |      600      | LOD2                |
-| Tufo de flores (4–5 flores) |     1.500      |             600             | 200 (cartão)  | some / chão pintado |
-| Tufo de grama               |     1.000      |             400             | 150 (cartão)  | some / chão pintado |
-| Folhas, gravetos, cogumelo  |     1.000      |             500             |      200      | some                |
-| Prop de vila (baú, móvel)   |     3.000      |            1.500            |      600      | LOD2                |
-| Construção (peça modular)   |     8.000      |            4.000            |     1.500     | LOD2 / impostor     |
+| Classe                      | Desktop futuro (guardado) | `ultra` web (LOD0, teto) | `balanced` e celular (LOD1) | `lite` (LOD2) | Longe (todos)       |
+| :-------------------------- | :-----------------------: | :----------------------: | :-------------------------: | :-----------: | :------------------ |
+| Árvore grande               |          20.000           |          6.000           |            2.500            |     1.000     | impostor (cartão)   |
+| Pinheiro                    |          15.000           |          4.500           |            1.800            |      800      | impostor            |
+| Arbusto                     |           8.000           |          3.000           |            1.200            |      400      | some                |
+| Rocha média (até 1,2 m)     |           5.000           |          1.500           |             800             |      300      | LOD2                |
+| Rochedo (3–5 m)             |          12.000           |          4.000           |            1.500            |      600      | LOD2                |
+| Tufo de flores (4–5 flores) |           4.000           |          1.500           |             600             | 200 (cartão)  | some / chão pintado |
+| Tufo de grama               |           3.000           |          1.000           |             400             | 150 (cartão)  | some / chão pintado |
+| Folhas, gravetos, cogumelo  |           2.500           |          1.000           |             500             |      200      | some                |
+| Prop de vila (baú, móvel)   |          10.000           |          3.000           |            1.500            |      600      | LOD2                |
+| Construção (peça modular)   |          25.000           |          8.000           |            4.000            |     1.500     | LOD2 / impostor     |
+
+A coluna "Desktop futuro" **não vai para o repositório nem para o jogo web**: fica em `art-source/<bioma>/<objeto>/` (fora do git) junto com o original da IA, pronta para o cliente de PC.
 
 Personagens seguem o orçamento próprio do kit humano (hoje ~4,5 mil perto e ~1,8 mil longe); a faixa de 4.000–8.000 citada na conversa de referência ficaria como LOD0 `ultra` de personagem, **a decidir** no guia de personagem, porque mexe no kit atual.
 
@@ -91,11 +93,11 @@ Além do raio, o chão pintado com as cores do bioma e a neblina assumem. Os nú
 
 ### 4.3. Texturas por perfil
 
-| Uso                                  | `ultra`          | `balanced` | celular | `lite` |
-| :----------------------------------- | :--------------- | :--------: | :-----: | :----: |
-| Prop, rocha, planta (por objeto)     | 1024²            |    512²    |  512²   |  256²  |
-| Atlas de kit de bioma                | 2048²            |   1024²    |  1024²  |  512²  |
-| Terreno (por camada) e _trim sheets_ | 2048² (com KTX2) |   1024²    |  1024²  |  512²  |
+| Uso                                  | Desktop futuro (guardado) |   `ultra` web    | `balanced` | celular | `lite` |
+| :----------------------------------- | :-----------------------: | :--------------: | :--------: | :-----: | :----: |
+| Prop, rocha, planta (por objeto)     |           2048²           |      1024²       |    512²    |  512²   |  256²  |
+| Atlas de kit de bioma                |           4096²           |      2048²       |   1024²    |  1024²  |  512²  |
+| Terreno (por camada) e _trim sheets_ |           4096²           | 2048² (com KTX2) |   1024²    |  1024²  |  512²  |
 
 Formato: `.glb` com Draco; texturas `.ktx2` (Basis Universal) assim que o carregamento KTX2 estiver ligado (§5.6), WebP até lá. O celular usa a malha do `balanced` com teto de memória menor (≤ 800 MB na aba, doc 29 §7.1).
 
@@ -170,12 +172,12 @@ Texturas de produção devem ir para `.ktx2`: ficam compactadas na própria plac
 | Objeto                | Tamanho no jogo | Classe ATLAS |
 | :-------------------- | :-------------: | :----------: |
 | Humano (referência)   |      1,8 m      |      M       |
-| Tufo de grama / flor  |    0,3–0,6 m    |      XS      |
-| Arbusto               |    0,8–1,5 m    |     S–M      |
+| Tufo de grama / flor  |      3.000      |  0,3–0,6 m   | XS       |
+| Arbusto               |      8.000      |  0,8–1,5 m   | S–M      |
 | Rocha pequena / média |  0,4 m / 1,2 m  |    XS / M    |
 | Rochedo               |      3–5 m      |    XL–XXL    |
 | Árvore (copa larga)   |     6–10 m      |   Colossal   |
-| Pinheiro              |     8–12 m      |   Colossal   |
+| Pinheiro              |     15.000      |    8–12 m    | Colossal |
 
 - Pivô no centro da base, apoiado em Y = 0; frente em −Z depois da importação no Babylon; escala aplicada no Blender (1,0).
 - Variação no jogo: escala aleatória de ±15% e giro em Y livre. Nunca escalar uma rocha média para virar rochedo (a textura estica e a silhueta denuncia).

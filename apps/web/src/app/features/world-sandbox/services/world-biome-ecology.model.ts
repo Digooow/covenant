@@ -147,6 +147,8 @@ export const ECOLOGY_RULES = {
   GROVE_DETAIL_SHARE: 0.3,
   GROVE_SALT: 1_427,
   GROVE_FADE: 0.08,
+  GROVE_NOISE_MEDIAN: 0.5,
+  GROVE_QUANTILE_SPREAD: 0.54,
   EDGE_START: 0.4,
   EDGE_FULL: 0.8,
   SOIL_MIN_FOR_PLANTS: 0.6,
@@ -229,7 +231,9 @@ export function groveMaskAt(layout: WorldMapLayout, point: PlanarPoint, groves: 
   const broad = periodicValueNoise(layout, point, rules.GROVE_CELL_M, rules.GROVE_SALT);
   const detail = periodicValueNoise(layout, point, rules.GROVE_DETAIL_CELL_M, rules.GROVE_SALT + 1);
   const value = broad * (1 - rules.GROVE_DETAIL_SHARE) + detail * rules.GROVE_DETAIL_SHARE;
-  const threshold = 1 - groves;
+  // O ruído misturado se concentra no meio; o espalhamento converte a fração de área em limiar.
+  const median = rules.GROVE_NOISE_MEDIAN;
+  const threshold = median + (median - groves) * rules.GROVE_QUANTILE_SPREAD;
   return smoothstep(threshold - rules.GROVE_FADE, threshold + rules.GROVE_FADE, value);
 }
 

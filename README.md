@@ -123,5 +123,6 @@ covenant/
 - [Infraestrutura Docker, CI/CD e Deploy](docs/10-infraestrutura-docker-ci-cd-e-deploy.md)
 - [Status Real e Changelog](docs/14-status-e-changelog-implementacao.md)
 - [Plano de Desempenho do Mundo 3D](docs/29-plano-desempenho-do-mundo-3d.md)
+- [Guia de Estilo do Mundo ("Pintado com Relevo")](docs/30-guia-de-estilo-do-mundo.md)
 - [Registro da Separação Arquitetural](docs/23-plano-separacao-e-evolucao-ia-infra.md)
 - [Guias IA / MCP / RAG / LangGraph / Blender (`docs/24..28`)](docs/25-guia-mcp-model-context-protocol.md)

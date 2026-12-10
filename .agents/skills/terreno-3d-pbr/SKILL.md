@@ -100,7 +100,9 @@ Custo em leituras por pixel (estimativa, confirmar no `PerfHUD`):
 | Hex-tiling cor + `nar` (2 arrays)                   |    6 + 1 macro     |           ~21            |
 | Hex-tiling cor + `nar`, limitado às 2 maiores notas |       6 + 1        |           ~14            |
 
-Regras de corte por tier:
+> **Atualização 2026-12-10 ([doc 30](../../../docs/30-guia-de-estilo-do-mundo.md) §5.2):** o padrão de anti-repetição em todos os tiers passou a ser a mistura de duas escalas guiada por ruído macro. Hex-tiling saiu do padrão (caro no navegador) e só volta como experimento medido no `ultra`.
+
+Regras de corte por tier (referência, se o hex-tiling voltar):
 
 - `lite` (GPU integrada fraca, 512 px): mantém as 2 escalas de hoje; no máximo cor com cavidade e a altura empacotada para a mistura. Sem hex-tiling.
 - `balanced`: hex-tiling só até ~30 m da câmera (fora disso, 2 escalas); no máximo 2 camadas por pixel.

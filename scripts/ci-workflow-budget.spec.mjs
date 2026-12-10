@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-const WORKFLOWS_DIR = path.resolve(import.meta.dirname, '..', '.github', 'workflows');
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
 const DOCS_ONLY_PATHS = ["'docs/**'", "'**/*.md'", "'.claude/**'", "'.agents/**'", "'.gemini/**'"];
 const DOCS_GATE_STEPS = ['gitleaks', 'npm run audit:boundaries', 'npm run audit:secrets'];
 
@@ -59,4 +60,13 @@ test('every workflow job declares timeout-minutes', () => {
     const timeoutCount = yml.match(/^ {4}timeout-minutes:/gm)?.length ?? 0;
     assert.equal(timeoutCount, jobCount, `${name}: every job must declare timeout-minutes.`);
   }
+});
+
+test('deploy.yml reuses the CI Docker layer cache when pushing the API image', () => {
+  assert.match(readWorkflow('deploy.yml'), /cache-from: type=gha,scope=api-image/);
+});
+
+test('API image leaves the web music out of the Docker build context', () => {
+  const dockerignore = fs.readFileSync(path.join(REPO_ROOT, '.dockerignore'), 'utf8');
+  assert.ok(dockerignore.split(/\r?\n/).includes('apps/web/public/assets/game/audio'));
 });

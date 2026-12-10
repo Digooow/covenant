@@ -60,14 +60,22 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      - name: Log in to ACR
+        run: az acr login --name "$ACR_NAME"
+
+      - name: Set up Docker Buildx (reuse CI layer cache)
+        uses: docker/setup-buildx-action@v3
+
       - name: Build & Push Docker image to ACR
-        run: |
-          IMAGE="${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"
-          LATEST="${ACR_NAME}.azurecr.io/covenant-api:latest"
-          az acr login --name "$ACR_NAME"
-          docker build -f infra/docker/api.Dockerfile -t "$IMAGE" -t "$LATEST" .
-          docker push "$IMAGE"
-          docker push "$LATEST"
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/api.Dockerfile
+          push: true
+          tags: |
+            ${{ env.ACR_NAME }}.azurecr.io/covenant-api:${{ env.IMAGE_TAG }}
+            ${{ env.ACR_NAME }}.azurecr.io/covenant-api:latest
+          cache-from: type=gha,scope=api-image
 
       - name: Check pre-deploy migration database secret
         id: db-secret

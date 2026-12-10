@@ -8,9 +8,9 @@ import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 
 export const GRASS_LOOK = {
-  BASE: '#24501a',
-  TIP: '#7aa83e',
-  GROUND: '#679843',
+  BASE: '#2d6a1b',
+  TIP: '#a4cc4c',
+  GROUND: '#6a9c40',
   SHAFT: '#ffedad',
   FADE_START_SHARE: 0.5,
 } as const;
@@ -32,6 +32,7 @@ varying vec4 vTint;
 varying vec3 vNormal;
 varying float vDist;
 varying float vEdge;
+varying vec2 vRoot;
 void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
@@ -48,9 +49,11 @@ void main(void) {
   worldPos.x += sin(phase) * sway + gust * h * h * 0.06;
   worldPos.z += cos(phase * 0.8) * sway * 0.6;
   vHeight = h;
+  vRoot = root.xz;
   vHead = uv.x;
   vTint = tint;
-  vNormal = normalize(mat3(finalWorld) * normal);
+  vec3 bent = mat3(finalWorld) * normal;
+  vNormal = bent / max(length(bent), 0.0001);
   vDist = distance(worldPos.xyz, cameraPos);
   gl_Position = viewProjection * worldPos;
 }
@@ -64,6 +67,8 @@ uniform vec3 sunDirection;
 uniform vec3 fogColor;
 uniform float fogDensity;
 uniform vec3 groundColor;
+uniform vec2 fade;
+varying vec2 vRoot;
 varying float vEdge;
 varying float vHeight;
 varying float vHead;
@@ -71,18 +76,24 @@ varying vec4 vTint;
 varying vec3 vNormal;
 varying float vDist;
 void main(void) {
-  vec3 n = normalize(vNormal);
+  float h = clamp(vHeight, 0.0, 1.0);
+  vec3 n = vNormal / max(length(vNormal), 0.0001);
   if (!gl_FrontFacing) n = -n;
-  float sun = clamp(dot(normalize(n + vec3(0.0, 0.6, 0.0)), -sunDirection), 0.0, 1.0);
+  vec3 lifted = n + vec3(0.0, 0.6, 0.0);
+  float sun = clamp(dot(lifted / max(length(lifted), 0.0001), -sunDirection), 0.0, 1.0);
   vec3 grassTint = mix(vec3(1.0), vTint.rgb, vTint.a);
-  vec3 blade = mix(baseColor, tipColor, pow(vHeight, 0.9)) * grassTint;
-  vec3 color = mix(blade, vTint.rgb * (0.75 + vHeight * 0.4), vHead);
-  float light = 0.8 + sun * 0.35;
-  float ao = mix(0.72, 1.0, smoothstep(0.0, 0.5, vHeight));
+  vec3 blade = mix(baseColor, tipColor, pow(h, 0.9)) * grassTint;
+  vec3 color = mix(blade, vTint.rgb * (0.75 + h * 0.4), vHead);
+  float light = 0.86 + sun * 0.3 + h * h * 0.12;
+  float ao = mix(0.8, 1.0, smoothstep(0.0, 0.5, h));
   color *= light * mix(ao, 1.0, vHead);
+  float meadow = sin(vRoot.x * 0.045 + sin(vRoot.y * 0.031) * 1.7) * 0.5 + sin(vRoot.y * 0.052 + vRoot.x * 0.013) * 0.5;
+  vec3 field = mix(baseColor, tipColor, 0.7) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
+  float calm = smoothstep(6.0, fade.y * 0.8, vDist) * 0.65 * (1.0 - vHead);
+  color = mix(color, field * light, calm);
   color = mix(color, groundColor, vEdge * (1.0 - vHead) * 0.85);
   float fogAmount = 1.0 - exp(-vDist * fogDensity);
-  gl_FragColor = vec4(mix(color, fogColor, fogAmount), 1.0);
+  gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);
 }
 `;
 
@@ -101,7 +112,9 @@ void main(void) {
   vec4 worldPos = finalWorld * vec4(position, 1.0);
   vec3 root = finalWorld[3].xyz;
   float dist = distance(root, cameraPos);
-  vFade = smoothstep(4.0, 12.0, dist) * (1.0 - smoothstep(45.0, 70.0, dist)) * (0.75 + 0.25 * sin(time * 0.4 + root.x));
+  vec3 view = (root - cameraPos) / max(dist, 0.0001);
+  float level = 1.0 - smoothstep(0.3, 0.55, view.y * -1.0);
+  vFade = smoothstep(4.0, 12.0, dist) * (1.0 - smoothstep(30.0, 45.0, dist)) * level * (0.75 + 0.25 * sin(time * 0.4 + root.x));
   vUv = uv;
   gl_Position = viewProjection * worldPos;
 }
@@ -115,7 +128,7 @@ varying float vFade;
 void main(void) {
   float across = sin(3.14159 * vUv.x);
   float along = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
-  float a = across * across * along * vFade * 0.45;
+  float a = across * across * along * vFade * 0.16;
   gl_FragColor = vec4(shaftColor * a, a);
 }
 `;

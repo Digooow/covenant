@@ -58,8 +58,8 @@ const SCATTER = {
   FLOWER_PATCH_LOYALTY: 0.75,
   FERN_SCALE_MIN: 0.85,
   FERN_SCALE_SPAN: 0.9,
-  FERN_TONE_MIN: 0.55,
-  FERN_TONE_SPAN: 0.2,
+  FERN_TONE_MIN: 0.72,
+  FERN_TONE_SPAN: 0.22,
   SHAFT_LIFT_M: 0,
 } as const;
 
@@ -230,7 +230,7 @@ function scatterFlowers(cell: CellContext, out: BatchWriter): void {
 }
 
 function scatterFerns(cell: CellContext, out: BatchWriter): void {
-  const count = cellCount(cell.profile.undergrowthPerM2, cell.cover.forest);
+  const count = cellCount(cell.profile.undergrowthPerM2, cell.cover.forest ** 2);
   for (let i = 0; i < count; i += 1) {
     const [x, z] = jitter(cell, i, 90);
     const scale = SCATTER.FERN_SCALE_MIN + coverNoise(x, z, 92) * SCATTER.FERN_SCALE_SPAN;

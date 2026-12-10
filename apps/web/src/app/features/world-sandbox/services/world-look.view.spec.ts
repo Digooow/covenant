@@ -1,6 +1,7 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LOOK, applyWorldHaze, applyWorldLook } from './world-look.view';
 
@@ -36,11 +37,16 @@ describe('World look', () => {
     dispose();
   });
 
-  it('adds the bloom and colour pipeline on balanced and removes it on dispose', () => {
+  it('adds the colour pipeline without bloom or HDR on balanced and removes it on dispose', () => {
     const { scene, dispose } = createTestScene();
     const camera = new ArcRotateCamera('cam', 0, 1, 9, Vector3.Zero(), scene);
     const look = applyWorldLook(scene, camera, 'balanced');
-    expect(scene.postProcessRenderPipelineManager.supportedPipelines).toHaveLength(1);
+    const [pipeline] = scene.postProcessRenderPipelineManager.supportedPipelines;
+    expect(pipeline).toBeInstanceOf(DefaultRenderingPipeline);
+    const defaults = pipeline as DefaultRenderingPipeline;
+    expect(defaults.bloomEnabled).toBe(false);
+    expect(defaults.fxaaEnabled).toBe(false);
+    expect(defaults.imageProcessing.toneMappingEnabled).toBe(false);
     look.dispose();
     expect(scene.postProcessRenderPipelineManager.supportedPipelines).toHaveLength(0);
     dispose();

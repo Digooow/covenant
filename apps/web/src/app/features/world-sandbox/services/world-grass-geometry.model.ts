@@ -49,8 +49,8 @@ const FERN = {
 } as const;
 
 const SHAFT = {
-  LENGTH_M: 11,
-  HALF_WIDTH_M: 1.6,
+  LENGTH_M: 9,
+  HALF_WIDTH_M: 1.1,
   TOP_FLARE: 1.6,
 } as const;
 

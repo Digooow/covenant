@@ -44,7 +44,7 @@ export const GROUND_COVER_RULES = {
   LUSH_BARE_SHARE: 0.3,
   FOREST_GROVE_SHARE: 0.7,
   FOREST_SWAMP_SHARE: 0.4,
-  SHAFT_FOREST_MIN: 0.55,
+  SHAFT_FOREST_MIN: 0.8,
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {

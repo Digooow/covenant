@@ -26,7 +26,7 @@ Alvo de qualidade: a folha de referência de natureza estilizada já aprovada pe
 6. **Paleta ATLAS por bioma (§3):** a cor dominante de cada material cai nas famílias ATLAS do bioma. Sem `#000`/`#FFF`. O degradê fino entre degraus é livre (como já decidido para as texturas de personagem e do chão); cor fora das famílias não entra.
 7. **Contorno:** sem contorno nos props de cenário (testado e invisível na câmera do jogo). Contorno `tinta #16121c` fica para personagens, interativos (baú, recurso coletável, NPC) e destaque de seleção.
 8. **Escala real (§6):** 1 unidade = 1 m, pivô na base, tamanho conferido ao lado de um humano de 1,8 m.
-9. **Orçamento antes de beleza (§4):** nenhum asset entra acima do teto de triângulos, texturas e memória da sua classe.
+9. **Orçamento por perfil (§4):** o asset nasce no teto do `ultra` e sai com LODs e texturas para `balanced`, celular e `lite`; nenhum entra sem a cadeia completa.
 10. **Portão e manifesto:** todo asset passa pelo `arte-portao-de-qualidade`, pelo `blender-asset-qa`, entra no `asset-manifest.json` com origem e licença, e passa no `npm run assets:gate`.
 
 ---
@@ -50,42 +50,69 @@ Prancha visual das 3 direções e destas paletas: arquivo `estilo-mundo/opcoes-d
 
 ---
 
-## 4. Orçamento por classe de asset
+## 4. Orçamento por classe de asset e por perfil gráfico
 
-O jogo roda no navegador: o gargalo é **download inicial**, **memória de vídeo** e **draw calls** no WebGL2/WebGPU, não a beleza de um asset isolado. Câmera híbrida de 2 a 30 m. "Perto" = LOD0 até ~25 m; "longe" = LOD1; árvores ganham impostor (cartão) além do alcance do LOD1. Referência: personagem com ~4,5 mil triângulos perto e ~1,8 mil longe (faixa do responsável para personagens e montarias: 2.500–5.000).
+### 4.0. Princípio: o asset nasce no `ultra` e desce por LOD
 
-| Classe                     | Triângulos perto / longe | Materiais | Textura máxima                   | Observação                                                                  |
-| :------------------------- | :----------------------: | :-------: | :------------------------------- | :-------------------------------------------------------------------------- |
-| Árvore grande              |  1.500 / 500 + impostor  |    ≤ 2    | 512² por objeto ou atlas do kit  | Tronco e copa podem ser 2 materiais; folha com alpha recortado (sem blend). |
-| Pinheiro                   |       1.200 / 400        |    ≤ 2    | 512² ou atlas do kit             | Camadas de saia em tufo.                                                    |
-| Arbusto                    |     500–1.500 / 300¹     |     1     | atlas do kit                     | Some por distância (como hoje).                                             |
-| Rocha média (até 1,2 m)    |     800–1.500 / 300      |     1     | triplanar com as camadas do chão | Ignora a UV da IA (§5.3).                                                   |
-| Rochedo (3–5 m)            |       1.500 / 400        |     1     | triplanar                        | Colisão por casco simplificado.                                             |
-| Flor (tufo de 4–5)         |  200–350 por flor / —¹   |     1     | atlas do kit (flor clara + tint) | Tufo montado no Blender; instanciado (_thin instances_).                    |
-| Tufo de grama              |        ≤ 300 / —¹        |     1     | atlas do kit                     | Cartões cruzados ou lâminas; instanciado.                                   |
-| Folhas, gravetos, cogumelo |      500–1.000 / —       |     1     | atlas do kit                     | Detalhe de chão de floresta.                                                |
-| Prop de vila (baú, móvel)  |      300–1.500 / —       |     1     | 512² (bake) ou _trim sheet_      | Smart UV + bake da textura da IA (§5.4).                                    |
-| Construção                 |  conforme peça modular   |    1–2    | _trim sheet_ 1024² compartilhada | Várias construções num só material (§5.4).                                  |
+Instrução do responsável (2026-12-10): o motor do navegador vai usar cada vez mais do PC, o jogo vai para desktop e celular, e os perfis vão do `lite` ao `ultra`. Por isso os assets **não** são feitos ultraleves:
 
-¹ **A decidir com o responsável:** a conversa de referência sugeriu 1.500–3.000 triângulos para arbustos e tufos de flor/grama. Como esses objetos se repetem milhares de vezes num raio de 25–35 m, 3.000 por tufo daria milhões de triângulos na tela; a proposta é gerar até 1.500 no Tripo e decimar para os valores acima, comparando lado a lado antes de fechar.
+- **O modelo é gerado "pesado" e vira o LOD0 do `ultra`** (gráfico máximo), com o teto de um PC de 16 GB de RAM e placa dedicada (perfil P3 do [doc 29 §7](29-plano-desempenho-do-mundo-3d.md)) rodando a cena cheia sem travar.
+- **Cada asset sai do Blender com a cadeia inteira desde o primeiro dia:** LOD0 (`ultra`), LOD1 (`balanced` e celular), LOD2 (`lite`) e, nas árvores, impostor. Texturas em três tamanhos. Nada de refazer asset quando o jogo for para desktop ou celular.
+- O original da IA (sem reduzir) fica em `art-source/` como fonte mestra, para gerar LODs melhores no futuro (cliente desktop, WebGPU).
+- O jogo escolhe o LOD e a textura pelo tier (`QualityStore`), e a distância troca LOD dentro do tier.
 
-Resolução máxima: **512² para props** e **1024² para terreno, atlas de kit de bioma e _trim sheets_**. No `lite`, metade. Produção: `.glb` com Draco e texturas `.ktx2` (Basis Universal) assim que o carregamento KTX2 estiver ligado (§5.6); até lá, WebP.
+### 4.1. Triângulos por perfil (o que vai no jogo)
 
-### 4.1. Memória de vídeo
+| Classe                      | `ultra` (LOD0) | `balanced` e celular (LOD1) | `lite` (LOD2) | Longe (todos)       |
+| :-------------------------- | :------------: | :-------------------------: | :-----------: | :------------------ |
+| Árvore grande               |     6.000      |            2.500            |     1.000     | impostor (cartão)   |
+| Pinheiro                    |     4.500      |            1.800            |      800      | impostor            |
+| Arbusto                     |     3.000      |            1.200            |      400      | some                |
+| Rocha média (até 1,2 m)     |     1.500      |             800             |      300      | LOD2                |
+| Rochedo (3–5 m)             |     4.000      |            1.500            |      600      | LOD2                |
+| Tufo de flores (4–5 flores) |     1.500      |             600             | 200 (cartão)  | some / chão pintado |
+| Tufo de grama               |     1.000      |             400             | 150 (cartão)  | some / chão pintado |
+| Folhas, gravetos, cogumelo  |     1.000      |             500             |      200      | some                |
+| Prop de vila (baú, móvel)   |     3.000      |            1.500            |      600      | LOD2                |
+| Construção (peça modular)   |     8.000      |            4.000            |     1.500     | LOD2 / impostor     |
 
-RGBA8 sem compressão com mipmaps (+33%) e a estimativa com KTX2 (Basis, ~4–6× menor na GPU).
+Personagens seguem o orçamento próprio do kit humano (hoje ~4,5 mil perto e ~1,8 mil longe); a faixa de 4.000–8.000 citada na conversa de referência ficaria como LOD0 `ultra` de personagem, **a decidir** no guia de personagem, porque mexe no kit atual.
 
-| Item                                        | `lite` (WebP → KTX2) | `balanced` / `ultra` (WebP → KTX2) |
-| :------------------------------------------ | :------------------: | :--------------------------------: |
-| 1 kit de bioma (atlas cor 1024 + `nar` 512) |  ~1,7 MB → ~0,4 MB   |          ~7 MB → ~1,5 MB           |
-| 8 kits de bioma                             |    ~14 MB → ~3 MB    |          ~56 MB → ~12 MB           |
-| Chão: 13 camadas só cor (hoje)              |    ~17 MB → ~4 MB    |          ~69 MB → ~15 MB           |
-| Chão: 13 camadas cor + `nar` (alvo)         |    ~35 MB → ~8 MB    |          ~139 MB → ~30 MB          |
-| **Total do cenário (alvo)**                 |   ~49 MB → ~11 MB    |          ~195 MB → ~42 MB          |
+### 4.2. Densidade e alcance das instâncias por perfil
 
-Tetos do [doc 29 §8.2](29-plano-desempenho-do-mundo-3d.md): 250 MB (`lite`), 600 MB (`balanced`), 1,5 GB (`ultra`). 2048² no `ultra` só depois de medir no `PerfHUD` (MEL-27) e com KTX2 (MEL-28).
+| Item                                   | `ultra` | `balanced` e celular |  `lite`  |
+| :------------------------------------- | :-----: | :------------------: | :------: |
+| Raio de grama, flores e folhas 3D      |  50 m   |         35 m         |   20 m   |
+| Densidade de grama/flores (relativa)   |  100%   |         60%          |   30%    |
+| Raio do LOD0/LOD1 das árvores e rochas |  60 m   |         40 m         |   25 m   |
+| Triângulos de cenário na tela (meta)   | ≤ 6 mi  |       ≤ 2,5 mi       | ≤ 0,8 mi |
 
-Comparação com o que foi descartado: PBR completo por objeto (cor + normal + ORM 1024²) custaria ~17 MB **por objeto** sem compressão (~170 MB para 10 objetos), por isso a opção C ficou de fora.
+Além do raio, o chão pintado com as cores do bioma e a neblina assumem. Os números da última linha são metas iniciais, a confirmar no `PerfHUD` (MEL-27) nos perfis P1–P4 e M1.
+
+### 4.3. Texturas por perfil
+
+| Uso                                  | `ultra`          | `balanced` | celular | `lite` |
+| :----------------------------------- | :--------------- | :--------: | :-----: | :----: |
+| Prop, rocha, planta (por objeto)     | 1024²            |    512²    |  512²   |  256²  |
+| Atlas de kit de bioma                | 2048²            |   1024²    |  1024²  |  512²  |
+| Terreno (por camada) e _trim sheets_ | 2048² (com KTX2) |   1024²    |  1024²  |  512²  |
+
+Formato: `.glb` com Draco; texturas `.ktx2` (Basis Universal) assim que o carregamento KTX2 estiver ligado (§5.6), WebP até lá. O celular usa a malha do `balanced` com teto de memória menor (≤ 800 MB na aba, doc 29 §7.1).
+
+### 4.4. Memória de vídeo
+
+Estimativa RGBA8 com mipmaps (+33%) e, entre parênteses, com KTX2 (~4–6× menor na GPU).
+
+| Item                                                      | `lite`           | `balanced`        | `ultra`            |
+| :-------------------------------------------------------- | :--------------- | :---------------- | :----------------- |
+| 8 kits de bioma (atlas cor + `nar` ½)                     | ~14 MB (~3)      | ~56 MB (~12)      | ~220 MB (~45)      |
+| Chão: 13 camadas cor + `nar`                              | ~35 MB (~8)      | ~139 MB (~30)     | ~555 MB (~110)     |
+| **Total do cenário**                                      | **~49 MB (~11)** | **~195 MB (~42)** | **~775 MB (~155)** |
+| Teto do [doc 29 §8.2](29-plano-desempenho-do-mundo-3d.md) | 250 MB           | 600 MB            | 1,5 GB             |
+
+O `ultra` sem KTX2 já usa metade do teto só no cenário; por isso 2048² no `ultra` só entra junto com o KTX2 (MEL-28). Antes disso, o `ultra` usa as texturas do `balanced`.
+
+Comparação com o que foi descartado: PBR completo por objeto (cor + normal + ORM 1024²) custaria ~17 MB **por objeto** sem compressão, por isso a opção C ficou de fora.
 
 ---
 
@@ -116,7 +143,7 @@ Rochas vindas da IA chegam com UV ruim. Regra: **rocha usa projeção triplanar*
 
 ### 5.4. Props, desgaste de quina e _trim sheets_
 
-- **Props (baú, móvel, arma, cerca):** Smart UV Project no Blender e bake da textura da IA para uma imagem limpa de 512², ou remapeamento direto na _trim sheet_ quando for madeira/metal.
+- **Props (baú, móvel, arma, cerca):** Smart UV Project no Blender e bake da textura da IA para uma imagem limpa de 1024² (reduzida para 512² e 256² nos perfis menores, §4.3), ou remapeamento direto na _trim sheet_ quando for madeira/metal.
 - **Máscara de quina/curvatura** gerada por script no Blender: quinas levemente mais claras, frestas mais escuras (oclusão). Vai na cor (custo zero) ou num canal livre lido pelo material de prop. É o que faz o modelo "saltar" com luz simples.
 - **Trim sheets para construções e vilas:** 1 ou 2 imagens 1024² com faixas de madeira, pedra, telhado, metal e reboco (conceito por IA, ajuste no Krita, `_cor` + `_nar`). As UVs das casas, cercas, pontes e muros são mapeadas sobre as faixas, então dezenas de estruturas dividem o mesmo material e podem ser desenhadas juntas.
 - **Decals** (escorrido, umidade na base, rachadura) só em construções, posicionados por script.
@@ -188,7 +215,7 @@ Exemplos: `env_floresta_arvore-carvalho-a.glb`, `env_pedreira_rochedo-b.glb`, `e
 | H3.5 (prévia)      | 70 (140 cheio) | até 5 milhões                      | Só monumento único, com OK específico.                                 |
 
 - **Número de gerações sempre 1.** Nunca Textura 8K. Privacidade ligada (modelos fora da galeria pública).
-- Contagem de polígonos personalizada ligada, no teto da classe (§4).
+- Contagem de polígonos personalizada ligada, um pouco acima do LOD0 `ultra` da classe (§4.1), para o Blender ter margem ao montar os LODs.
 - **Um objeto isolado por geração**, fundo branco, sem base de terra, sem vaso. Nunca uma cena inteira.
 - Os testes grátis do Studio só valem clicando na interface web; chamadas pelo MCP gastam do saldo.
 - O Tripo **não** faz chão: pele do terreno é textura 2D sem emenda (Krita, Blender ou IA de imagem). O Tripo só faz o que fica **sobre** o chão (pedras, arbustos, flores, tufos, folhas, gravetos).
@@ -201,15 +228,15 @@ O mundo precisa de milhares de plantas e árvores diferentes entre si. Isso sai 
 - Rotação Y livre, escala 0,7×–1,3×, inclinação leve e fase de vento diferente por instância.
 - Tufos montados no Blender (4–5 cópias giradas num `.glb`), para cada instância já colocar um grupo.
 - Montagem por partes (_kitbash_): troncos, copas e galhos combinados por script geram árvores diferentes do mesmo kit.
-- Instâncias 3D só num raio de ~25–35 m do jogador; além disso, a textura do chão pintada com as cores do bioma e a neblina assumem.
+- Instâncias 3D só no raio do perfil (§4.2: 50 m no `ultra`, 35 m no `balanced`, 20 m no `lite`); além disso, a textura do chão pintada com as cores do bioma e a neblina assumem.
 
 ## 9. Fluxo de produção com IA (modelos 3D e texturas)
 
 > **Regra de créditos:** nenhuma geração, texturização ou remalha paga roda sem o OK escrito do responsável para aquele lote. Cada lote é proposto com o que será gerado, ferramenta e modelo, quantidade e custo estimado.
 
 1. **Prévia (§8.1):** reaproveitar recortes já aprovados (folha de referência) sempre que possível; quando faltar, gerar a prévia no Gemini com o bloco de estilo da skill `arte-prompts-ia`, mudando só o assunto. Só segue com o OK do responsável.
-2. **Modelo 3D (imagem → 3D, Tripo P1.0 com 1 geração, §8.2):** formas robustas e legíveis (evitar peças finas que quebram ao decimar), textura ligada, limite de faces perto do teto da classe (§4) e iluminação removida da textura (_delight_). Exportar `.glb`.
-3. **Blender (gratuito), automatizado por `scripts/blender/process_tripo_asset.py` (a criar):** importa o `.glb` bruto (a IA entrega 30–100 mil triângulos, UV fragmentada e luz assada), decima até o teto da classe mantendo a silhueta, põe a origem no centro da base (Y = 0 no jogo), gera a máscara de quina/curvatura, faz Smart UV + bake 512² nos props (rochas pulam a UV e usam triplanar), gera o LOD1 e exporta `--preset web --draco` (`blender-export-pipelines`), sempre passando pelo `blender-asset-qa`.
+2. **Modelo 3D (imagem → 3D, Tripo P1.0 com 1 geração, §8.2):** formas robustas e legíveis (evitar peças finas que quebram ao decimar), textura ligada, limite de faces um pouco acima do LOD0 `ultra` da classe (§4.1) e iluminação removida da textura (_delight_). Exportar `.glb`.
+3. **Blender (gratuito), automatizado por `scripts/blender/process_tripo_asset.py` (a criar):** importa o `.glb` bruto (a IA entrega 30–100 mil triângulos, UV fragmentada e luz assada), gera LOD0 (`ultra`), LOD1 e LOD2 pelos tetos do §4.1 mantendo a silhueta, põe a origem no centro da base (Y = 0 no jogo), gera a máscara de quina/curvatura, faz Smart UV + bake 1024² nos props (rochas pulam a UV e usam triplanar), gera as texturas nos tamanhos do §4.3 e exporta `--preset web --draco` (`blender-export-pipelines`), sempre passando pelo `blender-asset-qa`.
 4. **Texturas de chão:** modelo de _tiling_ em 1024², conferência 3×3, `cavidade_empacotar.py` gera `_cor` e `_nar`.
 5. **No jogo:** antes × depois a 1440×900 e 375×812, números do `PerfHUD` quando existir, manifesto + `assets:gate`, OK do responsável.
 

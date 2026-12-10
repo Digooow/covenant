@@ -31,6 +31,7 @@ Diretrizes aplicadas a todo agente ou subagente atuando neste workspace (preced�
 
 1. **Preservação de Assets & Fronteira Anti-IP:**
    - Mantenha `assets/krita-imagens/` (fontes Krita), `art-source/` e `apps/web/public/assets/` intactos salvo solicitação explícita; todos os assets do jogo devem passar pelo portão `npm run assets:gate` (`PALETTE ATLAS-82`).
+   - **Assets 3D do mundo nascem para todos os perfis:** cada modelo é gerado no teto do `ultra` (PC de 16 GB com placa dedicada sem travar) e sai com LODs e texturas para `balanced`, celular e `lite` desde o primeiro dia, porque o jogo vai para desktop e celular e o motor vai usar cada vez mais do PC. Orçamentos, estilo e regra de créditos de IA em [docs/30-guia-de-estilo-do-mundo.md](docs/30-guia-de-estilo-do-mundo.md).
    - O gate `npm run audit:boundaries` deve retornar **0 violações** (nenhuma dependência ou nomenclatura de terceiros no repositório).
 2. **Inspeção antes de criar & DRY real (Type-1 & Type-2):**
    - Antes de escrever novo código, verifique o que já existe em `packages/shared`, `apps/mcp`, `apps/api` e `apps/web`.

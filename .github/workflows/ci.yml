@@ -3,16 +3,36 @@ name: CI Verification & Docker Build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.claude/**'
+      - '.agents/**'
+      - '.gemini/**'
+      - 'assets/krita-imagens/**'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.claude/**'
+      - '.agents/**'
+      - '.gemini/**'
+      - 'assets/krita-imagens/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     name: Build, Lint, Typecheck, Security & Unit/Edge Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -92,8 +112,19 @@ jobs:
       - name: Run Playwright Frontend E2E user journeys
         run: npm run test:e2e:web
 
+      - name: Set up Docker Buildx (layer cache)
+        uses: docker/setup-buildx-action@v3
+
       - name: Validate production API Docker image build
-        run: docker build -f infra/docker/api.Dockerfile -t covenant-api:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/api.Dockerfile
+          tags: covenant-api:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=api-image
+          cache-to: type=gha,scope=api-image,mode=max
 
       - name: Scan production API Docker image (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -123,8 +154,9 @@ jobs:
   sonarqube:
     name: SonarQube Cloud Quality Gate (Zero Issues & Zero Duplication)
     needs: [verify]
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       checks: read
@@ -196,6 +228,7 @@ jobs:
   sast:
     name: SAST Security Scan (CodeQL)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: read
@@ -232,6 +265,7 @@ jobs:
   integration-e2e:
     name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       postgres:

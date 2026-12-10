@@ -1,0 +1,54 @@
+name: Docs & Agent Skills Gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '**/*.md'
+      - '.claude/**'
+      - '.agents/**'
+      - '.gemini/**'
+      - 'assets/krita-imagens/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '**/*.md'
+      - '.claude/**'
+      - '.agents/**'
+      - '.gemini/**'
+      - 'assets/krita-imagens/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-gate:
+    name: Docs Gate (Gitleaks, Anti-IP Boundaries & Secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Secret scanning with Gitleaks
+        run: |
+          docker run --rm -v '${{ github.workspace }}:/repo:ro' \
+            ghcr.io/gitleaks/gitleaks:v8.21.2 detect \
+            --source=/repo --no-git --redact --verbose
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enforce Anti-IP and domain boundary gate
+        run: npm run audit:boundaries
+
+      - name: Enforce secret and CodeQL invariant parity
+        run: npm run audit:secrets

@@ -9,11 +9,16 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy-api-azure:
     name: Deploy API to Azure Container Apps
     if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CLOUD_DEPLOY == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
       CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
@@ -85,6 +90,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CLOUD_DEPLOY == 'true'
     needs: deploy-api-azure
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository

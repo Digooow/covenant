@@ -16,6 +16,8 @@ Alvo de qualidade: a folha de referência de natureza estilizada já aprovada pe
 
 ---
 
+**Ordem de produção (responsável, 2026-12-10):** primeiro **só o chão** (flores, arbustos, folhas, ervas daninhas, ervas, grama, cogumelos, plantas de pântano e as texturas do solo). **Árvores e rochas vêm depois e são modulares**, como os personagens: feitas em pedaços (troncos, galhos, copas, blocos) montados por script, para ter uma variedade enorme de formas e tamanhos a partir de poucas peças geradas.
+
 ## 2. Os 10 mandamentos do cenário
 
 1. **Silhueta primeiro:** cada objeto é reconhecível em preto sólido a 64 px. Copas em 3–7 tufos grandes, nunca uma bola lisa nem centenas de folhas soltas.

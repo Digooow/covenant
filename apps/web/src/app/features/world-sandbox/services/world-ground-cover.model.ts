@@ -36,7 +36,7 @@ export const GROUND_COVER_RULES = {
   TILE_M: 8,
   SAMPLE_M: 2,
   SHORE_MARGIN_M: 0.2,
-  FLOWERS_PER_M2: 0.75,
+  FLOWERS_PER_M2: 2.5,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
 

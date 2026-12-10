@@ -77,7 +77,7 @@ export const BIOME_ECOLOGY: Readonly<Record<WorldBiome, BiomeEcology>> = {
     0.9,
   ),
   bosque: ecology(
-    [0.9, 0.05, 0.12, 0.35],
+    [0.9, 0.05, 0.06, 0.35],
     [
       ['tree', 0.42],
       ['pine', 0.1],

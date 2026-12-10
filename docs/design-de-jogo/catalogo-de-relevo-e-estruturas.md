@@ -44,9 +44,9 @@ Cada bioma tem um conjunto **exclusivo** de cobertura, peças e árvores ([`worl
 | Bioma | Tapete (grama / seca / flores / samambaia) | Peças | Árvores | Chão que sobra |
 | :--- | :--- | :--- | :--- | :--- |
 | Campo | 100% / 8% / 0 / 0 | tufos de grama | bosquetes raros (~12% da área) | grama |
-| Campo florido | 85% / 0 / 100% / 0 | tufos de flores | nenhuma | grama com flores |
+| Campo florido | 85% / 0 / 100% (~2 flores por m²) / 0 | tufos de flores | nenhuma | grama com flores |
 | Floresta | 30% / 0 / 0 / 100% | samambaias, arbustos | quase tudo (90% da área), com clareiras | folhas e musgo |
-| Bosque | 90% / 5% / 12% / 35% | grama, samambaias | bosquetes em 42% da área | folhas e grama |
+| Bosque | 90% / 5% / 6% / 35% | grama, samambaias | bosquetes em 42% da área | folhas e grama |
 | Planície | 75% / 35% / 0 / 0 | tufos de grama | nenhuma | grama seca |
 | Capim alto | 50% / 60% / 0 / 0 | só capim alto | nenhuma | grama seca |
 | Pântano | 35% / 0 / 0 / 25% | juncos, árvores mortas, arbustos | nenhuma viva | lama e musgo |

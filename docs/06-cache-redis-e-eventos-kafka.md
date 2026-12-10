@@ -63,6 +63,7 @@ sequenceDiagram
 
 ## 4. Resiliência e Evidências Ativas
 
+- **Polling adaptativo (`OutboxPollSchedule`):** 100 ms com lote cheio, 750 ms enquanto houver tráfego HTTP (janela de 60 s) e recuo exponencial até 10 min sem tráfego, para o Postgres serverless (Neon) poder dormir; o `OutboxActivityMiddleware` acorda o relay na primeira requisição (exceto `/health`).
 - **Atomic Lease (`OutboxEventRepository`):** `UPDATE ... RETURNING` evita processamento duplicado entre réplicas concorrentes.
 - **Consumidores Idempotentes (`BaseIdempotentKafkaConsumer`):** spans `kafka.consume`, métricas `messaging.kafka.consumed` / `messaging.kafka.consume.duration`, backoff exponencial com jitter e liberação garantida da trava de idempotência no `catch`.
 - **Suíte de Caos & Integração:** [`events-chaos.spec.ts`](../apps/api/src/modules/events/events-chaos.spec.ts) e [`app.integration-spec.ts`](../apps/api/test/app.integration-spec.ts) validam o pipeline ponta a ponta contra PostgreSQL 16, Redis 7 e Redpanda/Kafka reais.

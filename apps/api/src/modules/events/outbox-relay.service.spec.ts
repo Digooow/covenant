@@ -121,4 +121,38 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       traceId,
     );
   });
+
+  it('wakes a sleeping relay immediately when API activity arrives', async () => {
+    jest.useFakeTimers();
+    try {
+      const claimPendingBatch = jest.fn().mockResolvedValue([]);
+      const repositoryMock = {
+        claimPendingBatch,
+      } as unknown as OutboxEventRepository;
+      const prodConfig = {
+        get: jest.fn(() => 'production'),
+      } as unknown as ConfigService<ApiEnvConfig, true>;
+      const relay = new OutboxRelayService(
+        repositoryMock,
+        {} as KafkaService,
+        prodConfig,
+        new StructuredLoggerService(),
+      );
+      jest.setSystemTime(Date.now() + 120_000);
+      relay.onModuleInit();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(claimPendingBatch).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(claimPendingBatch).toHaveBeenCalledTimes(1);
+
+      relay.markActivity();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(claimPendingBatch).toHaveBeenCalledTimes(2);
+
+      await relay.onModuleDestroy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

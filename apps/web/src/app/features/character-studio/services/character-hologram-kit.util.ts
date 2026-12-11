@@ -4,6 +4,7 @@ import {
   CHARACTER_KIT_SHOWCASE_CLIPS,
   type CharacterKitLod,
   type CharacterKitLook,
+  characterKitLookKey,
   resolveCharacterKitLoadout,
 } from '@covenant/shared';
 import type { CharacterHologramMediaState } from '../../../core/engine-ports/avatar-stage.port';
@@ -48,12 +49,6 @@ export function createStudioAvatarRuntime(
   };
 }
 
-function lookKey(look: CharacterKitLook): string {
-  return [look.bodyModel, look.skinTone, look.hairStyle, look.hairColor, look.outfitStyle].join(
-    '|',
-  );
-}
-
 function showcaseMediaState(clipIndex: number): CharacterHologramMediaState {
   return {
     kind: 'glb-animated',
@@ -83,7 +78,7 @@ export async function showStudioLook(params: {
   readonly onMediaState?: (media: CharacterHologramMediaState) => void;
 }): Promise<void> {
   const { runtime, look, isDisposed, onMediaState } = params;
-  const key = lookKey(look);
+  const key = characterKitLookKey(look);
   if (key === runtime.wantedKey) return;
   runtime.wantedKey = key;
   if (key === runtime.shownKey) return;

@@ -6,6 +6,7 @@ import {
   type CharacterAttributeAllocation,
   type CharacterAttributeKey,
   type CharacterBodyModel,
+  type CharacterHeroModel,
   type CharacterOriginKey,
   type CharacterSheet,
   type CharacterTrainingState,
@@ -136,7 +137,13 @@ export class CharacterStudioStore {
   }
 
   setDraftBodyModel(bodyModel: CharacterBodyModel): void {
-    this.draftAppearanceSignal.update((current) => ({ ...current, bodyModel }));
+    this.draftAppearanceSignal.update((current) => ({ ...current, bodyModel, heroModel: null }));
+    this.clearFeedback();
+  }
+
+  /** Modelo pronto (inteiro) ou `null` para o corpo personalizável do kit. */
+  setDraftHeroModel(heroModel: CharacterHeroModel | null): void {
+    this.draftAppearanceSignal.update((current) => ({ ...current, heroModel }));
     this.clearFeedback();
   }
 

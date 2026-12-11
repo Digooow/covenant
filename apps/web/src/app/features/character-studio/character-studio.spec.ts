@@ -32,7 +32,9 @@ describe('CharacterStudioPageComponent', () => {
     expect(compiled.querySelector('.studio-floating-brand__seal')?.tagName.toLowerCase()).toBe(
       'svg',
     );
-    expect(compiled.querySelectorAll('.creator-model-card')).toHaveLength(2);
+    expect(compiled.querySelectorAll('.creator-model-card:not(.creator-hero-card)')).toHaveLength(
+      2,
+    );
     expect(compiled.querySelectorAll('.creator-origin-card')).toHaveLength(3);
     expect(compiled.querySelectorAll('.creator-attr-row')).toHaveLength(7);
     expect(compiled.querySelector('.creator-underline-input')).not.toBeNull();
@@ -235,5 +237,15 @@ describe('CharacterStudioPageComponent', () => {
     );
     expect(setOriginKey).toHaveBeenCalledWith('harbor');
     expect(compiled.querySelector('.appearance__value')?.textContent).toContain('Longo');
+
+    (
+      Array.from(compiled.querySelectorAll('.creator-hero-card')).find((el) =>
+        el.textContent?.includes('Mulher A'),
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(setLook).toHaveBeenLastCalledWith(expect.objectContaining({ heroModel: 'mulher-a' }));
+    expect(compiled.querySelector('[aria-label="Pele Bronze"]')).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import {
   type CharacterKitLod,
   type CharacterKitLook,
+  characterKitLookKey,
   resolveCharacterKitLoadout,
 } from '@covenant/shared';
 import { createPavilionContactShadow } from '../../../core/engine-ports/babylon-stage.util';
@@ -23,18 +24,12 @@ export interface LocalAvatarSlot {
 const LOCAL_AVATAR_NAME = 'local-avatar';
 const CONTACT_SHADOW_LIFT_M = 0.66;
 
-function lookKey(look: CharacterKitLook): string {
-  return [look.bodyModel, look.skinTone, look.hairStyle, look.hairColor, look.outfitStyle].join(
-    '|',
-  );
-}
-
 export async function createLocalAvatarSlot(
   scene: Scene,
   assets: CharacterKitAssets,
   look: CharacterKitLook,
 ): Promise<LocalAvatarSlot> {
-  let wanted = lookKey(look);
+  let wanted = characterKitLookKey(look);
   let shownKey = wanted;
   let avatar = await createCharacterAvatar(
     assets,
@@ -48,7 +43,7 @@ export async function createLocalAvatarSlot(
   return {
     current: () => avatar,
     swap: async (next) => {
-      const key = lookKey(next);
+      const key = characterKitLookKey(next);
       wanted = key;
       if (key === shownKey) return;
       const replacement = await createCharacterAvatar(

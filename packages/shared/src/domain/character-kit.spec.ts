@@ -4,6 +4,8 @@ import {
   DEFAULT_CHARACTER_KIT_LOOK,
   characterKitBodyFile,
   characterKitHairFile,
+  characterKitLoadoutBodyFile,
+  characterKitLookKey,
   characterKitClipFor,
   characterKitOutfitFile,
   characterKitPartFiles,
@@ -98,5 +100,24 @@ describe('character-kit (personagens modulares)', () => {
       Array.from({ length: 20 }, (_, index) => seededCharacterKitLook(`conta-${index}`).bodyModel),
     );
     expect(bodies.size).toBe(2);
+  });
+
+  it('swaps the whole body for a ready-made hero and drops kit hair and outfits', () => {
+    const look = { ...DEFAULT_CHARACTER_KIT_LOOK, heroModel: 'homem-a' as const };
+    const loadout = resolveCharacterKitLoadout(look, 'studio');
+    expect(loadout.heroModel).toBe('homem-a');
+    expect(loadout.hair).toBeNull();
+    expect(characterKitPartFiles(loadout)).toEqual([]);
+    expect(characterKitLoadoutBodyFile(loadout)).toBe(
+      '/assets/game/models/heroi/chr_heroi_homem-a.glb',
+    );
+  });
+
+  it('keeps the kit body when no hero is picked and keys looks by hero', () => {
+    const loadout = resolveCharacterKitLoadout(DEFAULT_CHARACTER_KIT_LOOK, 'world');
+    expect(loadout.heroModel).toBeNull();
+    expect(characterKitLoadoutBodyFile(loadout)).toBe(characterKitBodyFile('male', 'world'));
+    const hero = characterKitLookKey({ ...DEFAULT_CHARACTER_KIT_LOOK, heroModel: 'homem-a' });
+    expect(hero).not.toBe(characterKitLookKey(DEFAULT_CHARACTER_KIT_LOOK));
   });
 });

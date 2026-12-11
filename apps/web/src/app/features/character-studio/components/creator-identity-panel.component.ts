@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
   CHARACTER_BODY_MODEL_META,
   CHARACTER_NAME_MAX_LENGTH,
   CHARACTER_NAME_MIN_LENGTH,
   CHARACTER_ORIGINS,
+  characterHeroesFor,
   type CharacterBodyModel,
+  type CharacterHeroModel,
   type CharacterOriginKey,
 } from '@covenant/shared';
 import { AudioEngineService } from '../../../core/audio/audio-engine.service';
@@ -29,6 +31,8 @@ export class CreatorIdentityPanelComponent {
   readonly maxNameLength = CHARACTER_NAME_MAX_LENGTH;
   readonly origins = CHARACTER_ORIGINS;
   readonly bodyModels = CHARACTER_BODY_MODEL_META;
+  readonly heroes = computed(() => characterHeroesFor(this.store.draftAppearance().bodyModel));
+  readonly selectedHero = computed(() => this.store.draftAppearance().heroModel ?? null);
 
   onNameInput(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -37,6 +41,11 @@ export class CreatorIdentityPanelComponent {
 
   onBodyModelSelect(model: CharacterBodyModel): void {
     this.store.setDraftBodyModel(model);
+    this.audioEngine.playUiTone('click');
+  }
+
+  onHeroSelect(heroModel: CharacterHeroModel | null): void {
+    this.store.setDraftHeroModel(heroModel);
     this.audioEngine.playUiTone('click');
   }
 

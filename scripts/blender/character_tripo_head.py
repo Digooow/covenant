@@ -1,6 +1,6 @@
 """Protótipo: encaixes do rosto numa base do Tripo já no esqueleto do kit.
 
-Uso: python character_tripo_head.py -- <base-rig.glb> <kit_body.glb> <saida.blend> <textura_limpa.png>
+Uso: python tripo_head.py -- <base-rig.glb> <kit_body.glb> <saida.blend> <textura_limpa.png>
 """
 import os
 import sys
@@ -129,7 +129,7 @@ def sat_of(c):
 mirrored = 0
 for ti, (vi, li) in enumerate(zip(tris_all, tri_loops)):
     ps = P[list(vi)]
-    if ps[:, 0].mean() < 0.004:
+    if abs(ps[:, 0].mean()) < 0.004:
         continue
     uv = np.array([uvl[k].uv[:] for k in li]) * [TW, TH]
     x0, y0 = np.floor(uv.min(0)).astype(int)
@@ -160,7 +160,7 @@ for ti, (vi, li) in enumerate(zip(tris_all, tri_loops)):
         ok[k] = True
     here = src_tex[py_, px_]
     gain = np.clip((sat_of(out) - sat_of(here)) / 0.12, 0, 1)
-    gain *= np.clip((pos[:, 0] - 0.004) / 0.012, 0, 1) * ok
+    gain *= np.clip((np.abs(pos[:, 0]) - 0.004) / 0.012, 0, 1) * ok
     gain *= (np.abs(out.mean(1) - here.mean(1)) < 0.45)
     tex[py_, px_] = here + gain[:, None] * (out - here)
     mirrored += int((gain > 0.5).sum())
@@ -237,43 +237,71 @@ def iris_center(tile):
     return (float(mx_[m].mean()), float(mz_[m].mean())) if m.sum() > 3 else (0.0, 0.0)
 
 
+ANIME_SX, ANIME_SZ = 1.18, 1.65
+
+
 def paint_eye(name, center, ss=2):
+    """Olho estilo anime: íris grande e oval, pupila alta, dois brilhos, linha de cílios."""
     w, h = TILE_W * ss, TILE_H * ss
     yy, xx = np.mgrid[0:h, 0:w]
-    mx_ = (xx + 0.5) / w * 2 * EA - EA - center[0]
-    mz_ = (yy + 0.5) / h * 2 * EB - EB - center[1]
-    rr = np.hypot(mx_, mz_)
-    ang = np.arctan2(mz_, mx_)
-    R = IRIS_R
+    ex = ((xx + 0.5) / w * 2 - 1)
+    ez = ((yy + 0.5) / h * 2 - 1)
+    cx = center[0] / EA
+    cz = -0.05
+    # no 3D a cena é esticada (ANIME_SX, ANIME_SZ); desenho em coordenadas do 3D
+    X = (ex - cx) * EA * ANIME_SX
+    Z = (ez - cz) * EB * ANIME_SZ
+    RZ = EB * ANIME_SZ * 0.86
+    RX = RZ * 0.80
+    q = np.hypot(X / RX, Z / RZ)
+    ang = np.arctan2(Z, X)
     out = np.zeros((h, w, 3), np.float32)
-    out[:] = [0.93, 0.90, 0.86]
-    out *= (1 - 0.10 * np.clip(np.abs(mx_ + center[0]) / EA, 0, 1))[..., None]
-    lid = np.clip((mz_ + center[1] - EB * 0.05) / (EB * 0.7), 0, 1)
+    out[:] = [0.96, 0.95, 0.94]
+    out *= (1 - 0.12 * np.clip(np.abs(ex), 0, 1) ** 2)[..., None]
     if name == 'abismo':
         out[:] = 0.02
     elif name == 'cego':
-        ir = rr < R
-        out[ir] = (np.array([0.80, 0.82, 0.84]) * (0.92 + 0.08 * np.cos(ang[ir] * 17))[:, None])
+        ir = q < 1
+        out[ir] = np.array([0.82, 0.86, 0.90]) * (0.9 + 0.1 * np.cos(ang[ir] * 13))[:, None]
     else:
         tgt = np.array(IRIS[name])
-        ir = rr < R
-        t = rr[ir] / R
-        streak = 0.85 + 0.15 * np.sin(ang[ir] * 29 + t * 7)
-        base = tgt * (1.25 - 0.55 * t)[:, None] * streak[:, None]
-        base = np.where((t > 0.82)[:, None], base * 0.45, base)
-        out[ir] = base
+        ir = q < 1
+        t = q[ir]
+        vert = np.clip((Z[ir] / RZ + 1) / 2, 0, 1)
+        shade = 0.45 + 0.85 * (1 - vert)
+        streak = 0.9 + 0.1 * np.sin(ang[ir] * 21)
+        base = tgt * shade[:, None] * streak[:, None]
+        base = np.where((t > 0.86)[:, None], base * 0.35, base)
+        out[ir] = np.clip(base, 0, 1)
         if name in SLIT:
-            pup = (np.abs(mx_) < R * 0.13 * np.sqrt(np.clip(1 - (mz_ / (R * 0.92)) ** 2, 0, 1))) & ir
+            pup = (np.abs(X) < RX * 0.16 * np.sqrt(np.clip(1 - (Z / (RZ * 0.85)) ** 2, 0, 1))) & ir
         else:
-            pup = rr < R * 0.40
-        out[pup] = 0.03
-    ex = (mx_ + center[0]) / EA
-    ez = (mz_ + center[1]) / EB
-    ring = np.clip((np.hypot(ex, ez) - 0.70) / 0.30, 0, 1)
-    out *= (1 - 0.45 * lid)[..., None] * (1 - 0.55 * ring)[..., None]
-    hl = np.hypot(mx_ + R * 0.32, mz_ - R * 0.38) < R * 0.17
-    out[hl] = out[hl] * 0.2 + 0.8
+            pup = np.hypot(X / (RX * 0.42), (Z - RZ * 0.05) / (RZ * 0.50)) < 1
+        out[pup] = np.array(IRIS[name]) * 0.12
+    # sombra da pálpebra de cima e linha de cílios
+    lid = np.clip((ez - 0.15) / 0.75, 0, 1)
+    out *= (1 - 0.40 * lid)[..., None]
+    rim = np.hypot(ex, ez)
+    lash = (rim > 0.80) & (ez > -0.10)
+    out[lash] = out[lash] * 0.15 + np.array([0.05, 0.03, 0.03]) * 0.85
+    hl1 = np.hypot((X + RX * 0.35) / (RX * 0.28), (Z - RZ * 0.40) / (RZ * 0.22)) < 1
+    hl2 = np.hypot((X - RX * 0.38) / (RX * 0.12), (Z + RZ * 0.42) / (RZ * 0.10)) < 1
+    for m_ in (hl1, hl2):
+        out[m_] = out[m_] * 0.1 + 0.95
     return cv2.resize(out, (TILE_W, TILE_H), interpolation=cv2.INTER_AREA)
+
+
+def enlarge_eye(part, label):
+    """Abre o olho no formato anime: estica a abertura, some até a borda do encaixe."""
+    oc, A, B = EYE_FIT[label]
+    c = np.array([oc[0], oc[2] - B * 0.15])
+    for v in part.verts:
+        e = np.hypot((v.co.x - oc[0]) / A, (v.co.z - oc[2]) / B)
+        w_ = 1.0 if e <= 1.0 else float(np.clip(1 - (e - 1.0) / 0.7, 0, 1))
+        w_ = w_ * w_ * (3 - 2 * w_)
+        v.co.x = c[0] + (v.co.x - c[0]) * (1 + (ANIME_SX - 1) * w_)
+        v.co.z = c[1] + (v.co.z - c[1]) * (1 + (ANIME_SZ - 1) * w_)
+        v.co.y -= 0.0012 * w_
 
 
 eye_tiles = {lb: bake_eye_tile(lb) for lb in SIDE_OF}
@@ -324,6 +352,18 @@ def bind_head(obj):
     g.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
 
 
+def densify_eye(part, label, rounds=3):
+    """Malha do olho fica densa (bordas do encaixe intactas) para a abertura sair lisa."""
+    oc, A, B = EYE_FIT[label]
+    for _ in range(rounds):
+        edges = [e for e in part.edges if not e.is_boundary and any(
+            ((v.co.x - oc[0]) / A) ** 2 + ((v.co.z - oc[2]) / B) ** 2 < 2.2 for v in e.verts)]
+        if not edges:
+            return
+        bmesh.ops.subdivide_edges(part, edges=edges, cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(part, faces=[f for f in part.faces if len(f.verts) > 4])
+
+
 def eye_uvs(part, label):
     """Faces do olho pintado passam para o atlas de olhos (íris trocável)."""
     oc, A, B = EYE_FIT[label]
@@ -331,13 +371,14 @@ def eye_uvs(part, label):
     uvp = part.loops.layers.uv.active
     moved = 0
     for f in part.faces:
-        pts = [lp.vert.co for lp in f.loops]
-        if not all(((p.x - oc[0]) / A) ** 2 + ((p.z - oc[2]) / B) ** 2 < 1.0 for p in pts):
+        p = f.calc_center_median()
+        if ((p.x - oc[0]) / A) ** 2 + ((p.z - oc[2]) / B) ** 2 >= 1.0:
             continue
         f.material_index = 1
         for lp in f.loops:
             u = (lp.vert.co.x - (oc[0] - A)) / (2 * A)
             v = (lp.vert.co.z - (oc[2] - B)) / (2 * B)
+            u, v = min(max(u, 0.01), 0.99), min(max(v, 0.01), 0.99)
             lp[uvp].uv = (u / len(IRIS), (row + v) / 2)
         moved += 1
     return moved
@@ -368,7 +409,9 @@ for socket in sockets.SOCKETS:
     part = parts[socket]
     kind, _, side_label = socket.partition('_')
     if kind == 'olho':
+        densify_eye(part, side_label)
         print(socket, 'faces no atlas de olhos', eye_uvs(part, side_label))
+        enlarge_eye(part, side_label)
     part.verts.index_update()
     positions = np.array([tuple(v.co) for v in part.verts])
     pf = variants.PieceFrame(positions, bpos, bfaces, [tuple(v.co) for v in border], SIDE_OF.get(side_label, 1))

@@ -25,13 +25,13 @@ function createTestScene(): { readonly scene: Scene; readonly dispose: () => voi
   };
 }
 
-function fakeContainer(scene: Scene): AssetContainer {
+function fakeContainer(scene: Scene, leaves = 'Leaves_NormalTree'): AssetContainer {
   const container = new AssetContainer(scene);
   const trunk = CreateBox('tronco', { width: 0.4, height: 2, depth: 0.4 }, scene);
   trunk.material = new PBRMaterial('Bark_NormalTree', scene);
   const crown = CreateBox('copa', { size: 2 }, scene);
   crown.position.y = 2;
-  crown.material = new PBRMaterial('Leaves_NormalTree', scene);
+  crown.material = new PBRMaterial(leaves, scene);
   for (const mesh of [trunk, crown]) {
     scene.removeMesh(mesh);
     container.meshes.push(mesh);
@@ -44,7 +44,7 @@ describe('Nature kit', () => {
     for (const models of Object.values(NATURE_KIT_CATALOG)) {
       expect(models.length).toBeGreaterThan(0);
       for (const model of models) {
-        expect(model.file).toMatch(/^env_nature_[a-z0-9-]+$/);
+        expect(model.file).toMatch(/^env_(nature|arvore)_[a-z0-9-]+$/);
         expect(model.heightM).toBeGreaterThan(0);
       }
     }
@@ -60,6 +60,20 @@ describe('Nature kit', () => {
     const bounds = tree.getBoundingInfo().boundingBox;
     expect(bounds.minimumWorld.y).toBeCloseTo(0, 3);
     expect(bounds.maximumWorld.y).toBeCloseTo(first(NATURE_KIT_CATALOG.tree).heightM, 3);
+    dispose();
+  });
+
+  it('loads the Blender trees from their own folder with the species colours', async () => {
+    const { scene, dispose } = createTestScene();
+    const urls: string[] = [];
+    const kit = await loadNatureKit(scene, (url) => {
+      urls.push(url);
+      return Promise.resolve(fakeContainer(scene, 'env_arvore_bordo_folhas'));
+    });
+    expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_bordo.glb');
+    const material = first(kit.tree).material as MultiMaterial;
+    expect(material.subMaterials.map((sub) => sub?.constructor)).toContain(ShaderMaterial);
+    expect(NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3)).toBe(true);
     dispose();
   });
 

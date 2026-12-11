@@ -252,6 +252,23 @@ Grama e florzinha não vêm do Tripo. O tapete que cobre o chão é gerado no na
 
 Os modelos do Tripo ficam para as peças médias (arbusto, folhas largas), usados perto do original, e entram por lote aprovado.
 
+### 8.5. Árvores do Blender e mata fechada (implementado)
+
+As árvores novas saem de um gerador nosso no Blender, sem gasto de créditos: [`scripts/blender/env_tree_kit.py`](../scripts/blender/env_tree_kit.py) (`blender -b -P scripts/blender/env_tree_kit.py -- --out <pasta> --species carvalho`). Tronco e galhos são tubos curvos; a copa é feita de blocos (esferas em volta da ponta dos galhos) cobertos por cartões de folha encostados na superfície, com normais suavizadas para a copa ler como volume e não como placas soltas (a copa em "abas" foi recusada em 2026-12-07). Folha e casca são pintadas por código. Saída em `models/env/arvores/env_arvore_<espécie>.glb` (Draco + WebP), manifesto `env_tree_kit`.
+
+| Espécie               | Altura | Copa no jogo             | Triângulos |
+| :-------------------- | -----: | :----------------------- | ---------: |
+| carvalho              |    7 m | verde                    |        966 |
+| bordo                 |    6 m | vermelha                 |        756 |
+| bétula (casca branca) |  8,5 m | amarela                  |        902 |
+| ipê                   |    5 m | laranja                  |        644 |
+| muda                  |    3 m | verde-clara              |        434 |
+| pinheiro              |    9 m | verde-escura, em camadas |        618 |
+
+- [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts) carrega as seis espécies ao lado das árvores antigas, cada uma com sua paleta de copa; a textura da folha entra como detalhe leve sobre o degradê (`detail`).
+- [`world-foliage.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-foliage.material.ts) abre uma linha de visão: as folhas que ficam entre a câmera e o personagem (raio de 2 a 2,8 m) ou a menos de 2,5 m da câmera somem com pontilhado suave, para a mata fechada não esconder o herói.
+- Mata fechada ([`world-biome-ecology.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-biome-ecology.model.ts) e [`world-scenery.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery.model.ts)): a floresta sorteia duas peças por hexágono (`propRolls`), com mais pinheiros, três sorteios de sub-bosque (samambaia e arbusto) e tapete de grama alta; trilhas continuam abertas.
+
 ## 9. Fluxo de produção com IA (modelos 3D e texturas)
 
 > **Regra de créditos:** nenhuma geração, texturização ou remalha paga roda sem o OK escrito do responsável para aquele lote. Cada lote é proposto com o que será gerado, ferramenta e modelo, quantidade e custo estimado.

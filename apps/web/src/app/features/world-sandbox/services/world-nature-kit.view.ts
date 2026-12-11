@@ -17,18 +17,46 @@ import {
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
+const TREE_MODELS_DIR = '/assets/game/models/env/arvores';
+const TREE_LEAF_SUFFIX = '_folhas';
+const TREE_LEAF_DETAIL = 0.6;
 
 interface NatureModel {
   readonly file: string;
   readonly heightM: number;
   readonly foliage?: FoliagePalette;
+  readonly dir: string;
+  readonly detail: number;
 }
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
   file,
   heightM,
   foliage,
+  dir: NATURE_MODELS_DIR,
+  detail: 0,
 });
+
+const treeModel = (
+  species: string,
+  heightM: number,
+  [shadow, mid, light]: readonly [number, number, number],
+): NatureModel => ({
+  file: `env_arvore_${species}`,
+  heightM,
+  foliage: { shadow, mid, light },
+  dir: TREE_MODELS_DIR,
+  detail: TREE_LEAF_DETAIL,
+});
+
+const TREES = {
+  carvalho: treeModel('carvalho', 7, [0x2c5c1e, 0x568c2e, 0xa0c452]),
+  bordo: treeModel('bordo', 6, [0x781a16, 0xba3422, 0xec7840]),
+  betula: treeModel('betula', 8.5, [0x6c781e, 0xb0ac34, 0xecde6e]),
+  ipe: treeModel('ipe', 5, [0x965c18, 0xe29c28, 0xfad660]),
+  muda: treeModel('muda', 3, [0x346822, 0x649c34, 0xb0d260]),
+  pinheiro: treeModel('pinheiro', 9, [0x163e28, 0x28603a, 0x60965c]),
+} as const;
 
 const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
   ['Leaves_Pine', FOLIAGE_PALETTES.pine],
@@ -52,14 +80,20 @@ const ROCKS = [
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: [
+    TREES.carvalho,
+    TREES.carvalho,
+    TREES.muda,
+    TREES.betula,
+    TREES.bordo,
+    TREES.ipe,
     TREE_ROUND,
     TREE_TALL,
-    TREE_ROUND,
-    TREE_TALL,
-    TREE_ROUND,
-    natureModel('env_nature_twistedtree-1', 4.4),
   ],
-  pine: [natureModel('env_nature_pine-1', 6), natureModel('env_nature_pine-3', 5.4)],
+  pine: [
+    TREES.pinheiro,
+    natureModel('env_nature_pine-1', 6),
+    natureModel('env_nature_pine-3', 5.4),
+  ],
   rock: ROCKS,
   boulder: ROCKS,
   bush: [
@@ -107,6 +141,7 @@ const loadNatureContainer: NatureContainerLoader = (url, scene) => {
 };
 
 function foliagePaletteFor(model: NatureModel, material: Material): FoliagePalette | null {
+  if (material.name.endsWith(TREE_LEAF_SUFFIX)) return model.foliage ?? null;
   const match = FOLIAGE_BY_MATERIAL.find(([prefix]) => material.name.startsWith(prefix));
   if (!match) return null;
   return model.foliage ?? match[1];
@@ -126,6 +161,7 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
     material.albedoTexture,
     palette,
     model.heightM,
+    model.detail,
   );
 }
 
@@ -163,7 +199,7 @@ async function loadTemplate(
   model: NatureModel,
   loadContainer: NatureContainerLoader,
 ): Promise<Mesh> {
-  const container = await loadContainer(`${NATURE_MODELS_DIR}/${model.file}.glb`, scene);
+  const container = await loadContainer(`${model.dir}/${model.file}.glb`, scene);
   container.addAllToScene();
   const primitives = bakedPrimitives(container);
   for (const primitive of primitives) dressPrimitive(scene, model, primitive);

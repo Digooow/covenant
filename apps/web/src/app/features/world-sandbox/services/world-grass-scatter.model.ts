@@ -62,6 +62,11 @@ const SCATTER = {
   FERN_TONE_MIN: 0.72,
   FERN_TONE_SPAN: 0.22,
   SHAFT_LIFT_M: 0,
+  LOW_HEIGHT_M: 0.38,
+  LOW_HEIGHT_SPAN_M: 0.25,
+  LOW_SCALE_MIN: 0.8,
+  LOW_SCALE_SPAN: 0.5,
+  LOW_TONE: 0.78,
 } as const;
 
 const FULL_TURN = Math.PI * 2;
@@ -127,6 +132,25 @@ function scatterGrass(cell: CellContext, out: BatchWriter): void {
   }
 }
 
+function scatterLowGrass(cell: CellContext, out: BatchWriter): void {
+  const count = cellCount(cell, cell.profile.lowPerM2, cell.cover.bare);
+  for (let i = 0; i < count; i += 1) {
+    const [x, z] = jitter(cell, i, 60);
+    const scale = SCATTER.LOW_SCALE_MIN + coverNoise(x, z, 61) * SCATTER.LOW_SCALE_SPAN;
+    const height = SCATTER.LOW_HEIGHT_M + coverNoise(x, z, 62) * SCATTER.LOW_HEIGHT_SPAN_M;
+    out.add(
+      x,
+      cell.grid.at(x, z) - SCATTER.SINK_M,
+      z,
+      coverNoise(x + 0.3, z - 0.7, i + 63) * FULL_TURN,
+      scale,
+      height,
+    );
+    const [r, g, b] = grassTint(x, z, 0);
+    out.tint(r * SCATTER.LOW_TONE, g * SCATTER.LOW_TONE, b * SCATTER.LOW_TONE, 1);
+  }
+}
+
 function scatterFerns(cell: CellContext, out: BatchWriter): void {
   const count = cellCount(cell, cell.profile.undergrowthPerM2, cell.cover.forest ** 2);
   for (let i = 0; i < count; i += 1) {
@@ -185,6 +209,7 @@ export function scatterGrassTile(
       if (!cover) continue;
       const cell: CellContext = { cx, cz, cover, grid, profile };
       scatterGrass(cell, writers.grass);
+      scatterLowGrass(cell, writers.grass);
       scatterFlowers(cell, writers.flowers, far);
       scatterFerns(cell, writers.ferns);
     }

@@ -6,9 +6,11 @@ import {
   TERRAIN_SPLAT_ATTRIBUTES,
 } from './world-terrain-layers';
 import {
+  TERRAIN_CARPET,
   TERRAIN_TEXTURE_SIZES,
   TerrainSplatPlugin,
   createTerrainSplatMaterial,
+  setTerrainCarpetReach,
 } from './world-terrain-splat.material';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { type TerrainTextureArray, terrainTextureUrl } from './world-terrain-texture-array';
@@ -64,7 +66,7 @@ describe('Terrain splat material', () => {
     dispose();
   });
 
-  it('declares the three weight attributes, one array sampler and four tile uniforms', () => {
+  it('declares the three weight attributes, one array sampler, four tile uniforms and the carpet', () => {
     const { scene, dispose } = createTestScene();
     const plugin = pluginOf(scene);
     const attributes: string[] = [];
@@ -73,7 +75,33 @@ describe('Terrain splat material', () => {
     plugin?.getSamplers(samplers);
     expect(attributes).toEqual(TERRAIN_SPLAT_ATTRIBUTES.map((attribute) => attribute.name));
     expect(samplers).toEqual(['terrainLayers']);
-    expect(plugin?.getUniforms().ubo).toHaveLength(4);
+    expect(plugin?.getUniforms().ubo.map((uniform) => uniform.name)).toEqual([
+      'terrainTilesA',
+      'terrainTilesB',
+      'terrainTilesC',
+      'terrainTilesD',
+      'terrainCarpet',
+    ]);
+    dispose();
+  });
+
+  it('paints a grass carpet on soil layers that takes over where the grass blades end', () => {
+    const { scene, dispose } = createTestScene();
+    const material = createTerrainSplatMaterial(
+      scene,
+      TERRAIN_TEXTURE_SIZES.LITE,
+      PAINTED_TERRAIN_LOOK,
+      (target) => fakeLayers(target, () => true),
+    );
+    const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+    expect(plugin?.carpetReachM).toBe(TERRAIN_CARPET.DEFAULT_REACH_M);
+    setTerrainCarpetReach(material, 130);
+    expect(plugin?.carpetReachM).toBe(130);
+    const fragment = plugin?.getCustomCode('fragment') ?? {};
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('terrainCarpetColor');
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainCarpetMix');
+    expect(TERRAIN_CARPET.LAYERS).not.toContain('caminho');
+    expect(TERRAIN_CARPET.NEAR_SHARE).toBeLessThan(TERRAIN_CARPET.FAR_SHARE);
     dispose();
   });
 

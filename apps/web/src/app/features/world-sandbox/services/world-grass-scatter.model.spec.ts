@@ -35,6 +35,18 @@ describe('Grass scatter model', () => {
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.5);
   });
 
+  it('fills the forest floor gaps with short grass', () => {
+    const forestTile = { tx: -7, tz: -50 };
+    const profile = GRASS_PROFILES.ultra;
+    const scatter = scatterGrassTile(layout, forestTile, profile);
+    const without = scatterGrassTile(layout, forestTile, { ...profile, lowPerM2: 0 });
+    expect(scatter.grass.count).toBeGreaterThan(without.grass.count);
+    const heights = Array.from({ length: scatter.grass.count }, (_, i) =>
+      Math.hypot(...[4, 5, 6].map((k) => scatter.grass.matrices[i * MATRIX_FLOATS + k] ?? 0)),
+    );
+    expect(Math.min(...heights)).toBeLessThan(0.7);
+  });
+
   it('is deterministic for the same tile', () => {
     const first = scatterGrassTile(layout, meadow, GRASS_PROFILES.balanced);
     const second = scatterGrassTile(layout, meadow, GRASS_PROFILES.balanced);

@@ -49,6 +49,15 @@ describe('Ground cover model', () => {
     expect(groundCoverAt(layout, FLOWER_POINT)?.flowers).toBeGreaterThan(0.5);
   });
 
+  it('marks the soil the carpet leaves bare so short grass can fill it', () => {
+    const forest = groundCoverAt(layout, FOREST_POINT);
+    const meadow = groundCoverAt(layout, MEADOW_POINT);
+    expect(forest?.bare).toBeGreaterThan(0.3);
+    expect(meadow?.bare ?? 1).toBeLessThan(forest?.bare ?? 0);
+    expect(groundCoverAt(layout, QUARRY_POINT)?.bare ?? 0).toBe(0);
+    expect(GRASS_PROFILES.ultra.lowPerM2).toBeGreaterThan(GRASS_PROFILES.lite.lowPerM2);
+  });
+
   it('grows nothing under water', () => {
     const flooded = { ...layout, waterLevelM: Number.MAX_SAFE_INTEGER };
     expect(groundCoverAt(flooded, { x: 0, z: 0 })).toBeNull();

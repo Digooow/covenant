@@ -4,6 +4,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
+import { GRASS_LOOK } from './world-grass.material';
 import {
   PAINTED_TERRAIN_LOOK,
   TERRAIN_LAYERS,
@@ -29,6 +30,27 @@ const TERRAIN_CALM = {
   MIP_BIAS: '4.0',
 } as const;
 const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
+const CARPET_UNIFORM = 'terrainCarpet';
+
+export const TERRAIN_CARPET = {
+  LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores'],
+  DRY_LAYER: 'grama-seca',
+  NEAR_SHARE: 0.55,
+  FAR_SHARE: 0.9,
+  GAIN: 0.8,
+  DEFAULT_REACH_M: 85,
+  REACH_START_SHARE: 0.7,
+  STROKE_TILE_SHARE: 0.5,
+} as const;
+
+const glslVec3 = (hex: string): string => {
+  const { r, g, b } = Color3.FromHexString(hex);
+  return `vec3(${r.toFixed(4)}, ${g.toFixed(4)}, ${b.toFixed(4)})`;
+};
+
+const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
+const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);
+const GRASS_LAYER_INDEX = TERRAIN_LAYERS.indexOf('grama');
 
 class TerrainSplatDefines extends MaterialDefines {
   TERRAIN_SPLAT = false;
@@ -58,6 +80,16 @@ vec3 terrainPlanar(int layer, vec2 coords, float tileMetres) {
   vec2 far = mat2(0.8, -0.6, 0.6, 0.8) * coords / (tileMetres * 4.3) + 0.37;
   float macro = dot(texture(${TERRAIN_SAMPLER}, vec3(far, float(layer))).rgb, vec3(0.3333));
   return near * (0.72 + 0.56 * macro);
+}
+vec3 terrainCarpetColor(vec3 position, float dry) {
+  vec2 p = position.xz;
+  float meadow = sin(p.x * 0.045 + sin(p.y * 0.031) * 1.7) * 0.5 + sin(p.y * 0.052 + p.x * 0.013) * 0.5;
+  vec3 field = mix(${glslVec3(GRASS_LOOK.BASE)}, ${glslVec3(GRASS_LOOK.TIP)}, 0.6) * (1.0 + meadow * 0.12)
+    + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
+  field = mix(field, field * vec3(1.45, 1.0, 0.6), dry);
+  float tile = terrainTileFor(${GRASS_LAYER_INDEX}) * ${TERRAIN_CARPET.STROKE_TILE_SHARE.toFixed(2)};
+  float stroke = dot(texture(${TERRAIN_SAMPLER}, vec3(p / tile, float(${GRASS_LAYER_INDEX}))).rgb, vec3(0.3333));
+  return field * (0.8 + stroke * 0.5) * ${CARPET_UNIFORM}.z;
 }
 vec3 terrainLayerColor(int layer, vec3 position, vec3 normal) {
   float tileMetres = terrainTileFor(layer);
@@ -91,13 +123,20 @@ for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) {
   terrainColor += layerColor * sharpened;
   terrainTotal += sharpened;
 }
-baseColor.rgb = terrainColor / max(terrainTotal, 0.0001);
+float terrainRaw = 0.0;
+for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) terrainRaw += terrainWeights[layer];
+float terrainCarpetShare = (${CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + ')}) / max(terrainRaw, 0.0001);
+float terrainDry = terrainWeights[${DRY_LAYER_INDEX}] / max(terrainRaw, 0.0001);
+float terrainReach = smoothstep(${CARPET_UNIFORM}.x * ${TERRAIN_CARPET.REACH_START_SHARE.toFixed(2)}, ${CARPET_UNIFORM}.x, distance(vPositionW, vEyePosition.xyz));
+float terrainCarpetMix = terrainCarpetShare * mix(${CARPET_UNIFORM}.y, ${CARPET_UNIFORM}.w, terrainReach);
+baseColor.rgb = mix(terrainColor / max(terrainTotal, 0.0001), terrainCarpetColor(vPositionW, terrainDry), terrainCarpetMix);
 #endif
 `;
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly layers: TerrainTextureArray;
   private readonly tiles: readonly number[];
+  carpetReachM: number = TERRAIN_CARPET.DEFAULT_REACH_M;
 
   constructor(material: StandardMaterial, look: TerrainLook, layers: TerrainTextureArray) {
     super(material, 'TerrainSplat', TERRAIN_PLUGIN_PRIORITY, { TERRAIN_SPLAT: false });
@@ -135,8 +174,14 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     fragment: string;
   } {
     return {
-      ubo: TILE_UNIFORMS.map((name) => ({ name, size: FLOATS_PER_VEC4, type: 'vec4' })),
-      fragment: TILE_UNIFORMS.map((name) => `uniform vec4 ${name};`).join('\n'),
+      ubo: [...TILE_UNIFORMS, CARPET_UNIFORM].map((name) => ({
+        name,
+        size: FLOATS_PER_VEC4,
+        type: 'vec4',
+      })),
+      fragment: [...TILE_UNIFORMS, CARPET_UNIFORM]
+        .map((name) => `uniform vec4 ${name};`)
+        .join('\n'),
     };
   }
 
@@ -145,6 +190,13 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       const at = (lane: number) => this.tiles[group * FLOATS_PER_VEC4 + lane] ?? 1;
       uniformBuffer.updateFloat4(name, at(0), at(1), at(2), at(3));
     });
+    uniformBuffer.updateFloat4(
+      CARPET_UNIFORM,
+      this.carpetReachM,
+      TERRAIN_CARPET.NEAR_SHARE,
+      TERRAIN_CARPET.GAIN,
+      TERRAIN_CARPET.FAR_SHARE,
+    );
     uniformBuffer.setTexture(TERRAIN_SAMPLER, this.layers.texture);
   }
 
@@ -181,4 +233,9 @@ export function createTerrainSplatMaterial(
   material.specularColor = Color3.Black();
   TerrainSplatPlugin.attach(material, look, createLayers(scene, look, textureSize));
   return material;
+}
+
+export function setTerrainCarpetReach(material: StandardMaterial, reachM: number): void {
+  const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+  if (plugin) plugin.carpetReachM = reachM;
 }

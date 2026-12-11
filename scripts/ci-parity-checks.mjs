@@ -51,6 +51,33 @@ function findInlineSecretConditions(filePath, workflowName) {
   return errors;
 }
 
+export function findUnreapedNamedContainers(content, workflowName) {
+  const errors = [];
+  for (const match of content.matchAll(/docker run -d --name (\S+)/g)) {
+    const name = match[1];
+    const removal = content.indexOf(`docker rm -f ${name}`);
+    if (removal === -1 || removal > (match.index ?? 0)) {
+      errors.push(
+        `${workflowName} must run "docker rm -f ${name}" before "docker run --name ${name}" (self-hosted runners keep containers between jobs).`,
+      );
+    }
+  }
+  return errors;
+}
+
+export function validateWorkflowsRunnerHygiene(repoRoot) {
+  const workflowsDir = path.join(repoRoot, '.github', 'workflows');
+  if (!fs.existsSync(workflowsDir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(workflowsDir)
+    .filter((name) => name.endsWith('.yml'))
+    .flatMap((name) =>
+      findUnreapedNamedContainers(fs.readFileSync(path.join(workflowsDir, name), 'utf8'), name),
+    );
+}
+
 function validatePrismaMigrations(migrationsDir) {
   if (!fs.existsSync(migrationsDir)) {
     return ['Missing apps/api/prisma/migrations directory.'];
@@ -323,8 +350,11 @@ function runCli() {
     recordCheckResult(
       failures,
       'deploy-config',
-      validateDeployWorkflowAndEdgeConfig(REPO_ROOT),
-      '[ci-parity:deploy] PASSED: deploy.yml & Cloudflare edge headers/routes valid.',
+      [
+        ...validateDeployWorkflowAndEdgeConfig(REPO_ROOT),
+        ...validateWorkflowsRunnerHygiene(REPO_ROOT),
+      ],
+      '[ci-parity:deploy] PASSED: deploy.yml, Cloudflare edge headers/routes & runner hygiene valid.',
     );
   }
 

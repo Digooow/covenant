@@ -29,6 +29,10 @@ Add credits below for every external asset integrated under apps/web/public/asse
   - Packs: Universal Base Characters, Modular Character Outfits - Fantasy, Universal Animation Library
   - License: CC0 1.0 Universal (Public Domain)
   - Rebuilt by scripts/blender/character_kit_build.py (body split per slot, 64-bone rig, textures quantized to ATLAS-82, Draco)
+- Ready-made heroes (apps/web/public/assets/game/models/heroi/chr_heroi_*.glb, temporary):
+  - Generated with Tripo (P2.0) from previews approved by the Covenant team; kit skeleton fitted with scripts/blender/character_tripo_rig.py
+  - License: proprietary (Covenant), commercial use under the generator's terms
+  - Optimized with gltf-transform (texture 1024 WebP, Draco)
 - World ground textures (apps/web/public/assets/game/textures/terrain/tex_terreno_*.webp, temporary):
   - Generated with fal.ai (fal-ai/z-image/turbo/tiling, seamless tiling), curated and color-graded by the Covenant team
   - License: proprietary (Covenant), commercial use under the generator's terms

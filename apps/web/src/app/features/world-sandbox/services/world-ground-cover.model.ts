@@ -20,6 +20,7 @@ export interface GrassProfile {
   readonly clumpsPerM2: number;
   readonly blades: number;
   readonly flowersPerM2: number;
+  readonly lowPerM2: number;
   readonly undergrowthPerM2: number;
   readonly shaftChance: number;
 }
@@ -28,7 +29,7 @@ export const NEAR_GRID: ScatterGrid = { tileM: 8, sampleM: 2 };
 export const FAR_GRID: ScatterGrid = { tileM: 24, sampleM: 4 };
 
 const nearProfile = (
-  [radiusM, clumpsPerM2, blades]: readonly [number, number, number],
+  [radiusM, clumpsPerM2, blades, lowPerM2]: readonly [number, number, number, number],
   flowerShare: number,
   undergrowthPerM2: number,
   shaftChance: number,
@@ -39,14 +40,13 @@ const nearProfile = (
   clumpsPerM2,
   blades,
   flowersPerM2: GROUND_COVER_RULES.FLOWERS_PER_M2 * flowerShare,
+  lowPerM2,
   undergrowthPerM2,
   shaftChance,
 });
 
 const farProfile = (
-  radiusM: number,
-  clumpsPerM2: number,
-  blades: number,
+  [radiusM, clumpsPerM2, blades, lowPerM2]: readonly [number, number, number, number],
   flowerShare: number,
 ): GrassProfile => ({
   grid: FAR_GRID,
@@ -55,6 +55,7 @@ const farProfile = (
   clumpsPerM2,
   blades,
   flowersPerM2: GROUND_COVER_RULES.FLOWERS_PER_M2 * flowerShare,
+  lowPerM2,
   undergrowthPerM2: 0,
   shaftChance: 0,
 });
@@ -68,15 +69,15 @@ export const GROUND_COVER_RULES = {
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([48, 14, 14], 1, 0.9, 0.6),
-  balanced: nearProfile([34, 10, 11], 0.7, 0.6, 0.35),
-  lite: nearProfile([20, 7, 8], 0.45, 0.35, 0),
+  ultra: nearProfile([48, 14, 14, 9], 1, 0.9, 0.6),
+  balanced: nearProfile([34, 10, 11, 6], 0.7, 0.6, 0.35),
+  lite: nearProfile([20, 7, 8, 3], 0.45, 0.35, 0),
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile(130, 1.1, 6, 0.25),
-  balanced: farProfile(85, 0.9, 5, 0.18),
-  lite: farProfile(45, 0.7, 4, 0.12),
+  ultra: farProfile([130, 1.1, 6, 0.6], 0.25),
+  balanced: farProfile([85, 0.9, 5, 0.45], 0.18),
+  lite: farProfile([45, 0.7, 4, 0.3], 0.12),
 };
 
 export interface GroundCover {
@@ -85,6 +86,7 @@ export interface GroundCover {
   readonly dry: number;
   readonly forest: number;
   readonly flowers: number;
+  readonly bare: number;
 }
 
 export function coverNoise(x: number, z: number, salt: number): number {
@@ -106,6 +108,7 @@ export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): Groun
     dry: carpet * dryness,
     forest: ferns * soil,
     flowers: flowers * soil,
+    bare: Math.max(0, soil - carpet),
   };
 }
 

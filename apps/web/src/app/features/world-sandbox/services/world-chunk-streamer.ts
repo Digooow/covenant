@@ -42,6 +42,7 @@ export interface WorldChunkStreamer {
   readonly loadedCount: () => number;
   readonly farTileCount: () => number;
   readonly useNatureKit: (kit: NatureKit) => void;
+  readonly terrainMaterial: StandardMaterial;
   readonly dispose: () => void;
 }
 
@@ -208,6 +209,7 @@ export function createWorldChunkStreamer(
       context.nature = kit;
       for (const id of loaded.keys()) staleScenery.add(id);
     },
+    terrainMaterial: context.material,
     dispose: releaseAll,
   };
 }

@@ -29,6 +29,10 @@
   overflow: hidden;
 }
 
+.creator-segmented--wrap {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+
 .creator-model-card {
   min-block-size: 2.125rem;
   padding: 0.35rem 0.5rem;

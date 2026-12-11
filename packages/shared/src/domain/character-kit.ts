@@ -10,6 +10,7 @@ import {
   type CharacterOutfitStyle,
   type CharacterSkinTone,
 } from './character-presets';
+import { type CharacterHeroModel, characterHeroFile } from './character-hero';
 import { CHARACTER_HAIR_COLOR_HEX, CHARACTER_SKIN_TONE_HEX } from './character-kit-choices';
 
 export const CHARACTER_KIT_BASE_URL = '/assets/game/models/kit';
@@ -59,6 +60,8 @@ export type CharacterKitEquipment = Readonly<Partial<Record<CharacterKitSlot, Ch
 
 export interface CharacterKitLoadout {
   readonly lod: CharacterKitLod;
+  /** Herói pronto (modelo inteiro): quando presente, substitui corpo, roupas e cabelo do kit. */
+  readonly heroModel: CharacterHeroModel | null;
   readonly bodyModel: CharacterBodyModel;
   readonly hair: CharacterKitHair | null;
   readonly equipment: CharacterKitEquipment;
@@ -72,6 +75,7 @@ export interface CharacterKitLook {
   readonly hairStyle: CharacterHairStyle;
   readonly hairColor: CharacterHairColor;
   readonly outfitStyle: CharacterOutfitStyle;
+  readonly heroModel?: CharacterHeroModel | null;
 }
 
 export const DEFAULT_CHARACTER_KIT_LOOK: CharacterKitLook = {
@@ -92,6 +96,8 @@ const HAIR_BY_STYLE: Readonly<
   hooded: { male: 'buzzed', female: 'buzzedfemale' },
   shaved: { male: 'buzzed', female: 'buzzedfemale' },
 };
+
+const NO_EQUIPMENT: CharacterKitEquipment = {};
 
 const FULL_RANGER: CharacterKitEquipment = {
   head: 'ranger',
@@ -118,6 +124,12 @@ const CLIP_BY_LOCOMOTION: Readonly<Record<AvatarLocomotion, CharacterKitClip>> =
 
 export function characterKitClipFor(locomotion: AvatarLocomotion): CharacterKitClip {
   return CLIP_BY_LOCOMOTION[locomotion];
+}
+
+/** Arquivo do corpo: o herói pronto, se escolhido, ou o corpo-base do kit. */
+export function characterKitLoadoutBodyFile(loadout: CharacterKitLoadout): string {
+  if (loadout.heroModel) return characterHeroFile(loadout.heroModel);
+  return characterKitBodyFile(loadout.bodyModel, loadout.lod);
 }
 
 export function characterKitBodyFile(bodyModel: CharacterBodyModel, lod: CharacterKitLod): string {
@@ -167,19 +179,37 @@ export function characterKitPartFiles(loadout: CharacterKitLoadout): CharacterKi
   return parts;
 }
 
+function kitEquipmentFor(look: CharacterKitLook): CharacterKitEquipment {
+  if (look.hairStyle === 'hooded') return FULL_RANGER;
+  return EQUIPMENT_BY_OUTFIT[look.outfitStyle];
+}
+
 export function resolveCharacterKitLoadout(
   look: CharacterKitLook,
   lod: CharacterKitLod,
 ): CharacterKitLoadout {
-  const hooded = look.hairStyle === 'hooded';
+  const heroModel = look.heroModel ?? null;
   return {
     lod,
+    heroModel,
     bodyModel: look.bodyModel,
-    hair: HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
-    equipment: hooded ? FULL_RANGER : EQUIPMENT_BY_OUTFIT[look.outfitStyle],
+    hair: heroModel ? null : HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
+    equipment: heroModel ? NO_EQUIPMENT : kitEquipmentFor(look),
     skinColorHex: CHARACTER_SKIN_TONE_HEX[look.skinTone],
     hairColorHex: CHARACTER_HAIR_COLOR_HEX[look.hairColor],
   };
+}
+
+/** Chave estável de um visual: muda sempre que algo visível do personagem muda. */
+export function characterKitLookKey(look: CharacterKitLook): string {
+  return [
+    look.heroModel ?? 'kit',
+    look.bodyModel,
+    look.skinTone,
+    look.hairStyle,
+    look.hairColor,
+    look.outfitStyle,
+  ].join('|');
 }
 
 function seededIndex(seed: string, salt: number, size: number): number {

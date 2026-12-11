@@ -11,7 +11,7 @@ import {
   type CharacterKitClip,
   type CharacterKitLoadout,
   characterKitAnimationFile,
-  characterKitBodyFile,
+  characterKitLoadoutBodyFile,
   characterKitClipFor,
   characterKitPartFiles,
 } from '@covenant/shared';
@@ -108,7 +108,7 @@ export async function createCharacterAvatar(
 ): Promise<CharacterAvatar> {
   const parts = characterKitPartFiles(loadout);
   const [bodyContainer, animations, ...partContainers] = await Promise.all([
-    assets.load(characterKitBodyFile(loadout.bodyModel, loadout.lod)),
+    assets.load(characterKitLoadoutBodyFile(loadout)),
     assets.load(characterKitAnimationFile()),
     ...parts.map((part) => assets.load(part.url)),
   ]);

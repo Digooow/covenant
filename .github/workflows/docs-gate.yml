@@ -30,7 +30,7 @@ concurrency:
 jobs:
   docs-gate:
     name: Docs Gate (Gitleaks, Anti-IP Boundaries & Secrets)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Checkout repository

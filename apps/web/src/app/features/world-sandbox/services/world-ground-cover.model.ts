@@ -8,8 +8,15 @@ import {
 import { blendCarpet, carpetSoil, sharpenBiomeWeights } from './world-biome-ecology.model';
 import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
 
+export interface ScatterGrid {
+  readonly tileM: number;
+  readonly sampleM: number;
+}
+
 export interface GrassProfile {
+  readonly grid: ScatterGrid;
   readonly radiusM: number;
+  readonly widen: number;
   readonly clumpsPerM2: number;
   readonly blades: number;
   readonly flowersPerM2: number;
@@ -17,33 +24,59 @@ export interface GrassProfile {
   readonly shaftChance: number;
 }
 
-const grassProfile = (
-  radiusM: number,
-  clumpsPerM2: number,
-  blades: number,
+export const NEAR_GRID: ScatterGrid = { tileM: 8, sampleM: 2 };
+export const FAR_GRID: ScatterGrid = { tileM: 24, sampleM: 4 };
+
+const nearProfile = (
+  [radiusM, clumpsPerM2, blades]: readonly [number, number, number],
+  flowerShare: number,
   undergrowthPerM2: number,
   shaftChance: number,
 ): GrassProfile => ({
+  grid: NEAR_GRID,
   radiusM,
+  widen: 1,
   clumpsPerM2,
   blades,
-  flowersPerM2: GROUND_COVER_RULES.FLOWERS_PER_M2,
+  flowersPerM2: GROUND_COVER_RULES.FLOWERS_PER_M2 * flowerShare,
   undergrowthPerM2,
   shaftChance,
 });
 
+const farProfile = (
+  radiusM: number,
+  clumpsPerM2: number,
+  blades: number,
+  flowerShare: number,
+): GrassProfile => ({
+  grid: FAR_GRID,
+  radiusM,
+  widen: GROUND_COVER_RULES.FAR_WIDEN,
+  clumpsPerM2,
+  blades,
+  flowersPerM2: GROUND_COVER_RULES.FLOWERS_PER_M2 * flowerShare,
+  undergrowthPerM2: 0,
+  shaftChance: 0,
+});
+
 export const GROUND_COVER_RULES = {
-  TILE_M: 8,
-  SAMPLE_M: 2,
   SHORE_MARGIN_M: 0.2,
+  FAR_WIDEN: 2.2,
+  CROSSFADE_M: 8,
   FLOWERS_PER_M2: 2.5,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: grassProfile(48, 14, 14, 0.9, 0.6),
-  balanced: grassProfile(34, 10, 11, 0.6, 0.35),
-  lite: grassProfile(20, 7, 8, 0.35, 0),
+  ultra: nearProfile([48, 14, 14], 1, 0.9, 0.6),
+  balanced: nearProfile([34, 10, 11], 0.7, 0.6, 0.35),
+  lite: nearProfile([20, 7, 8], 0.45, 0.35, 0),
+};
+
+export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
+  ultra: farProfile(130, 1.1, 6, 0.25),
+  balanced: farProfile(85, 0.9, 5, 0.18),
+  lite: farProfile(45, 0.7, 4, 0.12),
 };
 
 export interface GroundCover {

@@ -3,7 +3,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 
@@ -12,8 +12,14 @@ export const GRASS_LOOK = {
   TIP: '#a4cc4c',
   GROUND: '#6a9c40',
   SHAFT: '#ffedad',
-  FADE_START_SHARE: 0.5,
 } as const;
+
+export interface GrassMaterialOptions {
+  readonly name: string;
+  readonly fade: readonly [inStart: number, inEnd: number, outStart: number, outEnd: number];
+  readonly edgeBlend: boolean;
+  readonly flowerKit: boolean;
+}
 
 const GRASS_VERTEX = `
 precision highp float;
@@ -21,11 +27,15 @@ attribute vec3 position;
 attribute vec3 normal;
 attribute vec2 uv;
 attribute vec4 tint;
+#ifdef FLOWER_KIT
+attribute vec2 uv2;
+#endif
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
 uniform float time;
 uniform vec3 cameraPos;
-uniform vec2 fade;
+uniform vec4 fade;
+uniform float edgeBlend;
 varying float vHeight;
 varying float vHead;
 varying vec4 vTint;
@@ -37,10 +47,13 @@ void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
   float dist = distance(root.xz, cameraPos.xz);
-  float shrink = 1.0 - smoothstep(fade.x, fade.y, dist);
-  vEdge = smoothstep(fade.x * 0.8, fade.y, dist);
+  float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist));
+  vEdge = smoothstep(fade.z * 0.8, fade.w, dist) * edgeBlend;
   vec3 local = position;
   local.y *= shrink;
+#ifdef FLOWER_KIT
+  if (uv2.x > -0.5 && abs(uv2.x - tint.a) > 0.5) local = vec3(0.0);
+#endif
   vec4 worldPos = finalWorld * vec4(local, 1.0);
   float h = uv.y;
   float gust = sin(time * 0.7 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5;
@@ -67,7 +80,6 @@ uniform vec3 sunDirection;
 uniform vec3 fogColor;
 uniform float fogDensity;
 uniform vec3 groundColor;
-uniform vec2 fade;
 varying vec2 vRoot;
 varying float vEdge;
 varying float vHeight;
@@ -81,17 +93,26 @@ void main(void) {
   if (!gl_FrontFacing) n = -n;
   vec3 lifted = n + vec3(0.0, 0.6, 0.0);
   float sun = clamp(dot(lifted / max(length(lifted), 0.0001), -sunDirection), 0.0, 1.0);
-  vec3 grassTint = mix(vec3(1.0), vTint.rgb, vTint.a);
+#ifdef FLOWER_KIT
+  vec3 grassTint = vec3(1.0);
+#else
+  vec3 grassTint = mix(vec3(1.0), vTint.rgb, clamp(vTint.a, 0.0, 1.0));
+#endif
   vec3 blade = mix(baseColor, tipColor, pow(h, 0.9)) * grassTint;
-  vec3 color = mix(blade, vTint.rgb * (0.75 + h * 0.4), vHead);
+  vec3 paint = vTint.rgb;
+  paint = mix(paint, vec3(1.0, 0.8, 0.16), step(1.5, vHead));
+  paint = mix(paint, vec3(0.97, 0.96, 0.9), step(2.5, vHead));
+  paint = mix(paint, vec3(0.22, 0.15, 0.08), step(3.5, vHead));
+  float petal = step(0.5, vHead);
+  vec3 color = mix(blade, paint * (0.75 + h * 0.4), petal);
   float light = 0.86 + sun * 0.3 + h * h * 0.12;
   float ao = mix(0.8, 1.0, smoothstep(0.0, 0.5, h));
-  color *= light * mix(ao, 1.0, vHead);
+  color *= light * mix(ao, 1.0, petal);
   float meadow = sin(vRoot.x * 0.045 + sin(vRoot.y * 0.031) * 1.7) * 0.5 + sin(vRoot.y * 0.052 + vRoot.x * 0.013) * 0.5;
   vec3 field = mix(baseColor, tipColor, 0.7) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
-  float calm = smoothstep(6.0, fade.y * 0.8, vDist) * 0.65 * (1.0 - vHead);
+  float calm = smoothstep(6.0, 40.0, vDist) * 0.65 * (1.0 - petal);
   color = mix(color, field * light, calm);
-  color = mix(color, groundColor, vEdge * (1.0 - vHead) * 0.85);
+  color = mix(color, groundColor, vEdge * (1.0 - petal) * 0.85);
   float fogAmount = 1.0 - exp(-vDist * fogDensity);
   gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);
 }
@@ -144,19 +165,21 @@ function trackFrame(scene: Scene, material: ShaderMaterial, perFrame: () => void
   material.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer));
 }
 
-export function createGrassMaterial(scene: Scene, radiusM: number): ShaderMaterial {
+export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions): ShaderMaterial {
   const material = new ShaderMaterial(
-    'world-grass-field',
+    options.name,
     scene,
     { vertexSource: GRASS_VERTEX, fragmentSource: GRASS_FRAGMENT },
     {
-      attributes: ['position', 'normal', 'uv', 'tint'],
+      attributes: ['position', 'normal', 'uv', 'tint', ...(options.flowerKit ? ['uv2'] : [])],
+      defines: options.flowerKit ? ['#define FLOWER_KIT'] : [],
       uniforms: [
         'world',
         'viewProjection',
         'time',
         'cameraPos',
         'fade',
+        'edgeBlend',
         'baseColor',
         'tipColor',
         'sunDirection',
@@ -171,7 +194,8 @@ export function createGrassMaterial(scene: Scene, radiusM: number): ShaderMateri
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));
   material.setColor3('tipColor', Color3.FromHexString(GRASS_LOOK.TIP));
   material.setColor3('groundColor', Color3.FromHexString(GRASS_LOOK.GROUND));
-  material.setVector2('fade', new Vector2(radiusM * GRASS_LOOK.FADE_START_SHARE, radiusM));
+  material.setVector4('fade', new Vector4(...options.fade));
+  material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
   material.backFaceCulling = false;
   trackFrame(scene, material, () => {
     material.setColor3('fogColor', scene.fogColor);

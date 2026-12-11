@@ -1,6 +1,11 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
-import { GRASS_PROFILES, GROUND_COVER_RULES } from './world-ground-cover.model';
-import { MATRIX_FLOATS, TINT_FLOATS, scatterGrassTile } from './world-grass-scatter.model';
+import { FAR_GRASS_PROFILES, GRASS_PROFILES, NEAR_GRID } from './world-ground-cover.model';
+import {
+  MATRIX_FLOATS,
+  TINT_FLOATS,
+  grassHeightAt,
+  scatterGrassTile,
+} from './world-grass-scatter.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const meadow = { tx: -39, tz: 2 };
@@ -12,6 +17,22 @@ describe('Grass scatter model', () => {
     expect(scatter.grass.matrices).toHaveLength(scatter.grass.count * MATRIX_FLOATS);
     expect(scatter.grass.tints).toHaveLength(scatter.grass.count * TINT_FLOATS);
     expect(scatter.flowers.count).toBeGreaterThan(0);
+  });
+
+  it('fills a far tile with fewer, wider clumps per square metre', () => {
+    const far = scatterGrassTile(layout, { tx: -13, tz: 0 }, FAR_GRASS_PROFILES.ultra);
+    const near = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
+    const farDensity = far.grass.count / FAR_GRASS_PROFILES.ultra.grid.tileM ** 2;
+    const nearDensity = near.grass.count / NEAR_GRID.tileM ** 2;
+    expect(far.grass.count).toBeGreaterThan(0);
+    expect(farDensity).toBeLessThan(nearDensity);
+    expect(far.ferns.count).toBe(0);
+  });
+
+  it('grows taller grass in dry and forest ground than on a lawn', () => {
+    expect(grassHeightAt(10, 10, 1, 1)).toBeGreaterThan(grassHeightAt(10, 10, 0, 0));
+    const heights = Array.from({ length: 40 }, (_, i) => grassHeightAt(i * 7, i * 3, 0, 0));
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.5);
   });
 
   it('is deterministic for the same tile', () => {
@@ -29,7 +50,7 @@ describe('Grass scatter model', () => {
 
   it('keeps every clump inside its tile', () => {
     const { grass } = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
-    const size = GROUND_COVER_RULES.TILE_M;
+    const size = NEAR_GRID.tileM;
     for (let i = 0; i < grass.count; i += 1) {
       const x = grass.matrices[i * MATRIX_FLOATS + 12] ?? Number.NaN;
       const z = grass.matrices[i * MATRIX_FLOATS + 14] ?? Number.NaN;

@@ -70,3 +70,17 @@ test('API image leaves the web music out of the Docker build context', () => {
   const dockerignore = fs.readFileSync(path.join(REPO_ROOT, '.dockerignore'), 'utf8');
   assert.ok(dockerignore.split(/\r?\n/).includes('apps/web/public/assets/game/audio'));
 });
+
+test('every workflow job can move to the self-hosted runner through vars.CI_RUNNER', () => {
+  for (const name of ['ci.yml', 'deploy.yml', 'docs-gate.yml']) {
+    const runsOn = readWorkflow(name).match(/^ {4}runs-on:.*$/gm) ?? [];
+    assert.ok(runsOn.length > 0, `${name}: no jobs found.`);
+    for (const line of runsOn) {
+      assert.equal(
+        line.trim(),
+        "runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}",
+        `${name}: ${line}`,
+      );
+    }
+  }
+});

@@ -63,7 +63,7 @@ export function seededUnit(seed: number): number {
   return value - Math.floor(value);
 }
 
-function pushBlade(geo: PlantGeometry, base: Vec3, size: Vec3, yaw: number): void {
+export function pushBlade(geo: PlantGeometry, base: Vec3, size: Vec3, yaw: number): void {
   const [height, width, lean] = size;
   const start = geo.positions.length / 3;
   const dx = Math.cos(yaw);
@@ -87,17 +87,17 @@ function pushBlade(geo: PlantGeometry, base: Vec3, size: Vec3, yaw: number): voi
   }
 }
 
-export function grassClumpGeometry(blades: number): PlantGeometry {
+export function grassClumpGeometry(blades: number, widen = 1): PlantGeometry {
   const geo = emptyGeometry();
   for (let i = 0; i < blades; i += 1) {
-    const radius = Math.sqrt(seededUnit(i + 1)) * BLADE.SPREAD_M;
+    const radius = Math.sqrt(seededUnit(i + 1)) * BLADE.SPREAD_M * Math.sqrt(widen);
     const angle = seededUnit(i + 7) * Math.PI * 2;
     pushBlade(
       geo,
       [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
       [
         BLADE.HEIGHT_MIN_M + seededUnit(i + 13) * BLADE.HEIGHT_SPAN_M,
-        BLADE.WIDTH_MIN_M + seededUnit(i + 3) * BLADE.WIDTH_SPAN_M,
+        (BLADE.WIDTH_MIN_M + seededUnit(i + 3) * BLADE.WIDTH_SPAN_M) * widen,
         BLADE.LEAN_MIN_M + seededUnit(i + 5) * BLADE.LEAN_SPAN_M,
       ],
       seededUnit(i + 21) * Math.PI,

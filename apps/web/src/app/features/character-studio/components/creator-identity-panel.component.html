@@ -22,7 +22,35 @@
     </div>
   </fieldset>
 
-  <cov-creator-appearance-picker />
+  <fieldset class="creator-fieldset creator-hairline">
+    <legend class="creator-section-label">Modelo</legend>
+    <div class="creator-segmented creator-segmented--wrap">
+      <button
+        type="button"
+        class="creator-model-card creator-hero-card"
+        [class.is-selected]="selectedHero() === null"
+        [attr.aria-pressed]="selectedHero() === null"
+        (click)="onHeroSelect(null)"
+      >
+        Personalizável
+      </button>
+      @for (hero of heroes(); track hero.key) {
+        <button
+          type="button"
+          class="creator-model-card creator-hero-card"
+          [class.is-selected]="selectedHero() === hero.key"
+          [attr.aria-pressed]="selectedHero() === hero.key"
+          (click)="onHeroSelect(hero.key)"
+        >
+          {{ hero.label }}
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  @if (selectedHero() === null) {
+    <cov-creator-appearance-picker />
+  }
 
   <fieldset class="creator-fieldset">
     <legend class="creator-section-label">Origem de Largada (Cosmética)</legend>

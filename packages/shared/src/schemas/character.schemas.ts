@@ -15,6 +15,7 @@ import {
   CHARACTER_PRESENCE_MODES,
   CHARACTER_SKIN_TONES,
 } from '../domain/character-presets';
+import { CHARACTER_HERO_MODELS } from '../domain/character-hero';
 import { sumAttributeAllocation } from '../domain/character-rules';
 
 export const CharacterIdParamSchema = z.uuid('Identificador de personagem inválido.');
@@ -44,6 +45,7 @@ export const CharacterAppearanceSchema = z
     hairColor: z.enum(CHARACTER_HAIR_COLORS).default('obsidian'),
     outfitStyle: z.enum(CHARACTER_OUTFIT_STYLES).default('tunic'),
     outfitColor: z.enum(CHARACTER_OUTFIT_COLORS).default('forest'),
+    heroModel: z.enum(CHARACTER_HERO_MODELS).nullable().optional(),
   })
   .strict();
 

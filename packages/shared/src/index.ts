@@ -22,6 +22,15 @@ export * from './schemas/book.schemas';
 export * from './schemas/world-sync.schemas';
 export * from './domain/world-movement-rules';
 export {
+  CHARACTER_HERO_BASE_URL,
+  CHARACTER_HERO_META,
+  CHARACTER_HERO_MODELS,
+  characterHeroFile,
+  characterHeroesFor,
+  type CharacterHeroMeta,
+  type CharacterHeroModel,
+} from './domain/character-hero';
+export {
   CHARACTER_KIT_BASE_URL,
   CHARACTER_KIT_CLIPS,
   CHARACTER_KIT_HAIRS,
@@ -33,6 +42,8 @@ export {
   characterKitBodyFile,
   characterKitClipFor,
   characterKitHairFile,
+  characterKitLoadoutBodyFile,
+  characterKitLookKey,
   characterKitOutfitFile,
   characterKitPartFiles,
   resolveCharacterKitLoadout,

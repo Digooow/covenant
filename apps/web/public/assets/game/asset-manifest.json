@@ -421,6 +421,17 @@
       "createdAt": "2026-12-05"
     },
     {
+      "id": "chr_heroi_modelos",
+      "kind": "model",
+      "source": "ia-tripo",
+      "temporary": true,
+      "author": "Covenant (gerado com Tripo P2.0 a partir de prévias aprovadas; esqueleto do kit aplicado no Blender)",
+      "license": "proprietario",
+      "description": "Heróis prontos escolhidos no Estúdio, cada um como modelo inteiro (~10 mil triângulos, textura 1024 WebP, Draco) com o esqueleto de 64 ossos do kit, para usar as animações do kit",
+      "files": ["models/heroi/chr_heroi_homem-a.glb", "models/heroi/chr_heroi_mulher-a.glb"],
+      "createdAt": "2026-12-11"
+    },
+    {
       "id": "chr_kit_bodys",
       "kind": "model",
       "source": "terceiro-cc0",

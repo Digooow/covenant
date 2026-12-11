@@ -8,6 +8,12 @@ install_system() {
   apt-get update -y
   apt-get install -y git curl jq unzip zip ca-certificates gnupg build-essential libicu-dev libkrb5-3 zlib1g
 
+  echo "== Node.js 22 (jobs que rodam node sem setup-node)"
+  if ! node --version 2>/dev/null | grep -q '^v22\.'; then
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    apt-get install -y nodejs
+  fi
+
   echo "== Docker"
   if docker info >/dev/null 2>&1; then
     echo "Docker já responde (Docker Desktop com integração WSL ou Docker Engine)."
@@ -41,7 +47,7 @@ install_runner() {
   local name="${RUNNER_NAME:-$(hostname)-wsl}"
   local dir="${RUNNER_DIR:-$HOME/actions-runner}"
   local version="${RUNNER_VERSION:-}"
-  for tool in git curl jq docker google-chrome az; do
+  for tool in git curl jq node docker google-chrome az; do
     command -v "$tool" >/dev/null 2>&1 || {
       echo "Falta $tool: rode antes 'wsl -u root -- bash $0'." >&2
       exit 1

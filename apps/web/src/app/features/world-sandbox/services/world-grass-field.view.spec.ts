@@ -1,8 +1,8 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
-import { GRASS_PROFILES } from './world-ground-cover.model';
-import { createGrassField, tilesAround } from './world-grass-field.view';
+import { GRASS_PROFILES, NEAR_GRID } from './world-ground-cover.model';
+import { GRASS_STREAMING, createGrassField, tilesAround } from './world-grass-field.view';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
   const engine = new NullEngine();
@@ -20,21 +20,21 @@ const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
 describe('Grass field view', () => {
   it('orders wanted tiles from the nearest outwards', () => {
-    const tiles = tilesAround(0, 0, GRASS_PROFILES.lite.radiusM);
+    const tiles = tilesAround(0, 0, GRASS_PROFILES.lite.radiusM, NEAR_GRID.tileM);
     expect(tiles.length).toBeGreaterThan(4);
     expect(tiles[0]?.distance).toBeLessThanOrEqual(tiles.at(-1)?.distance ?? 0);
   });
 
-  it('streams one tile per update and drops tiles left behind', () => {
+  it('streams a fixed budget of tiles per update and drops tiles left behind', () => {
     const { scene, dispose } = createTestScene();
     const field = createGrassField(scene, layout, 'lite');
     field.update(-309, 20);
     field.update(-309, 20);
-    expect(field.tileCount()).toBe(2);
+    expect(field.tileCount()).toBe(GRASS_STREAMING.BUILDS_PER_FRAME * 2);
     const meshes = scene.meshes.filter((mesh) => mesh.name.startsWith('world-grass-'));
     expect(meshes.length).toBeGreaterThan(0);
     field.update(5000, 5000);
-    expect(field.tileCount()).toBe(1);
+    expect(field.tileCount()).toBe(GRASS_STREAMING.BUILDS_PER_FRAME);
     dispose();
   });
 
@@ -45,7 +45,7 @@ describe('Grass field view', () => {
     field.dispose();
     expect(field.tileCount()).toBe(0);
     expect(scene.meshes.filter((mesh) => mesh.name.startsWith('world-'))).toHaveLength(0);
-    expect(scene.materials.some((material) => material.name === 'world-grass-field')).toBe(false);
+    expect(scene.materials.some((material) => material.name.startsWith('world-'))).toBe(false);
     dispose();
   });
 });

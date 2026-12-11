@@ -9,8 +9,7 @@ Uso: python character_tripo_rig.py -- <kit_body.glb> <tripo.glb> <saida.glb> [--
 import math
 import sys
 
-import bpy  # noqa: I001 (o bpy precisa vir antes do bmesh fora do Blender)
-import bmesh
+import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -100,11 +99,10 @@ for o in tri_objs:
 bpy.context.view_layer.objects.active = tri
 tri.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-_bm = bmesh.new()
-_bm.from_mesh(tri.data)
-bmesh.ops.remove_doubles(_bm, verts=_bm.verts, dist=1e-5)
-_bm.to_mesh(tri.data)
-_bm.free()
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.remove_doubles(threshold=1e-5)
+bpy.ops.object.mode_set(mode='OBJECT')
 P0 = np.array([v.co for v in tri.data.vertices])
 height = P0[:, 2].max() - P0[:, 2].min()
 scale = kit_top / height

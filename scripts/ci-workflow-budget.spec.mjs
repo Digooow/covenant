@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { findUnreapedNamedContainers } from './ci-parity-checks.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
@@ -83,4 +84,18 @@ test('every workflow job can move to the self-hosted runner through vars.CI_RUNN
       );
     }
   }
+});
+
+test('named CI containers are removed before reuse on the persistent self-hosted runner', () => {
+  const run = 'docker run -d --name covenant-ci-s3 -p 9000:9000 img';
+  assert.equal(findUnreapedNamedContainers(run, 'ci.yml').length, 1);
+  assert.equal(
+    findUnreapedNamedContainers(`${run}\ndocker rm -f covenant-ci-s3`, 'ci.yml').length,
+    1,
+  );
+  assert.deepEqual(
+    findUnreapedNamedContainers(`docker rm -f covenant-ci-s3\n${run}`, 'ci.yml'),
+    [],
+  );
+  assert.match(readWorkflow('ci.yml'), /if: always\(\)\n\s+run: docker rm -f covenant-ci-s3/);
 });

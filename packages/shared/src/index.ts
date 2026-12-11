@@ -27,14 +27,11 @@ export {
   CHARACTER_KIT_HAIRS,
   CHARACTER_KIT_LODS,
   CHARACTER_KIT_OUTFITS,
-  CHARACTER_FACE_KIT_LODS,
   CHARACTER_KIT_SLOTS,
   DEFAULT_CHARACTER_KIT_LOOK,
   characterKitAnimationFile,
   characterKitBodyFile,
   characterKitClipFor,
-  characterKitFaceFile,
-  characterKitLookKey,
   characterKitHairFile,
   characterKitOutfitFile,
   characterKitPartFiles,
@@ -42,7 +39,6 @@ export {
   seededCharacterKitLook,
   type CharacterKitClip,
   type CharacterKitEquipment,
-  type CharacterKitFaceLoadout,
   type CharacterKitHair,
   type CharacterKitLoadout,
   type CharacterKitLod,
@@ -67,4 +63,3 @@ export * from './domain/world-terrain-field';
 export * from './domain/world-terrain-surface';
 export * from './domain/world-biome-field';
 export * from './domain/world-relief-field';
-export * from './domain/character-face';

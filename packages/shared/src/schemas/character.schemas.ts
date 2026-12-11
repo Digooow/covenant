@@ -15,16 +15,6 @@ import {
   CHARACTER_PRESENCE_MODES,
   CHARACTER_SKIN_TONES,
 } from '../domain/character-presets';
-import {
-  CHARACTER_BROWS,
-  CHARACTER_EARS,
-  CHARACTER_EYE_COLORS,
-  CHARACTER_EYE_SHAPES,
-  CHARACTER_FACE_SHAPES,
-  CHARACTER_MOUTHS,
-  CHARACTER_NOSES,
-  DEFAULT_CHARACTER_FACE,
-} from '../domain/character-face';
 import { sumAttributeAllocation } from '../domain/character-rules';
 
 export const CharacterIdParamSchema = z.uuid('Identificador de personagem inválido.');
@@ -54,13 +44,6 @@ export const CharacterAppearanceSchema = z
     hairColor: z.enum(CHARACTER_HAIR_COLORS).default('obsidian'),
     outfitStyle: z.enum(CHARACTER_OUTFIT_STYLES).default('tunic'),
     outfitColor: z.enum(CHARACTER_OUTFIT_COLORS).default('forest'),
-    faceShape: z.enum(CHARACTER_FACE_SHAPES).default(DEFAULT_CHARACTER_FACE.faceShape),
-    nose: z.enum(CHARACTER_NOSES).default(DEFAULT_CHARACTER_FACE.nose),
-    mouth: z.enum(CHARACTER_MOUTHS).default(DEFAULT_CHARACTER_FACE.mouth),
-    eyeShape: z.enum(CHARACTER_EYE_SHAPES).default(DEFAULT_CHARACTER_FACE.eyeShape),
-    ears: z.enum(CHARACTER_EARS).default(DEFAULT_CHARACTER_FACE.ears),
-    brows: z.enum(CHARACTER_BROWS).default(DEFAULT_CHARACTER_FACE.brows),
-    eyeColor: z.enum(CHARACTER_EYE_COLORS).default(DEFAULT_CHARACTER_FACE.eyeColor),
   })
   .strict();
 

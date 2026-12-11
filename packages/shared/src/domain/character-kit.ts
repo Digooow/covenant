@@ -10,17 +10,6 @@ import {
   type CharacterOutfitStyle,
   type CharacterSkinTone,
 } from './character-presets';
-import {
-  type AtlasCell,
-  CHARACTER_EYE_COLOR_ROW,
-  CHARACTER_FACE_SHAPE_MORPHS,
-  CHARACTER_HAIR_COLOR_ATLAS_CELL,
-  CHARACTER_SKIN_TONE_ATLAS_ROW,
-  type CharacterFaceLook,
-  type CharacterFaceMorphWeights,
-  characterFacePieceGroups,
-  pickCharacterFace,
-} from './character-face';
 import { CHARACTER_HAIR_COLOR_HEX, CHARACTER_SKIN_TONE_HEX } from './character-kit-choices';
 
 export const CHARACTER_KIT_BASE_URL = '/assets/game/models/kit';
@@ -68,19 +57,8 @@ export type CharacterKitClip = (typeof CHARACTER_KIT_CLIPS)[number];
 
 export type CharacterKitEquipment = Readonly<Partial<Record<CharacterKitSlot, CharacterKitOutfit>>>;
 
-export const CHARACTER_FACE_KIT_LODS: readonly CharacterKitLod[] = ['studio'];
-
-export interface CharacterKitFaceLoadout {
-  readonly files: readonly string[];
-  readonly morphs: CharacterFaceMorphWeights;
-  readonly skinRow: number;
-  readonly irisRow: number;
-  readonly browCell: AtlasCell;
-}
-
 export interface CharacterKitLoadout {
   readonly lod: CharacterKitLod;
-  readonly face: CharacterKitFaceLoadout | null;
   readonly bodyModel: CharacterBodyModel;
   readonly hair: CharacterKitHair | null;
   readonly equipment: CharacterKitEquipment;
@@ -88,7 +66,7 @@ export interface CharacterKitLoadout {
   readonly hairColorHex: string;
 }
 
-export interface CharacterKitLook extends Partial<CharacterFaceLook> {
+export interface CharacterKitLook {
   readonly bodyModel: CharacterBodyModel;
   readonly skinTone: CharacterSkinTone;
   readonly hairStyle: CharacterHairStyle;
@@ -163,28 +141,6 @@ export function characterKitOutfitFile(
   return `${kitFilePrefix(lod)}_outfit_${outfit}-${bodyModel}-${slot}.glb`;
 }
 
-export function characterKitFaceFile(
-  group: string,
-  bodyModel: CharacterBodyModel,
-  lod: CharacterKitLod,
-): string {
-  return `${kitFilePrefix(lod)}_rosto_${group}-${bodyModel}.glb`;
-}
-
-function resolveFace(look: CharacterKitLook, lod: CharacterKitLod): CharacterKitFaceLoadout | null {
-  if (!CHARACTER_FACE_KIT_LODS.includes(lod)) return null;
-  const face = pickCharacterFace(look);
-  return {
-    files: characterFacePieceGroups(face).map((group) =>
-      characterKitFaceFile(group, look.bodyModel, lod),
-    ),
-    morphs: CHARACTER_FACE_SHAPE_MORPHS[face.faceShape],
-    skinRow: CHARACTER_SKIN_TONE_ATLAS_ROW[look.skinTone],
-    irisRow: CHARACTER_EYE_COLOR_ROW[face.eyeColor],
-    browCell: CHARACTER_HAIR_COLOR_ATLAS_CELL[look.hairColor],
-  };
-}
-
 export function characterKitAnimationFile(): string {
   return `${CHARACTER_KIT_BASE_URL}/chr_kit_animations_base.glb`;
 }
@@ -218,26 +174,12 @@ export function resolveCharacterKitLoadout(
   const hooded = look.hairStyle === 'hooded';
   return {
     lod,
-    face: resolveFace(look, lod),
     bodyModel: look.bodyModel,
     hair: HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
     equipment: hooded ? FULL_RANGER : EQUIPMENT_BY_OUTFIT[look.outfitStyle],
     skinColorHex: CHARACTER_SKIN_TONE_HEX[look.skinTone],
     hairColorHex: CHARACTER_HAIR_COLOR_HEX[look.hairColor],
   };
-}
-
-/** Chave estável de um visual: muda sempre que algo visível do personagem muda. */
-export function characterKitLookKey(look: CharacterKitLook): string {
-  const face = pickCharacterFace(look);
-  return [
-    look.bodyModel,
-    look.skinTone,
-    look.hairStyle,
-    look.hairColor,
-    look.outfitStyle,
-    ...Object.values(face),
-  ].join('|');
 }
 
 function seededIndex(seed: string, salt: number, size: number): number {

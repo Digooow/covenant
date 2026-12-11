@@ -11,12 +11,11 @@ import { AudioEngineService } from '../../../core/audio/audio-engine.service';
 import { GameAudioDirectorStore } from '../../../core/stores/game-audio-director.store';
 import { CharacterStudioStore } from '../services/character-studio.store';
 import { CreatorAppearancePickerComponent } from './creator-appearance-picker.component';
-import { CreatorFacePickerComponent } from './creator-face-picker.component';
 import { StudioPanelCornersComponent } from './studio-panel-corners.component';
 
 @Component({
   selector: 'cov-creator-identity-panel',
-  imports: [StudioPanelCornersComponent, CreatorAppearancePickerComponent, CreatorFacePickerComponent],
+  imports: [StudioPanelCornersComponent, CreatorAppearancePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './creator-identity-panel.component.html',
   styleUrl: './creator-identity-panel.component.scss',

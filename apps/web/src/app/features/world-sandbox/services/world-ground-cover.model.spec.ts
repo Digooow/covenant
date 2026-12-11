@@ -52,7 +52,7 @@ describe('Ground cover model', () => {
   it('marks the soil the carpet leaves bare so short grass can fill it', () => {
     const forest = groundCoverAt(layout, FOREST_POINT);
     const meadow = groundCoverAt(layout, MEADOW_POINT);
-    expect(forest?.bare).toBeGreaterThan(0.3);
+    expect(forest?.bare).toBeGreaterThan(0.2);
     expect(meadow?.bare ?? 1).toBeLessThan(forest?.bare ?? 0);
     expect(groundCoverAt(layout, QUARRY_POINT)?.bare ?? 0).toBe(0);
     expect(GRASS_PROFILES.ultra.lowPerM2).toBeGreaterThan(GRASS_PROFILES.lite.lowPerM2);

@@ -594,6 +594,24 @@
         "models/env/nature/env_nature_twistedtree-1.glb"
       ],
       "createdAt": "2026-12-07"
+    },
+    {
+      "id": "env_tree_kit",
+      "kind": "model",
+      "source": "autoral",
+      "temporary": false,
+      "author": "Covenant (gerado no Blender por scripts/blender/env_tree_kit.py)",
+      "license": "proprietario",
+      "description": "Árvores do mundo feitas por código no Blender: carvalho, bordo vermelho, bétula amarela, ipê laranja, muda e pinheiro (3 a 9 m, 430 a 970 triângulos, Draco + WebP); copa em blocos com cartões de folha, cor e vento pintados no jogo por espécie",
+      "files": [
+        "models/env/arvores/env_arvore_betula.glb",
+        "models/env/arvores/env_arvore_bordo.glb",
+        "models/env/arvores/env_arvore_carvalho.glb",
+        "models/env/arvores/env_arvore_ipe.glb",
+        "models/env/arvores/env_arvore_muda.glb",
+        "models/env/arvores/env_arvore_pinheiro.glb"
+      ],
+      "createdAt": "2026-12-11"
     }
   ]
 }

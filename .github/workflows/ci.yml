@@ -381,6 +381,7 @@ jobs:
 
       - name: Start ephemeral S3-compatible storage (pgsty/silo)
         run: |
+          docker rm -f covenant-ci-s3 >/dev/null 2>&1 || true
           docker run -d --name covenant-ci-s3 -p 9000:9000 \
             -e MINIO_ROOT_USER=ci_minio_admin \
             -e MINIO_ROOT_PASSWORD=ci_minio_ephemeral_secret \
@@ -420,3 +421,7 @@ jobs:
           S3_BUCKET_ASSETS: covenant-assets
           S3_BUCKET_SAVES: covenant-saves
         run: npm run test:integration --workspace=covenant-api
+
+      - name: Remove ephemeral S3-compatible storage
+        if: always()
+        run: docker rm -f covenant-ci-s3 >/dev/null 2>&1 || true

@@ -34,6 +34,7 @@ export interface BiomeEcology {
   readonly coverRolls: number;
   readonly groves: number;
   readonly bareGround: TerrainBlendLayer | null;
+  readonly propRolls: number;
 }
 
 const ecology = (
@@ -42,7 +43,8 @@ const ecology = (
   [cover, coverRolls]: readonly [PropOdds, number],
   groves: number,
   bareGround: TerrainBlendLayer | null = null,
-): BiomeEcology => ({ carpet, props, cover, coverRolls, groves, bareGround });
+  propRolls = 1,
+): BiomeEcology => ({ carpet, props, cover, coverRolls, groves, bareGround, propRolls });
 
 const NO_COVER: readonly [PropOdds, number] = [[], 0];
 
@@ -58,20 +60,22 @@ export const BIOME_ECOLOGY: Readonly<Record<WorldBiome, BiomeEcology>> = {
   ),
   campoFlorido: ecology([0.85, 0, 1, 0], [], [[['flowers', 0.5]], 2], 0),
   floresta: ecology(
-    [0.3, 0, 0, 1],
+    [0.75, 0.1, 0, 1],
     [
       ['tree', 0.5],
       ['pine', 0.28],
-      ['bush', 0.1],
+      ['bush', 0.16],
     ],
     [
       [
-        ['fern', 0.35],
-        ['bush', 0.05],
+        ['fern', 0.4],
+        ['bush', 0.12],
       ],
-      2,
+      3,
     ],
     0.9,
+    null,
+    2,
   ),
   bosque: ecology(
     [0.9, 0.05, 0.06, 0.35],

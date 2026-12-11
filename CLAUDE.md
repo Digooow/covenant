@@ -107,6 +107,13 @@ Game design work uses the pt-BR skills in `.claude/skills/` (mirrored in `.agent
 
 These never override `AGENTS.md` or `docs/ARCHITECTURE.md`.
 
+## Regras de Pipeline 3D (Covenant)
+
+1. PROIBIDO editar vértices manualmente via `bmesh` ou `mesh.vertices` para corrigir anatomia facial. Use apenas Shape Keys, Rig/Bones ou assets modulares pré-existentes.
+2. NÃO use texturas difusas geradas pelo Tripo3D diretamente. Aplique materiais procedurais/estilizados com paletas de cor controladas.
+3. Antes de aprovar qualquer variação facial, renderize um close-up em alta resolução (1024x1024) em visão frontal e 3/4 com iluminação neutra e compare explicitamente com `refs/estilo_alvo.png`.
+4. Se um ajuste de malha gerar clipping ou buracos após 2 tentativas, pare e reporte o problema ao responsável.
+
 ## Rules that commonly trip up changes
 
 - **UI Rule Zero:** never replace, simplify or redesign an existing screen, 3D scene, material or animation without explicit user approval. A UI change counts as done only after a real browser before/after check at 1440×900 and 375×812, with no console errors and no horizontal overflow.

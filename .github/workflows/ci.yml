@@ -31,7 +31,7 @@ concurrency:
 jobs:
   changes:
     name: Detect Changed Areas & PR Merge Pushes
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -57,7 +57,7 @@ jobs:
     name: Build, Lint, Typecheck, Security & Unit/Edge Tests
     needs: [changes]
     if: needs.changes.outputs.pr_merge != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -187,7 +187,7 @@ jobs:
     name: SonarQube Cloud Quality Gate (Zero Issues & Zero Duplication)
     needs: [verify]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -261,7 +261,7 @@ jobs:
     name: SAST Security Scan (CodeQL)
     needs: [changes]
     if: needs.changes.outputs.pr_merge != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
       actions: read
@@ -300,7 +300,7 @@ jobs:
     name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)
     needs: [changes]
     if: needs.changes.outputs.pr_merge != 'true' && needs.changes.outputs.api == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     services:

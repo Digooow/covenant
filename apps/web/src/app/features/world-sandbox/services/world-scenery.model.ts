@@ -13,6 +13,7 @@ import {
 } from '@covenant/shared';
 import {
   BIOME_ECOLOGY,
+  type BiomeEcology,
   type PropOdds,
   type SceneryKind,
   bareShare,
@@ -70,6 +71,7 @@ const SCENERY_SALTS = {
   YAW: 53,
   VARIANT: 67,
   COVER_STRIDE: 101,
+  PROP_STRIDE: 211,
 } as const;
 const TAU = Math.PI * 2;
 
@@ -159,9 +161,15 @@ function placementAt(hex: HexContext, roll: PropRoll, owner: Ownership): Scenery
   };
 }
 
-function hexRolls(hex: HexContext, odds: PropOdds, coverOdds: PropOdds, coverRolls: number) {
+function hexRolls(hex: HexContext, ecology: BiomeEcology) {
+  const { props: odds, cover: coverOdds, coverRolls, propRolls } = ecology;
   const rolls: (readonly [SceneryKind | null, number, number])[] = [
     [rollKind(odds, hex.random(SCENERY_SALTS.PICK)), 0, WORLD_SCENERY_RULES.JITTER_M],
+    ...Array.from({ length: propRolls - 1 }, (_, index) => {
+      const salt = SCENERY_SALTS.PROP_STRIDE * (index + 1);
+      const kind = rollKind(odds, hex.random(SCENERY_SALTS.PICK + salt));
+      return [kind, salt, WORLD_SCENERY_RULES.COVER_SPREAD_M] as const;
+    }),
     ...Array.from({ length: coverRolls }, (_, index) => {
       const salt = SCENERY_SALTS.COVER_STRIDE * (index + 1);
       const kind = rollKind(coverOdds, hex.random(SCENERY_SALTS.PICK + salt));
@@ -177,8 +185,7 @@ function hexPlacements(hex: HexContext): SceneryPlacement[] {
   const ecology = sharpenBiomeWeights(hex.biomes);
   const biome = territoryBiome(hex.layout, hex.center, ecology);
   const owner: Ownership = { biome, weight: ecology[biome] };
-  const { props, cover, coverRolls } = BIOME_ECOLOGY[biome];
-  return hexRolls(hex, props, cover, coverRolls).flatMap((roll) => {
+  return hexRolls(hex, BIOME_ECOLOGY[biome]).flatMap((roll) => {
     const placement = placementAt(hex, roll, owner);
     return placement ? [placement] : [];
   });

@@ -1,7 +1,14 @@
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Scene } from '@babylonjs/core/scene';
-import { FOLIAGE_PALETTES, FOLIAGE_WIND, createFoliageMaterial } from './world-foliage.material';
+import {
+  FOLIAGE_PALETTES,
+  FOLIAGE_SIGHT,
+  FOLIAGE_WIND,
+  createFoliageMaterial,
+} from './world-foliage.material';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
   const engine = new NullEngine();
@@ -42,6 +49,23 @@ describe('Foliage material', () => {
     material.dispose();
     await new Promise((settle) => setTimeout(settle, 0));
     expect(scene.onBeforeRenderObservable.observers).toHaveLength(before);
+    dispose();
+  });
+
+  it('opens a soft sight line between the camera and the player through leaves', () => {
+    expect(FOLIAGE_SIGHT.CLEAR_INNER_M).toBeLessThan(FOLIAGE_SIGHT.CLEAR_OUTER_M);
+    expect(FOLIAGE_SIGHT.CAMERA_INNER_M).toBeLessThan(FOLIAGE_SIGHT.CAMERA_OUTER_M);
+    const { scene, dispose } = createTestScene();
+    const camera = new ArcRotateCamera('seguir', 0, 1, 10, new Vector3(4, 1, 2), scene);
+    scene.activeCamera = camera;
+    const material = createFoliageMaterial(scene, 'copa', null, FOLIAGE_PALETTES.leaf, 7, 0.6);
+    const setVector3 = vi.spyOn(material, 'setVector3');
+    expect(material.options.uniforms).toEqual(
+      expect.arrayContaining(['cameraPos', 'focusPos', 'sight', 'detail']),
+    );
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(setVector3).toHaveBeenCalledWith('focusPos', camera.getTarget());
+    expect(setVector3).toHaveBeenCalledWith('cameraPos', camera.globalPosition);
     dispose();
   });
 });

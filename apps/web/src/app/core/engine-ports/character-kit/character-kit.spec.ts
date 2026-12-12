@@ -4,7 +4,8 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
-import { prepareKitMeshes } from './character-avatar.assembler';
+import { resolveCharacterKitLoadout } from '@covenant/shared';
+import { createCharacterAvatar, prepareKitMeshes } from './character-avatar.assembler';
 import { createCharacterKitAssets } from './character-kit.assets';
 import { skeletonsShareRig, unprefixedName } from './character-kit.rig';
 
@@ -40,6 +41,43 @@ describe('character kit (engine port)', () => {
     expect(loadContainer).toHaveBeenCalledTimes(1);
     assets.dispose();
     expect(container.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the animations inside a Tripo-rigged hero without loading the kit clips', async () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const clip = (name: string) => ({ name, stop: vi.fn(), start: vi.fn(), speedRatio: 1 });
+    const idle = clip('local:idle');
+    const walk = clip('local:walk');
+    const entries = {
+      rootNodes: [],
+      skeletons: [],
+      animationGroups: [idle, walk],
+      dispose: vi.fn(),
+    };
+    const container = { instantiateModelsToScene: vi.fn(() => entries), dispose: vi.fn() };
+    const loadContainer = vi.fn(() => Promise.resolve(container as unknown as AssetContainer));
+    const assets = createCharacterKitAssets(scene, loadContainer);
+    const look = resolveCharacterKitLoadout(
+      {
+        bodyModel: 'male',
+        skinTone: 'ochre',
+        hairStyle: 'short',
+        hairColor: 'obsidian',
+        outfitStyle: 'original',
+        heroModel: 'aventureiro-a',
+      },
+      'world',
+    );
+    const avatar = await createCharacterAvatar(assets, 'local', look);
+    expect(loadContainer).toHaveBeenCalledTimes(1);
+    avatar.animate('walk', false);
+    expect(walk.start).toHaveBeenCalledTimes(1);
+    avatar.animate('jump', false);
+    expect(walk.stop).toHaveBeenCalled();
+    expect(idle.start).toHaveBeenCalledTimes(1);
+    scene.dispose();
+    engine.dispose();
   });
 
   it('tints skin and hair and keeps baked occlusion colors opaque', () => {

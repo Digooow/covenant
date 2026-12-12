@@ -430,10 +430,21 @@
       "description": "Heróis prontos escolhidos no Estúdio (~10 mil triângulos, textura 1024 WebP, Draco), com o esqueleto de 64 ossos do kit e a malha dividida nas regiões Body_head/torso/arms/legs/feet para os trajes do kit cobrirem o corpo",
       "files": [
         "models/heroi/chr_heroi_homem-a.glb",
-        "models/heroi/chr_heroi_mulher-a.glb",
-        "models/heroi/chr_heroi_aventureiro-a.glb"
+        "models/heroi/chr_heroi_mulher-a.glb"
       ],
       "createdAt": "2026-12-11"
+    },
+    {
+      "id": "chr_heroi_tripo_rig",
+      "kind": "model",
+      "source": "ia-tripo",
+      "temporary": true,
+      "author": "Covenant (Homem A retexturizado no Tripo, com rig e animações do próprio Tripo)",
+      "license": "proprietario",
+      "description": "Herói inteiro como o Tripo entregou: esqueleto de 78 ossos e animações parado, andar e correr do Tripo, sem peças do kit (~10 mil triângulos, textura 2048 WebP, Draco)",
+      "maxBones": 80,
+      "files": ["models/heroi/chr_heroi_aventureiro-a.glb"],
+      "createdAt": "2026-12-12"
     },
     {
       "id": "chr_heroi_cabelos",

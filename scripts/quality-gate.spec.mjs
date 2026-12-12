@@ -1514,6 +1514,25 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
   const manifestErrors = validateGameAssetsManifest();
   assert.deepEqual(manifestErrors, []);
 
+  const boneProbeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'covenant-bones-'));
+  const boneProbe = (maxBones) => {
+    const manifestPath = path.join(boneProbeDir, `manifest-${maxBones ?? 'padrao'}.json`);
+    const entry = {
+      id: 'chr_heroi_tripo_rig',
+      license: 'proprietario',
+      files: ['models/heroi/chr_heroi_aventureiro-a.glb'],
+      ...(maxBones ? { maxBones } : {}),
+    };
+    fs.writeFileSync(manifestPath, JSON.stringify({ assets: [entry] }));
+    return validateGameAssetsManifest(
+      manifestPath,
+      path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game'),
+    );
+  };
+  assert.match(boneProbe(undefined).join('\n'), /excede 64 ossos \(78\)/);
+  assert.deepEqual(boneProbe(80), []);
+  fs.rmSync(boneProbeDir, { recursive: true, force: true });
+
   const audioDir = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game', 'audio');
   const audioFiles = fs
     .readdirSync(audioDir)

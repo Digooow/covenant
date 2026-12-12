@@ -33,7 +33,7 @@ Add credits below for every external asset integrated under apps/web/public/asse
   - Generated with Tripo (P2.0) from previews approved by the Covenant team; kit skeleton fitted with scripts/blender/character_tripo_rig.py
   - License: proprietary (Covenant), commercial use under the generator's terms
   - Optimized with gltf-transform (texture 1024 WebP, Draco)
-  - chr_heroi_aventureiro-a.glb: Homem A retexturizado no Tripo (mesma malha), pesos copiados do corpo do kit
+  - chr_heroi_aventureiro-a.glb: Homem A retexturizado no Tripo (mesma malha), com rig e animações (parado, andar, correr) do próprio Tripo
   - Hair pieces chr_heroi_*_cabelo_*.glb: Quaternius Universal Base Characters (CC0), refitted to each hero head
 - World ground textures (apps/web/public/assets/game/textures/terrain/tex_terreno_*.webp, temporary):
   - Generated with fal.ai (fal-ai/z-image/turbo/tiling, seamless tiling), curated and color-graded by the Covenant team

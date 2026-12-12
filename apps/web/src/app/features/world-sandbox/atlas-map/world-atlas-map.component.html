@@ -30,41 +30,43 @@
 
     <div class="cov-dialog__body atlas-map__body">
       <figure class="atlas-map__figure">
-        <button
-          type="button"
-          class="atlas-map__surface"
-          aria-label="Clique num ponto do mapa para se teleportar até ele"
-          (pointermove)="onMapPointer($event)"
-          (pointerleave)="onMapLeave()"
-          (click)="onMapClick($event)"
-        >
-          <canvas #atlasCanvas class="atlas-map__canvas" aria-hidden="true"></canvas>
-          @if (spawnMarker(); as spawn) {
-            <span
-              class="atlas-map__marker atlas-map__marker--spawn"
-              [title]="spawn.label"
-              [style.left.%]="percentOf(spawn.fraction.u)"
-              [style.top.%]="percentOf(spawn.fraction.v)"
-            ></span>
-          }
-          @for (peer of peerMarkers(); track peer.label) {
-            <span
-              class="atlas-map__marker atlas-map__marker--peer"
-              [title]="peer.label"
-              [style.left.%]="percentOf(peer.fraction.u)"
-              [style.top.%]="percentOf(peer.fraction.v)"
-            ></span>
-          }
-          @if (playerMarker(); as me) {
-            <span
-              class="atlas-map__marker atlas-map__marker--player"
-              [title]="me.label"
-              [style.left.%]="percentOf(me.fraction.u)"
-              [style.top.%]="percentOf(me.fraction.v)"
-            ></span>
-          }
+        <div class="atlas-map__frame">
+          <button
+            type="button"
+            class="atlas-map__surface"
+            aria-label="Clique num ponto do mapa para se teleportar até ele"
+            (pointermove)="onMapPointer($event)"
+            (pointerleave)="onMapLeave()"
+            (click)="onMapClick($event)"
+          >
+            <canvas #atlasCanvas class="atlas-map__canvas"></canvas>
+            @if (spawnMarker(); as spawn) {
+              <span
+                class="atlas-map__marker atlas-map__marker--spawn"
+                [title]="spawn.label"
+                [style.left.%]="percentOf(spawn.fraction.u)"
+                [style.top.%]="percentOf(spawn.fraction.v)"
+              ></span>
+            }
+            @for (peer of peerMarkers(); track peer.label) {
+              <span
+                class="atlas-map__marker atlas-map__marker--peer"
+                [title]="peer.label"
+                [style.left.%]="percentOf(peer.fraction.u)"
+                [style.top.%]="percentOf(peer.fraction.v)"
+              ></span>
+            }
+            @if (playerMarker(); as me) {
+              <span
+                class="atlas-map__marker atlas-map__marker--player"
+                [title]="me.label"
+                [style.left.%]="percentOf(me.fraction.u)"
+                [style.top.%]="percentOf(me.fraction.v)"
+              ></span>
+            }
+          </button>
           <span class="atlas-map__north" aria-hidden="true">N</span>
-        </button>
+        </div>
         <figcaption class="atlas-map__caption">
           @if (progress() < 1) {
             <span aria-live="polite"

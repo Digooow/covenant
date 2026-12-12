@@ -59,10 +59,15 @@
   margin: 0;
 }
 
+.atlas-map__frame {
+  position: relative;
+  inline-size: min(100%, 62dvh);
+}
+
 .atlas-map__surface {
   position: relative;
   display: block;
-  inline-size: min(100%, 62dvh);
+  inline-size: 100%;
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid var(--game-border-gold-soft);
@@ -169,7 +174,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .atlas-map__surface {
+  .atlas-map__frame {
     inline-size: 100%;
   }
 

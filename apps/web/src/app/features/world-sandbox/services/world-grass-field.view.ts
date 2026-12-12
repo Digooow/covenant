@@ -10,6 +10,7 @@ import {
   GRASS_PROFILES,
   GROUND_COVER_RULES,
   type GrassProfile,
+  HORIZON_GRASS_PROFILES,
 } from './world-ground-cover.model';
 import {
   type PlantGeometry,
@@ -38,7 +39,7 @@ export const GRASS_STREAMING = {
 } as const;
 
 type LayerName = keyof TileScatter;
-type RingName = 'near' | 'far';
+type RingName = 'near' | 'far' | 'horizon';
 
 interface LayerKit {
   readonly data: VertexData;
@@ -104,61 +105,71 @@ function grassMaterial(scene: Scene, options: GrassMaterialOptions): Material {
   return createGrassMaterial(scene, options);
 }
 
-function createRings(scene: Scene, tier: HardwareTier): readonly [Ring, Ring] {
-  const near = GRASS_PROFILES[tier];
-  const far = FAR_GRASS_PROFILES[tier];
+type Fade = GrassMaterialOptions['fade'];
+
+const tinted = (geometry: PlantGeometry, material: Material): LayerKit => ({
+  data: toVertexData(geometry),
+  material,
+  tinted: true,
+});
+
+function outerRing(
+  scene: Scene,
+  [name, profile, inner]: readonly [RingName, GrassProfile, GrassProfile],
+): Ring {
   const cross = GROUND_COVER_RULES.CROSSFADE_M;
-  const nearFade = [-2, -1, near.radiusM - cross, near.radiusM] as const;
-  const farFade = [near.radiusM - cross, near.radiusM, far.radiusM * 0.7, far.radiusM] as const;
+  const fade: Fade = [inner.radiusM - cross, inner.radiusM, profile.radiusM * 0.7, profile.radiusM];
+  const material = (kind: string, flowerKit: boolean) =>
+    grassMaterial(scene, { name: `world-${kind}-${name}`, fade, edgeBlend: true, flowerKit });
+  return {
+    name,
+    profile,
+    innerM: inner.radiusM - cross,
+    kits: {
+      grass: tinted(grassClumpGeometry(profile.blades, profile.widen), material('grass', false)),
+      flowers: tinted(flowerKitGeometry('florSilvestre'), material('flower', true)),
+    },
+  };
+}
+
+function nearRing(scene: Scene, near: GrassProfile): Ring {
+  const fade: Fade = [-2, -1, near.radiusM - GROUND_COVER_RULES.CROSSFADE_M, near.radiusM];
   const nearGrass = grassMaterial(scene, {
     name: 'world-grass-field',
-    fade: nearFade,
+    fade,
     edgeBlend: false,
     flowerKit: false,
   });
-  const tinted = (geometry: PlantGeometry, material: Material): LayerKit => ({
-    data: toVertexData(geometry),
-    material,
-    tinted: true,
+  const flowers = grassMaterial(scene, {
+    name: 'world-flower-kit',
+    fade,
+    edgeBlend: false,
+    flowerKit: true,
   });
-  const flowerMaterial = (name: string, fade: GrassMaterialOptions['fade'], edge: boolean) =>
-    grassMaterial(scene, { name, fade, edgeBlend: edge, flowerKit: true });
+  return {
+    name: 'near',
+    profile: near,
+    innerM: 0,
+    kits: {
+      grass: tinted(grassClumpGeometry(near.blades), nearGrass),
+      flowers: tinted(flowerKitGeometry(), flowers),
+      ferns: tinted(fernGeometry(), nearGrass),
+      shafts: {
+        data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),
+        material: createLightShaftMaterial(scene),
+        tinted: false,
+      },
+    },
+  };
+}
+
+function createRings(scene: Scene, tier: HardwareTier): readonly Ring[] {
+  const near = GRASS_PROFILES[tier];
+  const far = FAR_GRASS_PROFILES[tier];
   return [
-    {
-      name: 'near',
-      profile: near,
-      innerM: 0,
-      kits: {
-        grass: tinted(grassClumpGeometry(near.blades), nearGrass),
-        flowers: tinted(flowerKitGeometry(), flowerMaterial('world-flower-kit', nearFade, false)),
-        ferns: tinted(fernGeometry(), nearGrass),
-        shafts: {
-          data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),
-          material: createLightShaftMaterial(scene),
-          tinted: false,
-        },
-      },
-    },
-    {
-      name: 'far',
-      profile: far,
-      innerM: near.radiusM - cross,
-      kits: {
-        grass: tinted(
-          grassClumpGeometry(far.blades, far.widen),
-          grassMaterial(scene, {
-            name: 'world-grass-far',
-            fade: farFade,
-            edgeBlend: true,
-            flowerKit: false,
-          }),
-        ),
-        flowers: tinted(
-          flowerKitGeometry('florSilvestre'),
-          flowerMaterial('world-flower-far', farFade, true),
-        ),
-      },
-    },
+    nearRing(scene, near),
+    outerRing(scene, ['far', far, near]),
+    outerRing(scene, ['horizon', HORIZON_GRASS_PROFILES[tier], far]),
   ];
 }
 

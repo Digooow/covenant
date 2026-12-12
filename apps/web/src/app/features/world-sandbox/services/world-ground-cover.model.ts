@@ -11,6 +11,7 @@ import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model
 export interface ScatterGrid {
   readonly tileM: number;
   readonly sampleM: number;
+  readonly roadM: number;
 }
 
 export interface GrassProfile {
@@ -25,8 +26,9 @@ export interface GrassProfile {
   readonly shaftChance: number;
 }
 
-export const NEAR_GRID: ScatterGrid = { tileM: 8, sampleM: 2 };
-export const FAR_GRID: ScatterGrid = { tileM: 24, sampleM: 4 };
+export const NEAR_GRID: ScatterGrid = { tileM: 8, sampleM: 2, roadM: 1 };
+export const FAR_GRID: ScatterGrid = { tileM: 24, sampleM: 4, roadM: 2 };
+export const HORIZON_GRID: ScatterGrid = { tileM: 32, sampleM: 4, roadM: 2 };
 
 const nearProfile = (
   [radiusM, clumpsPerM2, blades, lowPerM2]: readonly [number, number, number, number],
@@ -48,10 +50,11 @@ const nearProfile = (
 const farProfile = (
   [radiusM, clumpsPerM2, blades, lowPerM2]: readonly [number, number, number, number],
   flowerShare: number,
+  [grid, widen]: readonly [ScatterGrid, number] = [FAR_GRID, GROUND_COVER_RULES.FAR_WIDEN],
 ): GrassProfile => ({
-  grid: FAR_GRID,
+  grid,
   radiusM,
-  widen: GROUND_COVER_RULES.FAR_WIDEN,
+  widen,
   clumpsPerM2,
   blades,
   flowersPerM2: GROUND_COVER_RULES.FLOWERS_PER_M2 * flowerShare,
@@ -63,14 +66,15 @@ const farProfile = (
 export const GROUND_COVER_RULES = {
   SHORE_MARGIN_M: 0.2,
   FAR_WIDEN: 2.2,
+  HORIZON_WIDEN: 3.2,
   CROSSFADE_M: 8,
   FLOWERS_PER_M2: 2.5,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([48, 14, 14, 9], 1, 0.9, 0.6),
-  balanced: nearProfile([34, 10, 11, 6], 0.7, 0.6, 0.35),
+  ultra: nearProfile([48, 16, 14, 9], 1, 0.9, 0.6),
+  balanced: nearProfile([34, 11, 11, 6], 0.7, 0.6, 0.35),
   lite: nearProfile([20, 7, 8, 3], 0.45, 0.35, 0),
 };
 
@@ -80,6 +84,14 @@ export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = 
   lite: farProfile([45, 0.7, 4, 0.3], 0.12),
 };
 
+const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
+
+export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
+  ultra: farProfile([240, 0.45, 4, 0.3], 0.1, horizon),
+  balanced: farProfile([160, 0.35, 4, 0.25], 0.08, horizon),
+  lite: farProfile([75, 0.3, 3, 0.2], 0.06, horizon),
+};
+
 export interface GroundCover {
   readonly height: number;
   readonly lush: number;
@@ -87,6 +99,7 @@ export interface GroundCover {
   readonly forest: number;
   readonly flowers: number;
   readonly bare: number;
+  readonly soil: number;
 }
 
 export function coverNoise(x: number, z: number, salt: number): number {
@@ -109,6 +122,7 @@ export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): Groun
     forest: ferns * soil,
     flowers: flowers * soil,
     bare: Math.max(0, soil - carpet),
+    soil,
   };
 }
 

@@ -1,5 +1,11 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldSpawnPosition } from '@covenant/shared';
-import { GRASS_PROFILES, coverNoise, groundCoverAt } from './world-ground-cover.model';
+import {
+  FAR_GRASS_PROFILES,
+  GRASS_PROFILES,
+  HORIZON_GRASS_PROFILES,
+  coverNoise,
+  groundCoverAt,
+} from './world-ground-cover.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const MEADOW_POINT = { x: -60, z: 90 };
@@ -15,6 +21,16 @@ describe('Ground cover model', () => {
     expect(balanced.radiusM).toBeGreaterThan(lite.radiusM);
     expect(ultra.clumpsPerM2).toBeGreaterThan(lite.clumpsPerM2);
     expect(lite.shaftChance).toBe(0);
+  });
+
+  it('reaches at least half again as far with a lighter horizon ring on every tier', () => {
+    for (const tier of ['ultra', 'balanced', 'lite'] as const) {
+      const far = FAR_GRASS_PROFILES[tier];
+      const horizon = HORIZON_GRASS_PROFILES[tier];
+      expect(horizon.radiusM).toBeGreaterThanOrEqual(far.radiusM * 1.5);
+      expect(horizon.clumpsPerM2).toBeLessThan(far.clumpsPerM2);
+      expect(horizon.widen).toBeGreaterThan(far.widen);
+    }
   });
 
   it('keeps the noise deterministic and inside the unit range', () => {

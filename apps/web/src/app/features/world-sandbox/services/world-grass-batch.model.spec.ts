@@ -1,6 +1,41 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, sampleSurfaceHeight } from '@covenant/shared';
-import { BatchWriter, MATRIX_FLOATS, tileHeightGrid } from './world-grass-batch.model';
-import { FAR_GRID } from './world-ground-cover.model';
+import {
+  BatchWriter,
+  type CellContext,
+  MATRIX_FLOATS,
+  cellCover,
+  jitter,
+  tileHeightGrid,
+  tileSampleGrid,
+} from './world-grass-batch.model';
+import { FAR_GRID, GRASS_PROFILES, type GroundCover } from './world-ground-cover.model';
+
+const cover = (soil: number, lush: number): GroundCover => ({
+  height: 1,
+  lush,
+  dry: 0,
+  forest: 0,
+  flowers: 0,
+  bare: Math.max(0, soil - lush),
+  soil,
+});
+
+const flatGrid = tileSampleGrid({ tx: 0, tz: 0 }, [8, 1], () => 0);
+
+function cellWith(soil: CellContext['soil'], road = flatGrid): CellContext {
+  return {
+    cx: 1,
+    cz: 1,
+    cover: cover(Math.max(...soil), 1),
+    soil,
+    road,
+    grid: flatGrid,
+    profile: GRASS_PROFILES.ultra,
+  };
+}
+
+const kept = (cell: CellContext) =>
+  Array.from({ length: 200 }, (_, i) => jitter(cell, i, 0)).filter(Boolean).length;
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
@@ -22,5 +57,30 @@ describe('Grass batch model', () => {
     const x = tile.tx * FAR_GRID.tileM + FAR_GRID.sampleM;
     const z = tile.tz * FAR_GRID.tileM + FAR_GRID.sampleM;
     expect(grid.at(x, z)).toBeCloseTo(sampleSurfaceHeight(layout, { x, z }), 5);
+  });
+
+  it('reads the peak of the four grid points around a spot', () => {
+    const grid = tileSampleGrid({ tx: 0, tz: 0 }, [4, 2], ({ x, z }) =>
+      x === 2 && z === 2 ? 1 : 0,
+    );
+    expect(grid.peak(1, 1)).toBe(1);
+    expect(grid.at(1, 1)).toBeCloseTo(0.25, 9);
+    expect(grid.peak(3.5, 3.5)).toBe(1);
+  });
+
+  it('keeps clumps where the soil is and drops them on roads and bare corners', () => {
+    expect(kept(cellWith([1, 1, 1, 1]))).toBe(200);
+    expect(kept(cellWith([0, 0, 0, 1]))).toBeLessThan(100);
+    const road = tileSampleGrid({ tx: 0, tz: 0 }, [8, 1], () => 1);
+    expect(kept(cellWith([1, 1, 1, 1], road))).toBe(0);
+  });
+
+  it('merges four corners into the richest cover and keeps each corner soil', () => {
+    expect(cellCover([null, null, null, null])).toBeNull();
+    expect(cellCover([cover(0, 0), cover(0, 0), null, null])).toBeNull();
+    const merged = cellCover([cover(1, 0.4), cover(0.2, 0.9), null, cover(0.6, 0)]);
+    expect(merged?.cover.lush).toBeCloseTo(0.9, 9);
+    expect(merged?.cover.soil).toBe(1);
+    expect(merged?.soil).toEqual([1, 0.2, 0, 0.6]);
   });
 });

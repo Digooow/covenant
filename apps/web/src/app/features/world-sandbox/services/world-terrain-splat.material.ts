@@ -33,12 +33,12 @@ const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
 const CARPET_UNIFORM = 'terrainCarpet';
 
 export const TERRAIN_CARPET = {
-  LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores'],
+  LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
   DRY_LAYER: 'grama-seca',
-  NEAR_SHARE: 0.55,
+  NEAR_SHARE: 0.8,
   FAR_SHARE: 0.9,
   GAIN: 0.8,
-  DEFAULT_REACH_M: 85,
+  DEFAULT_REACH_M: 160,
   REACH_START_SHARE: 0.7,
   STROKE_TILE_SHARE: 0.5,
 } as const;

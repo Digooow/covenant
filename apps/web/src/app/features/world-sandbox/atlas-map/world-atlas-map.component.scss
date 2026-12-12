@@ -82,6 +82,14 @@
   }
 }
 
+.atlas-map__markers {
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+  border-radius: var(--game-radius-sm);
+  pointer-events: none;
+}
+
 .atlas-map__canvas {
   display: block;
   inline-size: 100%;

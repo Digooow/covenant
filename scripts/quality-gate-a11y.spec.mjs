@@ -30,3 +30,15 @@ test('PR 47: texto visível com filhos e blocos Angular entra no Web:S7927', () 
     [],
   );
 });
+
+test('PR 47: filho com title dentro de botão com aria-label vira Web:S7927', () => {
+  assert.ok(
+    rulesOf(
+      '<button type="button" aria-label="Clique no mapa"><span [title]="pin.label"></span></button>',
+    ).includes('Web:S7927'),
+  );
+  assert.deepEqual(
+    rulesOf('<button type="button" title="Mapa" aria-label="Mapa"><span></span></button>'),
+    [],
+  );
+});

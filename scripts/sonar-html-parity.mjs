@@ -191,6 +191,20 @@ function reportHiddenCanvasInButton(rel, content, buttonMatch, body, findings) {
   });
 }
 
+function reportTitledChildInLabelledButton(rel, content, buttonMatch, body, findings) {
+  const titled = /<[a-z][\w-]*\b[^>]*\s\[?title\]?\s*=/i.exec(body);
+  if (!titled) {
+    return;
+  }
+  const offset = (buttonMatch.index ?? 0) + buttonMatch[0].length + titled.index;
+  findings.push({
+    rule: 'Web:S7927',
+    file: rel,
+    line: lineNumberAt(content, offset),
+    message: 'A child with title inside a <button> with aria-label adds visible label text.',
+  });
+}
+
 function checkButtonAriaLabels(rel, content, lowerContent, findings) {
   for (const m of content.matchAll(/<button\b([^>]*)>/gs)) {
     const attrs = m[1] ?? '';
@@ -200,6 +214,7 @@ function checkButtonAriaLabels(rel, content, lowerContent, findings) {
     if (!labelMatch) {
       continue;
     }
+    reportTitledChildInLabelledButton(rel, content, m, body, findings);
     const ariaLabel = labelMatch[1].trim();
     const visibleText = stripHtmlTags(stripHtmlComments(body))
       .replaceAll(ANGULAR_BLOCK_REGEX, ' ')

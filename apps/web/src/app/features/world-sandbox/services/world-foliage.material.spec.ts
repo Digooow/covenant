@@ -7,7 +7,9 @@ import {
   FOLIAGE_PALETTES,
   FOLIAGE_SIGHT,
   FOLIAGE_WIND,
+  PAINTED_TREE_LOOK,
   createFoliageMaterial,
+  createPaintedFoliageMaterial,
 } from './world-foliage.material';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
@@ -66,6 +68,19 @@ describe('Foliage material', () => {
     scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(setVector3).toHaveBeenCalledWith('focusPos', camera.getTarget());
     expect(setVector3).toHaveBeenCalledWith('cameraPos', camera.globalPosition);
+    dispose();
+  });
+
+  it('keeps the texture colour on painted trees with a calmer sway and a per-tree tint', () => {
+    const { scene, dispose } = createTestScene();
+    const leaf = createFoliageMaterial(scene, 'folha', null, FOLIAGE_PALETTES.leaf, 6);
+    const tree = createPaintedFoliageMaterial(scene, 'arvore', null, 6);
+    expect(tree.options.uniforms).toEqual(expect.arrayContaining(['painted', 'tintSpread']));
+    const sway = (material: ShaderMaterial): number => material['_vectors3']['wind'].y;
+    expect(sway(tree)).toBeCloseTo(sway(leaf) * PAINTED_TREE_LOOK.WIND_SHARE, 5);
+    expect(tree['_vectors3']['painted'].x).toBe(1);
+    expect(leaf['_vectors3']['painted'].x).toBe(0);
+    expect(PAINTED_TREE_LOOK.TINT_SPREAD).toBeLessThan(0.3);
     dispose();
   });
 });

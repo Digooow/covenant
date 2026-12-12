@@ -29,6 +29,15 @@ export const FOLIAGE_WIND = {
   ALPHA_CUTOFF: 0.28,
 } as const;
 
+export const PAINTED_TREE_LOOK = {
+  WIND_SHARE: 0.35,
+  SHADE_FLOOR: 0.72,
+  SUN_GAIN: 0.42,
+  TINT_SPREAD: 0.16,
+} as const;
+
+const NEUTRAL_PALETTE: FoliagePalette = { shadow: 0xffffff, mid: 0xffffff, light: 0xffffff };
+
 export const FOLIAGE_SIGHT = {
   CLEAR_INNER_M: 2,
   CLEAR_OUTER_M: 2.8,
@@ -51,8 +60,14 @@ varying vec3 vNormal;
 varying float vHeight;
 varying float vOuter;
 varying vec3 vWorld;
+varying vec3 vTint;
+uniform float tintSpread;
 void main(void) {
   #include<instancesVertex>
+  vec2 seed = finalWorld[3].xz;
+  float hue = fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  float lum = fract(sin(dot(seed, vec2(39.3468, 11.135))) * 24634.6345) - 0.5;
+  vTint = vec3(1.0 + hue * tintSpread * 0.6, 1.0, 1.0 - hue * tintSpread * 0.6) * (1.0 + lum * tintSpread);
   float height = clamp(position.y / heightM, 0.0, 1.0);
   vec4 worldPos = finalWorld * vec4(position, 1.0);
   float phase = time * wind.x + (worldPos.x + worldPos.z) * wind.z;
@@ -80,6 +95,8 @@ uniform float detail;
 uniform vec3 cameraPos;
 uniform vec3 focusPos;
 uniform vec4 sight;
+uniform vec3 painted;
+varying vec3 vTint;
 varying vec2 vUv;
 varying vec3 vNormal;
 varying float vHeight;
@@ -101,6 +118,10 @@ void main(void) {
   vec3 normal = normalize(vNormal);
   if (!gl_FrontFacing) normal = -normal;
   float sun = dot(normal, -sunDirection) * 0.5 + 0.5;
+  if (painted.x > 0.5) {
+    gl_FragColor = vec4(leaf.rgb * vTint * (painted.y + sun * painted.z), 1.0);
+    return;
+  }
   float tone = clamp(vHeight * 0.45 + sun * 0.5 + vOuter * 0.35 - 0.2, 0.0, 1.0);
   vec3 color = tone < 0.5
     ? mix(shadowColor, midColor, tone * 2.0)
@@ -140,6 +161,8 @@ export function createFoliageMaterial(
         'cameraPos',
         'focusPos',
         'sight',
+        'painted',
+        'tintSpread',
       ],
       samplers: ['leafTexture'],
     },
@@ -162,6 +185,8 @@ export function createFoliageMaterial(
   material.setFloat('alphaCutoff', FOLIAGE_WIND.ALPHA_CUTOFF);
   material.setFloat('detail', detail);
   material.setVector4('sight', SIGHT_BAND);
+  material.setVector3('painted', Vector3.Zero());
+  material.setFloat('tintSpread', 0);
   material.backFaceCulling = false;
   const startedAt = performance.now();
   const ticker = scene.onBeforeRenderObservable.add(() => {
@@ -169,6 +194,29 @@ export function createFoliageMaterial(
     bindSight(material, scene.activeCamera);
   });
   material.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(ticker));
+  return material;
+}
+
+export function createPaintedFoliageMaterial(
+  scene: Scene,
+  name: string,
+  texture: BaseTexture | null,
+  heightM: number,
+): ShaderMaterial {
+  const material = createFoliageMaterial(scene, name, texture, NEUTRAL_PALETTE, heightM);
+  material.setVector3(
+    'wind',
+    new Vector3(
+      FOLIAGE_WIND.SPEED,
+      FOLIAGE_WIND.AMPLITUDE_M * PAINTED_TREE_LOOK.WIND_SHARE * heightM,
+      FOLIAGE_WIND.SPATIAL_FREQUENCY,
+    ),
+  );
+  material.setVector3(
+    'painted',
+    new Vector3(1, PAINTED_TREE_LOOK.SHADE_FLOOR, PAINTED_TREE_LOOK.SUN_GAIN),
+  );
+  material.setFloat('tintSpread', PAINTED_TREE_LOOK.TINT_SPREAD);
   return material;
 }
 

@@ -23,6 +23,7 @@ import {
   CharacterSheetSchema,
   type CreateCharacterInput,
   type ListCharactersQuery,
+  type UpdateCharacterAppearanceInput,
   buildCharacterVitalsState,
   buildInitialAttributes,
   computeCharacterDerivedVitals,
@@ -155,6 +156,22 @@ export class CharactersService {
     }
 
     return this.toCharacterSheet(outcome.character);
+  }
+
+  async updateAppearance(
+    accountId: string,
+    characterId: string,
+    input: UpdateCharacterAppearanceInput,
+  ): Promise<CharacterSheet> {
+    const updated = await this.characterRepository.updateAppearanceForAccount(
+      characterId,
+      accountId,
+      input.appearance,
+    );
+    if (!updated) {
+      throw new NotFoundException('Personagem não encontrado para esta conta.');
+    }
+    return this.toCharacterSheet(updated);
   }
 
   private toCharacterSheet(

@@ -115,7 +115,9 @@ export const CHARACTER_HAIR_COLORS = [
 ] as const;
 export type CharacterHairColor = (typeof CHARACTER_HAIR_COLORS)[number];
 
-export const CHARACTER_OUTFIT_STYLES = ['tunic', 'cloak', 'apron', 'vest'] as const;
+export const CHARACTER_KIT_OUTFIT_STYLES = ['tunic', 'cloak', 'apron', 'vest'] as const;
+/** `original` = a roupa que veio no próprio herói pronto (só existe com herói escolhido). */
+export const CHARACTER_OUTFIT_STYLES = [...CHARACTER_KIT_OUTFIT_STYLES, 'original'] as const;
 export type CharacterOutfitStyle = (typeof CHARACTER_OUTFIT_STYLES)[number];
 
 export const CHARACTER_OUTFIT_COLORS = [

@@ -13,6 +13,7 @@ import { CHARACTER_KIT_CLIPS } from './character-kit';
 import {
   CHARACTER_HAIR_COLORS,
   CHARACTER_HAIR_STYLES,
+  CHARACTER_KIT_OUTFIT_STYLES,
   CHARACTER_OUTFIT_STYLES,
   CHARACTER_SKIN_TONES,
 } from './character-presets';
@@ -41,8 +42,8 @@ describe('character-kit-choices (escolhas do Estúdio)', () => {
   });
 
   it('cycles choices in both directions and wraps around', () => {
-    expect(cycleCharacterChoice(CHARACTER_OUTFIT_STYLES, 'tunic', 1)).toBe('cloak');
-    expect(cycleCharacterChoice(CHARACTER_OUTFIT_STYLES, 'tunic', -1)).toBe('vest');
-    expect(cycleCharacterChoice(CHARACTER_OUTFIT_STYLES, 'vest', 1)).toBe('tunic');
+    expect(cycleCharacterChoice(CHARACTER_KIT_OUTFIT_STYLES, 'tunic', 1)).toBe('cloak');
+    expect(cycleCharacterChoice(CHARACTER_KIT_OUTFIT_STYLES, 'tunic', -1)).toBe('vest');
+    expect(cycleCharacterChoice(CHARACTER_KIT_OUTFIT_STYLES, 'vest', 1)).toBe('tunic');
   });
 });

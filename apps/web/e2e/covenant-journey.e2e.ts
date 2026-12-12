@@ -184,6 +184,10 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await page.getByRole('button', { name: /Confirmar Alocação/ }).click();
     await expect(page.locator('.sheet-card__head .cov-badge')).toContainText('Pontos livres: 0');
 
+    await page.locator('.model-switch__option', { hasText: 'Mulher A' }).click();
+    await expect(page.locator('.model-switch__feedback')).toContainText('Modelo de Kael Norte');
+    await expect(page.locator('.model-switch__option[aria-pressed="true"]')).toHaveText('Mulher A');
+
     await page.locator('.skill-train-btn').first().click();
     await expect(page.locator('.practice-feed')).toBeVisible();
 

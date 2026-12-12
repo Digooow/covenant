@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -19,6 +20,8 @@ import {
   CreateCharacterSchema,
   type ListCharactersQuery,
   ListCharactersQuerySchema,
+  type UpdateCharacterAppearanceInput,
+  UpdateCharacterAppearanceSchema,
 } from '@covenant/shared';
 import {
   type AuthenticatedAccount,
@@ -82,5 +85,18 @@ export class CharactersController {
       id,
       body,
     );
+  }
+
+  @Roles('PLAYER', 'MODERATOR', 'ADMIN')
+  @Scopes('character:write')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Patch(':id/appearance')
+  updateAppearance(
+    @CurrentAccount() account: AuthenticatedAccount,
+    @Param('id', new ZodValidationPipe(CharacterIdParamSchema)) id: string,
+    @Body(new ZodValidationPipe(UpdateCharacterAppearanceSchema))
+    body: UpdateCharacterAppearanceInput,
+  ): Promise<CharacterSheet> {
+    return this.charactersService.updateAppearance(account.accountId, id, body);
   }
 }

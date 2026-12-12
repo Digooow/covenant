@@ -1,20 +1,22 @@
 <fieldset class="appearance creator-hairline">
   <legend class="appearance__legend">Aparência</legend>
 
-  <span class="appearance__label">Pele</span>
-  <div class="appearance__swatches">
-    @for (swatch of skinSwatches; track swatch.key) {
-      <button
-        type="button"
-        class="appearance__swatch"
-        [class.is-selected]="store.draftAppearance().skinTone === swatch.key"
-        [attr.aria-pressed]="store.draftAppearance().skinTone === swatch.key"
-        [attr.aria-label]="'Pele ' + swatch.label"
-        [style.background-color]="swatch.hex"
-        (click)="onSkinSelect(swatch.key)"
-      ></button>
-    }
-  </div>
+  @if (!store.draftAppearance().heroModel) {
+    <span class="appearance__label">Pele</span>
+    <div class="appearance__swatches">
+      @for (swatch of skinSwatches; track swatch.key) {
+        <button
+          type="button"
+          class="appearance__swatch"
+          [class.is-selected]="store.draftAppearance().skinTone === swatch.key"
+          [attr.aria-pressed]="store.draftAppearance().skinTone === swatch.key"
+          [attr.aria-label]="'Pele ' + swatch.label"
+          [style.background-color]="swatch.hex"
+          (click)="onSkinSelect(swatch.key)"
+        ></button>
+      }
+    </div>
+  }
 
   <span class="appearance__label">Cabelo</span>
   <div class="appearance__cycler">

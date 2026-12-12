@@ -121,6 +121,15 @@ export const AllocateAttributesSchema = z
 
 export type AllocateAttributesInput = z.infer<typeof AllocateAttributesSchema>;
 
+/** Troca a aparência de um personagem já criado (por exemplo, o herói pronto escolhido). */
+export const UpdateCharacterAppearanceSchema = z
+  .object({
+    appearance: CharacterAppearanceSchema,
+  })
+  .strict();
+
+export type UpdateCharacterAppearanceInput = z.infer<typeof UpdateCharacterAppearanceSchema>;
+
 export const ListCharactersQuerySchema = z
   .object({
     limit: z.coerce

@@ -2,6 +2,7 @@ import type { AvatarLocomotion } from '../schemas/world-sync.schemas';
 import {
   CHARACTER_HAIR_COLORS,
   CHARACTER_HAIR_STYLES,
+  CHARACTER_KIT_OUTFIT_STYLES,
   CHARACTER_OUTFIT_STYLES,
   CHARACTER_SKIN_TONES,
   type CharacterBodyModel,
@@ -10,7 +11,12 @@ import {
   type CharacterOutfitStyle,
   type CharacterSkinTone,
 } from './character-presets';
-import { type CharacterHeroModel, characterHeroFile } from './character-hero';
+import {
+  CHARACTER_HERO_BASE_URL,
+  CHARACTER_HERO_META,
+  type CharacterHeroModel,
+  characterHeroFile,
+} from './character-hero';
 import { CHARACTER_HAIR_COLOR_HEX, CHARACTER_SKIN_TONE_HEX } from './character-kit-choices';
 
 export const CHARACTER_KIT_BASE_URL = '/assets/game/models/kit';
@@ -97,8 +103,6 @@ const HAIR_BY_STYLE: Readonly<
   shaved: { male: 'buzzed', female: 'buzzedfemale' },
 };
 
-const NO_EQUIPMENT: CharacterKitEquipment = {};
-
 const FULL_RANGER: CharacterKitEquipment = {
   head: 'ranger',
   torso: 'ranger',
@@ -112,6 +116,7 @@ const EQUIPMENT_BY_OUTFIT: Readonly<Record<CharacterOutfitStyle, CharacterKitEqu
   cloak: { torso: 'ranger', arms: 'ranger', legs: 'ranger', feet: 'ranger' },
   apron: { torso: 'peasant', legs: 'peasant', feet: 'ranger' },
   vest: { torso: 'ranger', legs: 'peasant', feet: 'ranger' },
+  original: {},
 };
 
 const CLIP_BY_LOCOMOTION: Readonly<Record<AvatarLocomotion, CharacterKitClip>> = {
@@ -144,6 +149,11 @@ export function characterKitHairFile(
   return `${kitFilePrefix(lod)}_hair_${hair}-${bodyModel}.glb`;
 }
 
+/** Cabelo do kit já encaixado na cabeça do herói pronto (mesmo esqueleto, mesma cor trocável). */
+export function characterHeroHairFile(model: CharacterHeroModel, hair: CharacterKitHair): string {
+  return `${CHARACTER_HERO_BASE_URL}/chr_heroi_${model}_cabelo_${hair}.glb`;
+}
+
 export function characterKitOutfitFile(
   outfit: CharacterKitOutfit,
   bodyModel: CharacterBodyModel,
@@ -173,15 +183,23 @@ export function characterKitPartFiles(loadout: CharacterKitLoadout): CharacterKi
       });
   }
   if (loadout.hair && !loadout.equipment.head) {
-    const url = characterKitHairFile(loadout.hair, loadout.bodyModel, loadout.lod);
+    const url = loadout.heroModel
+      ? characterHeroHairFile(loadout.heroModel, loadout.hair)
+      : characterKitHairFile(loadout.hair, loadout.bodyModel, loadout.lod);
     parts.push({ slot: 'hair', url });
   }
   return parts;
 }
 
 function kitEquipmentFor(look: CharacterKitLook): CharacterKitEquipment {
+  if (look.outfitStyle === 'original') return EQUIPMENT_BY_OUTFIT.original;
   if (look.hairStyle === 'hooded') return FULL_RANGER;
   return EQUIPMENT_BY_OUTFIT[look.outfitStyle];
+}
+
+/** O herói mantém o próprio rosto: capuz e elmo do kit trocariam a cabeça inteira. */
+function heroEquipment({ torso, arms, legs, feet }: CharacterKitEquipment): CharacterKitEquipment {
+  return { torso, arms, legs, feet };
 }
 
 export function resolveCharacterKitLoadout(
@@ -189,12 +207,14 @@ export function resolveCharacterKitLoadout(
   lod: CharacterKitLod,
 ): CharacterKitLoadout {
   const heroModel = look.heroModel ?? null;
+  const hero = CHARACTER_HERO_META.find((meta) => meta.key === heroModel);
+  const bodyModel = hero?.bodyModel ?? look.bodyModel;
   return {
     lod,
     heroModel,
-    bodyModel: look.bodyModel,
-    hair: heroModel ? null : HAIR_BY_STYLE[look.hairStyle][look.bodyModel],
-    equipment: heroModel ? NO_EQUIPMENT : kitEquipmentFor(look),
+    bodyModel,
+    hair: HAIR_BY_STYLE[look.hairStyle][bodyModel],
+    equipment: hero ? heroEquipment(kitEquipmentFor(look)) : kitEquipmentFor(look),
     skinColorHex: CHARACTER_SKIN_TONE_HEX[look.skinTone],
     hairColorHex: CHARACTER_HAIR_COLOR_HEX[look.hairColor],
   };
@@ -226,6 +246,23 @@ export function seededCharacterKitLook(seed: string): CharacterKitLook {
     hairColor:
       CHARACTER_HAIR_COLORS[seededIndex(seed, 4, CHARACTER_HAIR_COLORS.length)] ?? 'obsidian',
     outfitStyle:
-      CHARACTER_OUTFIT_STYLES[seededIndex(seed, 5, CHARACTER_OUTFIT_STYLES.length)] ?? 'tunic',
+      CHARACTER_KIT_OUTFIT_STYLES[seededIndex(seed, 5, CHARACTER_KIT_OUTFIT_STYLES.length)] ??
+      'tunic',
   };
+}
+
+/** Trajes que o seletor oferece: o herói pronto também pode ficar com a roupa original. */
+export function characterOutfitChoices(
+  heroModel: CharacterHeroModel | null | undefined,
+): readonly CharacterOutfitStyle[] {
+  return heroModel ? CHARACTER_OUTFIT_STYLES : CHARACTER_KIT_OUTFIT_STYLES;
+}
+
+/** Traje ao trocar de modelo: herói começa com a roupa dele; o kit não tem roupa original. */
+export function outfitForModelChange(
+  current: CharacterOutfitStyle,
+  heroModel: CharacterHeroModel | null,
+): CharacterOutfitStyle {
+  if (heroModel) return 'original';
+  return current === 'original' ? 'tunic' : current;
 }

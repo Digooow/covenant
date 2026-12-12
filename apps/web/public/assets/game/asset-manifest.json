@@ -427,9 +427,33 @@
       "temporary": true,
       "author": "Covenant (gerado com Tripo P2.0 a partir de prévias aprovadas; esqueleto do kit aplicado no Blender)",
       "license": "proprietario",
-      "description": "Heróis prontos escolhidos no Estúdio, cada um como modelo inteiro (~10 mil triângulos, textura 1024 WebP, Draco) com o esqueleto de 64 ossos do kit, para usar as animações do kit",
+      "description": "Heróis prontos escolhidos no Estúdio (~10 mil triângulos, textura 1024 WebP, Draco), com o esqueleto de 64 ossos do kit e a malha dividida nas regiões Body_head/torso/arms/legs/feet para os trajes do kit cobrirem o corpo",
       "files": ["models/heroi/chr_heroi_homem-a.glb", "models/heroi/chr_heroi_mulher-a.glb"],
       "createdAt": "2026-12-11"
+    },
+    {
+      "id": "chr_heroi_cabelos",
+      "kind": "model",
+      "source": "terceiro-cc0",
+      "temporary": true,
+      "author": "Quaternius (Universal Base Characters), encaixado na cabeça dos heróis no Blender",
+      "license": "CC0-1.0",
+      "description": "Cabelos do kit ajustados à cabeça de cada herói pronto (mesmo esqueleto de 64 ossos, cor trocável no Estúdio)",
+      "files": [
+        "models/heroi/chr_heroi_homem-a_cabelo_beard.glb",
+        "models/heroi/chr_heroi_homem-a_cabelo_buns.glb",
+        "models/heroi/chr_heroi_homem-a_cabelo_buzzed.glb",
+        "models/heroi/chr_heroi_homem-a_cabelo_buzzedfemale.glb",
+        "models/heroi/chr_heroi_homem-a_cabelo_long.glb",
+        "models/heroi/chr_heroi_homem-a_cabelo_simpleparted.glb",
+        "models/heroi/chr_heroi_mulher-a_cabelo_beard.glb",
+        "models/heroi/chr_heroi_mulher-a_cabelo_buns.glb",
+        "models/heroi/chr_heroi_mulher-a_cabelo_buzzed.glb",
+        "models/heroi/chr_heroi_mulher-a_cabelo_buzzedfemale.glb",
+        "models/heroi/chr_heroi_mulher-a_cabelo_long.glb",
+        "models/heroi/chr_heroi_mulher-a_cabelo_simpleparted.glb"
+      ],
+      "createdAt": "2026-12-12"
     },
     {
       "id": "chr_kit_bodys",

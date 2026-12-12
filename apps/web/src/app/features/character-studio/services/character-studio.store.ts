@@ -18,6 +18,7 @@ import {
   computeStarterKitWeightKg,
   createInitialTrainingState,
   getCharacterOriginByKey,
+  outfitForModelChange,
   sumAttributeAllocation,
 } from '@covenant/shared';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
@@ -137,13 +138,22 @@ export class CharacterStudioStore {
   }
 
   setDraftBodyModel(bodyModel: CharacterBodyModel): void {
-    this.draftAppearanceSignal.update((current) => ({ ...current, bodyModel, heroModel: null }));
+    this.draftAppearanceSignal.update((current) => ({
+      ...current,
+      bodyModel,
+      heroModel: null,
+      outfitStyle: outfitForModelChange(current.outfitStyle, null),
+    }));
     this.clearFeedback();
   }
 
-  /** Modelo pronto (inteiro) ou `null` para o corpo personalizável do kit. */
+  /** Herói pronto (começa com a roupa original) ou `null` para o corpo personalizável do kit. */
   setDraftHeroModel(heroModel: CharacterHeroModel | null): void {
-    this.draftAppearanceSignal.update((current) => ({ ...current, heroModel }));
+    this.draftAppearanceSignal.update((current) => ({
+      ...current,
+      heroModel,
+      outfitStyle: outfitForModelChange(current.outfitStyle, heroModel),
+    }));
     this.clearFeedback();
   }
 

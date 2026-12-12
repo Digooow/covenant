@@ -144,20 +144,27 @@ describe('Characters API (e2e)', () => {
             where: {
               id: string;
               accountId: string;
-              availableAttributePoints: { gte: number };
+              availableAttributePoints?: { gte: number };
             };
-            data: { availableAttributePoints: { decrement: number } };
+            data: {
+              appearance?: unknown;
+              availableAttributePoints?: { decrement: number };
+            };
           }) => {
             const record = characterStore.get(args.where.id);
-            const needed = args.where.availableAttributePoints.gte;
             if (record?.accountId !== args.where.accountId) {
               return Promise.resolve({ count: 0 });
             }
+            if (args.data.appearance !== undefined) {
+              record.appearance = args.data.appearance;
+              return Promise.resolve({ count: 1 });
+            }
+            const needed = args.where.availableAttributePoints?.gte ?? 0;
             if (record.availableAttributePoints < needed) {
               return Promise.resolve({ count: 0 });
             }
             record.availableAttributePoints -=
-              args.data.availableAttributePoints.decrement;
+              args.data.availableAttributePoints?.decrement ?? 0;
             return Promise.resolve({ count: 1 });
           },
         ),
@@ -397,6 +404,34 @@ describe('Characters API (e2e)', () => {
       .get(`/api/v1/characters/${createdId}`)
       .set('Cookie', `covenant_session=${userTwo.rawSid}`)
       .expect(404);
+
+    const heroAppearance = {
+      ...validBody.appearance,
+      bodyModel: 'female',
+      heroModel: 'mulher-a',
+    };
+    await request(app.getHttpServer())
+      .patch(`/api/v1/characters/${createdId}/appearance`)
+      .set('Origin', 'http://localhost:4200')
+      .set('Cookie', `covenant_session=${userTwo.rawSid}`)
+      .send({ appearance: heroAppearance })
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/characters/${createdId}/appearance`)
+      .set('Origin', 'http://localhost:4200')
+      .set('Cookie', `covenant_session=${userOne.rawSid}`)
+      .send({ appearance: { ...heroAppearance, heroModel: 'dragao' } })
+      .expect(400);
+    const heroRes = await request(app.getHttpServer())
+      .patch(`/api/v1/characters/${createdId}/appearance`)
+      .set('Origin', 'http://localhost:4200')
+      .set('Cookie', `covenant_session=${userOne.rawSid}`)
+      .send({ appearance: heroAppearance })
+      .expect(200);
+    expect(
+      (heroRes.body as { appearance: { heroModel: string } }).appearance
+        .heroModel,
+    ).toBe('mulher-a');
 
     const stored = characterStore.get(createdId);
     if (!stored) {

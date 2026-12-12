@@ -43,6 +43,7 @@ export {
   characterKitClipFor,
   characterKitHairFile,
   characterKitLoadoutBodyFile,
+  characterHeroHairFile,
   characterKitLookKey,
   characterKitOutfitFile,
   characterKitPartFiles,

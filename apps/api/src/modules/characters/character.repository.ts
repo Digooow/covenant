@@ -6,10 +6,10 @@ import {
   type CharacterAttributes,
   type CharacterOriginKey,
   type CharacterPresenceMode,
-  computeCharacterDerivedVitals,
 } from '@covenant/shared';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
+import { computeAdjustedVitalsAfterAllocation } from './character-allocation-vitals';
 
 export const CHARACTER_ATTRIBUTES_SELECT = {
   physique: true,
@@ -100,46 +100,6 @@ export type AllocateAttributesRecordResult =
       readonly character: PersistedCharacterWithAttributes;
     };
 
-function computeAdjustedVitalsAfterAllocation(params: {
-  readonly level: number;
-  readonly hpCurrent: number;
-  readonly staminaCurrent: number;
-  readonly manaCurrent: number;
-  readonly updatedAttrs: CharacterAttributes;
-  readonly allocations: CharacterAttributeAllocation;
-}) {
-  const previousAttrs: CharacterAttributes = {
-    physique: params.updatedAttrs.physique - params.allocations.physique,
-    dexterity: params.updatedAttrs.dexterity - params.allocations.dexterity,
-    stamina: params.updatedAttrs.stamina - params.allocations.stamina,
-    magic: params.updatedAttrs.magic - params.allocations.magic,
-    perception: params.updatedAttrs.perception - params.allocations.perception,
-    willpower: params.updatedAttrs.willpower - params.allocations.willpower,
-    handling: params.updatedAttrs.handling - params.allocations.handling,
-  };
-  const prevVitals = computeCharacterDerivedVitals(params.level, previousAttrs);
-  const nextVitals = computeCharacterDerivedVitals(
-    params.level,
-    params.updatedAttrs,
-  );
-
-  return {
-    hpCurrent: Math.min(
-      params.hpCurrent + Math.max(0, nextVitals.hpMax - prevVitals.hpMax),
-      nextVitals.hpMax,
-    ),
-    staminaCurrent: Math.min(
-      params.staminaCurrent +
-        Math.max(0, nextVitals.staminaMax - prevVitals.staminaMax),
-      nextVitals.staminaMax,
-    ),
-    manaCurrent: Math.min(
-      params.manaCurrent + Math.max(0, nextVitals.manaMax - prevVitals.manaMax),
-      nextVitals.manaMax,
-    ),
-  };
-}
-
 @Injectable()
 export class CharacterRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -173,6 +133,20 @@ export class CharacterRepository {
       where: { id: characterId, accountId },
       select: CHARACTER_WITH_ATTRIBUTES_SELECT,
     });
+  }
+
+  /** Grava a nova aparência só se o personagem for desta conta; `null` quando não é. */
+  async updateAppearanceForAccount(
+    characterId: string,
+    accountId: string,
+    appearance: CharacterAppearance,
+  ): Promise<PersistedCharacterWithAttributes | null> {
+    const updated = await this.prisma.character.updateMany({
+      where: { id: characterId, accountId },
+      data: { appearance },
+    });
+    if (updated.count === 0) return null;
+    return this.findByIdForAccount(characterId, accountId);
   }
 
   async createCharacterWithAttributes(

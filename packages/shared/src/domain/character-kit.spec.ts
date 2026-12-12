@@ -9,6 +9,7 @@ import {
   characterKitClipFor,
   characterKitOutfitFile,
   characterKitPartFiles,
+  characterHeroHairFile,
   resolveCharacterKitLoadout,
   seededCharacterKitLook,
 } from './character-kit';
@@ -102,15 +103,26 @@ describe('character-kit (personagens modulares)', () => {
     expect(bodies.size).toBe(2);
   });
 
-  it('swaps the whole body for a ready-made hero and drops kit hair and outfits', () => {
-    const look = { ...DEFAULT_CHARACTER_KIT_LOOK, heroModel: 'homem-a' as const };
+  it('swaps the body for a ready-made hero and keeps kit outfits plus hero-fitted hair', () => {
+    const look = {
+      ...DEFAULT_CHARACTER_KIT_LOOK,
+      bodyModel: 'female' as const,
+      hairStyle: 'short' as const,
+      heroModel: 'homem-a' as const,
+    };
     const loadout = resolveCharacterKitLoadout(look, 'studio');
     expect(loadout.heroModel).toBe('homem-a');
-    expect(loadout.hair).toBeNull();
-    expect(characterKitPartFiles(loadout)).toEqual([]);
+    expect(loadout.bodyModel).toBe('male');
     expect(characterKitLoadoutBodyFile(loadout)).toBe(
       '/assets/game/models/heroi/chr_heroi_homem-a.glb',
     );
+    const urls = characterKitPartFiles(loadout).map((part) => part.url);
+    expect(urls.every((url) => !url.includes('-female'))).toBe(true);
+    expect(urls.at(-1)).toBe(characterHeroHairFile('homem-a', loadout.hair ?? 'simpleparted'));
+    expect(urls.length).toBeGreaterThan(1);
+    const hooded = resolveCharacterKitLoadout({ ...look, hairStyle: 'hooded' }, 'studio');
+    expect(hooded.equipment.head).toBeUndefined();
+    expect(hooded.equipment.torso).toBe('ranger');
   });
 
   it('keeps the kit body when no hero is picked and keys looks by hero', () => {

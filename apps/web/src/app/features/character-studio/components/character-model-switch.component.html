@@ -1,0 +1,26 @@
+<section class="cov-glass-panel model-switch" aria-label="Trocar modelo do personagem">
+  <div class="model-switch__head">
+    <h2 class="model-switch__title">Modelo do Personagem</h2>
+    <span class="model-switch__hint">A troca vale no Estúdio e no mundo.</span>
+  </div>
+  <div class="model-switch__options">
+    @for (option of options; track option.key) {
+      <button
+        type="button"
+        class="cov-btn model-switch__option"
+        [class.cov-btn--primary]="selected() === option.key"
+        [class.cov-btn--secondary]="selected() !== option.key"
+        [attr.aria-pressed]="selected() === option.key"
+        [disabled]="store.pending() !== null"
+        (click)="choose(option.key)"
+      >
+        {{ store.pending() === option.key ? 'Trocando...' : option.label }}
+      </button>
+    }
+  </div>
+  @if (store.feedback(); as feedback) {
+    <output class="model-switch__feedback" [attr.data-tone]="feedback.tone">
+      {{ feedback.message }}
+    </output>
+  }
+</section>

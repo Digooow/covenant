@@ -1,0 +1,44 @@
+.model-switch {
+  display: grid;
+  gap: var(--game-space-3);
+  padding: var(--game-space-3) var(--game-space-4);
+}
+
+.model-switch__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--game-space-2);
+}
+
+.model-switch__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--game-ink-gold);
+}
+
+.model-switch__hint {
+  font-size: 0.8125rem;
+  color: var(--game-ink-muted);
+}
+
+.model-switch__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.model-switch__feedback {
+  display: block;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--game-ink-primary);
+}
+
+.model-switch__feedback[data-tone='error'] {
+  color: var(--game-hud-error-ink);
+}

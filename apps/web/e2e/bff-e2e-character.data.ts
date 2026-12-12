@@ -118,5 +118,25 @@ export async function handleE2eCharacterRoute(params: {
     writeJson(res, 200, updated);
     return true;
   }
+  const appearanceSuffix = '/appearance';
+  if (pathname.endsWith(appearanceSuffix) && req.method === 'PATCH') {
+    const id = pathname.slice('/api/v1/characters/'.length, -appearanceSuffix.length);
+    const existing = characters.get(id);
+    if (!existing) {
+      writeJson(res, 404, { message: 'Personagem não encontrado para esta conta.' });
+      return true;
+    }
+    const { appearance } = JSON.parse(await readRequestBody(req)) as {
+      appearance: CharacterSheet['appearance'];
+    };
+    const updated: CharacterSheet = {
+      ...existing,
+      appearance,
+      updatedAt: new Date().toISOString(),
+    };
+    characters.set(id, updated);
+    writeJson(res, 200, updated);
+    return true;
+  }
   return false;
 }

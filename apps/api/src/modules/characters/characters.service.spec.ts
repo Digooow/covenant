@@ -70,6 +70,7 @@ describe('CharactersService', () => {
       findByIdForAccount: jest.fn(),
       createCharacterWithAttributes: jest.fn(),
       allocateAttributesAtomically: jest.fn(),
+      updateAppearanceForAccount: jest.fn(),
     } as unknown as jest.Mocked<CharacterRepository>;
 
     service = new CharactersService(repository);
@@ -224,5 +225,36 @@ describe('CharactersService', () => {
     });
     expect(list.total).toBe(1);
     expect(list.items[0]?.name).toBe('Lyra Norte');
+  });
+
+  it('swaps the appearance of an owned character to a ready-made hero', async () => {
+    const appearance = {
+      bodyModel: 'male' as const,
+      skinTone: 'ochre' as const,
+      hairStyle: 'short' as const,
+      hairColor: 'obsidian' as const,
+      outfitStyle: 'tunic' as const,
+      outfitColor: 'forest' as const,
+      heroModel: 'homem-a' as const,
+    };
+    repository.updateAppearanceForAccount.mockResolvedValueOnce(
+      createPersistedCharacter({ appearance }),
+    );
+
+    const sheet = await service.updateAppearance(ACCOUNT_ID, CHARACTER_ID, {
+      appearance,
+    });
+
+    expect(repository.updateAppearanceForAccount).toHaveBeenCalledWith(
+      CHARACTER_ID,
+      ACCOUNT_ID,
+      appearance,
+    );
+    expect(sheet.appearance.heroModel).toBe('homem-a');
+
+    repository.updateAppearanceForAccount.mockResolvedValueOnce(null);
+    await expect(
+      service.updateAppearance(ACCOUNT_ID, CHARACTER_ID, { appearance }),
+    ).rejects.toThrow(NotFoundException);
   });
 });

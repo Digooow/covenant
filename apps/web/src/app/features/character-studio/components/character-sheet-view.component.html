@@ -59,6 +59,10 @@
     </div>
   </header>
 
+  @if (!isPreview()) {
+    <cov-character-model-switch [character]="character()" />
+  }
+
   <div class="sheet-columns">
     <section class="cov-glass-panel sheet-card" aria-label="Estados vitais e combate base">
       <h2 class="sheet-card__title">Estados Vitais &amp; Parâmetros</h2>

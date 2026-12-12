@@ -7,6 +7,7 @@ import {
   type CharacterSheet,
   CharacterSheetSchema,
   type CreateCharacterInput,
+  type UpdateCharacterAppearanceInput,
 } from '@covenant/shared';
 import { map, type Observable } from 'rxjs';
 
@@ -43,6 +44,15 @@ export class CharacterApiClient {
         `/api/v1/characters/${encodeURIComponent(characterId)}/attributes/allocate`,
         input,
       )
+      .pipe(map((raw) => CharacterSheetSchema.parse(raw)));
+  }
+
+  updateAppearance(
+    characterId: string,
+    input: UpdateCharacterAppearanceInput,
+  ): Observable<CharacterSheet> {
+    return this.http
+      .patch<unknown>(`/api/v1/characters/${encodeURIComponent(characterId)}/appearance`, input)
       .pipe(map((raw) => CharacterSheetSchema.parse(raw)));
   }
 }

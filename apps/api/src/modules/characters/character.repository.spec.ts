@@ -231,4 +231,40 @@ describe('CharacterRepository', () => {
 
     expect(result).toEqual({ status: 'updated', character: updatedFixture });
   });
+
+  it('updates the appearance only for the owning account', async () => {
+    const appearance = {
+      bodyModel: 'female' as const,
+      skinTone: 'ochre' as const,
+      hairStyle: 'short' as const,
+      hairColor: 'obsidian' as const,
+      outfitStyle: 'tunic' as const,
+      outfitColor: 'forest' as const,
+      heroModel: 'mulher-a' as const,
+    };
+    const persisted = createPersistedCharacterFixture({ appearance });
+    prisma.character.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.character.findFirst.mockResolvedValueOnce(persisted as never);
+
+    const updated = await repository.updateAppearanceForAccount(
+      persisted.id,
+      persisted.accountId,
+      appearance,
+    );
+
+    expect(prisma.character.updateMany).toHaveBeenCalledWith({
+      where: { id: persisted.id, accountId: persisted.accountId },
+      data: { appearance },
+    });
+    expect(updated?.appearance).toEqual(appearance);
+
+    prisma.character.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      repository.updateAppearanceForAccount(
+        persisted.id,
+        'outra-conta',
+        appearance,
+      ),
+    ).resolves.toBeNull();
+  });
 });

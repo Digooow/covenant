@@ -213,7 +213,7 @@ export function resolveCharacterKitLoadout(
     lod,
     heroModel,
     bodyModel,
-    hair: HAIR_BY_STYLE[look.hairStyle][bodyModel],
+    hair: hero?.ownHair ? null : HAIR_BY_STYLE[look.hairStyle][bodyModel],
     equipment: hero ? heroEquipment(kitEquipmentFor(look)) : kitEquipmentFor(look),
     skinColorHex: CHARACTER_SKIN_TONE_HEX[look.skinTone],
     hairColorHex: CHARACTER_HAIR_COLOR_HEX[look.hairColor],

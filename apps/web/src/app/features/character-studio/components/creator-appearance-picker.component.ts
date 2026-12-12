@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
   CHARACTER_HAIR_COLORS,
   CHARACTER_HAIR_COLOR_HEX,
@@ -13,6 +13,7 @@ import {
   type CharacterSkinTone,
   cycleCharacterChoice,
   characterOutfitChoices,
+  CHARACTER_HERO_META,
 } from '@covenant/shared';
 import { AudioEngineService } from '../../../core/audio/audio-engine.service';
 import { CharacterStudioStore } from '../services/character-studio.store';
@@ -53,6 +54,10 @@ export class CreatorAppearancePickerComponent {
   );
   readonly hairStyleLabels = CHARACTER_HAIR_STYLE_LABELS;
   readonly outfitLabels = CHARACTER_OUTFIT_STYLE_LABELS;
+  readonly heroHasOwnHair = computed(() => {
+    const heroModel = this.store.draftAppearance().heroModel;
+    return CHARACTER_HERO_META.some((hero) => hero.key === heroModel && hero.ownHair);
+  });
 
   onSkinSelect(skinTone: CharacterSkinTone): void {
     this.store.updateAppearance({ skinTone });

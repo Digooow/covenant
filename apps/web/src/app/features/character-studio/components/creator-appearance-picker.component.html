@@ -18,43 +18,45 @@
     </div>
   }
 
-  <span class="appearance__label">Cabelo</span>
-  <div class="appearance__cycler">
-    <button
-      type="button"
-      class="appearance__step"
-      aria-label="Cabelo anterior"
-      (click)="onHairStyleStep(-1)"
-    >
-      ‹
-    </button>
-    <span class="appearance__value" aria-live="polite">
-      {{ hairStyleLabels[store.draftAppearance().hairStyle] }}
-    </span>
-    <button
-      type="button"
-      class="appearance__step"
-      aria-label="Próximo cabelo"
-      (click)="onHairStyleStep(1)"
-    >
-      ›
-    </button>
-  </div>
-
-  <span class="appearance__label">Cor do cabelo</span>
-  <div class="appearance__swatches">
-    @for (swatch of hairSwatches; track swatch.key) {
+  @if (!heroHasOwnHair()) {
+    <span class="appearance__label">Cabelo</span>
+    <div class="appearance__cycler">
       <button
         type="button"
-        class="appearance__swatch"
-        [class.is-selected]="store.draftAppearance().hairColor === swatch.key"
-        [attr.aria-pressed]="store.draftAppearance().hairColor === swatch.key"
-        [attr.aria-label]="'Cabelo ' + swatch.label"
-        [style.background-color]="swatch.hex"
-        (click)="onHairColorSelect(swatch.key)"
-      ></button>
-    }
-  </div>
+        class="appearance__step"
+        aria-label="Cabelo anterior"
+        (click)="onHairStyleStep(-1)"
+      >
+        ‹
+      </button>
+      <span class="appearance__value" aria-live="polite">
+        {{ hairStyleLabels[store.draftAppearance().hairStyle] }}
+      </span>
+      <button
+        type="button"
+        class="appearance__step"
+        aria-label="Próximo cabelo"
+        (click)="onHairStyleStep(1)"
+      >
+        ›
+      </button>
+    </div>
+
+    <span class="appearance__label">Cor do cabelo</span>
+    <div class="appearance__swatches">
+      @for (swatch of hairSwatches; track swatch.key) {
+        <button
+          type="button"
+          class="appearance__swatch"
+          [class.is-selected]="store.draftAppearance().hairColor === swatch.key"
+          [attr.aria-pressed]="store.draftAppearance().hairColor === swatch.key"
+          [attr.aria-label]="'Cabelo ' + swatch.label"
+          [style.background-color]="swatch.hex"
+          (click)="onHairColorSelect(swatch.key)"
+        ></button>
+      }
+    </div>
+  }
 
   <span class="appearance__label">Traje</span>
   <div class="appearance__cycler">

@@ -252,5 +252,10 @@ describe('CharacterStudioPageComponent', () => {
       expect.objectContaining({ heroModel: 'mulher-a', outfitStyle: 'original' }),
     );
     expect(compiled.textContent).toContain('Original do modelo');
+
+    TestBed.inject(CharacterStudioStore).setDraftBodyModel('male');
+    TestBed.inject(CharacterStudioStore).setDraftHeroModel('aventureiro-a');
+    fixture.detectChanges();
+    expect(compiled.querySelector('[aria-label="Cabelo anterior"]')).toBeNull();
   });
 });

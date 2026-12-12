@@ -59,13 +59,12 @@ describe('Grass batch model', () => {
     expect(grid.at(x, z)).toBeCloseTo(sampleSurfaceHeight(layout, { x, z }), 5);
   });
 
-  it('reads the peak of the four grid points around a spot', () => {
+  it('interpolates the samples between the grid points', () => {
     const grid = tileSampleGrid({ tx: 0, tz: 0 }, [4, 2], ({ x, z }) =>
       x === 2 && z === 2 ? 1 : 0,
     );
-    expect(grid.peak(1, 1)).toBe(1);
     expect(grid.at(1, 1)).toBeCloseTo(0.25, 9);
-    expect(grid.peak(3.5, 3.5)).toBe(1);
+    expect(grid.at(2, 2)).toBeCloseTo(1, 9);
   });
 
   it('keeps clumps where the soil is and drops them on roads and bare corners', () => {
@@ -73,6 +72,8 @@ describe('Grass batch model', () => {
     expect(kept(cellWith([0, 0, 0, 1]))).toBeLessThan(100);
     const road = tileSampleGrid({ tx: 0, tz: 0 }, [8, 1], () => 1);
     expect(kept(cellWith([1, 1, 1, 1], road))).toBe(0);
+    const trailEdge = tileSampleGrid({ tx: 0, tz: 0 }, [8, 1], () => 0.3);
+    expect(kept(cellWith([1, 1, 1, 1], trailEdge))).toBe(200);
   });
 
   it('merges four corners into the richest cover and keeps each corner soil', () => {

@@ -4,7 +4,6 @@ import {
   type CellContext,
   type HeightGrid,
   type InstanceBatch,
-  type SampleGrid,
   type TileKey,
   cellCount,
   cellCover,
@@ -219,7 +218,7 @@ function cornerCovers(
   return covers;
 }
 
-function roadMask(layout: WorldMapLayout, tile: TileKey, profile: GrassProfile): SampleGrid {
+function roadMask(layout: WorldMapLayout, tile: TileKey, profile: GrassProfile): HeightGrid {
   return tileSampleGrid(tile, [profile.grid.tileM, profile.grid.roadM], (point) =>
     roadWeightAt(layout, point, sampleBiomeWeights(layout, point)),
   );

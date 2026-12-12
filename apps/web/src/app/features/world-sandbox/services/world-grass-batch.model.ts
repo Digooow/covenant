@@ -21,10 +21,6 @@ export interface HeightGrid {
   readonly at: (x: number, z: number) => number;
 }
 
-export interface SampleGrid extends HeightGrid {
-  readonly peak: (x: number, z: number) => number;
-}
-
 export const MATRIX_FLOATS = 16;
 export const TINT_FLOATS = 4;
 
@@ -72,7 +68,7 @@ export function tileSampleGrid(
   tile: TileKey,
   [tileM, stepM]: readonly [number, number],
   sample: (point: PlanarPoint) => number,
-): SampleGrid {
+): HeightGrid {
   const steps = tileM / stepM;
   const originX = tile.tx * tileM;
   const originZ = tile.tz * tileM;
@@ -97,10 +93,6 @@ export function tileSampleGrid(
       const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
       return top * (1 - v) + bottom * v;
     },
-    peak: (x, z) => {
-      const [ix, iz] = locate(x, z);
-      return Math.max(read(ix, iz), read(ix + 1, iz), read(ix, iz + 1), read(ix + 1, iz + 1));
-    },
   };
 }
 
@@ -121,14 +113,14 @@ export interface CellContext {
   readonly cz: number;
   readonly cover: GroundCover;
   readonly soil: CornerSoil;
-  readonly road: SampleGrid;
+  readonly road: HeightGrid;
   readonly grid: HeightGrid;
   readonly profile: GrassProfile;
 }
 
 const unit = (value: number) => Math.min(1, Math.max(0, value));
 
-const ROAD_CLEAR = [0.1, 0.45] as const;
+const ROAD_CLEAR = [0.4, 0.65] as const;
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = unit((value - edge0) / (edge1 - edge0));
@@ -153,7 +145,7 @@ export function jitter(
   const z = cell.cz + (coverNoise(cell.cx, cell.cz, index * 7 + salt + 1) - 0.5) * size;
   const keep = coverNoise(x, z, index * 7 + salt + 3) * cell.cover.soil;
   const [clearAt, roadAt] = ROAD_CLEAR;
-  const ground = soilAt(cell, x, z) * (1 - smoothstep(clearAt, roadAt, cell.road.peak(x, z)));
+  const ground = soilAt(cell, x, z) * (1 - smoothstep(clearAt, roadAt, cell.road.at(x, z)));
   return keep < ground ? [x, z] : null;
 }
 

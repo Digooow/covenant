@@ -4,7 +4,9 @@ import {
   WORLD_SYNC_SOCKET_EVENTS,
   type WorldAvatarState,
   type WorldMoveIntent,
+  type WorldTeleportRequest,
   getWorldMapLayout,
+  resolveTeleportLanding,
   worldSpawnPosition,
 } from '@covenant/shared';
 
@@ -19,6 +21,7 @@ function encodeWorldSyncEvent(event: string, payload: unknown): string {
 export async function installE2eWorldWebSocket(
   page: Page,
   worldMoves: WorldMoveIntent[],
+  worldTeleports: WorldTeleportRequest[],
 ): Promise<void> {
   const spawnPos = worldSpawnPosition(getWorldMapLayout(DEFAULT_WORLD_MAP_ID));
   let remoteSeq = 1;
@@ -73,6 +76,19 @@ export async function installE2eWorldWebSocket(
             mapId: DEFAULT_WORLD_MAP_ID,
             serverTimeMs: Date.now(),
             avatars: [remotePeer],
+          }),
+        );
+        return;
+      }
+
+      if (eventName === WORLD_SYNC_SOCKET_EVENTS.TELEPORT) {
+        const request = payload as WorldTeleportRequest;
+        worldTeleports.push(request);
+        ws.send(
+          encodeWorldSyncEvent(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, {
+            mapId: request.mapId,
+            seq: request.seq + 1,
+            position: resolveTeleportLanding(getWorldMapLayout(request.mapId), request.target),
           }),
         );
         return;

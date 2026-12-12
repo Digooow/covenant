@@ -4,6 +4,7 @@ import type {
   CharacterKitLook,
   HardwareTier,
   WorldMapId,
+  WorldPlanarPoint,
   WorldVector3,
 } from '@covenant/shared';
 
@@ -26,6 +27,7 @@ export interface WorldSyncPort {
   readonly publishLocalFrame: (frame: LocalAvatarFrame, nowMs: number) => void;
   readonly sampleRemoteAvatars: (nowMs: number) => readonly RemoteAvatarView[];
   readonly consumeCorrection: () => WorldVector3 | null;
+  readonly consumeTeleport: () => WorldVector3 | null;
 }
 
 export interface WorldMoveInputState {
@@ -60,6 +62,7 @@ export interface WorldSandboxSceneController {
   readonly setStaminaMax: (max: number) => void;
   readonly resize: () => void;
   readonly setSuspended: (suspended: boolean) => void;
+  readonly localPosition: () => WorldPlanarPoint | null;
   readonly dispose: () => void;
 }
 

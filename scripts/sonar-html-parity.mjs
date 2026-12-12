@@ -33,6 +33,7 @@ const NON_INTERACTIVE_CLICK_TAGS = new Set([
   'footer',
 ]);
 const FOCUSABLE_NATIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea']);
+const ANGULAR_BLOCK_REGEX = /@(?:if|else|for|empty|switch|case|default|defer)\b[^{]*\{|\}/g;
 const NON_TOGGLE_TAGS = new Set(['a', 'div', 'span', 'li', 'p', 'section', 'article']);
 const HEADING_ARIA_TEXT_REGEX =
   /(?:\baria-label|\baria-labelledby|\[attr\.aria-label\]|\[attr\.aria-labelledby\]|\[innerText\]|\[textContent\]|\[innerHTML\])\s*=/;
@@ -164,20 +165,65 @@ function checkLabelElements(rel, content, lowerContent, findings) {
   }
 }
 
+function wordsOf(text) {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+}
+
+function labelCoversVisibleWords(ariaLabel, visibleText) {
+  const labelWords = new Set(wordsOf(ariaLabel));
+  return wordsOf(visibleText).every((word) => labelWords.has(word));
+}
+
+function reportHiddenCanvasInButton(rel, content, buttonMatch, body, findings) {
+  const hidden = /<canvas\b[^>]*\baria-hidden\s*=\s*["']true["']/.exec(body);
+  if (!hidden) {
+    return;
+  }
+  const offset = (buttonMatch.index ?? 0) + buttonMatch[0].length + hidden.index;
+  findings.push({
+    rule: 'Web:S6825',
+    file: rel,
+    line: lineNumberAt(content, offset),
+    message: 'aria-hidden="true" must not be set on a <canvas> inside a focusable <button>.',
+  });
+}
+
+function reportTitledChildInLabelledButton(rel, content, buttonMatch, body, findings) {
+  const titled = /<[a-z][\w-]*\b[^>]*\s\[?title\]?\s*=/i.exec(body);
+  if (!titled) {
+    return;
+  }
+  const offset = (buttonMatch.index ?? 0) + buttonMatch[0].length + titled.index;
+  findings.push({
+    rule: 'Web:S7927',
+    file: rel,
+    line: lineNumberAt(content, offset),
+    message: 'A child with title inside a <button> with aria-label adds visible label text.',
+  });
+}
+
 function checkButtonAriaLabels(rel, content, lowerContent, findings) {
   for (const m of content.matchAll(/<button\b([^>]*)>/gs)) {
     const attrs = m[1] ?? '';
     const labelMatch = /\baria-label\s*=\s*["']([^"']+)["']/.exec(attrs);
-    const body = labelMatch ? findElementBody(content, lowerContent, m, '</button>') : '';
-    if (!labelMatch || body.includes('<')) {
+    const body = findElementBody(content, lowerContent, m, '</button>');
+    reportHiddenCanvasInButton(rel, content, m, body, findings);
+    if (!labelMatch) {
       continue;
     }
+    reportTitledChildInLabelledButton(rel, content, m, body, findings);
     const ariaLabel = labelMatch[1].trim();
-    const visibleText = body.replaceAll(/\s+/g, ' ').trim();
+    const visibleText = stripHtmlTags(stripHtmlComments(body))
+      .replaceAll(ANGULAR_BLOCK_REGEX, ' ')
+      .replaceAll(/\s+/g, ' ')
+      .trim();
     const hasAlphaNum = /[\p{L}\p{N}]/u.test(visibleText);
     const isDynamic =
       !ariaLabel || !hasAlphaNum || ariaLabel.includes('{{') || visibleText.includes('{{');
-    if (!isDynamic && !ariaLabel.toLowerCase().includes(visibleText.toLowerCase())) {
+    if (!isDynamic && !labelCoversVisibleWords(ariaLabel, visibleText)) {
       findings.push({
         rule: 'Web:S7927',
         file: rel,

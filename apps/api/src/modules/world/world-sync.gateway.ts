@@ -13,6 +13,7 @@ import {
   WorldJoinRequestSchema,
   type WorldMapId,
   WorldMoveIntentSchema,
+  WorldTeleportRequestSchema,
 } from '@covenant/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import { isAllowedWebSocketOrigin } from './world.gateway';
@@ -134,6 +135,29 @@ export class WorldSyncGateway
     if (outcome.correction) {
       client.emit(WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED, outcome.correction);
     }
+  }
+
+  @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.TELEPORT)
+  async handleTeleport(
+    @ConnectedSocket() client: WorldSyncSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const parsed = WorldTeleportRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return;
+    }
+    const outcome = await this.worldSync.teleport(
+      client.id,
+      parsed.data,
+      Date.now(),
+    );
+    if (outcome.kind === 'ignored') {
+      return;
+    }
+    client
+      .to(buildMapRoom(outcome.state.mapId))
+      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
   }
 
   private announceLeft(left: WorldAvatarLeft | null): void {

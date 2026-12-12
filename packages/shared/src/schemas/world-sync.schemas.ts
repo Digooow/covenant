@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { AccountRole } from './rbac.schemas';
 
 export const WORLD_SYNC_SOCKET_EVENTS = {
   JOIN: 'world:join',
@@ -9,6 +10,8 @@ export const WORLD_SYNC_SOCKET_EVENTS = {
   MOVE_CORRECTED: 'world:move-corrected',
   SYNC_ERROR: 'world:sync-error',
   SPAWN: 'world:spawn',
+  TELEPORT: 'world:teleport',
+  TELEPORTED: 'world:teleported',
 } as const;
 
 export const WORLD_SYNC_LIMITS = {
@@ -30,6 +33,8 @@ export const WORLD_SYNC_LIMITS = {
   REMOTE_INTERPOLATION_DELAY_MS: 150,
   LAST_POSITION_TTL_SEC: 60 * 60 * 24 * 30,
   LAST_POSITION_PERSIST_INTERVAL_MS: 5_000,
+  TELEPORT_SNAP_DISTANCE_M: 50,
+  TELEPORT_LIFT_M: 0.4,
 } as const;
 
 export const DEFAULT_WORLD_MAP_ID = 'atlas';
@@ -127,6 +132,32 @@ export const WorldSpawnSchema = z.object({
 });
 
 export type WorldSpawn = z.infer<typeof WorldSpawnSchema>;
+
+export const WORLD_TELEPORT_ROLES: ReadonlySet<AccountRole> = new Set<AccountRole>(['ADMIN']);
+
+export function canTeleportInWorld(role: AccountRole | null | undefined): boolean {
+  return role !== null && role !== undefined && WORLD_TELEPORT_ROLES.has(role);
+}
+
+export const WorldPlanarPointSchema = z.strictObject({ x: coordinate, z: coordinate });
+
+export type WorldPlanarPoint = z.infer<typeof WorldPlanarPointSchema>;
+
+export const WorldTeleportRequestSchema = z.strictObject({
+  mapId: WorldMapIdSchema,
+  seq: sequence,
+  target: WorldPlanarPointSchema,
+});
+
+export type WorldTeleportRequest = z.infer<typeof WorldTeleportRequestSchema>;
+
+export const WorldTeleportedSchema = z.object({
+  mapId: WorldMapIdSchema,
+  seq: sequence,
+  position: WorldVector3Schema,
+});
+
+export type WorldTeleported = z.infer<typeof WorldTeleportedSchema>;
 
 export const WorldPresenceEventTypeSchema = z.enum([
   'world.presence.joined',

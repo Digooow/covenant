@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { test as base } from '@playwright/test';
-import type { CharacterSheet, DevkitAgentThreadDetail, WorldMoveIntent } from '@covenant/shared';
+import type {
+  CharacterSheet,
+  DevkitAgentThreadDetail,
+  WorldMoveIntent,
+  WorldTeleportRequest,
+} from '@covenant/shared';
 import { handleE2eCharacterRoute } from './bff-e2e-character.data';
 import { handleE2eDevkitRoute } from './bff-e2e-devkit.data';
 import { installE2eWorldWebSocket } from './bff-e2e-world.data';
@@ -210,6 +215,7 @@ export interface BffE2eHarness {
   readonly baseUrl: string;
   readonly consoleErrors: string[];
   readonly worldMoves: WorldMoveIntent[];
+  readonly worldTeleports: WorldTeleportRequest[];
 }
 
 export const test = base.extend<{ bff: BffE2eHarness }>({
@@ -220,6 +226,7 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
 
     const consoleErrors: string[] = [];
     const worldMoves: WorldMoveIntent[] = [];
+    const worldTeleports: WorldTeleportRequest[] = [];
     page.on('pageerror', (err) => consoleErrors.push(err.message));
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
@@ -248,7 +255,7 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
       };
     });
 
-    await installE2eWorldWebSocket(page, worldMoves);
+    await installE2eWorldWebSocket(page, worldMoves, worldTeleports);
 
     const characters = new Map<string, CharacterSheet>();
     const devkitThreads = new Map<string, DevkitAgentThreadDetail>();
@@ -271,6 +278,7 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
       baseUrl: `http://127.0.0.1:${addr.port}`,
       consoleErrors,
       worldMoves,
+      worldTeleports,
     });
 
     server.close();

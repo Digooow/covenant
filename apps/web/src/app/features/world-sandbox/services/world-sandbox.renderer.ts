@@ -3,8 +3,10 @@ import {
   type CharacterKitLook,
   type HardwareTier,
   type WorldMapLayout,
+  type WorldPlanarPoint,
   getWorldMapLayout,
   sampleSurfaceHeight,
+  wrapPosition,
 } from '@covenant/shared';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -12,6 +14,7 @@ import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-phys
 import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
 import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type {
+  LocalAvatarFrame,
   WorldSandboxSceneController,
   WorldSandboxSceneOptions,
 } from '../../../core/engine-ports/world-sandbox.port';
@@ -220,6 +223,15 @@ async function assembleWorld(
   };
 }
 
+function wrappedPlanarOf(
+  layout: WorldMapLayout,
+  frame: LocalAvatarFrame | null,
+): WorldPlanarPoint | null {
+  if (!frame) return null;
+  const wrapped = wrapPosition(layout, frame.position);
+  return { x: wrapped.x, z: wrapped.z };
+}
+
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
 ): Promise<WorldSandboxSceneController> {
@@ -272,6 +284,7 @@ export async function mountWorldSandboxScene(
     setStaminaMax: stamina.setMax,
     resize,
     setSuspended: suspension.set,
+    localPosition: () => wrappedPlanarOf(layout, lastFrame()),
     dispose: () => {
       resizeObserver?.disconnect();
       engine.stopRenderLoop();

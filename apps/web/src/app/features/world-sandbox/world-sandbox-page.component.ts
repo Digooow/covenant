@@ -38,6 +38,7 @@ import {
   withLiveStamina,
   worldJournalEntries,
 } from './world-sandbox-hud.mappers';
+import { WorldAtlasMapLauncherComponent } from './atlas-map/world-atlas-map-launcher.component';
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
@@ -45,7 +46,12 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
 
 @Component({
   selector: 'cov-world-sandbox-page',
-  imports: [SandboxHudComponent, WorldSessionControlsComponent, WorldTouchControlsComponent],
+  imports: [
+    SandboxHudComponent,
+    WorldAtlasMapLauncherComponent,
+    WorldSessionControlsComponent,
+    WorldTouchControlsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [WorldSyncStore, WorldTouchInputStore],
   templateUrl: './world-sandbox-page.component.html',
@@ -149,6 +155,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   onHotbarSlotActivated(slotIndex: number): void {
     this.lastActivatedSlot.set(slotIndex);
   }
+
+  readonly locatePlayer = () => this.controller?.localPosition() ?? null;
 
   onResetCamera(): void {
     this.controller?.resetCamera();

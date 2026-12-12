@@ -30,6 +30,8 @@ export interface CharacterAvatar {
 }
 
 const CLIP_BLEND_SPEED = 0.1;
+/** Clipe usado quando o herói com animações próprias não tem o pedido (pulo, golpe...). */
+const OWN_RIG_FALLBACK_CLIP: CharacterKitClip = 'idle';
 const REDUCED_MOTION_SPEED = 0.6;
 
 export function prepareKitMeshes(
@@ -64,6 +66,22 @@ function attachPart(entries: InstantiatedEntries, body: Skeleton, parent: Transf
   return true;
 }
 
+function withBlending(group: AnimationGroup): AnimationGroup {
+  group.enableBlending = true;
+  group.blendingSpeed = CLIP_BLEND_SPEED;
+  return group;
+}
+
+/** Animações que vieram dentro do próprio arquivo do herói (rig do Tripo), sem retarget. */
+function ownClips(entries: InstantiatedEntries): Map<string, AnimationGroup> {
+  const clips = new Map<string, AnimationGroup>();
+  for (const group of entries.animationGroups) {
+    group.stop();
+    clips.set(unprefixedName(group.name), withBlending(group));
+  }
+  return clips;
+}
+
 function bindClips(
   animations: AssetContainer,
   name: string,
@@ -75,9 +93,7 @@ function bindClips(
       `${name}:${source.name}`,
       (target: { name?: string }) => nodes.get(unprefixedName(target.name ?? '')) ?? null,
     );
-    clone.enableBlending = true;
-    clone.blendingSpeed = CLIP_BLEND_SPEED;
-    clips.set(source.name, clone);
+    clips.set(source.name, withBlending(clone));
   }
   return clips;
 }
@@ -101,15 +117,28 @@ function hideCoveredRegions(root: TransformNode, loadout: CharacterKitLoadout): 
   }
 }
 
+function clipsFor(
+  body: InstantiatedEntries,
+  animations: AssetContainer | null,
+  name: string,
+): Map<string, AnimationGroup> {
+  if (!animations) return ownClips(body);
+  const bodyRoot = body.rootNodes[0];
+  return bodyRoot
+    ? bindClips(animations, name, collectNodes(bodyRoot as TransformNode))
+    : new Map();
+}
+
 export async function createCharacterAvatar(
   assets: CharacterKitAssets,
   name: string,
   loadout: CharacterKitLoadout,
 ): Promise<CharacterAvatar> {
   const parts = characterKitPartFiles(loadout);
+  const animationFile = loadout.ownAnimations ? null : characterKitAnimationFile();
   const [bodyContainer, animations, ...partContainers] = await Promise.all([
     assets.load(characterKitLoadoutBodyFile(loadout)),
-    assets.load(characterKitAnimationFile()),
+    animationFile ? assets.load(animationFile) : null,
     ...parts.map((part) => assets.load(part.url)),
   ]);
   const root = new TransformNode(`${name}-root`, assets.scene);
@@ -129,18 +158,16 @@ export async function createCharacterAvatar(
     hideCoveredRegions(bodyRoot as TransformNode, loadout);
   }
   prepareKitMeshes(meshesOf(body), loadout);
-  const clips = bodyRoot
-    ? bindClips(animations, name, collectNodes(bodyRoot as TransformNode))
-    : new Map();
-  let active: CharacterKitClip | null = null;
+  const clips = clipsFor(body, animations, name);
+  let active: AnimationGroup | null = null;
   const play = (clip: CharacterKitClip, reducedMotion: boolean, playbackScale = 1) => {
-    const group = clips.get(clip);
+    const group = clips.get(clip) ?? (animations ? undefined : clips.get(OWN_RIG_FALLBACK_CLIP));
     if (!group) return;
     group.speedRatio = (reducedMotion ? REDUCED_MOTION_SPEED : 1) * playbackScale;
-    if (clip === active) return;
-    if (active) clips.get(active)?.stop();
+    if (group === active) return;
+    active?.stop();
     group.start(true, group.speedRatio);
-    active = clip;
+    active = group;
   };
 
   return {

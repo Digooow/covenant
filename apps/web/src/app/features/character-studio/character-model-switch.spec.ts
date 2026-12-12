@@ -52,6 +52,7 @@ describe('CharacterModelSwitch', () => {
       'Personalizável',
       'Homem A',
       'Mulher A',
+      'Aventureiro A',
     ]);
     expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true');
 

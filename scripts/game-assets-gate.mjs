@@ -320,7 +320,17 @@ function parseGlbSummary(buffer) {
   };
 }
 
-function validateManifestAssetFile(id, relFile, baseDir, errors) {
+/** Teto padrão de ossos (kit); um item pode subir até o teto máximo com "maxBones" (rig do Tripo). */
+const DEFAULT_MAX_BONES = 64;
+const MAX_BONES_CEILING = 128;
+
+function boneLimitFor(entry) {
+  const requested = Number(entry.maxBones ?? DEFAULT_MAX_BONES);
+  if (!Number.isInteger(requested) || requested < 1) return DEFAULT_MAX_BONES;
+  return Math.min(requested, MAX_BONES_CEILING);
+}
+
+function validateManifestAssetFile(id, relFile, baseDir, errors, maxBones = DEFAULT_MAX_BONES) {
   const normalized = String(relFile).replaceAll('\\', '/');
   const fileName = path.posix.basename(normalized);
   const prefix = fileName.split('_')[0];
@@ -334,8 +344,8 @@ function validateManifestAssetFile(id, relFile, baseDir, errors) {
   }
   if (normalized.endsWith('.glb')) {
     const glb = parseGlbSummary(fs.readFileSync(fullPath));
-    if (glb.maxBones > 64) {
-      errors.push(`[${id}] GLB excede 64 ossos (${glb.maxBones}).`);
+    if (glb.maxBones > maxBones) {
+      errors.push(`[${id}] GLB excede ${maxBones} ossos (${glb.maxBones}).`);
     }
   }
 }
@@ -363,7 +373,7 @@ export function validateGameAssetsManifest(
       errors.push(`[${id}] Nenhum arquivo listado em "files".`);
     }
     for (const relFile of files) {
-      validateManifestAssetFile(id, relFile, baseDir, errors);
+      validateManifestAssetFile(id, relFile, baseDir, errors, boneLimitFor(entry));
     }
   }
   return errors;

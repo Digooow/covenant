@@ -13,9 +13,10 @@ import {
 } from './character-presets';
 import {
   CHARACTER_HERO_BASE_URL,
-  CHARACTER_HERO_META,
+  type CharacterHeroMeta,
   type CharacterHeroModel,
   characterHeroFile,
+  characterHeroMeta,
 } from './character-hero';
 import { CHARACTER_HAIR_COLOR_HEX, CHARACTER_SKIN_TONE_HEX } from './character-kit-choices';
 
@@ -68,6 +69,8 @@ export interface CharacterKitLoadout {
   readonly lod: CharacterKitLod;
   /** Herói pronto (modelo inteiro): quando presente, substitui corpo, roupas e cabelo do kit. */
   readonly heroModel: CharacterHeroModel | null;
+  /** O arquivo do corpo traz o próprio esqueleto e as próprias animações (herói do Tripo). */
+  readonly ownAnimations: boolean;
   readonly bodyModel: CharacterBodyModel;
   readonly hair: CharacterKitHair | null;
   readonly equipment: CharacterKitEquipment;
@@ -202,19 +205,26 @@ function heroEquipment({ torso, arms, legs, feet }: CharacterKitEquipment): Char
   return { torso, arms, legs, feet };
 }
 
+function equipmentFor(look: CharacterKitLook, hero: CharacterHeroMeta | undefined) {
+  if (!hero) return kitEquipmentFor(look);
+  return hero.ownRig ? EQUIPMENT_BY_OUTFIT.original : heroEquipment(kitEquipmentFor(look));
+}
+
 export function resolveCharacterKitLoadout(
   look: CharacterKitLook,
   lod: CharacterKitLod,
 ): CharacterKitLoadout {
   const heroModel = look.heroModel ?? null;
-  const hero = CHARACTER_HERO_META.find((meta) => meta.key === heroModel);
+  const hero = characterHeroMeta(heroModel);
   const bodyModel = hero?.bodyModel ?? look.bodyModel;
+  const ownAnimations = hero?.ownRig ?? false;
   return {
     lod,
     heroModel,
+    ownAnimations,
     bodyModel,
-    hair: HAIR_BY_STYLE[look.hairStyle][bodyModel],
-    equipment: hero ? heroEquipment(kitEquipmentFor(look)) : kitEquipmentFor(look),
+    hair: hero?.ownHair || ownAnimations ? null : HAIR_BY_STYLE[look.hairStyle][bodyModel],
+    equipment: equipmentFor(look, hero),
     skinColorHex: CHARACTER_SKIN_TONE_HEX[look.skinTone],
     hairColorHex: CHARACTER_HAIR_COLOR_HEX[look.hairColor],
   };
@@ -251,11 +261,15 @@ export function seededCharacterKitLook(seed: string): CharacterKitLook {
   };
 }
 
+/** O herói com esqueleto próprio não aceita peças do kit: só a roupa do modelo. */
+const HERO_OWN_RIG_OUTFITS: readonly CharacterOutfitStyle[] = ['original'];
+
 /** Trajes que o seletor oferece: o herói pronto também pode ficar com a roupa original. */
 export function characterOutfitChoices(
   heroModel: CharacterHeroModel | null | undefined,
 ): readonly CharacterOutfitStyle[] {
-  return heroModel ? CHARACTER_OUTFIT_STYLES : CHARACTER_KIT_OUTFIT_STYLES;
+  if (!heroModel) return CHARACTER_KIT_OUTFIT_STYLES;
+  return characterHeroMeta(heroModel)?.ownRig ? HERO_OWN_RIG_OUTFITS : CHARACTER_OUTFIT_STYLES;
 }
 
 /** Traje ao trocar de modelo: herói começa com a roupa dele; o kit não tem roupa original. */

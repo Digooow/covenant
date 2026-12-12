@@ -147,6 +147,28 @@ describe('character-kit (personagens modulares)', () => {
     }
   });
 
+  it('keeps the painted hair of a hero that brings its own', () => {
+    const look = { ...DEFAULT_CHARACTER_KIT_LOOK, heroModel: 'aventureiro-a' as const };
+    const loadout = resolveCharacterKitLoadout({ ...look, outfitStyle: 'original' }, 'studio');
+    expect(loadout.hair).toBeNull();
+    expect(characterKitPartFiles(loadout)).toEqual([]);
+    expect(characterKitLoadoutBodyFile(loadout)).toBe(
+      '/assets/game/models/heroi/chr_heroi_aventureiro-a.glb',
+    );
+  });
+
+  it('uses the Tripo rig and animations of a hero as delivered, without kit pieces', () => {
+    const look = { ...DEFAULT_CHARACTER_KIT_LOOK, heroModel: 'aventureiro-a' as const };
+    const loadout = resolveCharacterKitLoadout({ ...look, outfitStyle: 'cloak' }, 'world');
+    expect(loadout.ownAnimations).toBe(true);
+    expect(loadout.equipment).toEqual({});
+    expect(characterKitPartFiles(loadout)).toEqual([]);
+    expect(characterOutfitChoices('aventureiro-a')).toEqual(['original']);
+    expect(
+      resolveCharacterKitLoadout({ ...look, heroModel: 'homem-a' }, 'world').ownAnimations,
+    ).toBe(false);
+  });
+
   it('keeps the kit body when no hero is picked and keys looks by hero', () => {
     const loadout = resolveCharacterKitLoadout(DEFAULT_CHARACTER_KIT_LOOK, 'world');
     expect(loadout.heroModel).toBeNull();

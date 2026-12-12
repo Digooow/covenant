@@ -1,3 +1,4 @@
+import type { HardwareTier } from '@covenant/shared';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Material } from '@babylonjs/core/Materials/material';
@@ -13,13 +14,13 @@ import {
   type FoliagePalette,
   FOLIAGE_PALETTES,
   createFoliageMaterial,
+  createPaintedFoliageMaterial,
 } from './world-foliage.material';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 const TREE_MODELS_DIR = '/assets/game/models/env/arvores';
 const TREE_LEAF_SUFFIX = '_folhas';
-const TREE_LEAF_DETAIL = 0.6;
 
 interface NatureModel {
   readonly file: string;
@@ -27,6 +28,7 @@ interface NatureModel {
   readonly foliage?: FoliagePalette;
   readonly dir: string;
   readonly detail: number;
+  readonly painted?: boolean;
 }
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
@@ -37,26 +39,33 @@ const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): N
   detail: 0,
 });
 
-const treeModel = (
-  species: string,
-  heightM: number,
-  [shadow, mid, light]: readonly [number, number, number],
-): NatureModel => ({
+const treeModel = (species: string, heightM: number): NatureModel => ({
   file: `env_arvore_${species}`,
   heightM,
-  foliage: { shadow, mid, light },
   dir: TREE_MODELS_DIR,
-  detail: TREE_LEAF_DETAIL,
+  detail: 0,
+  painted: true,
 });
 
 const TREES = {
-  carvalho: treeModel('carvalho', 7, [0x2c5c1e, 0x568c2e, 0xa0c452]),
-  bordo: treeModel('bordo', 6, [0x781a16, 0xba3422, 0xec7840]),
-  betula: treeModel('betula', 8.5, [0x6c781e, 0xb0ac34, 0xecde6e]),
-  ipe: treeModel('ipe', 5, [0x965c18, 0xe29c28, 0xfad660]),
-  muda: treeModel('muda', 3, [0x346822, 0x649c34, 0xb0d260]),
-  pinheiro: treeModel('pinheiro', 9, [0x163e28, 0x28603a, 0x60965c]),
+  carvalho: treeModel('carvalho', 7),
+  jovem: treeModel('jovem-fino', 5),
+  muda: treeModel('muda', 1.6),
+  retorcido: treeModel('retorcido', 5.5),
+  raizes: treeModel('raizes', 7.5),
+  bordo: treeModel('bordo-misto', 6.5),
+  ipeAmarelo: treeModel('ipe-amarelo', 7),
+  ipeRoxo: treeModel('ipe-roxo', 6.5),
+  cerejeira: treeModel('cerejeira', 5.5),
+  betula: treeModel('betula', 9),
+  pinheiro: treeModel('pinheiro', 11),
+  salgueiro: treeModel('salgueiro', 7),
+  acacia: treeModel('acacia', 7.5),
+  gigante: treeModel('gigante', 13),
 } as const;
+
+const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
+  entries.flatMap(([model, weight]) => Array.from({ length: weight }, () => model));
 
 const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
   ['Leaves_Pine', FOLIAGE_PALETTES.pine],
@@ -65,11 +74,9 @@ const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
   ['Grass', FOLIAGE_PALETTES.grass],
 ];
 
-const TREE_ROUND = natureModel('env_nature_commontree-1', 5);
 const STRAW_PALETTE: FoliagePalette = { shadow: 0x7a6a2a, mid: 0xc9a94a, light: 0xeed98a };
 const REED_PALETTE: FoliagePalette = { shadow: 0x2f4a2a, mid: 0x5a7a3a, light: 0x9fb46a };
 const WITHERED_PALETTE: FoliagePalette = { shadow: 0x4a3f33, mid: 0x7a6a55, light: 0xa8977e };
-const TREE_TALL = natureModel('env_nature_commontree-3', 4.6);
 const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
 
 const ROCKS = [
@@ -79,26 +86,27 @@ const ROCKS = [
 ];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
-  tree: [
-    TREES.carvalho,
-    TREES.carvalho,
-    TREES.muda,
-    TREES.betula,
-    TREES.bordo,
-    TREES.ipe,
-    TREE_ROUND,
-    TREE_TALL,
-  ],
-  pine: [
-    TREES.pinheiro,
-    natureModel('env_nature_pine-1', 6),
-    natureModel('env_nature_pine-3', 5.4),
-  ],
+  tree: weighted([
+    [TREES.carvalho, 3],
+    [TREES.jovem, 2],
+    [TREES.retorcido, 2],
+    [TREES.raizes, 2],
+    [TREES.gigante, 2],
+    [TREES.betula, 2],
+    [TREES.salgueiro, 1],
+    [TREES.acacia, 2],
+    [TREES.bordo, 2],
+    [TREES.ipeAmarelo, 2],
+    [TREES.ipeRoxo, 2],
+    [TREES.cerejeira, 2],
+  ]),
+  pine: [TREES.pinheiro],
   rock: ROCKS,
   boulder: ROCKS,
   bush: [
     natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
     natureModel('env_nature_bush-common-flowers', 1),
+    TREES.muda,
   ],
   fern: [natureModel('env_nature_fern-1', 0.8), natureModel('env_nature_mushroom-common', 0.35)],
   grass: [GRASS_TALL, natureModel('env_nature_grass-wispy-tall', 0.6)],
@@ -150,6 +158,15 @@ function foliagePaletteFor(model: NatureModel, material: Material): FoliagePalet
 function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void {
   const material = primitive.material;
   if (!material) return;
+  if (model.painted && material instanceof PBRMaterial) {
+    primitive.material = createPaintedFoliageMaterial(
+      scene,
+      `${model.file}-${material.name}`,
+      material.albedoTexture,
+      model.heightM,
+    );
+    return;
+  }
   const palette = foliagePaletteFor(model, material);
   if (!palette || !(material instanceof PBRMaterial)) {
     brighten(material);
@@ -194,12 +211,17 @@ function standUpright(mesh: Mesh, heightM: number): void {
   mesh.bakeCurrentTransformIntoVertices();
 }
 
+export function natureModelUrl(model: NatureModel, tier: HardwareTier): string {
+  const suffix = model.painted ? `-${tier}` : '';
+  return `${model.dir}/${model.file}${suffix}.glb`;
+}
+
 async function loadTemplate(
   scene: Scene,
   model: NatureModel,
-  loadContainer: NatureContainerLoader,
+  [tier, loadContainer]: readonly [HardwareTier, NatureContainerLoader],
 ): Promise<Mesh> {
-  const container = await loadContainer(`${model.dir}/${model.file}.glb`, scene);
+  const container = await loadContainer(natureModelUrl(model, tier), scene);
   container.addAllToScene();
   const primitives = bakedPrimitives(container);
   for (const primitive of primitives) dressPrimitive(scene, model, primitive);
@@ -216,13 +238,14 @@ async function loadTemplate(
 
 export async function loadNatureKit(
   scene: Scene,
+  tier: HardwareTier,
   loadContainer: NatureContainerLoader = loadNatureContainer,
 ): Promise<NatureKit> {
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
   const templates = new Map<NatureModel, Mesh>();
   await Promise.all(
     models.map(async (model) =>
-      templates.set(model, await loadTemplate(scene, model, loadContainer)),
+      templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
     ),
   );
   const kit = {} as Record<SceneryKind, readonly Mesh[]>;

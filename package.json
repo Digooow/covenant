@@ -25,7 +25,7 @@
     "typecheck:web": "npm run typecheck --workspace=covenant-web",
     "typecheck:mcp": "npm run typecheck --workspace=@covenant/mcp",
     "typecheck": "npm run typecheck:shared && npm run typecheck:api && npm run typecheck:web && npm run typecheck:mcp",
-    "test:quality-gates": "node --test scripts/quality-gate.spec.mjs scripts/quality-gate-a11y.spec.mjs scripts/ci-remote-status.spec.mjs scripts/quality-gate-python.spec.mjs scripts/sonar-loc-budget.spec.mjs scripts/ci-workflow-budget.spec.mjs scripts/ci-changed-areas.spec.mjs",
+    "test:quality-gates": "node --test scripts/quality-gate.spec.mjs scripts/quality-gate-assets.spec.mjs scripts/quality-gate-a11y.spec.mjs scripts/ci-remote-status.spec.mjs scripts/quality-gate-python.spec.mjs scripts/sonar-loc-budget.spec.mjs scripts/ci-workflow-budget.spec.mjs scripts/ci-changed-areas.spec.mjs",
     "test:unit:shared": "npm run test --workspace=@covenant/shared",
     "test:unit:api": "npm run test --workspace=covenant-api",
     "test:unit:web": "npm run test --workspace=covenant-web -- --watch=false",

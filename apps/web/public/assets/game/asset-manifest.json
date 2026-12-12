@@ -428,10 +428,7 @@
       "author": "Covenant (gerado com Tripo P2.0 a partir de prévias aprovadas; esqueleto do kit aplicado no Blender)",
       "license": "proprietario",
       "description": "Heróis prontos escolhidos no Estúdio (~10 mil triângulos, textura 1024 WebP, Draco), com o esqueleto de 64 ossos do kit e a malha dividida nas regiões Body_head/torso/arms/legs/feet para os trajes do kit cobrirem o corpo",
-      "files": [
-        "models/heroi/chr_heroi_homem-a.glb",
-        "models/heroi/chr_heroi_mulher-a.glb"
-      ],
+      "files": ["models/heroi/chr_heroi_homem-a.glb", "models/heroi/chr_heroi_mulher-a.glb"],
       "createdAt": "2026-12-11"
     },
     {
@@ -635,22 +632,58 @@
       "createdAt": "2026-12-07"
     },
     {
-      "id": "env_tree_kit",
+      "id": "env_tree_tripo",
       "kind": "model",
-      "source": "autoral",
-      "temporary": false,
-      "author": "Covenant (gerado no Blender por scripts/blender/env_tree_kit.py)",
+      "source": "ia-tripo",
+      "temporary": true,
+      "author": "Covenant (14 árvores geradas no Tripo H3.0 a partir de prévias aprovadas; LODs feitos por scripts/blender/env_tree_tripo_shell.py, tree-simplify.mjs e env_tree_tripo_bake.py)",
       "license": "proprietario",
-      "description": "Árvores do mundo feitas por código no Blender: carvalho, bordo vermelho, bétula amarela, ipê laranja, muda e pinheiro (3 a 9 m, 430 a 970 triângulos, Draco + WebP); copa em blocos com cartões de folha, cor e vento pintados no jogo por espécie",
+      "description": "Árvores do mundo: carvalho, jovem de tronco fino, muda, retorcida, de raízes expostas, bordo vermelho e amarelo, ipê amarelo, ipê roxo, cerejeira, bétula, pinheiro, salgueiro, acácia e gigante. Copa fechada com a pintura original do Tripo assada na textura, um arquivo por perfil: ultra 6.000 triângulos e 1024², balanced 2.500 e 512², lite 1.000 e 256² (Draco + WebP)",
       "files": [
-        "models/env/arvores/env_arvore_betula.glb",
-        "models/env/arvores/env_arvore_bordo.glb",
-        "models/env/arvores/env_arvore_carvalho.glb",
-        "models/env/arvores/env_arvore_ipe.glb",
-        "models/env/arvores/env_arvore_muda.glb",
-        "models/env/arvores/env_arvore_pinheiro.glb"
+        "models/env/arvores/env_arvore_acacia-balanced.glb",
+        "models/env/arvores/env_arvore_acacia-lite.glb",
+        "models/env/arvores/env_arvore_acacia-ultra.glb",
+        "models/env/arvores/env_arvore_betula-balanced.glb",
+        "models/env/arvores/env_arvore_betula-lite.glb",
+        "models/env/arvores/env_arvore_betula-ultra.glb",
+        "models/env/arvores/env_arvore_bordo-misto-balanced.glb",
+        "models/env/arvores/env_arvore_bordo-misto-lite.glb",
+        "models/env/arvores/env_arvore_bordo-misto-ultra.glb",
+        "models/env/arvores/env_arvore_carvalho-balanced.glb",
+        "models/env/arvores/env_arvore_carvalho-lite.glb",
+        "models/env/arvores/env_arvore_carvalho-ultra.glb",
+        "models/env/arvores/env_arvore_cerejeira-balanced.glb",
+        "models/env/arvores/env_arvore_cerejeira-lite.glb",
+        "models/env/arvores/env_arvore_cerejeira-ultra.glb",
+        "models/env/arvores/env_arvore_gigante-balanced.glb",
+        "models/env/arvores/env_arvore_gigante-lite.glb",
+        "models/env/arvores/env_arvore_gigante-ultra.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-balanced.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-lite.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-ultra.glb",
+        "models/env/arvores/env_arvore_ipe-roxo-balanced.glb",
+        "models/env/arvores/env_arvore_ipe-roxo-lite.glb",
+        "models/env/arvores/env_arvore_ipe-roxo-ultra.glb",
+        "models/env/arvores/env_arvore_jovem-fino-balanced.glb",
+        "models/env/arvores/env_arvore_jovem-fino-lite.glb",
+        "models/env/arvores/env_arvore_jovem-fino-ultra.glb",
+        "models/env/arvores/env_arvore_muda-balanced.glb",
+        "models/env/arvores/env_arvore_muda-lite.glb",
+        "models/env/arvores/env_arvore_muda-ultra.glb",
+        "models/env/arvores/env_arvore_pinheiro-balanced.glb",
+        "models/env/arvores/env_arvore_pinheiro-lite.glb",
+        "models/env/arvores/env_arvore_pinheiro-ultra.glb",
+        "models/env/arvores/env_arvore_raizes-balanced.glb",
+        "models/env/arvores/env_arvore_raizes-lite.glb",
+        "models/env/arvores/env_arvore_raizes-ultra.glb",
+        "models/env/arvores/env_arvore_retorcido-balanced.glb",
+        "models/env/arvores/env_arvore_retorcido-lite.glb",
+        "models/env/arvores/env_arvore_retorcido-ultra.glb",
+        "models/env/arvores/env_arvore_salgueiro-balanced.glb",
+        "models/env/arvores/env_arvore_salgueiro-lite.glb",
+        "models/env/arvores/env_arvore_salgueiro-ultra.glb"
       ],
-      "createdAt": "2026-12-11"
+      "createdAt": "2026-12-12"
     }
   ]
 }

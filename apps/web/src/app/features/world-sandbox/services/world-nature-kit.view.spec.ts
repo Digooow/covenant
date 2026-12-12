@@ -5,7 +5,8 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
-import { NATURE_KIT_CATALOG, loadNatureKit } from './world-nature-kit.view';
+import { NATURE_KIT_CATALOG, loadNatureKit, natureModelUrl } from './world-nature-kit.view';
+import { WORLD_SCENERY_RULES } from './world-scenery.model';
 
 function first<T>(items: readonly T[]): T {
   const [item] = items;
@@ -52,7 +53,7 @@ describe('Nature kit', () => {
 
   it('merges each model into one hidden template standing on the ground at its height', async () => {
     const { scene, dispose } = createTestScene();
-    const kit = await loadNatureKit(scene, () => Promise.resolve(fakeContainer(scene)));
+    const kit = await loadNatureKit(scene, 'balanced', () => Promise.resolve(fakeContainer(scene)));
     const tree = first(kit.tree);
     expect(kit.tree).toHaveLength(NATURE_KIT_CATALOG.tree.length);
     expect(tree.isVisible).toBe(false);
@@ -63,23 +64,42 @@ describe('Nature kit', () => {
     dispose();
   });
 
-  it('loads the Blender trees from their own folder with the species colours', async () => {
+  it('loads the Tripo trees per hardware tier and paints them with their own texture', async () => {
     const { scene, dispose } = createTestScene();
     const urls: string[] = [];
-    const kit = await loadNatureKit(scene, (url) => {
+    const kit = await loadNatureKit(scene, 'lite', (url) => {
       urls.push(url);
-      return Promise.resolve(fakeContainer(scene, 'env_arvore_bordo_folhas'));
+      return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
-    expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_bordo.glb');
+    expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_bordo-misto-lite.glb');
+    expect(urls).toContain('/assets/game/models/env/nature/env_nature_rock-medium-1.glb');
     const material = first(kit.tree).material as MultiMaterial;
-    expect(material.subMaterials.map((sub) => sub?.constructor)).toContain(ShaderMaterial);
+    expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);
     expect(NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3)).toBe(true);
     dispose();
   });
 
+  it('spreads every catalog list evenly over the scenery variants, mostly green trees', () => {
+    for (const models of Object.values(NATURE_KIT_CATALOG)) {
+      expect(WORLD_SCENERY_RULES.VARIANT_COUNT % models.length).toBe(0);
+    }
+    const colourful = NATURE_KIT_CATALOG.tree.filter((model) =>
+      /bordo|ipe|cerejeira/.test(model.file),
+    );
+    expect(colourful.length / NATURE_KIT_CATALOG.tree.length).toBeLessThanOrEqual(1 / 3);
+  });
+
+  it('gives every Tripo tree species one file per tier', () => {
+    const trees = new Set([...NATURE_KIT_CATALOG.tree, ...NATURE_KIT_CATALOG.pine]);
+    expect(trees.size).toBeGreaterThanOrEqual(13);
+    for (const model of trees) {
+      expect(natureModelUrl(model, 'ultra')).toMatch(/\/env_arvore_[a-z-]+-ultra\.glb$/);
+    }
+  });
+
   it('swaps leaf materials for the foliage shader and keeps bark as PBR', async () => {
     const { scene, dispose } = createTestScene();
-    const kit = await loadNatureKit(scene, () => Promise.resolve(fakeContainer(scene)));
+    const kit = await loadNatureKit(scene, 'balanced', () => Promise.resolve(fakeContainer(scene)));
     const material = first(kit.bush).material as MultiMaterial;
     const kinds = material.subMaterials.map((sub) => sub?.constructor);
     expect(kinds).toContain(ShaderMaterial);

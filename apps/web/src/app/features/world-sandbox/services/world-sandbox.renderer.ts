@@ -88,7 +88,7 @@ function createWorldGround(
   const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view);
   setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
   streamer.prime(spawn.x, spawn.z);
-  loadNatureKit(scene)
+  loadNatureKit(scene, tier)
     .then((kit) => {
       if (!scene.isDisposed) streamer.useNatureKit(kit);
     })

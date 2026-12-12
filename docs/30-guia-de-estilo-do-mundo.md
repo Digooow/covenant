@@ -253,21 +253,38 @@ Grama e florzinha não vêm do Tripo. O tapete que cobre o chão é gerado no na
 
 Os modelos do Tripo ficam para as peças médias (arbusto, folhas largas), usados perto do original, e entram por lote aprovado.
 
-### 8.5. Árvores do Blender e mata fechada (implementado)
+### 8.5. Árvores do Tripo e mata fechada (implementado)
 
-As árvores novas saem de um gerador nosso no Blender, sem gasto de créditos: [`scripts/blender/env_tree_kit.py`](../scripts/blender/env_tree_kit.py) (`blender -b -P scripts/blender/env_tree_kit.py -- --out <pasta> --species carvalho`). Tronco e galhos são tubos curvos; a copa é feita de blocos (esferas em volta da ponta dos galhos) cobertos por cartões de folha encostados na superfície, com normais suavizadas para a copa ler como volume e não como placas soltas (a copa em "abas" foi recusada em 2026-12-07). Folha e casca são pintadas por código. Saída em `models/env/arvores/env_arvore_<espécie>.glb` (Draco + WebP), manifesto `env_tree_kit`.
+As árvores feitas por código no Blender (2026-12-11) foram recusadas pelo responsável ("horripilantes"). Em 2026-12-12 ele aprovou 14 prévias (fal z-image turbo) e a geração das 14 no Tripo H3.0 (≈350 créditos, uma geração cada, textura padrão). Os originais ficam em `art-source/tripo-arvores/v1/` no PC do responsável.
 
-| Espécie               | Altura | Copa no jogo             | Triângulos |
-| :-------------------- | -----: | :----------------------- | ---------: |
-| carvalho              |    7 m | verde                    |        966 |
-| bordo                 |    6 m | vermelha                 |        756 |
-| bétula (casca branca) |  8,5 m | amarela                  |        902 |
-| ipê                   |    5 m | laranja                  |        644 |
-| muda                  |    3 m | verde-clara              |        434 |
-| pinheiro              |    9 m | verde-escura, em camadas |        618 |
+A web recebe uma versão reduzida de cada árvore por perfil, sem gasto de créditos:
 
-- [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts) carrega as seis espécies ao lado das árvores antigas, cada uma com sua paleta de copa; a textura da folha entra como detalhe leve sobre o degradê (`detail`).
-- [`world-foliage.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-foliage.material.ts) abre uma linha de visão: as folhas que ficam entre a câmera e o personagem (raio de 2 a 2,8 m) ou a menos de 2,5 m da câmera somem com pontilhado suave, para a mata fechada não esconder o herói.
+1. [`scripts/blender/env_tree_tripo_shell.py`](../scripts/blender/env_tree_tripo_shell.py) transforma a árvore (≈1 milhão de triângulos, folhas soltas) numa casca fechada: grade de voxels (112 / 80 / 56 divisões), fechamento de 2 voxels, suavização e _marching cubes_. As folhas soltas não se deixam reduzir direto (emendas de UV e lâminas finas viram cacos).
+2. [`scripts/blender/tree-simplify.mjs`](../scripts/blender/tree-simplify.mjs) solda por posição e reduz a casca com o meshoptimizer até 6.000 / 2.500 / 1.000 triângulos.
+3. [`scripts/blender/env_tree_tripo_bake.py`](../scripts/blender/env_tree_tripo_bake.py) abre UV na casca e assa nela a cor original do Tripo (Cycles, selecionado para ativo), em 1024² / 512² / 256², com a base no centro da origem; exporta Draco + WebP.
+
+Saída: `models/env/arvores/env_arvore_<espécie>-<perfil>.glb` (manifesto `env_tree_tripo`, ≈2,9 MB os 42 arquivos; o jogo baixa só os 14 do perfil).
+
+| Espécie                | Altura | Onde entra                |
+| :--------------------- | -----: | :------------------------ |
+| carvalho               |    7 m | árvore                    |
+| jovem de tronco fino   |    5 m | árvore                    |
+| retorcida              |  5,5 m | árvore                    |
+| raízes expostas        |  7,5 m | árvore                    |
+| bordo vermelho/amarelo |  6,5 m | árvore                    |
+| ipê amarelo            |    7 m | árvore                    |
+| gigante                |   13 m | árvore                    |
+| bétula (casca branca)  |    9 m | árvore                    |
+| ipê roxo               |  6,5 m | árvore                    |
+| cerejeira              |  5,5 m | árvore                    |
+| salgueiro              |    7 m | árvore                    |
+| acácia                 |  7,5 m | árvore                    |
+| pinheiro               |   11 m | pinheiro                  |
+| muda                   |  1,6 m | arbusto (entre as moitas) |
+
+- [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts) carrega o arquivo do perfil (`loadNatureKit(scene, tier)`); as árvores e pinheiros antigos (Quaternius) saíram da lista. Tamanho e giro já variam por instância no sorteio do cenário, que agora tem 24 variações (`VARIANT_COUNT` em `world-scenery.model.ts`) para caberem as 12 espécies com peso: dois terços das árvores sorteadas são verdes e um terço colorido (bordo, ipês e cerejeira).
+- [`world-foliage.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-foliage.material.ts) ganhou o modo pintado (`createPaintedFoliageMaterial`): mantém a cor da textura do Tripo, clareada no jogo (a cor base do Tripo é escura e só fica viva com a luz do render dele: fator de 1,15 na sombra a 1,6 no sol), balanço de vento mais calmo (35% do da folhagem, só no alto da árvore) e um tom um pouco diferente por árvore (±8% de luz e de quente/frio, tirado da posição), para a mata não parecer carimbada.
+- O mesmo material abre uma linha de visão: as folhas (e agora a árvore inteira) que ficam entre a câmera e o personagem (raio de 2 a 2,8 m) ou a menos de 2,5 m da câmera somem com pontilhado suave, para a mata fechada não esconder o herói.
 - Mata fechada ([`world-biome-ecology.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-biome-ecology.model.ts) e [`world-scenery.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery.model.ts)): a floresta sorteia duas peças por hexágono (`propRolls`), com mais pinheiros, três sorteios de sub-bosque (samambaia e arbusto) e tapete de grama alta; trilhas continuam abertas.
 
 ## 9. Fluxo de produção com IA (modelos 3D e texturas)

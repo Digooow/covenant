@@ -5,7 +5,6 @@ import {
   CHARACTER_HAIR_COLOR_LABELS,
   CHARACTER_HAIR_STYLES,
   CHARACTER_HAIR_STYLE_LABELS,
-  CHARACTER_OUTFIT_STYLES,
   CHARACTER_OUTFIT_STYLE_LABELS,
   CHARACTER_SKIN_TONES,
   CHARACTER_SKIN_TONE_HEX,
@@ -13,6 +12,7 @@ import {
   type CharacterHairColor,
   type CharacterSkinTone,
   cycleCharacterChoice,
+  characterOutfitChoices,
 } from '@covenant/shared';
 import { AudioEngineService } from '../../../core/audio/audio-engine.service';
 import { CharacterStudioStore } from '../services/character-studio.store';
@@ -75,7 +75,11 @@ export class CreatorAppearancePickerComponent {
   onOutfitStep(step: number): void {
     const current = this.store.draftAppearance().outfitStyle;
     this.store.updateAppearance({
-      outfitStyle: cycleCharacterChoice(CHARACTER_OUTFIT_STYLES, current, step),
+      outfitStyle: cycleCharacterChoice(
+        characterOutfitChoices(this.store.draftAppearance().heroModel),
+        current,
+        step,
+      ),
     });
     this.audioEngine.playUiTone('click');
   }

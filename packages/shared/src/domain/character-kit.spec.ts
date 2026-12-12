@@ -10,6 +10,8 @@ import {
   characterKitOutfitFile,
   characterKitPartFiles,
   characterHeroHairFile,
+  characterOutfitChoices,
+  outfitForModelChange,
   resolveCharacterKitLoadout,
   seededCharacterKitLook,
 } from './character-kit';
@@ -123,6 +125,26 @@ describe('character-kit (personagens modulares)', () => {
     const hooded = resolveCharacterKitLoadout({ ...look, hairStyle: 'hooded' }, 'studio');
     expect(hooded.equipment.head).toBeUndefined();
     expect(hooded.equipment.torso).toBe('ranger');
+  });
+
+  it('lets a hero keep the original Tripo clothes and resets that choice for the kit', () => {
+    const look = {
+      ...DEFAULT_CHARACTER_KIT_LOOK,
+      hairStyle: 'hooded' as const,
+      outfitStyle: 'original' as const,
+      heroModel: 'mulher-a' as const,
+    };
+    const loadout = resolveCharacterKitLoadout(look, 'world');
+    expect(loadout.equipment).toEqual({});
+    expect(characterKitPartFiles(loadout).map((part) => part.slot)).toEqual(['hair']);
+    expect(characterOutfitChoices('mulher-a')).toContain('original');
+    expect(characterOutfitChoices(null)).not.toContain('original');
+    expect(outfitForModelChange('cloak', 'homem-a')).toBe('original');
+    expect(outfitForModelChange('original', null)).toBe('tunic');
+    expect(outfitForModelChange('vest', null)).toBe('vest');
+    for (let i = 0; i < 30; i += 1) {
+      expect(seededCharacterKitLook(`semente-${i}`).outfitStyle).not.toBe('original');
+    }
   });
 
   it('keeps the kit body when no hero is picked and keys looks by hero', () => {

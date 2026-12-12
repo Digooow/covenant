@@ -44,6 +44,8 @@ export {
   characterKitHairFile,
   characterKitLoadoutBodyFile,
   characterHeroHairFile,
+  characterOutfitChoices,
+  outfitForModelChange,
   characterKitLookKey,
   characterKitOutfitFile,
   characterKitPartFiles,

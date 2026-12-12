@@ -4,6 +4,7 @@ import {
   type CharacterAppearance,
   type CharacterHeroModel,
   type CharacterSheet,
+  outfitForModelChange,
 } from '@covenant/shared';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
 import { CharacterApiClient } from '../../../core/http/character-api.client';
@@ -25,9 +26,20 @@ export function appearanceForModel(
   current: CharacterAppearance,
   choice: CharacterModelChoice,
 ): CharacterAppearance {
-  if (choice === KIT_MODEL_KEY) return { ...current, heroModel: null };
+  if (choice === KIT_MODEL_KEY) {
+    return {
+      ...current,
+      heroModel: null,
+      outfitStyle: outfitForModelChange(current.outfitStyle, null),
+    };
+  }
   const hero = CHARACTER_HERO_META.find((meta) => meta.key === choice);
-  return { ...current, heroModel: choice, bodyModel: hero?.bodyModel ?? current.bodyModel };
+  return {
+    ...current,
+    heroModel: choice,
+    bodyModel: hero?.bodyModel ?? current.bodyModel,
+    outfitStyle: outfitForModelChange(current.outfitStyle, choice),
+  };
 }
 
 export function currentModelChoice(appearance: CharacterAppearance): CharacterModelChoice {

@@ -2,6 +2,7 @@ import type { AvatarLocomotion } from '../schemas/world-sync.schemas';
 import {
   CHARACTER_HAIR_COLORS,
   CHARACTER_HAIR_STYLES,
+  CHARACTER_KIT_OUTFIT_STYLES,
   CHARACTER_OUTFIT_STYLES,
   CHARACTER_SKIN_TONES,
   type CharacterBodyModel,
@@ -115,6 +116,7 @@ const EQUIPMENT_BY_OUTFIT: Readonly<Record<CharacterOutfitStyle, CharacterKitEqu
   cloak: { torso: 'ranger', arms: 'ranger', legs: 'ranger', feet: 'ranger' },
   apron: { torso: 'peasant', legs: 'peasant', feet: 'ranger' },
   vest: { torso: 'ranger', legs: 'peasant', feet: 'ranger' },
+  original: {},
 };
 
 const CLIP_BY_LOCOMOTION: Readonly<Record<AvatarLocomotion, CharacterKitClip>> = {
@@ -190,6 +192,7 @@ export function characterKitPartFiles(loadout: CharacterKitLoadout): CharacterKi
 }
 
 function kitEquipmentFor(look: CharacterKitLook): CharacterKitEquipment {
+  if (look.outfitStyle === 'original') return EQUIPMENT_BY_OUTFIT.original;
   if (look.hairStyle === 'hooded') return FULL_RANGER;
   return EQUIPMENT_BY_OUTFIT[look.outfitStyle];
 }
@@ -243,6 +246,23 @@ export function seededCharacterKitLook(seed: string): CharacterKitLook {
     hairColor:
       CHARACTER_HAIR_COLORS[seededIndex(seed, 4, CHARACTER_HAIR_COLORS.length)] ?? 'obsidian',
     outfitStyle:
-      CHARACTER_OUTFIT_STYLES[seededIndex(seed, 5, CHARACTER_OUTFIT_STYLES.length)] ?? 'tunic',
+      CHARACTER_KIT_OUTFIT_STYLES[seededIndex(seed, 5, CHARACTER_KIT_OUTFIT_STYLES.length)] ??
+      'tunic',
   };
+}
+
+/** Trajes que o seletor oferece: o herói pronto também pode ficar com a roupa original. */
+export function characterOutfitChoices(
+  heroModel: CharacterHeroModel | null | undefined,
+): readonly CharacterOutfitStyle[] {
+  return heroModel ? CHARACTER_OUTFIT_STYLES : CHARACTER_KIT_OUTFIT_STYLES;
+}
+
+/** Traje ao trocar de modelo: herói começa com a roupa dele; o kit não tem roupa original. */
+export function outfitForModelChange(
+  current: CharacterOutfitStyle,
+  heroModel: CharacterHeroModel | null,
+): CharacterOutfitStyle {
+  if (heroModel) return 'original';
+  return current === 'original' ? 'tunic' : current;
 }

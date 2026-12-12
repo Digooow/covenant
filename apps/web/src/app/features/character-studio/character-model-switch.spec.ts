@@ -25,11 +25,13 @@ describe('CharacterModelSwitch', () => {
     const asHero = appearanceForModel({ ...sheet.appearance, bodyModel: 'male' }, 'mulher-a');
     expect(asHero.heroModel).toBe('mulher-a');
     expect(asHero.bodyModel).toBe('female');
+    expect(asHero.outfitStyle).toBe('original');
     expect(currentModelChoice(asHero)).toBe('mulher-a');
 
     const asKit = appearanceForModel(asHero, KIT_MODEL_KEY);
     expect(asKit.heroModel).toBeNull();
     expect(asKit.bodyModel).toBe('female');
+    expect(asKit.outfitStyle).toBe('tunic');
     expect(currentModelChoice(asKit)).toBe(KIT_MODEL_KEY);
   });
 

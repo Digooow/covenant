@@ -248,5 +248,9 @@ describe('CharacterStudioPageComponent', () => {
     expect(setLook).toHaveBeenLastCalledWith(expect.objectContaining({ heroModel: 'mulher-a' }));
     expect(compiled.querySelector('[aria-label="Pele Bronze"]')).toBeNull();
     expect(compiled.querySelector('.appearance__value')?.textContent).toContain('Longo');
+    expect(setLook).toHaveBeenLastCalledWith(
+      expect.objectContaining({ heroModel: 'mulher-a', outfitStyle: 'original' }),
+    );
+    expect(compiled.textContent).toContain('Original do modelo');
   });
 });

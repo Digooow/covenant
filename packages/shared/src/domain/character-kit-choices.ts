@@ -56,6 +56,7 @@ export const CHARACTER_OUTFIT_STYLE_LABELS: Readonly<Record<CharacterOutfitStyle
   cloak: 'Patrulheiro',
   apron: 'Avental',
   vest: 'Colete',
+  original: 'Original do modelo',
 };
 
 export const CHARACTER_KIT_SHOWCASE_CLIPS: readonly (readonly [CharacterKitClip, string])[] = [

@@ -101,6 +101,7 @@ describe('Terrain splat material', () => {
     expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('terrainCarpetColor');
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainCarpetMix');
     expect(TERRAIN_CARPET.LAYERS).not.toContain('caminho');
+    expect(TERRAIN_CARPET.LAYERS).toContain('terra');
     expect(TERRAIN_CARPET.NEAR_SHARE).toBeLessThan(TERRAIN_CARPET.FAR_SHARE);
     dispose();
   });

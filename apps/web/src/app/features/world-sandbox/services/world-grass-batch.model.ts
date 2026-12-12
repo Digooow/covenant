@@ -1,4 +1,4 @@
-import { type WorldMapLayout, sampleSurfaceHeight } from '@covenant/shared';
+import { type PlanarPoint, type WorldMapLayout, sampleSurfaceHeight } from '@covenant/shared';
 import {
   type GrassProfile,
   type GroundCover,
@@ -19,6 +19,10 @@ export interface TileKey {
 
 export interface HeightGrid {
   readonly at: (x: number, z: number) => number;
+}
+
+export interface SampleGrid extends HeightGrid {
+  readonly peak: (x: number, z: number) => number;
 }
 
 export const MATRIX_FLOATS = 16;
@@ -64,58 +68,129 @@ export class BatchWriter {
   }
 }
 
+export function tileSampleGrid(
+  tile: TileKey,
+  [tileM, stepM]: readonly [number, number],
+  sample: (point: PlanarPoint) => number,
+): SampleGrid {
+  const steps = tileM / stepM;
+  const originX = tile.tx * tileM;
+  const originZ = tile.tz * tileM;
+  const values: number[] = [];
+  for (let iz = 0; iz <= steps; iz += 1) {
+    for (let ix = 0; ix <= steps; ix += 1) {
+      values.push(sample({ x: originX + ix * stepM, z: originZ + iz * stepM }));
+    }
+  }
+  const row = steps + 1;
+  const read = (ix: number, iz: number) =>
+    values[Math.min(steps, iz) * row + Math.min(steps, ix)] ?? 0;
+  const locate = (x: number, z: number) => {
+    const fx = Math.max(0, Math.min(steps, (x - originX) / stepM));
+    const fz = Math.max(0, Math.min(steps, (z - originZ) / stepM));
+    return [Math.floor(fx), Math.floor(fz), fx % 1, fz % 1] as const;
+  };
+  return {
+    at: (x, z) => {
+      const [ix, iz, u, v] = locate(x, z);
+      const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
+      const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
+      return top * (1 - v) + bottom * v;
+    },
+    peak: (x, z) => {
+      const [ix, iz] = locate(x, z);
+      return Math.max(read(ix, iz), read(ix + 1, iz), read(ix, iz + 1), read(ix + 1, iz + 1));
+    },
+  };
+}
+
 export function tileHeightGrid(
   layout: WorldMapLayout,
   tile: TileKey,
   grid: ScatterGrid,
 ): HeightGrid {
-  const { tileM, sampleM } = grid;
-  const steps = tileM / sampleM;
-  const originX = tile.tx * tileM;
-  const originZ = tile.tz * tileM;
-  const heights: number[] = [];
-  for (let iz = 0; iz <= steps; iz += 1) {
-    for (let ix = 0; ix <= steps; ix += 1) {
-      heights.push(
-        sampleSurfaceHeight(layout, { x: originX + ix * sampleM, z: originZ + iz * sampleM }),
-      );
-    }
-  }
-  const row = steps + 1;
-  const read = (ix: number, iz: number) =>
-    heights[Math.min(steps, iz) * row + Math.min(steps, ix)] ?? 0;
-  return {
-    at: (x, z) => {
-      const fx = Math.max(0, Math.min(steps, (x - originX) / sampleM));
-      const fz = Math.max(0, Math.min(steps, (z - originZ) / sampleM));
-      const ix = Math.floor(fx);
-      const iz = Math.floor(fz);
-      const u = fx - ix;
-      const v = fz - iz;
-      const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
-      const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
-      return top * (1 - v) + bottom * v;
-    },
-  };
+  return tileSampleGrid(tile, [grid.tileM, grid.sampleM], (point) =>
+    sampleSurfaceHeight(layout, point),
+  );
 }
+
+export type CornerSoil = readonly [number, number, number, number];
 
 export interface CellContext {
   readonly cx: number;
   readonly cz: number;
   readonly cover: GroundCover;
+  readonly soil: CornerSoil;
+  readonly road: SampleGrid;
   readonly grid: HeightGrid;
   readonly profile: GrassProfile;
 }
 
-export function jitter(cell: CellContext, index: number, salt: number): readonly [number, number] {
+const unit = (value: number) => Math.min(1, Math.max(0, value));
+
+const ROAD_CLEAR = [0.1, 0.45] as const;
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = unit((value - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+export function soilAt(cell: CellContext, x: number, z: number): number {
   const size = cell.profile.grid.sampleM;
-  return [
-    cell.cx + (coverNoise(cell.cx, cell.cz, index * 7 + salt) - 0.5) * size,
-    cell.cz + (coverNoise(cell.cx, cell.cz, index * 7 + salt + 1) - 0.5) * size,
-  ];
+  const u = unit((x - cell.cx) / size + 0.5);
+  const v = unit((z - cell.cz) / size + 0.5);
+  const [west, east, northWest, northEast] = cell.soil;
+  return (west * (1 - u) + east * u) * (1 - v) + (northWest * (1 - u) + northEast * u) * v;
+}
+
+export function jitter(
+  cell: CellContext,
+  index: number,
+  salt: number,
+): readonly [number, number] | null {
+  const size = cell.profile.grid.sampleM;
+  const x = cell.cx + (coverNoise(cell.cx, cell.cz, index * 7 + salt) - 0.5) * size;
+  const z = cell.cz + (coverNoise(cell.cx, cell.cz, index * 7 + salt + 1) - 0.5) * size;
+  const keep = coverNoise(x, z, index * 7 + salt + 3) * cell.cover.soil;
+  const [clearAt, roadAt] = ROAD_CLEAR;
+  const ground = soilAt(cell, x, z) * (1 - smoothstep(clearAt, roadAt, cell.road.peak(x, z)));
+  return keep < ground ? [x, z] : null;
 }
 
 export function cellCount(cell: CellContext, perM2: number, share: number): number {
   const area = cell.profile.grid.sampleM ** 2;
   return Math.round(area * perM2 * Math.min(1, Math.max(0, share)));
+}
+
+type CoverPeak = Exclude<keyof GroundCover, 'height'>;
+
+const COVER_PEAKS: readonly CoverPeak[] = ['lush', 'dry', 'forest', 'flowers', 'bare', 'soil'];
+
+export interface CellCover {
+  readonly cover: GroundCover;
+  readonly soil: CornerSoil;
+}
+
+export function cellCover(
+  corners: readonly [
+    GroundCover | null,
+    GroundCover | null,
+    GroundCover | null,
+    GroundCover | null,
+  ],
+): CellCover | null {
+  const present = corners.filter((corner): corner is GroundCover => corner !== null);
+  if (present.length === 0) return null;
+  const peak = (key: CoverPeak) => Math.max(...present.map((corner) => corner[key]));
+  const peaks = Object.fromEntries(COVER_PEAKS.map((key) => [key, peak(key)])) as Record<
+    CoverPeak,
+    number
+  >;
+  if (peaks.soil <= 0) return null;
+  const height = present.reduce((sum, corner) => sum + corner.height, 0) / present.length;
+  const [west, east, northWest, northEast] = corners.map((corner) => corner?.soil ?? 0);
+  return {
+    cover: { height, ...peaks },
+    soil: [west ?? 0, east ?? 0, northWest ?? 0, northEast ?? 0],
+  };
 }

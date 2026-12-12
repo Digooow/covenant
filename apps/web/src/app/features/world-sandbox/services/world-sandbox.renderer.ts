@@ -34,7 +34,7 @@ import { loadNatureKit } from './world-nature-kit.view';
 import { createGrassField } from './world-grass-field.view';
 import { applyWorldHaze, applyWorldLook } from './world-look.view';
 import { TERRAIN_TEXTURE_SIZES, setTerrainCarpetReach } from './world-terrain-splat.material';
-import { FAR_GRASS_PROFILES } from './world-ground-cover.model';
+import { HORIZON_GRASS_PROFILES } from './world-ground-cover.model';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
@@ -83,7 +83,7 @@ function createWorldGround(
     tier === 'lite' ? TERRAIN_TEXTURE_SIZES.LITE : TERRAIN_TEXTURE_SIZES.FULL;
   const view = WORLD_VIEW_PROFILES[tier];
   const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view);
-  setTerrainCarpetReach(streamer.terrainMaterial, FAR_GRASS_PROFILES[tier].radiusM);
+  setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
   streamer.prime(spawn.x, spawn.z);
   loadNatureKit(scene)
     .then((kit) => {

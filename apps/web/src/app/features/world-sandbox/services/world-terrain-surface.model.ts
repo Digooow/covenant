@@ -94,6 +94,14 @@ function pathWeight(layout: WorldMapLayout, point: PlanarPoint): number {
   return 1 - band(beyondPlaza, SPLAT_RULES.PATH_INNER_M, SPLAT_RULES.PATH_OUTER_M);
 }
 
+export function roadWeightAt(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  biomes: BiomeWeights = sampleBiomeWeights(layout, point),
+): number {
+  return Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes));
+}
+
 export function splatWeightsAt(
   layout: WorldMapLayout,
   point: PlanarPoint,
@@ -122,7 +130,7 @@ export function splatWeightsAt(
       band(height, rockLine, rockLine + rules.ROCK_HEIGHT_SPAN_M),
     ),
   );
-  claim('caminho', Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes)));
+  claim('caminho', roadWeightAt(layout, point, biomes));
   claim('chao-pedras', band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL));
   for (const [layer, share] of blendBiomeFloor(ecology)) claim(layer, share * variation);
   for (const [layer, share] of blendBareGround(ecology)) claim(layer, share);

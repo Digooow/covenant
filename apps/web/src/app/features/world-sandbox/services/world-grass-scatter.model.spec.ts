@@ -1,11 +1,33 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
-import { FAR_GRASS_PROFILES, GRASS_PROFILES, NEAR_GRID } from './world-ground-cover.model';
+import {
+  FAR_GRASS_PROFILES,
+  GRASS_PROFILES,
+  type GrassProfile,
+  HORIZON_GRASS_PROFILES,
+  NEAR_GRID,
+} from './world-ground-cover.model';
 import {
   MATRIX_FLOATS,
   TINT_FLOATS,
   grassHeightAt,
   scatterGrassTile,
 } from './world-grass-scatter.model';
+import { roadWeightAt } from './world-terrain-surface.model';
+
+const TRAIL_POINT = { x: -54, z: 0 };
+
+function grassOnTrailCore(profile: GrassProfile): number {
+  const { tileM } = profile.grid;
+  const tile = { tx: Math.floor(TRAIL_POINT.x / tileM), tz: Math.floor(TRAIL_POINT.z / tileM) };
+  const { grass } = scatterGrassTile(layout, tile, profile);
+  let onTrail = 0;
+  for (let i = 0; i < grass.count; i += 1) {
+    const x = grass.matrices[i * MATRIX_FLOATS + 12] ?? 0;
+    const z = grass.matrices[i * MATRIX_FLOATS + 14] ?? 0;
+    if (roadWeightAt(layout, { x, z }) > 0.9) onTrail += 1;
+  }
+  return onTrail;
+}
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const meadow = { tx: -39, tz: 2 };
@@ -70,6 +92,17 @@ describe('Grass scatter model', () => {
       expect(x).toBeLessThanOrEqual((meadow.tx + 1) * size + 1);
       expect(z).toBeGreaterThanOrEqual(meadow.tz * size - 1);
       expect(z).toBeLessThanOrEqual((meadow.tz + 1) * size + 1);
+    }
+  });
+
+  it('keeps the trail core free of grass in the near, far and horizon rings', () => {
+    expect(roadWeightAt(layout, TRAIL_POINT)).toBeGreaterThan(0.9);
+    for (const profile of [
+      GRASS_PROFILES.ultra,
+      FAR_GRASS_PROFILES.ultra,
+      HORIZON_GRASS_PROFILES.ultra,
+    ]) {
+      expect(grassOnTrailCore(profile)).toBe(0);
     }
   });
 });

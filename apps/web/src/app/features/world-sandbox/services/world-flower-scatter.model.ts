@@ -83,7 +83,9 @@ export function scatterFlowers(cell: CellContext, out: BatchWriter, far: boolean
   const weedShare = FLOWER_RULES.WEED_BASELINE / (bloom + FLOWER_RULES.WEED_BASELINE);
   const count = cellCount(cell, cell.profile.flowersPerM2, share);
   for (let i = 0; i < count; i += 1) {
-    const [x, z] = jitter(cell, i, 30);
+    const spot = jitter(cell, i, 30);
+    if (!spot) continue;
+    const [x, z] = spot;
     const species = pickSpecies(x, z, weedShare);
     const scale =
       (FLOWER_RULES.SCALE_MIN + coverNoise(x, z, 32) * FLOWER_RULES.SCALE_SPAN) *

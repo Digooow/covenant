@@ -1,0 +1,99 @@
+<dialog
+  #atlasDialogEl
+  covDialogLightDismiss
+  class="cov-dialog atlas-map"
+  aria-labelledby="cov-atlas-map-title"
+  closedby="any"
+  (close)="onNativeClose()"
+>
+  <div class="cov-dialog__card atlas-map__card">
+    <header class="cov-dialog__header">
+      <h2 id="cov-atlas-map-title" class="cov-dialog__title atlas-map__title">
+        Mapa · {{ layout().displayName }}
+      </h2>
+      <button type="button" class="cov-btn cov-btn--ghost" (click)="closed.emit()">Fechar</button>
+    </header>
+
+    <div class="atlas-map__tabs" role="tablist" aria-label="Escala do mapa">
+      @for (entry of tabs; track entry[0]) {
+        <button
+          type="button"
+          role="tab"
+          class="atlas-map__tab"
+          [attr.aria-selected]="viewKind() === entry[0]"
+          (click)="viewKind.set(entry[0])"
+        >
+          {{ entry[1] }}
+        </button>
+      }
+    </div>
+
+    <div class="cov-dialog__body atlas-map__body">
+      <figure class="atlas-map__figure">
+        <button
+          type="button"
+          class="atlas-map__surface"
+          aria-label="Clique num ponto do mapa para se teleportar até ele"
+          (pointermove)="onMapPointer($event)"
+          (pointerleave)="onMapLeave()"
+          (click)="onMapClick($event)"
+        >
+          <canvas #atlasCanvas class="atlas-map__canvas" aria-hidden="true"></canvas>
+          @if (spawnMarker(); as spawn) {
+            <span
+              class="atlas-map__marker atlas-map__marker--spawn"
+              [title]="spawn.label"
+              [style.left.%]="percentOf(spawn.fraction.u)"
+              [style.top.%]="percentOf(spawn.fraction.v)"
+            ></span>
+          }
+          @for (peer of peerMarkers(); track peer.label) {
+            <span
+              class="atlas-map__marker atlas-map__marker--peer"
+              [title]="peer.label"
+              [style.left.%]="percentOf(peer.fraction.u)"
+              [style.top.%]="percentOf(peer.fraction.v)"
+            ></span>
+          }
+          @if (playerMarker(); as me) {
+            <span
+              class="atlas-map__marker atlas-map__marker--player"
+              [title]="me.label"
+              [style.left.%]="percentOf(me.fraction.u)"
+              [style.top.%]="percentOf(me.fraction.v)"
+            ></span>
+          }
+          <span class="atlas-map__north" aria-hidden="true">N</span>
+        </button>
+        <figcaption class="atlas-map__caption">
+          @if (progress() < 1) {
+            <span aria-live="polite"
+              >Desenhando o mapa… {{ percentOf(progress()).toFixed(0) }}%</span
+            >
+          } @else {
+            <span>{{
+              hoverLabel() ?? 'Clique num ponto para se teleportar (M abre e fecha)'
+            }}</span>
+          }
+        </figcaption>
+      </figure>
+
+      <ul class="atlas-map__legend" aria-label="Legenda">
+        <li class="atlas-map__legend-item">
+          <span class="atlas-map__swatch atlas-map__swatch--player"></span>Você
+        </li>
+        <li class="atlas-map__legend-item">
+          <span class="atlas-map__swatch atlas-map__swatch--spawn"></span>Praça
+        </li>
+        <li class="atlas-map__legend-item">
+          <span class="atlas-map__swatch atlas-map__swatch--peer"></span>Outros jogadores
+        </li>
+        @for (entry of legend; track entry[0]) {
+          <li class="atlas-map__legend-item">
+            <span class="atlas-map__swatch" [style.background]="entry[1]"></span>{{ entry[0] }}
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</dialog>

@@ -2,6 +2,7 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import {
+  WORLD_SYNC_LIMITS,
   type WorldMapLayout,
   type WorldVector3,
   nearestImage,
@@ -41,6 +42,13 @@ function applyServerCorrection(
   const jumped = Vector3.Distance(feet, character.feetPosition()) > CAMERA_SNAP_DISTANCE_M;
   character.teleportFeet(feet);
   if (jumped) followCamera.snapTo(feet);
+}
+
+function arriveAtTeleport(parts: WorldFrameParts, arrival: WorldVector3): void {
+  const feet = new Vector3(arrival.x, arrival.y + WORLD_SYNC_LIMITS.TELEPORT_LIFT_M, arrival.z);
+  parts.ground.follow(feet.x, feet.z);
+  parts.character.teleportFeet(feet);
+  parts.followCamera.snapTo(feet);
 }
 
 function exchangeWithPeers(
@@ -112,9 +120,14 @@ function steerCharacter(
   return frame;
 }
 
+export interface WorldFrameInput {
+  readonly read: () => ChibiInputState;
+  readonly reset: () => void;
+}
+
 export function bindWorldFrameStep(
   parts: WorldFrameParts,
-  playerInput: { readonly read: () => ChibiInputState },
+  playerInput: WorldFrameInput,
   reducedMotion: () => boolean,
 ): () => LocalAvatarFrame | null {
   const { engine, scene, sync, layout, character, followCamera, local, ground, shadows } = parts;
@@ -125,6 +138,11 @@ export function bindWorldFrameStep(
 
     const correction = sync.consumeCorrection();
     if (correction) applyServerCorrection(layout, correction, character, followCamera);
+    const arrival = sync.consumeTeleport();
+    if (arrival) {
+      arriveAtTeleport(parts, arrival);
+      playerInput.reset();
+    }
 
     const frame = steerCharacter(parts, playerInput.read(), dtSec);
     lastFrame = frame;

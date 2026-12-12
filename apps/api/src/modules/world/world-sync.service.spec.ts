@@ -4,6 +4,7 @@ import {
   type WorldMoveIntent,
   computeAllowedTravel,
   getWorldMapLayout,
+  resolveTeleportLanding,
   spawnPointFor,
   worldSpawnPosition,
 } from '@covenant/shared';
@@ -16,7 +17,9 @@ import { WorldSyncService } from './world-sync.service';
 const ACCOUNT = {
   accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
   username: 'viajante',
+  role: 'PLAYER' as const,
 };
+const ADMIN_ACCOUNT = { ...ACCOUNT, role: 'ADMIN' as const };
 const OTHER_ACCOUNT_ID = '1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e';
 const MAP_ID = DEFAULT_WORLD_MAP_ID;
 
@@ -234,5 +237,70 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     lastPositions.read.mockRejectedValueOnce(new Error('redis down'));
     const { spawn } = await service.join('socket-1', ACCOUNT, MAP_ID, 0);
     expect(spawn.restored).toBe(false);
+  });
+
+  it('teleports admins to the ground of the target, saves it and outranks in-flight moves', async () => {
+    const { service, presence, lastPositions } = createService();
+    await service.join('socket-1', ADMIN_ACCOUNT, MAP_ID, 0);
+    await service.move('socket-1', buildIntent(4, 0.2), 100);
+    const target = { x: 1_500, z: -900 };
+
+    const outcome = await service.teleport(
+      'socket-1',
+      { mapId: MAP_ID, seq: 5, target },
+      200,
+    );
+
+    const landing = resolveTeleportLanding(getWorldMapLayout(MAP_ID), target);
+    if (outcome.kind !== 'teleported') throw new Error('teleport ignored');
+    expect(outcome.arrival).toEqual({
+      mapId: MAP_ID,
+      seq: 6,
+      position: landing,
+    });
+    expect(outcome.state.seq).toBe(6);
+    expect(outcome.state.position).toEqual(landing);
+    expect(outcome.state.locomotion).toBe('idle');
+    expect(presence.upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ position: landing }),
+      200,
+    );
+    expect(lastPositions.save).toHaveBeenLastCalledWith(
+      MAP_ID,
+      ACCOUNT.accountId,
+      landing,
+    );
+    await expect(
+      service.move('socket-1', buildIntent(5, 0.4), 250),
+    ).resolves.toEqual({
+      kind: 'ignored',
+    });
+    const next = await service.move(
+      'socket-1',
+      {
+        ...buildIntent(7, landing.x + 0.3),
+        position: { ...landing, x: landing.x + 0.3 },
+      },
+      300,
+    );
+    expect(next).toEqual(
+      expect.objectContaining({ kind: 'broadcast', correction: null }),
+    );
+  });
+
+  it('refuses teleports from players, other maps and unknown connections', async () => {
+    const { service } = createService();
+    const request = { mapId: MAP_ID, seq: 1, target: { x: 10, z: 10 } };
+    await expect(service.teleport('socket-1', request, 0)).resolves.toEqual({
+      kind: 'ignored',
+    });
+    await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    await expect(service.teleport('socket-1', request, 10)).resolves.toEqual({
+      kind: 'ignored',
+    });
+    await service.join('socket-2', ADMIN_ACCOUNT, MAP_ID, 0);
+    await expect(
+      service.teleport('socket-2', { ...request, mapId: 'outro-mapa' }, 10),
+    ).resolves.toEqual({ kind: 'ignored' });
   });
 });

@@ -38,9 +38,11 @@ export class RemoteAvatarBuffer {
     }
     this.lastSeq = state.seq;
     const previous = this.samples.at(-1);
+    const unwrapped = previous ? this.unwrap(previous.position, state.position) : state.position;
+    if (previous && jumpedAway(previous.position, unwrapped)) this.samples.length = 0;
     this.samples.push({
       receivedAtMs,
-      position: previous ? this.unwrap(previous.position, state.position) : state.position,
+      position: unwrapped,
       yawRad: state.yawRad,
       locomotion: state.locomotion,
     });
@@ -68,6 +70,13 @@ export class RemoteAvatarBuffer {
     }
     return this.samples.at(-1) ?? null;
   }
+}
+
+function jumpedAway(previous: WorldVector3, next: WorldVector3): boolean {
+  return (
+    Math.hypot(next.x - previous.x, next.z - previous.z) >
+    WORLD_SYNC_LIMITS.TELEPORT_SNAP_DISTANCE_M
+  );
 }
 
 function interpolate(

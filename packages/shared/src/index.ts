@@ -74,3 +74,4 @@ export * from './domain/world-terrain-field';
 export * from './domain/world-terrain-surface';
 export * from './domain/world-biome-field';
 export * from './domain/world-relief-field';
+export * from './domain/world-atlas-map';

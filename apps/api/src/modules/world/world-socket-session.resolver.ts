@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { AccountRole } from '@covenant/shared';
 import { SessionService } from '../auth/session.service';
 
 export interface WorldSocketAccount {
   readonly accountId: string;
   readonly username: string;
+  readonly role: AccountRole;
 }
 
 const MAX_COOKIE_HEADER_LENGTH = 8_192;
@@ -46,6 +48,10 @@ export class WorldSocketSessionResolver {
     if (session?.state !== 'AUTHENTICATED') {
       return null;
     }
-    return { accountId: session.accountId, username: session.username };
+    return {
+      accountId: session.accountId,
+      username: session.username,
+      role: session.role ?? 'PLAYER',
+    };
   }
 }

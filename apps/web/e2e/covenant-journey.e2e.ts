@@ -337,4 +337,61 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     expect(hasOverflow).toBe(false);
     expect(bff.consoleErrors).toEqual([]);
   });
+
+  test('lets an admin open the world map with M and teleport, with the server confirming the jump', async ({
+    page,
+    bff,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Apenas essenciais' }).click();
+    const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });
+    await worldCta.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#cov-auth-email').fill('admin@covenant.dev');
+    await page.locator('#cov-auth-password').fill('Password1234!');
+    await page.locator('.visitor-dialog__btn-primary').click();
+
+    await expect(page).toHaveURL(/\/mundo\/explorar$/);
+    await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado', {
+      timeout: 20_000,
+    });
+    const canvas = page.locator('canvas.world-sandbox__canvas');
+    await canvas.click();
+    await page.keyboard.press('KeyM');
+    const map = page.locator('dialog.atlas-map');
+    await expect(map).toBeVisible();
+    await expect(map.locator('.atlas-map__marker--player')).toBeVisible();
+
+    const surface = map.locator('.atlas-map__surface');
+    const box = await surface.boundingBox();
+    if (!box) throw new Error('map surface not rendered');
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    await expect(map).toHaveCount(0);
+    await expect.poll(() => bff.worldTeleports.length).toBe(1);
+    const target = bff.worldTeleports[0]?.target;
+    if (!target) throw new Error('teleport not sent');
+    await expect
+      .poll(
+        () => {
+          const latest = bff.worldMoves.at(-1);
+          return latest
+            ? Math.hypot(latest.position.x - target.x, latest.position.z - target.z)
+            : 1e9;
+        },
+        { timeout: 15_000 },
+      )
+      .toBeLessThan(5);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole('button', { name: 'Mapa' }).click();
+    await expect(map).toBeVisible();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > globalThis.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    await map.getByRole('button', { name: 'Fechar' }).click();
+    await expect(map).toHaveCount(0);
+    expect(bff.consoleErrors).toEqual([]);
+  });
 });

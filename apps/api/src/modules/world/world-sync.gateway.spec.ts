@@ -15,6 +15,7 @@ import type { WorldSyncService } from './world-sync.service';
 const ACCOUNT = {
   accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
   username: 'viajante',
+  role: 'PLAYER' as const,
 };
 
 function createSocket(headers: Record<string, string | undefined>) {
@@ -55,6 +56,7 @@ function createGateway(account: typeof ACCOUNT | null) {
       },
     }),
     move: jest.fn(),
+    teleport: jest.fn(),
     leave: jest.fn().mockResolvedValue({
       accountId: ACCOUNT.accountId,
       mapId: 'porto-alvor',
@@ -171,6 +173,41 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
 
     await gateway.handleMove(typed, { garbage: true });
     expect(sync.move).toHaveBeenCalledTimes(1);
+  });
+
+  it('relays a validated teleport to peers and confirms it to the caller', async () => {
+    const { gateway, sync } = createGateway(ACCOUNT);
+    const { socket, roomEmit, typed } = createSocket({ cookie: 'c=1' });
+    const position = { x: 40, y: 2, z: -12 };
+    const state = {
+      mapId: 'porto-alvor',
+      accountId: ACCOUNT.accountId,
+      position,
+    };
+    const arrival = { mapId: 'porto-alvor', seq: 9, position };
+    sync.teleport
+      .mockResolvedValueOnce({ kind: 'teleported', state, arrival })
+      .mockResolvedValueOnce({ kind: 'ignored' });
+    const request = { mapId: 'porto-alvor', seq: 8, target: { x: 40, z: -12 } };
+
+    await gateway.handleTeleport(typed, request);
+    expect(roomEmit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE,
+      state,
+    );
+    expect(socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.TELEPORTED,
+      arrival,
+    );
+
+    await gateway.handleTeleport(typed, request);
+    await gateway.handleTeleport(typed, { ...request, extra: true });
+    await gateway.handleTeleport(typed, {
+      ...request,
+      target: { x: 1e9, z: 0 },
+    });
+    expect(sync.teleport).toHaveBeenCalledTimes(2);
+    expect(socket.emit).toHaveBeenCalledTimes(1);
   });
 
   it('announces departures to the map room on disconnect', async () => {

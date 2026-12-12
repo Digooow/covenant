@@ -10,9 +10,12 @@ import {
   WorldMoveCorrectionSchema,
   WorldPresenceSnapshotSchema,
   WorldSpawnSchema,
+  WorldTeleportedSchema,
+  type WorldPlanarPoint,
   type WorldVector3,
   getWorldMapLayout,
   nearestImage,
+  resolveTeleportLanding,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
 import type {
@@ -25,6 +28,7 @@ import { RemoteAvatarBuffer } from './remote-avatar-interpolation';
 export type WorldSyncStatus = 'idle' | 'connecting' | 'online' | 'offline' | 'unauthenticated';
 
 const SEND_INTERVAL_MS = 1000 / WORLD_SYNC_LIMITS.CLIENT_SEND_RATE_HZ;
+const TELEPORT_REPLY_TIMEOUT_MS = 2_000;
 
 interface RemoteAvatarEntry {
   readonly username: string;
@@ -39,6 +43,8 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private seq = 0;
   private lastSentMs = Number.NEGATIVE_INFINITY;
   private pendingCorrection: WorldVector3 | null = null;
+  private pendingTeleport: WorldVector3 | null = null;
+  private teleportAwaitedUntilMs = Number.NEGATIVE_INFINITY;
   private spawned = false;
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
@@ -59,6 +65,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
 
   publishLocalFrame(frame: LocalAvatarFrame, nowMs: number): void {
     if (!this.socket?.connected || !this.mapId || !this.spawned) return;
+    if (nowMs < this.teleportAwaitedUntilMs) return;
     if (nowMs - this.lastSentMs < SEND_INTERVAL_MS) return;
     this.lastSentMs = nowMs;
     this.seq += 1;
@@ -87,6 +94,36 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     const correction = this.pendingCorrection;
     this.pendingCorrection = null;
     return correction;
+  }
+
+  requestTeleport(target: WorldPlanarPoint, nowMs = performance.now()): void {
+    if (!this.mapId) return;
+    if (!this.socket?.connected || !this.spawned) {
+      this.pendingTeleport = resolveTeleportLanding(getWorldMapLayout(this.mapId), target);
+      return;
+    }
+    this.teleportAwaitedUntilMs = nowMs + TELEPORT_REPLY_TIMEOUT_MS;
+    this.socket.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORT, {
+      mapId: this.mapId,
+      seq: this.seq,
+      target,
+    });
+  }
+
+  consumeTeleport(): WorldVector3 | null {
+    const arrival = this.pendingTeleport;
+    this.pendingTeleport = null;
+    return arrival;
+  }
+
+  handleTeleported(raw: unknown): void {
+    const parsed = WorldTeleportedSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.mapId !== this.mapId) return;
+    this.seq = Math.max(this.seq, parsed.data.seq);
+    this.pendingCorrection = null;
+    this.pendingTeleport = parsed.data.position;
+    this.teleportAwaitedUntilMs = Number.NEGATIVE_INFINITY;
+    this.lastSentMs = Number.NEGATIVE_INFINITY;
   }
 
   handleSnapshot(raw: unknown, nowMs = performance.now()): void {
@@ -174,6 +211,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     socket.on(WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED, (raw: unknown) =>
       this.handleCorrection(raw),
     );
+    socket.on(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, (raw: unknown) => this.handleTeleported(raw));
     this.socket = socket;
   }
 }

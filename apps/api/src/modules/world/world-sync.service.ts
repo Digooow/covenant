@@ -10,7 +10,10 @@ import {
   type WorldMoveIntent,
   type WorldPresenceSnapshot,
   type WorldSpawn,
+  type WorldTeleportRequest,
+  type WorldTeleported,
   type WorldVector3,
+  canTeleportInWorld,
   formatUnknownError,
   getWorldMapLayout,
   resolveAuthoritativeMove,
@@ -18,6 +21,7 @@ import {
   sampleSurfaceGround,
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
+import { avatarStateOf, planTeleportAnchor } from './world-avatar-state';
 import { WorldLastPositionStore } from './world-last-position.store';
 import { WorldPresenceEventsPublisher } from './world-presence-events.publisher';
 import { WorldPresenceStore } from './world-presence.store';
@@ -42,6 +46,14 @@ export type WorldMoveOutcome =
       readonly kind: 'broadcast';
       readonly state: WorldAvatarState;
       readonly correction: WorldMoveCorrection | null;
+    };
+
+export type WorldTeleportOutcome =
+  | { readonly kind: 'ignored' }
+  | {
+      readonly kind: 'teleported';
+      readonly state: WorldAvatarState;
+      readonly arrival: WorldTeleported;
     };
 
 @Injectable()
@@ -143,16 +155,11 @@ export class WorldSyncService {
       position: verdict.position,
       serverTimeMs: nowMs,
     };
-    const state: WorldAvatarState = {
-      accountId: connection.account.accountId,
-      username: connection.account.username,
-      mapId: intent.mapId,
-      seq: intent.seq,
-      position: verdict.position,
-      yawRad: intent.yawRad,
-      locomotion: intent.locomotion,
-      serverTimeMs: nowMs,
-    };
+    const state = avatarStateOf(
+      connection.account,
+      { ...intent, position: verdict.position },
+      nowMs,
+    );
     await this.persistCoalesced(connection, state, nowMs);
     await this.saveLastPositionCoalesced(connection, nowMs);
 
@@ -163,6 +170,47 @@ export class WorldSyncService {
         verdict.kind === 'corrected'
           ? { seq: intent.seq, position: verdict.position }
           : null,
+    };
+  }
+
+  async teleport(
+    connectionId: string,
+    request: WorldTeleportRequest,
+    nowMs: number,
+  ): Promise<WorldTeleportOutcome> {
+    const connection = this.connections.get(connectionId);
+    if (connection?.mapId !== request.mapId) {
+      return { kind: 'ignored' };
+    }
+    if (!canTeleportInWorld(connection.account.role)) {
+      return { kind: 'ignored' };
+    }
+    if (this.isRateLimited(connection, nowMs)) {
+      return { kind: 'ignored' };
+    }
+
+    connection.anchor = planTeleportAnchor(
+      connection.anchor,
+      connection.layout,
+      request,
+      nowMs,
+    );
+    const { seq, position } = connection.anchor;
+    const state = avatarStateOf(
+      connection.account,
+      { mapId: request.mapId, seq, position, yawRad: 0, locomotion: 'idle' },
+      nowMs,
+    );
+    connection.lastPersistMs = nowMs;
+    connection.lastPositionSavedMs = nowMs;
+    await this.presence
+      .upsert(state, nowMs)
+      .catch((error: unknown) => this.logPresenceFailure('upsert', error));
+    await this.saveLastPosition(connection, position);
+    return {
+      kind: 'teleported',
+      state,
+      arrival: { mapId: request.mapId, seq, position },
     };
   }
 

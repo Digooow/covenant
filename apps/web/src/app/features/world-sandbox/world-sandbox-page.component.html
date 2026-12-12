@@ -17,6 +17,7 @@
           <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
         }
       </output>
+      <cov-world-atlas-map-launcher [layout]="mapLayout" [locate]="locatePlayer" />
       <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
         Recentrar câmera
       </button>

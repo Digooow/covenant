@@ -58,6 +58,7 @@ export interface SwitchableInput<TState> {
 export interface PausableInput<TState> extends SwitchableInput<TState> {
   readonly pause: () => void;
   readonly resume: () => void;
+  readonly reset: () => void;
 }
 
 export function createPausableInput<TState>(
@@ -74,6 +75,11 @@ export function createPausableInput<TState>(
     pause: release,
     resume: () => {
       active ??= bind();
+    },
+    reset: () => {
+      if (!active) return;
+      release();
+      active = bind();
     },
     dispose: release,
   };

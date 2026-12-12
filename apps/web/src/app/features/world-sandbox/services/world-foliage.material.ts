@@ -31,8 +31,8 @@ export const FOLIAGE_WIND = {
 
 export const PAINTED_TREE_LOOK = {
   WIND_SHARE: 0.35,
-  SHADE_FLOOR: 0.72,
-  SUN_GAIN: 0.42,
+  SHADE_FLOOR: 1.15,
+  SUN_GAIN: 0.45,
   TINT_SPREAD: 0.16,
 } as const;
 

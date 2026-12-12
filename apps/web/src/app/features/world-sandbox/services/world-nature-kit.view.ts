@@ -64,6 +64,9 @@ const TREES = {
   gigante: treeModel('gigante', 13),
 } as const;
 
+const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
+  entries.flatMap(([model, weight]) => Array.from({ length: weight }, () => model));
+
 const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
   ['Leaves_Pine', FOLIAGE_PALETTES.pine],
   ['Leaves_TwistedTree', FOLIAGE_PALETTES.autumn],
@@ -83,20 +86,20 @@ const ROCKS = [
 ];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
-  tree: [
-    TREES.carvalho,
-    TREES.jovem,
-    TREES.retorcido,
-    TREES.raizes,
-    TREES.bordo,
-    TREES.ipeAmarelo,
-    TREES.gigante,
-    TREES.betula,
-    TREES.ipeRoxo,
-    TREES.cerejeira,
-    TREES.salgueiro,
-    TREES.acacia,
-  ],
+  tree: weighted([
+    [TREES.carvalho, 3],
+    [TREES.jovem, 2],
+    [TREES.retorcido, 2],
+    [TREES.raizes, 2],
+    [TREES.gigante, 2],
+    [TREES.betula, 2],
+    [TREES.salgueiro, 1],
+    [TREES.acacia, 2],
+    [TREES.bordo, 2],
+    [TREES.ipeAmarelo, 2],
+    [TREES.ipeRoxo, 2],
+    [TREES.cerejeira, 2],
+  ]),
   pine: [TREES.pinheiro],
   rock: ROCKS,
   boulder: ROCKS,

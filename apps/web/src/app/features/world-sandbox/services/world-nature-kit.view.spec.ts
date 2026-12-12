@@ -6,6 +6,7 @@ import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { NATURE_KIT_CATALOG, loadNatureKit, natureModelUrl } from './world-nature-kit.view';
+import { WORLD_SCENERY_RULES } from './world-scenery.model';
 
 function first<T>(items: readonly T[]): T {
   const [item] = items;
@@ -76,6 +77,16 @@ describe('Nature kit', () => {
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);
     expect(NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3)).toBe(true);
     dispose();
+  });
+
+  it('spreads every catalog list evenly over the scenery variants, mostly green trees', () => {
+    for (const models of Object.values(NATURE_KIT_CATALOG)) {
+      expect(WORLD_SCENERY_RULES.VARIANT_COUNT % models.length).toBe(0);
+    }
+    const colourful = NATURE_KIT_CATALOG.tree.filter((model) =>
+      /bordo|ipe|cerejeira/.test(model.file),
+    );
+    expect(colourful.length / NATURE_KIT_CATALOG.tree.length).toBeLessThanOrEqual(1 / 3);
   });
 
   it('gives every Tripo tree species one file per tier', () => {

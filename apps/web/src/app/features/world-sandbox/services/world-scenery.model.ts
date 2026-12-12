@@ -43,7 +43,7 @@ export const WORLD_SCENERY_RULES = {
   JITTER_M: 0.8,
   COVER_SPREAD_M: 2.2,
   TRAIL_CLEARANCE: 0.2,
-  VARIANT_COUNT: 12,
+  VARIANT_COUNT: 24,
 } as const;
 
 const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {

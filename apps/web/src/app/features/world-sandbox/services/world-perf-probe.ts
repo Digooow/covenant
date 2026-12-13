@@ -1,3 +1,5 @@
+import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
+import '@babylonjs/core/Engines/Extensions/engine.query';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
@@ -16,6 +18,7 @@ const BYTES_PER_MIB = 1024 * 1024;
 interface EngineWithGlInfo {
   readonly isWebGPU?: boolean;
   readonly _gl?: WebGL2RenderingContext | WebGLRenderingContext;
+  readonly getCaps?: () => { readonly timerQuery?: unknown };
   readonly captureGPUFrameTime?: (value: boolean) => void;
   readonly getGPUFrameTimeCounter?: () => { readonly current: number };
 }
@@ -88,6 +91,7 @@ function readMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'] {
 function attachEngineGpuTimer(engine: Engine, gl: EngineWithGlInfo): EngineInstrumentation | null {
   if (
     engine.getRenderingCanvas() === null ||
+    (typeof gl.getCaps === 'function' && !gl.getCaps().timerQuery) ||
     typeof gl.captureGPUFrameTime !== 'function' ||
     typeof gl.getGPUFrameTimeCounter !== 'function'
   ) {
@@ -219,7 +223,10 @@ export function createWorldPerfProbe(params: {
     dispose: () => {
       scene.onAfterRenderObservable.remove(afterRenderObserver);
       sceneInst.dispose();
-      engineInst?.dispose();
+      if (engineInst) {
+        engineInst.captureGPUFrameTime = false;
+        engineInst.dispose();
+      }
     },
   };
 }

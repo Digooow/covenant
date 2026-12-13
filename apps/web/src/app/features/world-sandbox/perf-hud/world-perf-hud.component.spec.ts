@@ -105,6 +105,7 @@ describe('WorldPerfHudComponent & WorldPerfStore', () => {
     expect(panel?.textContent).toContain('Gargalo: CPU');
     expect(panel?.textContent).toContain('58.4');
     expect(panel?.textContent).toContain('draws');
+    expect(panel?.textContent).toContain('Tempo GPU 7.4 ms');
     expect(panel?.textContent).toContain('142');
     expect(panel?.textContent).toContain('ANGLE (NVIDIA GeForce RTX 4080)');
     expect(panel?.textContent).toContain('chunks 25');
@@ -161,5 +162,34 @@ describe('WorldPerfHudComponent & WorldPerfStore', () => {
         framesOver50Ms: 0,
       }),
     );
+  });
+
+  it('shows Tempo GPU n/d with an explanatory tooltip when GPU timer query is unavailable', () => {
+    const { fixture, store, host } = setup();
+    const unavailableSnapshot = sampleSnapshot({
+      gpu: {
+        frameMs: null,
+        drawCalls: 142,
+        activeMeshes: 89,
+        triangles: 48200,
+        textures: 19,
+        renderer: 'ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics)',
+        backend: 'WebGL2',
+      },
+    });
+    store.attachWorld({
+      read: () => unavailableSnapshot,
+      reset: vi.fn(),
+    });
+    store.open();
+    fixture.detectChanges();
+
+    const gpuLine = Array.from(host.querySelectorAll('.perf-hud__card dd')).find((el) =>
+      el.textContent?.includes('Tempo GPU'),
+    );
+    expect(gpuLine?.textContent).toContain('Tempo GPU n/d');
+    expect(gpuLine?.getAttribute('title')).toContain('EXT_disjoint_timer_query_webgl2');
+
+    store.detachWorld();
   });
 });

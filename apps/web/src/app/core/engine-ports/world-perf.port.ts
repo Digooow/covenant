@@ -171,7 +171,7 @@ export class WorldPerfFrameRing {
   stats(nowMs = performance.now()): WorldPerfSnapshot['frames'] {
     this.prune(nowMs);
     const frameAvgMs = this.totalFrames > 0 ? this.frameSumMs / this.totalFrames : 0;
-    const worst = this.samples.reduce((max, e) => (e.dtMs > max ? e.dtMs : max), 0);
+    const worst = this.samples.reduce((max, e) => Math.max(max, e.dtMs), 0);
     const elapsedSec =
       this.startedAtMs === null ? 0 : Math.max(0, (nowMs - this.startedAtMs) / 1000);
     return {

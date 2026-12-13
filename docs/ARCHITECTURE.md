@@ -337,7 +337,7 @@ Todo agente de IA ou contribuidor atuando neste repositório deve seguir um ritm
 
 1. **Mudanças Atômicas para Ciclos de 5 Prompts:**
    - Trabalhe em entregas pequenas, coesas e isoladas dentro do cluster de arquivos diretamente afetados (*Contratos `@covenant/shared` ↔ Implementação API/Web ↔ Testes ↔ Documentação*).
-   - Estruture cada demanda para ser concluída, validada e consolidada em **`git commit` a cada ciclo de até 5 prompts** — evitando alterações gigantescas sem checkpoint ou contaminação de escopo.
+   - Estruture cada demanda para ser concluída, validada e publicada automaticamente em **`git commit` + `git push` (ou Pull Request em branch de feature) a cada ciclo de até 5 prompts** — evitando alterações gigantescas sem checkpoint, espera extra por deploy ou contaminação de escopo.
 2. **Zero Boilerplate Desnecessário (Pragmatismo Declarativo):**
    - Não gere interfaces espelho sem polimorfismo real, getters/setters triviais, comentários óbvios descrevendo *o quê* o código faz, `// TODO` ou placeholders.
    - Prefira composição simples, funções puras, tabelas declarativas (`Record<Key, Handler>`) e validação explícita por schema Zod.
@@ -354,6 +354,13 @@ Todo agente de IA ou contribuidor atuando neste repositório deve seguir um ritm
    - Antes do `git push`, verifique também o estado remoto do SonarQube Cloud com `npm run audit:sonar` — o projeto opera sob **tolerância zero** (`Quality Gate OK`, **`0` issues de qualquer severidade**, **`0` Security Hotspots** e **`0` linhas/blocos duplicados**). Qualquer apontamento local ou remoto deve ser corrigido antes do push.
    - Para qualquer mudança de UI, rode também `npm run audit:ui` e realize conferência visual real em Desktop (`1440×900`) e Mobile (`375×812`).
    - Toda criação, alteração estrutural ou remoção exige atualização simultânea do [`README.md`](../README.md) e dos guias impactados em `docs/` (especialmente [`14 — Status Real`](14-status-e-changelog-implementacao.md)).
+5. **Entrega Contínua Automática (Encerramento Obrigatório com Push ou Pull Request):**
+   - Toda entrega concluída e aprovada nos portões `P0-CI` (`npm run verify:push` + `npm run audit:sonar` quando configurado) **DEVE** ser finalizada automaticamente pelo agente com `git commit` atômico e publicação remota no GitHub — seguindo [`.agents/rules/entrega-push-automatico.md`](../.agents/rules/entrega-push-automatico.md) e a skill [`covenant-entrega-continua`](../.agents/skills/covenant-entrega-continua/SKILL.md):
+     - **Na branch `main`:** atualizar se necessário (`git fetch origin main` / `git pull --rebase origin main` limpo) e executar `git push origin main`.
+     - **Em branch de feature (`feat/*`, `fix/*`, `chore/*`, `claude/*`, etc.):** executar `git push -u origin <branch>` e abrir ou confirmar o Pull Request contra `main` via `gh pr create --base main --fill` / `gh pr view`.
+   - **Proibições absolutas:** jamais usar `--no-verify` para burlar hooks Git, jamais usar `git push --force` em `main` e jamais commitar `.env`, credenciais ou alterações fora do escopo da demanda.
+   - **Acompanhamento de deploy:** após o push, execute `npm run audit:ci` e reporte na resposta final o hash do commit, a branch/PR e o status dos workflows (`CI Verification`, `Docs & Agent Skills Gate` e `Cloud Deploy`), eliminando a espera extra para testar em produção.
+   - **Exceções únicas:** consultas sem modificação de arquivo, pedido explícito do usuário para manter alterações apenas locais ou bloqueio não resolvido nos portões `P0-CI`.
 
 ---
 
@@ -381,4 +388,4 @@ Todo agente de IA ou contribuidor atuando neste repositório deve seguir um ritm
 ### 7.3. Escopo de Testes em Sessões de 5 Prompts
 
 - Ao solicitar criação ou expansão de suítes de teste para agentes de IA, **limite o escopo a um único domínio ou camada por vez** (ex.: apenas testes unitários de `AuthService`, ou apenas jornada Playwright do Estúdio `/personagem`).
-- Ao final de cada entrega, execute `npm run typecheck && npm run lint && npm run test && npm run build` (e `npm run test:e2e` quando aplicável), sincronize a documentação e consolide via `git commit` antes de iniciar uma nova sessão.
+- Ao final de cada entrega, execute `npm run verify:push` (e `npm run audit:sonar` quando configurado), sincronize a documentação, publique automaticamente via `git commit` + `git push` (ou Pull Request em branch de feature) e confira o disparo do CI/deploy com `npm run audit:ci` antes de iniciar uma nova sessão.

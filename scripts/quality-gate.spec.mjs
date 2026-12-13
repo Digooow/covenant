@@ -146,6 +146,14 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     checkTypeScriptParity('apps/web/src/a.ts', 'return idx >= 0 ? idx : 0;'),
     'typescript:S7766',
   );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'const w = e.dtMs > max ? e.dtMs : max;'),
+    'typescript:S7766',
+  );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'const m = a < b ? a : b;'),
+    'typescript:S7766',
+  );
   assert.equal(checkTypeScriptParity('apps/web/src/a.ts', 'return Math.max(idx, 0);').length, 0);
 
   assertHasRule(

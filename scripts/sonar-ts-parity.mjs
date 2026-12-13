@@ -217,33 +217,43 @@ function checkOptionalChainIf(rel, sourceFile, node, findings) {
   }
 }
 
-function checkFloorZeroTernary(rel, sourceFile, node, findings) {
+function isSimpleComparable(node) {
+  return (
+    ts.isIdentifier(node) ||
+    ts.isPropertyAccessExpression(node) ||
+    ts.isNumericLiteral(node) ||
+    (ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand))
+  );
+}
+
+const GREATER_OPS = new Set([ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken]);
+const LESS_OPS = new Set([ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken]);
+
+function checkMinMaxTernary(rel, sourceFile, node, findings) {
   if (!ts.isConditionalExpression(node) || !ts.isBinaryExpression(node.condition)) {
     return;
   }
-  const op = node.condition.operatorToken.kind;
-  const isFloorOp =
-    op === ts.SyntaxKind.GreaterThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken;
-  const isZeroFalse =
-    ts.isNumericLiteral(node.condition.right) &&
-    node.condition.right.text === '0' &&
-    ts.isNumericLiteral(node.whenFalse) &&
-    node.whenFalse.text === '0';
-  if (
-    isFloorOp &&
-    isZeroFalse &&
-    node.condition.left.getText(sourceFile) === node.whenTrue.getText(sourceFile)
-  ) {
-    const varName = node.condition.left.getText(sourceFile);
-    addFinding(
-      findings,
-      'typescript:S7766',
-      rel,
-      sourceFile,
-      node,
-      `Prefer Math.max(${varName}, 0) instead of ternary expression.`,
-    );
+  const { left, right, operatorToken } = node.condition;
+  const isGreater = GREATER_OPS.has(operatorToken.kind);
+  const isLess = LESS_OPS.has(operatorToken.kind);
+  if ((!isGreater && !isLess) || !isSimpleComparable(left) || !isSimpleComparable(right)) {
+    return;
   }
+  const [lText, rText] = [left.getText(sourceFile), right.getText(sourceFile)];
+  const [tText, fText] = [node.whenTrue.getText(sourceFile), node.whenFalse.getText(sourceFile)];
+  const sameOrder = lText === tText && rText === fText;
+  if (!sameOrder && !(lText === fText && rText === tText)) {
+    return;
+  }
+  const fn = isGreater === sameOrder ? 'Math.max' : 'Math.min';
+  addFinding(
+    findings,
+    'typescript:S7766',
+    rel,
+    sourceFile,
+    node,
+    `Prefer ${fn}(${lText}, ${rText}) instead of ternary expression.`,
+  );
 }
 
 function checkBrowserGlobalUsage(rel, sourceFile, node, findings) {
@@ -265,7 +275,7 @@ function checkBrowserGlobalUsage(rel, sourceFile, node, findings) {
 
 function checkTernaryStringsAndGlobals(rel, sourceFile, node, findings) {
   checkOptionalChainIf(rel, sourceFile, node, findings);
-  checkFloorZeroTernary(rel, sourceFile, node, findings);
+  checkMinMaxTernary(rel, sourceFile, node, findings);
 
   if (shouldPreferStringRaw(sourceFile, node)) {
     addFinding(

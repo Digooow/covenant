@@ -99,7 +99,7 @@ A request passes through: global session guard (routes are private unless marked
 
 Game design work uses the pt-BR skills in `.claude/skills/` (mirrored in `.agents/skills/`) and the subagents in `.claude/agents/`, adapted from Claude Code Game Studios (MIT):
 
-- Skills: `covenant-blindagem-tecnica` (concurrency CAS/Lua, Babylon `dispose()` cleanup, zero `$queryRawUnsafe`, zero silent `catch {}`, clean deps, Compose loopback & CI guards — see `MEL-30`–`MEL-33`), `jogo-design-sistema` (one GDD in `docs/design-de-jogo/`), `jogo-revisao-design`, `jogo-balanceamento`, `arquitetura-adr` (ADRs in `docs/adr/`) and `jogo-auditoria-seguranca` (cheats and exploits).
+- Skills: `covenant-entrega-continua` (auto-commit + push / PR at task completion after `P0-CI` gates and `npm run audit:ci`, mirrored with `.agents/rules/entrega-push-automatico.md`), `covenant-blindagem-tecnica` (concurrency CAS/Lua, Babylon `dispose()` cleanup, zero `$queryRawUnsafe`, zero silent `catch {}`, clean deps, Compose loopback & CI guards — see `MEL-30`–`MEL-33`), `jogo-design-sistema` (one GDD in `docs/design-de-jogo/`), `jogo-revisao-design`, `jogo-balanceamento`, `arquitetura-adr` (ADRs in `docs/adr/`) and `jogo-auditoria-seguranca` (cheats and exploits).
 - Terrain: `terreno-3d-pbr` (mirrored in `.agents/skills/`) holds the world-ground manual adapted to Babylon.js: what exists vs. what is new, GPU cost per tier, hex-tiling/height-blend GLSL, a Python cavity + channel-packing script, and the flow for generating new terrain layers. Read it before touching the terrain shader, mesh or textures.
 - Agents: `designer-de-jogo`, `designer-de-economia`, `programador-de-rede`, `lider-de-qa`.
 
@@ -122,4 +122,4 @@ These never override `AGENTS.md` or `docs/ARCHITECTURE.md`.
 - Avoid Type-2 clones. Never write arrays of 5 or more same-shaped object literals; use tuples plus `.map()` or a typed factory.
 - Every new or changed controller, service, repository, guard, pipe, store or component ships with its `.spec.ts`.
 - **Docs in the same change:** functional, structural, endpoint, script or removal changes must update `README.md`, `docs/14-status-e-changelog-implementacao.md` and the affected topic guides in `docs/`. Cross-check `docs/04`, `06`, `10` and `13`. The product backlog is `docs/00-fila-prioritaria-melhorias.md`.
-- Keep changes small and atomic, sized to be committed at the end of a short session.
+- **Keep changes small, atomic, and automatically published:** unless the user explicitly asks to keep changes local or a `P0-CI` gate fails, finish every file-modifying task with `npm run verify:push` (and `npm run audit:sonar` when configured), an atomic `git commit`, and `git push` (or `git push -u` + `gh pr create --base main --fill` on feature branches) — never using `--no-verify` or force-push on `main` — then run `npm run audit:ci` and report the commit SHA, branch/PR, and CI/deploy status.

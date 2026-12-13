@@ -1,6 +1,10 @@
 # GEMINI.md
 
-**[AGENTS.md](AGENTS.md) é o livro de regras vinculante deste repositório (`P0-CI`, SOLID, zero duplicação e sincronia documental).** Consulte também [CLAUDE.md](CLAUDE.md) e [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Textos voltados ao usuário e documentação seguem em português do Brasil (`pt-BR`).
+**[AGENTS.md](AGENTS.md) é o livro de regras vinculante deste repositório (`P0-CI`, SOLID, zero duplicação, entrega contínua automática e sincronia documental).** Consulte também [CLAUDE.md](CLAUDE.md) e [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Textos voltados ao usuário e documentação seguem em português do Brasil (`pt-BR`).
+
+## Entrega Contínua Automática (Commit + Push / PR)
+
+- Ao concluir qualquer tarefa que modifique arquivos versionados neste repositório, valide os portões `P0-CI` (`npm run verify:push` e `npm run audit:sonar` quando configurado), sincronize `README.md` e `docs/` e **finalize automaticamente com `git commit` + `git push`** (ou abertura/atualização de Pull Request em branch de feature) seguindo [`.agents/rules/entrega-push-automatico.md`](.agents/rules/entrega-push-automatico.md) e a skill [`covenant-entrega-continua`](.agents/skills/covenant-entrega-continua/SKILL.md). Proibido `--no-verify` e `--force` em `main`; ao fim, rode `npm run audit:ci` e reporte o commit e o status do CI/deploy.
 
 ## Padrão 3D & Blender do Covenant (Babylon.js 9 + Havok WASM)
 

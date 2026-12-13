@@ -4,6 +4,11 @@ import type {
   Meter,
   UpDownCounter,
 } from '@opentelemetry/api';
+import {
+  type WorldPerfBucketsMap,
+  buildWorldPerfSummary,
+  createWorldPerfBuckets,
+} from './world-perf-telemetry.util';
 
 export interface OtelInstruments {
   readonly httpDurationHistogram: Histogram;
@@ -24,6 +29,8 @@ export interface OtelInstruments {
   readonly businessLoginsCounter: Counter;
   readonly businessCharactersCounter: Counter;
   readonly businessDevkitRunsCounter: Counter;
+  readonly worldPerfFpsHistogram: Histogram;
+  readonly worldPerfP99Histogram: Histogram;
 }
 
 export function createOtelInstruments(meter: Meter): OtelInstruments {
@@ -66,6 +73,12 @@ export function createOtelInstruments(meter: Meter): OtelInstruments {
     businessDevkitRunsCounter: meter.createCounter(
       'business_devkit_runs_total',
     ),
+    worldPerfFpsHistogram: meter.createHistogram('world.perf.fps_avg', {
+      unit: 'fps',
+    }),
+    worldPerfP99Histogram: meter.createHistogram('world.perf.frame_p99', {
+      unit: 'ms',
+    }),
   };
 }
 
@@ -116,6 +129,7 @@ export interface TelemetryCountersState {
   readonly httpLatenciesMs: number[];
   readonly dbLatenciesMs: number[];
   readonly aiLatenciesMs: number[];
+  readonly worldPerfByProfile: WorldPerfBucketsMap;
   totalHttpRequests: number;
   error5xxCount: number;
   cacheHits: number;
@@ -147,6 +161,7 @@ export function createInitialTelemetryCounters(): TelemetryCountersState {
     httpLatenciesMs: [],
     dbLatenciesMs: [],
     aiLatenciesMs: [],
+    worldPerfByProfile: createWorldPerfBuckets(),
     totalHttpRequests: 0,
     error5xxCount: 0,
     cacheHits: 0,
@@ -232,5 +247,6 @@ export function buildTelemetrySnapshotPayload(params: TelemetrySnapshotInput) {
       latenciesMs: params.aiLatenciesMs,
     }),
     business: { ...params.business },
+    worldPerf: buildWorldPerfSummary(params.worldPerfByProfile),
   };
 }

@@ -13,6 +13,8 @@ import {
   type ClientRumBatch,
   ClientRumBatchSchema,
   type TelemetryIngestAck,
+  type WorldPerfSessionSummary,
+  WorldPerfSessionSummarySchema,
 } from '@covenant/shared';
 import { Public } from '../../common/decorators/public.decorator';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
@@ -32,6 +34,19 @@ export class ClientTelemetryController {
     @Req() req: RequestWithTrace,
   ): TelemetryIngestAck {
     return this.ingestion.ingestRumBatch(body, req.correlationId ?? null);
+  }
+
+  @Post('world-perf')
+  @HttpCode(HttpStatus.ACCEPTED)
+  ingestWorldPerf(
+    @Body(new ZodValidationPipe(WorldPerfSessionSummarySchema))
+    body: WorldPerfSessionSummary,
+    @Req() req: RequestWithTrace,
+  ): TelemetryIngestAck {
+    return this.ingestion.ingestWorldPerfSession(
+      body,
+      req.correlationId ?? null,
+    );
   }
 
   @Post('errors')

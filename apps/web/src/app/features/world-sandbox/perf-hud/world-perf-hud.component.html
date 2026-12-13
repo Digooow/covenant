@@ -1,0 +1,134 @@
+@if (perf.visible()) {
+  <section class="perf-hud" aria-label="Diagnóstico de desempenho do mundo">
+    <header class="perf-hud__head">
+      <div class="perf-hud__title-row">
+        <strong class="perf-hud__title">PerfHUD</strong>
+        @if (perf.snapshot(); as snap) {
+          <span
+            class="perf-hud__badge"
+            [class.is-ok]="snap.bottleneck === 'OK'"
+            [class.is-warn]="snap.bottleneck !== 'OK'"
+          >
+            Gargalo: {{ snap.bottleneck }}
+          </span>
+        }
+      </div>
+      <div class="perf-hud__actions">
+        <button type="button" class="perf-hud__btn" (click)="copyReport()">
+          Copiar relatório
+        </button>
+        <button
+          type="button"
+          class="perf-hud__btn perf-hud__btn--close"
+          (click)="perf.close()"
+        >
+          Fechar
+        </button>
+      </div>
+    </header>
+
+    <div class="perf-hud__meta">
+      <span>{{ profileLabel() }} · Tier {{ quality.tier() }}</span>
+      @if (perf.snapshot(); as snap) {
+        <span class="perf-hud__renderer" [attr.title]="snap.gpu.renderer">
+          {{ snap.gpu.backend }} · {{ snap.gpu.renderer }}
+        </span>
+      }
+    </div>
+
+    <div class="perf-hud__tiers">
+      @for (choice of tierChoices; track choice[0]) {
+        <button
+          type="button"
+          class="perf-hud__tier"
+          [class.is-active]="quality.preference() === choice[0]"
+          [attr.aria-pressed]="quality.preference() === choice[0]"
+          (click)="quality.setPreference(choice[0])"
+        >
+          {{ choice[1] }}
+        </button>
+      }
+    </div>
+
+    @if (copyState() !== 'idle') {
+      <output class="perf-hud__feedback" aria-live="polite">
+        {{
+          copyState() === 'copied'
+            ? 'Relatório JSON copiado para a área de transferência.'
+            : 'Não foi possível copiar o relatório neste navegador.'
+        }}
+      </output>
+    }
+
+    @if (perf.snapshot(); as snap) {
+      <dl class="perf-hud__grid">
+        <div class="perf-hud__card">
+          <dt>Quadros</dt>
+          <dd>
+            <strong>{{ snap.frames.fpsCurrent }}</strong> FPS (méd {{ snap.frames.fpsAvg }})
+          </dd>
+          <dd>
+            méd {{ snap.frames.frameAvgMs }} · p95 {{ snap.frames.frameP95Ms }} · p99
+            {{ snap.frames.frameP99Ms }} ms
+          </dd>
+          <dd>
+            pior 5s {{ snap.frames.frameWorst5sMs }} ms · &gt;33ms {{ snap.frames.framesOver33Ms }}
+            · &gt;50ms {{ snap.frames.framesOver50Ms }}
+          </dd>
+        </div>
+
+        <div class="perf-hud__card">
+          <dt>CPU (thread principal)</dt>
+          <dd>
+            total {{ snap.cpu.totalMs }} · fís {{ snap.cpu.physicsMs }} · lóg
+            {{ snap.cpu.logicMs }} ms
+          </dd>
+          <dd>
+            mundo {{ snap.cpu.worldBuildMs }} · envio GPU {{ snap.cpu.gpuSubmitMs }} ms
+          </dd>
+          <dd>
+            chunk {{ snap.cpu.chunkLastMs }} (máx {{ snap.cpu.chunkMaxMs }}) · horiz
+            {{ snap.cpu.farTileLastMs }} · col {{ snap.cpu.colliderLastMs }} ms
+          </dd>
+          <dd>
+            Long Tasks (1m): {{ perf.longTasksLastMin() }} · Pressão: {{ pressureLabel() }} ·
+            Workers: {{ snap.workers.length }}
+          </dd>
+        </div>
+
+        <div class="perf-hud__card">
+          <dt>GPU &amp; Memória</dt>
+          <dd>
+            GPU {{ snap.gpu.frameMs === null ? 'n/d' : snap.gpu.frameMs + ' ms' }} · draws
+            {{ snap.gpu.drawCalls }} · malhas {{ snap.gpu.activeMeshes }}
+          </dd>
+          <dd>
+            tris {{ snap.gpu.triangles }} · texturas {{ snap.gpu.textures }} · objs
+            {{ snap.memory.sceneObjects }}
+          </dd>
+          <dd>
+            Heap JS
+            {{
+              snap.memory.jsHeapUsedMb === null ? 'n/d' : snap.memory.jsHeapUsedMb + ' MB'
+            }}
+            · VRAM est. {{ snap.memory.estTexturesMb }} tex + {{ snap.memory.estGeometryMb }} geo MB
+          </dd>
+        </div>
+
+        <div class="perf-hud__card">
+          <dt>Mundo &amp; Rede</dt>
+          <dd>
+            chunks {{ snap.world.loadedChunks }} · horizonte {{ snap.world.farTiles }} · cenário
+            {{ snap.world.sceneryObjects }}
+          </dd>
+          <dd>
+            remotos {{ snap.network.remotePlayers }} · {{ snap.network.messagesPerSec }} msg/s ·
+            latência {{ snap.network.latencyMs === null ? 'n/d' : snap.network.latencyMs + ' ms' }}
+          </dd>
+        </div>
+      </dl>
+    } @else {
+      <p class="perf-hud__empty">Aguardando montagem da cena 3D do mundo…</p>
+    }
+  </section>
+}

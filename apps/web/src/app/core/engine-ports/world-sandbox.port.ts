@@ -7,6 +7,7 @@ import type {
   WorldPlanarPoint,
   WorldVector3,
 } from '@covenant/shared';
+import type { WorldPerfNetworkMetrics, WorldPerfSnapshot } from './world-perf.port';
 
 export interface LocalAvatarFrame {
   readonly position: WorldVector3;
@@ -28,6 +29,7 @@ export interface WorldSyncPort {
   readonly sampleRemoteAvatars: (nowMs: number) => readonly RemoteAvatarView[];
   readonly consumeCorrection: () => WorldVector3 | null;
   readonly consumeTeleport: () => WorldVector3 | null;
+  readonly readNetworkMetrics?: () => WorldPerfNetworkMetrics;
 }
 
 export interface WorldMoveInputState {
@@ -63,6 +65,8 @@ export interface WorldSandboxSceneController {
   readonly resize: () => void;
   readonly setSuspended: (suspended: boolean) => void;
   readonly localPosition: () => WorldPlanarPoint | null;
+  readonly readPerfSnapshot?: () => WorldPerfSnapshot;
+  readonly resetPerfSession?: () => void;
   readonly dispose: () => void;
 }
 

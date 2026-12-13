@@ -1,0 +1,174 @@
+.perf-hud {
+  position: absolute;
+  inset-block-start: 9.75rem;
+  inset-inline-start: var(--game-space-4);
+  z-index: calc(var(--game-z-hud) + 4);
+  inline-size: min(26rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 15rem);
+  overflow-y: auto;
+  padding: var(--game-space-3);
+  border: 1px solid var(--game-border-strong);
+  border-radius: var(--game-radius-md);
+  background: var(--game-hud-popover-bg);
+  color: var(--game-ink-primary);
+  box-shadow: var(--game-shadow-md);
+  font-family: var(--game-font-sans);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.perf-hud__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+  padding-block-end: var(--game-space-2);
+  border-block-end: 1px solid var(--game-hud-divider);
+}
+
+.perf-hud__title-row,
+.perf-hud__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.perf-hud__title {
+  color: var(--game-ink-gold);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+}
+
+.perf-hud__badge {
+  padding: 0.125rem var(--game-space-2);
+  border-radius: var(--game-radius-xs);
+  border: 1px solid var(--game-border-subtle);
+  font-family: var(--game-font-mono);
+  font-size: 0.75rem;
+
+  &.is-ok {
+    background: var(--game-hud-ok-surface);
+    border-color: var(--game-hud-ok-border);
+    color: var(--game-hud-ok-ink);
+  }
+
+  &.is-warn {
+    background: var(--game-hud-warn-bg);
+    border-color: var(--game-border-gold);
+    color: var(--game-hud-warn-ink);
+  }
+}
+
+.perf-hud__btn,
+.perf-hud__tier {
+  min-block-size: 2rem;
+  padding: var(--game-space-1) var(--game-space-2);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-xs);
+  background: var(--game-filter-chip-bg);
+  color: var(--game-ink-primary);
+  font-family: var(--game-font-sans);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color var(--game-motion-tactile-ms) var(--game-motion-ease-out);
+
+  &:hover {
+    background: var(--game-hud-item-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--game-ring-focus);
+    outline-offset: 2px;
+  }
+}
+
+.perf-hud__tier.is-active {
+  background: var(--game-filter-chip-active-bg);
+  border-color: var(--game-filter-chip-active-border);
+  color: var(--game-filter-chip-active-ink);
+}
+
+.perf-hud__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin-block: var(--game-space-2);
+  color: var(--game-ink-muted);
+}
+
+.perf-hud__renderer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--game-font-mono);
+}
+
+.perf-hud__tiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--game-space-1);
+  margin-block-end: var(--game-space-2);
+}
+
+.perf-hud__feedback {
+  display: block;
+  margin-block-end: var(--game-space-2);
+  padding: var(--game-space-1) var(--game-space-2);
+  border-radius: var(--game-radius-xs);
+  background: var(--game-hud-ok-surface);
+  color: var(--game-hud-ok-ink);
+}
+
+.perf-hud__grid {
+  display: grid;
+  gap: var(--game-space-2);
+  margin: 0;
+}
+
+.perf-hud__card {
+  padding: var(--game-space-2);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-sm);
+  background: var(--game-panel-inset-bg);
+
+  dt {
+    margin-block-end: 0.125rem;
+    color: var(--game-ink-gold);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--game-font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--game-ink-primary);
+    overflow-wrap: anywhere;
+  }
+}
+
+.perf-hud__empty {
+  margin: var(--game-space-2) 0 0;
+  color: var(--game-ink-muted);
+}
+
+@media (max-width: 47.99rem) {
+  .perf-hud {
+    inset-block-start: var(--game-space-2);
+    inset-inline: var(--game-space-2);
+    inline-size: auto;
+    max-block-size: 62dvh;
+  }
+
+  .perf-hud__btn,
+  .perf-hud__tier {
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perf-hud__btn,
+  .perf-hud__tier {
+    transition: none;
+  }
+}

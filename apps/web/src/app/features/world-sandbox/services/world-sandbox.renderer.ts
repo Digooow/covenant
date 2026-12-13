@@ -48,6 +48,7 @@ import { createFollowingWater } from './world-terrain.mesh';
 import {
   type WorldFrameParts,
   type WorldGround,
+  attachWorldPerfProbe,
   bindWorldFrameStep,
   buildWorldSceneController,
   createMountCleanupHandles,
@@ -86,6 +87,7 @@ function createWorldGround(
       grass.update(x, z);
       water.follow(x, z);
     },
+    perfStats: streamer.perfStats,
     dispose: () => {
       grass.dispose();
       streamer.dispose();
@@ -258,7 +260,8 @@ export async function mountWorldSandboxScene(
     );
     handles.playerInput = playerInput;
     let reducedMotion = options.reducedMotion;
-    const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion);
+    const perfProbe = attachWorldPerfProbe(handles, world);
+    const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion, perfProbe);
 
     engine.onContextLostObservable.add(() => options.onContextLost());
     resizeBabylonCanvas(canvas, engine);

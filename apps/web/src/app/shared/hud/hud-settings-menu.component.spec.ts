@@ -10,6 +10,7 @@ import { AudioStore } from '../../core/stores/audio.store';
 import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.store';
 import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
 import { ScenarioStore } from '../../core/stores/scenario.store';
+import { WorldPerfStore } from '../../core/stores/world-perf.store';
 import { resetBrowserPreferencesState } from '../../testing/test-fixtures.spec-helper';
 import { HudSettingsMenuComponent } from './hud-settings-menu.component';
 
@@ -257,5 +258,11 @@ describe('HudSettingsMenuComponent · Trilha Sonora', () => {
 
     toggles.find((btn) => btn.textContent?.includes('Créditos & Engines'))?.click();
     expect(credits.dialogOpen()).toBe(true);
+
+    const worldPerf = TestBed.inject(WorldPerfStore);
+    expect(worldPerf.visible()).toBe(false);
+    toggles.find((btn) => btn.textContent?.includes('Diagnóstico (PerfHUD'))?.click();
+    expect(worldPerf.visible()).toBe(true);
+    worldPerf.close();
   });
 });

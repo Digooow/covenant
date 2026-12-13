@@ -176,6 +176,18 @@
       @if (quality.reducedMotion()) {
         <p class="hud-settings-note">Preferência de movimento reduzido detectada no sistema.</p>
       }
+      <button
+        type="button"
+        class="hud-settings-toggle"
+        [class.is-active]="worldPerf.visible()"
+        [attr.aria-pressed]="worldPerf.visible()"
+        (click)="toggleWorldPerfHud()"
+      >
+        <span>Diagnóstico (PerfHUD · Ctrl+Shift+P)</span>
+        <span class="hud-settings-toggle__state">
+          {{ worldPerf.visible() ? 'ON' : 'OFF' }}
+        </span>
+      </button>
     </section>
 
     <cov-audio-settings-controls />

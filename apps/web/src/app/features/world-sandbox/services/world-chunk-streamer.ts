@@ -10,6 +10,7 @@ import {
   worldSpawnPosition,
   wrapIndex,
 } from '@covenant/shared';
+import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
 import { type ChunkKey, chunkId, chunkKeyAt, chunksAround } from './world-hex-chunk.model';
 import { buildSpawnPlaza } from './world-plaza.view';
 import { generateChunkScenery } from './world-scenery.model';
@@ -36,11 +37,23 @@ export const WORLD_STREAMING = {
   BUILDS_PER_FRAME: 2,
 } as const;
 
+export interface WorldStreamerPerfStats {
+  readonly loadedChunks: number;
+  readonly farTiles: number;
+  readonly sceneryObjects: number;
+  readonly chunkBuildsTotal: number;
+  readonly lastChunkMs: number;
+  readonly maxChunkMs: number;
+  readonly lastColliderMs: number;
+  readonly lastFarTileMs: number;
+}
+
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly loadedCount: () => number;
   readonly farTileCount: () => number;
+  readonly perfStats: () => WorldStreamerPerfStats;
   readonly useNatureKit: (kit: NatureKit) => void;
   readonly terrainMaterial: StandardMaterial;
   readonly dispose: () => void;
@@ -102,17 +115,31 @@ function buildChunkScenery(context: StreamerContext, key: ChunkKey): IDisposable
   );
 }
 
-function buildChunk(context: StreamerContext, key: ChunkKey): LoadedChunk {
-  const surface = createSurfaceMesh(context, key);
-  const collider = new PhysicsAggregate(
-    surface,
-    PhysicsShapeType.MESH,
-    WORLD_STATIC_BODY,
-    context.scene,
-  );
-  const plazaOrigin = plazaOriginFor(context, key);
-  const plaza = plazaOrigin ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast) : [];
-  return { key, ground: [...plaza, collider, surface], scenery: buildChunkScenery(context, key) };
+interface ChunkBuildMetrics {
+  readonly chunk: LoadedChunk;
+  readonly totalMs: number;
+  readonly colliderMs: number;
+}
+
+function buildChunk(context: StreamerContext, key: ChunkKey): ChunkBuildMetrics {
+  let colliderMs = 0;
+  const { result: chunk, durationMs: totalMs } = measureWorldPerfSpan('world:chunk-build', () => {
+    const surface = measureWorldPerfSpan('world:chunk-mesh', () =>
+      createSurfaceMesh(context, key),
+    ).result;
+    const colliderSpan = measureWorldPerfSpan(
+      'world:chunk-collider',
+      () => new PhysicsAggregate(surface, PhysicsShapeType.MESH, WORLD_STATIC_BODY, context.scene),
+    );
+    colliderMs = colliderSpan.durationMs;
+    const plazaOrigin = plazaOriginFor(context, key);
+    const plaza = plazaOrigin ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast) : [];
+    const scenery = measureWorldPerfSpan('world:chunk-scenery', () =>
+      buildChunkScenery(context, key),
+    ).result;
+    return { key, ground: [...plaza, colliderSpan.result, surface], scenery };
+  });
+  return { chunk, totalMs, colliderMs };
 }
 
 function releaseChunk(chunk: LoadedChunk): void {
@@ -157,11 +184,17 @@ export function createWorldChunkStreamer(
   const far = createWorldFarTerrain(scene, layout, context.material, view, (cx, cz) =>
     loaded.has(chunkId({ cx, cz })),
   );
+  let sceneryObjects = 0;
+  let chunkBuildsTotal = 0;
+  let lastChunkMs = 0;
+  let maxChunkMs = 0;
+  let lastColliderMs = 0;
 
   const releaseAll = () => {
     for (const chunk of loaded.values()) releaseChunk(chunk);
     loaded.clear();
     staleScenery.clear();
+    sceneryObjects = 0;
     far.dispose();
   };
 
@@ -172,8 +205,10 @@ export function createWorldChunkStreamer(
       staleScenery.delete(id);
       const chunk = loaded.get(id);
       if (!chunk) continue;
+      sceneryObjects -= chunk.scenery.length;
       for (const part of chunk.scenery) part.dispose();
       chunk.scenery = buildChunkScenery(context, chunk.key);
+      sceneryObjects += chunk.scenery.length;
       refreshed += 1;
     }
   };
@@ -185,12 +220,19 @@ export function createWorldChunkStreamer(
       if (built >= budget) break;
       const id = chunkId(key);
       if (loaded.has(id)) continue;
-      loaded.set(id, buildChunk(context, key));
+      const builtChunk = buildChunk(context, key);
+      loaded.set(id, builtChunk.chunk);
+      sceneryObjects += builtChunk.chunk.scenery.length;
+      chunkBuildsTotal += 1;
+      lastChunkMs = builtChunk.totalMs;
+      if (builtChunk.totalMs > maxChunkMs) maxChunkMs = builtChunk.totalMs;
+      lastColliderMs = builtChunk.colliderMs;
       far.markChunkChanged(key);
       built += 1;
     }
     for (const [id, chunk] of loaded) {
       if (!isFarFrom(center, chunk.key)) continue;
+      sceneryObjects -= chunk.scenery.length;
       releaseChunk(chunk);
       loaded.delete(id);
       staleScenery.delete(id);
@@ -205,6 +247,16 @@ export function createWorldChunkStreamer(
     update: (x, z) => sync(x, z, WORLD_STREAMING.BUILDS_PER_FRAME),
     loadedCount: () => loaded.size,
     farTileCount: far.tileCount,
+    perfStats: () => ({
+      loadedChunks: loaded.size,
+      farTiles: far.tileCount(),
+      sceneryObjects: Math.max(0, sceneryObjects),
+      chunkBuildsTotal,
+      lastChunkMs,
+      maxChunkMs,
+      lastColliderMs,
+      lastFarTileMs: far.lastRebuildMs(),
+    }),
     useNatureKit: (kit) => {
       context.nature = kit;
       for (const id of loaded.keys()) staleScenery.add(id);

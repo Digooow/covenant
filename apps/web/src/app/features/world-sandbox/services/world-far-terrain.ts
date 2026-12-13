@@ -3,6 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { WorldMapLayout } from '@covenant/shared';
+import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
 import { type ChunkKey, chunkId, chunksAround } from './world-hex-chunk.model';
 import {
   type ChunkCoverage,
@@ -20,6 +21,7 @@ export interface WorldFarTerrain {
   readonly follow: (center: ChunkKey) => void;
   readonly markChunkChanged: (chunk: ChunkKey) => void;
   readonly tileCount: () => number;
+  readonly lastRebuildMs: () => number;
   readonly dispose: () => void;
 }
 
@@ -104,22 +106,31 @@ class FarTerrainRing {
     }
   }
 
-  rebuildDirty(): void {
-    for (const id of this.dirty) {
-      const tile = this.tiles.get(id);
-      if (!tile) continue;
-      tile.mesh?.dispose();
-      const surface = buildFarTerrainTile(this.context.layout, this.level, tile.key, this.covered);
-      tile.mesh = surface
-        ? createTerrainMesh(
-            this.context.scene,
-            `world-far-${this.level.tileChunks}-${id}`,
-            surface,
-            this.context.material,
-          )
-        : null;
-    }
-    this.dirty.clear();
+  rebuildDirty(): number {
+    if (this.dirty.size === 0) return 0;
+    const { durationMs } = measureWorldPerfSpan('world:far-tile-build', () => {
+      for (const id of this.dirty) {
+        const tile = this.tiles.get(id);
+        if (!tile) continue;
+        tile.mesh?.dispose();
+        const surface = buildFarTerrainTile(
+          this.context.layout,
+          this.level,
+          tile.key,
+          this.covered,
+        );
+        tile.mesh = surface
+          ? createTerrainMesh(
+              this.context.scene,
+              `world-far-${this.level.tileChunks}-${id}`,
+              surface,
+              this.context.material,
+            )
+          : null;
+      }
+      this.dirty.clear();
+    });
+    return durationMs;
   }
 
   dispose(): void {
@@ -150,13 +161,17 @@ export function createWorldFarTerrain(
     );
     rings.push(ring);
   });
+  let lastRebuildDurationMs = 0;
   return {
     follow: (center) => {
       for (const ring of rings) ring.follow(center);
-      for (const ring of rings) ring.rebuildDirty();
+      let rebuiltMs = 0;
+      for (const ring of rings) rebuiltMs += ring.rebuildDirty();
+      if (rebuiltMs > 0) lastRebuildDurationMs = rebuiltMs;
     },
     markChunkChanged: (chunk) => rings[0]?.markChunkChanged(chunk),
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),
+    lastRebuildMs: () => lastRebuildDurationMs,
     dispose: () => {
       for (const ring of rings) ring.dispose();
     },

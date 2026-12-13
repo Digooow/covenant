@@ -87,5 +87,24 @@ describe('WebTelemetryService & W3C Trace Propagation', () => {
     const lastBody = typeof lastInit?.body === 'string' ? lastInit.body : '';
     expect(lastBody).not.toContain('[object Object]');
     expect(lastBody).toContain('WebGL context lost');
+
+    await expect(
+      telemetry.recordWorldPerfSession({
+        profile: 'P2',
+        coresBucket: '4',
+        memoryBucketGb: '8',
+        durationSec: 45,
+        fpsAvg: 54.2,
+        frameTimeP95Ms: 21.5,
+        frameTimeP99Ms: 28.4,
+        framesOver33Ms: 4,
+        framesOver50Ms: 1,
+        longTasksCount: 1,
+      }),
+    ).resolves.toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/telemetry/world-perf',
+      expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
+    );
   });
 });

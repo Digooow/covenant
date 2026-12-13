@@ -1,4 +1,8 @@
-import type { ClientRumSample, TelemetrySnapshot } from '@covenant/shared';
+import type {
+  ClientRumSample,
+  TelemetrySnapshot,
+  WorldPerfSessionSummary,
+} from '@covenant/shared';
 
 export const TELEMETRY_METRICS_PORT = Symbol('TELEMETRY_METRICS_PORT');
 
@@ -41,6 +45,7 @@ export interface TelemetryMetricsPort {
   recordWsConnectionDelta(delta: 1 | -1): void;
   recordWsBroadcast(eventType: string, traceId: string | null): void;
   recordRumSample(sample: ClientRumSample): void;
+  recordWorldPerfSession?(summary: WorldPerfSessionSummary): void;
   recordUnhandledError(source: ErrorSource, errorCode: string): void;
   recordAiExecution?(params: AiExecutionTelemetry): void;
   recordBusinessRegistration?(method: 'password' | 'google'): void;

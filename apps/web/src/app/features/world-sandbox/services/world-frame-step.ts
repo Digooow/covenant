@@ -23,6 +23,8 @@ import type { StaminaGauge } from './chibi-stamina.model';
 import { type ChibiInputState, locomotionPlaybackScale } from './chibi-locomotion.model';
 import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
+import type { WorldStreamerPerfStats } from './world-chunk-streamer';
+import { type WorldPerfProbe, createWorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
 import { restingFrame } from './world-session-suspension';
 
@@ -31,6 +33,7 @@ const CAMERA_SNAP_DISTANCE_M = 6;
 
 export interface WorldGround {
   readonly follow: (x: number, z: number) => void;
+  readonly perfStats?: () => WorldStreamerPerfStats;
   readonly dispose: () => void;
 }
 
@@ -132,6 +135,7 @@ export function bindWorldFrameStep(
   parts: WorldFrameParts,
   playerInput: WorldFrameInput,
   reducedMotion: () => boolean,
+  perfProbe?: WorldPerfProbe,
 ): () => LocalAvatarFrame | null {
   const { engine, scene, sync, layout, character, followCamera, local, ground, shadows } = parts;
   let lastFrame: LocalAvatarFrame | null = null;
@@ -139,6 +143,7 @@ export function bindWorldFrameStep(
     const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
     if (dtSec <= 0) return;
 
+    const logicStart = performance.now();
     const correction = sync.consumeCorrection();
     if (correction) applyServerCorrection(layout, correction, character, followCamera);
     const arrival = sync.consumeTeleport();
@@ -152,10 +157,14 @@ export function bindWorldFrameStep(
     const avatar = local.current();
     poseLocalAvatar(avatar, frame, reducedMotion());
     followCamera.follow(avatar.root.position, dtSec);
+    const groundStart = performance.now();
     ground.follow(frame.position.x, frame.position.z);
+    const groundMs = performance.now() - groundStart;
     shadows.follow(frame.position.x, frame.position.y, frame.position.z);
     const nearby = exchangeWithPeers(sync, layout, frame, performance.now());
     parts.remotes.render(nearby, reducedMotion());
+    perfProbe?.recordWorldBuildMs(groundMs);
+    perfProbe?.recordLogicMs(Math.max(0, performance.now() - logicStart - groundMs));
   });
   return () => lastFrame;
 }
@@ -175,6 +184,7 @@ export interface WorldMountCleanupHandles {
     readonly dispose: () => void;
   } | null;
   resizeObserver: ResizeObserver | null;
+  perfProbe: WorldPerfProbe | null;
 }
 
 const MAX_HARDWARE_DPR: Readonly<Record<'lite' | 'balanced' | 'ultra', number>> = {
@@ -207,6 +217,7 @@ export function createWorldEngine(
 export function disposeWorldMountResources(handles: WorldMountCleanupHandles): void {
   handles.resizeObserver?.disconnect();
   handles.engine.stopRenderLoop();
+  handles.perfProbe?.dispose();
   handles.playerInput?.dispose();
   handles.suspension?.dispose();
   if (handles.world) {
@@ -221,7 +232,29 @@ export function disposeWorldMountResources(handles: WorldMountCleanupHandles): v
 }
 
 export function createMountCleanupHandles(engine: Engine, scene: Scene): WorldMountCleanupHandles {
-  return { engine, scene, world: null, playerInput: null, suspension: null, resizeObserver: null };
+  return {
+    engine,
+    scene,
+    world: null,
+    playerInput: null,
+    suspension: null,
+    resizeObserver: null,
+    perfProbe: null,
+  };
+}
+
+export function attachWorldPerfProbe(
+  handles: WorldMountCleanupHandles,
+  world: WorldFrameParts,
+): WorldPerfProbe {
+  const probe = createWorldPerfProbe({
+    engine: world.engine,
+    scene: world.scene,
+    readGroundStats: () => world.ground.perfStats?.(),
+    readNetworkMetrics: () => world.sync.readNetworkMetrics?.(),
+  });
+  handles.perfProbe = probe;
+  return probe;
 }
 
 function wrappedPlanarOf(
@@ -251,6 +284,11 @@ export function buildWorldSceneController(
     resize: actions.resize,
     setSuspended: (suspended) => handles.suspension?.set(suspended),
     localPosition: () => wrappedPlanarOf(world.layout, actions.lastFrame()),
+    readPerfSnapshot: () => {
+      if (!handles.perfProbe) throw new Error('Perf probe not attached');
+      return handles.perfProbe.snapshot();
+    },
+    resetPerfSession: () => handles.perfProbe?.resetSession(),
     dispose: () => disposeWorldMountResources(handles),
   };
 }

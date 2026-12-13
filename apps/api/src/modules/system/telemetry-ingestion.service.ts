@@ -4,6 +4,7 @@ import {
   type ClientRumBatch,
   type TelemetryIngestAck,
   TelemetryIngestAckSchema,
+  type WorldPerfSessionSummary,
 } from '@covenant/shared';
 import {
   redactSensitiveText,
@@ -34,6 +35,18 @@ export class TelemetryIngestionService {
       accepted: true,
       count: batch.samples.length,
       correlationId: correlationId ?? batch.traceId ?? null,
+    });
+  }
+
+  ingestWorldPerfSession(
+    summary: WorldPerfSessionSummary,
+    correlationId: string | null,
+  ): TelemetryIngestAck {
+    this.telemetry?.recordWorldPerfSession?.(summary);
+    return TelemetryIngestAckSchema.parse({
+      accepted: true,
+      count: 1,
+      correlationId: correlationId ?? summary.traceId ?? null,
     });
   }
 

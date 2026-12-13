@@ -12,6 +12,7 @@ import { GameAudioDirectorStore } from '../../core/stores/game-audio-director.st
 import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
 import { QualityStore } from '../../core/stores/quality.store';
 import { ScenarioStore } from '../../core/stores/scenario.store';
+import { WorldPerfStore } from '../../core/stores/world-perf.store';
 import { AudioSettingsControlsComponent } from './audio-settings-controls.component';
 
 interface PerfOption {
@@ -36,6 +37,7 @@ const PERF_OPTIONS: readonly PerfOption[] = [
 export class HudSettingsMenuComponent {
   readonly scenarioStore = inject(ScenarioStore);
   readonly quality = inject(QualityStore);
+  readonly worldPerf = inject(WorldPerfStore);
   readonly audio = inject(AudioStore);
   readonly audioDirector = inject(GameAudioDirectorStore);
 
@@ -81,6 +83,13 @@ export class HudSettingsMenuComponent {
   openMusicPlayer(): void {
     this.closed.emit();
     this.audioDirector.openPlayerDialog();
+  }
+
+  toggleWorldPerfHud(): void {
+    this.worldPerf.toggle();
+    if (this.worldPerf.visible()) {
+      this.closed.emit();
+    }
   }
 
   onMusicSelectionChange(event: Event): void {

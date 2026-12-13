@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { WorldPerfTelemetrySummarySchema } from './world-perf.schemas';
 
 export const DependencyStatusSchema = z.object({
   status: z.enum(['up', 'down']),
@@ -104,6 +105,7 @@ export const TelemetrySnapshotSchema = z.object({
     characterCreatedTotal: z.number().int().nonnegative(),
     devkitRunsTotal: z.number().int().nonnegative(),
   }),
+  worldPerf: WorldPerfTelemetrySummarySchema.optional(),
 });
 
 export type TelemetrySnapshot = z.infer<typeof TelemetrySnapshotSchema>;

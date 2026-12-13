@@ -152,21 +152,21 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (topic of kafka.data.topics; track topic.topic) {
-                      <tr>
-                        <td>{{ topic.topic }}</td>
-                        <td>{{ topic.partitionsCount }}</td>
-                        <td>{{ topic.highWatermarkTotal }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
+                      @for (topic of kafka.data.topics; track topic.topic) {
+                        <tr>
+                          <td>{{ topic.topic }}</td>
+                          <td>{{ topic.partitionsCount }}</td>
+                          <td>{{ topic.highWatermarkTotal }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
             }
           }
         }
       }
-    }
 
     @case ('telemetry') {
       @switch (store.telemetryState().status) {
@@ -216,6 +216,45 @@
                   </div>
                 }
               </div>
+            }
+
+            @if (tel.data.snapshot.worldPerf; as wp) {
+              <h2 class="admin-section-title">
+                Desempenho do Mundo 3D (RUM · {{ wp.sessionsTotal }} sessões ·
+                {{ wp.belowTargetTotal }} abaixo da meta)
+              </h2>
+              @if (wp.sessionsTotal === 0) {
+                <p class="admin-state-box">
+                  Nenhuma sessão RUM do mundo registrada desde o boot da API.
+                </p>
+              } @else {
+                <div class="admin-table-wrap">
+                  <table class="admin-table tabular-nums">
+                    <thead>
+                      <tr>
+                        <th scope="col">Perfil</th>
+                        <th scope="col">Sessões</th>
+                        <th scope="col">Abaixo da meta</th>
+                        <th scope="col">FPS méd.</th>
+                        <th scope="col">p99 (ms)</th>
+                        <th scope="col">Quadros &gt;50ms</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of wp.byProfile; track row.profile) {
+                        <tr>
+                          <td>{{ row.profile }}</td>
+                          <td>{{ row.sessions }}</td>
+                          <td>{{ row.belowTargetCount }}</td>
+                          <td>{{ row.fpsAvgMean }}</td>
+                          <td>{{ row.p99MsMean }}</td>
+                          <td>{{ row.framesOver50MsTotal }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
             }
           }
         }

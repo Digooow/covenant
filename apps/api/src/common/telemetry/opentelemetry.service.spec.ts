@@ -54,6 +54,20 @@ describe('OpenTelemetryService', () => {
       route: '/personagem',
       tier: 'ULTRA',
     });
+    service.recordWorldPerfSession({
+      route: '/mundo/explorar',
+      tier: 'BALANCED',
+      profile: 'P2',
+      coresBucket: '4',
+      memoryBucketGb: '8',
+      durationSec: 60,
+      fpsAvg: 48,
+      frameTimeP95Ms: 26,
+      frameTimeP99Ms: 38,
+      framesOver33Ms: 12,
+      framesOver50Ms: 3,
+      longTasksCount: 2,
+    });
     service.recordUnhandledError('api', 'INTERNAL_SERVER_ERROR');
     service.recordUnhandledError('web', 'CLIENT_UI_ERROR');
 
@@ -133,6 +147,17 @@ describe('OpenTelemetryService', () => {
       mcpCallsCount: 1,
       fallbackCount: 1,
       p95DurationMs: 140,
+    });
+    expect(snapshot.worldPerf?.sessionsTotal).toBe(1);
+    expect(snapshot.worldPerf?.belowTargetTotal).toBe(1);
+    const p2 = snapshot.worldPerf?.byProfile.find((p) => p.profile === 'P2');
+    expect(p2).toEqual({
+      profile: 'P2',
+      sessions: 1,
+      belowTargetCount: 1,
+      fpsAvgMean: 48,
+      p99MsMean: 38,
+      framesOver50MsTotal: 3,
     });
 
     await service.onModuleDestroy();

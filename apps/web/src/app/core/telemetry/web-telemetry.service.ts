@@ -6,6 +6,8 @@ import {
   type ClientRumSample,
   type HardwareTierLabel,
   type WebVitalMetricName,
+  type WorldPerfSessionSummary,
+  WorldPerfSessionSummarySchema,
   formatUnknownError,
 } from '@covenant/shared';
 import { PrivacyConsentStore } from '../stores/privacy-consent.store';
@@ -104,6 +106,25 @@ export class WebTelemetryService implements OnDestroy {
     }
 
     return this.postJson('/api/v1/telemetry/rum', parsed.data, trace.traceparent);
+  }
+
+  async recordWorldPerfSession(
+    summary: Omit<WorldPerfSessionSummary, 'route' | 'tier' | 'traceId'>,
+  ): Promise<boolean> {
+    if (!this.isBrowser || !this.privacyConsent.optionalTelemetryEnabled()) {
+      return false;
+    }
+    const trace = createTraceparentHeader();
+    const parsed = WorldPerfSessionSummarySchema.safeParse({
+      ...summary,
+      route: normalizeRoutePath(this.doc.location?.pathname),
+      tier: toTierLabel(this.quality.tier()),
+      traceId: this.lastTraceIdSignal() ?? trace.traceId,
+    });
+    if (!parsed.success) {
+      return false;
+    }
+    return this.postJson('/api/v1/telemetry/world-perf', parsed.data, trace.traceparent);
   }
 
   async reportUiCrash(error: unknown): Promise<boolean> {

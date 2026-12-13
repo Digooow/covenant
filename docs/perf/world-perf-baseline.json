@@ -1,0 +1,623 @@
+{
+  "generatedAt": "2026-12-13T03:59:11.945Z",
+  "mode": "standard",
+  "schedule": {
+    "straightSec": 15,
+    "zigzagSec": 15,
+    "idleSec": 5
+  },
+  "softwareGpu": false,
+  "hostMachine": {
+    "platform": "win32 10.0.26300",
+    "cpuModel": "AMD Ryzen 7 5700X 8-Core Processor",
+    "logicalCores": 16,
+    "totalRamGb": 31.9,
+    "freeRamGb": 4.6
+  },
+  "profiles": {
+    "P1": {
+      "profile": "P1",
+      "label": "P1 Fraco",
+      "tier": "lite",
+      "cpuThrottleRate": 4,
+      "consoleErrors": [],
+      "report": {
+        "capturedAt": "2026-12-13T03:55:47.448Z",
+        "route": "/mundo/explorar",
+        "profile": "P4",
+        "tier": "lite",
+        "preference": "lite",
+        "machine": {
+          "cores": 16,
+          "memoryGb": 32,
+          "dpr": 1,
+          "viewport": "1366x768",
+          "coarsePointer": false
+        },
+        "longTasksLastMin": 122,
+        "cpuPressure": "nominal",
+        "snapshot": {
+          "frames": {
+            "fpsCurrent": 27,
+            "fpsAvg": 14.6,
+            "frameAvgMs": 68.34,
+            "frameP95Ms": 45.9,
+            "frameP99Ms": 57.1,
+            "frameWorst5sMs": 83.5,
+            "framesOver33Ms": 422,
+            "framesOver50Ms": 130,
+            "totalFrames": 576,
+            "elapsedSec": 39.4
+          },
+          "cpu": {
+            "totalMs": 35.3,
+            "physicsMs": 0.5,
+            "logicMs": 1,
+            "worldBuildMs": 0.7,
+            "gpuSubmitMs": 8.4,
+            "chunkLastMs": 574.2,
+            "chunkMaxMs": 674.6,
+            "farTileLastMs": 387.9,
+            "colliderLastMs": 29.2
+          },
+          "workers": [],
+          "gpu": {
+            "frameMs": null,
+            "drawCalls": 173,
+            "activeMeshes": 177,
+            "triangles": 1224458,
+            "textures": 60,
+            "renderer": "ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics (0x0000E20B) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "backend": "WebGL2"
+          },
+          "memory": {
+            "jsHeapUsedMb": 158.5,
+            "jsHeapLimitMb": 4192,
+            "estTexturesMb": 135.2,
+            "estGeometryMb": 171,
+            "sceneObjects": 3810
+          },
+          "world": {
+            "loadedChunks": 36,
+            "farTiles": 25,
+            "sceneryObjects": 4399,
+            "chunkBuildsTotal": 36
+          },
+          "network": {
+            "remotePlayers": 0,
+            "messagesPerSec": 0,
+            "latencyMs": null
+          },
+          "bottleneck": "CPU"
+        }
+      },
+      "evaluation": {
+        "passed": false,
+        "over50PerMin": 197.97,
+        "longTasksPerMin": 185.79,
+        "checks": [
+          {
+            "metric": "fpsAvg",
+            "actual": 14.6,
+            "target": ">= 30",
+            "ok": false
+          },
+          {
+            "metric": "frameP99Ms",
+            "actual": 57.1,
+            "target": "<= 45 ms",
+            "ok": false
+          },
+          {
+            "metric": "framesOver50MsPerMin",
+            "actual": 197.97,
+            "target": "<= 2/min",
+            "ok": false
+          },
+          {
+            "metric": "longTasksPerMin",
+            "actual": 185.79,
+            "target": "<= 1/min",
+            "ok": false
+          },
+          {
+            "metric": "chunkMaxMs",
+            "actual": 674.6,
+            "target": "<= 3 ms",
+            "ok": false
+          },
+          {
+            "metric": "jsHeapUsedMb",
+            "actual": 158.5,
+            "target": "<= 1024 MB",
+            "ok": true
+          }
+        ]
+      }
+    },
+    "P2": {
+      "profile": "P2",
+      "label": "P2 Intermediário",
+      "tier": "balanced",
+      "cpuThrottleRate": 2,
+      "consoleErrors": [],
+      "report": {
+        "capturedAt": "2026-12-13T03:56:39.139Z",
+        "route": "/mundo/explorar",
+        "profile": "P4",
+        "tier": "balanced",
+        "preference": "balanced",
+        "machine": {
+          "cores": 16,
+          "memoryGb": 32,
+          "dpr": 1,
+          "viewport": "1920x1080",
+          "coarsePointer": false
+        },
+        "longTasksLastMin": 99,
+        "cpuPressure": "nominal",
+        "snapshot": {
+          "frames": {
+            "fpsCurrent": 31,
+            "fpsAvg": 19.3,
+            "frameAvgMs": 51.73,
+            "frameP95Ms": 33.3,
+            "frameP99Ms": 37.4,
+            "frameWorst5sMs": 37.8,
+            "framesOver33Ms": 270,
+            "framesOver50Ms": 105,
+            "totalFrames": 728,
+            "elapsedSec": 37.7
+          },
+          "cpu": {
+            "totalMs": 29.4,
+            "physicsMs": 0.4,
+            "logicMs": 0.7,
+            "worldBuildMs": 1,
+            "gpuSubmitMs": 9.1,
+            "chunkLastMs": 255.4,
+            "chunkMaxMs": 288.7,
+            "farTileLastMs": 621.2,
+            "colliderLastMs": 15.5
+          },
+          "workers": [],
+          "gpu": {
+            "frameMs": null,
+            "drawCalls": 515,
+            "activeMeshes": 487,
+            "triangles": 7753164,
+            "textures": 61,
+            "renderer": "ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics (0x0000E20B) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "backend": "WebGL2"
+          },
+          "memory": {
+            "jsHeapUsedMb": 231.4,
+            "jsHeapLimitMb": 4192,
+            "estTexturesMb": 206.4,
+            "estGeometryMb": 294,
+            "sceneObjects": 4438
+          },
+          "world": {
+            "loadedChunks": 36,
+            "farTiles": 73,
+            "sceneryObjects": 4826,
+            "chunkBuildsTotal": 42
+          },
+          "network": {
+            "remotePlayers": 0,
+            "messagesPerSec": 0,
+            "latencyMs": null
+          },
+          "bottleneck": "CPU"
+        }
+      },
+      "evaluation": {
+        "passed": false,
+        "over50PerMin": 167.11,
+        "longTasksPerMin": 157.56,
+        "checks": [
+          {
+            "metric": "fpsAvg",
+            "actual": 19.3,
+            "target": ">= 60",
+            "ok": false
+          },
+          {
+            "metric": "frameP99Ms",
+            "actual": 37.4,
+            "target": "<= 25 ms",
+            "ok": false
+          },
+          {
+            "metric": "framesOver50MsPerMin",
+            "actual": 167.11,
+            "target": "<= 0/min",
+            "ok": false
+          },
+          {
+            "metric": "longTasksPerMin",
+            "actual": 157.56,
+            "target": "<= 0/min",
+            "ok": false
+          },
+          {
+            "metric": "chunkMaxMs",
+            "actual": 288.7,
+            "target": "<= 2 ms",
+            "ok": false
+          },
+          {
+            "metric": "jsHeapUsedMb",
+            "actual": 231.4,
+            "target": "<= 1536 MB",
+            "ok": true
+          }
+        ]
+      }
+    },
+    "P3": {
+      "profile": "P3",
+      "label": "P3 Bom",
+      "tier": "ultra",
+      "cpuThrottleRate": 1,
+      "consoleErrors": [],
+      "report": {
+        "capturedAt": "2026-12-13T03:57:22.670Z",
+        "route": "/mundo/explorar",
+        "profile": "P4",
+        "tier": "ultra",
+        "preference": "ultra",
+        "machine": {
+          "cores": 16,
+          "memoryGb": 32,
+          "dpr": 1,
+          "viewport": "1920x1080",
+          "coarsePointer": false
+        },
+        "longTasksLastMin": 22,
+        "cpuPressure": "nominal",
+        "snapshot": {
+          "frames": {
+            "fpsCurrent": 53.8,
+            "fpsAvg": 50.3,
+            "frameAvgMs": 19.86,
+            "frameP95Ms": 19.5,
+            "frameP99Ms": 21.6,
+            "frameWorst5sMs": 22.6,
+            "framesOver33Ms": 36,
+            "framesOver50Ms": 22,
+            "totalFrames": 1803,
+            "elapsedSec": 35.8
+          },
+          "cpu": {
+            "totalMs": 18.2,
+            "physicsMs": 0.2,
+            "logicMs": 0.2,
+            "worldBuildMs": 0.9,
+            "gpuSubmitMs": 7,
+            "chunkLastMs": 76.3,
+            "chunkMaxMs": 115,
+            "farTileLastMs": 237.1,
+            "colliderLastMs": 4.6
+          },
+          "workers": [],
+          "gpu": {
+            "frameMs": null,
+            "drawCalls": 958,
+            "activeMeshes": 943,
+            "triangles": 22028093,
+            "textures": 61,
+            "renderer": "ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics (0x0000E20B) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "backend": "WebGL2"
+          },
+          "memory": {
+            "jsHeapUsedMb": 310,
+            "jsHeapLimitMb": 4192,
+            "estTexturesMb": 278.2,
+            "estGeometryMb": 534.9,
+            "sceneObjects": 4925
+          },
+          "world": {
+            "loadedChunks": 36,
+            "farTiles": 126,
+            "sceneryObjects": 4826,
+            "chunkBuildsTotal": 42
+          },
+          "network": {
+            "remotePlayers": 0,
+            "messagesPerSec": 0,
+            "latencyMs": null
+          },
+          "bottleneck": "CPU"
+        }
+      },
+      "evaluation": {
+        "passed": false,
+        "over50PerMin": 36.87,
+        "longTasksPerMin": 36.87,
+        "checks": [
+          {
+            "metric": "fpsAvg",
+            "actual": 50.3,
+            "target": ">= 60",
+            "ok": false
+          },
+          {
+            "metric": "frameP99Ms",
+            "actual": 21.6,
+            "target": "<= 20 ms",
+            "ok": false
+          },
+          {
+            "metric": "framesOver50MsPerMin",
+            "actual": 36.87,
+            "target": "<= 0/min",
+            "ok": false
+          },
+          {
+            "metric": "longTasksPerMin",
+            "actual": 36.87,
+            "target": "<= 0/min",
+            "ok": false
+          },
+          {
+            "metric": "chunkMaxMs",
+            "actual": 115,
+            "target": "<= 2 ms",
+            "ok": false
+          },
+          {
+            "metric": "jsHeapUsedMb",
+            "actual": 310,
+            "target": "<= 2048 MB",
+            "ok": true
+          }
+        ]
+      }
+    },
+    "P4": {
+      "profile": "P4",
+      "label": "P4 Topo",
+      "tier": "ultra",
+      "cpuThrottleRate": 1,
+      "consoleErrors": [],
+      "report": {
+        "capturedAt": "2026-12-13T03:58:06.868Z",
+        "route": "/mundo/explorar",
+        "profile": "P4",
+        "tier": "ultra",
+        "preference": "ultra",
+        "machine": {
+          "cores": 16,
+          "memoryGb": 32,
+          "dpr": 1,
+          "viewport": "2560x1440",
+          "coarsePointer": false
+        },
+        "longTasksLastMin": 24,
+        "cpuPressure": "nominal",
+        "snapshot": {
+          "frames": {
+            "fpsCurrent": 75.2,
+            "fpsAvg": 53.2,
+            "frameAvgMs": 18.79,
+            "frameP95Ms": 16.1,
+            "frameP99Ms": 17.9,
+            "frameWorst5sMs": 18.8,
+            "framesOver33Ms": 33,
+            "framesOver50Ms": 24,
+            "totalFrames": 1909,
+            "elapsedSec": 35.9
+          },
+          "cpu": {
+            "totalMs": 12,
+            "physicsMs": 0.1,
+            "logicMs": 0.2,
+            "worldBuildMs": 0.6,
+            "gpuSubmitMs": 4.4,
+            "chunkLastMs": 76.3,
+            "chunkMaxMs": 115.1,
+            "farTileLastMs": 227.4,
+            "colliderLastMs": 4.5
+          },
+          "workers": [],
+          "gpu": {
+            "frameMs": null,
+            "drawCalls": 958,
+            "activeMeshes": 944,
+            "triangles": 21950750,
+            "textures": 61,
+            "renderer": "ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics (0x0000E20B) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "backend": "WebGL2"
+          },
+          "memory": {
+            "jsHeapUsedMb": 315.5,
+            "jsHeapLimitMb": 4192,
+            "estTexturesMb": 278.2,
+            "estGeometryMb": 534.9,
+            "sceneObjects": 4927
+          },
+          "world": {
+            "loadedChunks": 36,
+            "farTiles": 126,
+            "sceneryObjects": 4826,
+            "chunkBuildsTotal": 42
+          },
+          "network": {
+            "remotePlayers": 0,
+            "messagesPerSec": 0,
+            "latencyMs": null
+          },
+          "bottleneck": "OK"
+        }
+      },
+      "evaluation": {
+        "passed": false,
+        "over50PerMin": 40.11,
+        "longTasksPerMin": 40.11,
+        "checks": [
+          {
+            "metric": "fpsAvg",
+            "actual": 53.2,
+            "target": ">= 60",
+            "ok": false
+          },
+          {
+            "metric": "frameP99Ms",
+            "actual": 17.9,
+            "target": "<= 20 ms",
+            "ok": true
+          },
+          {
+            "metric": "framesOver50MsPerMin",
+            "actual": 40.11,
+            "target": "<= 0/min",
+            "ok": false
+          },
+          {
+            "metric": "longTasksPerMin",
+            "actual": 40.11,
+            "target": "<= 0/min",
+            "ok": false
+          },
+          {
+            "metric": "chunkMaxMs",
+            "actual": 115.1,
+            "target": "<= 2 ms",
+            "ok": false
+          },
+          {
+            "metric": "jsHeapUsedMb",
+            "actual": 315.5,
+            "target": "<= 2048 MB",
+            "ok": true
+          }
+        ]
+      }
+    },
+    "M1": {
+      "profile": "M1",
+      "label": "M1 Celular médio",
+      "tier": "balanced",
+      "cpuThrottleRate": 3,
+      "consoleErrors": [],
+      "report": {
+        "capturedAt": "2026-12-13T03:59:10.344Z",
+        "route": "/mundo/explorar",
+        "profile": "M1",
+        "tier": "balanced",
+        "preference": "balanced",
+        "machine": {
+          "cores": 16,
+          "memoryGb": 32,
+          "dpr": 2,
+          "viewport": "390x844",
+          "coarsePointer": true
+        },
+        "longTasksLastMin": 263,
+        "cpuPressure": "nominal",
+        "snapshot": {
+          "frames": {
+            "fpsCurrent": 18.5,
+            "fpsAvg": 8.2,
+            "frameAvgMs": 122.07,
+            "frameP95Ms": 61,
+            "frameP99Ms": 70.6,
+            "frameWorst5sMs": 70.6,
+            "framesOver33Ms": 337,
+            "framesOver50Ms": 286,
+            "totalFrames": 337,
+            "elapsedSec": 41.2
+          },
+          "cpu": {
+            "totalMs": 48.5,
+            "physicsMs": 0.6,
+            "logicMs": 0.9,
+            "worldBuildMs": 1.2,
+            "gpuSubmitMs": 17.2,
+            "chunkLastMs": 436.7,
+            "chunkMaxMs": 471.3,
+            "farTileLastMs": 903.5,
+            "colliderLastMs": 21.6
+          },
+          "workers": [],
+          "gpu": {
+            "frameMs": null,
+            "drawCalls": 473,
+            "activeMeshes": 440,
+            "triangles": 6626304,
+            "textures": 61,
+            "renderer": "ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics (0x0000E20B) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "backend": "WebGL2"
+          },
+          "memory": {
+            "jsHeapUsedMb": 215.8,
+            "jsHeapLimitMb": 4192,
+            "estTexturesMb": 206.4,
+            "estGeometryMb": 263.1,
+            "sceneObjects": 4117
+          },
+          "world": {
+            "loadedChunks": 36,
+            "farTiles": 73,
+            "sceneryObjects": 4399,
+            "chunkBuildsTotal": 36
+          },
+          "network": {
+            "remotePlayers": 0,
+            "messagesPerSec": 0,
+            "latencyMs": null
+          },
+          "bottleneck": "CPU"
+        }
+      },
+      "evaluation": {
+        "passed": false,
+        "over50PerMin": 416.5,
+        "longTasksPerMin": 383.01,
+        "checks": [
+          {
+            "metric": "fpsAvg",
+            "actual": 8.2,
+            "target": ">= 45",
+            "ok": false
+          },
+          {
+            "metric": "frameP99Ms",
+            "actual": 70.6,
+            "target": "<= 40 ms",
+            "ok": false
+          },
+          {
+            "metric": "framesOver50MsPerMin",
+            "actual": 416.5,
+            "target": "<= 2/min",
+            "ok": false
+          },
+          {
+            "metric": "longTasksPerMin",
+            "actual": 383.01,
+            "target": "<= 1/min",
+            "ok": false
+          },
+          {
+            "metric": "chunkMaxMs",
+            "actual": 471.3,
+            "target": "<= 3 ms",
+            "ok": false
+          },
+          {
+            "metric": "jsHeapUsedMb",
+            "actual": 215.8,
+            "target": "<= 800 MB",
+            "ok": true
+          }
+        ]
+      }
+    }
+  },
+  "regressionCheck": {
+    "hasRegression": false,
+    "regressions": []
+  }
+}

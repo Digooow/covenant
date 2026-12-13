@@ -10,6 +10,7 @@ import {
   type ClientRumSample,
   type TelemetrySnapshot,
   TelemetrySnapshotSchema,
+  type WorldPerfSessionSummary,
 } from '@covenant/shared';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import {
@@ -19,6 +20,7 @@ import {
   createOtelInstruments,
   pushLatencySample,
 } from './otel-instruments.util';
+import { accumulateWorldPerfSession } from './world-perf-telemetry.util';
 import {
   type OtelSdkBootstrapHandle,
   startOtelNodeSdk,
@@ -198,6 +200,23 @@ export class OpenTelemetryService
       'http.route': sample.route,
       'hardware.tier': sample.tier,
     });
+  }
+
+  recordWorldPerfSession(summary: WorldPerfSessionSummary): void {
+    const belowTarget = accumulateWorldPerfSession(
+      this.counters.worldPerfByProfile,
+      summary,
+    );
+    const attrs = {
+      'hardware.profile': summary.profile,
+      'hardware.tier': summary.tier,
+      'perf.below_target': belowTarget,
+    };
+    this.instruments.worldPerfFpsHistogram.record(summary.fpsAvg, attrs);
+    this.instruments.worldPerfP99Histogram.record(
+      summary.frameTimeP99Ms,
+      attrs,
+    );
   }
 
   recordUnhandledError(source: ErrorSource, errorCode: string): void {

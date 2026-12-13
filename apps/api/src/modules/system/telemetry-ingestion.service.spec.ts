@@ -55,4 +55,36 @@ describe('TelemetryIngestionService', () => {
     });
     expect(recordUnhandledError).toHaveBeenCalledWith('web', 'CLIENT_UI_ERROR');
   });
+
+  it('records world performance RUM sessions without PII', () => {
+    const recordWorldPerfSession = jest.fn();
+    const service = new TelemetryIngestionService(
+      new StructuredLoggerService(),
+      { recordWorldPerfSession } as unknown as TelemetryMetricsPort,
+    );
+
+    const summary = {
+      route: '/mundo/explorar',
+      tier: 'BALANCED' as const,
+      profile: 'P2' as const,
+      coresBucket: '4' as const,
+      memoryBucketGb: '8' as const,
+      durationSec: 60,
+      fpsAvg: 52,
+      frameTimeP95Ms: 24,
+      frameTimeP99Ms: 36,
+      framesOver33Ms: 8,
+      framesOver50Ms: 2,
+      longTasksCount: 1,
+      traceId: 'e'.repeat(32),
+    };
+    const ack = service.ingestWorldPerfSession(summary, null);
+
+    expect(ack).toEqual({
+      accepted: true,
+      count: 1,
+      correlationId: 'e'.repeat(32),
+    });
+    expect(recordWorldPerfSession).toHaveBeenCalledWith(summary);
+  });
 });

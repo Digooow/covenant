@@ -25,6 +25,7 @@ import {
 import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
 import { QualityStore } from '../../core/stores/quality.store';
+import { WorldPerfStore } from '../../core/stores/world-perf.store';
 import { WorldSessionStore } from '../../core/stores/world-session.store';
 import { SandboxHudComponent } from '../../shared/sandbox-hud/sandbox-hud.component';
 import type {
@@ -39,6 +40,7 @@ import {
   worldJournalEntries,
 } from './world-sandbox-hud.mappers';
 import { WorldAtlasMapLauncherComponent } from './atlas-map/world-atlas-map-launcher.component';
+import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
@@ -49,6 +51,7 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
   imports: [
     SandboxHudComponent,
     WorldAtlasMapLauncherComponent,
+    WorldPerfHudComponent,
     WorldSessionControlsComponent,
     WorldTouchControlsComponent,
   ],
@@ -65,6 +68,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly auth = inject(AuthStore);
   private readonly roster = inject(ActiveCharacterStore);
   private readonly quality = inject(QualityStore);
+  private readonly perf = inject(WorldPerfStore);
   private readonly loadMounter = inject(WORLD_SANDBOX_MOUNTER);
   private readonly session = inject(WorldSessionStore);
   readonly sync = inject(WorldSyncStore);
@@ -168,6 +172,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.disposed = true;
+    this.perf.detachWorld();
     this.suspension.destroy();
     this.controller?.dispose();
     this.controller = null;
@@ -196,6 +201,13 @@ export class WorldSandboxPageComponent implements OnDestroy {
       }
       this.controller = controller;
       controller.setLook(this.look());
+      if (controller.readPerfSnapshot) {
+        const readSnapshot = controller.readPerfSnapshot;
+        this.perf.attachWorld({
+          read: readSnapshot,
+          reset: () => controller.resetPerfSession?.(),
+        });
+      }
       this.sceneState.set('ready');
       this.sync.connect(this.mapLayout.mapId);
     } catch (error) {

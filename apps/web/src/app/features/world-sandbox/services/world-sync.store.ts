@@ -18,6 +18,7 @@ import {
   resolveTeleportLanding,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
+import type { WorldPerfNetworkMetrics } from '../../../core/engine-ports/world-perf.port';
 import type {
   LocalAvatarFrame,
   RemoteAvatarView,
@@ -48,6 +49,8 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private spawned = false;
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
+  private readonly messageTimestampsMs: number[] = [];
+  private lastLatencyMs: number | null = null;
 
   private readonly statusSignal = signal<WorldSyncStatus>('idle');
   private readonly remoteCountSignal = signal(0);
@@ -69,6 +72,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     if (nowMs - this.lastSentMs < SEND_INTERVAL_MS) return;
     this.lastSentMs = nowMs;
     this.seq += 1;
+    this.recordNetworkMessage(nowMs);
     this.socket.emit(WORLD_SYNC_SOCKET_EVENTS.MOVE, {
       mapId: this.mapId,
       seq: this.seq,
@@ -88,6 +92,16 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
       }
     }
     return views;
+  }
+
+  readNetworkMetrics(): WorldPerfNetworkMetrics {
+    const nowMs = performance.now();
+    this.pruneNetworkMessages(nowMs);
+    return {
+      remotePlayers: this.remotes.size,
+      messagesPerSec: this.messageTimestampsMs.length,
+      latencyMs: this.statusSignal() === 'online' ? this.lastLatencyMs : null,
+    };
   }
 
   consumeCorrection(): WorldVector3 | null {
@@ -129,6 +143,8 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   handleSnapshot(raw: unknown, nowMs = performance.now()): void {
     const parsed = WorldPresenceSnapshotSchema.safeParse(raw);
     if (!parsed.success) return;
+    this.recordNetworkMessage(nowMs);
+    this.recordServerLatency(parsed.data.serverTimeMs);
     this.remotes.clear();
     for (const avatar of parsed.data.avatars) this.upsertRemote(avatar, nowMs);
     this.remoteCountSignal.set(this.remotes.size);
@@ -137,6 +153,8 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   handleAvatarState(raw: unknown, nowMs = performance.now()): void {
     const parsed = WorldAvatarStateSchema.safeParse(raw);
     if (!parsed.success || parsed.data.mapId !== this.mapId) return;
+    this.recordNetworkMessage(nowMs);
+    this.recordServerLatency(parsed.data.serverTimeMs);
     this.upsertRemote(parsed.data, nowMs);
     this.remoteCountSignal.set(this.remotes.size);
   }
@@ -168,6 +186,28 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     this.socket?.disconnect();
     this.socket = null;
     this.remotes.clear();
+  }
+
+  private recordNetworkMessage(nowMs: number): void {
+    this.messageTimestampsMs.push(nowMs);
+    this.pruneNetworkMessages(nowMs);
+  }
+
+  private pruneNetworkMessages(nowMs: number): void {
+    const cutoff = nowMs - 1_000;
+    while (
+      this.messageTimestampsMs.length > 0 &&
+      (this.messageTimestampsMs[0] ?? nowMs) < cutoff
+    ) {
+      this.messageTimestampsMs.shift();
+    }
+  }
+
+  private recordServerLatency(serverTimeMs: number): void {
+    const delta = Date.now() - serverTimeMs;
+    if (Number.isFinite(delta) && delta >= 0 && delta < 30_000) {
+      this.lastLatencyMs = Math.round(delta);
+    }
   }
 
   private upsertRemote(state: WorldAvatarState, nowMs: number): void {

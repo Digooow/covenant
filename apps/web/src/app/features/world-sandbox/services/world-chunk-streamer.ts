@@ -36,7 +36,7 @@ export const WORLD_STREAMING = {
   ACTIVE_PHYSICS_RADIUS_CHUNKS: 1,
   BUILDS_PER_FRAME: 1,
   WARMUP_CHUNKS: 9,
-  WARMUP_APPLIES_PER_FRAME: 2,
+  WARMUP_APPLIES_PER_FRAME: 1,
   FRAME_BUDGET_MS: 2,
   SCENERY_FLUSHES_PER_FRAME: 1,
   TREE_FADE_BAND_M: 34,
@@ -117,10 +117,7 @@ function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: World
   }
 }
 
-function syncChunksAround(state: StreamerState, x: number, z: number): void {
-  updateHeading(state, x, z);
-  const center = chunkKeyAt(state.context.layout, x, z);
-  let didHeavyWork = false;
+function applyChunkStep(state: StreamerState, center: ChunkKey): boolean {
   if (state.pool?.isActive()) {
     enqueueWantedChunks(state, center, state.pool);
     const applyLimit =
@@ -128,6 +125,7 @@ function syncChunksAround(state: StreamerState, x: number, z: number): void {
         ? WORLD_STREAMING.WARMUP_APPLIES_PER_FRAME
         : WORLD_STREAMING.BUILDS_PER_FRAME;
     const unloadLimit = state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS;
+    let appliedAny = false;
     for (let i = 0; i < applyLimit; i += 1) {
       const applied = applyReadyChunk({
         context: state.context,
@@ -141,34 +139,42 @@ function syncChunksAround(state: StreamerState, x: number, z: number): void {
         onFarChanged: (key) => state.far.markChunkChanged(key),
       });
       if (!applied) break;
-      didHeavyWork = true;
+      appliedAny = true;
     }
-  } else {
-    for (const key of chunksAround(center, state.viewRadiusChunks)) {
-      const id = chunkId(key);
-      if (state.loaded.has(id)) continue;
-      const payload = generateChunkSyncPayload(state.context.layout, key);
-      const res = assembleChunkOnMainThread(state.context, state.batcher, payload, {
-        near: isNearActive(center, key, WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS),
-        attachNow: true,
-      });
-      state.loaded.set(id, res.chunk);
-      recordChunkBuild(state.perf, res.totalMs, res.colliderMs);
-      state.far.markChunkChanged(key);
-      didHeavyWork = true;
-      break;
-    }
+    return appliedAny;
   }
-  unloadDistantChunks({
+  for (const key of chunksAround(center, state.viewRadiusChunks)) {
+    const id = chunkId(key);
+    if (state.loaded.has(id)) continue;
+    const payload = generateChunkSyncPayload(state.context.layout, key);
+    const res = assembleChunkOnMainThread(state.context, state.batcher, payload, {
+      near: isNearActive(center, key, WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS),
+      attachNow: true,
+    });
+    state.loaded.set(id, res.chunk);
+    recordChunkBuild(state.perf, res.totalMs, res.colliderMs);
+    state.far.markChunkChanged(key);
+    return true;
+  }
+  return false;
+}
+
+function syncChunksAround(state: StreamerState, x: number, z: number): void {
+  updateHeading(state, x, z);
+  const center = chunkKeyAt(state.context.layout, x, z);
+  let didHeavyWork = applyChunkStep(state, center);
+  const didUnload = unloadDistantChunks({
     loaded: state.loaded,
     pending: state.pending,
     batcher: state.batcher,
     onFarChanged: (key) => state.far.markChunkChanged(key),
     center,
     limitChunks: state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS,
+    maxUnloads: state.pool?.isActive() ? 1 : Number.POSITIVE_INFINITY,
   });
+  if (didUnload) didHeavyWork = true;
   if (!didHeavyWork) {
-    syncOneChunkNearState({
+    didHeavyWork = syncOneChunkNearState({
       context: state.context,
       batcher: state.batcher,
       loaded: state.loaded,
@@ -177,8 +183,8 @@ function syncChunksAround(state: StreamerState, x: number, z: number): void {
       activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
     });
   }
-  state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME);
-  state.far.follow(center);
+  const flushed = didHeavyWork ? 0 : state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME);
+  state.far.follow(center, !didHeavyWork && flushed === 0);
 }
 
 function primeSpawnChunk(state: StreamerState, x: number, z: number): void {

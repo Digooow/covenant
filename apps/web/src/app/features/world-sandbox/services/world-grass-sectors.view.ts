@@ -56,8 +56,16 @@ function createLayerMesh(scene: Scene, name: string, kit: LayerKit, batch: Insta
 
 function concatBatches(batches: readonly InstanceBatch[]): InstanceBatch | null {
   let total = 0;
-  for (const batch of batches) total += batch.count;
+  let nonEmptyCount = 0;
+  let single: InstanceBatch | null = null;
+  for (const batch of batches) {
+    if (batch.count <= 0) continue;
+    total += batch.count;
+    nonEmptyCount += 1;
+    single = batch;
+  }
   if (total === 0) return null;
+  if (nonEmptyCount === 1 && single) return single;
   const matrices = new Float32Array(total * MATRIX_FLOATS);
   const tints = new Float32Array(total * TINT_FLOATS);
   let mOffset = 0;

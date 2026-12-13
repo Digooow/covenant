@@ -234,21 +234,26 @@ export function unloadDistantChunks(opts: {
   readonly onFarChanged: (key: ChunkKey) => void;
   readonly center: ChunkKey;
   readonly limitChunks: number;
-}): void {
-  const { loaded, pending, batcher, onFarChanged, center, limitChunks } = opts;
-  for (const [id, chunk] of loaded) {
-    if (!isFarFrom(center, chunk.key, limitChunks)) continue;
-    releaseChunk(batcher, id, chunk);
-    loaded.delete(id);
-    onFarChanged(chunk.key);
+  readonly maxUnloads?: number;
+}): boolean {
+  const maxUnloads = opts.maxUnloads ?? Number.POSITIVE_INFINITY;
+  let unloaded = 0;
+  for (const [id, chunk] of opts.loaded) {
+    if (unloaded >= maxUnloads) break;
+    if (!isFarFrom(opts.center, chunk.key, opts.limitChunks)) continue;
+    releaseChunk(opts.batcher, id, chunk);
+    opts.loaded.delete(id);
+    opts.onFarChanged(chunk.key);
+    unloaded += 1;
   }
-  for (const [id, cancel] of pending) {
+  for (const [id, cancel] of opts.pending) {
     const [cxStr, czStr] = id.split(':');
-    const key = { cx: Number(cxStr), cz: Number(czStr) };
-    if (!isFarFrom(center, key, limitChunks)) continue;
+    if (!isFarFrom(opts.center, { cx: Number(cxStr), cz: Number(czStr) }, opts.limitChunks))
+      continue;
     cancel();
-    pending.delete(id);
+    opts.pending.delete(id);
   }
+  return unloaded > 0;
 }
 
 export interface StreamerHeading {
@@ -281,30 +286,18 @@ export function applyReadyChunk(opts: {
   readonly activeRadiusChunks: number;
   readonly onFarChanged: (key: ChunkKey) => void;
 }): boolean {
-  const {
-    context,
-    batcher,
-    loaded,
-    readyQueue,
-    perf,
-    center,
-    unloadLimit,
-    activeRadiusChunks,
-    onFarChanged,
-  } = opts;
-  while (readyQueue.length > 0) {
-    const next = readyQueue.shift();
-    if (!next || loaded.has(next.id) || isFarFrom(center, next.key, unloadLimit)) {
+  while (opts.readyQueue.length > 0) {
+    const next = opts.readyQueue.shift();
+    if (!next || opts.loaded.has(next.id) || isFarFrom(opts.center, next.key, opts.unloadLimit))
       continue;
-    }
-    const near = isNearActive(center, next.key, activeRadiusChunks);
-    const built = assembleChunkOnMainThread(context, batcher, next, {
+    const near = isNearActive(opts.center, next.key, opts.activeRadiusChunks);
+    const built = assembleChunkOnMainThread(opts.context, opts.batcher, next, {
       near,
       attachNow: false,
     });
-    loaded.set(next.id, built.chunk);
-    recordChunkBuild(perf, built.totalMs, built.colliderMs);
-    onFarChanged(next.key);
+    opts.loaded.set(next.id, built.chunk);
+    recordChunkBuild(opts.perf, built.totalMs, built.colliderMs);
+    opts.onFarChanged(next.key);
     return true;
   }
   return false;

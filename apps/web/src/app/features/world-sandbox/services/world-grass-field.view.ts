@@ -17,9 +17,10 @@ export { tilesAround } from './world-grass-rings.view';
 
 export const GRASS_STREAMING = {
   BUILDS_PER_FRAME: 2,
-  ASYNC_APPLIES_PER_FRAME: 8,
-  DIRTY_SECTORS_PER_FRAME: 4,
-  DIRTY_SECTORS_LITE_PER_FRAME: 2,
+  ASYNC_APPLIES_PER_FRAME: 4,
+  ASYNC_APPLIES_LITE_PER_FRAME: 2,
+  DIRTY_SECTORS_PER_FRAME: 2,
+  DIRTY_SECTORS_LITE_PER_FRAME: 1,
   PRIME_RADIUS_M: 20,
   CORNER_SHARE: 0.71,
   SECTOR_TILES: 4,
@@ -184,8 +185,12 @@ function enqueueGrassTiles(state: GrassFieldState, activePool: WorldGenPool): vo
 }
 
 function updateGrassAsync(state: GrassFieldState, activePool: WorldGenPool): void {
+  const applyLimit =
+    state.tier === 'lite'
+      ? GRASS_STREAMING.ASYNC_APPLIES_LITE_PER_FRAME
+      : GRASS_STREAMING.ASYNC_APPLIES_PER_FRAME;
   let applied = 0;
-  while (applied < GRASS_STREAMING.ASYNC_APPLIES_PER_FRAME && state.ready.length > 0) {
+  while (applied < applyLimit && state.ready.length > 0) {
     const next = state.ready.shift();
     if (!next || state.tiles.has(next.key) || !state.cachedWantedKeys.has(next.key)) continue;
     storeGrassTile(state, next.ring, next.key, next.tile, next.scatter);

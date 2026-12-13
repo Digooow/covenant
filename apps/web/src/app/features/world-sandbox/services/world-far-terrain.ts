@@ -25,7 +25,7 @@ const FAR_TILE_APPLIES_PER_FRAME = 1;
 const FAR_PRIORITY_BASE = 200;
 
 export interface WorldFarTerrain {
-  readonly follow: (center: ChunkKey) => void;
+  readonly follow: (center: ChunkKey, allowApply?: boolean) => void;
   readonly markChunkChanged: (chunk: ChunkKey) => void;
   readonly tileCount: () => number;
   readonly lastRebuildMs: () => number;
@@ -65,22 +65,23 @@ export function createTerrainMesh(
 ): Mesh {
   const mesh = new Mesh(name, scene);
   mesh.doNotSyncBoundingInfo = true;
-  mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
   mesh.setVerticesData(VertexBuffer.NormalKind, surface.normals, false, 3);
-  mesh.setIndices(surface.indices, null, false);
   for (let group = 0; group < TERRAIN_SPLAT_ATTRIBUTES.length; group += 1) {
     const attribute = TERRAIN_SPLAT_ATTRIBUTES[group];
     const data = surface.splat[group];
     if (attribute && data) mesh.setVerticesData(attribute.name, data, false, SPLAT_STRIDE);
   }
-  if (surface.bounds) {
+  mesh.setIndices(surface.indices, null, false, true);
+  if (surface.bounds && mesh.geometry) {
     const { min, max } = surface.bounds;
-    mesh.setBoundingInfo(
-      new BoundingInfo(new Vector3(min[0], min[1], min[2]), new Vector3(max[0], max[1], max[2])),
+    mesh.geometry.useBoundingInfoFromGeometry = true;
+    (mesh.geometry as unknown as { _boundingInfo: BoundingInfo })._boundingInfo = new BoundingInfo(
+      new Vector3(min[0], min[1], min[2]),
+      new Vector3(max[0], max[1], max[2]),
     );
-  } else {
-    mesh.refreshBoundingInfo();
   }
+  mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
+  if (!surface.bounds) mesh.refreshBoundingInfo();
   mesh.material = material;
   mesh.receiveShadows = false;
   mesh.isPickable = false;
@@ -284,9 +285,9 @@ export function createWorldFarTerrain(
   });
   let lastRebuildDurationMs = 0;
   return {
-    follow: (center) => {
+    follow: (center, allowApply = true) => {
       for (const ring of rings) ring.follow(center);
-      let remaining = maxAppliesPerFrame;
+      let remaining = allowApply ? maxAppliesPerFrame : 0;
       let rebuiltMs = 0;
       for (const ring of rings) {
         const res = ring.step(remaining);

@@ -208,7 +208,11 @@ async function main() {
     fs.writeFileSync(outFile, `${JSON.stringify(payload, null, 2)}\n`);
     if (opts.updateBaseline) {
       fs.mkdirSync(path.dirname(BASELINE_PATH), { recursive: true });
-      fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(payload, null, 2)}\n`);
+      const baselinePayload = {
+        ...payload,
+        regressionCheck: { hasRegression: false, regressions: [] },
+      };
+      fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(baselinePayload, null, 2)}\n`);
       console.log(`[perf:world] Linha de base salva em ${BASELINE_PATH}`);
     }
     printSummaryTable(results, comparison);

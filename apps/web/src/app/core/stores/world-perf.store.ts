@@ -14,25 +14,18 @@ import type {
 import { WebTelemetryService } from '../telemetry/web-telemetry.service';
 import { QualityStore } from './quality.store';
 
-const SAMPLE_INTERVAL_MS = 250;
-const LONG_TASK_WINDOW_MS = 60_000;
-const MIN_RUM_FRAMES = 10;
-const MIN_RUM_DURATION_SEC = 3;
-
 export interface WorldPerfSamplerHandle {
   readonly read: () => WorldPerfSnapshot;
   readonly reset: () => void;
 }
 
-export interface WorldPerfDebugBridge {
-  readonly getReport: () => WorldPerfReport | null;
-  readonly reset: () => void;
-  readonly open: () => void;
-  readonly close: () => void;
-}
-
 interface GlobalWithPerfBridge {
-  __covenantWorldPerf?: WorldPerfDebugBridge;
+  __covenantWorldPerf?: {
+    readonly getReport: () => WorldPerfReport | null;
+    readonly reset: () => void;
+    readonly open: () => void;
+    readonly close: () => void;
+  };
   readonly PressureObserver?: new (
     cb: (records: readonly { readonly state: string }[]) => void,
   ) => {
@@ -41,12 +34,7 @@ interface GlobalWithPerfBridge {
   };
 }
 
-function parseCpuPressure(raw: string | undefined): WorldPerfCpuPressure {
-  if (raw === 'nominal' || raw === 'fair' || raw === 'serious' || raw === 'critical') {
-    return raw;
-  }
-  return 'unavailable';
-}
+const VALID_PRESSURES = new Set<WorldPerfCpuPressure>(['nominal', 'fair', 'serious', 'critical']);
 
 @Injectable({ providedIn: 'root' })
 export class WorldPerfStore implements OnDestroy {
@@ -62,17 +50,10 @@ export class WorldPerfStore implements OnDestroy {
   private readonly longTaskTimestampsMs: number[] = [];
   private sessionLongTasks = 0;
 
-  private readonly visibleSignal = signal(false);
-  private readonly attachedSignal = signal(false);
-  private readonly snapshotSignal = signal<WorldPerfSnapshot | null>(null);
-  private readonly longTasksLastMinSignal = signal(0);
-  private readonly cpuPressureSignal = signal<WorldPerfCpuPressure>('unavailable');
-
-  readonly visible = this.visibleSignal.asReadonly();
-  readonly attached = this.attachedSignal.asReadonly();
-  readonly snapshot = this.snapshotSignal.asReadonly();
-  readonly longTasksLastMin = this.longTasksLastMinSignal.asReadonly();
-  readonly cpuPressure = this.cpuPressureSignal.asReadonly();
+  readonly visible = signal(false);
+  readonly snapshot = signal<WorldPerfSnapshot | null>(null);
+  readonly longTasksLastMin = signal(0);
+  readonly cpuPressure = signal<WorldPerfCpuPressure>('unavailable');
   readonly profileId = computed<WorldPerfProfileId>(() => {
     const hw = this.quality.profile();
     return classifyWorldPerfProfile({
@@ -83,34 +64,30 @@ export class WorldPerfStore implements OnDestroy {
   });
 
   open(): void {
-    this.visibleSignal.set(true);
+    this.visible.set(true);
     this.refreshNow();
   }
 
   close(): void {
-    this.visibleSignal.set(false);
+    this.visible.set(false);
   }
 
   toggle(): void {
-    if (this.visibleSignal()) {
-      this.close();
-      return;
-    }
-    this.open();
+    if (this.visible()) this.close();
+    else this.open();
   }
 
   attachWorld(sampler: WorldPerfSamplerHandle): void {
     this.detachWorld();
     this.sampler = sampler;
     this.sessionLongTasks = 0;
-    this.attachedSignal.set(true);
     if (!this.isBrowser) return;
 
     this.startObservers();
     this.refreshNow();
     this.pollHandle = setInterval(() => {
-      if (this.visibleSignal()) this.refreshNow();
-    }, SAMPLE_INTERVAL_MS);
+      if (this.visible()) this.refreshNow();
+    }, 250);
     (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf = {
       getReport: () => this.buildReport(),
       reset: () => this.resetSession(),
@@ -122,29 +99,25 @@ export class WorldPerfStore implements OnDestroy {
   resetSession(): void {
     this.sessionLongTasks = 0;
     this.longTaskTimestampsMs.length = 0;
-    this.longTasksLastMinSignal.set(0);
+    this.longTasksLastMin.set(0);
     this.sampler?.reset();
     this.refreshNow();
   }
 
   detachWorld(): void {
-    const active = this.sampler;
-    if (active) this.flushSessionSummary(active);
+    if (this.sampler) this.flushSessionSummary(this.sampler);
     this.sampler = null;
-    this.attachedSignal.set(false);
-    this.snapshotSignal.set(null);
-    this.stopObservers();
-    if (this.pollHandle !== null) {
-      clearInterval(this.pollHandle);
-      this.pollHandle = null;
-    }
-    if (this.isBrowser) {
-      delete (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf;
-    }
+    this.snapshot.set(null);
+    this.longTaskObserver?.disconnect();
+    this.pressureObserver?.disconnect();
+    this.longTaskObserver = this.pressureObserver = null;
+    if (this.pollHandle !== null) clearInterval(this.pollHandle);
+    this.pollHandle = null;
+    if (this.isBrowser) delete (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf;
   }
 
   buildReport(): WorldPerfReport | null {
-    const snapshot = this.sampler?.read() ?? this.snapshotSignal();
+    const snapshot = this.sampler?.read() ?? this.snapshot();
     if (!snapshot) return null;
     const hw = this.quality.profile();
     this.pruneLongTasks(performance.now());
@@ -162,7 +135,7 @@ export class WorldPerfStore implements OnDestroy {
         coarsePointer: hw.coarsePointer,
       },
       longTasksLastMin: this.longTaskTimestampsMs.length,
-      cpuPressure: this.cpuPressureSignal(),
+      cpuPressure: this.cpuPressure(),
       snapshot,
     };
   }
@@ -174,28 +147,23 @@ export class WorldPerfStore implements OnDestroy {
   private refreshNow(): void {
     if (!this.sampler) return;
     this.pruneLongTasks(performance.now());
-    this.snapshotSignal.set(this.sampler.read());
+    this.snapshot.set(this.sampler.read());
   }
 
   private flushSessionSummary(sampler: WorldPerfSamplerHandle): void {
-    const snap = sampler.read();
-    if (
-      snap.frames.totalFrames < MIN_RUM_FRAMES ||
-      snap.frames.elapsedSec < MIN_RUM_DURATION_SEC
-    ) {
-      return;
-    }
+    const { frames } = sampler.read();
+    if (frames.totalFrames < 10 || frames.elapsedSec < 3) return;
     const hw = this.quality.profile();
     void this.telemetry.recordWorldPerfSession({
       profile: this.profileId(),
       coresBucket: bucketHardwareCores(hw.hardwareConcurrency),
       memoryBucketGb: bucketDeviceMemoryGb(hw.deviceMemoryGb),
-      durationSec: snap.frames.elapsedSec,
-      fpsAvg: snap.frames.fpsAvg,
-      frameTimeP95Ms: snap.frames.frameP95Ms,
-      frameTimeP99Ms: snap.frames.frameP99Ms,
-      framesOver33Ms: snap.frames.framesOver33Ms,
-      framesOver50Ms: snap.frames.framesOver50Ms,
+      durationSec: frames.elapsedSec,
+      fpsAvg: frames.fpsAvg,
+      frameTimeP95Ms: frames.frameP95Ms,
+      frameTimeP99Ms: frames.frameP99Ms,
+      framesOver33Ms: frames.framesOver33Ms,
+      framesOver50Ms: frames.framesOver50Ms,
       longTasksCount: this.sessionLongTasks,
     });
   }
@@ -203,7 +171,7 @@ export class WorldPerfStore implements OnDestroy {
   private startObservers(): void {
     if (typeof PerformanceObserver === 'function') {
       try {
-        const observer = new PerformanceObserver((list) => {
+        this.longTaskObserver = new PerformanceObserver((list) => {
           const now = performance.now();
           for (const entry of list.getEntries()) {
             if (entry.duration > 50) {
@@ -213,44 +181,30 @@ export class WorldPerfStore implements OnDestroy {
           }
           this.pruneLongTasks(now);
         });
-        observer.observe({ type: 'longtask', buffered: false });
-        this.longTaskObserver = observer;
+        this.longTaskObserver.observe({ type: 'longtask', buffered: false });
       } catch {
         this.longTaskObserver = null;
       }
     }
     const PressureCtor = (globalThis as unknown as GlobalWithPerfBridge).PressureObserver;
-    if (typeof PressureCtor === 'function') {
-      try {
-        const observer = new PressureCtor((records) => {
-          const latest = records.at(-1);
-          this.cpuPressureSignal.set(parseCpuPressure(latest?.state));
-        });
-        void observer.observe('cpu', { sampleInterval: 2_000 }).catch(() => {
-          this.cpuPressureSignal.set('unavailable');
-        });
-        this.pressureObserver = observer;
-      } catch {
-        this.cpuPressureSignal.set('unavailable');
-      }
+    if (typeof PressureCtor !== 'function') return;
+    try {
+      const obs = new PressureCtor((records) => {
+        const state = records.at(-1)?.state as WorldPerfCpuPressure | undefined;
+        this.cpuPressure.set(state && VALID_PRESSURES.has(state) ? state : 'unavailable');
+      });
+      void obs
+        .observe('cpu', { sampleInterval: 2_000 })
+        .catch(() => this.cpuPressure.set('unavailable'));
+      this.pressureObserver = obs;
+    } catch {
+      this.cpuPressure.set('unavailable');
     }
-  }
-
-  private stopObservers(): void {
-    this.longTaskObserver?.disconnect();
-    this.longTaskObserver = null;
-    this.pressureObserver?.disconnect();
-    this.pressureObserver = null;
   }
 
   private pruneLongTasks(nowMs: number): void {
-    const cutoff = nowMs - LONG_TASK_WINDOW_MS;
-    while (
-      this.longTaskTimestampsMs.length > 0 &&
-      (this.longTaskTimestampsMs[0] ?? nowMs) < cutoff
-    ) {
-      this.longTaskTimestampsMs.shift();
-    }
-    this.longTasksLastMinSignal.set(this.longTaskTimestampsMs.length);
+    const cutoff = nowMs - 60_000;
+    while ((this.longTaskTimestampsMs[0] ?? nowMs) < cutoff) this.longTaskTimestampsMs.shift();
+    this.longTasksLastMin.set(this.longTaskTimestampsMs.length);
   }
 }

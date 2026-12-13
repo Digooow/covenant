@@ -101,16 +101,15 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly liveStamina = signal<LiveStamina | null>(null);
   readonly hudVitals = computed(() => withLiveStamina(this.baseVitals(), this.liveStamina()));
 
-  readonly hudItems = computed<readonly HudInventoryItem[]>(() => {
-    const kit = this.roster.activeCharacter()?.starterKit ?? [];
-    return kit.map((item) => ({
-      key: item.key,
-      name: item.name,
-      category: item.category,
-      quantity: item.quantity,
-      weightKg: item.weightKg,
-    }));
-  });
+  readonly hudItems = computed<readonly HudInventoryItem[]>(() =>
+    (this.roster.activeCharacter()?.starterKit ?? []).map((i) => ({
+      key: i.key,
+      name: i.name,
+      category: i.category,
+      quantity: i.quantity,
+      weightKg: i.weightKg,
+    })),
+  );
 
   readonly hudJournal = computed<readonly HudJournalEntry[]>(() =>
     worldJournalEntries({
@@ -133,27 +132,16 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   constructor() {
     effect(() => {
-      if (this.auth.isAuthenticated()) {
-        untracked(() => this.roster.ensureLoaded());
-      }
+      if (this.auth.isAuthenticated()) untracked(() => this.roster.ensureLoaded());
     });
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;
       if (!canvas || !this.canUseWebGl() || this.controller || this.mounting) return;
       untracked(() => void this.mountScene(canvas));
     });
-    effect(() => {
-      const reduced = this.quality.reducedMotion();
-      this.controller?.setReducedMotion(reduced);
-    });
-    effect(() => {
-      const look = this.look();
-      this.controller?.setLook(look);
-    });
-    effect(() => {
-      const max = this.baseVitals().staminaMax;
-      this.controller?.setStaminaMax(max);
-    });
+    effect(() => this.controller?.setReducedMotion(this.quality.reducedMotion()));
+    effect(() => this.controller?.setLook(this.look()));
+    effect(() => this.controller?.setStaminaMax(this.baseVitals().staminaMax));
   }
 
   onHotbarSlotActivated(slotIndex: number): void {
@@ -201,12 +189,9 @@ export class WorldSandboxPageComponent implements OnDestroy {
       }
       this.controller = controller;
       controller.setLook(this.look());
-      if (controller.readPerfSnapshot) {
-        const readSnapshot = controller.readPerfSnapshot;
-        this.perf.attachWorld({
-          read: readSnapshot,
-          reset: () => controller.resetPerfSession?.(),
-        });
+      const readSnapshot = controller.readPerfSnapshot;
+      if (readSnapshot) {
+        this.perf.attachWorld({ read: readSnapshot, reset: () => controller.resetPerfSession?.() });
       }
       this.sceneState.set('ready');
       this.sync.connect(this.mapLayout.mapId);

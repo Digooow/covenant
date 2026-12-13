@@ -171,6 +171,70 @@ function createStreamerContext(
   };
 }
 
+interface StreamerPerfCounters {
+  sceneryObjects: number;
+  chunkBuildsTotal: number;
+  lastChunkMs: number;
+  maxChunkMs: number;
+  lastColliderMs: number;
+}
+
+function recordChunkBuild(perf: StreamerPerfCounters, built: ChunkBuildMetrics): void {
+  perf.sceneryObjects += built.chunk.scenery.length;
+  perf.chunkBuildsTotal += 1;
+  perf.lastChunkMs = built.totalMs;
+  if (built.totalMs > perf.maxChunkMs) perf.maxChunkMs = built.totalMs;
+  perf.lastColliderMs = built.colliderMs;
+}
+
+interface StreamerState {
+  readonly context: StreamerContext;
+  readonly loaded: Map<string, LoadedChunk>;
+  readonly staleScenery: Set<string>;
+  readonly far: ReturnType<typeof createWorldFarTerrain>;
+  readonly perf: StreamerPerfCounters;
+}
+
+function refreshStaleScenery(state: StreamerState, budget: number): void {
+  let refreshed = 0;
+  for (const id of state.staleScenery) {
+    if (refreshed >= budget) break;
+    state.staleScenery.delete(id);
+    const chunk = state.loaded.get(id);
+    if (!chunk) continue;
+    state.perf.sceneryObjects -= chunk.scenery.length;
+    for (const part of chunk.scenery) part.dispose();
+    chunk.scenery = buildChunkScenery(state.context, chunk.key);
+    state.perf.sceneryObjects += chunk.scenery.length;
+    refreshed += 1;
+  }
+}
+
+function syncChunksAround(state: StreamerState, x: number, z: number, budget: number): void {
+  const center = chunkKeyAt(state.context.layout, x, z);
+  let built = 0;
+  for (const key of chunksAround(center, WORLD_STREAMING.VIEW_RADIUS_CHUNKS)) {
+    if (built >= budget) break;
+    const id = chunkId(key);
+    if (state.loaded.has(id)) continue;
+    const builtChunk = buildChunk(state.context, key);
+    state.loaded.set(id, builtChunk.chunk);
+    recordChunkBuild(state.perf, builtChunk);
+    state.far.markChunkChanged(key);
+    built += 1;
+  }
+  for (const [id, chunk] of state.loaded) {
+    if (!isFarFrom(center, chunk.key)) continue;
+    state.perf.sceneryObjects -= chunk.scenery.length;
+    releaseChunk(chunk);
+    state.loaded.delete(id);
+    state.staleScenery.delete(id);
+    state.far.markChunkChanged(chunk.key);
+  }
+  state.far.follow(center);
+  refreshStaleScenery(state, budget - built);
+}
+
 export function createWorldChunkStreamer(
   scene: Scene,
   layout: WorldMapLayout,
@@ -184,77 +248,27 @@ export function createWorldChunkStreamer(
   const far = createWorldFarTerrain(scene, layout, context.material, view, (cx, cz) =>
     loaded.has(chunkId({ cx, cz })),
   );
-  let sceneryObjects = 0;
-  let chunkBuildsTotal = 0;
-  let lastChunkMs = 0;
-  let maxChunkMs = 0;
-  let lastColliderMs = 0;
-
-  const releaseAll = () => {
-    for (const chunk of loaded.values()) releaseChunk(chunk);
-    loaded.clear();
-    staleScenery.clear();
-    sceneryObjects = 0;
-    far.dispose();
+  const perf: StreamerPerfCounters = {
+    sceneryObjects: 0,
+    chunkBuildsTotal: 0,
+    lastChunkMs: 0,
+    maxChunkMs: 0,
+    lastColliderMs: 0,
   };
-
-  const refreshScenery = (budget: number) => {
-    let refreshed = 0;
-    for (const id of staleScenery) {
-      if (refreshed >= budget) break;
-      staleScenery.delete(id);
-      const chunk = loaded.get(id);
-      if (!chunk) continue;
-      sceneryObjects -= chunk.scenery.length;
-      for (const part of chunk.scenery) part.dispose();
-      chunk.scenery = buildChunkScenery(context, chunk.key);
-      sceneryObjects += chunk.scenery.length;
-      refreshed += 1;
-    }
-  };
-
-  const sync = (x: number, z: number, budget: number) => {
-    const center = chunkKeyAt(layout, x, z);
-    let built = 0;
-    for (const key of chunksAround(center, WORLD_STREAMING.VIEW_RADIUS_CHUNKS)) {
-      if (built >= budget) break;
-      const id = chunkId(key);
-      if (loaded.has(id)) continue;
-      const builtChunk = buildChunk(context, key);
-      loaded.set(id, builtChunk.chunk);
-      sceneryObjects += builtChunk.chunk.scenery.length;
-      chunkBuildsTotal += 1;
-      lastChunkMs = builtChunk.totalMs;
-      if (builtChunk.totalMs > maxChunkMs) maxChunkMs = builtChunk.totalMs;
-      lastColliderMs = builtChunk.colliderMs;
-      far.markChunkChanged(key);
-      built += 1;
-    }
-    for (const [id, chunk] of loaded) {
-      if (!isFarFrom(center, chunk.key)) continue;
-      sceneryObjects -= chunk.scenery.length;
-      releaseChunk(chunk);
-      loaded.delete(id);
-      staleScenery.delete(id);
-      far.markChunkChanged(chunk.key);
-    }
-    far.follow(center);
-    refreshScenery(budget - built);
-  };
-
+  const state: StreamerState = { context, loaded, staleScenery, far, perf };
   return {
-    prime: (x, z) => sync(x, z, Number.POSITIVE_INFINITY),
-    update: (x, z) => sync(x, z, WORLD_STREAMING.BUILDS_PER_FRAME),
+    prime: (x, z) => syncChunksAround(state, x, z, Number.POSITIVE_INFINITY),
+    update: (x, z) => syncChunksAround(state, x, z, WORLD_STREAMING.BUILDS_PER_FRAME),
     loadedCount: () => loaded.size,
     farTileCount: far.tileCount,
     perfStats: () => ({
       loadedChunks: loaded.size,
       farTiles: far.tileCount(),
-      sceneryObjects: Math.max(0, sceneryObjects),
-      chunkBuildsTotal,
-      lastChunkMs,
-      maxChunkMs,
-      lastColliderMs,
+      sceneryObjects: Math.max(0, perf.sceneryObjects),
+      chunkBuildsTotal: perf.chunkBuildsTotal,
+      lastChunkMs: perf.lastChunkMs,
+      maxChunkMs: perf.maxChunkMs,
+      lastColliderMs: perf.lastColliderMs,
       lastFarTileMs: far.lastRebuildMs(),
     }),
     useNatureKit: (kit) => {
@@ -262,6 +276,12 @@ export function createWorldChunkStreamer(
       for (const id of loaded.keys()) staleScenery.add(id);
     },
     terrainMaterial: context.material,
-    dispose: releaseAll,
+    dispose: () => {
+      for (const chunk of loaded.values()) releaseChunk(chunk);
+      loaded.clear();
+      staleScenery.clear();
+      perf.sceneryObjects = 0;
+      far.dispose();
+    },
   };
 }

@@ -128,12 +128,12 @@ Nenhuma estimativa subjetiva: toda camada tem metas numéricas verificáveis.
    - [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) no Angular observa nativamente via `PerformanceObserver` as métricas `largest-contentful-paint` (`LCP`), `layout-shift` (`CLS`) e `longtask` (`LONG_TASK`), anexando a rota normalizada e o perfil de hardware ativo (`ULTRA` / `BALANCED` / `LITE`) sem nenhum dado pessoal (sem PII) e respeitando estritamente o opt-in `PrivacyConsentStore.optionalTelemetryEnabled()`.
    - Ao sair ou ocultar a página (`visibilitychange` -> `hidden`), envia em JSON (`fetch(..., { keepalive: true, credentials: 'same-origin' })`) para `POST /api/v1/telemetry/rum` ([`ClientTelemetryController`](../apps/api/src/modules/system/client-telemetry.controller.ts)), alimentando o histograma `web.vitals.value` no OpenTelemetry Collector -> Prometheus/Grafana ([doc 19](19-observabilidade-telemetria-e-monitoramento.md)).
    - Em paralelo, [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) propaga `traceparent` W3C nas chamadas `/api/*` e [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) encaminha crashes de UI (sob opt-in LGPD) para `POST /api/v1/telemetry/errors` -> `TelemetryIngestionService` (log estruturado + métrica).
-2. **Painel Técnico Ativável (`PerfHUD` para Desenvolvimento e Diagnóstico — Planejado em `MEL-27` / [doc 29 §6](29-plano-desempenho-do-mundo-3d.md#6-sistema-de-medição-do-uso-do-pc)):**
-   - Um atalho discreto (`Ctrl+Shift+P` ou opção de diagnóstico no HUD) exibirá um medidor compacto ao vivo com:
-     - **FPS atual e frame time (`ms`, separando script/CPU vs GPU quando disponível)**;
-     - **Hardware Tier ativo (`ULTRA` / `BALANCED` / `LITE`), backend (`WebGPU` / `WebGL2`) e GPU detectada (`UNMASKED_RENDERER_WEBGL`)** com alternância imediata para comparação ao vivo;
-     - **Uso de memória JS (`performance.memory` quando disponível) e contadores do Babylon.js (`scene.meshes.length`, `scene.textures.length`, `drawCalls`)**;
-     - **Últimas latências HTTP/WebSocket e Cache Hit/Miss**.
+2. **Painel Técnico Ativável (`PerfHUD` para Desenvolvimento e Diagnóstico — Concluído em `MEL-27` / [doc 29 §6](29-plano-desempenho-do-mundo-3d.md#6-sistema-de-medição-do-uso-do-pc)):**
+   - Atalho discreto (`Ctrl+Shift+P` ou opção **Diagnóstico (`PerfHUD`)** no menu `Configurações` do HUD) abre o [`WorldPerfHudComponent`](../apps/web/src/app/features/world-sandbox/perf-hud/world-perf-hud.component.ts) alimentado por [`WorldPerfStore`](../apps/web/src/app/core/stores/world-perf.store.ts) e [`world-perf-probe.ts`](../apps/web/src/app/features/world-sandbox/services/world-perf-probe.ts) com:
+     - **FPS atual e médio, tempo de quadro (`média`, `p95`, `p99`, `pior 5s`, `>33ms`, `>50ms`) e fatias de CPU (`física`, `lógica`, `mundo/terreno`, `envio GPU`, `chunk`, `horizonte`, `colisor`, `Long Tasks`, `Compute Pressure` e `Workers`)**;
+     - **Hardware Tier ativo (`ULTRA` / `BALANCED` / `LITE`), perfil (`P1`–`P4`/`M1`), backend (`WebGPU` / `WebGL2`), GPU detectada (`UNMASKED_RENDERER_WEBGL`) e gargalo provável (`OK` / `CPU` / `GPU`)** com alternância imediata e botão **Copiar relatório (JSON)**;
+     - **Uso de memória JS (`performance.memory`), estimativa de VRAM (texturas + geometria) e contadores do Babylon.js (`drawCalls`, malhas ativas, triângulos, texturas, chunks, horizonte e cenário)**;
+     - **Métricas de rede do mundo (`/ws/world-sync`: remotos, msgs/s, latência)** e resumo RUM opt-in enviado ao sair do mundo para `POST /api/v1/telemetry/world-perf` (exibido por perfil em `/admin`).
 
 ---
 
@@ -195,8 +195,8 @@ flowchart LR
 
 ### 7.3. Plano Estruturado em 4 Fases (`MEL-26` a `MEL-29`)
 
-1. **Fase 0 / Laboratório (`MEL-27` — Prioridade P0): Medição do Uso do PC, `PerfHUD` & Perfis de Teste (`doc 29 §6–§7`):**
-   - Entregar o **`PerfHUD` (`Ctrl+Shift+P`)** com marcas de `performance` por fatia/worker, roteiro Playwright `npm run perf:world` com comparação contra linha de base, perfis de teste (`P1` Fraco a `P4` Topo + `M1` Celular) e resumo RUM opt-in antes de avançar nas otimizações pesadas.
+1. **Fase 0 / Laboratório (`MEL-27` — Concluído em 2026-12-13): Medição do Uso do PC, `PerfHUD` & Perfis de Teste (`doc 29 §6–§7`):**
+   - Entregues o **`PerfHUD` (`Ctrl+Shift+P`)** com marcas de `performance` por fatia, roteiro Playwright `npm run perf:world` com comparação contra linha de base (`docs/perf/world-perf-baseline.json`), perfis de teste (`P1` Fraco a `P4` Topo + `M1` Celular) e resumo RUM opt-in (`POST /api/v1/telemetry/world-perf` + painel `/admin`).
 2. **Fase 1 / Núcleo Principal & Multi-Core CPU (`MEL-26` — Prioridade P0): Estancar o Lag Atual do Mundo 3D + Pool de Web Workers (`doc 29 §5` Fases 1–5):**
    - **Terreno/GPU imediato:** substituir o loop das 13 camadas no `TerrainSplatPlugin` pelas **Top-4 camadas dominantes** (máx. 4–6 leituras por fragmento), manter `1024²` exclusivo do `ultra` (`512²` no `balanced`, `256²/512²` no `lite`) e reduzir anisotropia para `4` (`ultra`) / `2` (`balanced`).
    - **Streaming, geração barata & colisão leves:** orçamento por quadro no `world-chunk-streamer.ts` (`radius = 1` no `prime()`, streamando `radius = 2` sem travar) e no `world-far-terrain.ts` (refazer 1 bloco distante por quadro mantendo o antigo visível), calcular inclinação pelos vizinhos da própria grade com `Float32Array`/`Uint32Array`, usar colisor simplificado/`HEIGHTFIELD` no Havok e congelar matrizes (`freezeWorldMatrix()`) das instâncias estáticas.

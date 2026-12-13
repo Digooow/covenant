@@ -1,6 +1,6 @@
 # 29 — Plano de Desempenho do Mundo 3D (`/mundo/explorar`)
 
-> **Itens da fila:** [`MEL-26`](00-fila-prioritaria-melhorias.md) (correções de desempenho) e [`MEL-27`](00-fila-prioritaria-melhorias.md) (laboratório de medição e perfis de hardware), ambos P0, no topo junto com o MEL-15.
+> **Itens da fila:** [`MEL-27`](00-fila-prioritaria-melhorias.md) (laboratório de medição e perfis de hardware — **concluído em 2026-12-13**) e [`MEL-26`](00-fila-prioritaria-melhorias.md) (correções de desempenho, P0 no topo junto com o MEL-15).
 > **Origem:** em 2026-12-08 o responsável relatou "travadinhas" no mundo mesmo num PC forte (32 GB de RAM, placa de vídeo dedicada de ponta), depois das entregas de relevo, texturas, biomas e horizonte sem névoa. Este documento registra a investigação, as medições e o plano para o jogo rodar liso e aproveitar o hardware de quem joga, do PC fraco ao forte.
 > **Complementa:** [doc 11](11-performance-hardware-gates-e-mobile.md) (tiers de hardware, orçamentos e gates) e [doc 03](03-motores-graficos-phaser-e-threejs.md) (Babylon.js 9 + Havok).
 
@@ -91,7 +91,7 @@ O navegador roda JavaScript, input, física (Havok em WASM) e a montagem da cena
 
 | Fase  | Entrega                                                                                                                                                                                                                                                                                                                                                |    Esforço    | Resultado esperado                                                       |
 | :---: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-----------: | :----------------------------------------------------------------------- |
-| **0** | **Laboratório de desempenho (§6 e §7).** Medidor interno (`PerfHUD`), marcas de `performance` em montagem de pedaço, bloco do horizonte e colisor, roteiro Playwright de medição e execução nos perfis de hardware P1 a P4. Gera a linha de base. Item [`MEL-27`](00-fila-prioritaria-melhorias.md).                                                   | 1,5 a 2 dias  | Números de referência por perfil, antes e depois de cada fase.           |
+| **0** | **Laboratório de desempenho (§6 e §7) — Concluído (`MEL-27`, 2026-12-13).** Medidor interno `PerfHUD` (`Ctrl+Shift+P`), marcas de `performance` em montagem de pedaço, bloco do horizonte e colisor, roteiro Playwright `npm run perf:world`, RUM por perfil no `/admin` e execução nos perfis P1 a P4 + M1 com linha de base registrada em §7.2 e [`world-perf-baseline.json`](perf/world-perf-baseline.json). | 1,5 a 2 dias | Números de referência por perfil, antes e depois de cada fase. |
 | **1** | **Orçamento por quadro.** Trocar `BUILDS_PER_FRAME` por um teto em milissegundos (ex.: 4 ms), montar primeiro os pedaços na direção do movimento, refazer **um** bloco do horizonte por quadro e mantê-lo visível até o novo ficar pronto. Pedir `high-performance` também no tier `balanced` em desktop.                                              | algumas horas | Travas menores e espalhadas; ainda há picos de 1 pedaço.                 |
 | **2** | **Gerar mais barato.** Calcular a inclinação a partir dos vizinhos da própria grade (com uma borda extra), em vez de 4 amostras por vértice; reaproveitar pesos de bioma por vértice; montar direto em `Float32Array`/`Uint32Array`. Meta: pedaço perto ≤ 25 ms no servidor de medição (hoje ~120 ms).                                                 |  0,5 a 1 dia  | ~5× menos trabalho; menos lixo para o GC.                                |
 | **3** | **Usar os outros núcleos.** Pool de Web Workers (`min(hardwareConcurrency − 1, 4)`) rodando as funções puras de terreno, horizonte e cenário; a thread principal só recebe os buffers prontos e cria a malha. Trocar o colisor de malha por `HEIGHTFIELD` do Havok (mais barato) e criá-lo fora do quadro crítico. Sem `SharedArrayBuffer` nesta fase. |  1 a 2 dias   | Thread principal ≤ 2 ms por pedaço; o jogo passa a usar vários núcleos.  |
@@ -126,13 +126,13 @@ Implementa no mundo o painel previsto no [doc 11 §5](11-performance-hardware-ga
 
 ### 6.2. Roteiro de medição automatizado
 
-- Script Playwright (`npm run perf:world`, a criar) que abre `/mundo/explorar` em modo solo, escolhe o tier, corre 60 s em linha reta e 60 s em zigue-zague, fica 20 s parado e grava o relatório do `PerfHUD` em JSON e um _trace_ do Chrome.
-- Compara com a linha de base anterior e marca regressão se p99 ou quadros acima de 50 ms piorarem mais de 10%.
-- Roda nos perfis do §7: com emulação no laboratório e, sempre que possível, em máquina real.
+- Script Playwright `npm run perf:world` ([`scripts/perf-world-lab.mjs`](../scripts/perf-world-lab.mjs) + [`scripts/perf-world-lab.model.mjs`](../scripts/perf-world-lab.model.mjs) + [`scripts/perf-world-lab.spec.mjs`](../scripts/perf-world-lab.spec.mjs)) que abre `/mundo/explorar` em modo solo, aplica o tier e throttling de CPU por perfil, abre o `PerfHUD` (`Ctrl+Shift+P`), corre em linha reta, em zigue-zague e fica parado (`--mode=full`: 60 s + 60 s + 20 s; `--mode=standard`: 15 s + 15 s + 5 s; `--mode=quick`: 6 s + 6 s + 3 s), grava o relatório JSON em `.cache/perf-world/latest-report.json` e, com `--trace`, captura o _trace_ do Chrome e screenshots do `PerfHUD`.
+- Compara com [`docs/perf/world-perf-baseline.json`](perf/world-perf-baseline.json) e marca regressão se `frameP99Ms` ou quadros acima de 50 ms por minuto piorarem mais de 10% (`--fail-on-regression` para bloqueio em pipeline; `--update-baseline` para atualizar a linha de base).
+- Roda nos perfis do §7 (`--profile=P1,P2,P3,P4,M1` ou `--profile=all`, com suporte a `--software-gpu` para SwiftShader): com emulação no laboratório e, sempre que possível, em máquina real.
 
 ### 6.3. Telemetria de jogadores reais (com consentimento)
 
-Estende o RUM já existente ([`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts), sob opt-in LGPD) com um resumo por sessão no mundo: FPS médio, p99, quadros acima de 50 ms, tier e classe de hardware (núcleos e memória arredondados, sem identificar a pessoa). Mostra no painel admin quantos jogadores estão abaixo da meta, por perfil.
+Estende o RUM já existente ([`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts), sob opt-in LGPD) enviando ao sair de `/mundo/explorar` (`WorldPerfStore.detachWorld()`) um resumo para `POST /api/v1/telemetry/world-perf` ([`WorldPerfSessionSummarySchema`](../packages/shared/src/schemas/world-perf.schemas.ts)): FPS médio, p95, p99, quadros acima de 33 ms e 50 ms, Long Tasks, tier e classe de hardware arredondada (`P1`–`P4`/`M1`, faixa de núcleos e RAM, sem PII). O [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts) agrega as sessões por perfil em `TelemetrySnapshot.worldPerf` e a aba **Telemetria** de `/admin` ([`AdminInfraPanelComponent`](../apps/web/src/app/features/admin-console/components/admin-infra-panel.component.html)) mostra quantos jogadores estão abaixo da meta por perfil.
 
 ---
 
@@ -163,6 +163,20 @@ Cenário: roteiro do §6.2.
 | Folga reservada para conteúdo (§8)   |   ≥ 50% do quadro livre    | ≥ 40% do quadro livre | ≥ 25% do quadro livre |  ≥ 30% do quadro  |
 
 Essas metas viram verificação automatizada (roteiro do §6.2) quando estabilizarem, seguindo a regra "Nunca Falhar Duas Vezes".
+
+### 7.2. Linha de base real medida (Fase 0 · 2026-12-13)
+
+Medição pré-`MEL-26` executada via `npm run perf:world -- --mode=standard --trace --update-baseline` (15 s reto + 15 s zigue-zague + 5 s parado; `0` erros de console em todos os perfis) na máquina real **AMD Ryzen 7 5700X (16 threads) · 32 GB RAM · Intel Arc B580 (WebGL2/ANGLE D3D11)**. Relatório completo versionado em [`docs/perf/world-perf-baseline.json`](perf/world-perf-baseline.json).
+
+| Perfil | Tier / Emulação | FPS méd. | p95 / p99 (ms) | Quadros >50 ms (/min) | Long Tasks (/min) | Chunk máx. (ms) | Horizonte (ms) | Draw calls / Triângulos | Heap JS / VRAM est. (MB) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **P1 Fraco** | `lite` · CPU 4× · 1366×768 | 11,6 | 136,3 / 1075,0 | 193 (290,2) | 167 (251,1) | 1168,6 | 409,0 | 161 / 1,11 M | 140,8 / 306,2 |
+| **P2 Intermediário** | `balanced` · CPU 2× · 1080p | 23,1 | 56,4 / 542,4 | 76 (122,9) | 63 (101,9) | 374,6 | 511,1 | 509 / 7,77 M | 188,5 / 500,4 |
+| **P3 Bom** | `ultra` · CPU 1× · 1080p | 56,1 | 24,5 / 200,8 | 26 (43,7) | 26 (43,7) | 105,7 | 236,8 | 955 / 22,01 M | 339,7 / 813,1 |
+| **P4 Topo** | `ultra` · CPU 1× · 1440p | 54,8 | 24,3 / 193,6 | 23 (38,3) | 23 (38,3) | 115,2 | 285,5 | 961 / 22,20 M | 342,6 / 813,2 |
+| **M1 Celular médio** | `balanced` · CPU 3× · 390×844 | 13,4 | 101,7 / 795,9 | 179 (283,4) | 171 (270,7) | 428,8 | 728,1 | 490 / 7,05 M | 201,4 / 469,7 |
+
+**Achados confirmados para orientar o `MEL-26`:** mesmo em desktop topo (`P4`), cada troca de pedaço trava a thread principal em `105–115 ms` (e `236–285 ms` no anel distante), gerando ~`38–44` quadros acima de 50 ms por minuto e ~`960` _draw calls_ com `~22 milhões` de triângulos ativos no `ultra`. Nos perfis com CPU limitada (`P1`, `P2`, `M1`), os picos chegam a `375–1169 ms` por chunk, confirmando CPU da thread principal como gargalo nº 1.
 
 ---
 

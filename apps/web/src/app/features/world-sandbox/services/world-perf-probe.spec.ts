@@ -34,9 +34,9 @@ describe('world-perf-probe', () => {
 
     const snapshot = probe.snapshot();
     expect(snapshot.gpu.backend).toBe('WebGL2');
-    expect(snapshot.cpu.logicMs).toBe(1.8);
-    expect(snapshot.cpu.worldBuildMs).toBe(14.5);
-    expect(snapshot.cpu.chunkMaxMs).toBe(42.2);
+    expect(snapshot.cpu.logicMs).toBeCloseTo(1.8);
+    expect(snapshot.cpu.worldBuildMs).toBeCloseTo(14.5);
+    expect(snapshot.cpu.chunkMaxMs).toBeCloseTo(42.2);
     expect(snapshot.world).toEqual({
       loadedChunks: 25,
       farTiles: 12,

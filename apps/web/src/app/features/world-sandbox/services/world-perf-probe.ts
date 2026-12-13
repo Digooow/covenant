@@ -3,7 +3,6 @@ import { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineIns
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import type { Scene } from '@babylonjs/core/scene';
 import {
-  type WorldPerfBackend,
   WorldPerfFrameRing,
   type WorldPerfNetworkMetrics,
   type WorldPerfSnapshot,
@@ -13,16 +12,6 @@ import {
 import type { WorldStreamerPerfStats } from './world-chunk-streamer';
 
 const BYTES_PER_MIB = 1024 * 1024;
-const BYTES_PER_RGBA_MIP = 4 * 1.33;
-const BYTES_PER_VERTEX_EST = 48;
-const BYTES_PER_INDEX_EST = 4;
-
-interface PerformanceWithMemory extends Performance {
-  readonly memory?: {
-    readonly usedJSHeapSize: number;
-    readonly jsHeapSizeLimit: number;
-  };
-}
 
 interface EngineWithGlInfo {
   readonly isWebGPU?: boolean;
@@ -39,129 +28,122 @@ export interface WorldPerfProbe {
   readonly dispose: () => void;
 }
 
-const EMPTY_STREAMER_STATS: WorldStreamerPerfStats = {
-  loadedChunks: 0,
-  farTiles: 0,
-  sceneryObjects: 0,
-  chunkBuildsTotal: 0,
-  lastChunkMs: 0,
-  maxChunkMs: 0,
-  lastColliderMs: 0,
-  lastFarTileMs: 0,
-};
-
-const EMPTY_NETWORK: WorldPerfNetworkMetrics = {
-  remotePlayers: 0,
-  messagesPerSec: 0,
-  latencyMs: null,
-};
-
-function readGpuRendererLabel(engine: Engine): string {
+function readGpuRenderer(engine: Engine): string {
   const gl = (engine as unknown as EngineWithGlInfo)._gl;
   if (!gl) return 'indisponível';
   try {
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
     return typeof raw === 'string' && raw.trim() ? raw.trim() : 'WebGL2';
-  } catch {
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.debug(`[WorldPerf] Renderer WebGL indisponível (${reason}).`);
     return 'WebGL2';
   }
 }
 
-function estimateSceneMemoryMb(scene: Scene): {
-  readonly texturesMb: number;
-  readonly geometryMb: number;
-} {
-  let textureBytes = 0;
+function readMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'] {
+  let texBytes = 0;
   for (const tex of scene.textures) {
-    const size = tex.getSize();
-    const layers = Math.max(1, tex.getInternalTexture()?.depth ?? 1);
-    textureBytes += size.width * size.height * layers * BYTES_PER_RGBA_MIP;
+    const { width, height } = tex.getSize();
+    texBytes += width * height * Math.max(1, tex.getInternalTexture()?.depth ?? 1) * 5.32;
   }
-  let geometryBytes = 0;
+  let geoBytes = 0;
   for (const mesh of scene.meshes) {
-    geometryBytes +=
-      mesh.getTotalVertices() * BYTES_PER_VERTEX_EST +
-      mesh.getTotalIndices() * BYTES_PER_INDEX_EST;
+    geoBytes += mesh.getTotalVertices() * 48 + mesh.getTotalIndices() * 4;
   }
+  const mem = (
+    globalThis.performance as Performance & {
+      readonly memory?: { readonly usedJSHeapSize: number; readonly jsHeapSizeLimit: number };
+    }
+  ).memory;
   return {
-    texturesMb: roundPerf(textureBytes / BYTES_PER_MIB, 1),
-    geometryMb: roundPerf(geometryBytes / BYTES_PER_MIB, 1),
+    jsHeapUsedMb: mem ? roundPerf(mem.usedJSHeapSize / BYTES_PER_MIB, 1) : null,
+    jsHeapLimitMb: mem ? roundPerf(mem.jsHeapSizeLimit / BYTES_PER_MIB, 1) : null,
+    estTexturesMb: roundPerf(texBytes / BYTES_PER_MIB, 1),
+    estGeometryMb: roundPerf(geoBytes / BYTES_PER_MIB, 1),
+    sceneObjects: scene.meshes.length,
   };
 }
 
-function readJsHeapMemory(): {
-  readonly usedMb: number | null;
-  readonly limitMb: number | null;
-} {
-  const mem = (globalThis.performance as PerformanceWithMemory).memory;
-  if (!mem) return { usedMb: null, limitMb: null };
-  return {
-    usedMb: roundPerf(mem.usedJSHeapSize / BYTES_PER_MIB, 1),
-    limitMb: roundPerf(mem.jsHeapSizeLimit / BYTES_PER_MIB, 1),
-  };
+function attachEngineGpuTimer(engine: Engine, gl: EngineWithGlInfo): EngineInstrumentation | null {
+  if (
+    engine.getRenderingCanvas() === null ||
+    typeof gl.captureGPUFrameTime !== 'function' ||
+    typeof gl.getGPUFrameTimeCounter !== 'function'
+  ) {
+    return null;
+  }
+  const candidate = new EngineInstrumentation(engine);
+  try {
+    candidate.captureGPUFrameTime = true;
+    return candidate;
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.debug(`[WorldPerf] GPU timer query indisponível (${reason}).`);
+    candidate.dispose();
+    return null;
+  }
 }
 
-interface SnapshotContext {
-  readonly scene: Scene;
-  readonly ring: WorldPerfFrameRing;
-  readonly engineInst: EngineInstrumentation | null;
-  readonly sceneInst: SceneInstrumentation;
-  readonly renderer: string;
-  readonly backend: WorldPerfBackend;
-  readonly readGroundStats: () => WorldStreamerPerfStats | undefined;
-  readonly readNetworkMetrics: () => WorldPerfNetworkMetrics | undefined;
-  readonly readSlices: () => { readonly logicMs: number; readonly worldBuildMs: number };
-}
-
-function buildProbeSnapshot(ctx: SnapshotContext): WorldPerfSnapshot {
-  const ground = ctx.readGroundStats() ?? EMPTY_STREAMER_STATS;
-  const network = ctx.readNetworkMetrics() ?? EMPTY_NETWORK;
-  const slices = ctx.readSlices();
-  const physicsMs = roundPerf(ctx.sceneInst.physicsTimeCounter.current);
-  const gpuSubmitMs = roundPerf(ctx.sceneInst.renderTimeCounter.current);
-  const totalCpuMs = roundPerf(ctx.sceneInst.frameTimeCounter.current);
-  const gpuNs = ctx.engineInst?.gpuFrameTimeCounter.current ?? 0;
+function buildSnapshotPayload(
+  scene: Scene,
+  sceneInst: SceneInstrumentation,
+  engineInst: EngineInstrumentation | null,
+  ring: WorldPerfFrameRing,
+  info: {
+    readonly renderer: string;
+    readonly backend: 'WebGPU' | 'WebGL2';
+    readonly ground: WorldStreamerPerfStats | undefined;
+    readonly network: WorldPerfNetworkMetrics | undefined;
+    readonly logicMs: number;
+    readonly worldBuildMs: number;
+  },
+): WorldPerfSnapshot {
+  const totalCpuMs = roundPerf(sceneInst.frameTimeCounter.current);
+  const gpuNs = engineInst?.gpuFrameTimeCounter.current ?? 0;
   const gpuFrameMs = gpuNs > 0 ? roundPerf(gpuNs / 1_000_000) : null;
-  const heap = readJsHeapMemory();
-  const vram = estimateSceneMemoryMb(ctx.scene);
+  const g: WorldStreamerPerfStats = info.ground ?? {
+    loadedChunks: 0,
+    farTiles: 0,
+    sceneryObjects: 0,
+    chunkBuildsTotal: 0,
+    lastChunkMs: 0,
+    maxChunkMs: 0,
+    lastColliderMs: 0,
+    lastFarTileMs: 0,
+  };
   return {
-    frames: ctx.ring.stats(performance.now()),
+    frames: ring.stats(performance.now()),
     cpu: {
       totalMs: totalCpuMs,
-      physicsMs,
-      logicMs: roundPerf(slices.logicMs),
-      worldBuildMs: roundPerf(slices.worldBuildMs),
-      gpuSubmitMs,
-      chunkLastMs: roundPerf(ground.lastChunkMs),
-      chunkMaxMs: roundPerf(ground.maxChunkMs),
-      farTileLastMs: roundPerf(ground.lastFarTileMs),
-      colliderLastMs: roundPerf(ground.lastColliderMs),
+      physicsMs: roundPerf(sceneInst.physicsTimeCounter.current),
+      logicMs: roundPerf(info.logicMs),
+      worldBuildMs: roundPerf(info.worldBuildMs),
+      gpuSubmitMs: roundPerf(sceneInst.renderTimeCounter.current),
+      chunkLastMs: roundPerf(g.lastChunkMs),
+      chunkMaxMs: roundPerf(g.maxChunkMs),
+      farTileLastMs: roundPerf(g.lastFarTileMs),
+      colliderLastMs: roundPerf(g.lastColliderMs),
     },
     workers: [],
     gpu: {
       frameMs: gpuFrameMs,
-      drawCalls: Math.round(ctx.sceneInst.drawCallsCounter.current),
-      activeMeshes: ctx.scene.getActiveMeshes().length,
-      triangles: Math.floor(ctx.scene.getActiveIndices() / 3),
-      textures: ctx.scene.textures.length,
-      renderer: ctx.renderer,
-      backend: ctx.backend,
+      drawCalls: Math.round(sceneInst.drawCallsCounter.current),
+      activeMeshes: scene.getActiveMeshes().length,
+      triangles: Math.floor(scene.getActiveIndices() / 3),
+      textures: scene.textures.length,
+      renderer: info.renderer,
+      backend: info.backend,
     },
-    memory: {
-      jsHeapUsedMb: heap.usedMb,
-      jsHeapLimitMb: heap.limitMb,
-      estTexturesMb: vram.texturesMb,
-      estGeometryMb: vram.geometryMb,
-      sceneObjects: ctx.scene.meshes.length,
-    },
+    memory: readMemorySnapshot(scene),
     world: {
-      loadedChunks: ground.loadedChunks,
-      farTiles: ground.farTiles,
-      sceneryObjects: ground.sceneryObjects,
-      chunkBuildsTotal: ground.chunkBuildsTotal,
+      loadedChunks: g.loadedChunks,
+      farTiles: g.farTiles,
+      sceneryObjects: g.sceneryObjects,
+      chunkBuildsTotal: g.chunkBuildsTotal,
     },
-    network,
+    network: info.network ?? { remotePlayers: 0, messagesPerSec: 0, latencyMs: null },
     bottleneck: detectWorldPerfBottleneck(totalCpuMs, gpuFrameMs),
   };
 }
@@ -174,25 +156,10 @@ export function createWorldPerfProbe(params: {
 }): WorldPerfProbe {
   const { engine, scene, readGroundStats, readNetworkMetrics } = params;
   const ring = new WorldPerfFrameRing();
-  const hasCanvas = engine.getRenderingCanvas() !== null;
   const glEngine = engine as unknown as EngineWithGlInfo;
-  const backend: WorldPerfBackend = glEngine.isWebGPU ? 'WebGPU' : 'WebGL2';
-  const renderer = readGpuRendererLabel(engine);
-
-  const supportsGpuTimer =
-    hasCanvas &&
-    typeof glEngine.captureGPUFrameTime === 'function' &&
-    typeof glEngine.getGPUFrameTimeCounter === 'function';
-  let engineInst: EngineInstrumentation | null = null;
-  if (supportsGpuTimer) {
-    const candidate = new EngineInstrumentation(engine);
-    try {
-      candidate.captureGPUFrameTime = true;
-      engineInst = candidate;
-    } catch {
-      candidate.dispose();
-    }
-  }
+  const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
+  const renderer = readGpuRenderer(engine);
+  const engineInst = attachEngineGpuTimer(engine, glEngine);
   const sceneInst = new SceneInstrumentation(scene);
   sceneInst.captureFrameTime = true;
   sceneInst.capturePhysicsTime = true;
@@ -202,22 +169,10 @@ export function createWorldPerfProbe(params: {
   let worldBuildMs = 0;
   let lastRenderEndMs = performance.now();
   const afterRenderObserver = scene.onAfterRenderObservable.add(() => {
-    const nowMs = performance.now();
-    ring.push(nowMs - lastRenderEndMs, nowMs);
-    lastRenderEndMs = nowMs;
+    const now = performance.now();
+    ring.push(now - lastRenderEndMs, now);
+    lastRenderEndMs = now;
   });
-
-  const ctx: SnapshotContext = {
-    scene,
-    ring,
-    engineInst,
-    sceneInst,
-    renderer,
-    backend,
-    readGroundStats,
-    readNetworkMetrics,
-    readSlices: () => ({ logicMs, worldBuildMs }),
-  };
 
   return {
     recordLogicMs: (ms) => {
@@ -230,7 +185,15 @@ export function createWorldPerfProbe(params: {
       ring.reset(performance.now());
       lastRenderEndMs = performance.now();
     },
-    snapshot: () => buildProbeSnapshot(ctx),
+    snapshot: () =>
+      buildSnapshotPayload(scene, sceneInst, engineInst, ring, {
+        renderer,
+        backend,
+        ground: readGroundStats(),
+        network: readNetworkMetrics(),
+        logicMs,
+        worldBuildMs,
+      }),
     dispose: () => {
       scene.onAfterRenderObservable.remove(afterRenderObserver);
       sceneInst.dispose();

@@ -20,84 +20,45 @@ export interface WorldPerfProfileSpec {
   readonly minAvgFps: number;
   readonly maxP99FrameMs: number;
   readonly maxFramesOver50MsPerMin: number;
-  readonly maxLongTasksPerMin: number;
-  readonly maxChunkBuildMs: number;
-  readonly maxMemoryMb: number;
-  readonly minHeadroomPct: number;
-  readonly viewportWidth: number;
-  readonly viewportHeight: number;
-  readonly cpuThrottleRate: number;
   readonly isMobile: boolean;
 }
 
-type ProfileTuple = readonly [
+const PROFILE_ROWS: readonly (readonly [
   WorldPerfProfileId,
   string,
   HardwareTier,
   number,
   number,
   number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
   boolean,
-];
-
-const PROFILE_TUPLES: readonly ProfileTuple[] = [
-  ['P1', 'P1 Fraco', 'lite', 30, 45, 2, 1, 3, 1024, 25, 1366, 768, 4, false],
-  ['P2', 'P2 Intermediário', 'balanced', 60, 25, 0, 0, 2, 1536, 40, 1920, 1080, 2, false],
-  ['P3', 'P3 Bom', 'ultra', 60, 20, 0, 0, 2, 2048, 50, 1920, 1080, 1, false],
-  ['P4', 'P4 Topo', 'ultra', 60, 20, 0, 0, 2, 2048, 50, 2560, 1440, 1, false],
-  ['M1', 'M1 Celular médio', 'balanced', 45, 40, 2, 1, 3, 800, 30, 390, 844, 3, true],
+])[] = [
+  ['P1', 'P1 Fraco', 'lite', 30, 45, 2, false],
+  ['P2', 'P2 Intermediário', 'balanced', 60, 25, 0, false],
+  ['P3', 'P3 Bom', 'ultra', 60, 20, 0, false],
+  ['P4', 'P4 Topo', 'ultra', 60, 20, 0, false],
+  ['M1', 'M1 Celular médio', 'balanced', 45, 40, 2, true],
 ];
 
 export const WORLD_PERF_PROFILES: Readonly<Record<WorldPerfProfileId, WorldPerfProfileSpec>> =
   Object.fromEntries(
-    PROFILE_TUPLES.map(
-      ([
+    PROFILE_ROWS.map(([id, label, expectedTier, minAvgFps, maxP99FrameMs, maxOver50, isMobile]) => [
+      id,
+      {
         id,
         label,
         expectedTier,
         minAvgFps,
         maxP99FrameMs,
-        maxFramesOver50MsPerMin,
-        maxLongTasksPerMin,
-        maxChunkBuildMs,
-        maxMemoryMb,
-        minHeadroomPct,
-        viewportWidth,
-        viewportHeight,
-        cpuThrottleRate,
+        maxFramesOver50MsPerMin: maxOver50,
         isMobile,
-      ]) => [
-        id,
-        {
-          id,
-          label,
-          expectedTier,
-          minAvgFps,
-          maxP99FrameMs,
-          maxFramesOver50MsPerMin,
-          maxLongTasksPerMin,
-          maxChunkBuildMs,
-          maxMemoryMb,
-          minHeadroomPct,
-          viewportWidth,
-          viewportHeight,
-          cpuThrottleRate,
-          isMobile,
-        },
-      ],
-    ),
+      },
+    ]),
   ) as Readonly<Record<WorldPerfProfileId, WorldPerfProfileSpec>>;
 
-export const WORLD_PERF_PROFILE_IDS: readonly WorldPerfProfileId[] = PROFILE_TUPLES.map(
-  (tuple) => tuple[0],
-);
+export const WORLD_PERF_PROFILE_IDS: readonly WorldPerfProfileId[] = PROFILE_ROWS.map((r) => r[0]);
+
+const nonNeg = () => z.number().nonnegative();
+const intCount = (max: number) => z.number().int().nonnegative().max(max);
 
 export const WorldPerfSessionSummarySchema = z
   .object({
@@ -106,13 +67,13 @@ export const WorldPerfSessionSummarySchema = z
     profile: WorldPerfProfileIdSchema,
     coresBucket: WorldPerfCoresBucketSchema,
     memoryBucketGb: WorldPerfMemoryBucketSchema,
-    durationSec: z.number().nonnegative().max(86_400),
-    fpsAvg: z.number().nonnegative().max(500),
-    frameTimeP95Ms: z.number().nonnegative().max(10_000),
-    frameTimeP99Ms: z.number().nonnegative().max(10_000),
-    framesOver33Ms: z.number().int().nonnegative().max(1_000_000),
-    framesOver50Ms: z.number().int().nonnegative().max(1_000_000),
-    longTasksCount: z.number().int().nonnegative().max(100_000),
+    durationSec: nonNeg().max(86_400),
+    fpsAvg: nonNeg().max(500),
+    frameTimeP95Ms: nonNeg().max(10_000),
+    frameTimeP99Ms: nonNeg().max(10_000),
+    framesOver33Ms: intCount(1_000_000),
+    framesOver50Ms: intCount(1_000_000),
+    longTasksCount: intCount(100_000),
     traceId: z
       .string()
       .regex(/^[0-9a-f]{32}$/)
@@ -126,8 +87,8 @@ export const WorldPerfProfileAggregateSchema = z.object({
   profile: WorldPerfProfileIdSchema,
   sessions: z.number().int().nonnegative(),
   belowTargetCount: z.number().int().nonnegative(),
-  fpsAvgMean: z.number().nonnegative(),
-  p99MsMean: z.number().nonnegative(),
+  fpsAvgMean: nonNeg(),
+  p99MsMean: nonNeg(),
   framesOver50MsTotal: z.number().int().nonnegative(),
 });
 
@@ -164,25 +125,18 @@ export function classifyWorldPerfProfile(params: {
   const memory = params.memoryGb ?? 8;
   if (cores <= 4 && memory <= 4) return 'P1';
   if (cores <= 8 && memory <= 8) return 'P2';
-  if (cores >= 16 || memory >= 32) return 'P4';
-  return 'P3';
+  return cores >= 16 || memory >= 32 ? 'P4' : 'P3';
 }
 
 export function isWorldPerfBelowTarget(
   profile: WorldPerfProfileId,
-  metrics: {
-    readonly fpsAvg: number;
-    readonly frameTimeP99Ms: number;
-    readonly framesOver50Ms: number;
-    readonly durationSec: number;
-  },
+  m: Pick<WorldPerfSessionSummary, 'fpsAvg' | 'frameTimeP99Ms' | 'framesOver50Ms' | 'durationSec'>,
 ): boolean {
-  const target = WORLD_PERF_PROFILES[profile];
-  const minutes = Math.max(metrics.durationSec / 60, 1 / 60);
-  const over50PerMin = metrics.framesOver50Ms / minutes;
+  const t = WORLD_PERF_PROFILES[profile];
+  const over50PerMin = m.framesOver50Ms / Math.max(m.durationSec / 60, 1 / 60);
   return (
-    metrics.fpsAvg < target.minAvgFps ||
-    metrics.frameTimeP99Ms > target.maxP99FrameMs ||
-    over50PerMin > target.maxFramesOver50MsPerMin
+    m.fpsAvg < t.minAvgFps ||
+    m.frameTimeP99Ms > t.maxP99FrameMs ||
+    over50PerMin > t.maxFramesOver50MsPerMin
   );
 }

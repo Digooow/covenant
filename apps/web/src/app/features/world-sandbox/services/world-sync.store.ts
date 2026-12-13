@@ -195,10 +195,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
 
   private pruneNetworkMessages(nowMs: number): void {
     const cutoff = nowMs - 1_000;
-    while (
-      this.messageTimestampsMs.length > 0 &&
-      (this.messageTimestampsMs[0] ?? nowMs) < cutoff
-    ) {
+    while (this.messageTimestampsMs.length > 0 && (this.messageTimestampsMs[0] ?? nowMs) < cutoff) {
       this.messageTimestampsMs.shift();
     }
   }

@@ -333,12 +333,18 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
       .toBeGreaterThan(0.2);
     await page.keyboard.up('KeyW');
 
+    await page.keyboard.press('Control+Shift+KeyP');
+    await expect(page.locator('.perf-hud')).toBeVisible();
+    await expect(page.locator('.perf-hud')).toContainText('PerfHUD');
+
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.locator('cov-world-touch-controls')).toBeAttached();
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > globalThis.innerWidth + 1,
     );
     expect(hasOverflow).toBe(false);
+    await page.locator('.perf-hud__btn--close').click();
+    await expect(page.locator('.perf-hud')).toHaveCount(0);
     expect(bff.consoleErrors).toEqual([]);
   });
 

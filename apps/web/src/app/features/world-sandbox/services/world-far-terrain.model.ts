@@ -188,16 +188,17 @@ function appendSkirts(
   return { positions, normals, indices, splat, bounds };
 }
 
-function collectOpenCells(grid: TileGrid): {
-  readonly openMask: Uint8Array;
-  readonly openCount: number;
-} {
-  const { cells } = grid.level;
+export function collectFarTileOpenCells(
+  level: FarTerrainLevel,
+  tile: ChunkKey,
+  covered: ChunkCoverage,
+): { readonly openMask: Uint8Array; readonly openCount: number } {
+  const { cells } = level;
   const openMask = new Uint8Array(cells * cells);
   let openCount = 0;
   for (let row = 0; row < cells; row += 1) {
     for (let col = 0; col < cells; col += 1) {
-      if (isOpenCell(grid, col, row)) {
+      if (isOpenCell({ level, tile, covered }, col, row)) {
         openMask[row * cells + col] = 1;
         openCount += 1;
       }
@@ -254,14 +255,6 @@ function buildFarCellIndices(
     }
   }
   return { indices: state.indices, skirts: state.skirts };
-}
-
-export function collectFarTileOpenCells(
-  level: FarTerrainLevel,
-  tile: ChunkKey,
-  covered: ChunkCoverage,
-): { readonly openMask: Uint8Array; readonly openCount: number } {
-  return collectOpenCells({ level, tile, covered });
 }
 
 export function buildFarTerrainTileFromMask(

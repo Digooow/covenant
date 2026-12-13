@@ -25,7 +25,7 @@ const FAR_TILE_APPLIES_PER_FRAME = 1;
 const FAR_PRIORITY_BASE = 200;
 
 export interface WorldFarTerrain {
-  readonly follow: (center: ChunkKey, allowApply?: boolean) => void;
+  readonly follow: (center: ChunkKey) => void;
   readonly markChunkChanged: (chunk: ChunkKey) => void;
   readonly tileCount: () => number;
   readonly lastRebuildMs: () => number;
@@ -284,9 +284,9 @@ export function createWorldFarTerrain(
   });
   let lastRebuildDurationMs = 0;
   return {
-    follow: (center, allowApply = true) => {
+    follow: (center) => {
       for (const ring of rings) ring.follow(center);
-      let remaining = allowApply ? maxAppliesPerFrame : 0;
+      let remaining = maxAppliesPerFrame;
       let rebuiltMs = 0;
       for (const ring of rings) {
         const res = ring.step(remaining);

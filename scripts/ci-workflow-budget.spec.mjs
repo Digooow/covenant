@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { findUnreapedNamedContainers } from './ci-parity-checks.mjs';
+import {
+  findFalsyExpressionBranches,
+  findUnreapedNamedContainers,
+  validateWorkflowsRunnerHygiene,
+} from './ci-parity-checks.mjs';
 import {
   findSilentCatchBlocks,
   findUnprotectedBabylonMounts,
@@ -105,6 +109,38 @@ test('named CI containers are removed before reuse on the persistent self-hosted
     [],
   );
   assert.match(readWorkflow('ci.yml'), /if: always\(\)\n\s+run: docker rm -f covenant-ci-s3/);
+});
+
+test('workflow expressions never short-circuit falsy values in && ... || branches', () => {
+  assert.equal(
+    findFalsyExpressionBranches(
+      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && 0 || 1 }}",
+      'ci.yml',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findFalsyExpressionBranches(
+      "          flag: ${{ vars.ENABLED == 'true' && false || true }}",
+      'ci.yml',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findFalsyExpressionBranches(
+      "          val: ${{ vars.ENABLED == 'true' && '' || 'fallback' }}",
+      'ci.yml',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    findFalsyExpressionBranches(
+      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      'ci.yml',
+    ),
+    [],
+  );
+  assert.deepEqual(validateWorkflowsRunnerHygiene(REPO_ROOT), []);
 });
 
 test('MEL-33 — guardrails block *Unsafe SQL, silent catches, unprotected Babylon mounts, non-loopback Compose ports and root runtime deps', () => {

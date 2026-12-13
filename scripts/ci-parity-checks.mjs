@@ -9,6 +9,10 @@ import {
   validateComposeLoopbackPorts,
   validateRootDependenciesHygiene,
 } from './security-parity-checks.mjs';
+import {
+  validateDeployWorkflowAndEdgeConfig,
+  validateWorkflowsRunnerHygiene,
+} from './workflow-parity-checks.mjs';
 
 export {
   findLongDockerfileRunLines,
@@ -22,53 +26,16 @@ export {
   scanRepositorySecrets,
   scanSecretsContent,
 } from './secrets-parity-checks.mjs';
+export {
+  findFalsyExpressionBranches,
+  findUnreapedNamedContainers,
+  validateCiWorkflowCodeqlGate,
+  validateCiWorkflowSonarGate,
+  validateDeployWorkflowAndEdgeConfig,
+  validateWorkflowsRunnerHygiene,
+} from './workflow-parity-checks.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
-
-function validateRequiredTokens(filePath, missingMessage, tokens, formatError) {
-  if (!fs.existsSync(filePath)) return [missingMessage];
-  const content = fs.readFileSync(filePath, 'utf8');
-  return tokens.filter((token) => !content.includes(token)).map((token) => formatError(token));
-}
-
-function findInlineSecretConditions(filePath, workflowName) {
-  if (!fs.existsSync(filePath)) return [];
-  return fs
-    .readFileSync(filePath, 'utf8')
-    .split(/\r?\n/)
-    .filter((line) => /^\s*if:/.test(line) && line.includes('secrets.'))
-    .map(
-      (line) =>
-        `${workflowName} must not reference secrets.* inside an if: condition -> ${line.trim()}`,
-    );
-}
-
-export function findUnreapedNamedContainers(content, workflowName) {
-  const errors = [];
-  for (const match of content.matchAll(/docker run -d --name (\S+)/g)) {
-    const name = match[1];
-    const removal = content.indexOf(`docker rm -f ${name}`);
-    if (removal === -1 || removal > (match.index ?? 0)) {
-      errors.push(
-        `${workflowName} must run "docker rm -f ${name}" before "docker run --name ${name}" (self-hosted runners keep containers between jobs).`,
-      );
-    }
-  }
-  return errors;
-}
-
-export function validateWorkflowsRunnerHygiene(repoRoot) {
-  const workflowsDir = path.join(repoRoot, '.github', 'workflows');
-  if (!fs.existsSync(workflowsDir)) {
-    return [];
-  }
-  return fs
-    .readdirSync(workflowsDir)
-    .filter((name) => name.endsWith('.yml'))
-    .flatMap((name) =>
-      findUnreapedNamedContainers(fs.readFileSync(path.join(workflowsDir, name), 'utf8'), name),
-    );
-}
 
 function validatePrismaMigrations(migrationsDir) {
   if (!fs.existsSync(migrationsDir)) {
@@ -144,56 +111,6 @@ export function validatePrismaSchema(repoRoot) {
   ];
 }
 
-function validateEdgeRoutesFile(routesPath) {
-  if (!fs.existsSync(routesPath)) {
-    return ['Missing apps/web/public/_routes.json.'];
-  }
-  const errors = [];
-  try {
-    const parsed = JSON.parse(fs.readFileSync(routesPath, 'utf8'));
-    if (!Array.isArray(parsed.include) || parsed.include.length === 0) {
-      errors.push('apps/web/public/_routes.json must define non-empty include array.');
-    }
-    if (!Array.isArray(parsed.exclude)) {
-      errors.push('apps/web/public/_routes.json must define exclude array.');
-    }
-  } catch (error) {
-    errors.push(`Invalid JSON in apps/web/public/_routes.json: ${error?.message ?? error}`);
-  }
-  return errors;
-}
-
-export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
-  const deployPath = path.join(repoRoot, '.github', 'workflows', 'deploy.yml');
-  const headersPath = path.join(repoRoot, 'apps', 'web', 'public', '_headers');
-  const routesPath = path.join(repoRoot, 'apps', 'web', 'public', '_routes.json');
-
-  return [
-    ...validateRequiredTokens(
-      deployPath,
-      'Missing .github/workflows/deploy.yml.',
-      [
-        'file: infra/docker/api.Dockerfile',
-        'prisma migrate deploy',
-        'id: db-secret',
-        'npm run audit:ui',
-        'needs: [changes, deploy-api-azure]',
-        'node scripts/ci-changed-areas.mjs --mode=deploy',
-        'wrangler-action',
-      ],
-      (token) => `deploy.yml missing required invariant: ${token}`,
-    ),
-    ...findInlineSecretConditions(deployPath, 'deploy.yml'),
-    ...validateRequiredTokens(
-      headersPath,
-      'Missing apps/web/public/_headers.',
-      ['Strict-Transport-Security:', 'X-Content-Type-Options: nosniff', 'Content-Security-Policy:'],
-      (directive) => `apps/web/public/_headers missing ${directive}`,
-    ),
-    ...validateEdgeRoutesFile(routesPath),
-  ];
-}
-
 function resolveSarifLevel(result) {
   const suppressed = Array.isArray(result?.suppressions) && result.suppressions.length > 0;
   if (suppressed || result?.kind === 'informational' || result?.kind === 'pass') {
@@ -254,42 +171,6 @@ export function validateCodeqlSarifDirectory(sarifDir) {
     }
   }
   return errors;
-}
-
-export function validateCiWorkflowSonarGate(repoRoot) {
-  const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
-  return [
-    ...validateRequiredTokens(
-      ciPath,
-      'Missing .github/workflows/ci.yml.',
-      [
-        "fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && 0 || 1 }}",
-        'if: github.event.repository.private == true',
-        '-Dproject.settings=.sonarcloud.properties',
-        "vars.SONAR_ORGANIZATION || 'digooow'",
-        "vars.SONAR_PROJECT_KEY || 'Digooow_covenant'",
-        'node scripts/sonar-quality-gate.mjs $ARGS',
-      ],
-      (token) => `ci.yml missing SonarQube gate invariant: ${token}`,
-    ),
-    ...findInlineSecretConditions(ciPath, 'ci.yml'),
-  ];
-}
-
-export function validateCiWorkflowCodeqlGate(repoRoot) {
-  const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
-  return validateRequiredTokens(
-    ciPath,
-    'Missing .github/workflows/ci.yml.',
-    [
-      'github/codeql-action/init@v4',
-      'github/codeql-action/analyze@v4',
-      'output: codeql-results',
-      'ENABLE_CODEQL_UPLOAD',
-      'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',
-    ],
-    (token) => `ci.yml missing CodeQL SAST gate invariant: ${token}`,
-  );
 }
 
 function recordCheckResult(failures, prefix, errors, okMessage) {

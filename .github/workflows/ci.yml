@@ -199,7 +199,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && 0 || 1 }}
+          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}
 
       - name: Validate SonarCloud token requirement on private repositories
         if: github.event.repository.private == true

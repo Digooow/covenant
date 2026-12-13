@@ -18,6 +18,7 @@ import {
   parseGithubSlug,
 } from './remote-env.mjs';
 import { checkTypeScriptParity } from './sonar-parity-rules.mjs';
+import { resolveHostUrl } from './sonar-quality-gate.mjs';
 
 test('remote-env — parses .env lines and loads unset keys without overwriting shell env', () => {
   assert.equal(parseDotEnvLine('   # comment'), null);
@@ -132,11 +133,28 @@ test('ci-remote-status — extracts clean error excerpts, selects runs, and enri
 
 test('ci-remote-status & remote-env pass SonarCloud JS/TS parity rules', () => {
   const repoRoot = path.resolve(import.meta.dirname, '..');
-  for (const fileName of ['remote-env.mjs', 'ci-remote-status.mjs']) {
+  for (const fileName of ['remote-env.mjs', 'ci-remote-status.mjs', 'sonar-quality-gate.mjs']) {
     const rel = `scripts/${fileName}`;
     const src = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     assert.deepEqual(checkTypeScriptParity(rel, src), []);
   }
+});
+
+test('sonar-quality-gate — normalizes SONAR_HOST_URL wrappers and rejects unsafe/invalid URLs', () => {
+  assert.equal(resolveHostUrl('', '   '), 'https://sonarcloud.io');
+  assert.equal(resolveHostUrl('https://sonarcloud.io///', ''), 'https://sonarcloud.io');
+  assert.equal(
+    resolveHostUrl('', '[https://sonarcloud.io](https://sonarcloud.io)'),
+    'https://sonarcloud.io',
+  );
+  assert.equal(resolveHostUrl('', '[SonarCloud](https://sonarcloud.io/)'), 'https://sonarcloud.io');
+  assert.equal(resolveHostUrl('', '"https://sonarcloud.io"'), 'https://sonarcloud.io');
+  assert.equal(resolveHostUrl('', "'https://sonarcloud.io'"), 'https://sonarcloud.io');
+  assert.equal(resolveHostUrl('', '<https://sonarcloud.io>'), 'https://sonarcloud.io');
+  assert.equal(resolveHostUrl('', 'http://127.0.0.1:9000/'), 'http://127.0.0.1:9000');
+  assert.equal(resolveHostUrl('', 'http://localhost:9000'), 'http://localhost:9000');
+  assert.throws(() => resolveHostUrl('', 'http://sonarcloud.io'), /Unsafe SONAR_HOST_URL protocol/);
+  assert.throws(() => resolveHostUrl('', 'not-a-url'), /Invalid SONAR_HOST_URL/);
 });
 
 test('CI Web stability invariants — no deep @babylonjs/core vi.mock and safe headless pointer lock', () => {

@@ -143,14 +143,53 @@ function inferProjectKeyFromGit() {
   return slug ? slug.replace('/', '_') : '';
 }
 
-function resolveHostUrl(cliHost) {
-  const raw = cliHost || process.env.SONAR_HOST_URL || DEFAULT_SONAR_HOST;
-  const parsed = new URL(raw);
+function unwrapMarkdownLink(value) {
+  if (!value.startsWith('[') || !value.endsWith(')')) {
+    return { value, unwrappedMarkdown: false };
+  }
+  const sep = value.indexOf('](');
+  if (sep <= 0) {
+    return { value, unwrappedMarkdown: false };
+  }
+  const target = value.slice(sep + 2, -1).trim();
+  if (!target) {
+    return { value, unwrappedMarkdown: false };
+  }
+  return { value: target, unwrappedMarkdown: true };
+}
+
+function unwrapEnclosingPair(value, openChar, closeChar) {
+  if (value.length >= 2 && value.startsWith(openChar) && value.endsWith(closeChar)) {
+    return value.slice(1, -1).trim();
+  }
+  return value;
+}
+
+export function resolveHostUrl(cliHost, envHost = process.env.SONAR_HOST_URL) {
+  const raw = (cliHost || envHost || '').trim() || DEFAULT_SONAR_HOST;
+  let candidate = unwrapEnclosingPair(raw, '"', '"');
+  candidate = unwrapEnclosingPair(candidate, "'", "'");
+  candidate = unwrapEnclosingPair(candidate, '<', '>');
+  const markdownResult = unwrapMarkdownLink(candidate);
+  candidate = markdownResult.value;
+  if (markdownResult.unwrappedMarkdown) {
+    console.warn(
+      `[sonar-gate] SONAR_HOST_URL está em formato Markdown (${raw}); atualize a variável nas Repository Variables para a URL pura ${trimTrailingSlashes(candidate)}.`,
+    );
+  }
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error(
+      `Invalid SONAR_HOST_URL "${raw}": expected a valid https:// URL (e.g. ${DEFAULT_SONAR_HOST}).`,
+    );
+  }
   const isLoopback = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
   if (parsed.protocol !== 'https:' && !isLoopback) {
     throw new Error(`Unsafe SONAR_HOST_URL protocol: ${parsed.protocol}`);
   }
-  return trimTrailingSlashes(raw);
+  return trimTrailingSlashes(candidate);
 }
 
 function resolveProjectKey(cliProject, propsKey) {

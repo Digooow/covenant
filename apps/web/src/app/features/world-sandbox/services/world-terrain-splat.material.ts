@@ -37,12 +37,12 @@ const CARPET_UNIFORM = 'terrainCarpet';
 export const TERRAIN_CARPET = {
   LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
   DRY_LAYER: 'grama-seca',
-  NEAR_SHARE: 0.28,
-  FAR_SHARE: 0.68,
-  GAIN: 0.8,
+  NEAR_SHARE: 0.34,
+  FAR_SHARE: 0.8,
+  GAIN: 0.94,
   DEFAULT_REACH_M: 160,
-  REACH_START_SHARE: 0.7,
-  STROKE_TILE_SHARE: 0.5,
+  REACH_START_SHARE: 0.35,
+  STROKE_TILE_SHARE: 0.42,
 } as const;
 
 const glslVec3 = (hex: string): string => {
@@ -91,7 +91,8 @@ vec3 terrainCarpetColor(vec3 position, float dry) {
   field = mix(field, field * vec3(1.45, 1.0, 0.6), dry);
   float tile = terrainTileFor(${GRASS_LAYER_INDEX}) * ${TERRAIN_CARPET.STROKE_TILE_SHARE.toFixed(2)};
   float stroke = dot(texture(${TERRAIN_SAMPLER}, vec3(p / tile, float(${GRASS_LAYER_INDEX}))).rgb, vec3(0.3333));
-  return field * (0.8 + stroke * 0.5) * ${CARPET_UNIFORM}.z;
+  float fine = dot(texture(${TERRAIN_SAMPLER}, vec3(p / (tile * 0.42) + 0.23, float(${GRASS_LAYER_INDEX}))).rgb, vec3(0.3333));
+  return field * (0.76 + stroke * 0.36 + fine * 0.22) * ${CARPET_UNIFORM}.z;
 }
 vec3 terrainLayerColor(int layer, vec3 position, vec3 normal) {
   float tileMetres = terrainTileFor(layer);

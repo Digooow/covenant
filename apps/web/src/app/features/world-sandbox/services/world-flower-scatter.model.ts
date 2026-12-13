@@ -52,10 +52,10 @@ const BLOOM_POOL: readonly FlowerSpecies[] = [
 ];
 
 export const FLOWER_RULES = {
-  WEED_BASELINE: 0.14,
-  SCALE_MIN: 1.25,
-  SCALE_SPAN: 0.75,
-  FAR_SCALE: 1.4,
+  WEED_BASELINE: 0.24,
+  SCALE_MIN: 0.9,
+  SCALE_SPAN: 0.5,
+  FAR_SCALE: 1.25,
   PATCH_M: 6,
   PATCH_LOYALTY: 0.7,
   SINK_M: 0.02,

@@ -173,7 +173,7 @@ test('Suite 9b — Herói Tripo Aventureiro A sem root motion horizontal e com l
   assert.ok(arm && boneRoot && hipIdx >= 0);
 
   const animNames = new Set((gltf.animations ?? []).map((a) => a.name));
-  for (const required of ['idle', 'walk', 'run']) {
+  for (const required of ['idle', 'walk', 'run', 'sprint', 'jump']) {
     assert.equal(animNames.has(required), true, `Animação ${required} ausente no herói`);
   }
 

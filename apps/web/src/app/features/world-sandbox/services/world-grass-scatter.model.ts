@@ -6,20 +6,18 @@ import {
   type InstanceBatch,
   type SampleGrid,
   type TileKey,
+  buildTileSurfaceData,
   cellCount,
   cellCover,
   jitter,
   tileSampleGrid,
 } from './world-grass-batch.model';
 import { roadWeightAt } from './world-terrain-surface.model';
-import { samplePaddedHeights } from './world-terrain-heightfield.model';
 import { scatterFlowers } from './world-flower-scatter.model';
 import {
   type GrassProfile,
-  type GroundCover,
   NEAR_GRID,
   coverNoise,
-  groundCoverFromSample,
   shaftForestAt,
 } from './world-ground-cover.model';
 
@@ -28,6 +26,7 @@ export { MATRIX_FLOATS, TINT_FLOATS } from './world-grass-batch.model';
 
 export interface TileScatter {
   readonly grass: InstanceBatch;
+  readonly turf: InstanceBatch;
   readonly flowers: InstanceBatch;
   readonly ferns: InstanceBatch;
   readonly shafts: InstanceBatch;
@@ -139,29 +138,64 @@ function scatterGrass(cell: CellContext, out: BatchWriter): void {
   }
 }
 
-function scatterLowGrass(cell: CellContext, out: BatchWriter): void {
-  const count = cellCount(cell, cell.profile.lowPerM2, cell.cover.bare);
+function scatterShortLayer(
+  cell: CellContext,
+  out: BatchWriter,
+  spec: {
+    readonly share: number;
+    readonly salt: number;
+    readonly scale: readonly [number, number];
+    readonly height: readonly [number, number];
+    readonly dryMix: number;
+    readonly tone: readonly [number, number, number];
+  },
+): void {
+  const count = cellCount(cell, cell.profile.lowPerM2, spec.share);
   for (let i = 0; i < count; i += 1) {
-    const spot = jitter(cell, i, 60);
+    const spot = jitter(cell, i, spec.salt);
     if (!spot) continue;
     const [x, z] = spot;
-    const scale = SCATTER.LOW_SCALE_MIN + coverNoise(x, z, 61) * SCATTER.LOW_SCALE_SPAN;
-    const height = SCATTER.LOW_HEIGHT_M + coverNoise(x, z, 62) * SCATTER.LOW_HEIGHT_SPAN_M;
+    const scale = spec.scale[0] + coverNoise(x, z, spec.salt + 1) * spec.scale[1];
+    const height = spec.height[0] + coverNoise(x, z, spec.salt + 2) * spec.height[1];
     out.add(
       x,
       cell.grid.at(x, z) - SCATTER.SINK_M,
       z,
-      coverNoise(x + 0.3, z - 0.7, i + 63) * FULL_TURN,
+      coverNoise(x + 0.3, z - 0.7, i + spec.salt + 3) * FULL_TURN,
       scale,
       height,
     );
-    const [r, g, b] = grassTint(x, z, 0);
-    out.tint(r * SCATTER.LOW_TONE, g * SCATTER.LOW_TONE, b * SCATTER.LOW_TONE, 1);
+    const [r, g, b] = grassTint(x, z, spec.dryMix);
+    out.tint(r * spec.tone[0], g * spec.tone[1], b * spec.tone[2], 1);
   }
 }
 
+function scatterLowGrass(cell: CellContext, out: BatchWriter): void {
+  scatterShortLayer(cell, out, {
+    share: cell.cover.bare,
+    salt: 60,
+    scale: [SCATTER.LOW_SCALE_MIN, SCATTER.LOW_SCALE_SPAN],
+    height: [SCATTER.LOW_HEIGHT_M, SCATTER.LOW_HEIGHT_SPAN_M],
+    dryMix: 0,
+    tone: [SCATTER.LOW_TONE, SCATTER.LOW_TONE, SCATTER.LOW_TONE],
+  });
+}
+
+function scatterTurf(cell: CellContext, out: BatchWriter): void {
+  const { cover } = cell;
+  const dryMix = Math.min(1, cover.dry / Math.max(0.01, cover.lush + cover.dry));
+  scatterShortLayer(cell, out, {
+    share: Math.min(1, cover.lush + cover.dry + cover.bare * 0.85),
+    salt: 45,
+    scale: [0.92, 0.48],
+    height: [0.78, 0.38],
+    dryMix,
+    tone: [0.9, 0.92, 0.88],
+  });
+}
+
 function scatterFerns(cell: CellContext, out: BatchWriter): void {
-  const count = cellCount(cell, cell.profile.undergrowthPerM2, cell.cover.forest ** 2);
+  const count = cellCount(cell, cell.profile.undergrowthPerM2, Math.pow(cell.cover.forest, 1.35));
   for (let i = 0; i < count; i += 1) {
     const spot = jitter(cell, i, 90);
     if (!spot) continue;
@@ -198,64 +232,6 @@ function scatterShaft(
   return out.build();
 }
 
-function buildTileSurfaceData(
-  layout: WorldMapLayout,
-  tile: TileKey,
-  profile: GrassProfile,
-): { readonly grid: HeightGrid; readonly covers: readonly (GroundCover | null)[] } {
-  const { tileM, sampleM } = profile.grid;
-  const steps = tileM / sampleM;
-  const originX = tile.tx * tileM;
-  const originZ = tile.tz * tileM;
-  const { padded, biomes } = samplePaddedHeights(layout, {
-    originX,
-    originZ,
-    cellsX: steps,
-    cellsZ: steps,
-    stepX: sampleM,
-    stepZ: sampleM,
-  });
-  const padSpan = steps + 3;
-  const interiorSpan = steps + 1;
-  const covers = Array.from<GroundCover | null>({ length: interiorSpan * interiorSpan });
-  const inv2 = 1 / (2 * sampleM);
-  for (let iz = 0; iz <= steps; iz += 1) {
-    const z = originZ + iz * sampleM;
-    const padRow = (iz + 1) * padSpan;
-    for (let ix = 0; ix <= steps; ix += 1) {
-      const idx = iz * interiorSpan + ix;
-      const height = padded[padRow + ix + 1] ?? 0;
-      const dx = ((padded[padRow + ix + 2] ?? height) - (padded[padRow + ix] ?? height)) * inv2;
-      const dz =
-        ((padded[padRow + padSpan + ix + 1] ?? height) -
-          (padded[padRow - padSpan + ix + 1] ?? height)) *
-        inv2;
-      const b = biomes[idx];
-      covers[idx] = b
-        ? groundCoverFromSample(layout, { x: originX + ix * sampleM, z }, height, { dx, dz }, b)
-        : null;
-    }
-  }
-  const read = (ix: number, iz: number) =>
-    padded[(Math.min(steps, iz) + 1) * padSpan + Math.min(steps, ix) + 1] ?? 0;
-  return {
-    covers,
-    grid: {
-      at: (x, z) => {
-        const fx = Math.max(0, Math.min(steps, (x - originX) / sampleM));
-        const fz = Math.max(0, Math.min(steps, (z - originZ) / sampleM));
-        const ix = Math.floor(fx);
-        const iz = Math.floor(fz);
-        const u = fx - ix;
-        const v = fz - iz;
-        const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
-        const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
-        return top * (1 - v) + bottom * v;
-      },
-    },
-  };
-}
-
 function roadMask(layout: WorldMapLayout, tile: TileKey, profile: GrassProfile): SampleGrid {
   return tileSampleGrid(tile, [profile.grid.tileM, profile.grid.roadM], (point) =>
     roadWeightAt(layout, point, sampleBiomeWeights(layout, point)),
@@ -273,6 +249,7 @@ export function scatterGrassTile(
   const road = roadMask(layout, tile, profile);
   const writers = {
     grass: new BatchWriter(),
+    turf: new BatchWriter(),
     flowers: new BatchWriter(),
     ferns: new BatchWriter(),
   };
@@ -287,12 +264,14 @@ export function scatterGrassTile(
       const cell: CellContext = { cx, cz, ...merged, road, grid, profile };
       scatterGrass(cell, writers.grass);
       scatterLowGrass(cell, writers.grass);
+      if (!far || profile.lowPerM2 >= 1) scatterTurf(cell, writers.turf);
       scatterFlowers(cell, writers.flowers, far);
       scatterFerns(cell, writers.ferns);
     }
   }
   return {
     grass: writers.grass.build(),
+    turf: writers.turf.build(),
     flowers: writers.flowers.build(),
     ferns: writers.ferns.build(),
     shafts: scatterShaft(layout, tile, profile, grid),

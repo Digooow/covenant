@@ -50,19 +50,19 @@ const treeModel = (species: string, heightM: number): NatureModel => ({
 });
 
 const TREES = {
-  carvalho: treeModel('carvalho', 7.4),
-  jovem: treeModel('jovem-fino', 5.8),
-  retorcido: treeModel('retorcido', 6.4),
-  raizes: treeModel('raizes', 7.8),
-  bordo: treeModel('bordo-misto', 7),
-  ipeAmarelo: treeModel('ipe-amarelo', 7.2),
-  ipeRoxo: treeModel('ipe-roxo', 7),
-  cerejeira: treeModel('cerejeira', 6.2),
-  betula: treeModel('betula', 8.4),
-  pinheiro: treeModel('pinheiro', 9.6),
-  salgueiro: treeModel('salgueiro', 7.6),
-  acacia: treeModel('acacia', 7.4),
-  gigante: treeModel('gigante', 9.8),
+  carvalho: treeModel('carvalho', 8.4),
+  jovem: treeModel('jovem-fino', 6.4),
+  retorcido: treeModel('retorcido', 7.2),
+  raizes: treeModel('raizes', 8.6),
+  bordo: treeModel('bordo-misto', 7.8),
+  ipeAmarelo: treeModel('ipe-amarelo', 7.8),
+  ipeRoxo: treeModel('ipe-roxo', 7.6),
+  cerejeira: treeModel('cerejeira', 6.8),
+  betula: treeModel('betula', 9),
+  pinheiro: treeModel('pinheiro', 10.2),
+  salgueiro: treeModel('salgueiro', 8.4),
+  acacia: treeModel('acacia', 8),
+  gigante: treeModel('gigante', 10.4),
 } as const;
 
 const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
@@ -126,21 +126,21 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
 };
 
 export const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number, number]>> = {
-  grass: [40, 58],
-  flowers: [40, 58],
-  tallGrass: [46, 64],
-  reed: [46, 64],
-  fern: [54, 74],
-  bush: [74, 98],
+  grass: [64, 92],
+  flowers: [64, 92],
+  tallGrass: [74, 106],
+  reed: [74, 106],
+  fern: [78, 110],
+  bush: [110, 148],
 };
 
 export const NATURE_CULL_DISTANCE_M: Partial<Record<SceneryKind, number>> = {
-  grass: 62,
-  tallGrass: 68,
-  reed: 68,
-  flowers: 62,
-  fern: 78,
-  bush: 102,
+  grass: 96,
+  tallGrass: 110,
+  reed: 110,
+  flowers: 96,
+  fern: 114,
+  bush: 152,
 };
 
 const NATURE_LOOK = {
@@ -258,13 +258,14 @@ export async function loadNatureKit(
   const templates = new Map<NatureModel, Mesh>();
   const lodTemplates = new Map<NatureModel, Mesh>();
   const paintedModels = tier === 'lite' ? [] : models.filter((model) => Boolean(model.painted));
+  const lodTier: HardwareTier = tier === 'ultra' ? 'balanced' : 'lite';
 
   await Promise.all([
     ...models.map(async (model) =>
       templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
     ),
     ...paintedModels.map(async (model) =>
-      lodTemplates.set(model, await loadTemplate(scene, model, ['lite', loadContainer])),
+      lodTemplates.set(model, await loadTemplate(scene, model, [lodTier, loadContainer])),
     ),
   ]);
 

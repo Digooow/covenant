@@ -1,4 +1,9 @@
-import { type AvatarLocomotion, WORLD_SYNC_LIMITS } from '@covenant/shared';
+import {
+  type AvatarLocomotion,
+  type CharacterKitClip,
+  WORLD_SYNC_LIMITS,
+  characterKitClipFor,
+} from '@covenant/shared';
 import type { WorldMoveInputState } from '../../../core/engine-ports/world-sandbox.port';
 
 export interface DashAxis {
@@ -49,9 +54,12 @@ export const CHIBI_MOVEMENT = {
   MOVING_THRESHOLD_MPS: 0.15,
   WALK_CLIP_REFERENCE_MPS: 2,
   RUN_CLIP_REFERENCE_MPS: 4,
+  SPRINT_CLIP_REFERENCE_MPS: 9.5,
   RUN_THRESHOLD_MPS: 3,
+  SPRINT_THRESHOLD_MPS: 9.2,
+  PLAYBACK_EXPONENT: 0.55,
   MIN_PLAYBACK_SCALE: 0.75,
-  MAX_PLAYBACK_SCALE: 2.6,
+  MAX_PLAYBACK_SCALE: 1.55,
 } as const;
 
 const TAU = Math.PI * 2;
@@ -223,14 +231,30 @@ export function resolveLocomotion(params: {
   return params.planarSpeed > CHIBI_MOVEMENT.RUN_THRESHOLD_MPS ? 'run' : 'walk';
 }
 
-export function locomotionPlaybackScale(locomotion: AvatarLocomotion, planarSpeed: number): number {
+export function resolveLocomotionClip(
+  locomotion: AvatarLocomotion,
+  planarSpeed: number,
+): CharacterKitClip {
+  if (locomotion === 'run' && planarSpeed >= CHIBI_MOVEMENT.SPRINT_THRESHOLD_MPS) {
+    return 'sprint';
+  }
+  return characterKitClipFor(locomotion);
+}
+
+export function locomotionPlaybackScale(
+  locomotion: AvatarLocomotion,
+  planarSpeed: number,
+  clip?: CharacterKitClip,
+): number {
   if (locomotion !== 'walk' && locomotion !== 'run') return 1;
-  const reference =
-    locomotion === 'walk'
-      ? CHIBI_MOVEMENT.WALK_CLIP_REFERENCE_MPS
-      : CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS;
+  const activeClip = clip ?? resolveLocomotionClip(locomotion, planarSpeed);
+  let reference: number = CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS;
+  if (locomotion === 'walk') reference = CHIBI_MOVEMENT.WALK_CLIP_REFERENCE_MPS;
+  else if (activeClip === 'sprint') reference = CHIBI_MOVEMENT.SPRINT_CLIP_REFERENCE_MPS;
+  const ratio = Math.max(0.01, planarSpeed / reference);
+  const scaled = Math.pow(ratio, CHIBI_MOVEMENT.PLAYBACK_EXPONENT);
   return Math.min(
     CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE,
-    Math.max(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE, planarSpeed / reference),
+    Math.max(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE, scaled),
   );
 }

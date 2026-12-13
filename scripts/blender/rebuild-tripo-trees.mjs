@@ -26,9 +26,9 @@ const GLTFPACK_CLI = path.join(REPO_ROOT, 'node_modules', 'gltfpack', 'cli.js');
 const NEED_GLTFPACK_MARKER = 'PATH_A_RESULT:NEED_GLTFPACK';
 
 const TIERS = [
-  { name: 'ultra', directTris: 6000, packTris: 7000, texSize: 1024 },
-  { name: 'balanced', directTris: 2800, packTris: 2800, texSize: 512 },
-  { name: 'lite', directTris: 1100, packTris: 1100, texSize: 256 },
+  { name: 'ultra', directTris: 14000, packTris: 14000, texSize: 1024, webpQuality: 92 },
+  { name: 'balanced', directTris: 6500, packTris: 6500, texSize: 1024, webpQuality: 88 },
+  { name: 'lite', directTris: 2400, packTris: 2400, texSize: 512, webpQuality: 84 },
 ];
 
 const SPECIES = [
@@ -108,6 +108,7 @@ function buildOneTree(blenderExe, tmpDir, entry, tier) {
     String(tier.directTris),
     String(tier.texSize),
     'none',
+    String(tier.webpQuality),
   ]);
   if (!directOut.includes(NEED_GLTFPACK_MARKER)) {
     const finalTris = readGlbTriangleCount(outPath);
@@ -122,6 +123,7 @@ function buildOneTree(blenderExe, tmpDir, entry, tier) {
     String(tier.packTris),
     String(tier.texSize),
     tmpLow,
+    String(tier.webpQuality),
   ]);
   fs.rmSync(tmpLow, { force: true });
   console.log(`[OK emit]   ${slug}-${tier.name}: ${lowTris} tris (${tier.texSize}px)`);

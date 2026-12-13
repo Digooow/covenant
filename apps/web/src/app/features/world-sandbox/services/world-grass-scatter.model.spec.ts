@@ -19,12 +19,14 @@ const TRAIL_POINT = { x: -54, z: 0 };
 function grassOnTrailCore(profile: GrassProfile): number {
   const { tileM } = profile.grid;
   const tile = { tx: Math.floor(TRAIL_POINT.x / tileM), tz: Math.floor(TRAIL_POINT.z / tileM) };
-  const { grass } = scatterGrassTile(layout, tile, profile);
+  const { grass, turf } = scatterGrassTile(layout, tile, profile);
   let onTrail = 0;
-  for (let i = 0; i < grass.count; i += 1) {
-    const x = grass.matrices[i * MATRIX_FLOATS + 12] ?? 0;
-    const z = grass.matrices[i * MATRIX_FLOATS + 14] ?? 0;
-    if (roadWeightAt(layout, { x, z }) > 0.9) onTrail += 1;
+  for (const batch of [grass, turf]) {
+    for (let i = 0; i < batch.count; i += 1) {
+      const x = batch.matrices[i * MATRIX_FLOATS + 12] ?? 0;
+      const z = batch.matrices[i * MATRIX_FLOATS + 14] ?? 0;
+      if (roadWeightAt(layout, { x, z }) > 0.9) onTrail += 1;
+    }
   }
   return onTrail;
 }
@@ -33,9 +35,10 @@ const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const meadow = { tx: -39, tz: 2 };
 
 describe('Grass scatter model', () => {
-  it('fills a meadow tile with grass clumps and tinted flowers', () => {
+  it('fills a meadow tile with grass clumps, low turf and tinted flowers', () => {
     const scatter = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     expect(scatter.grass.count).toBeGreaterThan(100);
+    expect(scatter.turf.count).toBeGreaterThan(80);
     expect(scatter.grass.matrices).toHaveLength(scatter.grass.count * MATRIX_FLOATS);
     expect(scatter.grass.tints).toHaveLength(scatter.grass.count * TINT_FLOATS);
     expect(scatter.flowers.count).toBeGreaterThan(0);

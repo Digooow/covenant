@@ -5,7 +5,7 @@ import {
 } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type { CharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type { RemoteAvatarView } from '../../../core/engine-ports/world-sandbox.port';
-import { locomotionPlaybackScale } from './chibi-locomotion.model';
+import { locomotionPlaybackScale, resolveLocomotionClip } from './chibi-locomotion.model';
 import { REMOTE_AVATAR_LOD } from './local-avatar.slot';
 
 const SPEED_SMOOTHING_PER_SEC = 8;
@@ -69,11 +69,8 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
         speeds.set(view.accountId, speed);
         avatar.root.position.set(view.position.x, view.position.y, view.position.z);
         avatar.root.rotation.y = view.yawRad;
-        avatar.animate(
-          view.locomotion,
-          reducedMotion,
-          locomotionPlaybackScale(view.locomotion, speed),
-        );
+        const clip = resolveLocomotionClip(view.locomotion, speed);
+        avatar.play(clip, reducedMotion, locomotionPlaybackScale(view.locomotion, speed, clip));
       }
       for (const [accountId, avatar] of avatars) {
         if (seen.has(accountId)) continue;

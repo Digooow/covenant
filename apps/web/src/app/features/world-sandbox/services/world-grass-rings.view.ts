@@ -13,6 +13,7 @@ import {
   fernGeometry,
   grassClumpGeometry,
   lightShaftGeometry,
+  lowTurfGeometry,
 } from './world-grass-geometry.model';
 import { type TileKey, type TileScatter } from './world-grass-scatter.model';
 import {
@@ -88,6 +89,14 @@ function outerRing(
     innerM: inner.radiusM - cross,
     kits: {
       grass: tinted(grassClumpGeometry(profile.blades, profile.widen, 1), material('grass', false)),
+      ...(ringIndex === 1
+        ? {
+            turf: tinted(
+              lowTurfGeometry(Math.max(5, profile.blades), profile.widen),
+              material('turf', false),
+            ),
+          }
+        : {}),
       flowers: tinted(flowerKitGeometry('florSilvestre'), material('flower', true)),
     },
   };
@@ -114,6 +123,7 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
     innerM: 0,
     kits: {
       grass: tinted(grassClumpGeometry(near.blades, 1, 2), nearGrass),
+      turf: tinted(lowTurfGeometry(Math.max(8, Math.round(near.blades * 0.75)), 1), nearGrass),
       ferns: tinted(fernGeometry(), nearGrass),
       shafts: {
         data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),

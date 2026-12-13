@@ -4,7 +4,9 @@ import {
   type GroundCover,
   type ScatterGrid,
   coverNoise,
+  groundCoverFromSample,
 } from './world-ground-cover.model';
+import { samplePaddedHeights } from './world-terrain-heightfield.model';
 
 export interface InstanceBatch {
   readonly matrices: Float32Array;
@@ -192,5 +194,63 @@ export function cellCover(
   return {
     cover: { height, ...peaks },
     soil: [west ?? 0, east ?? 0, northWest ?? 0, northEast ?? 0],
+  };
+}
+
+export function buildTileSurfaceData(
+  layout: WorldMapLayout,
+  tile: TileKey,
+  profile: GrassProfile,
+): { readonly grid: HeightGrid; readonly covers: readonly (GroundCover | null)[] } {
+  const { tileM, sampleM } = profile.grid;
+  const steps = tileM / sampleM;
+  const originX = tile.tx * tileM;
+  const originZ = tile.tz * tileM;
+  const { padded, biomes } = samplePaddedHeights(layout, {
+    originX,
+    originZ,
+    cellsX: steps,
+    cellsZ: steps,
+    stepX: sampleM,
+    stepZ: sampleM,
+  });
+  const padSpan = steps + 3;
+  const interiorSpan = steps + 1;
+  const covers = Array.from<GroundCover | null>({ length: interiorSpan * interiorSpan });
+  const inv2 = 1 / (2 * sampleM);
+  for (let iz = 0; iz <= steps; iz += 1) {
+    const z = originZ + iz * sampleM;
+    const padRow = (iz + 1) * padSpan;
+    for (let ix = 0; ix <= steps; ix += 1) {
+      const idx = iz * interiorSpan + ix;
+      const height = padded[padRow + ix + 1] ?? 0;
+      const dx = ((padded[padRow + ix + 2] ?? height) - (padded[padRow + ix] ?? height)) * inv2;
+      const dz =
+        ((padded[padRow + padSpan + ix + 1] ?? height) -
+          (padded[padRow - padSpan + ix + 1] ?? height)) *
+        inv2;
+      const b = biomes[idx];
+      covers[idx] = b
+        ? groundCoverFromSample(layout, { x: originX + ix * sampleM, z }, height, { dx, dz }, b)
+        : null;
+    }
+  }
+  const read = (ix: number, iz: number) =>
+    padded[(Math.min(steps, iz) + 1) * padSpan + Math.min(steps, ix) + 1] ?? 0;
+  return {
+    covers,
+    grid: {
+      at: (x, z) => {
+        const fx = Math.max(0, Math.min(steps, (x - originX) / sampleM));
+        const fz = Math.max(0, Math.min(steps, (z - originZ) / sampleM));
+        const ix = Math.floor(fx);
+        const iz = Math.floor(fz);
+        const u = fx - ix;
+        const v = fz - iz;
+        const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
+        const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
+        return top * (1 - v) + bottom * v;
+      },
+    },
   };
 }

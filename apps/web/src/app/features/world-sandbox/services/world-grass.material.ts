@@ -50,9 +50,10 @@ varying vec2 vRoot;
 void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
-  float dist = distance(root.xz, focusPos.xz);
+  float radialJitter = (fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 18.0;
+  float dist = max(0.0, distance(root.xz, focusPos.xz) + radialJitter);
   float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist));
-  vEdge = smoothstep(fade.z * 0.8, fade.w, dist) * edgeBlend;
+  vEdge = smoothstep(fade.z * 0.72, fade.w, dist) * edgeBlend;
   vec3 local = position;
   local.y *= shrink;
 #ifdef FLOWER_KIT
@@ -108,15 +109,18 @@ void main(void) {
   paint = mix(paint, vec3(0.97, 0.96, 0.9), step(2.5, vHead));
   paint = mix(paint, vec3(0.22, 0.15, 0.08), step(3.5, vHead));
   float petal = step(0.5, vHead);
-  vec3 color = mix(blade, paint * (0.75 + h * 0.4), petal);
+  float petalShade = clamp(dot(n, -sunDirection) * 0.45 + 0.55, 0.45, 1.1) * (0.82 + (n.y * 0.5 + 0.5) * 0.24);
+  vec3 flowerColor = mix(paint * 0.72, paint * 1.12, h) * petalShade;
+  vec3 color = mix(blade, flowerColor, petal);
   float light = 0.86 + sun * 0.3 + h * h * 0.12;
-  float ao = mix(0.8, 1.0, smoothstep(0.0, 0.5, h));
-  color *= light * mix(ao, 1.0, petal);
+  float tipSun = pow(clamp(dot(n, -sunDirection) * 0.5 + 0.5, 0.0, 1.0), 2.0) * smoothstep(0.35, 1.0, h) * 0.14;
+  float ao = mix(0.52, 1.0, smoothstep(0.0, 0.48, h));
+  color *= mix(light * ao + tipSun, 1.0, petal);
   float meadow = sin(vRoot.x * 0.045 + sin(vRoot.y * 0.031) * 1.7) * 0.5 + sin(vRoot.y * 0.052 + vRoot.x * 0.013) * 0.5;
-  vec3 field = mix(baseColor, tipColor, 0.7) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
-  float calm = smoothstep(24.0, 80.0, vDist) * 0.45 * (1.0 - petal);
+  vec3 field = mix(baseColor, tipColor, 0.62) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
+  float calm = smoothstep(28.0, 96.0, vDist) * 0.42 * (1.0 - petal);
   color = mix(color, field * light, calm);
-  color = mix(color, groundColor, vEdge * (1.0 - petal) * 0.85);
+  color = mix(color, mix(field * light, groundColor, 0.35), vEdge * (1.0 - petal) * 0.85);
   float fogAmount = 1.0 - exp(-vDist * fogDensity);
   gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);
 }

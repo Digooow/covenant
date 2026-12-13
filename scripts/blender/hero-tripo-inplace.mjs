@@ -1,191 +1,69 @@
 // Converte clipes de animação de um herói GLB do Tripo AI para execução in-place (sem root motion
-// horizontal no Hip) e recorta/fecha o ciclo de corrida sem alterar a malha Draco nem texturas WebP.
-// Uso: node scripts/blender/hero-tripo-inplace.mjs <entrada.glb> <saida.glb>
-import fs from 'node:fs';
+// horizontal no Hip) e retargeta clipes atléticos (run, sprint, jump) do rig base do kit,
+// preservando integralmente a malha Draco e as texturas WebP originais.
+// Uso: node scripts/blender/hero-tripo-inplace.mjs <entrada.glb> <saida.glb> [kit_anims.glb]
+import path from 'node:path';
+import {
+  appendFloatAccessor,
+  appendQuatAccessor,
+  buildParentMap,
+  parseGlb,
+  qConj,
+  qFromAxisAngle,
+  qMul,
+  qNorm,
+  qRot,
+  qSlerp,
+  readAnimOverridesAtFrame,
+  readFloatVec,
+  worldPositionsAt,
+  worldRotationsAt,
+  writeFloatVec,
+  writeGlb,
+} from './hero-glb-retarget.mjs';
 
-const GLB_MAGIC = 0x46546c67;
-const CHUNK_JSON = 0x4e4f534a;
-const CHUNK_BIN = 0x004e4942;
-const COMP_INT16 = 5122;
-const COMP_FLOAT32 = 5126;
-const INT16_MAX = 32767;
-const RUN_CROP_START = 12;
-const RUN_CROP_END_INCLUSIVE = 31;
-const BLEND_FRAMES_ROT = 4;
-const BLEND_FRAMES_POS = 3;
+const DEFAULT_KIT_ANIMS = path.resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'apps',
+  'web',
+  'public',
+  'assets',
+  'game',
+  'models',
+  'kit',
+  'chr_kit_animations_base.glb',
+);
 
-function parseGlb(filePath) {
-  const buf = fs.readFileSync(filePath);
-  if (buf.readUInt32LE(0) !== GLB_MAGIC) throw new Error(`GLB inválido: ${filePath}`);
-  const jsonLen = buf.readUInt32LE(12);
-  if (buf.readUInt32LE(16) !== CHUNK_JSON) throw new Error('Chunk JSON ausente no GLB');
-  const jsonStart = 20;
-  const binHeader = jsonStart + jsonLen;
-  const binLen = buf.readUInt32LE(binHeader);
-  if (buf.readUInt32LE(binHeader + 4) !== CHUNK_BIN) throw new Error('Chunk BIN ausente no GLB');
-  const gltf = JSON.parse(buf.subarray(jsonStart, jsonStart + jsonLen).toString('utf8'));
-  const bin = Buffer.from(buf.subarray(binHeader + 8, binHeader + 8 + binLen));
-  return { gltf, bin };
-}
+const BONE_RETARGET_ORDER = [
+  ['pelvis', 'Hip'],
+  ['spine_01', 'Waist'],
+  ['spine_02', 'Spine01'],
+  ['spine_03', 'Spine02'],
+  ['neck_01', 'NeckTwist01'],
+  ['Head', 'Head'],
+  ['clavicle_l', 'L_Clavicle'],
+  ['upperarm_l', 'L_Upperarm'],
+  ['lowerarm_l', 'L_Forearm'],
+  ['hand_l', 'L_Hand'],
+  ['clavicle_r', 'R_Clavicle'],
+  ['upperarm_r', 'R_Upperarm'],
+  ['lowerarm_r', 'R_Forearm'],
+  ['hand_r', 'R_Hand'],
+  ['thigh_l', 'L_Thigh'],
+  ['calf_l', 'L_Calf'],
+  ['foot_l', 'L_Foot'],
+  ['ball_l', 'L_ToeBase'],
+  ['thigh_r', 'R_Thigh'],
+  ['calf_r', 'R_Calf'],
+  ['foot_r', 'R_Foot'],
+  ['ball_r', 'R_ToeBase'],
+];
 
-function writeGlb(filePath, gltf, bin) {
-  const rawJson = Buffer.from(JSON.stringify(gltf), 'utf8');
-  const jsonPad = (4 - (rawJson.length % 4)) % 4;
-  const jsonChunk = Buffer.concat([rawJson, Buffer.alloc(jsonPad, 0x20)]);
-  const binPad = (4 - (bin.length % 4)) % 4;
-  const binChunk = Buffer.concat([bin, Buffer.alloc(binPad, 0x00)]);
-  const header = Buffer.alloc(12);
-  header.writeUInt32LE(GLB_MAGIC, 0);
-  header.writeUInt32LE(2, 4);
-  header.writeUInt32LE(12 + 8 + jsonChunk.length + 8 + binChunk.length, 8);
-  const jHead = Buffer.alloc(8);
-  jHead.writeUInt32LE(jsonChunk.length, 0);
-  jHead.writeUInt32LE(CHUNK_JSON, 4);
-  const bHead = Buffer.alloc(8);
-  bHead.writeUInt32LE(binChunk.length, 0);
-  bHead.writeUInt32LE(CHUNK_BIN, 4);
-  fs.writeFileSync(filePath, Buffer.concat([header, jHead, jsonChunk, bHead, binChunk]));
-}
+const RETARGET_CLIPS = ['run', 'sprint', 'jump'];
 
-function accessorOffset(gltf, accessorIndex) {
-  const accessor = gltf.accessors[accessorIndex];
-  const view = gltf.bufferViews[accessor.bufferView];
-  return (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-}
-
-function readFloatVec(gltf, bin, accessorIndex, width) {
-  const accessor = gltf.accessors[accessorIndex];
-  if (accessor.componentType !== COMP_FLOAT32) throw new Error('Esperado Float32 no accessor');
-  const base = accessorOffset(gltf, accessorIndex);
-  const rows = [];
-  for (let i = 0; i < accessor.count; i += 1) {
-    const row = [];
-    for (let k = 0; k < width; k += 1) {
-      row.push(bin.readFloatLE(base + (i * width + k) * 4));
-    }
-    rows.push(width === 1 ? row[0] : row);
-  }
-  return rows;
-}
-
-function writeFloatVec(gltf, bin, accessorIndex, rows, width) {
-  const accessor = gltf.accessors[accessorIndex];
-  accessor.count = rows.length;
-  const base = accessorOffset(gltf, accessorIndex);
-  const min = Array.from({ length: width }, () => Number.POSITIVE_INFINITY);
-  const max = Array.from({ length: width }, () => Number.NEGATIVE_INFINITY);
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = width === 1 ? [rows[i]] : rows[i];
-    for (let k = 0; k < width; k += 1) {
-      const val = row[k];
-      bin.writeFloatLE(val, base + (i * width + k) * 4);
-      if (val < min[k]) min[k] = val;
-      if (val > max[k]) max[k] = val;
-    }
-  }
-  accessor.min = min;
-  accessor.max = max;
-}
-
-function readInt16Quats(gltf, bin, accessorIndex) {
-  const accessor = gltf.accessors[accessorIndex];
-  if (accessor.componentType !== COMP_INT16) throw new Error('Esperado Int16 no accessor');
-  const base = accessorOffset(gltf, accessorIndex);
-  const quats = [];
-  for (let i = 0; i < accessor.count; i += 1) {
-    const off = base + i * 8;
-    const raw = [0, 1, 2, 3].map((k) => bin.readInt16LE(off + k * 2) / INT16_MAX);
-    quats.push(qNorm(raw));
-  }
-  return quats;
-}
-
-function writeInt16Quats(gltf, bin, accessorIndex, quats) {
-  const accessor = gltf.accessors[accessorIndex];
-  accessor.count = quats.length;
-  const base = accessorOffset(gltf, accessorIndex);
-  for (let i = 0; i < quats.length; i += 1) {
-    const off = base + i * 8;
-    for (let k = 0; k < 4; k += 1) {
-      const clamped = Math.max(-1, Math.min(1, quats[i][k]));
-      bin.writeInt16LE(Math.round(clamped * INT16_MAX), off + k * 2);
-    }
-  }
-}
-
-function qNorm(q) {
-  const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
-  return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
-}
-
-function qConj(q) {
-  return [-q[0], -q[1], -q[2], q[3]];
-}
-
-function qMul(a, b) {
-  const [ax, ay, az, aw] = a;
-  const [bx, by, bz, bw] = b;
-  return [
-    aw * bx + ax * bw + ay * bz - az * by,
-    aw * by - ax * bz + ay * bw + az * bx,
-    aw * bz + ax * by - ay * bx + az * bw,
-    aw * bw - ax * bx - ay * by - az * bz,
-  ];
-}
-
-function qRot(q, v) {
-  const [qx, qy, qz, qw] = q;
-  const [vx, vy, vz] = v;
-  const uvx = qy * vz - qz * vy;
-  const uvy = qz * vx - qx * vz;
-  const uvz = qx * vy - qy * vx;
-  const uuvx = qy * uvz - qz * uvy;
-  const uuvy = qz * uvx - qx * uvz;
-  const uuvz = qx * uvy - qy * uvx;
-  return [vx + 2 * (qw * uvx + uuvx), vy + 2 * (qw * uvy + uuvy), vz + 2 * (qw * uvz + uuvz)];
-}
-
-function qDot(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-}
-
-function qSlerp(a, b, t) {
-  let target = b;
-  let dot = qDot(a, target);
-  if (dot < 0) {
-    dot = -dot;
-    target = target.map((v) => -v);
-  }
-  if (dot > 0.9995) {
-    return qNorm(a.map((v, i) => v + (target[i] - v) * t));
-  }
-  const theta0 = Math.acos(Math.min(1, dot));
-  const theta = theta0 * t;
-  const sinTheta = Math.sin(theta);
-  const sinTheta0 = Math.sin(theta0);
-  const s0 = Math.cos(theta) - (dot * sinTheta) / sinTheta0;
-  const s1 = sinTheta / sinTheta0;
-  return qNorm(a.map((v, i) => s0 * v + s1 * target[i]));
-}
-
-function makeQuatLoopSeamless(quats) {
-  if (quats.length <= BLEND_FRAMES_ROT) return quats;
-  const seq = quats.map((q) => [...q]);
-  for (let i = 1; i < seq.length; i += 1) {
-    if (qDot(seq[i - 1], seq[i]) < 0) seq[i] = seq[i].map((v) => -v);
-  }
-  let delta = qMul(seq[0], qConj(seq.at(-1)));
-  if (delta[3] < 0) delta = delta.map((v) => -v);
-  const identity = [0, 0, 0, 1];
-  for (let offset = 0; offset < BLEND_FRAMES_ROT; offset += 1) {
-    const idx = seq.length - BLEND_FRAMES_ROT + offset;
-    const weight = (offset + 1) / BLEND_FRAMES_ROT;
-    seq[idx] = qNorm(qMul(qSlerp(identity, delta, weight), seq[idx]));
-  }
-  return seq;
-}
-
-function stripHorizontalMotion(pointsArm, times, makeLoop) {
+function stripHorizontalMotion(pointsArm, times) {
   const n = pointsArm.length;
   const spanT = Math.max(times[n - 1] - times[0], 1e-6);
   const driftX = pointsArm[n - 1][0] - pointsArm[0][0];
@@ -196,73 +74,39 @@ function stripHorizontalMotion(pointsArm, times, makeLoop) {
   });
   const meanX = detrended.reduce((acc, p) => acc + p[0], 0) / n;
   const meanZ = detrended.reduce((acc, p) => acc + p[2], 0) / n;
-  const centered = detrended.map((p) => [p[0] - meanX, p[1], p[2] - meanZ]);
-  if (makeLoop && n > BLEND_FRAMES_POS) {
-    for (let offset = 0; offset < BLEND_FRAMES_POS; offset += 1) {
-      const idx = n - BLEND_FRAMES_POS + offset;
-      const w = (offset + 1) / BLEND_FRAMES_POS;
-      centered[idx] = centered[idx].map((v, axis) => v + (centered[0][axis] - v) * w);
-    }
-  }
-  return centered;
+  return detrended.map((p) => [p[0] - meanX, p[1], p[2] - meanZ]);
 }
 
-function cropRange(rows, accessorCount) {
-  if (accessorCount > RUN_CROP_END_INCLUSIVE + 1 && accessorCount < 45) {
-    return rows.slice(RUN_CROP_START, RUN_CROP_END_INCLUSIVE + 1);
-  }
-  return rows;
-}
-
-function fixHipTranslation(gltf, bin, sampler, boneRoot, isRun) {
-  const rawCount = gltf.accessors[sampler.input].count;
-  let times = readFloatVec(gltf, bin, sampler.input, 1);
-  let locs = readFloatVec(gltf, bin, sampler.output, 3);
-  if (isRun) {
-    times = cropRange(times, rawCount);
-    locs = cropRange(locs, rawCount);
-  }
-  const pArm = locs.map((v) => {
-    const rotated = qRot(boneRoot.rotation, v);
-    return [
-      boneRoot.translation[0] + rotated[0],
-      boneRoot.translation[1] + rotated[1],
-      boneRoot.translation[2] + rotated[2],
-    ];
-  });
-  const inPlace = stripHorizontalMotion(pArm, times, isRun);
-  const qInv = qConj(boneRoot.rotation);
-  const fixedLoc = inPlace.map((p) =>
-    qRot(qInv, [
-      p[0] - boneRoot.translation[0],
-      p[1] - boneRoot.translation[1],
-      p[2] - boneRoot.translation[2],
-    ]),
-  );
-  writeFloatVec(gltf, bin, sampler.output, fixedLoc, 3);
-}
-
-function processAnimation(gltf, bin, anim, boneRoot, hipIdx) {
+function fixNativeInplace(gltf, bin, anim, boneRoot, hipIdx) {
   const uniqueInputs = new Set();
-  const isRun = anim.name === 'run';
   for (const ch of anim.channels) {
     const sampler = anim.samplers[ch.sampler];
     uniqueInputs.add(sampler.input);
-    const outAcc = gltf.accessors[sampler.output];
-    const rawCount = gltf.accessors[sampler.input].count;
-    if (ch.target.path === 'rotation' && outAcc.count > 1) {
-      let quats = readInt16Quats(gltf, bin, sampler.output);
-      if (isRun) quats = makeQuatLoopSeamless(cropRange(quats, rawCount));
-      writeInt16Quats(gltf, bin, sampler.output, quats);
-    }
     if (ch.target.node === hipIdx && ch.target.path === 'translation') {
-      fixHipTranslation(gltf, bin, sampler, boneRoot, isRun);
+      const times = readFloatVec(gltf, bin, sampler.input, 1);
+      const locs = readFloatVec(gltf, bin, sampler.output, 3);
+      const pArm = locs.map((v) => {
+        const rotated = qRot(boneRoot.rotation, v);
+        return [
+          boneRoot.translation[0] + rotated[0],
+          boneRoot.translation[1] + rotated[1],
+          boneRoot.translation[2] + rotated[2],
+        ];
+      });
+      const inPlace = stripHorizontalMotion(pArm, times);
+      const qInv = qConj(boneRoot.rotation);
+      const fixedLoc = inPlace.map((p) =>
+        qRot(qInv, [
+          p[0] - boneRoot.translation[0],
+          p[1] - boneRoot.translation[1],
+          p[2] - boneRoot.translation[2],
+        ]),
+      );
+      writeFloatVec(gltf, bin, sampler.output, fixedLoc, 3);
     }
   }
   for (const inputIdx of uniqueInputs) {
-    const rawCount = gltf.accessors[inputIdx].count;
-    let times = readFloatVec(gltf, bin, inputIdx, 1);
-    if (isRun) times = cropRange(times, rawCount);
+    const times = readFloatVec(gltf, bin, inputIdx, 1);
     const t0 = times[0] ?? 0;
     writeFloatVec(
       gltf,
@@ -274,20 +118,200 @@ function processAnimation(gltf, bin, anim, boneRoot, hipIdx) {
   }
 }
 
+function buildSourceNeutralWorldRotations(kitGltf, kitParent) {
+  const bindWorld = worldRotationsAt(kitGltf, kitParent, new Map());
+  const overrides = new Map();
+  for (const [name, angle] of [
+    ['upperarm_l', -1.32],
+    ['upperarm_r', 1.32],
+  ]) {
+    const idx = kitGltf.nodes.findIndex((n) => n.name === name);
+    if (idx < 0) continue;
+    const parentW = bindWorld.get(kitParent.get(idx)) ?? [0, 0, 0, 1];
+    const desiredW = qNorm(qMul(qFromAxisAngle([0, 0, 1], angle), bindWorld.get(idx)));
+    overrides.set(idx, qNorm(qMul(qConj(parentW), desiredW)));
+  }
+  return worldRotationsAt(kitGltf, kitParent, overrides);
+}
+
+function retargetFrameBones(ctx, srcWorldRots, tgtWorldRots, boneFrameQuats) {
+  const { heroGltf, heroParent, heroIdleWorldRots, kitGltf, kitNeutralWorldRots, clipName } = ctx;
+  const softHead = clipName === 'run' || clipName === 'sprint';
+  for (const [srcName, tgtName] of BONE_RETARGET_ORDER) {
+    const srcIdx = kitGltf.nodes.findIndex((n) => n.name === srcName);
+    const tgtIdx = heroGltf.nodes.findIndex((n) => n.name === tgtName);
+    if (srcIdx < 0 || tgtIdx < 0) continue;
+    let deltaWorld = qNorm(qMul(srcWorldRots.get(srcIdx), qConj(kitNeutralWorldRots.get(srcIdx))));
+    if (softHead && (tgtName === 'Head' || tgtName === 'NeckTwist01')) {
+      deltaWorld = qSlerp([0, 0, 0, 1], deltaWorld, 0.55);
+    }
+    const tgtWorld = qNorm(qMul(deltaWorld, heroIdleWorldRots.get(tgtIdx)));
+    tgtWorldRots.set(tgtIdx, tgtWorld);
+    const pIdx = heroParent.get(tgtIdx);
+    const parentWorld = tgtWorldRots.get(pIdx) ?? heroIdleWorldRots.get(pIdx);
+    boneFrameQuats.get(tgtName).push(qNorm(qMul(qConj(parentWorld), tgtWorld)));
+  }
+}
+
+function buildClipSamplers(ctx, timeAcc, hipLocalTrans, boneFrameQuats) {
+  const { heroGltf, heroIdleFingerRots, binChunks, currentBytes, hipIdx } = ctx;
+  const hipAcc = appendFloatAccessor(heroGltf, binChunks, currentBytes, hipLocalTrans, 3, 'VEC3');
+  const samplers = [{ input: timeAcc, interpolation: 'LINEAR', output: hipAcc }];
+  const channels = [{ sampler: 0, target: { node: hipIdx, path: 'translation' } }];
+  for (const [, tgtName] of BONE_RETARGET_ORDER) {
+    const tgtIdx = heroGltf.nodes.findIndex((n) => n.name === tgtName);
+    const quats = boneFrameQuats.get(tgtName);
+    if (tgtIdx < 0 || !quats?.length) continue;
+    const acc = appendQuatAccessor(heroGltf, binChunks, currentBytes, quats);
+    samplers.push({ input: timeAcc, interpolation: 'LINEAR', output: acc });
+    channels.push({ sampler: samplers.length - 1, target: { node: tgtIdx, path: 'rotation' } });
+  }
+  const staticAcc = appendFloatAccessor(heroGltf, binChunks, currentBytes, [0], 1, 'SCALAR');
+  for (const [nodeIdx, quat] of heroIdleFingerRots) {
+    const acc = appendQuatAccessor(heroGltf, binChunks, currentBytes, [quat]);
+    samplers.push({ input: staticAcc, interpolation: 'LINEAR', output: acc });
+    channels.push({ sampler: samplers.length - 1, target: { node: nodeIdx, path: 'rotation' } });
+  }
+  return { samplers, channels };
+}
+
+function closeLoop(rows) {
+  if (rows.length <= 2) return;
+  rows.pop();
+  rows.push([...rows[0]]);
+}
+
+function retargetKitClip(ctx) {
+  const { heroGltf, heroIdleHipWorldY, kitGltf, kitBin, kitParent, kitIdlePelvisY, clipName } = ctx;
+  const srcAnim = kitGltf.animations.find((a) => a.name === clipName);
+  if (!srcAnim) throw new Error(`Clipe '${clipName}' ausente no arquivo de animações do kit`);
+  const pelvisIdx = kitGltf.nodes.findIndex((n) => n.name === 'pelvis');
+  const pelvisRotCh = srcAnim.channels.find(
+    (c) => c.target.node === pelvisIdx && c.target.path === 'rotation',
+  );
+  const pelvisTransCh = srcAnim.channels.find(
+    (c) => c.target.node === pelvisIdx && c.target.path === 'translation',
+  );
+  const rawTimes = readFloatVec(kitGltf, kitBin, srcAnim.samplers[pelvisRotCh.sampler].input, 1);
+  const t0 = rawTimes[0] ?? 0;
+  const times = rawTimes.map((t) => Math.max(0, t - t0));
+  const timeAcc = appendFloatAccessor(
+    heroGltf,
+    ctx.binChunks,
+    ctx.currentBytes,
+    times,
+    1,
+    'SCALAR',
+  );
+  const srcPelvisTrans = readFloatVec(
+    kitGltf,
+    kitBin,
+    srcAnim.samplers[pelvisTransCh.sampler].output,
+    3,
+  );
+  const boneRootNode = heroGltf.nodes[ctx.boneRootIdx];
+  const armNode = heroGltf.nodes[ctx.armIdx];
+  const armScale = armNode.scale?.[0] ?? 1;
+  const armRot = qNorm(armNode.rotation ?? [0, 0, 0, 1]);
+  const boneRootRot = qNorm(boneRootNode.rotation ?? [0, 0, 0, 1]);
+  const boneRootWorldRot = qNorm(qMul(armRot, boneRootRot));
+  const hipScale = heroIdleHipWorldY / Math.max(kitIdlePelvisY, 0.1);
+  const hipLocalTrans = [];
+  const boneFrameQuats = new Map(BONE_RETARGET_ORDER.map(([, tgt]) => [tgt, []]));
+  for (let f = 0; f < times.length; f += 1) {
+    const srcFrame = readAnimOverridesAtFrame(kitGltf, kitBin, srcAnim, f);
+    const seed = new Map([
+      [ctx.armIdx, armRot],
+      [ctx.boneRootIdx, boneRootWorldRot],
+    ]);
+    retargetFrameBones(
+      ctx,
+      worldRotationsAt(kitGltf, kitParent, srcFrame.rots),
+      seed,
+      boneFrameQuats,
+    );
+    const srcY = srcPelvisTrans[Math.min(f, srcPelvisTrans.length - 1)][1];
+    const targetHipY = heroIdleHipWorldY + (srcY - kitIdlePelvisY) * hipScale;
+    const unrotArm = qRot(qConj(armRot), [0, targetHipY / armScale, 0]);
+    const localPos = unrotArm.map((val, axis) => val - boneRootNode.translation[axis]);
+    hipLocalTrans.push(qRot(qConj(boneRootRot), localPos));
+  }
+  closeLoop(hipLocalTrans);
+  for (const quats of boneFrameQuats.values()) closeLoop(quats);
+  return { name: clipName, ...buildClipSamplers(ctx, timeAcc, hipLocalTrans, boneFrameQuats) };
+}
+
+function collectHeroSetup(gltf, bin, kitGltf, kitBin) {
+  const boneRootIdx = gltf.nodes.findIndex((n) => n.name === 'BoneRoot');
+  const hipIdx = gltf.nodes.findIndex((n) => n.name === 'Hip');
+  const armIdx = gltf.nodes.findIndex((n) => n.name === 'Armature');
+  if (boneRootIdx < 0 || hipIdx < 0 || armIdx < 0)
+    throw new Error('Nós BoneRoot/Hip/Armature ausentes');
+  const heroParent = buildParentMap(gltf);
+  const kitParent = buildParentMap(kitGltf);
+  const heroIdleAnim = gltf.animations.find((a) => a.name === 'idle');
+  const heroIdleFrame = readAnimOverridesAtFrame(gltf, bin, heroIdleAnim, 0);
+  const mappedTargets = new Set(BONE_RETARGET_ORDER.map(([, tgt]) => tgt));
+  const heroIdleFingerRots = heroIdleAnim.channels
+    .filter((ch) => ch.target.path === 'rotation')
+    .map((ch) => [
+      ch.target.node,
+      gltf.nodes[ch.target.node]?.name ?? '',
+      heroIdleFrame.rots.get(ch.target.node),
+    ])
+    .filter(([, name, q]) => q && !mappedTargets.has(name) && name !== 'BoneRoot')
+    .map(([node, , q]) => [node, q]);
+  const kitIdleAnim = kitGltf.animations.find((a) => a.name === 'idle');
+  const kitPelvisIdx = kitGltf.nodes.findIndex((n) => n.name === 'pelvis');
+  return {
+    heroGltf: gltf,
+    boneRootIdx,
+    hipIdx,
+    armIdx,
+    heroParent,
+    heroIdleWorldRots: worldRotationsAt(gltf, heroParent, heroIdleFrame.rots),
+    heroIdleHipWorldY: worldPositionsAt(
+      gltf,
+      heroParent,
+      heroIdleFrame.rots,
+      heroIdleFrame.trans,
+    ).get(hipIdx).t[1],
+    heroIdleFingerRots,
+    kitGltf,
+    kitBin,
+    kitParent,
+    kitNeutralWorldRots: buildSourceNeutralWorldRotations(kitGltf, kitParent),
+    kitIdlePelvisY: (readAnimOverridesAtFrame(kitGltf, kitBin, kitIdleAnim, 0).trans.get(
+      kitPelvisIdx,
+    ) ?? [0, 0.877, 0])[1],
+  };
+}
+
 function main() {
-  const [, , srcPath, outPath] = process.argv;
+  const [, , srcPath, outPath, kitPathArg] = process.argv;
   if (!srcPath || !outPath) {
-    throw new Error('Uso: node scripts/blender/hero-tripo-inplace.mjs <entrada.glb> <saida.glb>');
+    throw new Error(
+      'Uso: node scripts/blender/hero-tripo-inplace.mjs <entrada.glb> <saida.glb> [kit_anims.glb]',
+    );
   }
   const { gltf, bin } = parseGlb(srcPath);
-  const boneRoot = gltf.nodes.find((n) => n.name === 'BoneRoot');
-  const hipIdx = gltf.nodes.findIndex((n) => n.name === 'Hip');
-  if (!boneRoot || hipIdx < 0) throw new Error('Nós BoneRoot/Hip não encontrados no herói');
-  for (const anim of gltf.animations ?? []) {
-    processAnimation(gltf, bin, anim, boneRoot, hipIdx);
-  }
-  writeGlb(outPath, gltf, bin);
-  console.log(`Herói in-place salvo em: ${outPath}`);
+  const { gltf: kitGltf, bin: kitBin } = parseGlb(kitPathArg ?? DEFAULT_KIT_ANIMS);
+  const setup = collectHeroSetup(gltf, bin, kitGltf, kitBin);
+  const nativeAnims = gltf.animations.filter((a) => a.name === 'idle' || a.name === 'walk');
+  for (const anim of nativeAnims)
+    fixNativeInplace(gltf, bin, anim, gltf.nodes[setup.boneRootIdx], setup.hipIdx);
+  const binChunks = [bin];
+  const currentBytes = { value: bin.length };
+  const retargeted = RETARGET_CLIPS.map((clipName) =>
+    retargetKitClip({ ...setup, clipName, binChunks, currentBytes }),
+  );
+  gltf.animations = [...nativeAnims, ...retargeted];
+  const nextBin = Buffer.concat(binChunks);
+  gltf.buffers[0].byteLength = nextBin.length;
+  writeGlb(outPath, gltf, nextBin);
+  console.log(
+    `Herói in-place + retarget (${gltf.animations.map((a) => a.name).join(', ')}) salvo em: ${outPath}`,
+  );
 }
 
 main();

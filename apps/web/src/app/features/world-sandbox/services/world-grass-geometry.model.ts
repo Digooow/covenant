@@ -1,45 +1,56 @@
-export interface PlantGeometry {
-  readonly positions: number[];
-  readonly normals: number[];
-  readonly uvs: number[];
-  readonly indices: number[];
-}
+import {
+  type PlantGeometry,
+  type Vec3,
+  emptyPlantGeometry,
+  pushArchedBlade,
+  pushCrossedStem,
+  pushCurvedLeaf,
+  pushDomedDisk,
+  pushSculptedPetal,
+  seededUnit,
+} from './world-botanical-primitives.model';
 
-type Vec3 = readonly [number, number, number];
+export type { PlantGeometry } from './world-botanical-primitives.model';
+export { pushArchedBlade as pushBlade, seededUnit } from './world-botanical-primitives.model';
 
 const BLADE = {
   SEGMENTS: 3,
-  TIP_NARROW: 0.92,
-  NORMAL_SIDE: 0.35,
-  SPREAD_M: 0.24,
-  HEIGHT_MIN_M: 0.16,
-  HEIGHT_SPAN_M: 0.18,
-  WIDTH_MIN_M: 0.012,
-  WIDTH_SPAN_M: 0.008,
-  LEAN_MIN_M: 0.05,
-  LEAN_SPAN_M: 0.1,
+  SPREAD_M: 0.3,
+  HEIGHT_MIN_M: 0.17,
+  HEIGHT_SPAN_M: 0.21,
+  WIDTH_MIN_M: 0.017,
+  WIDTH_SPAN_M: 0.012,
+  LEAN_MIN_M: 0.08,
+  LEAN_SPAN_M: 0.16,
+} as const;
+
+const TURF = {
+  SPREAD_M: 0.34,
+  HEIGHT_MIN_M: 0.08,
+  HEIGHT_SPAN_M: 0.08,
+  WIDTH_MIN_M: 0.026,
+  WIDTH_SPAN_M: 0.016,
+  LEAN_MIN_M: 0.14,
+  LEAN_SPAN_M: 0.12,
+  BROAD_LEAVES: 4,
 } as const;
 
 const FLOWER = {
-  STEMS: 3,
-  STEM_HEIGHT_M: 0.42,
-  STEM_WIDTH_M: 0.008,
-  PETALS: 5,
-  PETAL_M: 0.038,
-  CENTRE_LIFT: 0.15,
-  PETAL_UV: 0.85,
+  STEMS: 4,
+  PETAL_PAINT: 1,
+  CENTER_PAINT: 2,
 } as const;
 
 const FERN = {
-  FRONDS: 7,
+  FRONDS: 8,
   SEGMENTS: 8,
-  LENGTH_MIN_M: 0.55,
-  LENGTH_SPAN_M: 0.3,
-  RISE_MIN_M: 0.35,
-  RISE_SPAN_M: 0.25,
+  LENGTH_MIN_M: 0.58,
+  LENGTH_SPAN_M: 0.32,
+  RISE_MIN_M: 0.36,
+  RISE_SPAN_M: 0.26,
   DROOP: 0.9,
   ARCH: 0.9,
-  LEAFLET_SHARE: 0.13,
+  LEAFLET_SHARE: 0.14,
   LEAFLET_FORWARD: 0.35,
   LEAFLET_SAG: 0.25,
   UV_BASE: 0.25,
@@ -54,61 +65,27 @@ const SHAFT = {
   TOP_FLARE: 1.6,
 } as const;
 
-function emptyGeometry(): PlantGeometry {
-  return { positions: [], normals: [], uvs: [], indices: [] };
-}
-
-export function seededUnit(seed: number): number {
-  const value = Math.sin(seed * 12.9898) * 43758.5453;
-  return value - Math.floor(value);
-}
-
-export function pushBlade(
-  geo: PlantGeometry,
-  base: Vec3,
-  size: Vec3,
-  yaw: number,
-  segments: number = BLADE.SEGMENTS,
-): void {
-  const [height, width, lean] = size;
-  const start = geo.positions.length / 3;
-  const dx = Math.cos(yaw);
-  const dz = Math.sin(yaw);
-  for (let i = 0; i <= segments; i += 1) {
-    const t = i / segments;
-    const half = width * (1 - t * BLADE.TIP_NARROW);
-    const bend = lean * t * t;
-    const cx = base[0] - dz * bend;
-    const cz = base[2] + dx * bend;
-    const y = base[1] + height * t;
-    geo.positions.push(cx - dx * half, y, cz - dz * half, cx + dx * half, y, cz + dz * half);
-    const nx = -dz * BLADE.NORMAL_SIDE;
-    const nz = dx * BLADE.NORMAL_SIDE;
-    geo.normals.push(nx, 1, nz, nx, 1, nz);
-    geo.uvs.push(0, t, 0, t);
-  }
-  for (let i = 0; i < segments; i += 1) {
-    const a = start + i * 2;
-    geo.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
-}
-
 export function grassClumpGeometry(
   blades: number,
   widen = 1,
   segments: number = BLADE.SEGMENTS,
 ): PlantGeometry {
-  const geo = emptyGeometry();
+  const geo = emptyPlantGeometry();
   for (let i = 0; i < blades; i += 1) {
     const radius = Math.sqrt(seededUnit(i + 1)) * BLADE.SPREAD_M * Math.sqrt(widen);
     const angle = seededUnit(i + 7) * Math.PI * 2;
-    pushBlade(
+    const isLowFiller = i % 3 === 0;
+    const heightMul = isLowFiller ? 0.58 : 1;
+    const leanBonus = isLowFiller ? 0.08 : 0;
+    pushArchedBlade(
       geo,
       [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
       [
-        BLADE.HEIGHT_MIN_M + seededUnit(i + 13) * BLADE.HEIGHT_SPAN_M,
-        (BLADE.WIDTH_MIN_M + seededUnit(i + 3) * BLADE.WIDTH_SPAN_M) * widen,
-        BLADE.LEAN_MIN_M + seededUnit(i + 5) * BLADE.LEAN_SPAN_M,
+        (BLADE.HEIGHT_MIN_M + seededUnit(i + 13) * BLADE.HEIGHT_SPAN_M) * heightMul,
+        (BLADE.WIDTH_MIN_M + seededUnit(i + 3) * BLADE.WIDTH_SPAN_M) *
+          widen *
+          (isLowFiller ? 1.25 : 1),
+        (BLADE.LEAN_MIN_M + seededUnit(i + 5) * BLADE.LEAN_SPAN_M + leanBonus) * Math.sqrt(widen),
       ],
       seededUnit(i + 21) * Math.PI,
       segments,
@@ -117,31 +94,77 @@ export function grassClumpGeometry(
   return geo;
 }
 
-function pushHead(geo: PlantGeometry, top: Vec3): void {
-  const centre = geo.positions.length / 3;
-  geo.positions.push(top[0], top[1] + FLOWER.PETAL_M * FLOWER.CENTRE_LIFT, top[2]);
-  geo.normals.push(0, 1, 0);
-  geo.uvs.push(1, 1);
-  for (let i = 0; i < FLOWER.PETALS; i += 1) {
-    const angle = (i / FLOWER.PETALS) * Math.PI * 2;
-    geo.positions.push(
-      top[0] + Math.cos(angle) * FLOWER.PETAL_M,
-      top[1],
-      top[2] + Math.sin(angle) * FLOWER.PETAL_M,
+export function lowTurfGeometry(blades: number, widen = 1): PlantGeometry {
+  const geo = emptyPlantGeometry();
+  for (let i = 0; i < blades; i += 1) {
+    const radius = Math.sqrt(seededUnit(i + 101)) * TURF.SPREAD_M * Math.sqrt(widen);
+    const angle = seededUnit(i + 107) * Math.PI * 2;
+    pushArchedBlade(
+      geo,
+      [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
+      [
+        TURF.HEIGHT_MIN_M + seededUnit(i + 113) * TURF.HEIGHT_SPAN_M,
+        (TURF.WIDTH_MIN_M + seededUnit(i + 103) * TURF.WIDTH_SPAN_M) * widen,
+        (TURF.LEAN_MIN_M + seededUnit(i + 105) * TURF.LEAN_SPAN_M) * Math.sqrt(widen),
+      ],
+      seededUnit(i + 121) * Math.PI * 2,
+      2,
     );
-    geo.normals.push(0, 1, 0);
-    geo.uvs.push(1, FLOWER.PETAL_UV);
   }
-  for (let i = 0; i < FLOWER.PETALS; i += 1) {
-    geo.indices.push(centre, centre + 1 + i, centre + 1 + ((i + 1) % FLOWER.PETALS));
+  for (let i = 0; i < TURF.BROAD_LEAVES; i += 1) {
+    const yaw = (i / TURF.BROAD_LEAVES) * Math.PI * 2 + seededUnit(i + 140) * 0.7;
+    const reach = 0.06 + seededUnit(i + 150) * 0.14;
+    pushCurvedLeaf(geo, [Math.cos(yaw) * reach, 0.01, Math.sin(yaw) * reach], {
+      yaw: yaw + (seededUnit(i + 160) - 0.5) * 0.8,
+      length: 0.16 * widen,
+      width: 0.042 * widen,
+      arch: 0.055,
+      droop: 0.03,
+      paint: 0,
+    });
   }
+  return geo;
+}
+
+function pushWildBlossom(geo: PlantGeometry, top: Vec3, radius: number, petals: number): void {
+  for (let i = 0; i < petals; i += 1) {
+    const yaw = (i / petals) * Math.PI * 2 + seededUnit(i + 211) * 0.2;
+    pushSculptedPetal(geo, top, {
+      yaw,
+      pitch: 0.28,
+      length: radius,
+      width: radius * 0.42,
+      cup: 0.01,
+      paint: FLOWER.PETAL_PAINT,
+    });
+  }
+  pushDomedDisk(geo, [top[0], top[1] + 0.002, top[2]], {
+    radius: radius * 0.28,
+    height: 0.009,
+    segments: 6,
+    paint: FLOWER.CENTER_PAINT,
+  });
 }
 
 export function flowerGeometry(): PlantGeometry {
   const geo = grassClumpGeometry(FLOWER.STEMS);
-  const base: Vec3 = [0.02, 0, 0.01];
-  pushBlade(geo, base, [FLOWER.STEM_HEIGHT_M, FLOWER.STEM_WIDTH_M, 0.03], 0.4);
-  pushHead(geo, [base[0], FLOWER.STEM_HEIGHT_M, base[2]]);
+  const stems: readonly [Vec3, number, number, number, number][] = [
+    [[0.02, 0, 0.01], 0.36, 0.04, 0.4, 0.042],
+    [[-0.03, 0, 0.02], 0.29, 0.05, 2.3, 0.034],
+    [[0.01, 0, -0.03], 0.24, 0.04, 4.1, 0.03],
+  ];
+  for (const [base, height, lean, yaw, radius] of stems) {
+    pushCurvedLeaf(geo, base, {
+      yaw: yaw + 1.1,
+      length: 0.12,
+      width: 0.024,
+      arch: 0.04,
+      droop: 0.02,
+      paint: 0,
+    });
+    const top = pushCrossedStem(geo, base, [height, 0.007, lean, yaw]);
+    pushWildBlossom(geo, top, radius, 5);
+  }
   return geo;
 }
 
@@ -174,7 +197,7 @@ function pushLeaflet(
   ];
   const start = geo.positions.length / 3;
   geo.positions.push(...a, ...b, ...tip);
-  geo.normals.push(0, 1, 0, 0, 1, 0, side[0] * BLADE.NORMAL_SIDE, 1, side[2] * BLADE.NORMAL_SIDE);
+  geo.normals.push(0, 1, 0, 0, 1, 0, side[0] * 0.35, 1, side[2] * 0.35);
   const h0 = FERN.UV_BASE + t0 * (1 - FERN.UV_BASE);
   geo.uvs.push(
     0,
@@ -203,7 +226,7 @@ function pushFrond(geo: PlantGeometry, yaw: number, length: number, rise: number
 }
 
 export function fernGeometry(): PlantGeometry {
-  const geo = emptyGeometry();
+  const geo = emptyPlantGeometry();
   for (let i = 0; i < FERN.FRONDS; i += 1) {
     const yaw = (i / FERN.FRONDS) * Math.PI * 2 + seededUnit(i + 40) * FERN.YAW_JITTER;
     pushFrond(
@@ -217,7 +240,7 @@ export function fernGeometry(): PlantGeometry {
 }
 
 export function lightShaftGeometry(sunDirection: Vec3): PlantGeometry {
-  const geo = emptyGeometry();
+  const geo = emptyPlantGeometry();
   const norm = Math.hypot(...sunDirection) || 1;
   const axis: Vec3 = [-sunDirection[0] / norm, -sunDirection[1] / norm, -sunDirection[2] / norm];
   const top: Vec3 = [axis[0] * SHAFT.LENGTH_M, axis[1] * SHAFT.LENGTH_M, axis[2] * SHAFT.LENGTH_M];

@@ -154,7 +154,7 @@ def center_base_at_origin(mesh_obj):
         v.co -= offset
 
 
-def export_tree_glb(mesh_obj, out_path):
+def export_tree_glb(mesh_obj, out_path, webp_quality=WEBP_QUALITY):
     bpy.ops.object.select_all(action='DESELECT')
     mesh_obj.select_set(True)
     bpy.context.view_layer.objects.active = mesh_obj
@@ -164,11 +164,11 @@ def export_tree_glb(mesh_obj, out_path):
         export_format=EXPORT_FORMAT_GLB,
         export_draco_mesh_compression_enable=True,
         export_image_format=EXPORT_IMAGE_WEBP,
-        export_image_quality=WEBP_QUALITY,
+        export_image_quality=webp_quality,
     )
 
 
-def try_direct_decimate(high, target_tris, tex_size, out_path):
+def try_direct_decimate(high, target_tris, tex_size, out_path, webp_quality=WEBP_QUALITY):
     weld_uv_seams(high)
     weld_tris = tri_count(high.data)
     _, orig_trunk_share = trunk_stats(high.data)
@@ -194,7 +194,7 @@ def try_direct_decimate(high, target_tris, tex_size, out_path):
     high.data.materials.append(mat)
     bpy.ops.object.shade_smooth()
     center_base_at_origin(high)
-    export_tree_glb(high, out_path)
+    export_tree_glb(high, out_path, webp_quality)
     print(f'DIRECT_OK tris={out_tris} tex={tex_size}')
     return True
 
@@ -243,7 +243,7 @@ def dilate_image_holes(image, tex_size):
     image.pixels[:] = arr.ravel().tolist()
 
 
-def bake_gltfpack_tree(high, low_path, tex_size, out_path):
+def bake_gltfpack_tree(high, low_path, tex_size, out_path, webp_quality=WEBP_QUALITY):
     low = import_merged(low_path)
     weld_uv_seams(low)
     smart_unwrap(low)
@@ -283,7 +283,7 @@ def bake_gltfpack_tree(high, low_path, tex_size, out_path):
     bpy.ops.object.modifier_apply(modifier=transfer.name)
     bpy.data.objects.remove(high, do_unlink=True)
     center_base_at_origin(low)
-    export_tree_glb(low, out_path)
+    export_tree_glb(low, out_path, webp_quality)
     print(f'GLTFPACK_EMIT_OK tris={tri_count(low.data)} tex={tex_size}')
 
 
@@ -293,12 +293,13 @@ def main(argv):
     target_tris = int(argv[2])
     tex_size = int(argv[3])
     low_arg = argv[4] if len(argv) > 4 else NONE_ARG
+    webp_quality = int(argv[5]) if len(argv) > 5 else WEBP_QUALITY
     bpy.ops.wm.read_factory_settings(use_empty=True)
     high = import_merged(src_path)
     if low_arg == NONE_ARG:
-        try_direct_decimate(high, target_tris, tex_size, out_path)
+        try_direct_decimate(high, target_tris, tex_size, out_path, webp_quality)
         return
-    bake_gltfpack_tree(high, low_arg, tex_size, out_path)
+    bake_gltfpack_tree(high, low_arg, tex_size, out_path, webp_quality)
 
 
 if __name__ == '__main__':

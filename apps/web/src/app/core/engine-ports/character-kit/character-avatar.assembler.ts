@@ -25,14 +25,33 @@ export interface CharacterAvatar {
     reducedMotion: boolean,
     playbackScale?: number,
   ) => void;
-  readonly play: (clip: CharacterKitClip, reducedMotion: boolean) => void;
+  readonly play: (clip: CharacterKitClip, reducedMotion: boolean, playbackScale?: number) => void;
   readonly dispose: () => void;
 }
 
-const CLIP_BLEND_SPEED = 0.1;
+const CLIP_BLEND_SPEED = 0.16;
 /** Clipe usado quando o herói com animações próprias não tem o pedido (pulo, golpe...). */
 const OWN_RIG_FALLBACK_CLIP: CharacterKitClip = 'idle';
 const REDUCED_MOTION_SPEED = 0.6;
+const CLIP_FALLBACKS: Readonly<Partial<Record<CharacterKitClip, readonly CharacterKitClip[]>>> = {
+  sprint: ['run'],
+  jump_start: ['jump'],
+  roll: ['run'],
+};
+
+function resolveClipGroup(
+  clips: ReadonlyMap<string, AnimationGroup>,
+  clip: CharacterKitClip,
+  allowOwnFallback: boolean,
+): AnimationGroup | undefined {
+  const direct = clips.get(clip);
+  if (direct) return direct;
+  for (const alt of CLIP_FALLBACKS[clip] ?? []) {
+    const found = clips.get(alt);
+    if (found) return found;
+  }
+  return allowOwnFallback ? clips.get(OWN_RIG_FALLBACK_CLIP) : undefined;
+}
 
 export function prepareKitMeshes(
   meshes: readonly AbstractMesh[],
@@ -161,7 +180,7 @@ export async function createCharacterAvatar(
   const clips = clipsFor(body, animations, name);
   let active: AnimationGroup | null = null;
   const play = (clip: CharacterKitClip, reducedMotion: boolean, playbackScale = 1) => {
-    const group = clips.get(clip) ?? (animations ? undefined : clips.get(OWN_RIG_FALLBACK_CLIP));
+    const group = resolveClipGroup(clips, clip, !animations);
     if (!group) return;
     group.speedRatio = (reducedMotion ? REDUCED_MOTION_SPEED : 1) * playbackScale;
     if (group === active) return;

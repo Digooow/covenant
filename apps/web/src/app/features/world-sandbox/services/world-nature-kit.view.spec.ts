@@ -91,6 +91,29 @@ describe('Nature kit', () => {
     dispose();
   });
 
+  it('uses balanced Tripo trees as the far LOD for ultra and lite for balanced', async () => {
+    const { scene, dispose } = createTestScene();
+    const ultraUrls: string[] = [];
+    await loadNatureKit(scene, 'ultra', (url) => {
+      ultraUrls.push(url);
+      return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
+    });
+    expect(ultraUrls).toContain('/assets/game/models/env/arvores/env_arvore_carvalho-ultra.glb');
+    expect(ultraUrls).toContain('/assets/game/models/env/arvores/env_arvore_carvalho-balanced.glb');
+    expect(ultraUrls).not.toContain('/assets/game/models/env/arvores/env_arvore_carvalho-lite.glb');
+
+    const balancedUrls: string[] = [];
+    await loadNatureKit(scene, 'balanced', (url) => {
+      balancedUrls.push(url);
+      return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
+    });
+    expect(balancedUrls).toContain(
+      '/assets/game/models/env/arvores/env_arvore_carvalho-balanced.glb',
+    );
+    expect(balancedUrls).toContain('/assets/game/models/env/arvores/env_arvore_carvalho-lite.glb');
+    dispose();
+  });
+
   it('spreads every catalog list evenly over the scenery variants, mostly green trees', () => {
     for (const models of Object.values(NATURE_KIT_CATALOG)) {
       expect(WORLD_SCENERY_RULES.VARIANT_COUNT % models.length).toBe(0);

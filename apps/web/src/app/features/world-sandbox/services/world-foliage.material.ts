@@ -34,10 +34,10 @@ export const FOLIAGE_WIND = {
 
 export const PAINTED_TREE_LOOK = {
   WIND_SHARE: 0.35,
-  SHADE_FLOOR: 0.72,
-  SUN_GAIN: 0.42,
-  SHADOW_LIFT_GAMMA: 0.8,
-  TINT_SPREAD: 0.1,
+  SHADE_FLOOR: 0.56,
+  SUN_GAIN: 0.58,
+  SHADOW_LIFT_GAMMA: 0.92,
+  TINT_SPREAD: 0.14,
 } as const;
 
 const NO_DISTANCE_FADE = new Vector2(1_000_000, 1_000_010);
@@ -135,9 +135,11 @@ void main(void) {
   if (painted.x > 0.5) {
     vec3 lifted = pow(max(leaf.rgb, vec3(0.001)), vec3(${PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA}));
     float hemi = normal.y * 0.5 + 0.5;
-    vec3 ambient = mix(vec3(0.82, 0.88, 0.78), vec3(0.96, 1.0, 1.04), hemi);
-    float wrapSun = clamp((dot(normal, -sunDirection) + 0.45) / 1.45, 0.0, 1.0);
-    vec3 lit = lifted * vTint * (ambient * painted.y + vec3(1.06, 1.02, 0.92) * wrapSun * painted.z);
+    float canopyAo = mix(0.68, 1.04, smoothstep(0.12, 0.78, vHeight)) * mix(0.84, 1.02, vOuter);
+    vec3 ambient = mix(vec3(0.68, 0.78, 0.84), vec3(0.96, 1.0, 1.05), hemi) * canopyAo;
+    float wrapSun = clamp((dot(normal, -sunDirection) + 0.4) / 1.4, 0.0, 1.0);
+    float rimSun = pow(clamp(dot(normal, -sunDirection), 0.0, 1.0), 2.5) * smoothstep(0.35, 0.95, vHeight) * 0.16;
+    vec3 lit = lifted * vTint * (ambient * painted.y + vec3(1.12, 1.05, 0.9) * (wrapSun * painted.z + rimSun));
     gl_FragColor = vec4(clamp(mix(lit, fogColor, fogAmount), 0.0, 1.0), 1.0);
     return;
   }
@@ -155,12 +157,10 @@ void main(void) {
 const FOLIAGE_SHADER_NAME = 'covenantFoliage';
 
 function ensureFoliageShaderRegistered(): void {
-  if (!Effect.ShadersStore[`${FOLIAGE_SHADER_NAME}VertexShader`]) {
-    Effect.ShadersStore[`${FOLIAGE_SHADER_NAME}VertexShader`] = FOLIAGE_VERTEX;
-  }
-  if (!Effect.ShadersStore[`${FOLIAGE_SHADER_NAME}FragmentShader`]) {
-    Effect.ShadersStore[`${FOLIAGE_SHADER_NAME}FragmentShader`] = FOLIAGE_FRAGMENT;
-  }
+  const vs = `${FOLIAGE_SHADER_NAME}VertexShader`;
+  const fs = `${FOLIAGE_SHADER_NAME}FragmentShader`;
+  if (!Effect.ShadersStore[vs]) Effect.ShadersStore[vs] = FOLIAGE_VERTEX;
+  if (!Effect.ShadersStore[fs]) Effect.ShadersStore[fs] = FOLIAGE_FRAGMENT;
 }
 
 export function createFoliageMaterial(
@@ -298,13 +298,9 @@ export function setFoliageFadeRange(
   endM: number,
 ): void {
   const safeRange = new Vector2(startM, Math.max(startM + 1, endM));
-  if (material instanceof ShaderMaterial) {
-    if (material.options.uniforms.includes('fadeRange')) {
-      material.setVector2('fadeRange', safeRange);
-    }
-    return;
-  }
-  if (material instanceof MultiMaterial) {
+  if (material instanceof ShaderMaterial && material.options.uniforms.includes('fadeRange')) {
+    material.setVector2('fadeRange', safeRange);
+  } else if (material instanceof MultiMaterial) {
     for (const sub of material.subMaterials) setFoliageFadeRange(sub, startM, endM);
   }
 }

@@ -73,6 +73,8 @@ describe('character kit (engine port)', () => {
     expect(loadContainer).toHaveBeenCalledTimes(1);
     avatar.animate('walk', false);
     expect(walk.start).toHaveBeenCalledTimes(1);
+    avatar.play('sprint', false, 1.1);
+    expect(idle.start).toHaveBeenCalledTimes(1);
     avatar.animate('jump', false);
     expect(walk.stop).toHaveBeenCalled();
     expect(idle.start).toHaveBeenCalledTimes(1);

@@ -55,10 +55,27 @@ export const BIOME_ECOLOGY: Readonly<Record<WorldBiome, BiomeEcology>> = {
       ['tree', 0.35],
       ['bush', 0.25],
     ],
-    [[['grass', 0.2]], 1],
-    0.12,
+    [
+      [
+        ['grass', 0.42],
+        ['bush', 0.16],
+      ],
+      2,
+    ],
+    0.18,
   ),
-  campoFlorido: ecology([0.85, 0, 1, 0], [], [[['flowers', 0.5]], 2], 0),
+  campoFlorido: ecology(
+    [0.85, 0, 1, 0],
+    [],
+    [
+      [
+        ['flowers', 0.65],
+        ['grass', 0.22],
+      ],
+      3,
+    ],
+    0,
+  ),
   floresta: ecology(
     [0.75, 0.1, 0, 1],
     [
@@ -68,10 +85,10 @@ export const BIOME_ECOLOGY: Readonly<Record<WorldBiome, BiomeEcology>> = {
     ],
     [
       [
-        ['fern', 0.4],
-        ['bush', 0.12],
+        ['fern', 0.48],
+        ['bush', 0.22],
       ],
-      3,
+      4,
     ],
     0.9,
     null,
@@ -86,12 +103,15 @@ export const BIOME_ECOLOGY: Readonly<Record<WorldBiome, BiomeEcology>> = {
     ],
     [
       [
-        ['grass', 0.25],
-        ['fern', 0.1],
+        ['grass', 0.28],
+        ['fern', 0.24],
+        ['bush', 0.16],
       ],
-      1,
+      3,
     ],
-    0.42,
+    0.52,
+    null,
+    2,
   ),
   planicie: ecology([0.75, 0.35, 0, 0], [], [[['grass', 0.15]], 1], 0),
   capimAlto: ecology([0.5, 0.6, 0, 0], [], [[['tallGrass', 0.92]], 8], 0),

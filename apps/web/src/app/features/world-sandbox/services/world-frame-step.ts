@@ -20,7 +20,12 @@ import type {
 import type { ChibiCharacterController } from './chibi-character.controller';
 import type { ChibiFollowCamera } from './chibi-follow-camera';
 import type { StaminaGauge } from './chibi-stamina.model';
-import { type ChibiInputState, locomotionPlaybackScale } from './chibi-locomotion.model';
+import {
+  CHIBI_MOVEMENT,
+  type ChibiInputState,
+  locomotionPlaybackScale,
+  resolveLocomotionClip,
+} from './chibi-locomotion.model';
 import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
 import type { WorldStreamerPerfStats } from './world-chunk-streamer';
@@ -83,11 +88,13 @@ function poseLocalAvatar(
   avatar.root.position.set(frame.position.x, frame.position.y, frame.position.z);
   avatar.root.rotation.y = frame.yawRad;
   const planarSpeed = Math.hypot(frame.velocity.x, frame.velocity.z);
-  avatar.animate(
-    frame.locomotion,
-    reducedMotion,
-    locomotionPlaybackScale(frame.locomotion, planarSpeed),
-  );
+  const clip = resolveLocomotionClip(frame.locomotion, planarSpeed);
+  const leanTarget =
+    !reducedMotion && clip === 'sprint' && planarSpeed >= CHIBI_MOVEMENT.SPRINT_THRESHOLD_MPS
+      ? 0.055
+      : 0;
+  avatar.root.rotation.x += (leanTarget - avatar.root.rotation.x) * 0.18;
+  avatar.play(clip, reducedMotion, locomotionPlaybackScale(frame.locomotion, planarSpeed, clip));
 }
 
 export function publishRestingPresence(

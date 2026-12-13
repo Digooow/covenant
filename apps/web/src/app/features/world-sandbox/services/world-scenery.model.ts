@@ -47,17 +47,17 @@ export const WORLD_SCENERY_RULES = {
 } as const;
 
 const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {
-  tree: [0.85, 1.18],
-  pine: [0.88, 1.18],
+  tree: [0.88, 1.32],
+  pine: [0.9, 1.35],
   rock: [0.55, 1.35],
   boulder: [1.6, 2.8],
-  bush: [0.8, 1.3],
-  fern: [0.8, 1.3],
+  bush: [0.85, 1.45],
+  fern: [0.9, 1.45],
   grass: [0.9, 1.6],
   tallGrass: [1.8, 2.8],
   reed: [1.6, 2.6],
   deadTree: [0.7, 1.1],
-  flowers: [1.1, 1.8],
+  flowers: [1, 1.65],
 };
 
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);

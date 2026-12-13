@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ApiEnvConfig } from '../../config/env.schema';
+import {
+  RESERVE_BUDGET_LUA_SCRIPT,
+  SETTLE_BUDGET_LUA_SCRIPT,
+} from '../../infra/redis-lua.scripts';
 import { RedisService } from '../../infra/redis.service';
 
 const EMAIL_RE = /\b[\w.%+-]+@[\w-]+(?:\.[\w-]+)+\b/g;
@@ -34,6 +38,7 @@ const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
 ];
 
 const DAILY_BUDGET_TTL_SECONDS = 86_400;
+const DEFAULT_TURN_TOKEN_RESERVE = 4_000;
 
 @Injectable()
 export class DevkitAgentSecurityService {
@@ -92,27 +97,53 @@ export class DevkitAgentSecurityService {
     return Math.max(0, this.dailyTokenBudget - used);
   }
 
-  async assertWithinDailyBudget(accountId: string): Promise<number> {
-    const remaining = await this.getDailyTokensRemaining(accountId);
-    if (remaining <= 0) {
+  async reserveDailyBudget(
+    accountId: string,
+    maxTurnReserve = DEFAULT_TURN_TOKEN_RESERVE,
+  ): Promise<{ readonly reserved: number; readonly remaining: number }> {
+    const requested = Math.min(
+      this.dailyTokenBudget,
+      Math.max(1, Math.trunc(maxTurnReserve)),
+    );
+    const rawResult = (await this.redis.evalScript(
+      'reserve_budget',
+      RESERVE_BUDGET_LUA_SCRIPT,
+      [this.buildBudgetKey(accountId)],
+      [
+        String(requested),
+        String(this.dailyTokenBudget),
+        String(DAILY_BUDGET_TTL_SECONDS),
+      ],
+    )) as [number, number, number];
+    const allowed = Number(rawResult?.[0] ?? 0) === 1;
+    if (!allowed) {
       throw new HttpException(
         'Orçamento diário de tokens do Assistente Devkit atingido (proteção EDoS).',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    return remaining;
+    return {
+      reserved: Number(rawResult?.[1] ?? 0),
+      remaining: Number(rawResult?.[2] ?? 0),
+    };
   }
 
-  async recordTokenUsage(
+  async settleDailyBudget(
     accountId: string,
-    tokensUsed: number,
+    reservedTokens: number,
+    actualTokensUsed: number,
   ): Promise<number> {
-    const delta = Math.max(1, Math.trunc(tokensUsed));
-    const totalUsed = await this.redis.incrementByWithTtl(
-      this.buildBudgetKey(accountId),
-      delta,
-      DAILY_BUDGET_TTL_SECONDS,
+    const rawResult = await this.redis.evalScript(
+      'settle_budget',
+      SETTLE_BUDGET_LUA_SCRIPT,
+      [this.buildBudgetKey(accountId)],
+      [
+        String(Math.max(0, Math.trunc(reservedTokens))),
+        String(Math.max(0, Math.trunc(actualTokensUsed))),
+        String(DAILY_BUDGET_TTL_SECONDS),
+      ],
     );
+    const totalUsed = Number(rawResult ?? 0);
     return Math.max(0, this.dailyTokenBudget - totalUsed);
   }
 

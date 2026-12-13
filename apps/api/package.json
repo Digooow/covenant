@@ -53,7 +53,6 @@
     "helmet": "^8.3.0",
     "ioredis": "^6.0.0",
     "kafkajs": "^2.2.4",
-    "langchain": "^1.6.8",
     "nodemailer": "^10.6.0",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",

@@ -106,14 +106,83 @@ export function findCodeqlSensitiveAuthMethodNames(content, relPath) {
   return findings;
 }
 
+export function findUnsafeRawSqlCalls(relPath, content) {
+  const findings = [];
+  const lines = content.split(/\r?\n/);
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    if (/\.\$(?:queryRawUnsafe|executeRawUnsafe)\s*\(/.test(lines[idx])) {
+      findings.push(
+        `${relPath}:${idx + 1} uses forbidden *Unsafe Prisma raw SQL; use tagged-template $queryRaw/$executeRaw.`,
+      );
+    }
+  }
+  return findings;
+}
+
+export function findSilentCatchBlocks(relPath, content) {
+  const findings = [];
+  if (/\bcatch\s*\{\s*(?:return\b|\/\/|\})/.test(content)) {
+    findings.push(
+      `${relPath}: silent parameterless catch {} is forbidden in repositories and 3D bootstraps; log sanitized diagnostics.`,
+    );
+  }
+  if (/\bcatch\s*\([^)]+\)\s*\{\s*\}/.test(content)) {
+    findings.push(
+      `${relPath}: empty catch (err) {} block is forbidden; handle or log sanitized diagnostics.`,
+    );
+  }
+  return findings;
+}
+
+export function findUnprotectedBabylonMounts(relPath, content) {
+  if (!content.includes('new Engine(') && !content.includes('new Scene(')) {
+    return [];
+  }
+  if (!/\btry\s*\{/.test(content) || !content.includes('.dispose()')) {
+    return [
+      `${relPath}: Engine/Scene bootstrap must wrap async setup in try/catch with deterministic dispose().`,
+    ];
+  }
+  return [];
+}
+
+function validateWorldSandboxSecurity(repoRoot) {
+  const errors = [];
+  const worldSandboxDir = path.join(
+    repoRoot,
+    'apps',
+    'web',
+    'src',
+    'app',
+    'features',
+    'world-sandbox',
+  );
+  for (const filePath of collectApiTsFiles(worldSandboxDir)) {
+    const relPath = path.relative(repoRoot, filePath).replaceAll('\\', '/');
+    const content = fs.readFileSync(filePath, 'utf8');
+    errors.push(
+      ...findSilentCatchBlocks(relPath, content),
+      ...findUnprotectedBabylonMounts(relPath, content),
+    );
+  }
+  return errors;
+}
+
 export function validateCodeqlSecurityInvariants(repoRoot) {
   const errors = [];
   const apiSrcDir = path.join(repoRoot, 'apps', 'api', 'src');
   for (const filePath of collectApiTsFiles(apiSrcDir)) {
     const relPath = path.relative(repoRoot, filePath).replaceAll('\\', '/');
     const content = fs.readFileSync(filePath, 'utf8');
-    errors.push(...findInsecureCookieCalls(relPath, content));
+    errors.push(
+      ...findInsecureCookieCalls(relPath, content),
+      ...findUnsafeRawSqlCalls(relPath, content),
+    );
+    if (relPath.endsWith('.repository.ts')) {
+      errors.push(...findSilentCatchBlocks(relPath, content));
+    }
   }
+  errors.push(...validateWorldSandboxSecurity(repoRoot));
 
   for (const relAuthFile of [
     'apps/api/src/modules/auth/session.service.ts',
@@ -164,4 +233,68 @@ export function validateCodeqlSecurityInvariants(repoRoot) {
   }
 
   return errors;
+}
+
+function scanComposePortLine(line, lineNumber, state) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) {
+    return null;
+  }
+  const indent = line.length - line.trimStart().length;
+  if (/^\s*ports\s*:/.test(line)) {
+    state.inPortsBlock = true;
+    state.portsIndent = indent;
+    return null;
+  }
+  if (state.inPortsBlock && indent <= state.portsIndent && !trimmed.startsWith('-')) {
+    state.inPortsBlock = false;
+    return null;
+  }
+  if (!state.inPortsBlock || !trimmed.startsWith('-')) {
+    return null;
+  }
+  const mapping = trimmed
+    .slice(1)
+    .trim()
+    .replaceAll(/^["']|["']$/g, '');
+  return mapping.startsWith('127.0.0.1:')
+    ? null
+    : `docker-compose.yml:${lineNumber} port mapping "${mapping}" must bind explicitly to 127.0.0.1:.`;
+}
+
+export function validateComposeLoopbackPorts(repoRoot, composeContentOverride) {
+  const composePath = path.join(repoRoot, 'infra', 'docker', 'docker-compose.yml');
+  const content =
+    composeContentOverride ??
+    (fs.existsSync(composePath) ? fs.readFileSync(composePath, 'utf8') : null);
+  if (content === null) {
+    return ['Missing infra/docker/docker-compose.yml.'];
+  }
+  const state = { inPortsBlock: false, portsIndent: -1 };
+  const errors = [];
+  const lines = content.split(/\r?\n/);
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const err = scanComposePortLine(lines[idx], idx + 1, state);
+    if (err) {
+      errors.push(err);
+    }
+  }
+  return errors;
+}
+
+export function validateRootDependenciesHygiene(repoRoot, rootPackageJsonOverride) {
+  const pkgPath = path.join(repoRoot, 'package.json');
+  const raw =
+    rootPackageJsonOverride ?? (fs.existsSync(pkgPath) ? fs.readFileSync(pkgPath, 'utf8') : null);
+  if (raw === null) {
+    return ['Missing root package.json.'];
+  }
+  const pkg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  const rootDeps = Object.keys(pkg.dependencies ?? {});
+  if (rootDeps.length > 0) {
+    return [
+      `Root package.json must not declare runtime dependencies (leaks into api.Dockerfile): ${rootDeps.join(', ')}.`,
+    ];
+  }
+  return [];
 }

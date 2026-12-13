@@ -18,6 +18,15 @@ export default createWorkspaceEslintConfig({
   },
   extraRules: {
     '@typescript-eslint/no-unsafe-argument': 'warn',
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector:
+          String.raw`CallExpression[callee.property.name=/^\$(?:queryRawUnsafe|executeRawUnsafe)$/]`,
+        message:
+          'Use tagged-template $queryRaw/$executeRaw instead of *Unsafe SQL methods.',
+      },
+    ],
   },
   specFiles: ['src/**/*.spec.ts', 'test/**/*.ts', 'src/testing/**/*.ts'],
   extraConfigs: [

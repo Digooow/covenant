@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { DevkitRagSource, DevkitRagStatus } from '@covenant/shared';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { formatPgVectorLiteral } from './devkit-rag-embedding.util';
 
@@ -26,7 +27,10 @@ export function formatRagSnippet(content: string): string {
 
 @Injectable()
 export class DevkitRagRepository {
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly logger?: StructuredLoggerService,
+  ) {}
 
   async syncChunks(
     records: readonly RagChunkEntity[],
@@ -44,7 +48,14 @@ export class DevkitRagRepository {
         records.map((rec) => this.upsertSingleChunk(rec, hasPgVector)),
       );
       return hasPgVector ? 'pgvector-hybrid' : 'fts-hybrid';
-    } catch {
+    } catch (error) {
+      this.logger?.warn(
+        {
+          event: 'devkit.rag.sync_fallback',
+          reason: error instanceof Error ? error.name : 'unknown_error',
+        },
+        'DevkitRagRepository',
+      );
       return 'memory-hybrid';
     }
   }
@@ -59,7 +70,7 @@ export class DevkitRagRepository {
     }
     try {
       const vecLiteral = formatPgVectorLiteral(queryVec);
-      const rows = await this.prisma.$queryRawUnsafe<
+      const rows = await this.prisma.$queryRaw<
         ReadonlyArray<{
           readonly sourcePath: string;
           readonly title: string;
@@ -67,17 +78,16 @@ export class DevkitRagRepository {
           readonly content: string;
           readonly score: number;
         }>
-      >(
-        `WITH vec AS (
-           SELECT id, ROW_NUMBER() OVER (ORDER BY "embeddingVec" <=> $1::vector) AS r
+      >`WITH vec AS (
+           SELECT id, ROW_NUMBER() OVER (ORDER BY "embeddingVec" <=> ${vecLiteral}::vector) AS r
            FROM "DevkitKnowledgeChunk"
            WHERE "embeddingVec" IS NOT NULL
            LIMIT 12
          ),
          fts AS (
-           SELECT id, ROW_NUMBER() OVER (ORDER BY ts_rank_cd(to_tsvector('simple', coalesce("title",'') || ' ' || coalesce("section",'') || ' ' || coalesce("content",'')), plainto_tsquery('simple', $2)) DESC) AS r
+           SELECT id, ROW_NUMBER() OVER (ORDER BY ts_rank_cd(to_tsvector('simple', coalesce("title",'') || ' ' || coalesce("section",'') || ' ' || coalesce("content",'')), plainto_tsquery('simple', ${query})) DESC) AS r
            FROM "DevkitKnowledgeChunk"
-           WHERE to_tsvector('simple', coalesce("title",'') || ' ' || coalesce("section",'') || ' ' || coalesce("content",'')) @@ plainto_tsquery('simple', $2)
+           WHERE to_tsvector('simple', coalesce("title",'') || ' ' || coalesce("section",'') || ' ' || coalesce("content",'')) @@ plainto_tsquery('simple', ${query})
            LIMIT 12
          )
          SELECT c."sourcePath", c."title", c."section", c."content",
@@ -87,11 +97,7 @@ export class DevkitRagRepository {
          LEFT JOIN fts ON fts.id = c.id
          WHERE vec.id IS NOT NULL OR fts.id IS NOT NULL
          ORDER BY score DESC
-         LIMIT $3`,
-        vecLiteral,
-        query,
-        topK,
-      );
+         LIMIT ${topK}`;
       return rows.map((row) => ({
         sourcePath: row.sourcePath,
         title: row.title,
@@ -100,7 +106,14 @@ export class DevkitRagRepository {
         matchType: 'hybrid',
         score: Number(Number(row.score).toFixed(4)),
       }));
-    } catch {
+    } catch (error) {
+      this.logger?.warn(
+        {
+          event: 'devkit.rag.query_fallback',
+          reason: error instanceof Error ? error.name : 'unknown_error',
+        },
+        'DevkitRagRepository',
+      );
       return [];
     }
   }
@@ -140,12 +153,9 @@ export class DevkitRagRepository {
       },
     });
     if (hasPgVector && rec.embedding.length === 768) {
-      await this.prisma.$executeRawUnsafe(
-        'UPDATE "DevkitKnowledgeChunk" SET "embeddingVec" = $1::vector WHERE "sourcePath" = $2 AND "chunkIndex" = $3',
-        formatPgVectorLiteral(rec.embedding),
-        rec.sourcePath,
-        rec.chunkIndex,
-      );
+      const vecLiteral = formatPgVectorLiteral(rec.embedding);
+      await this.prisma
+        .$executeRaw`UPDATE "DevkitKnowledgeChunk" SET "embeddingVec" = ${vecLiteral}::vector WHERE "sourcePath" = ${rec.sourcePath} AND "chunkIndex" = ${rec.chunkIndex}`;
     }
   }
 }

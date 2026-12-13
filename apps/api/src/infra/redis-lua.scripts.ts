@@ -47,3 +47,36 @@ if current == delta or redis.call('TTL', KEYS[1]) < 0 then
 end
 return current
 `;
+
+export const RESERVE_BUDGET_LUA_SCRIPT = `
+local maxReserve = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local ttl = tonumber(ARGV[3])
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+local available = limit - current
+if available <= 0 then
+  return { 0, 0, 0 }
+end
+local reserved = math.min(maxReserve, available)
+local nextVal = redis.call('INCRBY', KEYS[1], reserved)
+if nextVal == reserved or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], ttl)
+end
+return { 1, reserved, math.max(0, limit - nextVal) }
+`;
+
+export const SETTLE_BUDGET_LUA_SCRIPT = `
+local reserved = tonumber(ARGV[1])
+local actual = tonumber(ARGV[2])
+local ttl = tonumber(ARGV[3])
+local delta = actual - reserved
+local nextVal = redis.call('INCRBY', KEYS[1], delta)
+if nextVal < 0 then
+  redis.call('SET', KEYS[1], '0', 'EX', ttl)
+  return 0
+end
+if redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], ttl)
+end
+return nextVal
+`;

@@ -4,7 +4,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateApiDockerfileBuildContext } from './docker-parity-checks.mjs';
 import { scanRepositorySecrets } from './secrets-parity-checks.mjs';
-import { validateCodeqlSecurityInvariants } from './security-parity-checks.mjs';
+import {
+  validateCodeqlSecurityInvariants,
+  validateComposeLoopbackPorts,
+  validateRootDependenciesHygiene,
+} from './security-parity-checks.mjs';
 
 export {
   findLongDockerfileRunLines,
@@ -22,33 +26,21 @@ export {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
 function validateRequiredTokens(filePath, missingMessage, tokens, formatError) {
-  if (!fs.existsSync(filePath)) {
-    return [missingMessage];
-  }
+  if (!fs.existsSync(filePath)) return [missingMessage];
   const content = fs.readFileSync(filePath, 'utf8');
-  const errors = [];
-  for (const token of tokens) {
-    if (!content.includes(token)) {
-      errors.push(formatError(token));
-    }
-  }
-  return errors;
+  return tokens.filter((token) => !content.includes(token)).map((token) => formatError(token));
 }
 
 function findInlineSecretConditions(filePath, workflowName) {
-  if (!fs.existsSync(filePath)) {
-    return [];
-  }
-  const content = fs.readFileSync(filePath, 'utf8');
-  const errors = [];
-  for (const line of content.split(/\r?\n/)) {
-    if (/^\s*if:/.test(line) && line.includes('secrets.')) {
-      errors.push(
+  if (!fs.existsSync(filePath)) return [];
+  return fs
+    .readFileSync(filePath, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => /^\s*if:/.test(line) && line.includes('secrets.'))
+    .map(
+      (line) =>
         `${workflowName} must not reference secrets.* inside an if: condition -> ${line.trim()}`,
-      );
-    }
-  }
-  return errors;
+    );
 }
 
 export function findUnreapedNamedContainers(content, workflowName) {
@@ -308,6 +300,45 @@ function recordCheckResult(failures, prefix, errors, okMessage) {
   console.log(okMessage);
 }
 
+function runSecretChecks(failures) {
+  const { filesCount, findings } = scanRepositorySecrets(REPO_ROOT);
+  const errors = [
+    ...findings.map((f) => `[secrets:${f.rule}] ${f.file}:${f.line}`),
+    ...validateCodeqlSecurityInvariants(REPO_ROOT),
+  ];
+  if (errors.length > 0) failures.push(...errors);
+  else
+    console.log(`[ci-parity:secrets] PASSED: 0 secret/CodeQL findings across ${filesCount} files.`);
+}
+
+const CLI_CHECKS = [
+  [
+    '--prisma',
+    'prisma',
+    () => validatePrismaSchema(REPO_ROOT),
+    'schema.prisma & migrations validated.',
+  ],
+  [
+    '--docker-sim',
+    'docker-sim',
+    () => [
+      ...validateApiDockerfileBuildContext(REPO_ROOT),
+      ...validateComposeLoopbackPorts(REPO_ROOT),
+      ...validateRootDependenciesHygiene(REPO_ROOT),
+    ],
+    'Dockerfile context, Compose loopback & root deps valid.',
+  ],
+  [
+    '--deploy',
+    'deploy-config',
+    () => [
+      ...validateDeployWorkflowAndEdgeConfig(REPO_ROOT),
+      ...validateWorkflowsRunnerHygiene(REPO_ROOT),
+    ],
+    'deploy.yml, Cloudflare edge headers/routes & runner hygiene valid.',
+  ],
+];
+
 function runCli() {
   const rawArgs = process.argv.slice(2);
   const args = new Set(rawArgs);
@@ -315,49 +346,17 @@ function runCli() {
   const runAll = args.size === 0 || args.has('--all');
   const failures = [];
 
-  if (runAll || args.has('--secrets')) {
-    const { filesCount, findings } = scanRepositorySecrets(REPO_ROOT);
-    const errors = findings.map((f) => `[secrets:${f.rule}] ${f.file}:${f.line}`);
-    errors.push(...validateCodeqlSecurityInvariants(REPO_ROOT));
-    if (errors.length > 0) {
-      failures.push(...errors);
-    } else {
-      console.log(
-        `[ci-parity:secrets] PASSED: 0 secret/CodeQL findings across ${filesCount} files.`,
+  if (runAll || args.has('--secrets')) runSecretChecks(failures);
+  for (const [flag, prefix, runCheck, okDetail] of CLI_CHECKS) {
+    if (runAll || args.has(flag)) {
+      recordCheckResult(
+        failures,
+        prefix,
+        runCheck(),
+        `[ci-parity:${flag.slice(2)}] PASSED: ${okDetail}`,
       );
     }
   }
-
-  if (runAll || args.has('--prisma')) {
-    recordCheckResult(
-      failures,
-      'prisma',
-      validatePrismaSchema(REPO_ROOT),
-      '[ci-parity:prisma] PASSED: schema.prisma & migrations validated.',
-    );
-  }
-
-  if (runAll || args.has('--docker-sim')) {
-    recordCheckResult(
-      failures,
-      'docker-sim',
-      validateApiDockerfileBuildContext(REPO_ROOT),
-      '[ci-parity:docker-sim] PASSED: Dockerfile context & npm lifecycle hooks valid.',
-    );
-  }
-
-  if (runAll || args.has('--deploy')) {
-    recordCheckResult(
-      failures,
-      'deploy-config',
-      [
-        ...validateDeployWorkflowAndEdgeConfig(REPO_ROOT),
-        ...validateWorkflowsRunnerHygiene(REPO_ROOT),
-      ],
-      '[ci-parity:deploy] PASSED: deploy.yml, Cloudflare edge headers/routes & runner hygiene valid.',
-    );
-  }
-
   if (sarifArg) {
     const sarifDir = path.resolve(REPO_ROOT, sarifArg.slice('--codeql-sarif='.length));
     recordCheckResult(
@@ -367,12 +366,9 @@ function runCli() {
       `[ci-parity:codeql-sarif] PASSED: 0 CodeQL error/warning findings in ${sarifDir}.`,
     );
   }
-
   if (failures.length > 0) {
     console.error('[ci-parity] FAILED:');
-    for (const msg of failures) {
-      console.error(`  - ${msg}`);
-    }
+    for (const msg of failures) console.error(`  - ${msg}`);
     process.exitCode = 1;
   }
 }

@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { DevkitThreadStatus } from '@prisma/client';
 import { CryptoService } from '../../common/security/crypto.service';
 import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
@@ -36,6 +40,7 @@ describe('DevkitAgentService', () => {
       updatedAt: now,
     };
 
+    let inFlight = false;
     const threadRepository = {
       createThread: jest.fn(() => Promise.resolve(threadRow)),
       findOwnedThread: jest.fn((ownerId: string, id: string) =>
@@ -43,11 +48,36 @@ describe('DevkitAgentService', () => {
           ownerId === accountId && id === threadId ? threadRow : null,
         ),
       ),
+      claimThreadForTurn: jest.fn(
+        (params: {
+          readonly accountId: string;
+          readonly threadId: string;
+          readonly expectedStatuses: readonly DevkitThreadStatus[];
+          readonly expectedUpdatedAt: Date;
+        }) => {
+          if (
+            inFlight ||
+            params.accountId !== accountId ||
+            params.threadId !== threadId ||
+            !params.expectedStatuses.includes(threadRow.status) ||
+            params.expectedUpdatedAt.getTime() !== threadRow.updatedAt.getTime()
+          ) {
+            return Promise.resolve(null);
+          }
+          inFlight = true;
+          return Promise.resolve({ ...threadRow, lastNode: '__in_flight__' });
+        },
+      ),
+      releaseThreadClaim: jest.fn(() => {
+        inFlight = false;
+        return Promise.resolve();
+      }),
       listOwnedThreads: jest.fn(() =>
         Promise.resolve({ items: [threadRow], total: 1 }),
       ),
-      updateThreadState: jest.fn((params: UpdateDevkitThreadStateParams) =>
-        Promise.resolve({
+      updateThreadState: jest.fn((params: UpdateDevkitThreadStateParams) => {
+        inFlight = false;
+        return Promise.resolve({
           ...threadRow,
           status: params.status,
           lastNode: params.lastNode,
@@ -56,8 +86,8 @@ describe('DevkitAgentService', () => {
             params.pendingApproval as PersistedDevkitThreadDetail['pendingApproval'],
           messages:
             params.messages as unknown as PersistedDevkitThreadDetail['messages'],
-        }),
-      ),
+        });
+      }),
       deleteOwnedThread: jest.fn((ownerId: string, id: string) =>
         Promise.resolve(ownerId === accountId && id === threadId),
       ),
@@ -132,8 +162,10 @@ describe('DevkitAgentService', () => {
       scrubPromptPii: jest.fn((p: string) => p.trim()),
       sanitizeAgentOutput: jest.fn((p: string) => p.trim()),
       getDailyTokensRemaining: jest.fn(() => Promise.resolve(120_000)),
-      assertWithinDailyBudget: jest.fn(() => Promise.resolve(120_000)),
-      recordTokenUsage: jest.fn(() => Promise.resolve(119_880)),
+      reserveDailyBudget: jest.fn(() =>
+        Promise.resolve({ reserved: 4000, remaining: 116_000 }),
+      ),
+      settleDailyBudget: jest.fn(() => Promise.resolve(119_880)),
     } as unknown as DevkitAgentSecurityService;
 
     const logger = {
@@ -159,7 +191,14 @@ describe('DevkitAgentService', () => {
       auditTrail,
     );
 
-    return { service, threadRow, auditTrail, orchestrator };
+    return {
+      service,
+      threadRow,
+      threadRepository,
+      securityService,
+      auditTrail,
+      orchestrator,
+    };
   }
 
   it('creates thread, runs prompt, records audit trail without prompt PII, and returns catalog', async () => {
@@ -210,5 +249,77 @@ describe('DevkitAgentService', () => {
         },
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects concurrent runPrompt calls on the same thread and refunds budget on failure', async () => {
+    const { service, orchestrator, securityService, threadRepository } =
+      createHarness();
+
+    let releaseTurn!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseTurn = resolve;
+    });
+    (orchestrator.runTurn as jest.Mock).mockImplementationOnce(async () => {
+      await gate;
+      return {
+        status: 'COMPLETED',
+        assistantText: 'OK',
+        provider: 'deterministic-fallback',
+        modelName: 'deterministic-router-v1',
+        lastNode: 'agent_planner',
+        tokensUsed: 120,
+        toolTraces: [],
+        ragSources: [],
+        pendingApproval: null,
+      };
+    });
+
+    const first = service.runPrompt({
+      accountId,
+      actorRole: 'PLAYER',
+      input: {
+        threadId,
+        prompt: 'Primeira execução',
+        preferredTool: 'auto',
+        aiConsentAccepted: true,
+      },
+    });
+    const second = service.runPrompt({
+      accountId,
+      actorRole: 'PLAYER',
+      input: {
+        threadId,
+        prompt: 'Execução concorrente',
+        preferredTool: 'auto',
+        aiConsentAccepted: true,
+      },
+    });
+
+    await expect(second).rejects.toThrow(ConflictException);
+    releaseTurn();
+    await expect(first).resolves.toMatchObject({ status: 'COMPLETED' });
+
+    (orchestrator.runTurn as jest.Mock).mockRejectedValueOnce(
+      new Error('gemini-timeout'),
+    );
+    await expect(
+      service.runPrompt({
+        accountId,
+        actorRole: 'PLAYER',
+        input: {
+          threadId,
+          prompt: 'Falha após reserva',
+          preferredTool: 'auto',
+          aiConsentAccepted: true,
+        },
+      }),
+    ).rejects.toThrow('gemini-timeout');
+
+    expect(securityService.settleDailyBudget).toHaveBeenLastCalledWith(
+      accountId,
+      4000,
+      0,
+    );
+    expect(threadRepository.releaseThreadClaim).toHaveBeenCalledTimes(1);
   });
 });

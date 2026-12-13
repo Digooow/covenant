@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   type AdminDatabaseQuery,
   type AdminOutboxRetryResponse,
@@ -7,6 +7,7 @@ import {
   maskEmailForAdmin,
 } from '@covenant/shared';
 import { Prisma } from '@prisma/client';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { PrismaService } from '../../infra/prisma.service';
 
 const ADMIN_USER_SELECT = {
@@ -71,7 +72,10 @@ export interface AdminOverviewStats {
 
 @Injectable()
 export class AdminRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly logger?: StructuredLoggerService,
+  ) {}
 
   findAdminSecurityStatus(
     accountId: string,
@@ -292,7 +296,14 @@ export class AdminRepository {
             : String(row.day).slice(0, 10),
         count: Number(row.total),
       }));
-    } catch {
+    } catch (error) {
+      this.logger?.warn(
+        {
+          event: 'admin.daily_signups_fallback',
+          reason: error instanceof Error ? error.name : 'unknown_error',
+        },
+        'AdminRepository',
+      );
       return [];
     }
   }

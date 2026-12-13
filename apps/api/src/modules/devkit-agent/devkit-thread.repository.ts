@@ -141,6 +141,47 @@ export class DevkitThreadRepository {
     });
   }
 
+  async claimThreadForTurn(params: {
+    readonly accountId: string;
+    readonly threadId: string;
+    readonly expectedStatuses: readonly DevkitThreadStatus[];
+    readonly expectedUpdatedAt: Date;
+  }): Promise<PersistedDevkitThreadDetail | null> {
+    const claimed = await this.prisma.devkitAgentThread.updateMany({
+      where: {
+        id: params.threadId,
+        accountId: params.accountId,
+        status: { in: [...params.expectedStatuses] },
+        updatedAt: params.expectedUpdatedAt,
+        OR: [{ lastNode: null }, { lastNode: { not: '__in_flight__' } }],
+      },
+      data: {
+        lastNode: '__in_flight__',
+      },
+    });
+    if (claimed.count === 0) {
+      return null;
+    }
+    return this.findOwnedThread(params.accountId, params.threadId);
+  }
+
+  async releaseThreadClaim(params: {
+    readonly accountId: string;
+    readonly threadId: string;
+    readonly restoreLastNode: string | null;
+  }): Promise<void> {
+    await this.prisma.devkitAgentThread.updateMany({
+      where: {
+        id: params.threadId,
+        accountId: params.accountId,
+        lastNode: '__in_flight__',
+      },
+      data: {
+        lastNode: params.restoreLastNode,
+      },
+    });
+  }
+
   async deleteOwnedThread(
     accountId: string,
     threadId: string,

@@ -3,10 +3,8 @@ import {
   type CharacterKitLook,
   type HardwareTier,
   type WorldMapLayout,
-  type WorldPlanarPoint,
   getWorldMapLayout,
   sampleSurfaceHeight,
-  wrapPosition,
 } from '@covenant/shared';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -14,7 +12,6 @@ import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-phys
 import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
 import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type {
-  LocalAvatarFrame,
   WorldSandboxSceneController,
   WorldSandboxSceneOptions,
 } from '../../../core/engine-ports/world-sandbox.port';
@@ -52,28 +49,12 @@ import {
   type WorldFrameParts,
   type WorldGround,
   bindWorldFrameStep,
+  buildWorldSceneController,
+  createMountCleanupHandles,
+  createWorldEngine,
+  disposeWorldMountResources,
   publishRestingPresence,
 } from './world-frame-step';
-
-const MAX_HARDWARE_DPR: Readonly<Record<HardwareTier, number>> = {
-  lite: 1,
-  balanced: 1.25,
-  ultra: 2,
-};
-
-function createWorldEngine(canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions): Engine {
-  const ultra = options.tier === 'ultra';
-  const engine = new Engine(canvas, options.tier !== 'lite', {
-    preserveDrawingBuffer: false,
-    stencil: false,
-    audioEngine: false,
-    powerPreference: ultra ? 'high-performance' : 'default',
-  });
-  engine.setHardwareScalingLevel(
-    1 / Math.min(globalThis.devicePixelRatio || 1, MAX_HARDWARE_DPR[options.tier]),
-  );
-  return engine;
-}
 
 function createWorldGround(
   scene: Scene,
@@ -190,18 +171,43 @@ interface AssembledWorld extends WorldFrameParts {
   readonly kit: ReturnType<typeof createCharacterKitAssets>;
 }
 
+export interface WorldSandboxMountDeps {
+  readonly createEngine?: (canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions) => Engine;
+  readonly enablePhysics?: (scene: Scene) => Promise<void>;
+  readonly createGround?: typeof createWorldGround;
+  readonly createCharacter?: (scene: Scene, spawn: Vector3) => ChibiCharacterController;
+  readonly loadLocalAvatar?: typeof createLocalAvatarSlot;
+}
+
 async function assembleWorld(
   options: WorldSandboxSceneOptions,
   engine: Engine,
   scene: Scene,
+  deps: WorldSandboxMountDeps = {},
 ): Promise<AssembledWorld> {
   const layout = getWorldMapLayout(options.mapId);
   const spawn = spawnVectorFor(layout);
   const shadows = createWorldShadows(addWorldSandboxLights(scene), options.tier);
-  const ground = createWorldGround(scene, layout, spawn, shadows, options.tier);
+  const ground = (deps.createGround ?? createWorldGround)(
+    scene,
+    layout,
+    spawn,
+    shadows,
+    options.tier,
+  );
   const kit = createCharacterKitAssets(scene);
-  const character = new ChibiCharacterController(scene, spawn);
-  const local = await createLocalAvatarSlot(scene, kit, options.look);
+  const character = deps.createCharacter
+    ? deps.createCharacter(scene, spawn)
+    : new ChibiCharacterController(scene, spawn);
+  let local: LocalAvatarSlot;
+  try {
+    local = await (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look);
+  } catch (error) {
+    character.dispose();
+    kit.dispose();
+    ground.dispose();
+    throw error;
+  }
   shadows.castTree(local.current().root);
   const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
   followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
@@ -223,80 +229,67 @@ async function assembleWorld(
   };
 }
 
-function wrappedPlanarOf(
-  layout: WorldMapLayout,
-  frame: LocalAvatarFrame | null,
-): WorldPlanarPoint | null {
-  if (!frame) return null;
-  const wrapped = wrapPosition(layout, frame.position);
-  return { x: wrapped.x, z: wrapped.z };
-}
-
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
+  deps: WorldSandboxMountDeps = {},
 ): Promise<WorldSandboxSceneController> {
   const { canvas, sync } = options;
-  const engine = createWorldEngine(canvas, options);
+  const engine = deps.createEngine
+    ? deps.createEngine(canvas, options)
+    : createWorldEngine(canvas, options.tier, Engine);
   const scene = new Scene(engine);
-  const distances = viewDistancesFor(options);
-  applyWorldSky(scene, {
-    fogStartM: distances.fogStartM,
-    fogEndM: distances.fogEndM,
-    domeDiameterM: distances.skyDomeDiameterM,
-  });
-  applyWorldHaze(scene, options.tier);
-  await enableStageHavokPhysics(scene);
+  const handles = createMountCleanupHandles(engine, scene);
 
-  const world = await assembleWorld(options, engine, scene);
-  const { layout, character, followCamera, local, ground, shadows, remotes, stamina, kit } = world;
-  const playerInput = createPausableInput(
-    () => bindWorldPlayerInput(scene, options, followCamera, character),
-    IDLE_CHIBI_INPUT,
-  );
-  let reducedMotion = options.reducedMotion;
-  const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion);
+  try {
+    const distances = viewDistancesFor(options);
+    applyWorldSky(scene, {
+      fogStartM: distances.fogStartM,
+      fogEndM: distances.fogEndM,
+      domeDiameterM: distances.skyDomeDiameterM,
+    });
+    applyWorldHaze(scene, options.tier);
+    await (deps.enablePhysics ?? enableStageHavokPhysics)(scene);
 
-  engine.onContextLostObservable.add(() => options.onContextLost());
-  resizeBabylonCanvas(canvas, engine);
-  const renderFrame = () => scene.render();
-  const suspension = bindWorldSceneSuspension(
-    {
-      start: () => engine.runRenderLoop(renderFrame),
-      stop: () => engine.stopRenderLoop(renderFrame),
-    },
-    playerInput,
-    () => resizeBabylonCanvas(canvas, engine),
-    () => publishRestingPresence(sync, layout, lastFrame()),
-  );
+    const world = await assembleWorld(options, engine, scene, deps);
+    handles.world = world;
+    const playerInput = createPausableInput(
+      () => bindWorldPlayerInput(scene, options, world.followCamera, world.character),
+      IDLE_CHIBI_INPUT,
+    );
+    handles.playerInput = playerInput;
+    let reducedMotion = options.reducedMotion;
+    const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion);
 
-  const resize = () => {
-    if (!suspension.suspended()) resizeBabylonCanvas(canvas, engine);
-  };
-  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
-  resizeObserver?.observe(canvas);
+    engine.onContextLostObservable.add(() => options.onContextLost());
+    resizeBabylonCanvas(canvas, engine);
+    const renderFrame = () => scene.render();
+    handles.suspension = bindWorldSceneSuspension(
+      {
+        start: () => engine.runRenderLoop(renderFrame),
+        stop: () => engine.stopRenderLoop(renderFrame),
+      },
+      playerInput,
+      () => resizeBabylonCanvas(canvas, engine),
+      () => publishRestingPresence(sync, world.layout, lastFrame()),
+    );
 
-  return {
-    setReducedMotion: (reduced) => {
-      reducedMotion = reduced;
-    },
-    setLook: (look) => swapLook(local, shadows, look),
-    resetCamera: () => followCamera.resetBehind(character.yaw),
-    setStaminaMax: stamina.setMax,
-    resize,
-    setSuspended: suspension.set,
-    localPosition: () => wrappedPlanarOf(layout, lastFrame()),
-    dispose: () => {
-      resizeObserver?.disconnect();
-      engine.stopRenderLoop();
-      playerInput.dispose();
-      suspension.dispose();
-      remotes.dispose();
-      ground.dispose();
-      character.dispose();
-      local.dispose();
-      kit.dispose();
-      scene.dispose();
-      engine.dispose();
-    },
-  };
+    const resize = () => {
+      if (!handles.suspension?.suspended()) resizeBabylonCanvas(canvas, engine);
+    };
+    handles.resizeObserver =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    handles.resizeObserver?.observe(canvas);
+
+    return buildWorldSceneController(handles, world, {
+      resize,
+      setReducedMotion: (reduced) => {
+        reducedMotion = reduced;
+      },
+      setLook: (look) => swapLook(world.local, world.shadows, look),
+      lastFrame,
+    });
+  } catch (error) {
+    disposeWorldMountResources(handles);
+    throw error;
+  }
 }

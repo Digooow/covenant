@@ -15,10 +15,34 @@ describe('DevkitAgentSecurityService (Onda 5 Gate Pré-IA)', () => {
 
     const redis = {
       getString: jest.fn(() => Promise.resolve(String(usedTokens))),
-      incrementByWithTtl: jest.fn((_k: string, delta: number) => {
-        usedTokens += delta;
-        return Promise.resolve(usedTokens);
-      }),
+      evalScript: jest.fn(
+        (
+          operation: string,
+          _script: string,
+          _keys: string[],
+          args: string[],
+        ) => {
+          if (operation === 'reserve_budget') {
+            const maxReserve = Number(args[0]);
+            const dailyLimit = Number(args[1]);
+            const available = dailyLimit - usedTokens;
+            if (available <= 0) {
+              return Promise.resolve([0, 0, 0]);
+            }
+            const reserved = Math.min(maxReserve, available);
+            usedTokens += reserved;
+            return Promise.resolve([
+              1,
+              reserved,
+              Math.max(0, dailyLimit - usedTokens),
+            ]);
+          }
+          const reserved = Number(args[0]);
+          const actualUsed = Number(args[1]);
+          usedTokens = Math.max(0, usedTokens + (actualUsed - reserved));
+          return Promise.resolve(usedTokens);
+        },
+      ),
     } as unknown as RedisService;
 
     return {
@@ -64,15 +88,29 @@ describe('DevkitAgentSecurityService (Onda 5 Gate Pré-IA)', () => {
     }
   });
 
-  it('enforces daily EDoS token budget per account atomically', async () => {
+  it('reserves and settles daily EDoS token budget atomically under concurrent requests', async () => {
     const { service } = createService(1000);
-    expect(await service.assertWithinDailyBudget('account-1')).toBe(1000);
+    const [first, second] = await Promise.allSettled([
+      service.reserveDailyBudget('account-1', 1000),
+      service.reserveDailyBudget('account-1', 1000),
+    ]);
 
-    const remainingAfter = await service.recordTokenUsage('account-1', 1000);
-    expect(remainingAfter).toBe(0);
+    expect(first.status).toBe('fulfilled');
+    if (first.status === 'fulfilled') {
+      expect(first.value.reserved).toBe(1000);
+      expect(first.value.remaining).toBe(0);
+    }
+    expect(second.status).toBe('rejected');
+    if (second.status === 'rejected') {
+      expect(second.reason).toBeInstanceOf(HttpException);
+    }
 
-    await expect(service.assertWithinDailyBudget('account-1')).rejects.toThrow(
-      HttpException,
+    const remainingAfterSettle = await service.settleDailyBudget(
+      'account-1',
+      1000,
+      300,
     );
+    expect(remainingAfterSettle).toBe(700);
+    expect(await service.getDailyTokensRemaining('account-1')).toBe(700);
   });
 });

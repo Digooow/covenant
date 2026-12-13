@@ -132,6 +132,51 @@ describe('Devkit Agent LangGraph + @covenant/mcp (e2e)', () => {
             return Promise.resolve(updated);
           },
         ),
+        updateMany: jest.fn(
+          ({
+            where,
+            data,
+          }: {
+            where: {
+              id: string;
+              accountId: string;
+              status?: { in: DevkitThreadStatus[] };
+              updatedAt?: Date;
+              lastNode?: string;
+              OR?: unknown[];
+            };
+            data: Partial<MockThreadRow>;
+          }) => {
+            const existing = threadStore.get(where.id);
+            if (existing?.accountId !== where.accountId) {
+              return Promise.resolve({ count: 0 });
+            }
+            if (
+              where.status?.in &&
+              !where.status.in.includes(existing.status)
+            ) {
+              return Promise.resolve({ count: 0 });
+            }
+            if (
+              where.updatedAt &&
+              existing.updatedAt.getTime() !== where.updatedAt.getTime()
+            ) {
+              return Promise.resolve({ count: 0 });
+            }
+            if (where.lastNode && existing.lastNode !== where.lastNode) {
+              return Promise.resolve({ count: 0 });
+            }
+            if (where.OR && existing.lastNode === '__in_flight__') {
+              return Promise.resolve({ count: 0 });
+            }
+            threadStore.set(existing.id, {
+              ...existing,
+              ...data,
+              updatedAt: new Date(),
+            });
+            return Promise.resolve({ count: 1 });
+          },
+        ),
         deleteMany: jest.fn(
           ({ where }: { where: { id: string; accountId: string } }) => {
             const existing = threadStore.get(where.id);
@@ -198,6 +243,30 @@ describe('Devkit Agent LangGraph + @covenant/mcp (e2e)', () => {
           budgetCounters.set(key, next);
           return Promise.resolve(next);
         }),
+        evalScript: jest.fn(
+          (
+            name: string,
+            _script: string,
+            keys: readonly string[],
+            args: readonly string[],
+          ) => {
+            const key = keys[0] ?? '';
+            const used = budgetCounters.get(key) ?? 0;
+            if (name === 'reserve_budget') {
+              const requested = Number(args[0] ?? 0);
+              const budget = Number(args[1] ?? 0);
+              if (used >= budget) return Promise.resolve([0, 0, 0]);
+              const grant = Math.min(requested, budget - used);
+              budgetCounters.set(key, used + grant);
+              return Promise.resolve([1, grant, budget - (used + grant)]);
+            }
+            const reserved = Number(args[0] ?? 0);
+            const actual = Number(args[1] ?? 0);
+            const next = Math.max(0, used - reserved + actual);
+            budgetCounters.set(key, next);
+            return Promise.resolve(next);
+          },
+        ),
         incrementThrottle: jest.fn().mockResolvedValue({
           totalHits: 1,
           timeToExpire: 60,

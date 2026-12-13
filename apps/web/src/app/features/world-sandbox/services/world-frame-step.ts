@@ -2,8 +2,10 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import {
+  type CharacterKitLook,
   WORLD_SYNC_LIMITS,
   type WorldMapLayout,
+  type WorldPlanarPoint,
   type WorldVector3,
   nearestImage,
   wrapPosition,
@@ -12,6 +14,7 @@ import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/c
 import type {
   LocalAvatarFrame,
   RemoteAvatarView,
+  WorldSandboxSceneController,
   WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
 import type { ChibiCharacterController } from './chibi-character.controller';
@@ -155,4 +158,99 @@ export function bindWorldFrameStep(
     parts.remotes.render(nearby, reducedMotion());
   });
   return () => lastFrame;
+}
+
+export interface WorldMountCleanupHandles {
+  readonly engine: Engine;
+  readonly scene: Scene;
+  world:
+    | (Pick<WorldFrameParts, 'remotes' | 'ground' | 'character' | 'local'> & {
+        readonly kit: { readonly dispose: () => void };
+      })
+    | null;
+  playerInput: { readonly dispose: () => void } | null;
+  suspension: {
+    readonly set: (suspended: boolean) => void;
+    readonly suspended: () => boolean;
+    readonly dispose: () => void;
+  } | null;
+  resizeObserver: ResizeObserver | null;
+}
+
+const MAX_HARDWARE_DPR: Readonly<Record<'lite' | 'balanced' | 'ultra', number>> = {
+  lite: 1,
+  balanced: 1.25,
+  ultra: 2,
+};
+
+export function createWorldEngine(
+  canvas: HTMLCanvasElement,
+  tier: 'lite' | 'balanced' | 'ultra',
+  engineCtor: new (
+    canvas: HTMLCanvasElement,
+    antialias?: boolean,
+    options?: Record<string, unknown>,
+  ) => Engine,
+): Engine {
+  const engine = new engineCtor(canvas, tier !== 'lite', {
+    preserveDrawingBuffer: false,
+    stencil: false,
+    audioEngine: false,
+    powerPreference: tier === 'ultra' ? 'high-performance' : 'default',
+  });
+  engine.setHardwareScalingLevel(
+    1 / Math.min(globalThis.devicePixelRatio || 1, MAX_HARDWARE_DPR[tier]),
+  );
+  return engine;
+}
+
+export function disposeWorldMountResources(handles: WorldMountCleanupHandles): void {
+  handles.resizeObserver?.disconnect();
+  handles.engine.stopRenderLoop();
+  handles.playerInput?.dispose();
+  handles.suspension?.dispose();
+  if (handles.world) {
+    handles.world.remotes.dispose();
+    handles.world.ground.dispose();
+    handles.world.character.dispose();
+    handles.world.local.dispose();
+    handles.world.kit.dispose();
+  }
+  handles.scene.dispose();
+  handles.engine.dispose();
+}
+
+export function createMountCleanupHandles(engine: Engine, scene: Scene): WorldMountCleanupHandles {
+  return { engine, scene, world: null, playerInput: null, suspension: null, resizeObserver: null };
+}
+
+function wrappedPlanarOf(
+  layout: WorldMapLayout,
+  frame: LocalAvatarFrame | null,
+): WorldPlanarPoint | null {
+  if (!frame) return null;
+  const wrapped = wrapPosition(layout, frame.position);
+  return { x: wrapped.x, z: wrapped.z };
+}
+
+export function buildWorldSceneController(
+  handles: WorldMountCleanupHandles,
+  world: WorldFrameParts,
+  actions: {
+    readonly resize: () => void;
+    readonly setReducedMotion: (reduced: boolean) => void;
+    readonly setLook: (look: CharacterKitLook) => void;
+    readonly lastFrame: () => LocalAvatarFrame | null;
+  },
+): WorldSandboxSceneController {
+  return {
+    setReducedMotion: actions.setReducedMotion,
+    setLook: actions.setLook,
+    resetCamera: () => world.followCamera.resetBehind(world.character.yaw),
+    setStaminaMax: world.stamina.setMax,
+    resize: actions.resize,
+    setSuspended: (suspended) => handles.suspension?.set(suspended),
+    localPosition: () => wrappedPlanarOf(world.layout, actions.lastFrame()),
+    dispose: () => disposeWorldMountResources(handles),
+  };
 }

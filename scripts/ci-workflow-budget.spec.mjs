@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { findUnreapedNamedContainers } from './ci-parity-checks.mjs';
+import {
+  findSilentCatchBlocks,
+  findUnprotectedBabylonMounts,
+  findUnsafeRawSqlCalls,
+  validateComposeLoopbackPorts,
+  validateRootDependenciesHygiene,
+} from './security-parity-checks.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
@@ -98,4 +105,70 @@ test('named CI containers are removed before reuse on the persistent self-hosted
     [],
   );
   assert.match(readWorkflow('ci.yml'), /if: always\(\)\n\s+run: docker rm -f covenant-ci-s3/);
+});
+
+test('MEL-33 — guardrails block *Unsafe SQL, silent catches, unprotected Babylon mounts, non-loopback Compose ports and root runtime deps', () => {
+  assert.equal(
+    findUnsafeRawSqlCalls('rag.repository.ts', 'await this.prisma.$queryRawUnsafe("SELECT 1");')
+      .length,
+    1,
+  );
+  assert.equal(
+    findUnsafeRawSqlCalls('rag.repository.ts', 'await this.prisma.$executeRawUnsafe("DELETE 1");')
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    findUnsafeRawSqlCalls('rag.repository.ts', 'await this.prisma.$queryRaw`SELECT 1`;'),
+    [],
+  );
+
+  assert.equal(
+    findSilentCatchBlocks('rag.repository.ts', 'try { x(); } catch { return []; }').length,
+    1,
+  );
+  assert.equal(
+    findSilentCatchBlocks('world.component.ts', 'try { x(); } catch (err) {}').length,
+    1,
+  );
+  assert.deepEqual(
+    findSilentCatchBlocks(
+      'rag.repository.ts',
+      'try { x(); } catch (err) { this.logger.warn(err); return []; }',
+    ),
+    [],
+  );
+
+  assert.equal(
+    findUnprotectedBabylonMounts(
+      'world-sandbox.renderer.ts',
+      'const engine = new Engine(canvas); const scene = new Scene(engine);',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    findUnprotectedBabylonMounts(
+      'world-sandbox.renderer.ts',
+      'const engine = new Engine(canvas); const scene = new Scene(engine); try { await x(); } catch (e) { scene.dispose(); engine.dispose(); throw e; }',
+    ),
+    [],
+  );
+
+  assert.equal(
+    validateComposeLoopbackPorts(
+      REPO_ROOT,
+      'services:\n  redis:\n    ports:\n      - "6379:6379"\n',
+    ).length,
+    1,
+  );
+  assert.deepEqual(validateComposeLoopbackPorts(REPO_ROOT), []);
+
+  assert.equal(
+    validateRootDependenciesHygiene(REPO_ROOT, {
+      dependencies: { gltfpack: '^1.3.0' },
+    }).length,
+    1,
+  );
+  assert.deepEqual(validateRootDependenciesHygiene(REPO_ROOT), []);
+  assert.match(readWorkflow('ci.yml'), /node scripts\/ci-parity-checks\.mjs --docker-sim/);
 });

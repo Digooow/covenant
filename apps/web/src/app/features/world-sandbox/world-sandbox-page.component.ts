@@ -198,7 +198,9 @@ export class WorldSandboxPageComponent implements OnDestroy {
       controller.setLook(this.look());
       this.sceneState.set('ready');
       this.sync.connect(this.mapLayout.mapId);
-    } catch {
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[WorldSandbox] Falha ao montar cena 3D (${reason}).`);
       this.sceneState.set('failed');
     } finally {
       this.mounting = false;

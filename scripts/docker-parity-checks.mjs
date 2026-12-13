@@ -272,7 +272,11 @@ function simulateStageNpmLifecycle(repoRoot, stage, runEntry, packageJsonOverrid
       if (!cmd) {
         continue;
       }
-      const res = spawnSync(cmd, { cwd: simDir, shell: true, encoding: 'utf8' });
+      const res = spawnSync(cmd, {
+        cwd: simDir,
+        shell: true,
+        encoding: 'utf8',
+      });
       if (res.status !== 0) {
         const errSnippet = (res.stderr || res.stdout || '').trim().slice(0, 240);
         stageErrors.push(

@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { DevkitThreadStatus } from '@prisma/client';
 import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
@@ -32,7 +33,6 @@ import {
 } from './devkit-langgraph.orchestrator';
 import {
   buildDevkitOutcomeTelemetry,
-  buildDevkitThreadTitle,
   buildSanitizedAssistantMessage,
   createSystemOrUserMessage,
   mapDevkitThreadDetail,
@@ -43,6 +43,11 @@ import {
   DevkitThreadRepository,
   type PersistedDevkitThreadDetail,
 } from './devkit-thread.repository';
+import {
+  RUNNABLE_THREAD_STATUSES,
+  resolveOrCreateDevkitThread,
+  runWithClaimedDevkitThread,
+} from './devkit-turn-claim.util';
 
 const THREAD_NOT_FOUND_MSG = 'Thread do Assistente Devkit não encontrada.';
 
@@ -125,34 +130,42 @@ export class DevkitAgentService {
     const safePrompt = this.securityService.assertSafeDevkitPrompt(
       params.input.prompt,
     );
-    await this.securityService.assertWithinDailyBudget(params.accountId);
-    const activeThread = await this.resolveOrCreateThread(
-      params.accountId,
-      params.input.threadId,
+    const activeThread = await resolveOrCreateDevkitThread({
+      accountId: params.accountId,
+      threadId: params.input.threadId,
       safePrompt,
-    );
+      notFoundMessage: THREAD_NOT_FOUND_MSG,
+      threadRepository: this.threadRepository,
+      orchestrator: this.orchestrator,
+    });
     if (activeThread.status === 'AWAITING_APPROVAL') {
       throw new BadRequestException(
         'Esta thread aguarda aprovação humana pendente antes de aceitar um novo prompt.',
       );
     }
     const userMsg = createSystemOrUserMessage('user', safePrompt);
-    const outcome = await this.orchestrator.runTurn({
-      threadId: activeThread.id,
-      prompt: safePrompt,
-      preferredTool: params.input.preferredTool,
-    });
-    const assistantMsg = buildSanitizedAssistantMessage(outcome, (raw) =>
-      this.securityService.sanitizeAgentOutput(raw),
-    );
-    return this.persistAndAuditOutcome({
+    return runWithClaimedDevkitThread({
       accountId: params.accountId,
-      actorRole: params.actorRole,
-      existing: activeThread,
-      appendedMessages: [userMsg, assistantMsg],
-      outcome,
-      action: 'devkit.agent.run',
-      traceId: params.traceId ?? null,
+      thread: activeThread,
+      expectedStatuses: RUNNABLE_THREAD_STATUSES,
+      threadRepository: this.threadRepository,
+      securityService: this.securityService,
+      executeTurn: (claimed) =>
+        this.orchestrator.runTurn({
+          threadId: claimed.id,
+          prompt: safePrompt,
+          preferredTool: params.input.preferredTool,
+        }),
+      persistOutcome: (claimed, outcome) =>
+        this.persistAndAuditOutcome({
+          accountId: params.accountId,
+          actorRole: params.actorRole,
+          existing: claimed,
+          leadingMessage: userMsg,
+          outcome,
+          action: 'devkit.agent.run',
+          traceId: params.traceId ?? null,
+        }),
     });
   }
 
@@ -175,35 +188,37 @@ export class DevkitAgentService {
         'Esta thread não possui aprovação humana pendente para retomar.',
       );
     }
-    await this.securityService.assertWithinDailyBudget(params.accountId);
-
     const safeNote = params.input.note
       ? this.securityService.scrubPromptPii(params.input.note)
       : undefined;
-    const outcome = await this.orchestrator.resumeTurn({
-      threadId: existing.id,
-      approved: params.input.approved,
-      ...(safeNote ? { note: safeNote } : {}),
-    });
-
     const decisionMsg = createSystemOrUserMessage(
       'system',
       params.input.approved
         ? 'Operador aprovou a execução da ferramenta MCP sensível.'
         : 'Operador rejeitou a execução da ferramenta MCP sensível.',
     );
-    const assistantMsg = buildSanitizedAssistantMessage(outcome, (raw) =>
-      this.securityService.sanitizeAgentOutput(raw),
-    );
-
-    return this.persistAndAuditOutcome({
+    return runWithClaimedDevkitThread({
       accountId: params.accountId,
-      actorRole: params.actorRole,
-      existing,
-      appendedMessages: [decisionMsg, assistantMsg],
-      outcome,
-      action: 'devkit.agent.resume',
-      traceId: params.traceId ?? null,
+      thread: existing,
+      expectedStatuses: [DevkitThreadStatus.AWAITING_APPROVAL],
+      threadRepository: this.threadRepository,
+      securityService: this.securityService,
+      executeTurn: (claimed) =>
+        this.orchestrator.resumeTurn({
+          threadId: claimed.id,
+          approved: params.input.approved,
+          ...(safeNote ? { note: safeNote } : {}),
+        }),
+      persistOutcome: (claimed, outcome) =>
+        this.persistAndAuditOutcome({
+          accountId: params.accountId,
+          actorRole: params.actorRole,
+          existing: claimed,
+          leadingMessage: decisionMsg,
+          outcome,
+          action: 'devkit.agent.resume',
+          traceId: params.traceId ?? null,
+        }),
     });
   }
 
@@ -232,44 +247,22 @@ export class DevkitAgentService {
     return { deleted: true, threadId: params.threadId };
   }
 
-  private async resolveOrCreateThread(
-    accountId: string,
-    threadId: string | undefined,
-    safePrompt: string,
-  ): Promise<PersistedDevkitThreadDetail> {
-    if (threadId) {
-      const existing = await this.threadRepository.findOwnedThread(
-        accountId,
-        threadId,
-      );
-      if (!existing) {
-        throw new NotFoundException(THREAD_NOT_FOUND_MSG);
-      }
-      return existing;
-    }
-
-    const runtime = await this.orchestrator.getRuntimeSnapshot();
-    return this.threadRepository.createThread({
-      accountId,
-      title: buildDevkitThreadTitle(safePrompt),
-      provider: runtime.provider,
-      modelName: runtime.modelName,
-      initialMessages: [],
-    });
-  }
-
   private async persistAndAuditOutcome(params: {
     readonly accountId: string;
     readonly actorRole: AccountRole;
     readonly existing: PersistedDevkitThreadDetail;
-    readonly appendedMessages: readonly DevkitAgentMessage[];
+    readonly leadingMessage: DevkitAgentMessage;
     readonly outcome: DevkitOrchestratorOutcome;
     readonly action: string;
     readonly traceId: string | null;
   }): Promise<DevkitAgentThreadDetail> {
+    const assistantMsg = buildSanitizedAssistantMessage(params.outcome, (raw) =>
+      this.securityService.sanitizeAgentOutput(raw),
+    );
     const mergedMessages = [
       ...parseDevkitMessages(params.existing.messages),
-      ...params.appendedMessages,
+      params.leadingMessage,
+      assistantMsg,
     ].slice(-60);
 
     const updated = await this.threadRepository.updateThreadState({
@@ -284,11 +277,6 @@ export class DevkitAgentService {
       pendingApproval: params.outcome.pendingApproval,
       messages: mergedMessages,
     });
-
-    await this.securityService.recordTokenUsage(
-      params.accountId,
-      params.outcome.tokensUsed,
-    );
 
     const outcomeMeta = buildDevkitOutcomeTelemetry({
       action: params.action,

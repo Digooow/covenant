@@ -9,7 +9,8 @@ import {
   withBorderSkirts,
   worldViewDistances,
 } from './world-far-terrain.model';
-import { buildTerrainSurface, chunkOrigin } from './world-terrain-surface.model';
+import { chunkOrigin } from './world-terrain-surface.model';
+import { buildTerrainSurface } from './world-terrain-heightfield.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const LEVEL: FarTerrainLevel = { tileChunks: 4, cells: 16, radiusTiles: 2 };
@@ -17,7 +18,7 @@ const TILE = { cx: 3, cz: 2 };
 const NOTHING_COVERED = () => false;
 const QUAD_INDICES = 6;
 
-function faceNormals(positions: number[], indices: number[]): number[] {
+function faceNormals(positions: ArrayLike<number>, indices: ArrayLike<number>): number[] {
   const normals: number[] = [];
   VertexData.ComputeNormals(positions, indices, normals);
   return normals;
@@ -48,8 +49,8 @@ describe('World far terrain model', () => {
     const quads = LEVEL.cells * LEVEL.cells + 4 * LEVEL.cells;
     expect(surface?.indices).toHaveLength(quads * QUAD_INDICES);
     const origin = chunkOrigin(layout, { cx: TILE.cx * LEVEL.tileChunks, cz: TILE.cz * 4 });
-    expect(surface?.positions[0]).toBeCloseTo(origin.x, 6);
-    expect(surface?.positions[1]).toBeCloseTo(sampleSurfaceHeight(layout, origin), 6);
+    expect(surface?.positions[0]).toBeCloseTo(origin.x, 4);
+    expect(surface?.positions[1]).toBeCloseTo(sampleSurfaceHeight(layout, origin), 4);
     expect(surface?.splat).toHaveLength(3);
   });
 

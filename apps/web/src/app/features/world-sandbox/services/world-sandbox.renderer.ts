@@ -1,7 +1,6 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import {
   type CharacterKitLook,
-  type HardwareTier,
   type WorldMapLayout,
   getWorldMapLayout,
   sampleSurfaceHeight,
@@ -29,12 +28,7 @@ import { bindRightButtonGuard } from './right-button-guard';
 import { createStaminaGauge } from './chibi-stamina.model';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
-import { createWorldChunkStreamer } from './world-chunk-streamer';
-import { loadNatureKit } from './world-nature-kit.view';
-import { createGrassField } from './world-grass-field.view';
 import { applyWorldHaze, applyWorldLook } from './world-look.view';
-import { TERRAIN_TEXTURE_SIZES, setTerrainCarpetReach } from './world-terrain-splat.material';
-import { HORIZON_GRASS_PROFILES } from './world-ground-cover.model';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
@@ -44,10 +38,10 @@ import {
   worldViewDistances,
 } from './world-far-terrain.model';
 import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
-import { createFollowingWater } from './world-terrain.mesh';
+import { createWorldGround } from './world-sandbox-ground';
 import {
   type WorldFrameParts,
-  type WorldGround,
+  attachWorldFpsWatchdog,
   attachWorldPerfProbe,
   bindWorldFrameStep,
   buildWorldSceneController,
@@ -56,45 +50,6 @@ import {
   disposeWorldMountResources,
   publishRestingPresence,
 } from './world-frame-step';
-
-function createWorldGround(
-  scene: Scene,
-  layout: WorldMapLayout,
-  spawn: Vector3,
-  shadows: WorldShadows,
-  tier: HardwareTier,
-): WorldGround {
-  const terrainTextureSize =
-    tier === 'lite' ? TERRAIN_TEXTURE_SIZES.LITE : TERRAIN_TEXTURE_SIZES.FULL;
-  const view = WORLD_VIEW_PROFILES[tier];
-  const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view);
-  setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
-  streamer.prime(spawn.x, spawn.z);
-  loadNatureKit(scene, tier)
-    .then((kit) => {
-      if (!scene.isDisposed) streamer.useNatureKit(kit);
-    })
-    .catch(() => undefined);
-  const water = createFollowingWater(
-    scene,
-    layout,
-    worldViewDistances(layout, view).cameraMaxZ * 2,
-  );
-  const grass = createGrassField(scene, layout, tier);
-  return {
-    follow: (x, z) => {
-      streamer.update(x, z);
-      grass.update(x, z);
-      water.follow(x, z);
-    },
-    perfStats: streamer.perfStats,
-    dispose: () => {
-      grass.dispose();
-      streamer.dispose();
-      shadows.dispose();
-    },
-  };
-}
 
 function viewDistancesFor(options: WorldSandboxSceneOptions): WorldViewDistances {
   return worldViewDistances(getWorldMapLayout(options.mapId), WORLD_VIEW_PROFILES[options.tier]);
@@ -196,6 +151,7 @@ async function assembleWorld(
     spawn,
     shadows,
     options.tier,
+    options.coarsePointer,
   );
   const kit = createCharacterKitAssets(scene);
   const character = deps.createCharacter
@@ -203,7 +159,11 @@ async function assembleWorld(
     : new ChibiCharacterController(scene, spawn);
   let local: LocalAvatarSlot;
   try {
-    local = await (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look);
+    const [loadedAvatar] = await Promise.all([
+      (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look),
+      ground.ready?.() ?? Promise.resolve(),
+    ]);
+    local = loadedAvatar;
   } catch (error) {
     character.dispose();
     kit.dispose();
@@ -215,6 +175,7 @@ async function assembleWorld(
   followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
   applyWorldLook(scene, followCamera.camera, options.tier);
   followCamera.resetBehind(0);
+  ground.warmShaders?.();
   return {
     engine,
     scene,
@@ -238,8 +199,9 @@ export async function mountWorldSandboxScene(
   const { canvas, sync } = options;
   const engine = deps.createEngine
     ? deps.createEngine(canvas, options)
-    : createWorldEngine(canvas, options.tier, Engine);
+    : createWorldEngine(canvas, options.tier, Engine, options.coarsePointer);
   const scene = new Scene(engine);
+  scene.skipPointerMovePicking = true;
   const handles = createMountCleanupHandles(engine, scene);
 
   try {
@@ -261,6 +223,7 @@ export async function mountWorldSandboxScene(
     handles.playerInput = playerInput;
     let reducedMotion = options.reducedMotion;
     const perfProbe = attachWorldPerfProbe(handles, world);
+    attachWorldFpsWatchdog(engine, scene, options.onAutoDowngrade);
     const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion, perfProbe);
 
     engine.onContextLostObservable.add(() => options.onContextLost());

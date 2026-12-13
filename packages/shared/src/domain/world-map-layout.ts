@@ -46,11 +46,17 @@ export function getWorldMapLayout(mapId: WorldMapId): WorldMapLayout {
   return WORLD_MAP_LAYOUTS.get(mapId) ?? ATLAS_LAYOUT;
 }
 
+const PERIOD_CACHE = new WeakMap<WorldMapLayout, WorldPeriod>();
+
 export function worldPeriod(layout: WorldMapLayout): WorldPeriod {
-  return {
+  const cached = PERIOD_CACHE.get(layout);
+  if (cached) return cached;
+  const period: WorldPeriod = {
     x: layout.columns * hexColumnSpacing(layout.hexRadiusM),
     z: layout.rows * hexRowSpacing(layout.hexRadiusM),
   };
+  PERIOD_CACHE.set(layout, period);
+  return period;
 }
 
 export function wrapCoordinate(value: number, period: number): number {

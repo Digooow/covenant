@@ -38,6 +38,15 @@ describe('Grass field view', () => {
     dispose();
   });
 
+  it('primes near tiles around spawn immediately before the first walk update', () => {
+    const { scene, dispose } = createTestScene();
+    const field = createGrassField(scene, layout, 'lite');
+    field.prime?.(-309, 20);
+    expect(field.tileCount()).toBeGreaterThan(GRASS_STREAMING.BUILDS_PER_FRAME * 2);
+    expect(scene.meshes.some((mesh) => mesh.name.startsWith('world-grass-'))).toBe(true);
+    dispose();
+  });
+
   it('disposes every tile mesh and material', () => {
     const { scene, dispose } = createTestScene();
     const field = createGrassField(scene, layout, 'ultra');

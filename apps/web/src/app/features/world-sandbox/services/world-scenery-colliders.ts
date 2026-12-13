@@ -20,6 +20,32 @@ export const SCENERY_COLLIDER_SIZES: Partial<Record<SceneryKind, ColliderSize>> 
   boulder: [0.45, 0.85],
 };
 
+const UNIT_SHAPES_BY_SCENE = new WeakMap<Scene, Map<SceneryKind, PhysicsShapeCylinder>>();
+
+function sharedUnitCylinder(scene: Scene, kind: SceneryKind): PhysicsShapeCylinder {
+  let cache = UNIT_SHAPES_BY_SCENE.get(scene);
+  if (!cache) {
+    cache = new Map();
+    UNIT_SHAPES_BY_SCENE.set(scene, cache);
+    scene.onDisposeObservable.addOnce(() => {
+      for (const shape of cache?.values() ?? []) shape.dispose();
+      cache?.clear();
+      UNIT_SHAPES_BY_SCENE.delete(scene);
+    });
+  }
+  const existing = cache.get(kind);
+  if (existing) return existing;
+  const [radiusM, heightM] = SCENERY_COLLIDER_SIZES[kind] ?? [0.3, 1];
+  const created = new PhysicsShapeCylinder(
+    Vector3.Zero(),
+    new Vector3(0, heightM, 0),
+    radiusM,
+    scene,
+  );
+  cache.set(kind, created);
+  return created;
+}
+
 export function solidPlacements(placements: readonly SceneryPlacement[]): SceneryPlacement[] {
   return placements.filter((placement) => SCENERY_COLLIDER_SIZES[placement.kind] !== undefined);
 }
@@ -29,20 +55,20 @@ export function buildSceneryColliders(
   placements: readonly SceneryPlacement[],
   name: string,
 ): IDisposable[] {
+  if (!scene.getPhysicsEngine()) return [];
   const solids = solidPlacements(placements);
   if (solids.length === 0) return [];
   const container = new PhysicsShapeContainer(scene);
-  const shapes = solids.map((placement) => {
-    const [radiusM, heightM] = SCENERY_COLLIDER_SIZES[placement.kind] ?? [0, 0];
-    const shape = new PhysicsShapeCylinder(
-      Vector3.Zero(),
-      new Vector3(0, heightM * placement.scale, 0),
-      radiusM * placement.scale,
-      scene,
+  for (const placement of solids) {
+    const unitShape = sharedUnitCylinder(scene, placement.kind);
+    const s = placement.scale;
+    container.addChild(
+      unitShape,
+      new Vector3(placement.x, placement.y, placement.z),
+      undefined,
+      new Vector3(s, s, s),
     );
-    container.addChild(shape, new Vector3(placement.x, placement.y, placement.z));
-    return shape;
-  });
+  }
   container.material = {
     friction: WORLD_STATIC_BODY.friction,
     restitution: WORLD_STATIC_BODY.restitution,
@@ -50,5 +76,5 @@ export function buildSceneryColliders(
   const anchor = new TransformNode(name, scene);
   const body = new PhysicsBody(anchor, PhysicsMotionType.STATIC, false, scene);
   body.shape = container;
-  return [body, container, ...shapes, anchor];
+  return [body, container, anchor];
 }

@@ -3,16 +3,10 @@ import {
   type WorldMapLayout,
   hexColumnSpacing,
   hexRowSpacing,
-  sampleSurfaceHeight,
 } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
-import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
-import {
-  type TerrainSurface,
-  chunkOrigin,
-  splatWeightsAt,
-  surfaceGradientAt,
-} from './world-terrain-surface.model';
+import { type TerrainSurface, chunkOrigin } from './world-terrain-surface.model';
+import { sampleTerrainGridVertices } from './world-terrain-heightfield.model';
 
 export interface FarTerrainLevel {
   readonly tileChunks: number;
@@ -110,86 +104,190 @@ function isOpenCell(grid: TileGrid, col: number, row: number): boolean {
   return !grid.covered(chunk.cx, chunk.cz);
 }
 
-class FarSurfaceWriter {
-  readonly positions: number[];
-  readonly normals: number[];
-  readonly indices: number[];
-  readonly splat: number[][];
+interface SkirtEdge {
+  readonly from: number;
+  readonly to: number;
+}
 
-  constructor(base?: TerrainSurface) {
-    this.positions = [...(base?.positions ?? [])];
-    this.normals = [...(base?.normals ?? [])];
-    this.indices = [...(base?.indices ?? [])];
-    this.splat = TERRAIN_SPLAT_ATTRIBUTES.map((_, group) => [...(base?.splat[group] ?? [])]);
-  }
-
-  copyVertex(source: number, drop: number): number {
-    const index = this.positions.length / 3;
-    const base = source * 3;
-    this.positions.push(
-      this.positions[base] ?? 0,
-      (this.positions[base + 1] ?? 0) - drop,
-      this.positions[base + 2] ?? 0,
-    );
-    this.normals.push(
-      this.normals[base] ?? 0,
-      this.normals[base + 1] ?? 1,
-      this.normals[base + 2] ?? 0,
-    );
-    this.splat.forEach((values) => values.push(...values.slice(source * 4, source * 4 + 4)));
-    return index;
-  }
-
-  skirt(from: number, to: number): void {
-    const lowFrom = this.copyVertex(from, FAR_TERRAIN_RULES.SKIRT_DEPTH_M);
-    const lowTo = this.copyVertex(to, FAR_TERRAIN_RULES.SKIRT_DEPTH_M);
-    this.indices.push(from, to, lowFrom, to, lowTo, lowFrom);
-  }
-
-  toSurface(): TerrainSurface {
-    return {
-      positions: this.positions,
-      normals: this.normals,
-      indices: this.indices,
-      splat: this.splat,
-    };
+function copySkirtVertex(
+  positions: Float32Array,
+  normals: Float32Array,
+  splat: readonly Float32Array[],
+  source: number,
+  dest: number,
+): void {
+  const s3 = source * 3;
+  const d3 = dest * 3;
+  positions[d3] = positions[s3] ?? 0;
+  positions[d3 + 1] = (positions[s3 + 1] ?? 0) - FAR_TERRAIN_RULES.SKIRT_DEPTH_M;
+  positions[d3 + 2] = positions[s3 + 2] ?? 0;
+  normals[d3] = normals[s3] ?? 0;
+  normals[d3 + 1] = normals[s3 + 1] ?? 1;
+  normals[d3 + 2] = normals[s3 + 2] ?? 0;
+  const s4 = source * 4;
+  const d4 = dest * 4;
+  for (const channel of splat) {
+    channel[d4] = channel[s4] ?? 0;
+    channel[d4 + 1] = channel[s4 + 1] ?? 0;
+    channel[d4 + 2] = channel[s4 + 2] ?? 0;
+    channel[d4 + 3] = channel[s4 + 3] ?? 0;
   }
 }
 
-function writeGridVertices(layout: WorldMapLayout, grid: TileGrid, writer: FarSurfaceWriter): void {
-  const { tileChunks, cells } = grid.level;
-  const origin = chunkOrigin(layout, {
-    cx: grid.tile.cx * tileChunks,
-    cz: grid.tile.cz * tileChunks,
+function appendSkirts(
+  base: {
+    readonly positions: Float32Array;
+    readonly normals: Float32Array;
+    readonly splat: readonly Float32Array[];
+    readonly indices: Uint32Array;
+    readonly bounds?: NonNullable<TerrainSurface['bounds']>;
+  },
+  skirts: readonly SkirtEdge[],
+): TerrainSurface {
+  const baseVerts = base.positions.length / 3;
+  const totalVerts = baseVerts + skirts.length * 2;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const splat = base.splat.map((src) => {
+    const dst = new Float32Array(totalVerts * 4);
+    dst.set(src);
+    return dst;
   });
-  const size = chunkSize(layout);
-  const stepX = (tileChunks * size.x) / cells;
-  const stepZ = (tileChunks * size.z) / cells;
-  for (let row = 0; row <= cells; row += 1) {
-    for (let col = 0; col <= cells; col += 1) {
-      const point = { x: origin.x + col * stepX, z: origin.z + row * stepZ };
-      const height = sampleSurfaceHeight(layout, point);
-      const gradient = surfaceGradientAt(layout, point);
-      const length = Math.hypot(gradient.dx, 1, gradient.dz);
-      writer.positions.push(point.x, height, point.z);
-      writer.normals.push(-gradient.dx / length, 1 / length, -gradient.dz / length);
-      const weights = splatWeightsAt(layout, point, height, gradient);
-      TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
-        writer.splat[group]?.push(...attribute.layers.map((layer) => weights[layer]));
-      });
+  positions.set(base.positions);
+  normals.set(base.normals);
+
+  const indices = new Uint32Array(base.indices.length + skirts.length * 6);
+  indices.set(base.indices);
+
+  let nextVert = baseVerts;
+  let nextIdx = base.indices.length;
+  for (const { from, to } of skirts) {
+    const lowFrom = nextVert;
+    const lowTo = nextVert + 1;
+    nextVert += 2;
+    copySkirtVertex(positions, normals, splat, from, lowFrom);
+    copySkirtVertex(positions, normals, splat, to, lowTo);
+    indices[nextIdx] = from;
+    indices[nextIdx + 1] = to;
+    indices[nextIdx + 2] = lowFrom;
+    indices[nextIdx + 3] = to;
+    indices[nextIdx + 4] = lowTo;
+    indices[nextIdx + 5] = lowFrom;
+    nextIdx += 6;
+  }
+  const bounds = base.bounds
+    ? {
+        min: [
+          base.bounds.min[0],
+          base.bounds.min[1] - FAR_TERRAIN_RULES.SKIRT_DEPTH_M,
+          base.bounds.min[2],
+        ] as const,
+        max: base.bounds.max,
+      }
+    : undefined;
+  return { positions, normals, indices, splat, bounds };
+}
+
+function collectOpenCells(grid: TileGrid): {
+  readonly openMask: Uint8Array;
+  readonly openCount: number;
+} {
+  const { cells } = grid.level;
+  const openMask = new Uint8Array(cells * cells);
+  let openCount = 0;
+  for (let row = 0; row < cells; row += 1) {
+    for (let col = 0; col < cells; col += 1) {
+      if (isOpenCell(grid, col, row)) {
+        openMask[row * cells + col] = 1;
+        openCount += 1;
+      }
     }
   }
+  return { openMask, openCount };
 }
 
-function writeCell(grid: TileGrid, writer: FarSurfaceWriter, col: number, row: number): void {
-  const span = grid.level.cells + 1;
-  const lower = row * span + col;
-  const upper = lower + span;
-  writer.indices.push(lower, lower + 1, upper, lower + 1, upper + 1, upper);
-  if (!isOpenCell(grid, col, row - 1)) writer.skirt(lower + 1, lower);
-  if (!isOpenCell(grid, col, row + 1)) writer.skirt(upper, upper + 1);
-  if (!isOpenCell(grid, col - 1, row)) writer.skirt(lower, upper);
-  if (!isOpenCell(grid, col + 1, row)) writer.skirt(upper + 1, lower + 1);
+function appendCellQuadsAndSkirts(
+  state: {
+    readonly indices: Uint32Array;
+    readonly skirts: SkirtEdge[];
+    readonly openMask: Uint8Array;
+    readonly cells: number;
+    idxOffset: number;
+  },
+  col: number,
+  row: number,
+): void {
+  const { cells, openMask, indices, skirts } = state;
+  const isOpen = (c: number, r: number): boolean =>
+    c >= 0 && r >= 0 && c < cells && r < cells && openMask[r * cells + c] === 1;
+  const lower = row * (cells + 1) + col;
+  const upper = lower + cells + 1;
+  const off = state.idxOffset;
+  indices[off] = lower;
+  indices[off + 1] = lower + 1;
+  indices[off + 2] = upper;
+  indices[off + 3] = lower + 1;
+  indices[off + 4] = upper + 1;
+  indices[off + 5] = upper;
+  state.idxOffset = off + 6;
+  if (!isOpen(col, row - 1)) skirts.push({ from: lower + 1, to: lower });
+  if (!isOpen(col, row + 1)) skirts.push({ from: upper, to: upper + 1 });
+  if (!isOpen(col - 1, row)) skirts.push({ from: lower, to: upper });
+  if (!isOpen(col + 1, row)) skirts.push({ from: upper + 1, to: lower + 1 });
+}
+
+function buildFarCellIndices(
+  cells: number,
+  openMask: Uint8Array,
+  openCount: number,
+): { readonly indices: Uint32Array; readonly skirts: readonly SkirtEdge[] } {
+  const state = {
+    indices: new Uint32Array(openCount * 6),
+    skirts: [] as SkirtEdge[],
+    openMask,
+    cells,
+    idxOffset: 0,
+  };
+  for (let row = 0; row < cells; row += 1) {
+    for (let col = 0; col < cells; col += 1) {
+      if (openMask[row * cells + col] === 1) appendCellQuadsAndSkirts(state, col, row);
+    }
+  }
+  return { indices: state.indices, skirts: state.skirts };
+}
+
+export function collectFarTileOpenCells(
+  level: FarTerrainLevel,
+  tile: ChunkKey,
+  covered: ChunkCoverage,
+): { readonly openMask: Uint8Array; readonly openCount: number } {
+  return collectOpenCells({ level, tile, covered });
+}
+
+export function buildFarTerrainTileFromMask(
+  layout: WorldMapLayout,
+  level: FarTerrainLevel,
+  tile: ChunkKey,
+  openMask: Uint8Array,
+  openCount: number,
+): TerrainSurface | null {
+  if (openCount === 0) return null;
+  const { tileChunks, cells } = level;
+  const origin = chunkOrigin(layout, {
+    cx: tile.cx * tileChunks,
+    cz: tile.cz * tileChunks,
+  });
+  const size = chunkSize(layout);
+  const vertices = sampleTerrainGridVertices(layout, {
+    originX: origin.x,
+    originZ: origin.z,
+    cellsX: cells,
+    cellsZ: cells,
+    stepX: (tileChunks * size.x) / cells,
+    stepZ: (tileChunks * size.z) / cells,
+  });
+  const { indices, skirts } = buildFarCellIndices(cells, openMask, openCount);
+  return appendSkirts({ ...vertices, indices }, skirts);
 }
 
 export function buildFarTerrainTile(
@@ -198,15 +296,8 @@ export function buildFarTerrainTile(
   tile: ChunkKey,
   covered: ChunkCoverage,
 ): TerrainSurface | null {
-  const grid: TileGrid = { level, tile, covered };
-  const writer = new FarSurfaceWriter();
-  writeGridVertices(layout, grid, writer);
-  for (let row = 0; row < level.cells; row += 1) {
-    for (let col = 0; col < level.cells; col += 1) {
-      if (isOpenCell(grid, col, row)) writeCell(grid, writer, col, row);
-    }
-  }
-  return writer.indices.length > 0 ? writer.toSurface() : null;
+  const { openMask, openCount } = collectFarTileOpenCells(level, tile, covered);
+  return buildFarTerrainTileFromMask(layout, level, tile, openMask, openCount);
 }
 
 export function withBorderSkirts(
@@ -214,15 +305,19 @@ export function withBorderSkirts(
   cellsX: number,
   cellsZ: number,
 ): TerrainSurface {
-  const writer = new FarSurfaceWriter(surface);
+  const skirts: SkirtEdge[] = [];
   const span = cellsX + 1;
   for (let col = 0; col < cellsX; col += 1) {
-    writer.skirt(col + 1, col);
-    writer.skirt(cellsZ * span + col, cellsZ * span + col + 1);
+    skirts.push(
+      { from: col + 1, to: col },
+      { from: cellsZ * span + col, to: cellsZ * span + col + 1 },
+    );
   }
   for (let row = 0; row < cellsZ; row += 1) {
-    writer.skirt(row * span, (row + 1) * span);
-    writer.skirt((row + 1) * span + cellsX, row * span + cellsX);
+    skirts.push(
+      { from: row * span, to: (row + 1) * span },
+      { from: (row + 1) * span + cellsX, to: row * span + cellsX },
+    );
   }
-  return writer.toSurface();
+  return appendSkirts(surface, skirts);
 }

@@ -137,3 +137,78 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
   assert.equal(uiGateSource.includes("'.mp3': 'audio/mpeg'"), true);
   assert.equal(e2eFixtureSource.includes("'.mp3': 'audio/mpeg'"), true);
 });
+
+function rotateByQuat(q, v) {
+  const [qx, qy, qz, qw] = q;
+  const [vx, vy, vz] = v;
+  const uvx = qy * vz - qz * vy;
+  const uvy = qz * vx - qx * vz;
+  const uvz = qx * vy - qy * vx;
+  return [
+    vx + 2 * (qw * uvx + qy * uvz - qz * uvy),
+    vy + 2 * (qw * uvy + qz * uvx - qx * uvz),
+    vz + 2 * (qw * uvz + qx * uvy - qy * uvx),
+  ];
+}
+
+test('Suite 9b — Herói Tripo Aventureiro A sem root motion horizontal e com loops a partir de t=0', () => {
+  const heroPath = path.join(
+    REPO_ROOT,
+    'apps',
+    'web',
+    'public',
+    'assets',
+    'game',
+    'models',
+    'heroi',
+    'chr_heroi_aventureiro-a.glb',
+  );
+  const buf = fs.readFileSync(heroPath);
+  const jsonLen = buf.readUInt32LE(12);
+  const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
+  const binOff = 20 + jsonLen + 8;
+  const arm = gltf.nodes.find((n) => n.name === 'Armature');
+  const boneRoot = gltf.nodes.find((n) => n.name === 'BoneRoot');
+  const hipIdx = gltf.nodes.findIndex((n) => n.name === 'Hip');
+  assert.ok(arm && boneRoot && hipIdx >= 0);
+
+  const animNames = new Set((gltf.animations ?? []).map((a) => a.name));
+  for (const required of ['idle', 'walk', 'run']) {
+    assert.equal(animNames.has(required), true, `Animação ${required} ausente no herói`);
+  }
+
+  for (const anim of gltf.animations) {
+    const ch = anim.channels.find(
+      (c) => c.target.node === hipIdx && c.target.path === 'translation',
+    );
+    assert.ok(ch, `Canal Hip.translation ausente em ${anim.name}`);
+    const sampler = anim.samplers[ch.sampler];
+    const inAcc = gltf.accessors[sampler.input];
+    const outAcc = gltf.accessors[sampler.output];
+    assert.equal(inAcc.min[0], 0, `${anim.name} precisa começar em t=0`);
+    const base =
+      binOff + (gltf.bufferViews[outAcc.bufferView].byteOffset ?? 0) + (outAcc.byteOffset ?? 0);
+    const pts = [];
+    for (let i = 0; i < outAcc.count; i += 1) {
+      const local = [0, 1, 2].map((k) => buf.readFloatLE(base + (i * 3 + k) * 4));
+      const rotated = rotateByQuat(boneRoot.rotation, local);
+      const pArm = [
+        boneRoot.translation[0] + rotated[0],
+        boneRoot.translation[1] + rotated[1],
+        boneRoot.translation[2] + rotated[2],
+      ];
+      pts.push(rotateByQuat(arm.rotation, pArm).map((c) => c * arm.scale[0]));
+    }
+    const maxRadiusXZ = Math.max(...pts.map((p) => Math.hypot(p[0], p[2])));
+    assert.ok(
+      maxRadiusXZ <= 0.25,
+      `${anim.name} tem deslocamento horizontal excessivo (${maxRadiusXZ} m)`,
+    );
+    const seamDist = Math.hypot(
+      pts[0][0] - pts.at(-1)[0],
+      pts[0][1] - pts.at(-1)[1],
+      pts[0][2] - pts.at(-1)[2],
+    );
+    assert.ok(seamDist <= 0.01, `${anim.name} tem salto na emenda de loop (${seamDist} m)`);
+  }
+});

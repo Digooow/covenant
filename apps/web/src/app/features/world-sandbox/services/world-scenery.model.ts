@@ -47,8 +47,8 @@ export const WORLD_SCENERY_RULES = {
 } as const;
 
 const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {
-  tree: [0.8, 1.45],
-  pine: [0.85, 1.5],
+  tree: [0.85, 1.18],
+  pine: [0.88, 1.18],
   rock: [0.55, 1.35],
   boulder: [1.6, 2.8],
   bush: [0.8, 1.3],

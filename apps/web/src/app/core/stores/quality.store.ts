@@ -20,12 +20,46 @@ const SOFTWARE_WEBGL_TOKENS = [
   'microsoft basic render driver',
 ] as const;
 
+const DISCRETE_GPU_TOKENS = [
+  'geforce',
+  'rtx',
+  'gtx',
+  'quadro',
+  'rx ',
+  'intel(r) arc',
+  'intel arc',
+] as const;
+const INTEGRATED_GPU_TOKENS = [
+  'intel(r) uhd',
+  'intel uhd',
+  'intel(r) hd',
+  'intel hd graphics',
+  'intel(r) iris',
+  'intel iris',
+  'radeon(tm) graphics',
+  'radeon vega',
+  'adreno',
+  'mali-g',
+  'powervr',
+] as const;
+
 export function isSoftwareWebGlRenderer(renderer: string | null | undefined): boolean {
   if (!renderer) {
     return false;
   }
   const normalized = renderer.toLowerCase();
   return SOFTWARE_WEBGL_TOKENS.some((token) => normalized.includes(token));
+}
+
+export function isIntegratedWebGlRenderer(renderer: string | null | undefined): boolean {
+  if (!renderer) {
+    return false;
+  }
+  const normalized = renderer.toLowerCase();
+  if (DISCRETE_GPU_TOKENS.some((token) => normalized.includes(token))) {
+    return false;
+  }
+  return INTEGRATED_GPU_TOKENS.some((token) => normalized.includes(token));
 }
 
 interface NavigatorWithCapabilities extends Navigator {
@@ -39,6 +73,7 @@ export class QualityStore {
   private readonly doc = inject(DOCUMENT);
   private readonly privacy = inject(PrivacyConsentStore);
   private softwareRenderer = false;
+  private integratedRenderer = false;
 
   private readonly profileSignal = signal<HardwareProfile>(this.detectInitialProfile());
 
@@ -128,6 +163,7 @@ export class QualityStore {
         : null;
     const webgl = this.probeWebGl2();
     this.softwareRenderer = webgl.softwareRenderer;
+    this.integratedRenderer = webgl.integratedRenderer;
     const webgl2Supported = webgl.supported;
     const preference = this.loadPreference();
 
@@ -165,6 +201,7 @@ export class QualityStore {
     }
     if (
       probe.coarsePointer ||
+      this.integratedRenderer ||
       (probe.hardwareConcurrency !== null && probe.hardwareConcurrency <= 4) ||
       (probe.deviceMemoryGb !== null && probe.deviceMemoryGb <= 4)
     ) {
@@ -173,15 +210,19 @@ export class QualityStore {
     return 'ultra';
   }
 
-  private probeWebGl2(): { readonly supported: boolean; readonly softwareRenderer: boolean } {
+  private probeWebGl2(): {
+    readonly supported: boolean;
+    readonly softwareRenderer: boolean;
+    readonly integratedRenderer: boolean;
+  } {
     if (typeof WebGL2RenderingContext === 'undefined') {
-      return { supported: false, softwareRenderer: false };
+      return { supported: false, softwareRenderer: false, integratedRenderer: false };
     }
     try {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('webgl2');
       if (!ctx) {
-        return { supported: false, softwareRenderer: false };
+        return { supported: false, softwareRenderer: false, integratedRenderer: false };
       }
       const debugInfo = ctx.getExtension('WEBGL_debug_renderer_info');
       const rawRenderer = debugInfo
@@ -189,9 +230,13 @@ export class QualityStore {
         : ctx.getParameter(ctx.RENDERER);
       const renderer = typeof rawRenderer === 'string' ? rawRenderer : '';
       ctx.getExtension('WEBGL_lose_context')?.loseContext();
-      return { supported: true, softwareRenderer: isSoftwareWebGlRenderer(renderer) };
+      return {
+        supported: true,
+        softwareRenderer: isSoftwareWebGlRenderer(renderer),
+        integratedRenderer: isIntegratedWebGlRenderer(renderer),
+      };
     } catch {
-      return { supported: false, softwareRenderer: false };
+      return { supported: false, softwareRenderer: false, integratedRenderer: false };
     }
   }
 

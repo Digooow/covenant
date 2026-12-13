@@ -55,21 +55,42 @@ function phaseFor(index: number, seed: number): number {
   return (raw - Math.floor(raw)) * TAU;
 }
 
+interface WavePhases {
+  readonly continent: Float64Array;
+  readonly hill: Float64Array;
+}
+
+const WAVE_PHASES_CACHE = new WeakMap<WorldMapLayout, WavePhases>();
+
+function phasesForLayout(layout: WorldMapLayout): WavePhases {
+  const cached = WAVE_PHASES_CACHE.get(layout);
+  if (cached) return cached;
+  const continent = new Float64Array(CONTINENT_WAVES.length);
+  for (let i = 0; i < CONTINENT_WAVES.length; i += 1) {
+    continent[i] = phaseFor(i, layout.terrainSeed);
+  }
+  const hill = new Float64Array(HILL_WAVES.length);
+  for (let i = 0; i < HILL_WAVES.length; i += 1) {
+    hill[i] = phaseFor(i + CONTINENT_WAVES.length, layout.terrainSeed);
+  }
+  const entry: WavePhases = { continent, hill };
+  WAVE_PHASES_CACHE.set(layout, entry);
+  return entry;
+}
+
 function waveSum(
-  layout: WorldMapLayout,
   waves: readonly TerrainWave[],
-  saltOffset: number,
-  point: PlanarPoint,
+  phases: Float64Array,
+  u: number,
+  v: number,
 ): number {
-  const period = worldPeriod(layout);
-  const u = (TAU * point.x) / period.x;
-  const v = (TAU * point.z) / period.z;
-  return waves.reduce(
-    (sum, [kx, kz, amplitude], index) =>
-      sum +
-      amplitude * Math.sin(kx * u + kz * v + phaseFor(index + saltOffset, layout.terrainSeed)),
-    0,
-  );
+  let sum = 0;
+  for (let i = 0; i < waves.length; i += 1) {
+    const wave = waves[i];
+    if (!wave) continue;
+    sum += wave[2] * Math.sin(wave[0] * u + wave[1] * v + (phases[i] ?? 0));
+  }
+  return sum;
 }
 
 const CONTINENT_SIGMA = Math.sqrt(
@@ -83,12 +104,16 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 
 export function sampleNaturalHeight(layout: WorldMapLayout, point: PlanarPoint): number {
   const shape = WORLD_TERRAIN_SHAPE;
+  const period = worldPeriod(layout);
+  const u = (TAU * point.x) / period.x;
+  const v = (TAU * point.z) / period.z;
+  const phases = phasesForLayout(layout);
   const landness =
-    waveSum(layout, CONTINENT_WAVES, 0, point) / CONTINENT_SIGMA - shape.SEA_THRESHOLD;
+    waveSum(CONTINENT_WAVES, phases.continent, u, v) / CONTINENT_SIGMA - shape.SEA_THRESHOLD;
   if (landness < 0) {
     return Math.max(-shape.MAX_SEA_DEPTH_M, landness * shape.SEA_DEPTH_SCALE_M);
   }
-  const hills = waveSum(layout, HILL_WAVES, CONTINENT_WAVES.length, point);
+  const hills = waveSum(HILL_WAVES, phases.hill, u, v);
   const inland = smoothstep(0, shape.HILL_BLEND, landness);
   return shape.SHORE_LIFT_M + Math.max(0, landness * shape.LAND_RELIEF_M + inland * hills);
 }

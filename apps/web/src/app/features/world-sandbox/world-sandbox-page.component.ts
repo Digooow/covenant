@@ -180,6 +180,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         look: this.look(),
         sync: this.sync,
         onContextLost: () => this.sceneState.set('failed'),
+        onAutoDowngrade: () => this.quality.downgradeAutoTier(),
         staminaMax: this.baseVitals().staminaMax,
         onStaminaChange: (current, max) => this.liveStamina.set({ current, max }),
       });

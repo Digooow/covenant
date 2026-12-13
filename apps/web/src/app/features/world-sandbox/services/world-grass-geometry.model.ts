@@ -12,12 +12,12 @@ const BLADE = {
   TIP_NARROW: 0.92,
   NORMAL_SIDE: 0.35,
   SPREAD_M: 0.24,
-  HEIGHT_MIN_M: 0.22,
-  HEIGHT_SPAN_M: 0.3,
-  WIDTH_MIN_M: 0.014,
-  WIDTH_SPAN_M: 0.01,
-  LEAN_MIN_M: 0.08,
-  LEAN_SPAN_M: 0.16,
+  HEIGHT_MIN_M: 0.16,
+  HEIGHT_SPAN_M: 0.18,
+  WIDTH_MIN_M: 0.012,
+  WIDTH_SPAN_M: 0.008,
+  LEAN_MIN_M: 0.05,
+  LEAN_SPAN_M: 0.1,
 } as const;
 
 const FLOWER = {
@@ -31,8 +31,8 @@ const FLOWER = {
 } as const;
 
 const FERN = {
-  FRONDS: 9,
-  SEGMENTS: 16,
+  FRONDS: 7,
+  SEGMENTS: 8,
   LENGTH_MIN_M: 0.55,
   LENGTH_SPAN_M: 0.3,
   RISE_MIN_M: 0.35,
@@ -63,13 +63,19 @@ export function seededUnit(seed: number): number {
   return value - Math.floor(value);
 }
 
-export function pushBlade(geo: PlantGeometry, base: Vec3, size: Vec3, yaw: number): void {
+export function pushBlade(
+  geo: PlantGeometry,
+  base: Vec3,
+  size: Vec3,
+  yaw: number,
+  segments: number = BLADE.SEGMENTS,
+): void {
   const [height, width, lean] = size;
   const start = geo.positions.length / 3;
   const dx = Math.cos(yaw);
   const dz = Math.sin(yaw);
-  for (let i = 0; i <= BLADE.SEGMENTS; i += 1) {
-    const t = i / BLADE.SEGMENTS;
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
     const half = width * (1 - t * BLADE.TIP_NARROW);
     const bend = lean * t * t;
     const cx = base[0] - dz * bend;
@@ -81,13 +87,17 @@ export function pushBlade(geo: PlantGeometry, base: Vec3, size: Vec3, yaw: numbe
     geo.normals.push(nx, 1, nz, nx, 1, nz);
     geo.uvs.push(0, t, 0, t);
   }
-  for (let i = 0; i < BLADE.SEGMENTS; i += 1) {
+  for (let i = 0; i < segments; i += 1) {
     const a = start + i * 2;
     geo.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
 }
 
-export function grassClumpGeometry(blades: number, widen = 1): PlantGeometry {
+export function grassClumpGeometry(
+  blades: number,
+  widen = 1,
+  segments: number = BLADE.SEGMENTS,
+): PlantGeometry {
   const geo = emptyGeometry();
   for (let i = 0; i < blades; i += 1) {
     const radius = Math.sqrt(seededUnit(i + 1)) * BLADE.SPREAD_M * Math.sqrt(widen);
@@ -101,6 +111,7 @@ export function grassClumpGeometry(blades: number, widen = 1): PlantGeometry {
         BLADE.LEAN_MIN_M + seededUnit(i + 5) * BLADE.LEAN_SPAN_M,
       ],
       seededUnit(i + 21) * Math.PI,
+      segments,
     );
   }
   return geo;

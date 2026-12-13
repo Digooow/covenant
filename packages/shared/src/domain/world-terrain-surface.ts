@@ -1,3 +1,4 @@
+import { type BiomeWeights } from './world-biome-field';
 import { type PlanarPoint } from './world-hex-grid';
 import { type WorldMapLayout, wrappedPlanarDelta } from './world-map-layout';
 import { fade, periodicValueNoise } from './world-periodic-noise';
@@ -22,23 +23,32 @@ export const WORLD_SURFACE_SHAPE = {
 } as const;
 
 function detailRelief(layout: WorldMapLayout, point: PlanarPoint): number {
-  return DETAIL_OCTAVES.reduce(
-    (sum, [cellM, amplitudeM, salt]) =>
-      sum + (periodicValueNoise(layout, point, cellM, salt) - 0.5) * 2 * amplitudeM,
-    0,
-  );
+  let sum = 0;
+  for (const [cellM, amplitudeM, salt] of DETAIL_OCTAVES) {
+    sum += (periodicValueNoise(layout, point, cellM, salt) - 0.5) * 2 * amplitudeM;
+  }
+  return sum;
 }
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-export function sampleSurfaceHeight(layout: WorldMapLayout, point: PlanarPoint): number {
+export function sampleSurfaceHeight(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  biomes?: BiomeWeights,
+): number {
   const natural = sampleNaturalHeight(layout, point);
   const landWeight = clamp01(natural / WORLD_SURFACE_SHAPE.DETAIL_FADE_IN_M);
   const detailed =
-    natural + Math.max(-natural * landWeight, detailRelief(layout, point)) * landWeight;
-  const shaped = detailed + (applyBiomeRelief(layout, point, detailed) - detailed) * landWeight;
+    landWeight > 0
+      ? natural + Math.max(-natural * landWeight, detailRelief(layout, point)) * landWeight
+      : natural;
+  const shaped =
+    landWeight > 0
+      ? detailed + (applyBiomeRelief(layout, point, detailed, biomes) - detailed) * landWeight
+      : detailed;
   const site = worldSpawnSite(layout);
   const delta = wrappedPlanarDelta(layout, site.center, point);
   const distance = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;

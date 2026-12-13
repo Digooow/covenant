@@ -1,230 +1,307 @@
-import '@babylonjs/core/Meshes/thinInstanceMesh';
-import type { Material } from '@babylonjs/core/Materials/material';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
-import { type SpeciesGeometry, flowerKitGeometry } from './world-flower-geometry.model';
+import type { WorldGenPool } from './world-gen.pool';
 import {
-  FAR_GRASS_PROFILES,
-  GRASS_PROFILES,
-  GROUND_COVER_RULES,
-  type GrassProfile,
-  HORIZON_GRASS_PROFILES,
-} from './world-ground-cover.model';
-import {
-  type PlantGeometry,
-  fernGeometry,
-  grassClumpGeometry,
-  lightShaftGeometry,
-} from './world-grass-geometry.model';
-import {
-  type InstanceBatch,
-  MATRIX_FLOATS,
-  TINT_FLOATS,
-  type TileKey,
-  type TileScatter,
-  scatterGrassTile,
-} from './world-grass-scatter.model';
-import {
-  type GrassMaterialOptions,
-  createGrassMaterial,
-  createLightShaftMaterial,
-} from './world-grass.material';
-import { WORLD_LIGHTING } from './world-sandbox-terrain';
+  type GrassRing,
+  type StoredGrassTile,
+  type WantedTile,
+  createGrassRings,
+  sectorKeyFor,
+  wantedTiles,
+} from './world-grass-rings.view';
+import { syncNearSpeciesFlowers, syncSectorMeshes } from './world-grass-sectors.view';
+import { type TileKey, type TileScatter, scatterGrassTile } from './world-grass-scatter.model';
+
+export { tilesAround } from './world-grass-rings.view';
 
 export const GRASS_STREAMING = {
   BUILDS_PER_FRAME: 2,
+  ASYNC_APPLIES_PER_FRAME: 8,
+  DIRTY_SECTORS_PER_FRAME: 4,
+  DIRTY_SECTORS_LITE_PER_FRAME: 2,
+  PRIME_RADIUS_M: 20,
   CORNER_SHARE: 0.71,
+  SECTOR_TILES: 4,
+  MIN_MOVE_RECOMPUTE_M: 0.75,
+  GRASS_PRIORITY_BASE: 50,
 } as const;
 
-type LayerName = keyof TileScatter;
-type RingName = 'near' | 'far' | 'horizon';
-
-interface LayerKit {
-  readonly data: VertexData;
-  readonly material: Material;
-  readonly tinted: boolean;
-}
-
-interface Ring {
-  readonly name: RingName;
-  readonly profile: GrassProfile;
-  readonly kits: Partial<Record<LayerName, LayerKit>>;
-  readonly innerM: number;
-}
-
-interface WantedTile {
+interface ReadyGrassTile {
   readonly key: string;
+  readonly ring: GrassRing;
   readonly tile: TileKey;
-  readonly distance: number;
+  readonly scatter: TileScatter;
 }
 
 export interface GrassField {
+  readonly prime?: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly tileCount: () => number;
   readonly dispose: () => void;
 }
 
-function toVertexData(geometry: PlantGeometry | SpeciesGeometry): VertexData {
-  const data = new VertexData();
-  data.positions = geometry.positions;
-  data.normals = geometry.normals;
-  data.uvs = geometry.uvs;
-  data.indices = geometry.indices;
-  if ('species' in geometry) data.uvs2 = geometry.species.flatMap((id) => [id, 0]);
-  return data;
+interface GrassFieldState {
+  readonly scene: Scene;
+  readonly layout: WorldMapLayout;
+  readonly tier: HardwareTier;
+  readonly rings: readonly GrassRing[];
+  readonly tiles: Map<string, StoredGrassTile>;
+  readonly sectorTiles: Map<string, Set<StoredGrassTile>>;
+  readonly nearTiles: Set<StoredGrassTile>;
+  readonly sectorMeshes: Map<string, Map<string, Mesh>>;
+  readonly sectorRings: Map<string, GrassRing>;
+  readonly nearFlowerMeshes: Map<number, Mesh>;
+  readonly dirtySectors: Set<string>;
+  readonly pending: Map<string, () => void>;
+  readonly ready: ReadyGrassTile[];
+  nearFlowersDirty: boolean;
+  lastScanX: number;
+  lastScanZ: number;
+  cachedWanted: { readonly ring: GrassRing; readonly entries: WantedTile[] }[];
+  cachedWantedKeys: Set<string>;
 }
 
-function layerMesh(scene: Scene, name: string, kit: LayerKit, batch: InstanceBatch): Mesh {
-  const mesh = new Mesh(name, scene);
-  kit.data.applyToMesh(mesh);
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  mesh.material = kit.material;
-  mesh.thinInstanceSetBuffer('matrix', batch.matrices, MATRIX_FLOATS, true);
-  if (kit.tinted) mesh.thinInstanceSetBuffer('tint', batch.tints, TINT_FLOATS, true);
-  return mesh;
+function storeGrassTile(
+  state: GrassFieldState,
+  ring: GrassRing,
+  key: string,
+  tile: TileKey,
+  scatter: TileScatter,
+): void {
+  const prev = state.tiles.get(key);
+  if (prev) {
+    state.sectorTiles.get(prev.sectorKey)?.delete(prev);
+    state.nearTiles.delete(prev);
+  }
+  const sectorKey = sectorKeyFor(ring.name, tile, GRASS_STREAMING.SECTOR_TILES);
+  const entry: StoredGrassTile = { ring, tile, sectorKey, scatter };
+  state.tiles.set(key, entry);
+  let members = state.sectorTiles.get(sectorKey);
+  if (!members) {
+    members = new Set();
+    state.sectorTiles.set(sectorKey, members);
+  }
+  members.add(entry);
+  state.sectorRings.set(sectorKey, ring);
+  state.dirtySectors.add(sectorKey);
+  if (ring.name === 'near') {
+    state.nearTiles.add(entry);
+    state.nearFlowersDirty = true;
+  }
 }
 
-export function tilesAround(x: number, z: number, radiusM: number, tileM: number): WantedTile[] {
-  const tiles: WantedTile[] = [];
-  const first = (value: number) => Math.floor((value - radiusM) / tileM);
-  const last = (value: number) => Math.floor((value + radiusM) / tileM);
-  for (let tx = first(x); tx <= last(x); tx += 1) {
-    for (let tz = first(z); tz <= last(z); tz += 1) {
-      const distance = Math.hypot((tx + 0.5) * tileM - x, (tz + 0.5) * tileM - z);
-      if (distance <= radiusM + tileM)
-        tiles.push({ key: `${tx},${tz}`, tile: { tx, tz }, distance });
+function dropGrassTile(state: GrassFieldState, key: string): void {
+  const existing = state.tiles.get(key);
+  if (!existing) return;
+  state.tiles.delete(key);
+  const members = state.sectorTiles.get(existing.sectorKey);
+  members?.delete(existing);
+  if (members?.size === 0) state.sectorTiles.delete(existing.sectorKey);
+  state.dirtySectors.add(existing.sectorKey);
+  if (existing.ring.name === 'near') {
+    state.nearTiles.delete(existing);
+    state.nearFlowersDirty = true;
+  }
+}
+
+function flushOneSector(state: GrassFieldState, sectorKey: string): void {
+  state.dirtySectors.delete(sectorKey);
+  const members = state.sectorTiles.get(sectorKey);
+  const ring = state.sectorRings.get(sectorKey);
+  const existing = state.sectorMeshes.get(sectorKey);
+  if (!members || members.size === 0 || !ring) {
+    if (existing) {
+      for (const mesh of existing.values()) mesh.dispose();
+    }
+    state.sectorMeshes.delete(sectorKey);
+    state.sectorRings.delete(sectorKey);
+    return;
+  }
+  const map = existing ?? new Map<string, Mesh>();
+  state.sectorMeshes.set(sectorKey, map);
+  syncSectorMeshes(state.scene, sectorKey, ring, [...members], map);
+}
+
+function flushDirtySectors(state: GrassFieldState, limit: number): void {
+  let flushedSectors = 0;
+  const batchKeys: string[] = [];
+  for (const key of state.dirtySectors) {
+    if (batchKeys.length >= limit) break;
+    batchKeys.push(key);
+  }
+  for (const sectorKey of batchKeys) {
+    flushOneSector(state, sectorKey);
+    flushedSectors += 1;
+  }
+  const near = state.rings[0];
+  const flushAll = !Number.isFinite(limit);
+  if (state.nearFlowersDirty && near && (flushAll || flushedSectors === 0)) {
+    state.nearFlowersDirty = false;
+    syncNearSpeciesFlowers(state.scene, near, [...state.nearTiles], state.nearFlowerMeshes);
+  }
+}
+
+function refreshWanted(state: GrassFieldState, x: number, z: number): void {
+  if (
+    state.cachedWanted.length > 0 &&
+    Math.hypot(x - state.lastScanX, z - state.lastScanZ) < GRASS_STREAMING.MIN_MOVE_RECOMPUTE_M
+  ) {
+    return;
+  }
+  state.lastScanX = x;
+  state.lastScanZ = z;
+  state.cachedWanted = state.rings.map((ring) => ({
+    ring,
+    entries: wantedTiles(ring, x, z, GRASS_STREAMING.CORNER_SHARE),
+  }));
+  state.cachedWantedKeys = new Set(
+    state.cachedWanted.flatMap(({ entries }) => entries.map((e) => e.key)),
+  );
+}
+
+function enqueueGrassTiles(state: GrassFieldState, activePool: WorldGenPool): void {
+  for (const { ring, entries } of state.cachedWanted) {
+    for (const entry of entries) {
+      if (state.tiles.has(entry.key) || state.pending.has(entry.key)) continue;
+      const priority = GRASS_STREAMING.GRASS_PRIORITY_BASE + ring.ringIndex * 40 + entry.distance;
+      const cancel = activePool.enqueueGrassTile(
+        state.layout.mapId,
+        entry.tile,
+        state.tier,
+        ring.name,
+        priority,
+        (res) => {
+          state.pending.delete(entry.key);
+          if (!state.tiles.has(entry.key)) {
+            state.ready.push({ key: entry.key, ring, tile: entry.tile, scatter: res.scatter });
+          }
+        },
+      );
+      state.pending.set(entry.key, cancel);
     }
   }
-  return tiles.sort((a, b) => a.distance - b.distance);
 }
 
-function grassMaterial(scene: Scene, options: GrassMaterialOptions): Material {
-  return createGrassMaterial(scene, options);
+function updateGrassAsync(state: GrassFieldState, activePool: WorldGenPool): void {
+  let applied = 0;
+  while (applied < GRASS_STREAMING.ASYNC_APPLIES_PER_FRAME && state.ready.length > 0) {
+    const next = state.ready.shift();
+    if (!next || state.tiles.has(next.key) || !state.cachedWantedKeys.has(next.key)) continue;
+    storeGrassTile(state, next.ring, next.key, next.tile, next.scatter);
+    applied += 1;
+  }
+  enqueueGrassTiles(state, activePool);
+  for (const [key, cancel] of state.pending) {
+    if (!state.cachedWantedKeys.has(key)) {
+      cancel();
+      state.pending.delete(key);
+    }
+  }
 }
 
-type Fade = GrassMaterialOptions['fade'];
-
-const tinted = (geometry: PlantGeometry, material: Material): LayerKit => ({
-  data: toVertexData(geometry),
-  material,
-  tinted: true,
-});
-
-function outerRing(
-  scene: Scene,
-  [name, profile, inner]: readonly [RingName, GrassProfile, GrassProfile],
-): Ring {
-  const cross = GROUND_COVER_RULES.CROSSFADE_M;
-  const fade: Fade = [inner.radiusM - cross, inner.radiusM, profile.radiusM * 0.7, profile.radiusM];
-  const material = (kind: string, flowerKit: boolean) =>
-    grassMaterial(scene, { name: `world-${kind}-${name}`, fade, edgeBlend: true, flowerKit });
-  return {
-    name,
-    profile,
-    innerM: inner.radiusM - cross,
-    kits: {
-      grass: tinted(grassClumpGeometry(profile.blades, profile.widen), material('grass', false)),
-      flowers: tinted(flowerKitGeometry('florSilvestre'), material('flower', true)),
-    },
-  };
+function updateGrassSync(state: GrassFieldState): void {
+  let budget: number = GRASS_STREAMING.BUILDS_PER_FRAME;
+  for (const { ring, entries } of state.cachedWanted) {
+    for (const entry of entries) {
+      if (budget === 0) break;
+      if (state.tiles.has(entry.key)) continue;
+      storeGrassTile(
+        state,
+        ring,
+        entry.key,
+        entry.tile,
+        scatterGrassTile(state.layout, entry.tile, ring.profile),
+      );
+      budget -= 1;
+    }
+  }
 }
 
-function nearRing(scene: Scene, near: GrassProfile): Ring {
-  const fade: Fade = [-2, -1, near.radiusM - GROUND_COVER_RULES.CROSSFADE_M, near.radiusM];
-  const nearGrass = grassMaterial(scene, {
-    name: 'world-grass-field',
-    fade,
-    edgeBlend: false,
-    flowerKit: false,
-  });
-  const flowers = grassMaterial(scene, {
-    name: 'world-flower-kit',
-    fade,
-    edgeBlend: false,
-    flowerKit: true,
-  });
-  return {
-    name: 'near',
-    profile: near,
-    innerM: 0,
-    kits: {
-      grass: tinted(grassClumpGeometry(near.blades), nearGrass),
-      flowers: tinted(flowerKitGeometry(), flowers),
-      ferns: tinted(fernGeometry(), nearGrass),
-      shafts: {
-        data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),
-        material: createLightShaftMaterial(scene),
-        tinted: false,
-      },
-    },
-  };
+function disposeGrassField(state: GrassFieldState): void {
+  for (const cancel of state.pending.values()) cancel();
+  state.pending.clear();
+  state.ready.length = 0;
+  for (const map of state.sectorMeshes.values()) {
+    for (const mesh of map.values()) mesh.dispose();
+  }
+  state.sectorMeshes.clear();
+  state.sectorRings.clear();
+  state.sectorTiles.clear();
+  state.nearTiles.clear();
+  for (const mesh of state.nearFlowerMeshes.values()) mesh.dispose();
+  state.nearFlowerMeshes.clear();
+  state.tiles.clear();
+  state.dirtySectors.clear();
+  const materials = state.rings.flatMap((ring) => [
+    ...Object.values(ring.kits).map((kit) => kit.material),
+    ...(ring.speciesFlowerKits ?? []).map((kit) => kit.material),
+  ]);
+  for (const material of new Set(materials)) material.dispose();
 }
 
-function createRings(scene: Scene, tier: HardwareTier): readonly Ring[] {
-  const near = GRASS_PROFILES[tier];
-  const far = FAR_GRASS_PROFILES[tier];
-  return [
-    nearRing(scene, near),
-    outerRing(scene, ['far', far, near]),
-    outerRing(scene, ['horizon', HORIZON_GRASS_PROFILES[tier], far]),
-  ];
-}
-
-function wantedTiles(ring: Ring, x: number, z: number): WantedTile[] {
-  const { tileM } = ring.profile.grid;
-  const reach = tileM * GRASS_STREAMING.CORNER_SHARE;
-  return tilesAround(x, z, ring.profile.radiusM, tileM)
-    .filter((entry) => entry.distance + reach >= ring.innerM)
-    .map((entry) => ({ ...entry, key: `${ring.name}:${entry.key}` }));
+function primeGrassField(state: GrassFieldState, x: number, z: number, pool?: WorldGenPool): void {
+  refreshWanted(state, x, z);
+  const near = state.rings[0];
+  if (near) {
+    for (const entry of wantedTiles(near, x, z, GRASS_STREAMING.CORNER_SHARE)) {
+      if (entry.distance > GRASS_STREAMING.PRIME_RADIUS_M || state.tiles.has(entry.key)) continue;
+      storeGrassTile(
+        state,
+        near,
+        entry.key,
+        entry.tile,
+        scatterGrassTile(state.layout, entry.tile, near.profile),
+      );
+    }
+    flushDirtySectors(state, Number.POSITIVE_INFINITY);
+  }
+  if (pool?.isActive()) updateGrassAsync(state, pool);
 }
 
 export function createGrassField(
   scene: Scene,
   layout: WorldMapLayout,
   tier: HardwareTier,
+  pool?: WorldGenPool,
 ): GrassField {
-  const rings = createRings(scene, tier);
-  const tiles = new Map<string, readonly Mesh[]>();
-
-  const buildTile = (ring: Ring, entry: WantedTile): readonly Mesh[] => {
-    const scatter = scatterGrassTile(layout, entry.tile, ring.profile);
-    return (Object.keys(ring.kits) as LayerName[]).flatMap((layer) => {
-      const kit = ring.kits[layer];
-      if (!kit || scatter[layer].count === 0) return [];
-      return [layerMesh(scene, `world-${layer}-${entry.key}`, kit, scatter[layer])];
-    });
+  const state: GrassFieldState = {
+    scene,
+    layout,
+    tier,
+    rings: createGrassRings(scene, tier),
+    tiles: new Map(),
+    sectorTiles: new Map(),
+    nearTiles: new Set(),
+    sectorMeshes: new Map(),
+    sectorRings: new Map(),
+    nearFlowerMeshes: new Map(),
+    dirtySectors: new Set(),
+    pending: new Map(),
+    ready: [],
+    nearFlowersDirty: false,
+    lastScanX: Number.NaN,
+    lastScanZ: Number.NaN,
+    cachedWanted: [],
+    cachedWantedKeys: new Set(),
   };
-
-  const dropTile = (key: string) => {
-    for (const mesh of tiles.get(key) ?? []) mesh.dispose();
-    tiles.delete(key);
-  };
-
+  const asyncDirtyLimit =
+    tier === 'lite'
+      ? GRASS_STREAMING.DIRTY_SECTORS_LITE_PER_FRAME
+      : GRASS_STREAMING.DIRTY_SECTORS_PER_FRAME;
   return {
+    prime: (x, z) => primeGrassField(state, x, z, pool),
     update: (x, z) => {
-      const wanted = rings.map((ring) => ({ ring, entries: wantedTiles(ring, x, z) }));
-      const wantedKeys = new Set(wanted.flatMap(({ entries }) => entries.map((e) => e.key)));
-      let budget: number = GRASS_STREAMING.BUILDS_PER_FRAME;
-      for (const { ring, entries } of wanted) {
-        for (const entry of entries) {
-          if (budget === 0) break;
-          if (tiles.has(entry.key)) continue;
-          tiles.set(entry.key, buildTile(ring, entry));
-          budget -= 1;
-        }
+      refreshWanted(state, x, z);
+      const asyncMode = Boolean(pool?.isActive());
+      if (asyncMode && pool) updateGrassAsync(state, pool);
+      else updateGrassSync(state);
+      for (const key of state.tiles.keys()) {
+        if (!state.cachedWantedKeys.has(key)) dropGrassTile(state, key);
       }
-      for (const key of tiles.keys()) if (!wantedKeys.has(key)) dropTile(key);
+      flushDirtySectors(state, asyncMode ? asyncDirtyLimit : Number.POSITIVE_INFINITY);
     },
-    tileCount: () => tiles.size,
-    dispose: () => {
-      for (const key of tiles.keys()) dropTile(key);
-      const materials = rings.flatMap((ring) =>
-        Object.values(ring.kits).map((kit) => kit.material),
-      );
-      for (const material of new Set(materials)) material.dispose();
-    },
+    tileCount: () => state.tiles.size,
+    dispose: () => disposeGrassField(state),
   };
 }

@@ -81,8 +81,7 @@ export class CenariosBackdropComponent implements OnDestroy {
 
   resolveSrc(item: ScenarioDefinition): string | null {
     const isActive = item.id === this.effectiveScenarioId();
-    const shouldAttach =
-      isActive || this.quality.tier() === 'ultra' || this.scenarioStore.keepInactiveAttached();
+    const shouldAttach = isActive || this.scenarioStore.keepInactiveAttached();
     if (!shouldAttach) {
       return null;
     }

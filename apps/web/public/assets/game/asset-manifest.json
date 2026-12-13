@@ -436,9 +436,9 @@
       "kind": "model",
       "source": "ia-tripo",
       "temporary": true,
-      "author": "Covenant (Homem A retexturizado no Tripo, com rig e animações do próprio Tripo)",
+      "author": "Covenant (Homem A retexturizado no Tripo, com rig e animações do próprio Tripo corrigidas in-place via scripts/blender/hero-tripo-inplace.mjs)",
       "license": "proprietario",
-      "description": "Herói inteiro como o Tripo entregou: esqueleto de 78 ossos e animações parado, andar e correr do Tripo, sem peças do kit (~10 mil triângulos, textura 2048 WebP, Draco)",
+      "description": "Herói inteiro como o Tripo entregou: esqueleto de 78 ossos e animações parado, andar e correr do Tripo corrigidas in-place (root motion horizontal removido do osso Hip e costura cíclica de run fechada em t=0), sem peças do kit (~10 mil triângulos, textura 2048 WebP, Draco)",
       "maxBones": 80,
       "files": ["models/heroi/chr_heroi_aventureiro-a.glb"],
       "createdAt": "2026-12-12"
@@ -636,9 +636,9 @@
       "kind": "model",
       "source": "ia-tripo",
       "temporary": true,
-      "author": "Covenant (14 árvores geradas no Tripo H3.0 a partir de prévias aprovadas; LODs feitos por scripts/blender/env_tree_tripo_shell.py, tree-simplify.mjs e env_tree_tripo_bake.py)",
+      "author": "Covenant (14 árvores geradas no Tripo H3.0 a partir de prévias aprovadas; LODs reconstruídos de forma não-destrutiva por scripts/blender/env_tree_tripo_optimize.py e scripts/blender/rebuild-tripo-trees.mjs)",
       "license": "proprietario",
-      "description": "Árvores do mundo: carvalho, jovem de tronco fino, muda, retorcida, de raízes expostas, bordo vermelho e amarelo, ipê amarelo, ipê roxo, cerejeira, bétula, pinheiro, salgueiro, acácia e gigante. Copa fechada com a pintura original do Tripo assada na textura, um arquivo por perfil: ultra 6.000 triângulos e 1024², balanced 2.500 e 512², lite 1.000 e 256² (Draco + WebP)",
+      "description": "Árvores do mundo: carvalho, jovem de tronco fino, muda, retorcida, de raízes expostas, bordo vermelho e amarelo, ipê amarelo, ipê roxo, cerejeira, bétula, pinheiro, salgueiro, acácia e gigante. Silhueta e pintura originais do Tripo preservadas com otimização híbrida (decimação com UV intacta ou gltfpack -sa + bake emissivo Cycles com dilatação numpy), um arquivo por perfil: ultra <= 10.000 triângulos e 1024², balanced <= 4.000 e 512², lite <= 1.500 e 256² (Draco + WebP)",
       "files": [
         "models/env/arvores/env_arvore_acacia-balanced.glb",
         "models/env/arvores/env_arvore_acacia-lite.glb",

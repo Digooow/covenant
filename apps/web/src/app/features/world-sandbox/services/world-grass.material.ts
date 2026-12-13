@@ -1,16 +1,19 @@
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import { Constants } from '@babylonjs/core/Engines/constants';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
+import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 
 export const GRASS_LOOK = {
-  BASE: '#2d6a1b',
-  TIP: '#a4cc4c',
-  GROUND: '#6a9c40',
+  BASE: '#2a5f1f',
+  TIP: '#8ec047',
+  GROUND: '#5c8d38',
   SHAFT: '#ffedad',
 } as const;
 
@@ -34,6 +37,7 @@ attribute vec2 uv2;
 uniform mat4 viewProjection;
 uniform float time;
 uniform vec3 cameraPos;
+uniform vec3 focusPos;
 uniform vec4 fade;
 uniform float edgeBlend;
 varying float vHeight;
@@ -46,7 +50,7 @@ varying vec2 vRoot;
 void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
-  float dist = distance(root.xz, cameraPos.xz);
+  float dist = distance(root.xz, focusPos.xz);
   float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist));
   vEdge = smoothstep(fade.z * 0.8, fade.w, dist) * edgeBlend;
   vec3 local = position;
@@ -110,7 +114,7 @@ void main(void) {
   color *= light * mix(ao, 1.0, petal);
   float meadow = sin(vRoot.x * 0.045 + sin(vRoot.y * 0.031) * 1.7) * 0.5 + sin(vRoot.y * 0.052 + vRoot.x * 0.013) * 0.5;
   vec3 field = mix(baseColor, tipColor, 0.7) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
-  float calm = smoothstep(6.0, 40.0, vDist) * 0.65 * (1.0 - petal);
+  float calm = smoothstep(24.0, 80.0, vDist) * 0.45 * (1.0 - petal);
   color = mix(color, field * light, calm);
   color = mix(color, groundColor, vEdge * (1.0 - petal) * 0.85);
   float fogAmount = 1.0 - exp(-vDist * fogDensity);
@@ -154,71 +158,113 @@ void main(void) {
 }
 `;
 
-function trackFrame(scene: Scene, material: ShaderMaterial, perFrame: () => void): void {
-  const startedAt = performance.now();
-  const observer = scene.onBeforeRenderObservable.add(() => {
-    material.setFloat('time', (performance.now() - startedAt) / 1000);
-    const camera = scene.activeCamera;
-    if (camera) material.setVector3('cameraPos', camera.globalPosition);
-    perFrame();
+interface GrassTickerEntry {
+  readonly material: ShaderMaterial;
+  readonly withFog: boolean;
+}
+
+interface GrassSceneTicker {
+  readonly entries: Set<GrassTickerEntry>;
+  readonly startedAt: number;
+  readonly observer: Observer<Scene>;
+}
+
+const GRASS_TICKERS = new WeakMap<Scene, GrassSceneTicker>();
+
+function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): void {
+  let ticker = GRASS_TICKERS.get(scene);
+  if (!ticker) {
+    const entries = new Set<GrassTickerEntry>();
+    const startedAt = performance.now();
+    const observer = scene.onBeforeRenderObservable.add(() => {
+      const elapsedSec = (performance.now() - startedAt) / 1000;
+      const camera = scene.activeCamera;
+      const focus =
+        camera instanceof TargetCamera ? camera.getTarget() : (camera?.globalPosition ?? null);
+      const fogDensity = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
+      for (const entry of entries) {
+        entry.material.setFloat('time', elapsedSec);
+        if (camera) entry.material.setVector3('cameraPos', camera.globalPosition);
+        if (entry.withFog) {
+          if (focus) entry.material.setVector3('focusPos', focus);
+          entry.material.setColor3('fogColor', scene.fogColor);
+          entry.material.setFloat('fogDensity', fogDensity);
+        }
+      }
+    });
+    ticker = { entries, startedAt, observer };
+    GRASS_TICKERS.set(scene, ticker);
+  }
+  const entry: GrassTickerEntry = { material, withFog };
+  ticker.entries.add(entry);
+  material.onDisposeObservable.addOnce(() => {
+    const active = GRASS_TICKERS.get(scene);
+    if (!active) return;
+    active.entries.delete(entry);
+    if (active.entries.size === 0) {
+      scene.onBeforeRenderObservable.remove(active.observer);
+      GRASS_TICKERS.delete(scene);
+    }
   });
-  material.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer));
+}
+
+const GRASS_SHADER_NAME = 'covenantGrass';
+const SHAFT_SHADER_NAME = 'covenantLightShaft';
+
+function ensureShaderRegistered(name: string, vertex: string, fragment: string): void {
+  if (!Effect.ShadersStore[`${name}VertexShader`]) {
+    Effect.ShadersStore[`${name}VertexShader`] = vertex;
+  }
+  if (!Effect.ShadersStore[`${name}FragmentShader`]) {
+    Effect.ShadersStore[`${name}FragmentShader`] = fragment;
+  }
 }
 
 export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions): ShaderMaterial {
-  const material = new ShaderMaterial(
-    options.name,
-    scene,
-    { vertexSource: GRASS_VERTEX, fragmentSource: GRASS_FRAGMENT },
-    {
-      attributes: ['position', 'normal', 'uv', 'tint', ...(options.flowerKit ? ['uv2'] : [])],
-      defines: options.flowerKit ? ['#define FLOWER_KIT'] : [],
-      uniforms: [
-        'world',
-        'viewProjection',
-        'time',
-        'cameraPos',
-        'fade',
-        'edgeBlend',
-        'baseColor',
-        'tipColor',
-        'sunDirection',
-        'fogColor',
-        'fogDensity',
-        'groundColor',
-      ],
-    },
-  );
+  ensureShaderRegistered(GRASS_SHADER_NAME, GRASS_VERTEX, GRASS_FRAGMENT);
+  const material = new ShaderMaterial(options.name, scene, GRASS_SHADER_NAME, {
+    attributes: ['position', 'normal', 'uv', 'tint', ...(options.flowerKit ? ['uv2'] : [])],
+    defines: options.flowerKit ? ['#define FLOWER_KIT'] : [],
+    uniforms: [
+      'world',
+      'viewProjection',
+      'time',
+      'cameraPos',
+      'focusPos',
+      'fade',
+      'edgeBlend',
+      'baseColor',
+      'tipColor',
+      'sunDirection',
+      'fogColor',
+      'fogDensity',
+      'groundColor',
+    ],
+  });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   material.setVector3('sunDirection', new Vector3(x, y, z).normalize());
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));
   material.setColor3('tipColor', Color3.FromHexString(GRASS_LOOK.TIP));
   material.setColor3('groundColor', Color3.FromHexString(GRASS_LOOK.GROUND));
   material.setVector4('fade', new Vector4(...options.fade));
+  material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
   material.backFaceCulling = false;
-  trackFrame(scene, material, () => {
-    material.setColor3('fogColor', scene.fogColor);
-    material.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
-  });
+  trackFrame(scene, material, true);
   return material;
 }
 
 export function createLightShaftMaterial(scene: Scene): ShaderMaterial {
-  const material = new ShaderMaterial(
-    'world-light-shaft',
-    scene,
-    { vertexSource: SHAFT_VERTEX, fragmentSource: SHAFT_FRAGMENT },
-    {
-      attributes: ['position', 'uv'],
-      uniforms: ['world', 'viewProjection', 'cameraPos', 'time', 'shaftColor'],
-      needAlphaBlending: true,
-    },
-  );
+  ensureShaderRegistered(SHAFT_SHADER_NAME, SHAFT_VERTEX, SHAFT_FRAGMENT);
+  const material = new ShaderMaterial('world-light-shaft', scene, SHAFT_SHADER_NAME, {
+    attributes: ['position', 'uv'],
+    uniforms: ['world', 'viewProjection', 'cameraPos', 'time', 'shaftColor'],
+    needAlphaBlending: true,
+  });
   material.alphaMode = Constants.ALPHA_ADD;
   material.disableDepthWrite = true;
   material.backFaceCulling = false;
   material.setColor3('shaftColor', Color3.FromHexString(GRASS_LOOK.SHAFT));
-  trackFrame(scene, material, () => undefined);
+  trackFrame(scene, material, false);
   return material;
 }

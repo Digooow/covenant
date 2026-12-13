@@ -1,14 +1,13 @@
-import '@babylonjs/core/Meshes/instancedMesh';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { IDisposable, Scene } from '@babylonjs/core/scene';
+import type { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
 import type { NatureKit } from './world-nature-kit.view';
 import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
-import { buildSceneryColliders } from './world-scenery-colliders';
 
 const TREE_SHAPE = {
   TRUNK_HEIGHT_M: 1.4,
@@ -26,6 +25,13 @@ const ROCK_SHAPE = {
   LIFT_FACTOR: 0.12,
 } as const;
 const SPECULAR_MATTE = 0x0d0d0d;
+const FAR_SKIP_KINDS: ReadonlySet<SceneryKind> = new Set([
+  'grass',
+  'tallGrass',
+  'reed',
+  'flowers',
+  'fern',
+]);
 
 const SCENERY_COLORS = {
   TRUNK: 0x6b4a33,
@@ -110,12 +116,14 @@ function pick<T>(items: readonly T[], variant: number): T {
 }
 
 export type ShadowCaster = (mesh: AbstractMesh) => void;
+export type ShadowRemover = (mesh: AbstractMesh) => void;
 
 export interface PlacementContext {
   readonly scene: Scene;
   readonly templates: SceneryTemplates;
   readonly cast: ShadowCaster;
-  readonly nature: NatureKit | null;
+  readonly removeShadow?: ShadowRemover;
+  nature: NatureKit | null;
 }
 
 const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
@@ -124,96 +132,145 @@ const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
   'deadTree',
   'rock',
   'boulder',
-  'bush',
 ]);
 
-function settle(mesh: AbstractMesh): AbstractMesh {
-  mesh.isPickable = false;
-  mesh.freezeWorldMatrix();
-  return mesh;
+interface TemplateBounds {
+  readonly radiusXZ: number;
+  readonly minY: number;
+  readonly maxY: number;
 }
 
-function placeNature(
+const TEMPLATE_BOUNDS_CACHE = new WeakMap<Mesh, TemplateBounds>();
+
+function boundsForTemplate(template: Mesh): TemplateBounds {
+  const cached = TEMPLATE_BOUNDS_CACHE.get(template);
+  if (cached) return cached;
+  const box = template.getBoundingInfo().boundingBox;
+  const radiusXZ = Math.max(
+    Math.abs(box.minimum.x),
+    Math.abs(box.maximum.x),
+    Math.abs(box.minimum.z),
+    Math.abs(box.maximum.z),
+    0.5,
+  );
+  const entry: TemplateBounds = {
+    radiusXZ,
+    minY: box.minimum.y,
+    maxY: Math.max(box.maximum.y, 0.5),
+  };
+  TEMPLATE_BOUNDS_CACHE.set(template, entry);
+  return entry;
+}
+
+export interface TemplateAccumulator {
+  readonly template: Mesh;
+  readonly bounds: TemplateBounds;
+  readonly castsShadow: boolean;
+  readonly matrices: number[];
+  count: number;
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+}
+
+function pushInstance(
+  bucket: TemplateAccumulator,
+  pos: readonly [number, number, number],
+  scale: readonly [number, number, number],
+  yawRad: number,
+): void {
+  const c = Math.cos(yawRad);
+  const s = Math.sin(yawRad);
+  const [sx, sy, sz] = scale;
+  const [px, py, pz] = pos;
+  bucket.matrices.push(sx * c, 0, -sx * s, 0, 0, sy, 0, 0, sz * s, 0, sz * c, 0, px, py, pz, 1);
+  const padXZ = bucket.bounds.radiusXZ * Math.max(sx, sz);
+  const loY = py + bucket.bounds.minY * sy;
+  const hiY = py + bucket.bounds.maxY * sy;
+  if (px - padXZ < bucket.minX) bucket.minX = px - padXZ;
+  if (px + padXZ > bucket.maxX) bucket.maxX = px + padXZ;
+  if (loY < bucket.minY) bucket.minY = loY;
+  if (hiY > bucket.maxY) bucket.maxY = hiY;
+  if (pz - padXZ < bucket.minZ) bucket.minZ = pz - padXZ;
+  if (pz + padXZ > bucket.maxZ) bucket.maxZ = pz + padXZ;
+  bucket.count += 1;
+}
+
+function bucketFor(
+  buckets: Map<Mesh, TemplateAccumulator>,
+  template: Mesh,
+  castsShadow: boolean,
+): TemplateAccumulator {
+  const existing = buckets.get(template);
+  if (existing) return existing;
+  const created: TemplateAccumulator = {
+    template,
+    bounds: boundsForTemplate(template),
+    castsShadow,
+    matrices: [],
+    count: 0,
+    minX: Number.POSITIVE_INFINITY,
+    minY: Number.POSITIVE_INFINITY,
+    minZ: Number.POSITIVE_INFINITY,
+    maxX: Number.NEGATIVE_INFINITY,
+    maxY: Number.NEGATIVE_INFINITY,
+    maxZ: Number.NEGATIVE_INFINITY,
+  };
+  buckets.set(template, created);
+  return created;
+}
+
+export function accumulatePlacement(
+  buckets: Map<Mesh, TemplateAccumulator>,
   context: PlacementContext,
-  kit: NatureKit,
   placement: SceneryPlacement,
-  name: string,
-): IDisposable[] {
-  const visual = pick(kit[placement.kind], placement.variant).createInstance(name);
-  visual.scaling.setAll(placement.scale);
-  visual.rotation.y = placement.yawRad;
-  visual.position.set(placement.x, placement.y, placement.z);
-  if (NATURE_SHADOW_KINDS.has(placement.kind)) context.cast(visual);
-  return [settle(visual)];
-}
-
-function placeTree(
-  { templates, cast }: PlacementContext,
-  tree: SceneryPlacement,
-  name: string,
-): IDisposable[] {
-  const trunk = templates.trunk.createInstance(`${name}-trunk`);
-  trunk.scaling.setAll(tree.scale);
-  const trunkCenterY = (TREE_SHAPE.TRUNK_HEIGHT_M * tree.scale) / 2 - TREE_SHAPE.TRUNK_SINK_M;
-  trunk.position.set(tree.x, tree.y + trunkCenterY, tree.z);
-  const crown = pick(templates.crowns, tree.variant).createInstance(`${name}-crown`);
-  crown.scaling.setAll(tree.scale);
-  crown.rotation.y = tree.yawRad;
-  crown.position.set(
-    tree.x,
-    tree.y +
+  useLod: boolean,
+): void {
+  if (useLod && FAR_SKIP_KINDS.has(placement.kind)) return;
+  if (context.nature) {
+    const catalog = useLod && context.nature.lod ? context.nature.lod : context.nature;
+    const template = pick(catalog[placement.kind], placement.variant);
+    const bucket = bucketFor(buckets, template, NATURE_SHADOW_KINDS.has(placement.kind));
+    pushInstance(
+      bucket,
+      [placement.x, placement.y, placement.z],
+      [placement.scale, placement.scale, placement.scale],
+      placement.yawRad,
+    );
+    return;
+  }
+  const { templates } = context;
+  if (placement.kind === 'tree' || placement.kind === 'pine' || placement.kind === 'deadTree') {
+    const trunkY =
+      placement.y + (TREE_SHAPE.TRUNK_HEIGHT_M * placement.scale) / 2 - TREE_SHAPE.TRUNK_SINK_M;
+    pushInstance(
+      bucketFor(buckets, templates.trunk, true),
+      [placement.x, trunkY, placement.z],
+      [placement.scale, placement.scale, placement.scale],
+      0,
+    );
+    const crownY =
+      placement.y +
       (TREE_SHAPE.TRUNK_HEIGHT_M * TREE_SHAPE.CROWN_OVERLAP_FACTOR +
         TREE_SHAPE.CROWN_HEIGHT_M / 2) *
-        tree.scale,
-    tree.z,
-  );
-  cast(trunk);
-  cast(crown);
-  return [settle(crown), settle(trunk)];
-}
-
-function placeRock(
-  { templates, cast }: PlacementContext,
-  rock: SceneryPlacement,
-  name: string,
-): IDisposable[] {
-  const mesh = pick(templates.rocks, rock.variant).createInstance(name);
-  mesh.scaling.set(rock.scale, rock.scale * ROCK_SHAPE.SQUASH, rock.scale);
-  mesh.rotation.y = rock.yawRad;
-  mesh.position.set(rock.x, rock.y + ROCK_SHAPE.LIFT_FACTOR * rock.scale, rock.z);
-  cast(mesh);
-  return [settle(mesh)];
-}
-
-const FALLBACK_PLACERS: Partial<
-  Record<
-    SceneryKind,
-    (context: PlacementContext, placement: SceneryPlacement, name: string) => IDisposable[]
-  >
-> = {
-  tree: placeTree,
-  pine: placeTree,
-  deadTree: placeTree,
-  rock: placeRock,
-  boulder: placeRock,
-};
-
-function placeVisual(
-  context: PlacementContext,
-  placement: SceneryPlacement,
-  name: string,
-): IDisposable[] {
-  if (context.nature) return placeNature(context, context.nature, placement, name);
-  return FALLBACK_PLACERS[placement.kind]?.(context, placement, name) ?? [];
-}
-
-export function placeChunkScenery(
-  context: PlacementContext,
-  placements: readonly SceneryPlacement[],
-  prefix: string,
-): IDisposable[] {
-  const visuals = placements.flatMap((placement, index) =>
-    placeVisual(context, placement, `${prefix}-${placement.kind}-${index}`),
-  );
-  return [...visuals, ...buildSceneryColliders(context.scene, placements, `${prefix}-colliders`)];
+        placement.scale;
+    pushInstance(
+      bucketFor(buckets, pick(templates.crowns, placement.variant), true),
+      [placement.x, crownY, placement.z],
+      [placement.scale, placement.scale, placement.scale],
+      placement.yawRad,
+    );
+    return;
+  }
+  if (placement.kind === 'rock' || placement.kind === 'boulder') {
+    pushInstance(
+      bucketFor(buckets, pick(templates.rocks, placement.variant), true),
+      [placement.x, placement.y + ROCK_SHAPE.LIFT_FACTOR * placement.scale, placement.z],
+      [placement.scale, placement.scale * ROCK_SHAPE.SQUASH, placement.scale],
+      placement.yawRad,
+    );
+  }
 }

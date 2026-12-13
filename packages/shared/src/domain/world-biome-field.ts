@@ -81,8 +81,6 @@ export const BIOME_TRAIL_AFFINITY: BiomeWeights = {
   vulcanico: 0.1,
 };
 
-const SPAWN_BIOME: WorldBiome = 'campo';
-
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
@@ -114,10 +112,12 @@ function climateValue(
 
 export function sampleClimate(layout: WorldMapLayout, point: PlanarPoint): Climate {
   const warped = warpedPoint(layout, point);
-  const [moisture, ruggedness, heat] = BIOME_FIELD.LAYERS.map((layer) =>
-    climateValue(layout, warped, layer),
-  );
-  return [moisture ?? 0, ruggedness ?? 0, heat ?? 0];
+  const layers = BIOME_FIELD.LAYERS;
+  return [
+    climateValue(layout, warped, layers[0]),
+    climateValue(layout, warped, layers[1]),
+    climateValue(layout, warped, layers[2]),
+  ];
 }
 
 function spawnCalm(layout: WorldMapLayout, point: PlanarPoint): number {
@@ -129,22 +129,37 @@ function spawnCalm(layout: WorldMapLayout, point: PlanarPoint): number {
 }
 
 export function sampleBiomeWeights(layout: WorldMapLayout, point: PlanarPoint): BiomeWeights {
-  const climate = sampleClimate(layout, point);
-  const raw = WORLD_BIOMES.map((biome) => {
-    const [moisture, ruggedness, heat, reach] = BIOME_CLIMATE[biome];
-    const distanceSq =
-      (climate[0] - moisture) ** 2 + (climate[1] - ruggedness) ** 2 + (climate[2] - heat) ** 2;
-    return Math.exp(-BIOME_FIELD.SHARPNESS * (distanceSq - reach));
-  });
-  const total = raw.reduce((sum, value) => sum + value, 0) || 1;
+  const [moisture, ruggedness, heat] = sampleClimate(layout, point);
+  const sharpness = BIOME_FIELD.SHARPNESS;
+  const raw = new Float64Array(WORLD_BIOMES.length);
+  let total = 0;
+  for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
+    const biome = WORLD_BIOMES[i];
+    if (!biome) continue;
+    const [m, r, h, reach] = BIOME_CLIMATE[biome];
+    const dm = moisture - m;
+    const dr = ruggedness - r;
+    const dh = heat - h;
+    const value = Math.exp(-sharpness * (dm * dm + dr * dr + dh * dh - reach));
+    raw[i] = value;
+    total += value;
+  }
+  const invTotal = total > 0 ? 1 / total : 1;
   const calm = spawnCalm(layout, point);
-  return Object.fromEntries(
-    WORLD_BIOMES.map((biome, index) => {
-      const natural = (raw[index] ?? 0) / total;
-      const target = biome === SPAWN_BIOME ? 1 : 0;
-      return [biome, natural + (target - natural) * calm];
-    }),
-  ) as BiomeWeights;
+  const invCalm = 1 - calm;
+  const weights: Record<WorldBiome, number> = {
+    campo: (raw[0] ?? 0) * invTotal * invCalm + calm,
+    campoFlorido: (raw[1] ?? 0) * invTotal * invCalm,
+    floresta: (raw[2] ?? 0) * invTotal * invCalm,
+    bosque: (raw[3] ?? 0) * invTotal * invCalm,
+    planicie: (raw[4] ?? 0) * invTotal * invCalm,
+    capimAlto: (raw[5] ?? 0) * invTotal * invCalm,
+    pantano: (raw[6] ?? 0) * invTotal * invCalm,
+    pedreira: (raw[7] ?? 0) * invTotal * invCalm,
+    deserto: (raw[8] ?? 0) * invTotal * invCalm,
+    vulcanico: (raw[9] ?? 0) * invTotal * invCalm,
+  };
+  return weights;
 }
 
 export function dominantBiome(weights: BiomeWeights): WorldBiome {
@@ -161,7 +176,12 @@ export function pickBiome(weights: BiomeWeights, roll: number): WorldBiome {
 }
 
 export function blendBiomes(weights: BiomeWeights, values: BiomeWeights): number {
-  return WORLD_BIOMES.reduce((sum, biome) => sum + weights[biome] * values[biome], 0);
+  let sum = 0;
+  for (const biome of WORLD_BIOMES) {
+    const w = weights[biome];
+    if (w > 0) sum += w * values[biome];
+  }
+  return sum;
 }
 
 function networkField(
@@ -190,12 +210,27 @@ function trailLevel(layout: WorldMapLayout, point: PlanarPoint, spawnLevel: numb
   return TRAIL_FIELD.MEDIAN_LEVEL + (spawnLevel - TRAIL_FIELD.MEDIAN_LEVEL) * pull;
 }
 
+const SPAWN_TRAIL_LEVELS = new WeakMap<WorldMapLayout, Float64Array>();
+
+function spawnTrailLevelsFor(layout: WorldMapLayout): Float64Array {
+  const cached = SPAWN_TRAIL_LEVELS.get(layout);
+  if (cached) return cached;
+  const center = worldSpawnSite(layout).center;
+  const levels = new Float64Array(TRAIL_FIELD.NETWORKS.length);
+  for (let i = 0; i < TRAIL_FIELD.NETWORKS.length; i += 1) {
+    const network = TRAIL_FIELD.NETWORKS[i];
+    if (network) levels[i] = networkField(layout, center, network);
+  }
+  SPAWN_TRAIL_LEVELS.set(layout, levels);
+  return levels;
+}
+
 function distanceToTrail(
   layout: WorldMapLayout,
   point: PlanarPoint,
   network: readonly [number, number, number],
+  spawnLevel: number,
 ): number {
-  const spawnLevel = networkField(layout, worldSpawnSite(layout).center, network);
   return isolineDistance(
     (probe) => networkField(layout, probe, network) - trailLevel(layout, probe, spawnLevel),
     point,
@@ -210,10 +245,16 @@ export function sampleTrailWeight(
 ): number {
   const affinity = blendBiomes(weights, BIOME_TRAIL_AFFINITY);
   const width = TRAIL_FIELD.HALF_WIDTH_M * affinity;
-  const nearest = Math.min(
-    ...TRAIL_FIELD.NETWORKS.map((network) => distanceToTrail(layout, point, network)),
-  );
+  const levels = spawnTrailLevelsFor(layout);
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < TRAIL_FIELD.NETWORKS.length; i += 1) {
+    const network = TRAIL_FIELD.NETWORKS[i];
+    if (!network) continue;
+    const distance = distanceToTrail(layout, point, network, levels[i] ?? 0);
+    if (distance < nearest) nearest = distance;
+  }
   const onTrail = 1 - smoothstep(width, width + TRAIL_FIELD.FADE_M, nearest);
+  if (onTrail <= 0) return 0;
   const land = smoothstep(
     TRAIL_FIELD.MIN_LAND_HEIGHT_M,
     TRAIL_FIELD.MIN_LAND_HEIGHT_M + TRAIL_FIELD.LAND_FADE_M,

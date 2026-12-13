@@ -1,0 +1,173 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import { FLOWER_SPECIES } from './world-flower-geometry.model';
+import type { GrassRing, LayerKit, LayerName, StoredGrassTile } from './world-grass-rings.view';
+import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
+
+function computeBatchBounds(matrices: Float32Array, count: number, topPadM: number): BoundingInfo {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < count; i += 1) {
+    const base = i * MATRIX_FLOATS;
+    const x = matrices[base + 12] ?? 0;
+    const y = matrices[base + 13] ?? 0;
+    const z = matrices[base + 14] ?? 0;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+  const padXZ = 1.6;
+  return new BoundingInfo(
+    new Vector3(minX - padXZ, minY - 0.5, minZ - padXZ),
+    new Vector3(maxX + padXZ, maxY + topPadM, maxZ + padXZ),
+  );
+}
+
+function updateLayerMesh(mesh: Mesh, kit: LayerKit, batch: InstanceBatch): void {
+  mesh.isVisible = true;
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = false;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.thinInstanceSetBuffer('matrix', batch.matrices, MATRIX_FLOATS, true);
+  if (kit.tinted) mesh.thinInstanceSetBuffer('tint', batch.tints, TINT_FLOATS, true);
+  mesh.setBoundingInfo(computeBatchBounds(batch.matrices, batch.count, kit.topPadM));
+  mesh.freezeWorldMatrix();
+  mesh.doNotSyncBoundingInfo = true;
+}
+
+function createLayerMesh(scene: Scene, name: string, kit: LayerKit, batch: InstanceBatch): Mesh {
+  const mesh = new Mesh(name, scene);
+  kit.data.applyToMesh(mesh);
+  mesh.material = kit.material;
+  updateLayerMesh(mesh, kit, batch);
+  return mesh;
+}
+
+function concatBatches(batches: readonly InstanceBatch[]): InstanceBatch | null {
+  let total = 0;
+  for (const batch of batches) total += batch.count;
+  if (total === 0) return null;
+  const matrices = new Float32Array(total * MATRIX_FLOATS);
+  const tints = new Float32Array(total * TINT_FLOATS);
+  let mOffset = 0;
+  let tOffset = 0;
+  for (const batch of batches) {
+    if (batch.count === 0) continue;
+    matrices.set(batch.matrices, mOffset);
+    mOffset += batch.matrices.length;
+    if (batch.tints.length > 0) {
+      tints.set(batch.tints, tOffset);
+      tOffset += batch.tints.length;
+    }
+  }
+  return { matrices, tints, count: total };
+}
+
+function splitFlowersBySpecies(batches: readonly InstanceBatch[]): Map<number, InstanceBatch> {
+  const speciesCount = FLOWER_SPECIES.length;
+  const counts = new Int32Array(speciesCount);
+  for (const batch of batches) {
+    for (let i = 0; i < batch.count; i += 1) {
+      const id = Math.max(
+        0,
+        Math.min(speciesCount - 1, Math.round(batch.tints[i * TINT_FLOATS + 3] ?? 0)),
+      );
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+  }
+  const out = new Map<number, InstanceBatch>();
+  const cursors = new Int32Array(speciesCount);
+  for (let id = 0; id < speciesCount; id += 1) {
+    const count = counts[id] ?? 0;
+    if (count > 0) {
+      out.set(id, {
+        matrices: new Float32Array(count * MATRIX_FLOATS),
+        tints: new Float32Array(count * TINT_FLOATS),
+        count,
+      });
+    }
+  }
+  if (out.size === 0) return out;
+  for (const batch of batches) {
+    for (let i = 0; i < batch.count; i += 1) {
+      const tBase = i * TINT_FLOATS;
+      const id = Math.max(0, Math.min(speciesCount - 1, Math.round(batch.tints[tBase + 3] ?? 0)));
+      const target = out.get(id);
+      if (!target) continue;
+      const cursor = cursors[id] ?? 0;
+      cursors[id] = cursor + 1;
+      const mBase = i * MATRIX_FLOATS;
+      target.matrices.set(
+        batch.matrices.subarray(mBase, mBase + MATRIX_FLOATS),
+        cursor * MATRIX_FLOATS,
+      );
+      target.tints.set(batch.tints.subarray(tBase, tBase + TINT_FLOATS), cursor * TINT_FLOATS);
+    }
+  }
+  return out;
+}
+
+export function syncSectorMeshes(
+  scene: Scene,
+  sectorKey: string,
+  ring: GrassRing,
+  tileList: readonly StoredGrassTile[],
+  existing: Map<string, Mesh>,
+): void {
+  for (const layer of Object.keys(ring.kits) as LayerName[]) {
+    const kit = ring.kits[layer];
+    if (!kit) continue;
+    const merged = concatBatches(tileList.map((entry) => entry.scatter[layer]));
+    const prev = existing.get(layer);
+    if (!merged) {
+      if (prev) {
+        prev.dispose();
+        existing.delete(layer);
+      }
+      continue;
+    }
+    if (prev) updateLayerMesh(prev, kit, merged);
+    else existing.set(layer, createLayerMesh(scene, `world-${layer}-${sectorKey}`, kit, merged));
+  }
+}
+
+export function syncNearSpeciesFlowers(
+  scene: Scene,
+  near: GrassRing,
+  nearTiles: readonly StoredGrassTile[],
+  flowerMeshes: Map<number, Mesh>,
+): void {
+  const kits = near.speciesFlowerKits;
+  if (!kits) return;
+  const bySpecies = splitFlowersBySpecies(nearTiles.map((entry) => entry.scatter.flowers));
+  for (let speciesId = 0; speciesId < kits.length; speciesId += 1) {
+    const kit = kits[speciesId];
+    const batch = bySpecies.get(speciesId);
+    const prev = flowerMeshes.get(speciesId);
+    if (!kit || !batch || batch.count === 0) {
+      if (prev) {
+        prev.dispose();
+        flowerMeshes.delete(speciesId);
+      }
+      continue;
+    }
+    if (prev) updateLayerMesh(prev, kit, batch);
+    else {
+      flowerMeshes.set(
+        speciesId,
+        createLayerMesh(scene, `world-flowers-near-s${speciesId}`, kit, batch),
+      );
+    }
+  }
+}

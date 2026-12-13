@@ -1,4 +1,5 @@
 import {
+  type BiomeWeights,
   type HardwareTier,
   type PlanarPoint,
   type WorldMapLayout,
@@ -6,7 +7,11 @@ import {
   sampleSurfaceHeight,
 } from '@covenant/shared';
 import { blendCarpet, carpetSoil, sharpenBiomeWeights } from './world-biome-ecology.model';
-import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
+import {
+  type SurfaceGradient,
+  splatWeightsAt,
+  surfaceGradientAt,
+} from './world-terrain-surface.model';
 
 export interface ScatterGrid {
   readonly tileM: number;
@@ -65,9 +70,9 @@ const farProfile = (
 
 export const GROUND_COVER_RULES = {
   SHORE_MARGIN_M: 0.2,
-  FAR_WIDEN: 2.2,
-  HORIZON_WIDEN: 3.2,
-  CROSSFADE_M: 8,
+  FAR_WIDEN: 1.55,
+  HORIZON_WIDEN: 2.1,
+  CROSSFADE_M: 10,
   FLOWERS_PER_M2: 2.5,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
@@ -107,11 +112,15 @@ export function coverNoise(x: number, z: number, salt: number): number {
   return value - Math.floor(value);
 }
 
-export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): GroundCover | null {
-  const height = sampleSurfaceHeight(layout, point);
+export function groundCoverFromSample(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  height: number,
+  gradient: SurfaceGradient,
+  biomes: BiomeWeights,
+): GroundCover | null {
   if (height < layout.waterLevelM + GROUND_COVER_RULES.SHORE_MARGIN_M) return null;
-  const biomes = sampleBiomeWeights(layout, point);
-  const weights = splatWeightsAt(layout, point, height, surfaceGradientAt(layout, point), biomes);
+  const weights = splatWeightsAt(layout, point, height, gradient, biomes);
   const [grass, dryness, flowers, ferns] = blendCarpet(sharpenBiomeWeights(biomes));
   const soil = carpetSoil(weights);
   const carpet = grass * soil;
@@ -124,6 +133,13 @@ export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): Groun
     bare: Math.max(0, soil - carpet),
     soil,
   };
+}
+
+export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): GroundCover | null {
+  const biomes = sampleBiomeWeights(layout, point);
+  const height = sampleSurfaceHeight(layout, point, biomes);
+  if (height < layout.waterLevelM + GROUND_COVER_RULES.SHORE_MARGIN_M) return null;
+  return groundCoverFromSample(layout, point, height, surfaceGradientAt(layout, point), biomes);
 }
 
 export function shaftForestAt(layout: WorldMapLayout, point: PlanarPoint): number {

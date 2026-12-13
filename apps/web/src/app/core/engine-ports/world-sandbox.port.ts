@@ -53,6 +53,7 @@ export interface WorldSandboxSceneOptions {
   readonly look: CharacterKitLook;
   readonly sync: WorldSyncPort;
   readonly onContextLost: () => void;
+  readonly onAutoDowngrade?: () => void;
   readonly staminaMax: number;
   readonly onStaminaChange: (current: number, max: number) => void;
 }

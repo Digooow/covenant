@@ -4,8 +4,14 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { Vector2 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { NATURE_KIT_CATALOG, loadNatureKit, natureModelUrl } from './world-nature-kit.view';
+import {
+  NATURE_KIT_CATALOG,
+  applyTreeFadeRange,
+  loadNatureKit,
+  natureModelUrl,
+} from './world-nature-kit.view';
 import { WORLD_SCENERY_RULES } from './world-scenery.model';
 
 function first<T>(items: readonly T[]): T {
@@ -75,7 +81,13 @@ describe('Nature kit', () => {
     expect(urls).toContain('/assets/game/models/env/nature/env_nature_rock-medium-1.glb');
     const material = first(kit.tree).material as MultiMaterial;
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);
-    expect(NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3)).toBe(true);
+    expect(
+      NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3 && model.heightM <= 10.5),
+    ).toBe(true);
+    expect(NATURE_KIT_CATALOG.bush.some((model) => model.file.includes('arvore_muda'))).toBe(false);
+    applyTreeFadeRange(kit, 90, 124);
+    const treeSub = (first(kit.tree).material as MultiMaterial).subMaterials[0] as ShaderMaterial;
+    expect(treeSub['_vectors2']['fadeRange']).toEqual(new Vector2(90, 124));
     dispose();
   });
 

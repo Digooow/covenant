@@ -42,16 +42,35 @@ function readGpuRenderer(engine: Engine): string {
   }
 }
 
+function estimateMeshGeometryBytes(scene: Scene): number {
+  let geoBytes = 0;
+  const countedGeometries = new Set<number>();
+  for (const mesh of scene.meshes) {
+    const thinCount =
+      'thinInstanceCount' in mesh && typeof mesh.thinInstanceCount === 'number'
+        ? mesh.thinInstanceCount
+        : 0;
+    if (thinCount > 0) geoBytes += thinCount * 80;
+    const geomId =
+      'geometry' in mesh
+        ? (mesh as { geometry?: { uniqueId: number } }).geometry?.uniqueId
+        : undefined;
+    if (geomId !== undefined) {
+      if (countedGeometries.has(geomId)) continue;
+      countedGeometries.add(geomId);
+    }
+    geoBytes += mesh.getTotalVertices() * 48 + mesh.getTotalIndices() * 4;
+  }
+  return geoBytes;
+}
+
 function readMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'] {
   let texBytes = 0;
   for (const tex of scene.textures) {
     const { width, height } = tex.getSize();
     texBytes += width * height * Math.max(1, tex.getInternalTexture()?.depth ?? 1) * 5.32;
   }
-  let geoBytes = 0;
-  for (const mesh of scene.meshes) {
-    geoBytes += mesh.getTotalVertices() * 48 + mesh.getTotalIndices() * 4;
-  }
+  const geoBytes = estimateMeshGeometryBytes(scene);
   const mem = (
     globalThis.performance as Performance & {
       readonly memory?: { readonly usedJSHeapSize: number; readonly jsHeapSizeLimit: number };
@@ -96,6 +115,7 @@ function buildSnapshotPayload(
     readonly backend: 'WebGPU' | 'WebGL2';
     readonly ground: WorldStreamerPerfStats | undefined;
     readonly network: WorldPerfNetworkMetrics | undefined;
+    readonly workers: readonly { readonly id: string; readonly busyMs: number }[];
     readonly logicMs: number;
     readonly worldBuildMs: number;
   },
@@ -126,7 +146,7 @@ function buildSnapshotPayload(
       farTileLastMs: roundPerf(g.lastFarTileMs),
       colliderLastMs: roundPerf(g.lastColliderMs),
     },
-    workers: [],
+    workers: info.workers,
     gpu: {
       frameMs: gpuFrameMs,
       drawCalls: Math.round(sceneInst.drawCallsCounter.current),
@@ -153,8 +173,9 @@ export function createWorldPerfProbe(params: {
   readonly scene: Scene;
   readonly readGroundStats: () => WorldStreamerPerfStats | undefined;
   readonly readNetworkMetrics: () => WorldPerfNetworkMetrics | undefined;
+  readonly readWorkerStats?: () => readonly { readonly id: string; readonly busyMs: number }[];
 }): WorldPerfProbe {
-  const { engine, scene, readGroundStats, readNetworkMetrics } = params;
+  const { engine, scene, readGroundStats, readNetworkMetrics, readWorkerStats } = params;
   const ring = new WorldPerfFrameRing();
   const glEngine = engine as unknown as EngineWithGlInfo;
   const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
@@ -191,6 +212,7 @@ export function createWorldPerfProbe(params: {
         backend,
         ground: readGroundStats(),
         network: readNetworkMetrics(),
+        workers: readWorkerStats?.() ?? [],
         logicMs,
         worldBuildMs,
       }),

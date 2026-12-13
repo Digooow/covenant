@@ -1,3 +1,4 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { HardwareTier } from '@covenant/shared';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
@@ -15,6 +16,7 @@ import {
   FOLIAGE_PALETTES,
   createFoliageMaterial,
   createPaintedFoliageMaterial,
+  setFoliageFadeRange,
 } from './world-foliage.material';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
@@ -48,20 +50,19 @@ const treeModel = (species: string, heightM: number): NatureModel => ({
 });
 
 const TREES = {
-  carvalho: treeModel('carvalho', 7),
-  jovem: treeModel('jovem-fino', 5),
-  muda: treeModel('muda', 1.6),
-  retorcido: treeModel('retorcido', 5.5),
-  raizes: treeModel('raizes', 7.5),
-  bordo: treeModel('bordo-misto', 6.5),
-  ipeAmarelo: treeModel('ipe-amarelo', 7),
-  ipeRoxo: treeModel('ipe-roxo', 6.5),
-  cerejeira: treeModel('cerejeira', 5.5),
-  betula: treeModel('betula', 9),
-  pinheiro: treeModel('pinheiro', 11),
-  salgueiro: treeModel('salgueiro', 7),
-  acacia: treeModel('acacia', 7.5),
-  gigante: treeModel('gigante', 13),
+  carvalho: treeModel('carvalho', 7.4),
+  jovem: treeModel('jovem-fino', 5.8),
+  retorcido: treeModel('retorcido', 6.4),
+  raizes: treeModel('raizes', 7.8),
+  bordo: treeModel('bordo-misto', 7),
+  ipeAmarelo: treeModel('ipe-amarelo', 7.2),
+  ipeRoxo: treeModel('ipe-roxo', 7),
+  cerejeira: treeModel('cerejeira', 6.2),
+  betula: treeModel('betula', 8.4),
+  pinheiro: treeModel('pinheiro', 9.6),
+  salgueiro: treeModel('salgueiro', 7.6),
+  acacia: treeModel('acacia', 7.4),
+  gigante: treeModel('gigante', 9.8),
 } as const;
 
 const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
@@ -87,18 +88,18 @@ const ROCKS = [
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: weighted([
-    [TREES.carvalho, 3],
+    [TREES.carvalho, 4],
     [TREES.jovem, 2],
     [TREES.retorcido, 2],
-    [TREES.raizes, 2],
+    [TREES.raizes, 3],
     [TREES.gigante, 2],
-    [TREES.betula, 2],
-    [TREES.salgueiro, 1],
+    [TREES.betula, 3],
+    [TREES.salgueiro, 2],
     [TREES.acacia, 2],
-    [TREES.bordo, 2],
-    [TREES.ipeAmarelo, 2],
-    [TREES.ipeRoxo, 2],
-    [TREES.cerejeira, 2],
+    [TREES.bordo, 1],
+    [TREES.ipeAmarelo, 1],
+    [TREES.ipeRoxo, 1],
+    [TREES.cerejeira, 1],
   ]),
   pine: [TREES.pinheiro],
   rock: ROCKS,
@@ -106,7 +107,6 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   bush: [
     natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
     natureModel('env_nature_bush-common-flowers', 1),
-    TREES.muda,
   ],
   fern: [natureModel('env_nature_fern-1', 0.8), natureModel('env_nature_mushroom-common', 0.35)],
   grass: [GRASS_TALL, natureModel('env_nature_grass-wispy-tall', 0.6)],
@@ -125,13 +125,22 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
 };
 
+export const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number, number]>> = {
+  grass: [40, 58],
+  flowers: [40, 58],
+  tallGrass: [46, 64],
+  reed: [46, 64],
+  fern: [54, 74],
+  bush: [74, 98],
+};
+
 export const NATURE_CULL_DISTANCE_M: Partial<Record<SceneryKind, number>> = {
-  grass: 55,
-  tallGrass: 60,
-  reed: 60,
-  flowers: 55,
-  fern: 70,
-  bush: 95,
+  grass: 62,
+  tallGrass: 68,
+  reed: 68,
+  flowers: 62,
+  fern: 78,
+  bush: 102,
 };
 
 const NATURE_LOOK = {
@@ -139,7 +148,11 @@ const NATURE_LOOK = {
   DIRECT_INTENSITY: 1.1,
 } as const;
 
-export type NatureKit = Readonly<Record<SceneryKind, readonly Mesh[]>>;
+export type NatureKitTemplates = Readonly<Record<SceneryKind, readonly Mesh[]>>;
+
+export interface NatureKit extends NatureKitTemplates {
+  readonly lod?: NatureKitTemplates;
+}
 
 export type NatureContainerLoader = (url: string, scene: Scene) => Promise<AssetContainer>;
 
@@ -243,17 +256,64 @@ export async function loadNatureKit(
 ): Promise<NatureKit> {
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
   const templates = new Map<NatureModel, Mesh>();
-  await Promise.all(
-    models.map(async (model) =>
+  const lodTemplates = new Map<NatureModel, Mesh>();
+  const paintedModels = tier === 'lite' ? [] : models.filter((model) => Boolean(model.painted));
+
+  await Promise.all([
+    ...models.map(async (model) =>
       templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
     ),
-  );
-  const kit = {} as Record<SceneryKind, readonly Mesh[]>;
+    ...paintedModels.map(async (model) =>
+      lodTemplates.set(model, await loadTemplate(scene, model, ['lite', loadContainer])),
+    ),
+  ]);
+
+  const kit = {} as Record<SceneryKind, readonly Mesh[]> & { lod?: NatureKitTemplates };
+  const lod = {} as Record<SceneryKind, readonly Mesh[]>;
   for (const kind of SCENERY_KINDS) {
     kit[kind] = NATURE_KIT_CATALOG[kind].map((model) => templates.get(model) as Mesh);
+    lod[kind] = NATURE_KIT_CATALOG[kind].map(
+      (model) => (lodTemplates.get(model) ?? templates.get(model)) as Mesh,
+    );
   }
-  for (const [kind, distance] of Object.entries(NATURE_CULL_DISTANCE_M)) {
-    for (const mesh of kit[kind as SceneryKind]) mesh.addLODLevel(distance, null);
+  for (const [kind, range] of Object.entries(NATURE_FADE_RANGES_M)) {
+    const [startM, endM] = range;
+    for (const mesh of kit[kind as SceneryKind]) setFoliageFadeRange(mesh.material, startM, endM);
+    for (const mesh of lod[kind as SceneryKind]) setFoliageFadeRange(mesh.material, startM, endM);
   }
+  if (paintedModels.length > 0) kit.lod = lod;
   return kit;
+}
+
+const WARMUP_IDENTITY_MATRIX = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+export function warmNatureKitShaders(scene: Scene, kit: NatureKit): void {
+  if (scene.isDisposed || scene.getEngine().name === 'NullEngine') return;
+  const templates = new Set<Mesh>();
+  for (const kind of SCENERY_KINDS) {
+    for (const mesh of kit[kind]) templates.add(mesh);
+    if (kit.lod) {
+      for (const mesh of kit.lod[kind]) templates.add(mesh);
+    }
+  }
+  for (const template of templates) {
+    if (template.isDisposed() || !template.material) continue;
+    template.thinInstanceSetBuffer('matrix', WARMUP_IDENTITY_MATRIX, 16, true);
+    for (const subMesh of template.subMeshes) {
+      subMesh.getMaterial()?.isReadyForSubMesh(template, subMesh, true);
+    }
+    template.thinInstanceSetBuffer('matrix', null);
+  }
+}
+
+const TREE_FADE_KINDS: readonly SceneryKind[] = ['tree', 'pine', 'deadTree'];
+
+export function applyTreeFadeRange(kit: NatureKit, startM: number, endM: number): void {
+  const applyGroup = (group: NatureKitTemplates) => {
+    for (const kind of TREE_FADE_KINDS) {
+      for (const mesh of group[kind]) setFoliageFadeRange(mesh.material, startM, endM);
+    }
+  };
+  applyGroup(kit);
+  if (kit.lod) applyGroup(kit.lod);
 }

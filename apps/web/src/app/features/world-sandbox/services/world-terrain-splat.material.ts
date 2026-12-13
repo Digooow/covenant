@@ -12,12 +12,14 @@ import {
   type TerrainLook,
 } from './world-terrain-layers';
 import {
+  DEFAULT_TERRAIN_ANISOTROPY,
   type TerrainTextureArray,
   type TerrainTextureArrayFactory,
   createTerrainTextureArray,
 } from './world-terrain-texture-array';
 
-export const TERRAIN_TEXTURE_SIZES = { FULL: 1024, LITE: 512 } as const;
+export const TERRAIN_TEXTURE_SIZES = { FULL: 1024, BALANCED: 512, LITE: 512 } as const;
+export const TERRAIN_ANISOTROPY = { ultra: 4, balanced: 2, lite: 1 } as const;
 
 const TERRAIN_PLUGIN_PRIORITY = 200;
 const TERRAIN_SAMPLER = 'terrainLayers';
@@ -35,8 +37,8 @@ const CARPET_UNIFORM = 'terrainCarpet';
 export const TERRAIN_CARPET = {
   LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
   DRY_LAYER: 'grama-seca',
-  NEAR_SHARE: 0.8,
-  FAR_SHARE: 0.9,
+  NEAR_SHARE: 0.28,
+  FAR_SHARE: 0.68,
   GAIN: 0.8,
   DEFAULT_REACH_M: 160,
   REACH_START_SHARE: 0.7,
@@ -111,37 +113,79 @@ ${TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
     (lane, index) => `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}.${lane};`,
   ),
 ).join('\n')}
-vec3 terrainNormal = vNormalW / max(length(vNormalW), 0.0001);
-terrainCalm = smoothstep(${TERRAIN_CALM.START_M}, ${TERRAIN_CALM.END_M}, distance(vPositionW, vEyePosition.xyz)) * ${TERRAIN_CALM.MAX_SHARE};
-vec3 terrainColor = vec3(0.0);
-float terrainTotal = 0.0;
-for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) {
-  float weight = terrainWeights[layer];
-  if (weight < 0.004) continue;
-  vec3 layerColor = terrainLayerColor(layer, vPositionW, terrainNormal);
-  float sharpened = weight * pow(dot(layerColor, vec3(0.3333)) + 0.35, 4.0);
-  terrainColor += layerColor * sharpened;
-  terrainTotal += sharpened;
-}
 float terrainRaw = 0.0;
 for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) terrainRaw += terrainWeights[layer];
-float terrainCarpetShare = (${CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + ')}) / max(terrainRaw, 0.0001);
-float terrainDry = terrainWeights[${DRY_LAYER_INDEX}] / max(terrainRaw, 0.0001);
-float terrainReach = smoothstep(${CARPET_UNIFORM}.x * ${TERRAIN_CARPET.REACH_START_SHARE.toFixed(2)}, ${CARPET_UNIFORM}.x, distance(vPositionW, vEyePosition.xyz));
+float terrainInvRaw = 1.0 / max(terrainRaw, 0.0001);
+float terrainCarpetShare = (${CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + ')}) * terrainInvRaw;
+float terrainDry = terrainWeights[${DRY_LAYER_INDEX}] * terrainInvRaw;
+float terrainCamDist = distance(vPositionW, vEyePosition.xyz);
+float terrainReach = smoothstep(${CARPET_UNIFORM}.x * ${TERRAIN_CARPET.REACH_START_SHARE.toFixed(2)}, ${CARPET_UNIFORM}.x, terrainCamDist);
 float terrainCarpetMix = terrainCarpetShare * mix(${CARPET_UNIFORM}.y, ${CARPET_UNIFORM}.w, terrainReach);
-baseColor.rgb = mix(terrainColor / max(terrainTotal, 0.0001), terrainCarpetColor(vPositionW, terrainDry), terrainCarpetMix);
+if (terrainCarpetMix >= 0.995) {
+  baseColor.rgb = terrainCarpetColor(vPositionW, terrainDry);
+} else {
+  vec3 terrainNormal = vNormalW / max(length(vNormalW), 0.0001);
+  terrainCalm = smoothstep(${TERRAIN_CALM.START_M}, ${TERRAIN_CALM.END_M}, terrainCamDist) * ${TERRAIN_CALM.MAX_SHARE};
+  int topIdx0 = 0; int topIdx1 = -1; int topIdx2 = -1; int topIdx3 = -1;
+  float topW0 = -1.0; float topW1 = -1.0; float topW2 = -1.0; float topW3 = -1.0;
+  for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) {
+    float w = terrainWeights[layer];
+    if (w < 0.004) continue;
+    if (w > topW0) {
+      topW3 = topW2; topIdx3 = topIdx2;
+      topW2 = topW1; topIdx2 = topIdx1;
+      topW1 = topW0; topIdx1 = topIdx0;
+      topW0 = w; topIdx0 = layer;
+    } else if (w > topW1) {
+      topW3 = topW2; topIdx3 = topIdx2;
+      topW2 = topW1; topIdx2 = topIdx1;
+      topW1 = w; topIdx1 = layer;
+    } else if (w > topW2) {
+      topW3 = topW2; topIdx3 = topIdx2;
+      topW2 = w; topIdx2 = layer;
+    } else if (w > topW3) {
+      topW3 = w; topIdx3 = layer;
+    }
+  }
+  vec3 terrainColor = vec3(0.0);
+  float terrainTotal = 0.0;
+  int topLayers[4];
+  topLayers[0] = topIdx0; topLayers[1] = topIdx1; topLayers[2] = topIdx2; topLayers[3] = topIdx3;
+  float topWeights[4];
+  topWeights[0] = topW0; topWeights[1] = topW1; topWeights[2] = topW2; topWeights[3] = topW3;
+  for (int slot = 0; slot < 4; slot++) {
+    int layer = topLayers[slot];
+    float weight = topWeights[slot];
+    if (layer < 0 || weight < 0.004) continue;
+    vec3 layerColor = terrainLayerColor(layer, vPositionW, terrainNormal);
+    float sharpened = weight * pow(dot(layerColor, vec3(0.3333)) + 0.35, 4.0);
+    terrainColor += layerColor * sharpened;
+    terrainTotal += sharpened;
+  }
+  baseColor.rgb = mix(terrainColor / max(terrainTotal, 0.0001), terrainCarpetColor(vPositionW, terrainDry), terrainCarpetMix);
+}
 #endif
 `;
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly layers: TerrainTextureArray;
-  private readonly tiles: readonly number[];
+  private readonly tileGroups: readonly (readonly [string, number, number, number, number])[];
   carpetReachM: number = TERRAIN_CARPET.DEFAULT_REACH_M;
 
   constructor(material: StandardMaterial, look: TerrainLook, layers: TerrainTextureArray) {
     super(material, 'TerrainSplat', TERRAIN_PLUGIN_PRIORITY, { TERRAIN_SPLAT: false });
     this.layers = layers;
-    this.tiles = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
+    const tiles = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
+    this.tileGroups = TILE_UNIFORMS.map((name, group) => {
+      const base = group * FLOATS_PER_VEC4;
+      return [
+        name,
+        tiles[base] ?? 1,
+        tiles[base + 1] ?? 1,
+        tiles[base + 2] ?? 1,
+        tiles[base + 3] ?? 1,
+      ] as const;
+    });
     this._enable(true);
   }
 
@@ -186,10 +230,9 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    TILE_UNIFORMS.forEach((name, group) => {
-      const at = (lane: number) => this.tiles[group * FLOATS_PER_VEC4 + lane] ?? 1;
-      uniformBuffer.updateFloat4(name, at(0), at(1), at(2), at(3));
-    });
+    for (const [name, x, y, z, w] of this.tileGroups) {
+      uniformBuffer.updateFloat4(name, x, y, z, w);
+    }
     uniformBuffer.updateFloat4(
       CARPET_UNIFORM,
       this.carpetReachM,
@@ -226,12 +269,14 @@ export function createTerrainSplatMaterial(
   scene: Scene,
   textureSize: number = TERRAIN_TEXTURE_SIZES.FULL,
   look: TerrainLook = PAINTED_TERRAIN_LOOK,
-  createLayers: TerrainTextureArrayFactory = createTerrainTextureArray,
+  createLayers: TerrainTextureArrayFactory = (s, l, sz, aniso) =>
+    createTerrainTextureArray(s, l, sz, undefined, aniso),
+  anisotropy: number = DEFAULT_TERRAIN_ANISOTROPY,
 ): StandardMaterial {
   const material = new StandardMaterial(`world-terrain-${look.id}`, scene);
   material.diffuseColor = Color3.White();
   material.specularColor = Color3.Black();
-  TerrainSplatPlugin.attach(material, look, createLayers(scene, look, textureSize));
+  TerrainSplatPlugin.attach(material, look, createLayers(scene, look, textureSize, anisotropy));
   return material;
 }
 

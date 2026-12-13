@@ -1,6 +1,8 @@
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { createGrassMaterial, createLightShaftMaterial } from './world-grass.material';
 
@@ -31,9 +33,27 @@ describe('Grass material', () => {
     expect(material.backFaceCulling).toBe(false);
     expect(material.options.attributes).toContain('tint');
     expect(material.options.uniforms).toEqual(
-      expect.arrayContaining(['time', 'fade', 'edgeBlend', 'fogDensity', 'groundColor']),
+      expect.arrayContaining([
+        'time',
+        'fade',
+        'focusPos',
+        'edgeBlend',
+        'fogDensity',
+        'groundColor',
+      ]),
     );
     expect(material.options.attributes).not.toContain('uv2');
+    dispose();
+  });
+
+  it('binds focusPos from the camera target so grass rings center on the player', () => {
+    const { scene, dispose } = createTestScene();
+    const camera = new ArcRotateCamera('seguir', 0, 1, 25, new Vector3(12, 2, -8), scene);
+    scene.activeCamera = camera;
+    const material = createGrassMaterial(scene, NEAR);
+    const setVector3 = vi.spyOn(material, 'setVector3');
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(setVector3).toHaveBeenCalledWith('focusPos', camera.getTarget());
     dispose();
   });
 

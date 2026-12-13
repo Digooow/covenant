@@ -32,9 +32,16 @@ export function periodicValueNoise(
   const j0 = Math.floor(gz);
   const tx = fade(gx - i0);
   const tz = fade(gz - j0);
-  const at = (i: number, j: number) => latticeValue(wrapCell(i, cellsX), wrapCell(j, cellsZ), salt);
-  const top = at(i0, j0) + (at(i0 + 1, j0) - at(i0, j0)) * tx;
-  const bottom = at(i0, j0 + 1) + (at(i0 + 1, j0 + 1) - at(i0, j0 + 1)) * tx;
+  const x0 = wrapCell(i0, cellsX);
+  const x1 = x0 + 1 < cellsX ? x0 + 1 : 0;
+  const z0 = wrapCell(j0, cellsZ);
+  const z1 = z0 + 1 < cellsZ ? z0 + 1 : 0;
+  const n00 = latticeValue(x0, z0, salt);
+  const n10 = latticeValue(x1, z0, salt);
+  const n01 = latticeValue(x0, z1, salt);
+  const n11 = latticeValue(x1, z1, salt);
+  const top = n00 + (n10 - n00) * tx;
+  const bottom = n01 + (n11 - n01) * tx;
   return top + (bottom - top) * tz;
 }
 

@@ -1,0 +1,137 @@
+import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { Scene } from '@babylonjs/core/scene';
+
+export const WORLD_WATCHDOG_RULES = {
+  WARMUP_MS: 6_000,
+  WINDOW_MS: 4_000,
+  LOW_FPS_SCALE_THRESHOLD: 26,
+  CRITICAL_FPS_DOWNGRADE_THRESHOLD: 20,
+  RECOVER_FPS_THRESHOLD: 52,
+  SCALE_STEP: 0.15,
+  MAX_SCALE_MULTIPLIER: 1.4,
+  COOLDOWN_MS: 10_000,
+} as const;
+
+export interface WorldFpsWatchdogOptions {
+  readonly baseScalingLevel: number;
+  readonly applyScalingLevel: (level: number) => void;
+  readonly onDowngradeTier?: () => void;
+}
+
+export interface WorldFpsWatchdog {
+  readonly recordFrame: (dtMs: number, nowMs: number) => void;
+  readonly currentScalingLevel: () => number;
+  readonly reset: (nowMs?: number) => void;
+}
+
+interface WatchdogMutableState {
+  currentLevel: number;
+  lastActionMs: number;
+  downgradeTriggered: boolean;
+}
+
+function evaluateWatchdogWindow(
+  avgFps: number,
+  nowMs: number,
+  limits: { readonly minLevel: number; readonly maxLevel: number },
+  state: WatchdogMutableState,
+  options: WorldFpsWatchdogOptions,
+): void {
+  if (nowMs - state.lastActionMs < WORLD_WATCHDOG_RULES.COOLDOWN_MS) return;
+  const applyScale = (next: number) => {
+    const clamped = Number(Math.min(limits.maxLevel, Math.max(limits.minLevel, next)).toFixed(3));
+    if (clamped === state.currentLevel) return;
+    state.currentLevel = clamped;
+    state.lastActionMs = nowMs;
+    options.applyScalingLevel(clamped);
+  };
+  if (
+    avgFps < WORLD_WATCHDOG_RULES.LOW_FPS_SCALE_THRESHOLD &&
+    state.currentLevel < limits.maxLevel
+  ) {
+    applyScale(state.currentLevel + WORLD_WATCHDOG_RULES.SCALE_STEP);
+    return;
+  }
+  if (
+    avgFps < WORLD_WATCHDOG_RULES.CRITICAL_FPS_DOWNGRADE_THRESHOLD &&
+    state.currentLevel >= limits.maxLevel &&
+    !state.downgradeTriggered
+  ) {
+    state.downgradeTriggered = true;
+    state.lastActionMs = nowMs;
+    options.onDowngradeTier?.();
+    return;
+  }
+  if (
+    avgFps >= WORLD_WATCHDOG_RULES.RECOVER_FPS_THRESHOLD &&
+    state.currentLevel > limits.minLevel
+  ) {
+    applyScale(state.currentLevel - WORLD_WATCHDOG_RULES.SCALE_STEP);
+  }
+}
+
+export function createWorldFpsWatchdog(options: WorldFpsWatchdogOptions): WorldFpsWatchdog {
+  const minLevel = Math.max(0.5, options.baseScalingLevel);
+  const maxLevel = Number((minLevel * WORLD_WATCHDOG_RULES.MAX_SCALE_MULTIPLIER).toFixed(3));
+  const state: WatchdogMutableState = {
+    currentLevel: minLevel,
+    lastActionMs: Number.NEGATIVE_INFINITY,
+    downgradeTriggered: false,
+  };
+  let startedAtMs: number | null = null;
+  let windowFrames = 0;
+  let windowSumMs = 0;
+  let windowStartMs = 0;
+
+  return {
+    recordFrame: (dtMs, nowMs) => {
+      if (!Number.isFinite(dtMs) || dtMs <= 0) return;
+      if (startedAtMs === null) {
+        startedAtMs = nowMs;
+        windowStartMs = nowMs;
+        return;
+      }
+      if (nowMs - startedAtMs < WORLD_WATCHDOG_RULES.WARMUP_MS) {
+        windowStartMs = nowMs;
+        return;
+      }
+      windowFrames += 1;
+      windowSumMs += Math.min(dtMs, 1_000);
+      if (nowMs - windowStartMs < WORLD_WATCHDOG_RULES.WINDOW_MS) return;
+      const avgMs = windowSumMs / Math.max(1, windowFrames);
+      const avgFps = avgMs > 0 ? 1_000 / avgMs : 60;
+      windowFrames = 0;
+      windowSumMs = 0;
+      windowStartMs = nowMs;
+      evaluateWatchdogWindow(avgFps, nowMs, { minLevel, maxLevel }, state, options);
+    },
+    currentScalingLevel: () => state.currentLevel,
+    reset: (nowMs = performance.now()) => {
+      startedAtMs = nowMs;
+      windowStartMs = nowMs;
+      windowFrames = 0;
+      windowSumMs = 0;
+      state.lastActionMs = Number.NEGATIVE_INFINITY;
+      state.downgradeTriggered = false;
+    },
+  };
+}
+
+export function attachWorldFpsWatchdog(
+  engine: Engine,
+  scene: Scene,
+  onAutoDowngrade?: () => void,
+): void {
+  const watchdog = createWorldFpsWatchdog({
+    baseScalingLevel: engine.getHardwareScalingLevel(),
+    applyScalingLevel: (level) => engine.setHardwareScalingLevel(level),
+    onDowngradeTier: onAutoDowngrade,
+  });
+  let lastTickMs = performance.now();
+  const observer = scene.onAfterRenderObservable.add(() => {
+    const now = performance.now();
+    watchdog.recordFrame(now - lastTickMs, now);
+    lastTickMs = now;
+  });
+  scene.onDisposeObservable.addOnce(() => scene.onAfterRenderObservable.remove(observer));
+}

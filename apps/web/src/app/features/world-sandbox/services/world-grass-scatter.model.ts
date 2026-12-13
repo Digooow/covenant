@@ -9,17 +9,17 @@ import {
   cellCount,
   cellCover,
   jitter,
-  tileHeightGrid,
   tileSampleGrid,
 } from './world-grass-batch.model';
 import { roadWeightAt } from './world-terrain-surface.model';
+import { samplePaddedHeights } from './world-terrain-heightfield.model';
 import { scatterFlowers } from './world-flower-scatter.model';
 import {
   type GrassProfile,
   type GroundCover,
   NEAR_GRID,
   coverNoise,
-  groundCoverAt,
+  groundCoverFromSample,
   shaftForestAt,
 } from './world-ground-cover.model';
 
@@ -43,13 +43,13 @@ const ODD_BLADES: readonly (readonly [number, Rgb])[] = [
 
 const SCATTER = {
   SINK_M: 0.02,
-  GRASS_SCALE_MIN: 0.7,
-  GRASS_SCALE_SPAN: 0.8,
+  GRASS_SCALE_MIN: 0.72,
+  GRASS_SCALE_SPAN: 0.48,
   HEIGHT_PERIOD_M: 23,
-  HEIGHT_LAWN: 0.55,
-  HEIGHT_SPAN: 1.05,
-  HEIGHT_DRY_BONUS: 0.5,
-  HEIGHT_FOREST_BONUS: 0.6,
+  HEIGHT_LAWN: 0.6,
+  HEIGHT_SPAN: 0.55,
+  HEIGHT_DRY_BONUS: 0.25,
+  HEIGHT_FOREST_BONUS: 0.25,
   PATCH_FREQ_X: 0.21,
   PATCH_FREQ_Z: 0.19,
   PATCH_WARP: 0.17,
@@ -198,25 +198,62 @@ function scatterShaft(
   return out.build();
 }
 
-function cornerCovers(
+function buildTileSurfaceData(
   layout: WorldMapLayout,
   tile: TileKey,
   profile: GrassProfile,
-): readonly (GroundCover | null)[] {
+): { readonly grid: HeightGrid; readonly covers: readonly (GroundCover | null)[] } {
   const { tileM, sampleM } = profile.grid;
   const steps = tileM / sampleM;
-  const covers: (GroundCover | null)[] = [];
+  const originX = tile.tx * tileM;
+  const originZ = tile.tz * tileM;
+  const { padded, biomes } = samplePaddedHeights(layout, {
+    originX,
+    originZ,
+    cellsX: steps,
+    cellsZ: steps,
+    stepX: sampleM,
+    stepZ: sampleM,
+  });
+  const padSpan = steps + 3;
+  const interiorSpan = steps + 1;
+  const covers = Array.from<GroundCover | null>({ length: interiorSpan * interiorSpan });
+  const inv2 = 1 / (2 * sampleM);
   for (let iz = 0; iz <= steps; iz += 1) {
+    const z = originZ + iz * sampleM;
+    const padRow = (iz + 1) * padSpan;
     for (let ix = 0; ix <= steps; ix += 1) {
-      covers.push(
-        groundCoverAt(layout, {
-          x: tile.tx * tileM + ix * sampleM,
-          z: tile.tz * tileM + iz * sampleM,
-        }),
-      );
+      const idx = iz * interiorSpan + ix;
+      const height = padded[padRow + ix + 1] ?? 0;
+      const dx = ((padded[padRow + ix + 2] ?? height) - (padded[padRow + ix] ?? height)) * inv2;
+      const dz =
+        ((padded[padRow + padSpan + ix + 1] ?? height) -
+          (padded[padRow - padSpan + ix + 1] ?? height)) *
+        inv2;
+      const b = biomes[idx];
+      covers[idx] = b
+        ? groundCoverFromSample(layout, { x: originX + ix * sampleM, z }, height, { dx, dz }, b)
+        : null;
     }
   }
-  return covers;
+  const read = (ix: number, iz: number) =>
+    padded[(Math.min(steps, iz) + 1) * padSpan + Math.min(steps, ix) + 1] ?? 0;
+  return {
+    covers,
+    grid: {
+      at: (x, z) => {
+        const fx = Math.max(0, Math.min(steps, (x - originX) / sampleM));
+        const fz = Math.max(0, Math.min(steps, (z - originZ) / sampleM));
+        const ix = Math.floor(fx);
+        const iz = Math.floor(fz);
+        const u = fx - ix;
+        const v = fz - iz;
+        const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
+        const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
+        return top * (1 - v) + bottom * v;
+      },
+    },
+  };
 }
 
 function roadMask(layout: WorldMapLayout, tile: TileKey, profile: GrassProfile): SampleGrid {
@@ -232,7 +269,7 @@ export function scatterGrassTile(
 ): TileScatter {
   const { tileM, sampleM } = profile.grid;
   const far = profile.grid !== NEAR_GRID;
-  const grid = tileHeightGrid(layout, tile, profile.grid);
+  const { grid, covers } = buildTileSurfaceData(layout, tile, profile);
   const road = roadMask(layout, tile, profile);
   const writers = {
     grass: new BatchWriter(),
@@ -240,7 +277,6 @@ export function scatterGrassTile(
     ferns: new BatchWriter(),
   };
   const steps = tileM / sampleM;
-  const covers = cornerCovers(layout, tile, profile);
   const at = (ix: number, iz: number) => covers[iz * (steps + 1) + ix] ?? null;
   for (let sx = 0; sx < steps; sx += 1) {
     for (let sz = 0; sz < steps; sz += 1) {

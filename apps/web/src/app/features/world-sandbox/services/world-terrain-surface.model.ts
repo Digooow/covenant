@@ -17,24 +17,43 @@ import { blendBareGround, blendBiomeFloor, rockLineAt } from './world-biome-grou
 import type { ChunkKey } from './world-hex-chunk.model';
 import {
   EMPTY_SPLAT_WEIGHTS,
-  TERRAIN_SPLAT_ATTRIBUTES,
   type TerrainBlendLayer,
   type TerrainSplatWeights,
 } from './world-terrain-layers';
 
-export interface TerrainSurface {
-  readonly positions: number[];
-  readonly normals: number[];
-  readonly indices: number[];
-  readonly splat: readonly number[][];
+export interface TerrainSurfaceBounds {
+  readonly min: readonly [number, number, number];
+  readonly max: readonly [number, number, number];
 }
 
-interface SurfaceGradient {
+export interface TerrainSurface {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly indices: Uint32Array;
+  readonly splat: readonly Float32Array[];
+  readonly bounds?: TerrainSurfaceBounds;
+}
+
+export interface ChunkHeightField {
+  readonly originX: number;
+  readonly originZ: number;
+  readonly sizeX: number;
+  readonly sizeZ: number;
+  readonly samples: number;
+  readonly heights: Float32Array;
+}
+
+export interface SurfaceGradient {
   readonly dx: number;
   readonly dz: number;
 }
 
-export const TERRAIN_GRID = { CELLS_X: 44, CELLS_Z: 38, SLOPE_PROBE_M: 1.2 } as const;
+export const TERRAIN_GRID = {
+  CELLS_X: 44,
+  CELLS_Z: 38,
+  SLOPE_PROBE_M: 1.2,
+  COLLIDER_SAMPLES: 39,
+} as const;
 
 const SPLAT_RULES = {
   SAND_TOP_M: 0.55,
@@ -150,36 +169,11 @@ export function splatWeightsAt(
   return weights;
 }
 
-export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): TerrainSurface {
-  const origin = chunkOrigin(layout, key);
-  const { CELLS_X, CELLS_Z } = TERRAIN_GRID;
-  const stepX = (layout.chunkHexes * hexColumnSpacing(layout.hexRadiusM)) / CELLS_X;
-  const stepZ = (layout.chunkHexes * hexRowSpacing(layout.hexRadiusM)) / CELLS_Z;
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const splat = TERRAIN_SPLAT_ATTRIBUTES.map((): number[] => []);
-  const indices: number[] = [];
-  for (let row = 0; row <= CELLS_Z; row += 1) {
-    for (let col = 0; col <= CELLS_X; col += 1) {
-      const point = { x: origin.x + col * stepX, z: origin.z + row * stepZ };
-      const height = sampleSurfaceHeight(layout, point);
-      const gradient = surfaceGradientAt(layout, point);
-      const length = Math.hypot(gradient.dx, 1, gradient.dz);
-      positions.push(point.x, height, point.z);
-      normals.push(-gradient.dx / length, 1 / length, -gradient.dz / length);
-      const weights = splatWeightsAt(layout, point, height, gradient);
-      TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
-        splat[group]?.push(...attribute.layers.map((layer) => weights[layer]));
-      });
-    }
-  }
-  const span = CELLS_X + 1;
-  for (let row = 0; row < CELLS_Z; row += 1) {
-    for (let col = 0; col < CELLS_X; col += 1) {
-      const lower = row * span + col;
-      const upper = lower + span;
-      indices.push(lower, lower + 1, upper, lower + 1, upper + 1, upper);
-    }
-  }
-  return { positions, normals, indices, splat };
+export interface SampledTerrainGridSpec {
+  readonly originX: number;
+  readonly originZ: number;
+  readonly cellsX: number;
+  readonly cellsZ: number;
+  readonly stepX: number;
+  readonly stepZ: number;
 }

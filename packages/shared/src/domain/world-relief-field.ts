@@ -70,12 +70,14 @@ export const BIOME_RELIEF: Readonly<Record<WorldBiome, FeatureShares>> = {
   vulcanico: [0.4, 0.7, 0, 0, 0.3, 1, 1, 0],
 };
 
-function featureShare(weights: BiomeWeights, feature: ReliefFeature): number {
-  const column = RELIEF_FEATURES.indexOf(feature);
-  return WORLD_BIOMES.reduce(
-    (sum, biome) => sum + weights[biome] * (BIOME_RELIEF[biome][column] ?? 0),
-    0,
-  );
+function featureShare(weights: BiomeWeights, column: number): number {
+  let sum = 0;
+  for (const biome of WORLD_BIOMES) {
+    const w = weights[biome];
+    if (w <= 0) continue;
+    sum += w * (BIOME_RELIEF[biome][column] ?? 0);
+  }
+  return sum;
 }
 
 const TAU = Math.PI * 2;
@@ -182,26 +184,35 @@ export function applyBiomeRelief(
   weights: BiomeWeights = sampleBiomeWeights(layout, point),
 ): number {
   const { HILLS, MOUNTAINS, CANYON, RAVINE } = RELIEF_FIELD;
-  const share = (feature: ReliefFeature) => featureShare(weights, feature);
   const hills = whenShared(
-    share('hills'),
+    featureShare(weights, 0),
     () => octaveSum(layout, point, HILLS.OCTAVES, (value) => value) * HILLS.AMPLITUDE_M,
   );
   const rawMountain = whenShared(
-    share('mountains'),
+    featureShare(weights, 1),
     () => octaveSum(layout, point, MOUNTAINS.OCTAVES, ridge) * MOUNTAINS.AMPLITUDE_M,
   );
-  const mountain = rawMountain + (terrace(rawMountain) - rawMountain) * share('terraces');
+  const terraceShare = featureShare(weights, 2);
+  const mountain =
+    terraceShare > 0
+      ? rawMountain + (terrace(rawMountain) - rawMountain) * terraceShare
+      : rawMountain;
   const lifted =
     height +
     hills +
     mountain +
-    whenShared(share('dunes'), () => dunes(layout, point)) +
-    whenShared(share('volcano'), () => volcanoLift(layout, point));
+    whenShared(featureShare(weights, 3), () => dunes(layout, point)) +
+    whenShared(featureShare(weights, 6), () => volcanoLift(layout, point));
   const carved =
     lifted -
-    whenShared(share('canyon'), () => cutDepth(layout, point, CANYON.PROFILE) * CANYON.DEPTH_M) -
-    whenShared(share('ravine'), () => cutDepth(layout, point, RAVINE.PROFILE) * RAVINE.DEPTH_M);
-  const swamp = share('swamp');
-  return carved + (swampHeight(layout, point) - carved) * swamp;
+    whenShared(
+      featureShare(weights, 4),
+      () => cutDepth(layout, point, CANYON.PROFILE) * CANYON.DEPTH_M,
+    ) -
+    whenShared(
+      featureShare(weights, 5),
+      () => cutDepth(layout, point, RAVINE.PROFILE) * RAVINE.DEPTH_M,
+    );
+  const swamp = featureShare(weights, 7);
+  return swamp > 0 ? carved + (swampHeight(layout, point) - carved) * swamp : carved;
 }

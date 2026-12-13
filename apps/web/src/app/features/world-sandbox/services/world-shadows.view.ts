@@ -6,6 +6,7 @@ import type { HardwareTier } from '@covenant/shared';
 
 export interface WorldShadows {
   readonly cast: (mesh: AbstractMesh) => void;
+  readonly remove: (mesh: AbstractMesh) => void;
   readonly castTree: (root: TransformNode) => void;
   readonly follow: (x: number, y: number, z: number) => void;
   readonly dispose: () => void;
@@ -19,10 +20,13 @@ export const WORLD_SHADOW_RULES = {
   DARKNESS: 0.35,
   BIAS: 0.004,
   NORMAL_BIAS: 0.02,
+  SNAP_STEP_M: 2,
+  REFRESH_RATE: { ultra: 1, balanced: 2 },
 } as const;
 
 const NO_SHADOWS: WorldShadows = {
   cast: () => undefined,
+  remove: () => undefined,
   castTree: () => undefined,
   follow: () => undefined,
   dispose: () => undefined,
@@ -44,6 +48,11 @@ function frameSun(sun: DirectionalLight): void {
   sun.shadowMaxZ = WORLD_SHADOW_RULES.DEPTH_RANGE_M;
 }
 
+function snapCoord(value: number): number {
+  const step = WORLD_SHADOW_RULES.SNAP_STEP_M;
+  return Math.round(value / step) * step;
+}
+
 export function createWorldShadows(sun: DirectionalLight, tier: HardwareTier): WorldShadows {
   if (tier === 'lite') return NO_SHADOWS;
   frameSun(sun);
@@ -53,16 +62,29 @@ export function createWorldShadows(sun: DirectionalLight, tier: HardwareTier): W
   generator.setDarkness(WORLD_SHADOW_RULES.DARKNESS);
   generator.bias = WORLD_SHADOW_RULES.BIAS;
   generator.normalBias = WORLD_SHADOW_RULES.NORMAL_BIAS;
+  const shadowMap = generator.getShadowMap();
+  if (shadowMap) shadowMap.refreshRate = WORLD_SHADOW_RULES.REFRESH_RATE[tier];
+  let lastSnapX = Number.NaN;
+  let lastSnapY = Number.NaN;
+  let lastSnapZ = Number.NaN;
   return {
     cast: (mesh) => generator.addShadowCaster(mesh, false),
+    remove: (mesh) => generator.removeShadowCaster(mesh, false),
     castTree: (root) => {
       for (const mesh of root.getChildMeshes(false).filter((mesh) => isOpaque(mesh))) {
         generator.addShadowCaster(mesh, false);
       }
     },
     follow: (x, y, z) => {
+      const sx = snapCoord(x);
+      const sy = Math.round(y * 2) / 2;
+      const sz = snapCoord(z);
+      if (sx === lastSnapX && sy === lastSnapY && sz === lastSnapZ) return;
+      lastSnapX = sx;
+      lastSnapY = sy;
+      lastSnapZ = sz;
       const back = sun.direction.scale(WORLD_SHADOW_RULES.LIGHT_DISTANCE_M);
-      sun.position.set(x - back.x, y - back.y, z - back.z);
+      sun.position.set(sx - back.x, sy - back.y, sz - back.z);
     },
     dispose: () => generator.dispose(),
   };

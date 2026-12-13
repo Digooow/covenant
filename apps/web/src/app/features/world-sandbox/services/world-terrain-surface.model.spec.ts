@@ -9,12 +9,8 @@ import {
   worldSpawnPosition,
 } from '@covenant/shared';
 import { chunkKeyAt } from './world-hex-chunk.model';
-import {
-  TERRAIN_GRID,
-  buildTerrainSurface,
-  chunkOrigin,
-  splatWeightsAt,
-} from './world-terrain-surface.model';
+import { TERRAIN_GRID, chunkOrigin, splatWeightsAt } from './world-terrain-surface.model';
+import { buildTerrainSurface } from './world-terrain-heightfield.model';
 import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);

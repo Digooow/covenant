@@ -1,5 +1,5 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Scene } from '@babylonjs/core/scene';
@@ -10,6 +10,7 @@ import {
   PAINTED_TREE_LOOK,
   createFoliageMaterial,
   createPaintedFoliageMaterial,
+  setFoliageFadeRange,
 } from './world-foliage.material';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
@@ -75,12 +76,16 @@ describe('Foliage material', () => {
     const { scene, dispose } = createTestScene();
     const leaf = createFoliageMaterial(scene, 'folha', null, FOLIAGE_PALETTES.leaf, 6);
     const tree = createPaintedFoliageMaterial(scene, 'arvore', null, 6);
-    expect(tree.options.uniforms).toEqual(expect.arrayContaining(['painted', 'tintSpread']));
+    expect(tree.options.uniforms).toEqual(
+      expect.arrayContaining(['painted', 'tintSpread', 'fadeRange', 'fogColor', 'fogDensity']),
+    );
     const sway = (material: ShaderMaterial): number => material['_vectors3']['wind'].y;
     expect(sway(tree)).toBeCloseTo(sway(leaf) * PAINTED_TREE_LOOK.WIND_SHARE, 5);
     expect(tree['_vectors3']['painted'].x).toBe(1);
     expect(leaf['_vectors3']['painted'].x).toBe(0);
     expect(PAINTED_TREE_LOOK.TINT_SPREAD).toBeLessThan(0.3);
+    setFoliageFadeRange(tree, 80, 120);
+    expect(tree['_vectors2']['fadeRange']).toEqual(new Vector2(80, 120));
     dispose();
   });
 });

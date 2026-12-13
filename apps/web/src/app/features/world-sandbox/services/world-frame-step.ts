@@ -24,6 +24,8 @@ import { type ChibiInputState, locomotionPlaybackScale } from './chibi-locomotio
 import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
 import type { WorldStreamerPerfStats } from './world-chunk-streamer';
+import type { WorldGenWorkerStat } from './world-gen.pool';
+export { attachWorldFpsWatchdog } from './world-fps-watchdog';
 import { type WorldPerfProbe, createWorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
 import { restingFrame } from './world-session-suspension';
@@ -32,8 +34,12 @@ const MAX_FRAME_DT_SEC = 1 / 20;
 const CAMERA_SNAP_DISTANCE_M = 6;
 
 export interface WorldGround {
+  readonly ready?: () => Promise<void>;
+  readonly warmShaders?: () => void;
   readonly follow: (x: number, z: number) => void;
   readonly perfStats?: () => WorldStreamerPerfStats;
+  readonly resetPerf?: () => void;
+  readonly workerStats?: () => readonly WorldGenWorkerStat[];
   readonly dispose: () => void;
 }
 
@@ -201,12 +207,14 @@ export function createWorldEngine(
     antialias?: boolean,
     options?: Record<string, unknown>,
   ) => Engine,
+  coarsePointer = false,
 ): Engine {
+  const highPerf = !coarsePointer && tier !== 'lite';
   const engine = new engineCtor(canvas, tier !== 'lite', {
     preserveDrawingBuffer: false,
     stencil: false,
     audioEngine: false,
-    powerPreference: tier === 'ultra' ? 'high-performance' : 'default',
+    powerPreference: highPerf ? 'high-performance' : 'default',
   });
   engine.setHardwareScalingLevel(
     1 / Math.min(globalThis.devicePixelRatio || 1, MAX_HARDWARE_DPR[tier]),
@@ -252,6 +260,7 @@ export function attachWorldPerfProbe(
     scene: world.scene,
     readGroundStats: () => world.ground.perfStats?.(),
     readNetworkMetrics: () => world.sync.readNetworkMetrics?.(),
+    readWorkerStats: () => world.ground.workerStats?.() ?? [],
   });
   handles.perfProbe = probe;
   return probe;
@@ -288,7 +297,10 @@ export function buildWorldSceneController(
       if (!handles.perfProbe) throw new Error('Perf probe not attached');
       return handles.perfProbe.snapshot();
     },
-    resetPerfSession: () => handles.perfProbe?.resetSession(),
+    resetPerfSession: () => {
+      handles.perfProbe?.resetSession();
+      world.ground.resetPerf?.();
+    },
     dispose: () => disposeWorldMountResources(handles),
   };
 }

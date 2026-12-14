@@ -64,6 +64,8 @@ model Account {
   characters     Character[]
   devkitThreads  DevkitAgentThread[]
   books          Book[]
+
+  @@index([createdAt(sort: Desc)])
 }
 
 model RefreshToken {
@@ -78,6 +80,7 @@ model RefreshToken {
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, revokedAt, expiresAt])
+  @@index([familyId])
 }
 
 model MfaBackupCode {
@@ -135,6 +138,7 @@ model OutboxEvent {
   lastError     String?      @db.Text
   createdAt     DateTime     @default(now()) @db.Timestamptz(6)
   processedAt   DateTime?    @db.Timestamptz(6)
+  nextRetryAt   DateTime?    @db.Timestamptz(6)
 }
 
 model AuditLog {
@@ -151,6 +155,7 @@ model AuditLog {
 
   @@index([actorAccountId, createdAt(sort: Desc)])
   @@index([action, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }
 
 model Character {

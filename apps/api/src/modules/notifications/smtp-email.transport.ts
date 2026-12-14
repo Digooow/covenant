@@ -24,6 +24,9 @@ export class SmtpEmailTransport implements EmailTransport, OnModuleDestroy {
         host: config.get('SMTP_HOST', { infer: true }),
         port: config.get('SMTP_PORT', { infer: true }),
         secure: config.get('SMTP_SECURE', { infer: true }),
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
         ...(user ? { auth: { user, pass } } : {}),
       });
     }

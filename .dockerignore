@@ -30,3 +30,11 @@ assets
 *.log
 *.tsbuildinfo
 art-source
+.cache
+.agents
+.claude
+.gemini
+scripts
+.ruff_cache
+test-results
+playwright-report

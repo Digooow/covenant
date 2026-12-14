@@ -1,17 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import {
-  type AuthoritativeAnchor,
   WORLD_SYNC_LIMITS,
   type WorldAvatarLeft,
   type WorldAvatarState,
   type WorldMapId,
-  type WorldMapLayout,
-  type WorldMoveCorrection,
   type WorldMoveIntent,
   type WorldPresenceSnapshot,
   type WorldSpawn,
   type WorldTeleportRequest,
-  type WorldTeleported,
   type WorldVector3,
   canTeleportInWorld,
   formatUnknownError,
@@ -26,35 +22,18 @@ import { WorldLastPositionStore } from './world-last-position.store';
 import { WorldPresenceEventsPublisher } from './world-presence-events.publisher';
 import { WorldPresenceStore } from './world-presence.store';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
+import type {
+  WorldMoveOutcome,
+  WorldSyncConnection,
+  WorldTeleportOutcome,
+} from './world-sync.types';
+
+export type {
+  WorldMoveOutcome,
+  WorldTeleportOutcome,
+} from './world-sync.types';
 
 const RATE_WINDOW_MS = 1_000;
-
-interface WorldSyncConnection {
-  readonly account: WorldSocketAccount;
-  readonly mapId: WorldMapId;
-  readonly layout: WorldMapLayout;
-  anchor: AuthoritativeAnchor;
-  lastPersistMs: number;
-  lastPositionSavedMs: number;
-  rateWindowStartMs: number;
-  movesInWindow: number;
-}
-
-export type WorldMoveOutcome =
-  | { readonly kind: 'ignored' }
-  | {
-      readonly kind: 'broadcast';
-      readonly state: WorldAvatarState;
-      readonly correction: WorldMoveCorrection | null;
-    };
-
-export type WorldTeleportOutcome =
-  | { readonly kind: 'ignored' }
-  | {
-      readonly kind: 'teleported';
-      readonly state: WorldAvatarState;
-      readonly arrival: WorldTeleported;
-    };
 
 @Injectable()
 export class WorldSyncService {
@@ -222,6 +201,13 @@ export class WorldSyncService {
     this.connections.delete(connectionId);
     const { account, mapId } = connection;
     await this.saveLastPosition(connection, connection.anchor.position);
+    const hasAnotherTabOnMap = Array.from(this.connections.values()).some(
+      (other) =>
+        other.account.accountId === account.accountId && other.mapId === mapId,
+    );
+    if (hasAnotherTabOnMap) {
+      return null;
+    }
     await this.presence
       .remove(mapId, account.accountId)
       .catch((error: unknown) => this.logPresenceFailure('remove', error));

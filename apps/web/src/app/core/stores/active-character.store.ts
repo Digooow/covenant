@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   Injectable,
+  OnDestroy,
   PLATFORM_ID,
   computed,
   effect,
@@ -9,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { AsyncState, CharacterSheet } from '@covenant/shared';
+import type { Subscription } from 'rxjs';
 import { CharacterApiClient } from '../http/character-api.client';
 import { extractApiErrorMessage } from '../http/api-error.util';
 import { AuthStore } from './auth.store';
@@ -24,11 +26,12 @@ const ROSTER_LOAD_ERROR_FALLBACK = 'Não foi possível carregar seus personagens
  * Compartilhado entre o seletor do HUD, o Estúdio de Personagem e o Mundo.
  */
 @Injectable({ providedIn: 'root' })
-export class ActiveCharacterStore {
+export class ActiveCharacterStore implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly api = inject(CharacterApiClient);
   private readonly auth = inject(AuthStore);
   private readonly privacy = inject(PrivacyConsentStore);
+  private loadSub: Subscription | null = null;
 
   private readonly rosterSignal = signal<AsyncState<readonly CharacterSheet[]>>({
     status: 'idle',
@@ -61,9 +64,18 @@ export class ActiveCharacterStore {
     this.privacy.registerNonEssentialStorageKey(ACTIVE_CHARACTER_STORAGE_KEY);
     effect(() => {
       if (!this.auth.isAuthenticated()) {
-        untracked(() => this.rosterSignal.set({ status: 'idle' }));
+        untracked(() => {
+          this.loadSub?.unsubscribe();
+          this.loadSub = null;
+          this.rosterSignal.set({ status: 'idle' });
+        });
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.loadSub?.unsubscribe();
+    this.loadSub = null;
   }
 
   /** Carrega a lista apenas se ainda não houver carga feita ou em andamento. */
@@ -74,12 +86,14 @@ export class ActiveCharacterStore {
   }
 
   load(onLoaded?: (items: readonly CharacterSheet[]) => void): void {
+    this.loadSub?.unsubscribe();
+    this.loadSub = null;
     if (!this.auth.isAuthenticated()) {
       this.rosterSignal.set({ status: 'idle' });
       return;
     }
     this.rosterSignal.set({ status: 'loading' });
-    this.api.listCharacters(ROSTER_PAGE_LIMIT, 0).subscribe({
+    this.loadSub = this.api.listCharacters(ROSTER_PAGE_LIMIT, 0).subscribe({
       next: (res) => {
         this.rosterSignal.set({ status: 'success', data: res.items });
         this.reconcileSelection(res.items);

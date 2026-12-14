@@ -108,6 +108,7 @@ export function createChibiFollowCamera(
   configureOrbitControls(camera, canvas, coarsePointer);
 
   const desired = target.clone();
+  const lerpedTarget = target.clone();
   camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   camera.angularSensibilityY = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   return {
@@ -116,7 +117,8 @@ export function createChibiFollowCamera(
     follow: (nextFeet, dtSec) => {
       desired.set(nextFeet.x, nextFeet.y + WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, nextFeet.z);
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
-      camera.setTarget(Vector3.Lerp(camera.target, desired, t), false, false, true);
+      Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
+      camera.setTarget(lerpedTarget, false, false, true);
       camera.beta = betaClearingGround(
         { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target },
         groundHeightAt,

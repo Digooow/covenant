@@ -39,7 +39,13 @@ async function setup() {
         { path: WORLD_GAME_ROUTE.PATH, component: WorldGameProbeComponent },
       ]),
       { provide: RouteReuseStrategy, useClass: WorldSessionReuseStrategy },
-      { provide: AuthStore, useValue: { isAuthenticated: authenticated.asReadonly() } },
+      {
+        provide: AuthStore,
+        useValue: {
+          isAuthenticated: authenticated.asReadonly(),
+          canAccessProtectedFeatures: authenticated.asReadonly(),
+        },
+      },
     ],
   });
   const harness = await RouterTestingHarness.create();

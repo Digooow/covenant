@@ -13,6 +13,7 @@ export interface RequestWithTrace extends Request {
 }
 
 const TRACEPARENT_PATTERN = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/i;
+const CORRELATION_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
 function resolveRouteGroup(req: Request): string {
   const rawRoute: unknown = Reflect.get(req, 'route');
@@ -43,7 +44,10 @@ export class CorrelationMiddleware implements NestMiddleware {
     const traceId =
       matched?.[1]?.toLowerCase() ?? randomBytes(16).toString('hex');
     const spanId = randomBytes(8).toString('hex');
-    const correlationId = req.header('x-correlation-id')?.trim() || traceId;
+    const rawCorrelation = req.header('x-correlation-id')?.trim() ?? '';
+    const correlationId = CORRELATION_ID_PATTERN.test(rawCorrelation)
+      ? rawCorrelation
+      : traceId;
 
     req.traceId = traceId;
     req.spanId = spanId;

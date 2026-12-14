@@ -85,8 +85,10 @@ jobs:
       - name: Enforce Anti-IP and domain boundary gate
         run: npm run audit:boundaries
 
-      - name: Enforce Docker Compose loopback & root dependency hygiene
-        run: node scripts/ci-parity-checks.mjs --docker-sim
+      - name: Enforce Docker Compose loopback, deploy parity & root dependency hygiene
+        run: |
+          node scripts/ci-parity-checks.mjs --docker-sim
+          node scripts/ci-parity-checks.mjs --deploy
 
       - name: Generate Prisma Client & build shared/mcp packages
         run: |

@@ -3,10 +3,14 @@ import {
   type AccountDataExport,
   AccountDataExportSchema,
   type AccountRole,
+  WORLD_MAP_IDS,
+  formatUnknownError,
 } from '@covenant/shared';
 import { CryptoService } from '../../common/security/crypto.service';
 import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { RedisService } from '../../infra/redis.service';
+import { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
 import { AccountRepository } from './account.repository';
 import { SessionService } from './session.service';
 
@@ -18,6 +22,8 @@ export class AccountGdprService {
     private readonly crypto: CryptoService,
     private readonly sessionService: SessionService,
     @Optional() private readonly auditTrail?: AuditTrailService,
+    @Optional() private readonly s3?: S3ObjectStorageAdapter,
+    @Optional() private readonly logger?: StructuredLoggerService,
   ) {}
 
   async exportAccountData(
@@ -55,6 +61,18 @@ export class AccountGdprService {
         level: ch.level,
         createdAt: ch.createdAt.toISOString(),
       })),
+      books: (account.books ?? []).map((book) => ({
+        id: book.id,
+        title: book.title,
+        status: book.status,
+        createdAt: book.createdAt.toISOString(),
+      })),
+      devkitThreads: (account.devkitThreads ?? []).map((thread) => ({
+        id: thread.id,
+        title: thread.title,
+        status: thread.status,
+        createdAt: thread.createdAt.toISOString(),
+      })),
     });
 
     await this.auditTrail?.record({
@@ -76,15 +94,16 @@ export class AccountGdprService {
     actorRole: AccountRole = 'PLAYER',
     traceId: string | null = null,
   ): Promise<{ readonly message: string }> {
+    const bookKeys =
+      typeof this.accountRepository.findBookContentKeysByAccount === 'function'
+        ? await this.accountRepository.findBookContentKeysByAccount(accountId)
+        : [];
     const deleted = await this.accountRepository.deleteAccountById(accountId);
     if (!deleted) {
       throw new UnauthorizedException('Conta não encontrada.');
     }
 
-    if (rawRefreshToken) {
-      const tokenHash = this.crypto.sha256Hex(rawRefreshToken);
-      await this.redis.delKeys(`refresh_grace:${tokenHash}`);
-    }
+    await this.purgeAccountExternalState(accountId, bookKeys, rawRefreshToken);
     await this.sessionService.revokeByRawSid(rawSid);
     await this.sessionService.revokeAllForAccount(accountId);
     await this.auditTrail?.record({
@@ -99,5 +118,44 @@ export class AccountGdprService {
     return {
       message: 'Conta e dados pessoais eliminados permanentemente (LGPD).',
     };
+  }
+
+  private async purgeAccountExternalState(
+    accountId: string,
+    bookKeys: readonly string[],
+    rawRefreshToken?: string,
+  ): Promise<void> {
+    const keysToDelete = WORLD_MAP_IDS.map(
+      (mapId) => `world:last-position:${mapId}:${accountId}`,
+    );
+    if (rawRefreshToken) {
+      keysToDelete.push(
+        `refresh_grace:${this.crypto.sha256Hex(rawRefreshToken)}`,
+      );
+    }
+    await this.redis.delKeys(...keysToDelete);
+
+    const s3 = this.s3;
+    if (bookKeys.length === 0 || !s3?.isEnabled()) {
+      return;
+    }
+    const bucket =
+      typeof s3.getSavesBucket === 'function'
+        ? s3.getSavesBucket()
+        : 'covenant-saves';
+    await Promise.all(
+      bookKeys.map((key) =>
+        s3.deleteObject(bucket, key).catch((err: unknown) => {
+          this.logger?.emitEvent(
+            'warn',
+            `LGPD S3 cleanup failed for key ${key}: ${formatUnknownError(err)}`,
+            {
+              context: AccountGdprService.name,
+              errorCode: 'LGPD_S3_DELETE_WARN',
+            },
+          );
+        }),
+      ),
+    );
   }
 }

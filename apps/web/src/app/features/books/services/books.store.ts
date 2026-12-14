@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import {
   type AsyncState,
   BOOK_LIST_DEFAULT_LIMIT,
@@ -6,7 +6,7 @@ import {
   type BookListResponse,
   type SignBookInput,
 } from '@covenant/shared';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { type Observable, type Subscription, firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
 import { BookApiClient, type BookShelfScope } from './book-api.client';
 
@@ -32,8 +32,10 @@ function toErrorState<T>(err: unknown, fallback: string): AsyncState<T> {
 }
 
 @Injectable({ providedIn: 'root' })
-export class BooksStore {
+export class BooksStore implements OnDestroy {
   private readonly api = inject(BookApiClient);
+  private shelfSub: Subscription | null = null;
+  private bookSub: Subscription | null = null;
 
   private readonly scopeSignal = signal<BookShelfScope>('library');
   private readonly shelfSignal = signal<AsyncState<BookListResponse>>({ status: 'idle' });
@@ -55,9 +57,10 @@ export class BooksStore {
   });
 
   loadShelf(scope: BookShelfScope, offset = 0): void {
+    this.shelfSub?.unsubscribe();
     this.scopeSignal.set(scope);
     this.shelfSignal.set({ status: 'loading' });
-    this.api.listBooks(scope, BOOK_LIST_DEFAULT_LIMIT, offset).subscribe({
+    this.shelfSub = this.api.listBooks(scope, BOOK_LIST_DEFAULT_LIMIT, offset).subscribe({
       next: (page) => this.shelfSignal.set(this.toShelfState(scope, page)),
       error: (err: unknown) =>
         this.shelfSignal.set(toErrorState(err, 'Não foi possível carregar a estante.')),
@@ -65,12 +68,18 @@ export class BooksStore {
   }
 
   openBook(bookId: string): void {
+    this.bookSub?.unsubscribe();
     this.bookSignal.set({ status: 'loading' });
     this.mutationSignal.set({ status: 'idle' });
-    this.api.getBook(bookId).subscribe({
+    this.bookSub = this.api.getBook(bookId).subscribe({
       next: (book) => this.bookSignal.set({ status: 'success', data: book }),
       error: (err: unknown) => this.bookSignal.set(toErrorState(err, 'Livro indisponível.')),
     });
+  }
+
+  ngOnDestroy(): void {
+    this.shelfSub?.unsubscribe();
+    this.bookSub?.unsubscribe();
   }
 
   startNewBook(): void {
@@ -109,6 +118,9 @@ export class BooksStore {
   }
 
   async discardActiveDraft(): Promise<boolean> {
+    if (this.isSubmitting()) {
+      return false;
+    }
     const current = this.activeBook();
     if (!current) {
       return false;
@@ -129,6 +141,9 @@ export class BooksStore {
     request$: Observable<BookDetail>,
     fallback: string,
   ): Promise<BookDetail | null> {
+    if (this.isSubmitting()) {
+      return null;
+    }
     this.mutationSignal.set({ status: 'submitting' });
     try {
       const book = await firstValueFrom(request$);

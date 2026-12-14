@@ -47,6 +47,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private pendingTeleport: WorldVector3 | null = null;
   private teleportAwaitedUntilMs = Number.NEGATIVE_INFINITY;
   private spawned = false;
+  private connecting = false;
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
   private readonly messageTimestampsMs: number[] = [];
@@ -60,7 +61,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   readonly restoredPosition = this.restoredSignal.asReadonly();
 
   connect(mapId: WorldMapId): void {
-    if (!this.isBrowser || this.socket || this.destroyed) return;
+    if (!this.isBrowser || this.socket || this.connecting || this.destroyed) return;
     this.mapId = mapId;
     this.statusSignal.set('connecting');
     void this.openSocket(mapId);
@@ -183,6 +184,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.connecting = false;
     this.socket?.disconnect();
     this.socket = null;
     this.remotes.clear();
@@ -220,35 +222,53 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   }
 
   private async openSocket(mapId: WorldMapId): Promise<void> {
-    const { io } = await import('socket.io-client');
-    if (this.destroyed || this.socket) return;
-    const socket = io('/ws/world-sync', {
-      withCredentials: true,
-      transports: ['websocket', 'polling'],
-    });
-    socket.on('connect', () => {
-      this.statusSignal.set('online');
-      this.lastSentMs = Number.NEGATIVE_INFINITY;
-      socket.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId });
-    });
-    socket.on('disconnect', () => {
-      this.spawned = false;
-      if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
-      this.remotes.clear();
-      this.remoteCountSignal.set(0);
-    });
-    socket.on('connect_error', () => {
-      if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
-    });
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () => this.statusSignal.set('unauthenticated'));
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.SPAWN, (raw: unknown) => this.handleSpawn(raw));
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, (raw: unknown) => this.handleSnapshot(raw));
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, (raw: unknown) => this.handleAvatarState(raw));
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT, (raw: unknown) => this.handleAvatarLeft(raw));
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED, (raw: unknown) =>
-      this.handleCorrection(raw),
-    );
-    socket.on(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, (raw: unknown) => this.handleTeleported(raw));
-    this.socket = socket;
+    if (this.connecting || this.socket || this.destroyed) return;
+    this.connecting = true;
+    try {
+      const { io } = await import('socket.io-client');
+      if (this.destroyed || this.socket) return;
+      const socket = io('/ws/world-sync', {
+        withCredentials: true,
+        transports: ['websocket', 'polling'],
+      });
+      socket.on('connect', () => {
+        this.statusSignal.set('online');
+        this.lastSentMs = Number.NEGATIVE_INFINITY;
+        socket.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId });
+      });
+      socket.on('disconnect', () => {
+        this.spawned = false;
+        if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
+        this.remotes.clear();
+        this.remoteCountSignal.set(0);
+      });
+      socket.on('connect_error', (err: Error) => {
+        if (err?.message === 'UNAUTHENTICATED') {
+          this.statusSignal.set('unauthenticated');
+          return;
+        }
+        if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
+      });
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () =>
+        this.statusSignal.set('unauthenticated'),
+      );
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.SPAWN, (raw: unknown) => this.handleSpawn(raw));
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, (raw: unknown) => this.handleSnapshot(raw));
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, (raw: unknown) =>
+        this.handleAvatarState(raw),
+      );
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT, (raw: unknown) => this.handleAvatarLeft(raw));
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED, (raw: unknown) =>
+        this.handleCorrection(raw),
+      );
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, (raw: unknown) => this.handleTeleported(raw));
+      this.socket = socket;
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[WorldSyncStore] Falha ao abrir WebSocket (${reason}).`);
+      if (!this.destroyed) this.statusSignal.set('offline');
+    } finally {
+      this.connecting = false;
+    }
   }
 }

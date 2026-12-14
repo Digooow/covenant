@@ -149,6 +149,8 @@ describe('shared schemas boundary validation', () => {
       MfaChallengeVerifySchema.safeParse({ method: 'backup_code', code: 'ABCD-EFGH' }).success,
     ).toBe(true);
     expect(DisableTotpSchema.safeParse({}).success).toBe(false);
+    expect(DisableTotpSchema.safeParse({ currentPassword: 'OnlyPassword1!' }).success).toBe(false);
+    expect(DisableTotpSchema.safeParse({ code: '123456' }).success).toBe(true);
     expect(
       TotpEnableResponseSchema.safeParse({
         message: '2FA ativado',

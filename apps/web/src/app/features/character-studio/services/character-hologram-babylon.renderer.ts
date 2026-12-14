@@ -190,7 +190,6 @@ function createStageSecondaryHandler(
 
 function bindAndStartStage(params: {
   readonly options: CharacterHologramSceneOptions;
-  readonly engine: Engine;
   readonly state: StageOrbitState;
   readonly minRadius: number;
   readonly maxRadius: number;
@@ -198,9 +197,8 @@ function bindAndStartStage(params: {
   readonly controls: ReturnType<typeof createBaseOrbitControls>;
   readonly resize: () => void;
 }): () => void {
-  const { options, engine, state, minRadius, maxRadius, renderFrame, controls, resize } = params;
+  const { options, state, minRadius, maxRadius, renderFrame, controls, resize } = params;
   const startLoop = startStageRafLoop({ state, renderFrame });
-  const contextObs = engine.onContextLostObservable.add(() => options.onContextLost());
   const cleanupListeners = bindStageCanvasListeners({
     canvas: options.canvas,
     state,
@@ -213,7 +211,6 @@ function bindAndStartStage(params: {
   });
   startLoop();
   return () => {
-    engine.onContextLostObservable.remove(contextObs);
     cleanupListeners();
   };
 }
@@ -226,7 +223,12 @@ export function mountCharacterHologramScene(
     options.stageStyle,
   );
   const { engine, scene, camera } = createBabylonStageAndCamera(canvas, options.tier);
-  if (options.enablePhysics) void enableStageHavokPhysics(scene);
+  if (options.enablePhysics) {
+    void enableStageHavokPhysics(scene).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[CharacterHologram] Havok physics indisponível (${reason}).`);
+    });
+  }
   const stage = buildStageObjects(scene, options);
   const state = createStageOrbitState({
     autoRotate: options.autoRotate,
@@ -256,7 +258,6 @@ export function mountCharacterHologramScene(
   });
   const cleanupListeners = bindAndStartStage({
     options,
-    engine,
     state,
     minRadius,
     maxRadius,

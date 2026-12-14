@@ -1,4 +1,6 @@
 import type { CharacterSheet, CharacterVitalsState } from '@covenant/shared';
+import type { WorldSandboxSceneController } from '../../core/engine-ports/world-sandbox.port';
+import type { WorldPerfStore } from '../../core/stores/world-perf.store';
 import type { WorldSyncStatus } from './services/world-sync.store';
 import type {
   HudInventoryItem,
@@ -48,6 +50,26 @@ export function toHudVitals(vitals: CharacterVitalsState | undefined): HudVitals
 export interface LiveStamina {
   readonly current: number;
   readonly max: number;
+}
+
+export function toHudInventoryItems(
+  starterKit: CharacterSheet['starterKit'] | undefined,
+): readonly HudInventoryItem[] {
+  return (starterKit ?? []).map((i) => ({
+    key: i.key,
+    name: i.name,
+    category: i.category,
+    quantity: i.quantity,
+    weightKg: i.weightKg,
+  }));
+}
+
+export function attachSandboxPerf(
+  perf: Pick<WorldPerfStore, 'attachWorld'>,
+  controller: WorldSandboxSceneController,
+): void {
+  const read = controller.readPerfSnapshot;
+  if (read) perf.attachWorld({ read, reset: () => controller.resetPerfSession?.() });
 }
 
 export function withLiveStamina(

@@ -160,6 +160,9 @@ export async function createCharacterAvatar(
     animationFile ? assets.load(animationFile) : null,
     ...parts.map((part) => assets.load(part.url)),
   ]);
+  if (assets.scene.isDisposed) {
+    throw new Error('Scene disposed during avatar assembly.');
+  }
   const root = new TransformNode(`${name}-root`, assets.scene);
   const prefix = (source: string) => `${name}:${source}`;
   const body = bodyContainer.instantiateModelsToScene(prefix, true, { doNotInstantiate: true });

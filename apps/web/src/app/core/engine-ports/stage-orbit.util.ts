@@ -195,6 +195,8 @@ export function advanceStageFpsWatchdog(
   state.fpsFrames = 0;
 }
 
+const ORBIT_TARGET_SCRATCH = new Vector3(0, 0, 0);
+
 export function applyCameraOrbit(
   camera: FreeCamera,
   state: StageOrbitState,
@@ -206,7 +208,8 @@ export function applyCameraOrbit(
     targetY + Math.sin(state.orbitPitch) * state.cameraRadius,
     Math.cos(state.orbitAngle) * horiz,
   );
-  camera.setTarget(new Vector3(0, targetY, 0));
+  ORBIT_TARGET_SCRATCH.set(0, targetY, 0);
+  camera.setTarget(ORBIT_TARGET_SCRATCH);
 }
 
 export function startStageRafLoop(params: {

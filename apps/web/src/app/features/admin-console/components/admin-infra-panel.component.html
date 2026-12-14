@@ -10,11 +10,12 @@
             [value]="store.redisPrefix()"
             (change)="onRedisPrefixChange($event)"
           >
-            <option value="covenant:">covenant: (público)</option>
-            <option value="world:">world: (presença)</option>
-            <option value="session:">session: (somente contagem)</option>
+            <option value="world:">world: (presença e última posição)</option>
+            <option value="ai:devkit:">ai:devkit: (orçamento IA)</option>
+            <option value="sess:">sess: (somente contagem)</option>
+            <option value="account_sessions:">account_sessions: (somente contagem)</option>
             <option value="otp:">otp: (somente contagem)</option>
-            <option value="throttle:">throttle: (somente contagem)</option>
+            <option value="rl:">rl: (rate limit, somente contagem)</option>
             <option value="idemp:">idemp: (kafka)</option>
           </select>
         </div>
@@ -27,8 +28,8 @@
             [value]="store.purgePrefix()"
             (change)="onPurgePrefixChange($event)"
           >
-            <option value="covenant:cache:">covenant:cache:</option>
-            <option value="covenant:world:">covenant:world:</option>
+            <option value="world:presence:">world:presence:</option>
+            <option value="world:last-position:">world:last-position:</option>
           </select>
         </div>
 

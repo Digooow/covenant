@@ -184,7 +184,6 @@ export class MfaController {
   }
 
   @Public()
-  @AllowMfaPending()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('passkeys/login/options')
@@ -206,7 +205,6 @@ export class MfaController {
   }
 
   @Public()
-  @AllowMfaPending()
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('passkeys/login/verify')

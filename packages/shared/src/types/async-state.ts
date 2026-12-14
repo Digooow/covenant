@@ -15,7 +15,3 @@ export type AsyncState<T, E = AppError> =
 export type HardwareTier = 'ultra' | 'balanced' | 'lite';
 export type PerfPreference = 'auto' | HardwareTier;
 export type AccessMode = 'visitor' | 'account';
-
-export function assertNever(value: never, context = 'Unexpected variant'): never {
-  throw new Error(`${context}: ${String(value)}`);
-}

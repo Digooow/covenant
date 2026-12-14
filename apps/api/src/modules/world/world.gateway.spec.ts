@@ -83,8 +83,13 @@ describe('WorldGateway (WebSocket CORS & connection quota)', () => {
     expect(eleventh.disconnect).toHaveBeenCalledWith(true);
     expect(emitEventSpy).toHaveBeenCalledWith(
       'warn',
-      expect.stringContaining('203.0.113.10'),
+      expect.stringContaining('ipHash='),
       expect.objectContaining({ errorCode: 'WS_CONNECTION_LIMIT_HIT' }),
+    );
+    expect(emitEventSpy).not.toHaveBeenCalledWith(
+      'warn',
+      expect.stringContaining('203.0.113.10'),
+      expect.anything(),
     );
 
     const firstSocket = sockets[0];

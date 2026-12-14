@@ -518,7 +518,6 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
       sessionCookieName: '__Host-covenant_session',
       refreshCookieName: '__Secure-covenant_refresh',
       oauthBindCookieName: '__Secure-covenant_oauth_bind',
-      secure: true,
     });
 
     const prismaMock = {

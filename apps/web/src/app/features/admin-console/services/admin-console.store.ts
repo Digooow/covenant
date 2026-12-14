@@ -5,6 +5,7 @@ import type {
   AdminKafkaSummaryResponse,
   AdminOutboxStatusFilter,
   AdminOverviewResponse,
+  AdminRedisPurgeablePrefix,
   AdminRedisQuery,
   AdminRedisSummaryResponse,
   AdminTelemetryResponse,
@@ -42,8 +43,8 @@ export class AdminConsoleStore implements OnDestroy {
   readonly pendingOutboxRetryId = signal<string | null>(null);
   readonly retryingOutboxId = signal<string | null>(null);
 
-  readonly redisPrefix = signal<AdminRedisQuery['prefix']>('covenant:');
-  readonly purgePrefix = signal<'covenant:cache:' | 'covenant:world:'>('covenant:cache:');
+  readonly redisPrefix = signal<AdminRedisQuery['prefix']>('world:');
+  readonly purgePrefix = signal<AdminRedisPurgeablePrefix>('world:presence:');
   readonly confirmingPurge = signal(false);
   readonly purgingRedis = signal(false);
 
@@ -150,7 +151,7 @@ export class AdminConsoleStore implements OnDestroy {
     this.loadRedis();
   }
 
-  selectPurgePrefix(prefix: 'covenant:cache:' | 'covenant:world:'): void {
+  selectPurgePrefix(prefix: AdminRedisPurgeablePrefix): void {
     this.purgePrefix.set(prefix);
     this.confirmingPurge.set(false);
   }

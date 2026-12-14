@@ -1,3 +1,24 @@
+import type {
+  VerifiedAuthenticationResponse,
+  VerifyAuthenticationResponseOpts,
+} from '@simplewebauthn/server';
+
+const mockVerifyAuthenticationResponse = jest.fn<
+  Promise<VerifiedAuthenticationResponse>,
+  [VerifyAuthenticationResponseOpts]
+>();
+
+jest.mock('@simplewebauthn/server', () => {
+  const actual = jest.requireActual<typeof import('@simplewebauthn/server')>(
+    '@simplewebauthn/server',
+  );
+  return {
+    ...actual,
+    verifyAuthenticationResponse: (opts: VerifyAuthenticationResponseOpts) =>
+      mockVerifyAuthenticationResponse(opts),
+  };
+});
+
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CryptoService } from '../../common/security/crypto.service';
@@ -59,9 +80,9 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
       },
     } as unknown as PrismaService;
 
+    const redisMock = {} as unknown as RedisService;
     const configMock = createConfigMock();
     const crypto = new CryptoService(configMock);
-    const redisMock = {} as unknown as RedisService;
     const sessionService = new SessionService(redisMock, crypto, configMock);
     const service = new PasskeyService(
       new PasskeyRepository(prismaMock),
@@ -167,5 +188,113 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
     expect(consumeJson).toHaveBeenCalledWith(
       'webauthn_auth:expired-or-missing-token-1234',
     );
+  });
+
+  it('creates a brand-new session and revokes any stale cookie during passwordless passkey login with UV required', async () => {
+    const staleSid = 'stale-session-cookie-from-previous-user-1234';
+    const createdAccount = {
+      id: accountId,
+      username: 'Elena_Bastion',
+      email: 'elena@covenant.dev',
+      emailVerifiedAt: new Date(),
+      mfaEnabled: false,
+      role: 'PLAYER' as const,
+      passwordHash: null,
+      lastMapId: 'covenant-haven',
+      lastX: 400,
+      lastY: 320,
+      createdAt: new Date(),
+    };
+
+    const actualSimpleWebauthn = jest.requireActual<
+      typeof import('@simplewebauthn/server')
+    >('@simplewebauthn/server');
+    mockVerifyAuthenticationResponse.mockResolvedValue({
+      verified: true,
+      authenticationInfo: {
+        newCounter: 7,
+        credentialID: 'cred-1',
+        userVerified: true,
+        credentialDeviceType: 'multiDevice',
+        credentialBackedUp: true,
+        origin: 'http://localhost:4200',
+        rpID: 'localhost',
+      },
+    });
+
+    const configMock = createConfigMock();
+    const crypto = new CryptoService(configMock);
+    const staleHash = `sess:${crypto.sha256Hex(staleSid)}`;
+    const redisStore = new Map<string, string>([
+      [staleHash, JSON.stringify({ accountId })],
+    ]);
+    const delKeys = jest.fn((...keys: string[]) => {
+      for (const k of keys) redisStore.delete(k);
+      return Promise.resolve(keys.length);
+    });
+    const setJsonEx = jest.fn((key: string, _ttl: number, value: unknown) => {
+      redisStore.set(key, JSON.stringify(value));
+      return Promise.resolve();
+    });
+    const consumeJson = jest.fn().mockResolvedValue({
+      challenge: 'challenge-123',
+      expectedAccountId: null,
+    });
+    const redisMock = {
+      consumeJson,
+      setJsonEx,
+      addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
+      delKeys,
+    } as unknown as RedisService;
+
+    const prismaMock = {
+      accountPasskey: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'pk-1',
+          accountId,
+          credentialId: 'cred-1',
+          publicKey: Buffer.from('pk').toString('base64url'),
+          counter: 6,
+          transports: ['internal'],
+          account: createdAccount,
+        }),
+        update: jest.fn().mockResolvedValue({ id: 'pk-1' }),
+      },
+      refreshToken: {
+        create: jest.fn().mockResolvedValue({ id: 'rt-1' }),
+      },
+    } as unknown as PrismaService;
+
+    const sessionService = new SessionService(redisMock, crypto, configMock);
+    const service = new PasskeyService(
+      new PasskeyRepository(prismaMock),
+      redisMock,
+      sessionService,
+      new AccountSessionIssuer(
+        new AuthTokenRepository(prismaMock),
+        crypto,
+        sessionService,
+        configMock,
+      ),
+      configMock,
+    );
+
+    try {
+      const result = await service.verifyLoginAssertion(
+        { challengeToken: 'valid-token-1234', response: { id: 'cred-1' } },
+        staleSid,
+      );
+      expect(mockVerifyAuthenticationResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ requireUserVerification: true }),
+      );
+      expect(delKeys).toHaveBeenCalledWith(staleHash);
+      expect(redisStore.has(staleHash)).toBe(false);
+      expect(result.sessionSid).not.toBe(staleSid);
+      expect(result.session.authenticated).toBe(true);
+    } finally {
+      mockVerifyAuthenticationResponse.mockImplementation(
+        actualSimpleWebauthn.verifyAuthenticationResponse,
+      );
+    }
   });
 });

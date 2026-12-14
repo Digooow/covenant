@@ -40,6 +40,10 @@ export class ChibiCharacterController {
   private dashSec = 0;
   private dashCooldownSec = 0;
   private dashStarted = false;
+  private readonly scratchFeet = Vector3.Zero();
+  private readonly scratchCmdVel = Vector3.Zero();
+  private readonly scratchForward = Vector3.Zero();
+  private readonly scratchDesiredPlanar = Vector3.Zero();
 
   constructor(
     scene: Scene,
@@ -60,7 +64,7 @@ export class ChibiCharacterController {
   }
 
   feetPosition(): Vector3 {
-    return this.controller.getPosition().subtract(HALF_HEIGHT_OFFSET);
+    return this.controller.getPosition().subtractToRef(HALF_HEIGHT_OFFSET, this.scratchFeet);
   }
 
   teleportFeet(feet: Vector3): void {
@@ -155,22 +159,29 @@ export class ChibiCharacterController {
     launch: boolean,
     surface: CharacterSurfaceInfo,
   ): Vector3 {
-    if (launch) return new Vector3(this.planar.x, CHIBI_MOVEMENT.JUMP_SPEED_MPS, this.planar.z);
+    if (launch) {
+      return this.scratchCmdVel.set(this.planar.x, CHIBI_MOVEMENT.JUMP_SPEED_MPS, this.planar.z);
+    }
     if (contact === 'leaving') {
-      return new Vector3(this.planar.x, -CHIBI_MOVEMENT.GROUND_STICK_SPEED_MPS, this.planar.z);
+      return this.scratchCmdVel.set(
+        this.planar.x,
+        -CHIBI_MOVEMENT.GROUND_STICK_SPEED_MPS,
+        this.planar.z,
+      );
     }
     if (contact === 'airborne') {
       const verticalSpeed = airborneVerticalSpeed(this.controller.getVelocity().y, dtSec);
-      return new Vector3(this.planar.x, verticalSpeed, this.planar.z);
+      return this.scratchCmdVel.set(this.planar.x, verticalSpeed, this.planar.z);
     }
-    const forward = new Vector3(Math.sin(this.yawRad), 0, Math.cos(this.yawRad));
+    this.scratchForward.set(Math.sin(this.yawRad), 0, Math.cos(this.yawRad));
+    this.scratchDesiredPlanar.set(this.planar.x, 0, this.planar.z);
     return this.controller.calculateMovement(
       dtSec,
-      forward,
+      this.scratchForward,
       surface.averageSurfaceNormal,
       this.controller.getVelocity(),
       surface.averageSurfaceVelocity,
-      new Vector3(this.planar.x, 0, this.planar.z),
+      this.scratchDesiredPlanar,
       UP,
     );
   }

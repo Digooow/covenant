@@ -26,27 +26,36 @@ export interface RemoteAvatarsView {
   readonly dispose: () => void;
 }
 
+function spawnRemoteAvatar(
+  assets: CharacterKitAssets,
+  accountId: string,
+  avatars: Map<string, CharacterAvatar>,
+  pending: Set<string>,
+  isDisposed: () => boolean,
+): void {
+  pending.add(accountId);
+  const loadout = resolveCharacterKitLoadout(seededCharacterKitLook(accountId), REMOTE_AVATAR_LOD);
+  createCharacterAvatar(assets, `remote-${accountId}`, loadout)
+    .then((avatar) => {
+      pending.delete(accountId);
+      if (isDisposed() || assets.scene.isDisposed) avatar.dispose();
+      else avatars.set(accountId, avatar);
+    })
+    .catch((error: unknown) => {
+      pending.delete(accountId);
+      if (!isDisposed()) {
+        const reason = error instanceof Error ? error.name : 'UnknownError';
+        console.warn(`[RemoteAvatarsView] Falha ao montar avatar remoto (${reason}).`);
+      }
+    });
+}
+
 export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvatarsView {
   const avatars = new Map<string, CharacterAvatar>();
   const pending = new Set<string>();
   const speeds = new Map<string, number>();
   let lastRenderMs: number | null = null;
   let disposed = false;
-
-  const spawn = (accountId: string) => {
-    pending.add(accountId);
-    const loadout = resolveCharacterKitLoadout(
-      seededCharacterKitLook(accountId),
-      REMOTE_AVATAR_LOD,
-    );
-    createCharacterAvatar(assets, `remote-${accountId}`, loadout)
-      .then((avatar) => {
-        pending.delete(accountId);
-        if (disposed) avatar.dispose();
-        else avatars.set(accountId, avatar);
-      })
-      .catch(() => pending.delete(accountId));
-  };
 
   return {
     render: (views, reducedMotion) => {
@@ -58,7 +67,9 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
         seen.add(view.accountId);
         const avatar = avatars.get(view.accountId);
         if (!avatar) {
-          if (!pending.has(view.accountId)) spawn(view.accountId);
+          if (!pending.has(view.accountId)) {
+            spawnRemoteAvatar(assets, view.accountId, avatars, pending, () => disposed);
+          }
           continue;
         }
         const travelledM = Math.hypot(
@@ -81,6 +92,8 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
     },
     dispose: () => {
       disposed = true;
+      pending.clear();
+      speeds.clear();
       for (const avatar of avatars.values()) avatar.dispose();
       avatars.clear();
     },

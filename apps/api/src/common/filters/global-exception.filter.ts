@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
+import { formatUnknownError } from '@covenant/shared';
 import type { Response } from 'express';
 import type { RequestWithTrace } from '../middleware/correlation.middleware';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
@@ -89,7 +90,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           'Erro interno inesperado ao processar a requisição.');
     const safePath = req.path || req.url.split('?')[0] || '/';
 
-    this.reportException(status, errorCode, safePath, req);
+    this.reportException(status, errorCode, safePath, req, exception);
 
     res.status(status).json({
       code: errorCode,
@@ -103,10 +104,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     errorCode: string,
     safePath: string,
     req: RequestWithTrace,
+    exception: unknown,
   ): void {
+    const detail = status >= 500 ? ` (${formatUnknownError(exception)})` : '';
     this.logger.emitEvent(
       status >= 500 ? 'error' : 'warn',
-      `${req.method} ${safePath} -> ${status}`,
+      `${req.method} ${safePath} -> ${status}${detail}`,
       {
         context: GlobalExceptionFilter.name,
         errorCode,

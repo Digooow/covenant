@@ -53,6 +53,15 @@ describe('Devkit Agent LangGraph + @covenant/mcp (e2e)', () => {
       $connect: jest.fn(),
       $disconnect: jest.fn(),
       auditLog: { create: jest.fn().mockResolvedValue(undefined) },
+      account: {
+        findUnique: jest.fn(({ where }: { where: { id: string } }) =>
+          Promise.resolve({
+            id: where.id,
+            role: where.id.endsWith('77') ? 'ADMIN' : 'PLAYER',
+            mfaEnabled: where.id.endsWith('77'),
+          }),
+        ),
+      },
       devkitAgentThread: {
         create: jest.fn(
           ({
@@ -305,13 +314,50 @@ describe('Devkit Agent LangGraph + @covenant/mcp (e2e)', () => {
       .expect(401);
 
     const sessionService = app.get(SessionService);
+    const { rawSid: playerSid } = await sessionService.createSession({
+      accountId: '550e8400-e29b-41d4-a716-446655440066',
+      username: 'Normal_Player',
+      role: 'PLAYER',
+      familyId: '550e8400-e29b-41d4-a716-446655440089',
+      state: 'AUTHENTICATED',
+      mfaMethods: [],
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/v1/devkit-agent/catalog')
+      .set('Cookie', `covenant_session=${playerSid}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/devkit-agent/runs')
+      .set('Origin', 'http://localhost:4200')
+      .set('Cookie', `covenant_session=${playerSid}`)
+      .send({
+        prompt: 'Simule a física Havok',
+        preferredTool: 'simulate_havok_physics',
+        aiConsentAccepted: true,
+      })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(
+        '/api/v1/devkit-agent/threads/550e8400-e29b-41d4-a716-446655440099/resume',
+      )
+      .set('Origin', 'http://localhost:4200')
+      .set('Cookie', `covenant_session=${playerSid}`)
+      .send({
+        approved: true,
+        aiConsentAccepted: true,
+      })
+      .expect(403);
+
     const { rawSid } = await sessionService.createSession({
       accountId: '550e8400-e29b-41d4-a716-446655440077',
       username: 'Devkit_Builder',
-      role: 'PLAYER',
+      role: 'ADMIN',
       familyId: '550e8400-e29b-41d4-a716-446655440088',
       state: 'AUTHENTICATED',
-      mfaMethods: [],
+      mfaMethods: ['totp'],
     });
 
     const catalogRes = await request(app.getHttpServer())

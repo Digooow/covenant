@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { CHARACTER_MAX_PER_ACCOUNT } from '@covenant/shared';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
+import { buildAccountExportSelect } from './account-export.select';
 import type { SessionAccountRecord } from './session.service';
 
 export const MAX_PASSKEYS_PER_ACCOUNT = 50;
@@ -86,6 +86,18 @@ export interface PersistedAccountExport extends SessionAccountRecord {
     readonly name: string;
     readonly originKey: string;
     readonly level: number;
+    readonly createdAt: Date;
+  }[];
+  readonly books?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly status: string;
+    readonly createdAt: Date;
+  }[];
+  readonly devkitThreads?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly status: string;
     readonly createdAt: Date;
   }[];
 }
@@ -249,35 +261,34 @@ export class AccountRepository {
   ): Promise<PersistedAccountExport | null> {
     return this.prisma.account.findUnique({
       where: { id: accountId },
-      select: {
-        ...ACCOUNT_SESSION_SELECT,
-        oauthAccounts: {
-          orderBy: { createdAt: 'asc' },
-          take: MAX_OAUTH_ACCOUNTS_PER_ACCOUNT,
-          select: {
-            provider: true,
-            email: true,
-            createdAt: true,
-          },
-        },
-        passkeys: {
-          orderBy: { createdAt: 'desc' },
-          take: MAX_PASSKEYS_PER_ACCOUNT,
-          select: PASSKEY_SUMMARY_SELECT,
-        },
-        characters: {
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: CHARACTER_MAX_PER_ACCOUNT,
-          select: {
-            id: true,
-            name: true,
-            originKey: true,
-            level: true,
-            createdAt: true,
-          },
-        },
-      },
+      select: buildAccountExportSelect(
+        ACCOUNT_SESSION_SELECT,
+        PASSKEY_SUMMARY_SELECT,
+      ),
     });
+  }
+
+  async findBookContentKeysByAccount(accountId: string): Promise<string[]> {
+    const delegate = (
+      this.prisma as unknown as {
+        book?: {
+          findMany: (args: {
+            where: { authorAccountId: string };
+            select: { contentKey: true };
+            take: number;
+          }) => Promise<Array<{ contentKey: string }>>;
+        };
+      }
+    ).book;
+    if (!delegate || typeof delegate.findMany !== 'function') {
+      return [];
+    }
+    const rows = await delegate.findMany({
+      where: { authorAccountId: accountId },
+      select: { contentKey: true },
+      take: 200,
+    });
+    return rows.map((row) => row.contentKey);
   }
 
   async deleteAccountById(accountId: string): Promise<boolean> {

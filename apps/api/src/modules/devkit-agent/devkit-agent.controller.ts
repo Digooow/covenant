@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -30,10 +31,12 @@ import {
 import { Roles, Scopes } from '../../common/decorators/rbac.decorator';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { AdminMfaGuard } from '../admin/admin-mfa.guard';
 import { DevkitAgentService } from './devkit-agent.service';
 
-@Roles('PLAYER', 'MODERATOR', 'ADMIN')
+@Roles('ADMIN')
 @Scopes('devkit:run')
+@UseGuards(AdminMfaGuard)
 @Controller('devkit-agent')
 export class DevkitAgentController {
   constructor(private readonly devkitAgentService: DevkitAgentService) {}

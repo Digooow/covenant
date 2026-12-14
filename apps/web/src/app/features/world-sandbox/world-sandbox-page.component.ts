@@ -16,6 +16,7 @@ import {
 import {
   DEFAULT_CHARACTER_KIT_LOOK,
   DEFAULT_WORLD_MAP_ID,
+  type HardwareTier,
   getWorldMapLayout,
 } from '@covenant/shared';
 import {
@@ -28,13 +29,11 @@ import { QualityStore } from '../../core/stores/quality.store';
 import { WorldPerfStore } from '../../core/stores/world-perf.store';
 import { WorldSessionStore } from '../../core/stores/world-session.store';
 import { SandboxHudComponent } from '../../shared/sandbox-hud/sandbox-hud.component';
-import type {
-  HudInventoryItem,
-  HudJournalEntry,
-} from '../../shared/sandbox-hud/sandbox-hud.models';
 import {
   type LiveStamina,
   SYNC_STATUS_LABELS,
+  attachSandboxPerf,
+  toHudInventoryItems,
   toHudVitals,
   withLiveStamina,
   worldJournalEntries,
@@ -77,6 +76,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('worldCanvas');
   private controller: WorldSandboxSceneController | null = null;
+  private mountedTier: HardwareTier | null = null;
   private mounting = false;
   private disposed = false;
 
@@ -88,30 +88,19 @@ export class WorldSandboxPageComponent implements OnDestroy {
   );
   readonly syncLabel = computed(() => SYNC_STATUS_LABELS[this.sync.status()]);
   readonly syncOnline = computed(() => this.sync.status() === 'online');
-
   readonly look = computed(
     () => this.roster.activeCharacter()?.appearance ?? DEFAULT_CHARACTER_KIT_LOOK,
   );
-
   readonly hudCharacterName = computed(
     () => this.roster.activeCharacter()?.name ?? this.auth.account()?.username ?? 'Viajante Livre',
   );
-
   private readonly baseVitals = computed(() => toHudVitals(this.roster.activeCharacter()?.vitals));
   private readonly liveStamina = signal<LiveStamina | null>(null);
   readonly hudVitals = computed(() => withLiveStamina(this.baseVitals(), this.liveStamina()));
-
-  readonly hudItems = computed<readonly HudInventoryItem[]>(() =>
-    (this.roster.activeCharacter()?.starterKit ?? []).map((i) => ({
-      key: i.key,
-      name: i.name,
-      category: i.category,
-      quantity: i.quantity,
-      weightKg: i.weightKg,
-    })),
+  readonly hudItems = computed(() =>
+    toHudInventoryItems(this.roster.activeCharacter()?.starterKit),
   );
-
-  readonly hudJournal = computed<readonly HudJournalEntry[]>(() =>
+  readonly hudJournal = computed(() =>
     worldJournalEntries({
       active: this.roster.activeCharacter(),
       mapName: this.mapLayout.displayName,
@@ -142,44 +131,57 @@ export class WorldSandboxPageComponent implements OnDestroy {
     effect(() => this.controller?.setReducedMotion(this.quality.reducedMotion()));
     effect(() => this.controller?.setLook(this.look()));
     effect(() => this.controller?.setStaminaMax(this.baseVitals().staminaMax));
+    effect(() => {
+      const nextTier = this.quality.tier();
+      if (!this.controller || this.mounting || this.disposed || nextTier === this.mountedTier)
+        return;
+      const canvas = untracked(() => this.canvasRef()?.nativeElement);
+      untracked(() => {
+        this.resetSceneController();
+        if (canvas && this.canUseWebGl()) void this.mountScene(canvas);
+      });
+    });
   }
 
-  onHotbarSlotActivated(slotIndex: number): void {
-    this.lastActivatedSlot.set(slotIndex);
-  }
-
+  onHotbarSlotActivated = (slotIndex: number): void => this.lastActivatedSlot.set(slotIndex);
   readonly locatePlayer = () => this.controller?.localPosition() ?? null;
-
-  onResetCamera(): void {
-    this.controller?.resetCamera();
-  }
-
-  onResize(): void {
-    this.controller?.resize();
-  }
+  onResetCamera = (): void => this.controller?.resetCamera();
+  onResize = (): void => this.controller?.resize();
 
   ngOnDestroy(): void {
     this.disposed = true;
-    this.perf.detachWorld();
     this.suspension.destroy();
+    this.resetSceneController();
+  }
+
+  private resetSceneController(): void {
+    this.perf.detachWorld();
     this.controller?.dispose();
     this.controller = null;
+    this.mountedTier = null;
+  }
+
+  private handleContextLost(): void {
+    this.resetSceneController();
+    this.sceneState.set('failed');
   }
 
   private async mountScene(canvas: HTMLCanvasElement): Promise<void> {
     this.mounting = true;
     try {
       const mount = await this.loadMounter();
+      if (this.disposed) return;
+      const tier = this.quality.tier();
       const controller = await mount({
         canvas,
         mapId: this.mapLayout.mapId,
         touchInput: this.touchInput,
-        tier: this.quality.tier(),
+        tier,
         coarsePointer: this.quality.coarsePointer(),
         reducedMotion: this.quality.reducedMotion(),
         look: this.look(),
         sync: this.sync,
-        onContextLost: () => this.sceneState.set('failed'),
+        onContextLost: () => this.handleContextLost(),
         onAutoDowngrade: () => this.quality.downgradeAutoTier(),
         staminaMax: this.baseVitals().staminaMax,
         onStaminaChange: (current, max) => this.liveStamina.set({ current, max }),
@@ -189,11 +191,9 @@ export class WorldSandboxPageComponent implements OnDestroy {
         return;
       }
       this.controller = controller;
+      this.mountedTier = tier;
       controller.setLook(this.look());
-      const readSnapshot = controller.readPerfSnapshot;
-      if (readSnapshot) {
-        this.perf.attachWorld({ read: readSnapshot, reset: () => controller.resetPerfSession?.() });
-      }
+      attachSandboxPerf(this.perf, controller);
       this.sceneState.set('ready');
       this.sync.connect(this.mapLayout.mapId);
     } catch (error) {

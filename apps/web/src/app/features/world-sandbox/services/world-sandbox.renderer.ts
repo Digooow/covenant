@@ -117,15 +117,27 @@ function bindWorldPlayerInput(
   };
 }
 
-function swapLook(local: LocalAvatarSlot, shadows: WorldShadows, look: CharacterKitLook): void {
+function swapLook(
+  scene: Scene,
+  local: LocalAvatarSlot,
+  shadows: WorldShadows,
+  look: CharacterKitLook,
+): void {
   void local
     .swap(look)
-    .then(() => shadows.castTree(local.current().root))
-    .catch(() => undefined);
+    .then(() => {
+      if (!scene.isDisposed) shadows.castTree(local.current().root);
+    })
+    .catch((error: unknown) => {
+      if (scene.isDisposed) return;
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[WorldSandboxRenderer] Falha ao trocar aparência local (${reason}).`);
+    });
 }
 
 interface AssembledWorld extends WorldFrameParts {
   readonly kit: ReturnType<typeof createCharacterKitAssets>;
+  readonly look: { readonly dispose: () => void };
 }
 
 export interface WorldSandboxMountDeps {
@@ -160,7 +172,9 @@ async function assembleWorld(
   let local: LocalAvatarSlot;
   try {
     const [loadedAvatar] = await Promise.all([
-      (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look),
+      (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look, (root) => {
+        for (const mesh of root.getChildMeshes(false)) shadows.remove(mesh);
+      }),
       ground.ready?.() ?? Promise.resolve(),
     ]);
     local = loadedAvatar;
@@ -173,7 +187,7 @@ async function assembleWorld(
   shadows.castTree(local.current().root);
   const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
   followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
-  applyWorldLook(scene, followCamera.camera, options.tier);
+  const worldLook = applyWorldLook(scene, followCamera.camera, options.tier);
   followCamera.resetBehind(0);
   ground.warmShaders?.();
   return {
@@ -189,6 +203,7 @@ async function assembleWorld(
     shadows,
     remotes: createRemoteAvatarsView(kit),
     stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
+    look: worldLook,
   };
 }
 
@@ -216,6 +231,7 @@ export async function mountWorldSandboxScene(
 
     const world = await assembleWorld(options, engine, scene, deps);
     handles.world = world;
+    handles.look = world.look;
     const playerInput = createPausableInput(
       () => bindWorldPlayerInput(scene, options, world.followCamera, world.character),
       IDLE_CHIBI_INPUT,
@@ -251,7 +267,7 @@ export async function mountWorldSandboxScene(
       setReducedMotion: (reduced) => {
         reducedMotion = reduced;
       },
-      setLook: (look) => swapLook(world.local, world.shadows, look),
+      setLook: (look) => swapLook(scene, world.local, world.shadows, look),
       lastFrame,
     });
   } catch (error) {

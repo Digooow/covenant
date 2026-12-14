@@ -11,7 +11,7 @@ import {
 } from './world-botanical-primitives.model';
 
 export type { PlantGeometry } from './world-botanical-primitives.model';
-export { pushArchedBlade as pushBlade, seededUnit } from './world-botanical-primitives.model';
+export { seededUnit } from './world-botanical-primitives.model';
 
 const BLADE = {
   SEGMENTS: 3,

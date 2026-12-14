@@ -32,6 +32,7 @@ export class OutboxEventRepository {
           FROM "OutboxEvent"
           WHERE "status" = ${OutboxStatus.PENDING}::"OutboxStatus"
             AND ("processedAt" IS NULL OR "processedAt" < NOW() - make_interval(secs => ${leaseSeconds}))
+            AND ("nextRetryAt" IS NULL OR "nextRetryAt" <= NOW())
           ORDER BY "createdAt" ASC
           LIMIT ${batchSize}
           FOR UPDATE SKIP LOCKED
@@ -59,12 +60,17 @@ export class OutboxEventRepository {
   async recordDeliveryFailure(
     params: RecordOutboxFailureParams,
   ): Promise<void> {
+    const backoffMs = Math.min(
+      60_000,
+      2_000 * 2 ** Math.max(0, params.retryCount - 1),
+    );
     await this.prisma.outboxEvent.update({
       where: { id: params.id },
       data: {
         retryCount: params.retryCount,
         lastError: params.lastError,
         processedAt: params.exhausted ? new Date() : null,
+        nextRetryAt: params.exhausted ? null : new Date(Date.now() + backoffMs),
         ...(params.exhausted ? { status: OutboxStatus.FAILED } : {}),
       },
     });

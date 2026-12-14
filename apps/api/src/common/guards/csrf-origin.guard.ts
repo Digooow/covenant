@@ -82,17 +82,17 @@ export class CsrfOriginGuard implements CanActivate {
     }
 
     const secFetchSite = req.header('sec-fetch-site')?.trim().toLowerCase();
+    const originOrReferer = this.findOriginOrRefererDenialReason(req);
+    if (originOrReferer.matched) {
+      return originOrReferer.denialReason;
+    }
+
     if (
       secFetchSite &&
       secFetchSite !== 'same-origin' &&
       secFetchSite !== 'none'
     ) {
-      return `Blocked Sec-Fetch-Site=${secFetchSite}`;
-    }
-
-    const originOrReferer = this.findOriginOrRefererDenialReason(req);
-    if (originOrReferer.matched) {
-      return originOrReferer.denialReason;
+      return `Blocked Sec-Fetch-Site=${secFetchSite} without trusted Origin`;
     }
 
     if (this.hasSessionCookies(req) && secFetchSite !== 'same-origin') {

@@ -65,9 +65,11 @@ export class S3ObjectStorageAdapter
 {
   private readonly s3: S3Client | null;
   private readonly enabled: boolean;
+  private readonly savesBucket: string;
 
   constructor(config: ConfigService<ApiEnvConfig, true>) {
     this.enabled = config.get('S3_ENABLED', { infer: true });
+    this.savesBucket = config.get('S3_BUCKET_SAVES', { infer: true });
     this.s3 = this.enabled
       ? new S3Client({
           region: 'us-east-1',
@@ -83,6 +85,10 @@ export class S3ObjectStorageAdapter
 
   isEnabled(): boolean {
     return this.enabled && this.s3 !== null;
+  }
+
+  getSavesBucket(): string {
+    return this.savesBucket;
   }
 
   async verifyBucketsReachable(

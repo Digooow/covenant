@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const ALLOWED_TEXTURE_WRITE_PREFIX = 'apps/web/public/assets/textures/generated/';
+export const ALLOWED_PUBLIC_ASSETS_PREFIX = 'apps/web/public/assets/';
 
 export function findRepoRoot(startDir = process.cwd()): string {
   const envRoot = process.env['COVENANT_REPO_ROOT']?.trim();
@@ -69,7 +70,10 @@ export function resolveSafeWorkspacePath(params: {
   const relativePosix = rel.replaceAll('\\', '/');
   if (
     allowedPrefixes?.length &&
-    !allowedPrefixes.some((prefix) => relativePosix.startsWith(prefix))
+    !allowedPrefixes.some((prefix) => {
+      const normalized = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+      return relativePosix === normalized || relativePosix.startsWith(`${normalized}/`);
+    })
   ) {
     throw new Error(
       `Write path "${relativePosix}" is outside allowed prefixes: ${allowedPrefixes.join(', ')}.`,

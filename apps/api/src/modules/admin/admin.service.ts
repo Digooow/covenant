@@ -25,12 +25,12 @@ import {
   type AdminUsersQuery,
   type AdminUsersResponse,
   AdminUsersResponseSchema,
-  KAFKA_TOPICS,
   type ReadinessResponse,
-  ReadinessResponseSchema,
+  formatUnknownError,
 } from '@covenant/shared';
 import type { AuthenticatedAccount } from '../../common/decorators/current-account.decorator';
 import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
@@ -39,8 +39,15 @@ import { InfraProbesService } from '../../infra/infra-probes.service';
 import { KafkaService } from '../../infra/kafka.service';
 import { RedisService } from '../../infra/redis.service';
 import { AdminRepository } from './admin.repository';
+import {
+  buildKafkaSummaryFallback,
+  buildReadinessResponse,
+  buildRedisSummaryFallback,
+  putBoundedRedisSummaryCache,
+} from './admin-summary-fallback.util';
 
 const REDIS_SUMMARY_CACHE_TTL_MS = 30_000;
+const MAX_REDIS_SUMMARY_CACHE_ENTRIES = 32;
 const KAFKA_SUMMARY_TIMEOUT_MS = 3_000;
 
 interface CachedRedisEntry {
@@ -60,12 +67,13 @@ export class AdminService {
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry: TelemetryMetricsPort,
     @Optional() private readonly auditTrail?: AuditTrailService,
+    @Optional() private readonly logger?: StructuredLoggerService,
   ) {}
 
   async getOverview(): Promise<AdminOverviewResponse> {
     const [stats, redisSummary, kafkaSummary] = await Promise.all([
       this.adminRepository.getOverviewStats(),
-      this.readRedisSummarySafe({ prefix: 'covenant:', limit: 1 }),
+      this.readRedisSummarySafe({ prefix: 'world:', limit: 1 }),
       this.readKafkaSummarySafe(),
     ]);
     const snapshot = this.telemetry.getSnapshot();
@@ -222,22 +230,13 @@ export class AdminService {
 
   private async readReadinessSafe(): Promise<ReadinessResponse | null> {
     try {
-      const dependencies = await this.probes.checkAll();
-      const depList = [
-        dependencies.postgres,
-        dependencies.redis,
-        dependencies.kafka,
-        dependencies.s3,
-      ];
-      const allUp = depList.every((dep) => dep.status === 'up');
-      return ReadinessResponseSchema.parse({
-        status: allUp ? 'ok' : 'degraded',
-        service: 'covenant-api',
-        timestamp: new Date().toISOString(),
-        uptimeSec: Math.round(process.uptime() * 100) / 100,
-        dependencies,
-      });
-    } catch {
+      return buildReadinessResponse(await this.probes.checkAll());
+    } catch (error) {
+      this.logger?.emitEvent(
+        'warn',
+        `Admin readiness check failed: ${formatUnknownError(error)}`,
+        { context: AdminService.name, errorCode: 'ADMIN_READINESS_WARN' },
+      );
       return null;
     }
   }
@@ -257,43 +256,34 @@ export class AdminService {
         ADMIN_REDIS_ALLOWED_PREFIXES,
         query,
       );
-      this.redisSummaryCache.set(cacheKey, {
-        expiresAt: Date.now() + REDIS_SUMMARY_CACHE_TTL_MS,
+      putBoundedRedisSummaryCache(
+        this.redisSummaryCache,
+        cacheKey,
         payload,
-      });
+        REDIS_SUMMARY_CACHE_TTL_MS,
+        MAX_REDIS_SUMMARY_CACHE_ENTRIES,
+      );
       return payload;
-    } catch {
-      return {
-        available: false,
-        usedMemoryHuman: '0B',
-        dbSize: 0,
-        hitRatio: 0,
-        namespaces: ADMIN_REDIS_ALLOWED_PREFIXES.map((prefix) => ({
-          prefix,
-          keysCount: 0,
-          sensitive:
-            prefix === 'session:' ||
-            prefix === 'otp:' ||
-            prefix === 'throttle:',
-        })),
-        sampleKeys: [],
-        cachedAt: new Date().toISOString(),
-      };
+    } catch (error) {
+      this.logger?.emitEvent(
+        'warn',
+        `Admin Redis summary failed: ${formatUnknownError(error)}`,
+        { context: AdminService.name, errorCode: 'ADMIN_REDIS_WARN' },
+      );
+      return buildRedisSummaryFallback();
     }
   }
 
   private async readKafkaSummarySafe(): Promise<AdminKafkaSummaryResponse> {
     try {
       return await this.kafka.inspectAdminSummary(KAFKA_SUMMARY_TIMEOUT_MS);
-    } catch {
-      return {
-        available: false,
-        topics: [],
-        consumerGroups: [],
-        dlqTopic: KAFKA_TOPICS.DLQ,
-        dlqEstimatedCount: 0,
-        checkedAt: new Date().toISOString(),
-      };
+    } catch (error) {
+      this.logger?.emitEvent(
+        'warn',
+        `Admin Kafka summary failed: ${formatUnknownError(error)}`,
+        { context: AdminService.name, errorCode: 'ADMIN_KAFKA_WARN' },
+      );
+      return buildKafkaSummaryFallback();
     }
   }
 

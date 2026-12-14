@@ -7,7 +7,6 @@ import type {
   ForgotPasswordInput,
   LoginAccountInput,
   MfaChallengeVerifyInput,
-  MfaMethod,
   RegisterAccountInput,
   ResendEmailOtpInput,
   ResetPasswordOtpInput,
@@ -52,21 +51,18 @@ export class AuthStore implements OnDestroy {
     webauthnEnabled: true,
   });
   private initialRestorePromise: Promise<void> | null = null;
+  private sessionEpoch = 0;
 
   readonly account = computed<AccountProfile | null>(() => this.sessionSignal()?.account ?? null);
-  readonly sessionState = computed<SessionAuthState | null>(
-    () => this.sessionSignal()?.sessionState ?? null,
-  );
-  readonly mfaMethods = computed<readonly MfaMethod[]>(
-    () => this.sessionSignal()?.mfaMethods ?? [],
-  );
+  readonly sessionState = computed(() => this.sessionSignal()?.sessionState ?? null);
+  readonly mfaMethods = computed(() => this.sessionSignal()?.mfaMethods ?? []);
   readonly isMfaPending = computed(() => this.sessionState() === 'MFA_PENDING');
   readonly isAuthenticated = computed(() => this.sessionState() === 'AUTHENTICATED');
   readonly isAdmin = computed(() => this.isAuthenticated() && this.account()?.role === 'ADMIN');
   readonly devFeaturesUnlocked = computed(() => this.accessPolicy.unlockGameFeaturesWithoutLogin);
   readonly canAccessDevkit = computed(() => this.devFeaturesUnlocked() || this.isAdmin());
   readonly canAccessProtectedFeatures = computed(
-    () => this.isAuthenticated() || this.accessPolicy.unlockGameFeaturesWithoutLogin,
+    () => this.isAuthenticated() || this.devFeaturesUnlocked(),
   );
   readonly accessMode = computed<AccessMode>(() =>
     this.isAuthenticated() ? 'account' : 'visitor',
@@ -77,13 +73,9 @@ export class AuthStore implements OnDestroy {
   readonly providers = this.providersSignal.asReadonly();
 
   constructor() {
-    this.crossTabSync.connect((msg) => {
-      if (msg.type === 'logout') {
-        this.clearLocalSessionState();
-        return;
-      }
-      this.sessionSignal.set(msg.session);
-    });
+    this.crossTabSync.connect((msg) =>
+      msg.type === 'logout' ? this.clearLocalSessionState() : this.sessionSignal.set(msg.session),
+    );
   }
 
   restoreSession(): Promise<void> {
@@ -177,10 +169,14 @@ export class AuthStore implements OnDestroy {
     this.crossTabSync.createSingleflightRefresh(() => this.executeRefresh());
 
   logout(): void {
+    const epoch = ++this.sessionEpoch;
     this.clearLocalSessionState();
     this.mutationSignal.set({ status: 'idle' });
     this.crossTabSync.broadcast({ type: 'logout' });
-    this.recovery.postLogout().subscribe(() => this.sessionSignal.set(null));
+    this.recovery.postLogout().subscribe({
+      next: () => (this.sessionEpoch === epoch ? this.sessionSignal.set(null) : undefined),
+      error: () => undefined,
+    });
   }
 
   ngOnDestroy = () => this.crossTabSync.ngOnDestroy();
@@ -328,9 +324,8 @@ export class AuthStore implements OnDestroy {
   }
 
   private applySessionAndBroadcast(session: AuthSessionResponse): void {
+    this.sessionEpoch += 1;
     this.sessionSignal.set(session);
     this.crossTabSync.broadcast({ type: 'session', session });
   }
 }
-
-export { AuthStore as AuthSessionStore };

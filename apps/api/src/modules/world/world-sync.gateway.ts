@@ -3,6 +3,7 @@ import {
   MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -16,12 +17,18 @@ import {
   WorldTeleportRequestSchema,
 } from '@covenant/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
-import { isAllowedWebSocketOrigin } from './world.gateway';
+import {
+  isAllowedWebSocketOrigin,
+  resolveSocketClientIp,
+} from './world.gateway';
 import {
   type WorldSocketAccount,
   WorldSocketSessionResolver,
 } from './world-socket-session.resolver';
 import { WorldSyncService } from './world-sync.service';
+
+const MAX_SYNC_PER_IP = 10;
+const MAX_SYNC_TOTAL = 1000;
 
 interface WorldSyncSocketData {
   account?: WorldSocketAccount;
@@ -52,21 +59,48 @@ export function buildMapRoom(mapId: WorldMapId): string {
   },
 })
 export class WorldSyncGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   server?: Server;
+
+  private readonly connectionsByIp = new Map<string, number>();
+  private readonly socketIpMap = new Map<string, string>();
+  private totalConnections = 0;
 
   constructor(
     private readonly sessionResolver: WorldSocketSessionResolver,
     private readonly worldSync: WorldSyncService,
   ) {}
 
+  afterInit(server: Server): void {
+    server.use((socket, next) => {
+      void this.authenticateHandshake(socket as WorldSyncSocket)
+        .then((account) => {
+          if (!account) {
+            next(new Error('UNAUTHENTICATED'));
+            return;
+          }
+          (socket as WorldSyncSocket).data.account = account;
+          next();
+        })
+        .catch(() => next(new Error('UNAUTHENTICATED')));
+    });
+  }
+
   async handleConnection(client: WorldSyncSocket): Promise<void> {
-    const { origin, cookie } = client.handshake.headers;
-    const account = isAllowedWebSocketOrigin(origin)
-      ? await this.sessionResolver.resolve(cookie).catch(() => null)
-      : null;
+    const ip = resolveSocketClientIp(client);
+    const ipCount = this.connectionsByIp.get(ip) ?? 0;
+    if (this.totalConnections >= MAX_SYNC_TOTAL || ipCount >= MAX_SYNC_PER_IP) {
+      client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
+        code: 'CONNECTION_LIMIT',
+      });
+      client.disconnect(true);
+      return;
+    }
+
+    const account =
+      client.data.account ?? (await this.authenticateHandshake(client));
     if (!account) {
       client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
         code: 'UNAUTHENTICATED',
@@ -75,9 +109,13 @@ export class WorldSyncGateway
       return;
     }
     client.data.account = account;
+    this.socketIpMap.set(client.id, ip);
+    this.connectionsByIp.set(ip, ipCount + 1);
+    this.totalConnections += 1;
   }
 
   async handleDisconnect(client: WorldSyncSocket): Promise<void> {
+    this.releaseConnectionSlot(client.id);
     const left = await this.worldSync.leave(client.id);
     this.announceLeft(left);
   }
@@ -99,6 +137,11 @@ export class WorldSyncGateway
       mapId,
       Date.now(),
     );
+    if (client.connected === false) {
+      const cleanupLeft = await this.worldSync.leave(client.id);
+      this.announceLeft(cleanupLeft);
+      return;
+    }
     if (client.data.mapId) {
       await client.leave(buildMapRoom(client.data.mapId));
     }
@@ -158,6 +201,31 @@ export class WorldSyncGateway
       .to(buildMapRoom(outcome.state.mapId))
       .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
     client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
+  }
+
+  private authenticateHandshake(
+    client: WorldSyncSocket,
+  ): Promise<WorldSocketAccount | null> {
+    const { origin, cookie } = client.handshake.headers;
+    if (!isAllowedWebSocketOrigin(origin)) {
+      return Promise.resolve(null);
+    }
+    return this.sessionResolver.resolve(cookie).catch(() => null);
+  }
+
+  private releaseConnectionSlot(clientId: string): void {
+    const ip = this.socketIpMap.get(clientId);
+    if (!ip) {
+      return;
+    }
+    this.socketIpMap.delete(clientId);
+    this.totalConnections = Math.max(0, this.totalConnections - 1);
+    const next = (this.connectionsByIp.get(ip) ?? 0) - 1;
+    if (next <= 0) {
+      this.connectionsByIp.delete(ip);
+      return;
+    }
+    this.connectionsByIp.set(ip, next);
   }
 
   private announceLeft(left: WorldAvatarLeft | null): void {

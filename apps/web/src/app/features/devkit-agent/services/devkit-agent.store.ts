@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import type {
   AsyncState,
   DevkitAgentCatalogResponse,
@@ -6,7 +6,7 @@ import type {
   DevkitAgentThreadSummary,
   DevkitPreferredTool,
 } from '@covenant/shared';
-import { forkJoin } from 'rxjs';
+import { type Subscription, forkJoin } from 'rxjs';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { PrivacyConsentStore } from '../../../core/stores/privacy-consent.store';
@@ -52,10 +52,13 @@ export const DEVKIT_STARTER_PROMPTS = STARTER_TUPLES.map(([label, tool, prompt])
 }));
 
 @Injectable({ providedIn: 'root' })
-export class DevkitAgentStore {
+export class DevkitAgentStore implements OnDestroy {
   private readonly api = inject(DevkitAgentApiClient);
   private readonly auth = inject(AuthStore);
   private readonly privacy = inject(PrivacyConsentStore);
+  private workspaceSub: Subscription | null = null;
+  private threadSub: Subscription | null = null;
+  private metaSub: Subscription | null = null;
 
   private readonly workspaceState = signal<
     AsyncState<{
@@ -95,10 +98,11 @@ export class DevkitAgentStore {
       return;
     }
 
+    this.workspaceSub?.unsubscribe();
     this.workspaceState.set({ status: 'loading' });
     this.mutationErrorState.set(null);
 
-    forkJoin({
+    this.workspaceSub = forkJoin({
       catalog: this.api.getCatalog(),
       threadsRes: this.api.listThreads(20, 0),
     }).subscribe({
@@ -139,9 +143,10 @@ export class DevkitAgentStore {
   }
 
   selectThread(threadId: string): void {
+    this.threadSub?.unsubscribe();
     this.mutationErrorState.set(null);
     this.mutatingState.set(true);
-    this.api.getThread(threadId).subscribe({
+    this.threadSub = this.api.getThread(threadId).subscribe({
       next: (detail) => {
         this.activeThreadState.set(detail);
         this.mutatingState.set(false);
@@ -251,8 +256,15 @@ export class DevkitAgentStore {
     });
   }
 
+  ngOnDestroy(): void {
+    this.workspaceSub?.unsubscribe();
+    this.threadSub?.unsubscribe();
+    this.metaSub?.unsubscribe();
+  }
+
   private refreshSidebarMetadata(): void {
-    forkJoin({
+    this.metaSub?.unsubscribe();
+    this.metaSub = forkJoin({
       catalog: this.api.getCatalog(),
       threadsRes: this.api.listThreads(20, 0),
     }).subscribe({
@@ -261,6 +273,11 @@ export class DevkitAgentStore {
           status: 'success',
           data: { catalog, threads: threadsRes.items },
         });
+      },
+      error: (err: unknown) => {
+        this.mutationErrorState.set(
+          extractApiErrorMessage(err, 'Não foi possível atualizar a lista de sessões Devkit.'),
+        );
       },
     });
   }

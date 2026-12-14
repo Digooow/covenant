@@ -7,9 +7,12 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_CHARACTER_KIT_LOOK } from '@covenant/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import { WORLD_SANDBOX_MOUNTER } from '../../../core/engine-ports/world-sandbox.port';
 import { QualityStore } from '../../../core/stores/quality.store';
 import { WorldSandboxPageComponent } from '../world-sandbox-page.component';
+import { createLocalAvatarSlot } from './local-avatar.slot';
+import { createWorldFpsWatchdog } from './world-fps-watchdog';
 import { mountWorldSandboxScene } from './world-sandbox.renderer';
 import type { WorldSyncStore } from './world-sync.store';
 import type { WorldTouchInputStore } from './world-touch-input.store';
@@ -131,5 +134,46 @@ describe('WorldSandboxPageComponent mount error handling', () => {
     expect(component.sceneState()).toBe('failed');
     expect(warnSpy).toHaveBeenCalledWith('[WorldSandbox] Falha ao montar cena 3D (TypeError).');
     expect(warnSpy.mock.calls[0]?.[0]).not.toContain('sensitive-url');
+  });
+
+  it('ignores suspension frame spikes above 1000ms in FPS watchdog', () => {
+    const downgradeSpy = vi.fn();
+    const watchdog = createWorldFpsWatchdog({
+      baseScalingLevel: 1,
+      applyScalingLevel: vi.fn(),
+      onDowngradeTier: downgradeSpy,
+    });
+
+    watchdog.recordFrame(16, 1_000);
+    watchdog.recordFrame(16, 10_000);
+    for (let t = 10_500; t <= 22_000; t += 500) {
+      watchdog.recordFrame(5_000, t);
+    }
+
+    expect(downgradeSpy).not.toHaveBeenCalled();
+  });
+
+  it('disposes late CharacterKitAssets container cleanly if disposed mid-flight', async () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const disposeSpy = vi.fn();
+    let resolveContainer!: (c: { dispose: () => void }) => void;
+    const assets = createCharacterKitAssets(
+      scene,
+      () =>
+        new Promise((resolve) => {
+          resolveContainer = resolve as never;
+        }) as never,
+    );
+
+    const pending = assets.load('/late.glb');
+    assets.dispose();
+    resolveContainer({ dispose: disposeSpy });
+
+    await expect(pending).rejects.toThrow(/Scene disposed/i);
+    expect(disposeSpy).toHaveBeenCalledTimes(1);
+    expect(typeof createLocalAvatarSlot).toBe('function');
+    scene.dispose();
+    engine.dispose();
   });
 });

@@ -89,11 +89,9 @@ export async function runWithClaimedDevkitThread<T>(params: {
     return result;
   } finally {
     if (reservedTokens > 0) {
-      await params.securityService.settleDailyBudget(
-        params.accountId,
-        reservedTokens,
-        actualTokensUsed,
-      );
+      await params.securityService
+        .settleDailyBudget(params.accountId, reservedTokens, actualTokensUsed)
+        .catch(() => undefined);
     }
     if (!persisted) {
       await params.threadRepository.releaseThreadClaim({

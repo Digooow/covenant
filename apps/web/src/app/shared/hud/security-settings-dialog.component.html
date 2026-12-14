@@ -111,12 +111,14 @@
           } @else {
             <p class="sec-pill-ok">2FA TOTP ativo e protegido por AES-256-GCM</p>
             <form class="sec-inline-form" (submit)="onDisableTotp($event)">
-              <label for="cov-totp-disable" class="visually-hidden">Senha atual ou código TOTP/backup</label>
+              <label for="cov-totp-disable" class="visually-hidden">Código TOTP ou código de backup</label>
               <input
                 id="cov-totp-disable"
-                type="password"
-                class="sec-input"
-                placeholder="Senha atual ou código 2FA/backup"
+                type="text"
+                autocomplete="one-time-code"
+                maxlength="16"
+                class="sec-input tabular-nums"
+                placeholder="Código 2FA (6 dígitos) ou backup"
                 [value]="disableCredential()"
                 (input)="onInputChange('disableCredential', $event)"
                 required

@@ -198,6 +198,7 @@ export interface WorldMountCleanupHandles {
   } | null;
   resizeObserver: ResizeObserver | null;
   perfProbe: WorldPerfProbe | null;
+  look?: { readonly dispose: () => void } | null;
 }
 
 const MAX_HARDWARE_DPR: Readonly<Record<'lite' | 'balanced' | 'ultra', number>> = {
@@ -233,6 +234,7 @@ export function disposeWorldMountResources(handles: WorldMountCleanupHandles): v
   handles.resizeObserver?.disconnect();
   handles.engine.stopRenderLoop();
   handles.perfProbe?.dispose();
+  handles.look?.dispose();
   handles.playerInput?.dispose();
   handles.suspension?.dispose();
   if (handles.world) {
@@ -255,6 +257,7 @@ export function createMountCleanupHandles(engine: Engine, scene: Scene): WorldMo
     suspension: null,
     resizeObserver: null,
     perfProbe: null,
+    look: null,
   };
 }
 

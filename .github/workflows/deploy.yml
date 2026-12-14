@@ -2,12 +2,13 @@ name: Cloud Deploy (Azure API + Cloudflare Pages)
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ['CI Verification & Docker Build']
+    types: [completed]
     branches: [main]
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: deploy-production
@@ -16,7 +17,9 @@ concurrency:
 jobs:
   changes:
     name: Detect Changed Deploy Targets (API/Web)
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CLOUD_DEPLOY == 'true'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && vars.ENABLE_CLOUD_DEPLOY == 'true')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -49,11 +52,13 @@ jobs:
       CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       API_FQDN: ${{ vars.AZURE_API_FQDN }}
-      IMAGE_TAG: ${{ github.sha }}
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Azure Login
         uses: azure/login@v2
@@ -83,8 +88,8 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
           if [ -z "${DATABASE_URL_UNPOOLED}" ]; then
-            echo "::warning::Secret DATABASE_URL_UNPOOLED não configurado no GitHub Actions. Adicione-o em Settings > Secrets para executar migrations pré-deploy automaticamente fora dos containers."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Secret DATABASE_URL_UNPOOLED não configurado no GitHub Actions. Abortando deploy para evitar rollout sem migrations."
+            exit 1
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -114,9 +119,9 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             --image "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"
 
-      - name: Verify API liveness endpoint
+      - name: Verify API readiness endpoint
         if: env.API_FQDN != ''
-        run: curl --fail --retry 5 --retry-delay 5 "https://${API_FQDN}/health/live"
+        run: curl --fail --retry 5 --retry-delay 5 "https://${API_FQDN}/health/ready"
 
   deploy-web-cloudflare:
     name: Deploy Angular Web to Cloudflare Pages
@@ -130,6 +135,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -148,8 +155,10 @@ jobs:
 
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
+        env:
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/web
-          command: pages deploy dist/covenant-web/browser --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main
+          command: pages deploy dist/covenant-web/browser --project-name=$CF_PAGES_PROJECT --branch=main

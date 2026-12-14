@@ -6,15 +6,20 @@ export const ADMIN_MAX_PAGE_LIMIT = 50;
 export const ADMIN_DEFAULT_PAGE_LIMIT = 20;
 
 export const ADMIN_REDIS_ALLOWED_PREFIXES = [
-  'covenant:',
-  'world:',
-  'session:',
+  'sess:',
+  'account_sessions:',
+  'rl:',
   'otp:',
-  'throttle:',
   'idemp:',
+  'world:',
+  'ai:devkit:',
 ] as const;
 
-export const ADMIN_REDIS_PURGEABLE_PREFIXES = ['covenant:cache:', 'covenant:world:'] as const;
+export const ADMIN_REDIS_PURGEABLE_PREFIXES = ['world:presence:', 'world:last-position:'] as const;
+
+export type AdminRedisPurgeablePrefix = (typeof ADMIN_REDIS_PURGEABLE_PREFIXES)[number];
+
+export const ADMIN_MAX_OFFSET = 10_000;
 
 export const AdminUsersQuerySchema = z
   .object({
@@ -24,7 +29,7 @@ export const AdminUsersQuerySchema = z
       .min(1)
       .max(ADMIN_MAX_PAGE_LIMIT)
       .default(ADMIN_DEFAULT_PAGE_LIMIT),
-    offset: z.coerce.number().int().min(0).default(0),
+    offset: z.coerce.number().int().min(0).max(ADMIN_MAX_OFFSET).default(0),
     q: z.string().trim().max(64).optional(),
     role: AccountRoleSchema.optional(),
     verified: z.enum(['all', 'true', 'false']).default('all'),
@@ -69,7 +74,7 @@ export const AdminDatabaseQuerySchema = z
       .min(1)
       .max(ADMIN_MAX_PAGE_LIMIT)
       .default(ADMIN_DEFAULT_PAGE_LIMIT),
-    offset: z.coerce.number().int().min(0).default(0),
+    offset: z.coerce.number().int().min(0).max(ADMIN_MAX_OFFSET).default(0),
   })
   .strict();
 
@@ -128,7 +133,7 @@ export type AdminOutboxRetryResponse = z.infer<typeof AdminOutboxRetryResponseSc
 
 export const AdminRedisQuerySchema = z
   .object({
-    prefix: z.enum(ADMIN_REDIS_ALLOWED_PREFIXES).default('covenant:'),
+    prefix: z.enum(ADMIN_REDIS_ALLOWED_PREFIXES).default('world:'),
     limit: z.coerce.number().int().min(1).max(ADMIN_MAX_PAGE_LIMIT).default(25),
   })
   .strict();

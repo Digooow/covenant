@@ -51,7 +51,7 @@ export type SignBookInput = z.infer<typeof SignBookSchema>;
 export const ListBooksQuerySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(BOOK_LIST_MAX_LIMIT).default(BOOK_LIST_DEFAULT_LIMIT),
-    offset: z.coerce.number().int().min(0).default(0),
+    offset: z.coerce.number().int().min(0).max(10_000).default(0),
   })
   .strict();
 export type ListBooksQuery = z.infer<typeof ListBooksQuerySchema>;

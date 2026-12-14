@@ -14,7 +14,6 @@ import {
   type TotpSetupResponse,
   TotpSetupResponseSchema,
 } from '@covenant/shared';
-import * as argon2 from 'argon2';
 import QRCode from 'qrcode';
 import { CryptoService } from '../../common/security/crypto.service';
 import { RedisService } from '../../infra/redis.service';
@@ -227,19 +226,11 @@ export class MfaTotpService {
     totpSecretEncrypted: string,
     input: DisableTotpInput,
   ): Promise<boolean> {
-    if (
-      input.currentPassword &&
-      account.passwordHash &&
-      (await argon2.verify(account.passwordHash, input.currentPassword))
-    ) {
-      return true;
-    }
-
-    if (!input.code) {
+    const cleaned = input.code.trim();
+    if (!cleaned) {
       return false;
     }
 
-    const cleaned = input.code.trim();
     if (!/^\d{6}$/.test(cleaned)) {
       return this.consumeBackupCode(account.id, cleaned);
     }

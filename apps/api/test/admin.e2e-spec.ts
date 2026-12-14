@@ -133,7 +133,7 @@ describe('Admin Ops Console API (e2e)', () => {
           usedMemoryHuman: '2M',
           dbSize: 10,
           hitRatio: 0.9,
-          namespaces: [{ prefix: 'covenant:', keysCount: 4, sensitive: false }],
+          namespaces: [{ prefix: 'world:', keysCount: 4, sensitive: false }],
           sampleKeys: [],
           cachedAt: new Date().toISOString(),
         }),
@@ -248,14 +248,14 @@ describe('Admin Ops Console API (e2e)', () => {
       .delete('/api/v1/admin/redis/cache')
       .set('Origin', ORIGIN)
       .set('Cookie', `covenant_session=${admin.rawSid}`)
-      .send({ confirm: true, prefix: 'session:' })
+      .send({ confirm: true, prefix: 'sess:' })
       .expect(400);
 
     const purgeRes = await request(app.getHttpServer())
       .delete('/api/v1/admin/redis/cache')
       .set('Origin', ORIGIN)
       .set('Cookie', `covenant_session=${admin.rawSid}`)
-      .send({ confirm: true, prefix: 'covenant:cache:' })
+      .send({ confirm: true, prefix: 'world:presence:' })
       .expect(200);
     const purge = AdminRedisPurgeResponseSchema.parse(purgeRes.body);
     expect(purge.unlinkedCount).toBe(2);

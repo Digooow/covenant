@@ -7,7 +7,12 @@ import type { WorldFrameParts } from './world-frame-step';
 import { createWorldGenPool } from './world-gen.pool';
 import { createGrassField } from './world-grass-field.view';
 import { HORIZON_GRASS_PROFILES } from './world-ground-cover.model';
-import { type NatureKit, loadNatureKit, warmNatureKitShaders } from './world-nature-kit.view';
+import {
+  type NatureKit,
+  disposeNatureKit,
+  loadNatureKit,
+  warmNatureKitShaders,
+} from './world-nature-kit.view';
 import type { WorldShadows } from './world-shadows.view';
 import {
   TERRAIN_ANISOTROPY,
@@ -21,16 +26,63 @@ export type WorldGround = WorldFrameParts['ground'];
 function bindNatureKit(
   scene: Scene,
   tier: HardwareTier,
-  onReady: (kit: NatureKit) => void,
+  onReady: (kit: NatureKit) => boolean,
 ): Promise<void> {
   return loadNatureKit(scene, tier)
     .then((kit) => {
-      if (!scene.isDisposed) onReady(kit);
+      if (scene.isDisposed || !onReady(kit)) disposeNatureKit(kit);
     })
     .catch((error: unknown) => {
       const reason = error instanceof Error ? error.name : 'UnknownError';
       console.warn(`[WorldGround] Kit de natureza indisponível (${reason}).`);
     });
+}
+
+interface GroundHandleDeps {
+  readonly scene: Scene;
+  readonly spawn: Vector3;
+  readonly shadows: WorldShadows;
+  readonly pool: ReturnType<typeof createWorldGenPool>;
+  readonly streamer: ReturnType<typeof createWorldChunkStreamer>;
+  readonly water: ReturnType<typeof createFollowingWater>;
+  readonly grass: ReturnType<typeof createGrassField>;
+  readonly natureReady: Promise<void>;
+  readonly state: { disposed: boolean; kit: NatureKit | null };
+}
+
+function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
+  const { scene, spawn, shadows, pool, streamer, water, grass, natureReady, state } = deps;
+  return {
+    ready: async () => {
+      await natureReady;
+      if (state.disposed || scene.isDisposed) return;
+      streamer.prime(spawn.x, spawn.z);
+      grass.prime?.(spawn.x, spawn.z);
+    },
+    warmShaders: () => {
+      if (state.kit && !state.disposed && !scene.isDisposed) warmNatureKitShaders(scene, state.kit);
+    },
+    follow: (x, z) => {
+      streamer.update(x, z);
+      grass.update(x, z);
+      water.follow(x, z);
+    },
+    perfStats: streamer.perfStats,
+    resetPerf: streamer.resetPerf,
+    workerStats: pool.workerStats,
+    dispose: () => {
+      state.disposed = true;
+      if (state.kit) {
+        disposeNatureKit(state.kit);
+        state.kit = null;
+      }
+      water.dispose();
+      grass.dispose();
+      streamer.dispose();
+      pool.dispose();
+      shadows.dispose();
+    },
+  };
 }
 
 export function createWorldGround(
@@ -54,10 +106,12 @@ export function createWorldGround(
     removeShadow: shadows.remove,
   });
   setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
-  let loadedNatureKit: NatureKit | null = null;
+  const state: { disposed: boolean; kit: NatureKit | null } = { disposed: false, kit: null };
   const natureReady = bindNatureKit(scene, tier, (kit) => {
-    loadedNatureKit = kit;
+    if (state.disposed) return false;
+    state.kit = kit;
     streamer.useNatureKit(kit);
+    return true;
   });
   const water = createFollowingWater(
     scene,
@@ -65,29 +119,15 @@ export function createWorldGround(
     worldViewDistances(layout, view).cameraMaxZ * 2,
   );
   const grass = createGrassField(scene, layout, tier, pool);
-  return {
-    ready: async () => {
-      await natureReady;
-      if (scene.isDisposed) return;
-      streamer.prime(spawn.x, spawn.z);
-      grass.prime?.(spawn.x, spawn.z);
-    },
-    warmShaders: () => {
-      if (loadedNatureKit && !scene.isDisposed) warmNatureKitShaders(scene, loadedNatureKit);
-    },
-    follow: (x, z) => {
-      streamer.update(x, z);
-      grass.update(x, z);
-      water.follow(x, z);
-    },
-    perfStats: streamer.perfStats,
-    resetPerf: streamer.resetPerf,
-    workerStats: pool.workerStats,
-    dispose: () => {
-      grass.dispose();
-      streamer.dispose();
-      pool.dispose();
-      shadows.dispose();
-    },
-  };
+  return buildGroundHandle({
+    scene,
+    spawn,
+    shadows,
+    pool,
+    streamer,
+    water,
+    grass,
+    natureReady,
+    state,
+  });
 }

@@ -107,7 +107,7 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     expect(
       await service.move(
         'socket-1',
-        { ...buildIntent(1, 0), mapId: 'outro-mapa' },
+        { ...buildIntent(1, 0), mapId: 'covenant-haven' },
         10,
       ),
     ).toEqual({ kind: 'ignored' });
@@ -300,7 +300,27 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     });
     await service.join('socket-2', ADMIN_ACCOUNT, MAP_ID, 0);
     await expect(
-      service.teleport('socket-2', { ...request, mapId: 'outro-mapa' }, 10),
+      service.teleport('socket-2', { ...request, mapId: 'covenant-haven' }, 10),
     ).resolves.toEqual({ kind: 'ignored' });
+  });
+
+  it('keeps presence active while another tab for the same account remains connected on the map', async () => {
+    const { service, presence, publisher } = createService();
+    await service.join('tab-1', ACCOUNT, MAP_ID, 0);
+    await service.join('tab-2', ACCOUNT, MAP_ID, 10);
+
+    expect(await service.leave('tab-1')).toBeNull();
+    expect(presence.remove).not.toHaveBeenCalled();
+
+    expect(await service.leave('tab-2')).toEqual({
+      accountId: ACCOUNT.accountId,
+      mapId: MAP_ID,
+    });
+    expect(presence.remove).toHaveBeenCalledWith(MAP_ID, ACCOUNT.accountId);
+    expect(publisher.publish).toHaveBeenCalledWith(
+      'world.presence.left',
+      ACCOUNT,
+      MAP_ID,
+    );
   });
 });

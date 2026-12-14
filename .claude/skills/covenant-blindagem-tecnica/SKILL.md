@@ -45,3 +45,28 @@ Skill obrigatória de prevenção e auditoria contínua derivada das pendências
 4. Alguma nova dependência entrou em `dependencies` de raiz ou sem uso direto no workspace?
 5. Alguma porta nova em `docker-compose.yml` ficou sem prefixo `127.0.0.1:`?
 6. Os testes de concorrência, falha de montagem e regras de `scripts/quality-gate.spec.mjs` falham se o bug for reintroduzido?
+
+---
+
+## 6. Travas Anti-Regressão da Auditoria Sênior (`MEL-36` a `MEL-40`)
+
+Regras permanentes derivadas da auditoria de produção e exigidas automaticamente por `scripts/audit-parity-checks.mjs`, `scripts/workflow-parity-checks.mjs` e `scripts/quality-gate.spec.mjs`:
+
+1. **RBAC + MFA em Agentes & Sandboxing MCP (`MEL-36`):**
+   - Controladores privilegiados como `DevkitAgentController` exigem `@Roles('ADMIN')` + `@UseGuards(AdminMfaGuard)` e `@Scopes('devkit:run')`, nunca presentes em `PLAYER_BASE_SCOPES`.
+   - Ferramentas MCP de subprocesso (`workspace-runner.service.ts`) DEVEM passar apenas allowlist limpa via `buildSanitizedWorkspaceEnv()` (nunca `env: process.env`) e bloquear execução quando `NODE_ENV === 'production'`. Ferramentas de leitura/escrita de assets (`glb-inspector.service.ts`, `texture-toolkit.service.ts`) devem travar o escopo em `ALLOWED_PUBLIC_ASSETS_PREFIX` e proibir escrita em produção.
+2. **Hardening WebAuthn, TOTP & Logs Sem PII (`MEL-36`):**
+   - Passkeys exigem `userVerification: 'required'` e `requireUserVerification: true`; login passwordless via passkey deve revogar cookie `sid` anterior e emitir nova sessão limpa.
+   - Desativação de 2FA (`disableTotp`) exige código TOTP ou código de backup válido (proibido bypass apenas com senha/Argon2).
+   - `x-correlation-id` só é aceito quando casa com `/^[A-Za-z0-9._-]{1,64}$/`; IPs em logs de auth/WS devem usar hash truncado (zero IP bruto em texto plano).
+3. **Resiliência Concorrente, WebSocket & Backpressure (`MEL-37`):**
+   - Gateways Socket.IO autenticados (`/ws/world-sync`) validam sessão no middleware `afterInit` (`server.use`), aplicam cotas por IP/globais e suportam múltiplas abas por `(accountId, mapId)`.
+   - `OutboxRelayService` respeita backoff exponencial (`nextRetryAt`) e isola falhas de DLQ sem quebrar o laço de polling; `SmtpEmailTransport` define timeouts explícitos.
+   - `CsrfOriginGuard` confere `Origin`/`Referer` allowlist antes de bloquear `Sec-Fetch-Site`, e endpoints paginados limitam `offset <= 10_000`.
+4. **Ciclo de Vida 3D Zero Leak & Performance Hot-Loop (`MEL-38`):**
+   - Toda inicialização `async` (`enableStageHavokPhysics`, `createCharacterKitAssets`, loaders GLB/texturas) deve checar `scene.isDisposed` antes/depois de `await`, propagar `.catch(...)` visível (sem Promise rejeitada solta) e cancelar `fetch`/`ImageBitmap` no `dispose()`.
+   - Loops `onBeforeRenderObservable` / `onAfterPhysicsObservable` não devem alocar `Vector3` ou ordenar matrizes por quadro — reutilize vetores *scratch* e cache de chunks; `resizeBabylonCanvas` deve respeitar `hardwareScalingLevel` HiDPI.
+   - Efeitos Angular que gravam ou pré-preenchem signals derivados (como `email` no `VisitorLockDialog`) devem isolar leituras com `untracked()`; stores com `subscribe()` devem cancelar no `OnDestroy`/troca.
+5. **Gate de Deploy, Infra & Higiene (`MEL-36` / `MEL-39` / `MEL-40`):**
+   - `.github/workflows/deploy.yml` só executa via `workflow_run` após sucesso de `CI Verification & Docker Build`, falha fechado (`exit 1`) se `DATABASE_URL_UNPOOLED` estiver ausente e verifica `/health/ready`.
+   - `docker-compose.yml` declara `COOKIE_SECURE`, `.dockerignore` exclui `.agents`, `.claude`, `.cache` e `scripts`, e `tsconfig.edge.json` mantém `typecheck:web` cobrindo Cloudflare Workers/Functions.

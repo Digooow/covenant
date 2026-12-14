@@ -45,7 +45,17 @@ function readAllSetCookieHeaders(headers: Headers): string[] {
   return single ? [single] : [];
 }
 
-const UPSTREAM_TIMEOUT_MS = 15_000;
+const UPSTREAM_TIMEOUT_MS = 35_000;
+const HOP_BY_HOP_HEADERS = [
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+] as const;
 
 function buildUpstreamUnavailableResponse(): Response {
   return new Response(
@@ -63,6 +73,13 @@ function buildUpstreamUnavailableResponse(): Response {
 function buildUpstreamHeaders(request: Request, incomingUrl: URL): Headers {
   const upstreamHeaders = new Headers(request.headers);
   upstreamHeaders.delete('host');
+  for (const header of HOP_BY_HOP_HEADERS) {
+    upstreamHeaders.delete(header);
+  }
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) {
+    upstreamHeaders.set('x-forwarded-for', cfIp);
+  }
   upstreamHeaders.set('x-forwarded-host', incomingUrl.host);
   upstreamHeaders.set('x-forwarded-proto', incomingUrl.protocol.replace(':', ''));
   return upstreamHeaders;
@@ -104,7 +121,7 @@ export async function proxyToApiOrigin(context: PagesFunctionContext): Promise<R
     return new Response(
       JSON.stringify({
         error: 'API_ORIGIN_UNCONFIGURED',
-        message: 'Configure API_ORIGIN no Cloudflare Pages para conectar à API na Azure.',
+        message: 'Serviço de API não configurado.',
       }),
       {
         status: 503,

@@ -10,10 +10,10 @@ import {
 import { ROLE_DEFAULT_SCOPES } from './rbac.schemas';
 
 describe('devkit agent shared schemas', () => {
-  it('enforces devkit:run scope for players/moderators/admins only', () => {
+  it('enforces devkit:run scope for admins only', () => {
     expect(ROLE_DEFAULT_SCOPES.VISITOR.includes('devkit:run')).toBe(false);
-    expect(ROLE_DEFAULT_SCOPES.PLAYER.includes('devkit:run')).toBe(true);
-    expect(ROLE_DEFAULT_SCOPES.MODERATOR.includes('devkit:run')).toBe(true);
+    expect(ROLE_DEFAULT_SCOPES.PLAYER.includes('devkit:run')).toBe(false);
+    expect(ROLE_DEFAULT_SCOPES.MODERATOR.includes('devkit:run')).toBe(false);
     expect(ROLE_DEFAULT_SCOPES.ADMIN.includes('devkit:run')).toBe(true);
   });
 

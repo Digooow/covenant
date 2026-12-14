@@ -85,7 +85,7 @@ export function createWorldFpsWatchdog(options: WorldFpsWatchdogOptions): WorldF
 
   return {
     recordFrame: (dtMs, nowMs) => {
-      if (!Number.isFinite(dtMs) || dtMs <= 0) return;
+      if (!Number.isFinite(dtMs) || dtMs <= 0 || dtMs > 1_000) return;
       if (startedAtMs === null) {
         startedAtMs = nowMs;
         windowStartMs = nowMs;

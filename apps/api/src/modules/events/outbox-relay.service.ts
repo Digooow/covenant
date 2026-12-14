@@ -155,12 +155,24 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (exhausted) {
-      await this.kafka.publishDlq(
-        row.eventType,
-        JSON.stringify(row.payload),
-        `Outbox retries exhausted (${MAX_OUTBOX_RETRIES}): ${reason}`,
-        traceId,
-      );
+      await this.kafka
+        .publishDlq(
+          row.eventType,
+          JSON.stringify(row.payload),
+          `Outbox retries exhausted (${MAX_OUTBOX_RETRIES}): ${reason}`,
+          traceId,
+        )
+        .catch((dlqErr: unknown) => {
+          this.logger.emitEvent(
+            'error',
+            `Failed to publish exhausted outbox row ${row.id} to DLQ: ${formatUnknownError(dlqErr)}`,
+            {
+              context: OutboxRelayService.name,
+              errorCode: 'OUTBOX_DLQ_PUBLISH_ERROR',
+              traceId,
+            },
+          );
+        });
     }
   }
 

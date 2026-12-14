@@ -1,5 +1,8 @@
 import fs from 'node:fs';
-import { resolveSafeWorkspacePath } from '../utils/path-sandbox.util.js';
+import {
+  ALLOWED_PUBLIC_ASSETS_PREFIX,
+  resolveSafeWorkspacePath,
+} from '../utils/path-sandbox.util.js';
 
 const GLB_MAGIC = 0x46546c67;
 const GLB_JSON_CHUNK_TYPE = 0x4e4f534a;
@@ -208,7 +211,14 @@ export function inspectWorkspaceGlbAsset(
   repoRoot: string,
   relativePath: string,
 ): GlbInspectionReport {
-  const { fullPath, relativePosix } = resolveSafeWorkspacePath({ repoRoot, relativePath });
+  const { fullPath, relativePosix } = resolveSafeWorkspacePath({
+    repoRoot,
+    relativePath,
+    allowedPrefixes: [ALLOWED_PUBLIC_ASSETS_PREFIX],
+  });
+  if (!relativePosix.toLowerCase().endsWith('.glb')) {
+    throw new Error('Target asset must use .glb extension.');
+  }
   const stat = fs.statSync(fullPath);
   if (!stat.isFile()) {
     throw new Error(`Target is not a file: ${relativePosix}`);

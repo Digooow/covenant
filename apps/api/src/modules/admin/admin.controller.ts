@@ -26,7 +26,6 @@ import {
   CurrentAccount,
 } from '../../common/decorators/current-account.decorator';
 import { Roles, Scopes } from '../../common/decorators/rbac.decorator';
-import { AccountThrottlerGuard } from '../../common/guards/account-throttler.guard';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AdminMfaGuard } from './admin-mfa.guard';
@@ -34,7 +33,7 @@ import { AdminService } from './admin.service';
 
 @Roles('ADMIN')
 @Scopes('ops:admin')
-@UseGuards(AdminMfaGuard, AccountThrottlerGuard)
+@UseGuards(AdminMfaGuard)
 @Throttle({ default: { limit: 30, ttl: 60_000 } })
 @Controller('admin')
 export class AdminController {

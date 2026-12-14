@@ -14,7 +14,6 @@ function createSessionServiceMock(): SessionService {
       sessionCookieName: '__Host-covenant_session',
       refreshCookieName: '__Secure-covenant_refresh',
       oauthBindCookieName: '__Secure-covenant_oauth_bind',
-      secure: false,
       sameSite: 'strict',
     }),
     getSessionTtlSec: () => 900,

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import type { AdminRedisQuery } from '@covenant/shared';
+import type { AdminRedisPurgeablePrefix, AdminRedisQuery } from '@covenant/shared';
 import { AdminConsoleStore } from '../services/admin-console.store';
 
 @Component({
@@ -18,8 +18,7 @@ export class AdminInfraPanelComponent {
   }
 
   onPurgePrefixChange(event: Event): void {
-    const prefix = (event.target as HTMLSelectElement).value as
-      'covenant:cache:' | 'covenant:world:';
+    const prefix = (event.target as HTMLSelectElement).value as AdminRedisPurgeablePrefix;
     this.store.selectPurgePrefix(prefix);
   }
 

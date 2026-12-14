@@ -185,11 +185,8 @@ describe('WorldSyncGateway WebSocket Multiplayer (e2e)', () => {
   it('rejects unauthenticated sockets and synchronizes two players entering, moving, and leaving', async () => {
     const anon = connectWorldClient(baseUrl);
     openSockets.push(anon);
-    const authErr = await waitForEvent<{ readonly code: string }>(
-      anon,
-      WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR,
-    );
-    expect(authErr.code).toBe('UNAUTHENTICATED');
+    const authErr = await waitForEvent<Error>(anon, 'connect_error');
+    expect(authErr.message).toBe('UNAUTHENTICATED');
 
     const p1 = connectWorldClient(baseUrl, 'sid-player-1');
     openSockets.push(p1);

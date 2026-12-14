@@ -37,13 +37,11 @@ export const WORLD_SYNC_LIMITS = {
   TELEPORT_LIFT_M: 0.4,
 } as const;
 
-export const DEFAULT_WORLD_MAP_ID = 'atlas';
+export const WORLD_MAP_IDS = ['atlas', 'porto-alvor', 'covenant-haven'] as const;
 
-export const WorldMapIdSchema = z
-  .string()
-  .min(3)
-  .max(32)
-  .regex(/^[a-z0-9-]+$/);
+export const DEFAULT_WORLD_MAP_ID = 'atlas' as const;
+
+export const WorldMapIdSchema = z.enum(WORLD_MAP_IDS);
 
 export type WorldMapId = z.infer<typeof WorldMapIdSchema>;
 

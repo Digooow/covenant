@@ -83,7 +83,7 @@ export class WorldSessionStore {
       )
       .subscribe((event) => this.trackUrl(event.urlAfterRedirects));
     effect(() => {
-      if (this.auth.isAuthenticated() || !this.parking.parked()) return;
+      if (this.auth.canAccessProtectedFeatures() || !this.parking.parked()) return;
       untracked(() => this.parking.destroy());
     });
   }

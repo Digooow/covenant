@@ -4,7 +4,7 @@ import { WorldPresenceStore, buildPresenceKeys } from './world-presence.store';
 const STATE = {
   accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
   username: 'viajante',
-  mapId: 'porto-alvor',
+  mapId: 'porto-alvor' as const,
   seq: 3,
   position: { x: 1, y: 0, z: -2 },
   yawRad: 0.5,

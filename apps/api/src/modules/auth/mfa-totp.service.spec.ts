@@ -224,5 +224,21 @@ describe('MfaTotpService (RFC 6238, AES-256-GCM, 8 backup codes & anti-replay)',
     await expect(
       totpService.confirmEnable(accountId, '123456', null),
     ).rejects.toThrow(BadRequestException);
+
+    const nextCode = computeTotpAtCounter(
+      decodeBase32(setup.secretBase32),
+      currentCounter + 1,
+    );
+    await expect(
+      totpService.disableTotp(accountId, { code: '000000' }, null),
+    ).rejects.toThrow(UnauthorizedException);
+
+    const disabled = await totpService.disableTotp(
+      accountId,
+      { code: nextCode },
+      null,
+    );
+    expect(disabled.message).toContain('desativado');
+    expect(accountRow.mfaEnabled).toBe(false);
   });
 });

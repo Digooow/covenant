@@ -19,6 +19,19 @@ import {
   setFoliageFadeRange,
 } from './world-foliage.material';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
+import {
+  type NatureKit,
+  type NatureKitTemplates,
+  disposeUniqueMeshes,
+} from './world-nature-kit.util';
+
+export {
+  type NatureKit,
+  type NatureKitTemplates,
+  applyTreeFadeRange,
+  disposeNatureKit,
+  warmNatureKitShaders,
+} from './world-nature-kit.util';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 const TREE_MODELS_DIR = '/assets/game/models/env/arvores';
@@ -134,25 +147,10 @@ export const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number,
   bush: [110, 148],
 };
 
-export const NATURE_CULL_DISTANCE_M: Partial<Record<SceneryKind, number>> = {
-  grass: 96,
-  tallGrass: 110,
-  reed: 110,
-  flowers: 96,
-  fern: 114,
-  bush: 152,
-};
-
 const NATURE_LOOK = {
   EMISSIVE: 0x595959,
   DIRECT_INTENSITY: 1.1,
 } as const;
-
-export type NatureKitTemplates = Readonly<Record<SceneryKind, readonly Mesh[]>>;
-
-export interface NatureKit extends NatureKitTemplates {
-  readonly lod?: NatureKitTemplates;
-}
 
 export type NatureContainerLoader = (url: string, scene: Scene) => Promise<AssetContainer>;
 
@@ -234,12 +232,20 @@ async function loadTemplate(
   model: NatureModel,
   [tier, loadContainer]: readonly [HardwareTier, NatureContainerLoader],
 ): Promise<Mesh> {
+  if (scene.isDisposed) throw new Error(`Cena descartada ao carregar ${model.file}.`);
   const container = await loadContainer(natureModelUrl(model, tier), scene);
+  if (scene.isDisposed) {
+    container.dispose();
+    throw new Error(`Cena descartada após carregar ${model.file}.`);
+  }
   container.addAllToScene();
   const primitives = bakedPrimitives(container);
   for (const primitive of primitives) dressPrimitive(scene, model, primitive);
   const merged = Mesh.MergeMeshes(primitives, true, true, undefined, false, true);
-  if (!merged) throw new Error(`Modelo de natureza vazio: ${model.file}.`);
+  if (!merged) {
+    container.dispose();
+    throw new Error(`Modelo de natureza vazio: ${model.file}.`);
+  }
   standUpright(merged, model.heightM);
   merged.name = model.file;
   merged.isVisible = false;
@@ -260,14 +266,20 @@ export async function loadNatureKit(
   const paintedModels = tier === 'lite' ? [] : models.filter((model) => Boolean(model.painted));
   const lodTier: HardwareTier = tier === 'ultra' ? 'balanced' : 'lite';
 
-  await Promise.all([
-    ...models.map(async (model) =>
-      templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
-    ),
-    ...paintedModels.map(async (model) =>
-      lodTemplates.set(model, await loadTemplate(scene, model, [lodTier, loadContainer])),
-    ),
-  ]);
+  try {
+    await Promise.all([
+      ...models.map(async (model) =>
+        templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
+      ),
+      ...paintedModels.map(async (model) =>
+        lodTemplates.set(model, await loadTemplate(scene, model, [lodTier, loadContainer])),
+      ),
+    ]);
+  } catch (error) {
+    disposeUniqueMeshes(templates.values());
+    disposeUniqueMeshes(lodTemplates.values());
+    throw error;
+  }
 
   const kit = {} as Record<SceneryKind, readonly Mesh[]> & { lod?: NatureKitTemplates };
   const lod = {} as Record<SceneryKind, readonly Mesh[]>;
@@ -284,37 +296,4 @@ export async function loadNatureKit(
   }
   if (paintedModels.length > 0) kit.lod = lod;
   return kit;
-}
-
-const WARMUP_IDENTITY_MATRIX = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-
-export function warmNatureKitShaders(scene: Scene, kit: NatureKit): void {
-  if (scene.isDisposed || scene.getEngine().name === 'NullEngine') return;
-  const templates = new Set<Mesh>();
-  for (const kind of SCENERY_KINDS) {
-    for (const mesh of kit[kind]) templates.add(mesh);
-    if (kit.lod) {
-      for (const mesh of kit.lod[kind]) templates.add(mesh);
-    }
-  }
-  for (const template of templates) {
-    if (template.isDisposed() || !template.material) continue;
-    template.thinInstanceSetBuffer('matrix', WARMUP_IDENTITY_MATRIX, 16, true);
-    for (const subMesh of template.subMeshes) {
-      subMesh.getMaterial()?.isReadyForSubMesh(template, subMesh, true);
-    }
-    template.thinInstanceSetBuffer('matrix', null);
-  }
-}
-
-const TREE_FADE_KINDS: readonly SceneryKind[] = ['tree', 'pine', 'deadTree'];
-
-export function applyTreeFadeRange(kit: NatureKit, startM: number, endM: number): void {
-  const applyGroup = (group: NatureKitTemplates) => {
-    for (const kind of TREE_FADE_KINDS) {
-      for (const mesh of group[kind]) setFoliageFadeRange(mesh.material, startM, endM);
-    }
-  };
-  applyGroup(kit);
-  if (kit.lod) applyGroup(kit.lod);
 }

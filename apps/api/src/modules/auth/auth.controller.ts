@@ -33,7 +33,6 @@ import {
   VerifyEmailOtpSchema,
 } from '@covenant/shared';
 import type { Request, Response } from 'express';
-import { AllowMfaPending } from '../../common/decorators/allow-mfa-pending.decorator';
 import {
   type AuthenticatedAccount,
   CurrentAccount,
@@ -55,7 +54,6 @@ export class AuthController {
   ) {}
 
   @Public()
-  @AllowMfaPending()
   @Get('providers')
   getProviders() {
     return this.authService.getProvidersAvailability();
@@ -101,7 +99,6 @@ export class AuthController {
   }
 
   @Public()
-  @AllowMfaPending()
   @Get('session')
   getSession(@Req() req: Request): Promise<SessionBootstrapResponse> {
     const { sessionCookieName, refreshCookieName } =
@@ -134,7 +131,6 @@ export class AuthController {
   }
 
   @Public()
-  @AllowMfaPending()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('logout')
   async logout(
@@ -151,7 +147,6 @@ export class AuthController {
   }
 
   @Public()
-  @AllowMfaPending()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('verify-email')
@@ -168,7 +163,6 @@ export class AuthController {
   }
 
   @Public()
-  @AllowMfaPending()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('resend-verification')

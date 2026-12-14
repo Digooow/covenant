@@ -45,8 +45,10 @@ coverage/
 *.dmp
 *.dump
 __pycache__/
+**/__pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 .cache/
 node_modules/
 dist/

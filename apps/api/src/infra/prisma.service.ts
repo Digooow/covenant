@@ -26,15 +26,22 @@ export class PrismaService
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
-    super({
-      log: [{ emit: 'event', level: 'query' }],
-    });
-    this.$on('query' as never, (event: PrismaQueryTelemetryEvent) => {
-      this.telemetry?.recordDatabaseQuery(
-        event.target ?? 'prisma',
-        event.duration,
-      );
-    });
+    const enableQueryEvents =
+      process.env['NODE_ENV'] !== 'production' ||
+      process.env['PRISMA_QUERY_TELEMETRY'] === 'true';
+    super(
+      enableQueryEvents
+        ? { log: [{ emit: 'event', level: 'query' }] }
+        : undefined,
+    );
+    if (enableQueryEvents) {
+      this.$on('query' as never, (event: PrismaQueryTelemetryEvent) => {
+        this.telemetry?.recordDatabaseQuery(
+          event.target ?? 'prisma',
+          event.duration,
+        );
+      });
+    }
   }
 
   async onModuleInit(): Promise<void> {

@@ -105,23 +105,47 @@ export class TokenRefreshService {
     });
 
     if (!rotated) {
+      const grace = await this.waitForRefreshGrace(
+        tokenHash,
+        existing.account,
+        existing.familyId,
+      );
+      if (grace) {
+        return grace;
+      }
       throw new UnauthorizedException('Sessão concorrente revogada.');
     }
 
-    await this.sessionService.revokeByRawSid(previousRawSid);
-
-    const { rawSid, session } = await this.sessionService.createSession({
-      accountId: existing.account.id,
-      username: existing.account.username,
-      role: existing.account.role ?? 'PLAYER',
+    return this.issueRotatedSession({
+      account: existing.account,
       familyId: existing.familyId,
+      tokenHash,
+      nextRawRefresh,
+      previousRawSid,
+    });
+  }
+
+  private async issueRotatedSession(params: {
+    readonly account: SessionAccountRecord;
+    readonly familyId: string;
+    readonly tokenHash: string;
+    readonly nextRawRefresh: string;
+    readonly previousRawSid?: string;
+  }): Promise<AuthSessionWithCookies> {
+    const { account, familyId, tokenHash, nextRawRefresh, previousRawSid } =
+      params;
+    const { rawSid, session } = await this.sessionService.createSession({
+      accountId: account.id,
+      username: account.username,
+      role: account.role ?? 'PLAYER',
+      familyId,
       state: 'AUTHENTICATED',
       mfaMethods: [],
     });
 
     const graceToken = this.crypto.encryptJson({
-      accountId: existing.account.id,
-      familyId: existing.familyId,
+      accountId: account.id,
+      familyId,
       sessionSid: rawSid,
       refreshToken: nextRawRefresh,
     } satisfies RefreshGraceEnvelope);
@@ -130,10 +154,11 @@ export class TokenRefreshService {
       REFRESH_GRACE_TTL_SEC,
       graceToken,
     );
+    await this.sessionService.revokeByRawSid(previousRawSid);
 
     return {
       session: this.sessionService.buildAuthSessionResponse(
-        existing.account,
+        account,
         session.state,
         session.mfaMethods,
       ),
@@ -172,7 +197,7 @@ export class TokenRefreshService {
     tokenHash: string,
   ): Promise<AuthSessionWithCookies> {
     if (existing.expiresAt.getTime() > Date.now()) {
-      const graceResult = await this.tryResolveRefreshGrace(
+      const graceResult = await this.waitForRefreshGrace(
         tokenHash,
         existing.account,
         existing.familyId,
@@ -258,6 +283,23 @@ export class TokenRefreshService {
     } catch {
       return null;
     }
+  }
+
+  private async waitForRefreshGrace(
+    tokenHash: string,
+    account: SessionAccountRecord,
+    familyId: string,
+  ): Promise<AuthSessionWithCookies | null> {
+    const first = await this.tryResolveRefreshGrace(
+      tokenHash,
+      account,
+      familyId,
+    );
+    if (first) {
+      return first;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    return this.tryResolveRefreshGrace(tokenHash, account, familyId);
   }
 
   private refreshGraceKey(tokenHash: string): string {

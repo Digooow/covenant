@@ -138,7 +138,7 @@ export const ListCharactersQuerySchema = z
       .min(1)
       .max(CHARACTER_LIST_MAX_LIMIT)
       .default(CHARACTER_LIST_DEFAULT_LIMIT),
-    offset: z.coerce.number().int().min(0).default(0),
+    offset: z.coerce.number().int().min(0).max(10_000).default(0),
   })
   .strict();
 

@@ -69,10 +69,6 @@ export function xpRequiredForAttributeTraining(currentValue: number): number {
   return 100 + currentValue * 25;
 }
 
-export function getSkillNodeById(skillId: string): CharacterSkillNode | undefined {
-  return SKILL_BY_ID.get(skillId);
-}
-
 export function getSkillAncestorChain(skillId: string): readonly CharacterSkillNode[] {
   const chain: CharacterSkillNode[] = [];
   let current = SKILL_BY_ID.get(skillId);

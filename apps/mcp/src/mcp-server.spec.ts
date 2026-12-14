@@ -14,6 +14,10 @@ import {
   generateProceduralTextureAsset,
   inspectTextureDirectory,
 } from './services/texture-toolkit.service.js';
+import {
+  buildSanitizedWorkspaceEnv,
+  runAllowlistedWorkspaceCheck,
+} from './services/workspace-runner.service.js';
 import { findRepoRoot, resolveSafeWorkspacePath } from './utils/path-sandbox.util.js';
 
 const REPO_ROOT = findRepoRoot(import.meta.dirname);
@@ -67,6 +71,41 @@ describe('Covenant Game Devkit MCP Server', () => {
     expect(() => inspectGlbBuffer('bad.glb', Buffer.from('not-a-glb-file'))).toThrow(
       /magic|small/i,
     );
+
+    expect(() => inspectWorkspaceGlbAsset(REPO_ROOT, '.env')).toThrow(/outside allowed prefixes/i);
+    expect(() =>
+      inspectWorkspaceGlbAsset(REPO_ROOT, 'apps/web/public/assets/textures/metal-floco.webp'),
+    ).toThrow(/\.glb extension/i);
+    expect(() => inspectTextureDirectory(REPO_ROOT, '.')).toThrow(
+      /boundary|outside allowed prefixes/i,
+    );
+    expect(() => inspectTextureDirectory(REPO_ROOT, 'node_modules')).toThrow(
+      /outside allowed prefixes/i,
+    );
+  });
+
+  it('sanitizes workspace runner env and blocks workspace checks in production', async () => {
+    const sanitized = buildSanitizedWorkspaceEnv({
+      PATH: '/usr/bin',
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://secret',
+      APP_ENCRYPTION_KEY: 'super-secret-key',
+      GEMINI_API_KEY: 'secret-gemini',
+    });
+    expect(sanitized['PATH']).toBe('/usr/bin');
+    expect(sanitized['DATABASE_URL']).toBeUndefined();
+    expect(sanitized['APP_ENCRYPTION_KEY']).toBeUndefined();
+    expect(sanitized['GEMINI_API_KEY']).toBeUndefined();
+
+    const prevEnv = process.env['NODE_ENV'];
+    process.env['NODE_ENV'] = 'production';
+    try {
+      await expect(runAllowlistedWorkspaceCheck(REPO_ROOT, 'typecheck:mcp')).rejects.toThrow(
+        /disabled in production/i,
+      );
+    } finally {
+      process.env['NODE_ENV'] = prevEnv;
+    }
   });
 
   it('audits real workspace textures and generates procedural SVG textures safely', () => {

@@ -157,6 +157,11 @@ export class ScenarioStore implements OnDestroy {
 
   toggleAuto(): void {
     const next = !this.autoEnabledSignal();
+    if (next && this.activeScenarioSignal() === 'contextual') {
+      this.advanceNextScenario();
+      this.setAutoEnabled(true);
+      return;
+    }
     this.setAutoEnabled(next);
     if (next) {
       this.advanceNextScenario();

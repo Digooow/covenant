@@ -22,8 +22,9 @@ function createSocket(headers: Record<string, string | undefined>) {
   const roomEmit = jest.fn();
   const socket = {
     id: 'socket-1',
+    connected: true,
     data: {} as Record<string, unknown>,
-    handshake: { headers },
+    handshake: { address: '127.0.0.1', headers },
     emit: jest.fn(),
     disconnect: jest.fn(),
     join: jest.fn().mockResolvedValue(undefined),
@@ -218,5 +219,30 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
       WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT,
       { accountId: ACCOUNT.accountId, mapId: 'porto-alvor' },
     );
+  });
+
+  it('authenticates handshake via Socket.IO middleware before events and cleans up if disconnected mid-join', async () => {
+    const { gateway, sync } = createGateway(ACCOUNT);
+    let registeredMiddleware:
+      ((socket: WorldSyncSocket, next: (err?: Error) => void) => void) | null =
+      null;
+    gateway.afterInit({
+      use: (
+        fn: (socket: WorldSyncSocket, next: (err?: Error) => void) => void,
+      ) => {
+        registeredMiddleware = fn;
+      },
+    } as unknown as Server);
+
+    const { socket, typed } = createSocket({ cookie: 'c=1' });
+    await new Promise<void>((resolve) => {
+      registeredMiddleware?.(typed, () => resolve());
+    });
+    expect(socket.data['account']).toEqual(ACCOUNT);
+
+    socket.connected = false;
+    await gateway.handleJoin(typed, { mapId: 'porto-alvor' });
+    expect(sync.leave).toHaveBeenCalledWith(socket.id);
+    expect(socket.join).not.toHaveBeenCalled();
   });
 });

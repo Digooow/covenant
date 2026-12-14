@@ -77,6 +77,7 @@ describe('OutboxEventRepository (atomic lease CTE & OutboxStatus transitions)', 
         retryCount: 2,
         lastError: 'Kafka broker busy',
         processedAt: null,
+        nextRetryAt: expect.any(Date) as Date,
       },
     });
 
@@ -92,6 +93,7 @@ describe('OutboxEventRepository (atomic lease CTE & OutboxStatus transitions)', 
         retryCount: 5,
         lastError: 'Permanent outage',
         processedAt: expect.any(Date) as Date,
+        nextRetryAt: null,
         status: OutboxStatus.FAILED,
       },
     });

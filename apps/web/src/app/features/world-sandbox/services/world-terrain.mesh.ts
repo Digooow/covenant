@@ -16,6 +16,7 @@ const TERRAIN_COLORS = {
 
 export interface FollowingWater {
   readonly follow: (x: number, z: number) => void;
+  readonly dispose: () => void;
 }
 
 export function createFollowingWater(
@@ -37,6 +38,10 @@ export function createFollowingWater(
     follow: (x, z) => {
       water.position.x = x;
       water.position.z = z;
+    },
+    dispose: () => {
+      water.dispose(false, true);
+      material.dispose();
     },
   };
 }

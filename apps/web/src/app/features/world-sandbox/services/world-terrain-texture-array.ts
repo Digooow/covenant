@@ -17,8 +17,8 @@ export function terrainTextureUrl(
   return `${look.textureRoot}/tex_terreno_${look.textureFor[layer]}.${TERRAIN_TEXTURE_FORMAT}`;
 }
 
-async function fetchLayerBlob(url: string): Promise<Blob> {
-  const response = await fetch(url);
+async function fetchLayerBlob(url: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`Textura de terreno indisponível: ${url}`);
   return response.blob();
 }
@@ -38,12 +38,15 @@ async function decodeBlobsIntoPacked(blobs: readonly Blob[], size: number): Prom
       }),
     ),
   );
-  for (let index = 0; index < bitmaps.length; index += 1) {
-    const bitmap = bitmaps[index];
-    if (!bitmap) continue;
-    context.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    packed.set(context.getImageData(0, 0, size, size).data, index * layerBytes);
+  try {
+    for (let index = 0; index < bitmaps.length; index += 1) {
+      const bitmap = bitmaps[index];
+      if (!bitmap) continue;
+      context.drawImage(bitmap, 0, 0);
+      packed.set(context.getImageData(0, 0, size, size).data, index * layerBytes);
+    }
+  } finally {
+    for (const bitmap of bitmaps) bitmap?.close();
   }
   return packed;
 }
@@ -102,15 +105,26 @@ export function createTerrainTextureArray(
   let loaded = false;
   const layerBytes = size * size * RGBA_CHANNELS;
   const texture = createTexture(scene, size, anisotropy);
-  void Promise.all(TERRAIN_LAYERS.map((layer) => fetchLayerBlob(terrainTextureUrl(look, layer))))
-    .then((blobs) => decodeBlobsIntoPacked(blobs, size))
+  const abortController = new AbortController();
+  scene.onDisposeObservable.addOnce(() => abortController.abort());
+  void Promise.all(
+    TERRAIN_LAYERS.map((layer) =>
+      fetchLayerBlob(terrainTextureUrl(look, layer), abortController.signal),
+    ),
+  )
+    .then((blobs) => {
+      if (scene.isDisposed || abortController.signal.aborted) return null;
+      return decodeBlobsIntoPacked(blobs, size);
+    })
     .then((packed) => {
-      if (scene.isDisposed) return;
+      if (!packed || scene.isDisposed) return;
       texture.update(packed);
       loaded = true;
     })
-    .catch(() => {
-      if (scene.isDisposed) return;
+    .catch((error: unknown) => {
+      if (scene.isDisposed || abortController.signal.aborted) return;
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[TerrainTextureArray] Usando textura fallback (${reason}).`);
       texture.update(new Uint8Array(layerBytes * TERRAIN_LAYERS.length).fill(FALLBACK_GREY));
       loaded = true;
     });

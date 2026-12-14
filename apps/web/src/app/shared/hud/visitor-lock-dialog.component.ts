@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { type AuthDialogMode, AuthStore } from '../../core/stores/auth.store';
@@ -66,7 +67,7 @@ export class VisitorLockDialogComponent {
       this.showPassword.set(false);
       this.mode.set(prompt.initialMode ?? 'login');
       const loggedAccount = this.auth.account();
-      if (loggedAccount && !this.email()) this.email.set(loggedAccount.email);
+      if (loggedAccount && !untracked(() => this.email())) this.email.set(loggedAccount.email);
       if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
     });
   }

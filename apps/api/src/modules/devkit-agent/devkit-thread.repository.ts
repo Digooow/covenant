@@ -147,13 +147,18 @@ export class DevkitThreadRepository {
     readonly expectedStatuses: readonly DevkitThreadStatus[];
     readonly expectedUpdatedAt: Date;
   }): Promise<PersistedDevkitThreadDetail | null> {
+    const staleClaimBefore = new Date(Date.now() - 90_000);
     const claimed = await this.prisma.devkitAgentThread.updateMany({
       where: {
         id: params.threadId,
         accountId: params.accountId,
         status: { in: [...params.expectedStatuses] },
         updatedAt: params.expectedUpdatedAt,
-        OR: [{ lastNode: null }, { lastNode: { not: '__in_flight__' } }],
+        OR: [
+          { lastNode: null },
+          { lastNode: { not: '__in_flight__' } },
+          { lastNode: '__in_flight__', updatedAt: { lt: staleClaimBefore } },
+        ],
       },
       data: {
         lastNode: '__in_flight__',

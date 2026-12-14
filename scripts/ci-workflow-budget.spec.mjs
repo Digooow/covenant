@@ -41,8 +41,16 @@ test('ci.yml skips heavy jobs on PR merge pushes and runs only changed areas', (
   assert.ok((ciYml.match(/needs\.changes\.outputs\.api == 'true'/g)?.length ?? 0) >= 4);
 });
 
-test('deploy.yml only deploys the targets that changed', () => {
+test('deploy.yml runs only after CI Verification succeeds and deploys changed targets', () => {
   const deployYml = readWorkflow('deploy.yml');
+  assert.match(deployYml, /workflow_run:/);
+  assert.ok(deployYml.includes("workflows: ['CI Verification & Docker Build']"));
+  assert.ok(
+    !deployYml.split(/\r?\n/).some((line) => line.trim() === 'push:'),
+    'deploy.yml must not trigger directly on push.',
+  );
+  assert.ok(deployYml.includes('/health/ready'));
+  assert.ok(deployYml.includes('exit 1'));
   assert.ok(deployYml.includes('node scripts/ci-changed-areas.mjs --mode=deploy'));
   assert.ok(deployYml.includes("if: needs.changes.outputs.api == 'true'"));
   assert.ok(deployYml.includes("needs.changes.outputs.web == 'true'"));

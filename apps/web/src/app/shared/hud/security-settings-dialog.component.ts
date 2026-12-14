@@ -81,8 +81,7 @@ export class SecuritySettingsDialogComponent {
     if (!raw) {
       return;
     }
-    const isCode = /^[a-zA-Z0-9-]{6,16}$/.test(raw) && (/^\d{6}$/.test(raw) || raw.includes('-'));
-    void this.iam.disableTotp(isCode ? { code: raw } : { currentPassword: raw });
+    void this.iam.disableTotp({ code: raw });
   }
 
   onAddPasskey(event: Event): void {

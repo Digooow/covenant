@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Inject, Optional } from '@nestjs/common';
 import {
   OnGatewayConnection,
@@ -24,6 +25,24 @@ function normalizeOrigin(raw: string): string {
     end -= 1;
   }
   return trimmed.slice(0, end);
+}
+
+export function resolveSocketClientIp(client: Socket): string {
+  const trustProxy = Number(process.env['TRUST_PROXY'] ?? '0');
+  if (trustProxy > 0) {
+    const forwarded = client.handshake.headers['x-forwarded-for'];
+    const rawForwarded = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+    const hops =
+      rawForwarded
+        ?.split(',')
+        .map((ip) => ip.trim())
+        .filter(Boolean) ?? [];
+    if (hops.length > 0) {
+      const trustedIndex = Math.max(0, hops.length - trustProxy);
+      return hops[trustedIndex] ?? client.handshake.address ?? 'unknown';
+    }
+  }
+  return client.handshake.address || 'unknown';
 }
 
 export function isAllowedWebSocketOrigin(
@@ -73,16 +92,17 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {}
 
   handleConnection(client: Socket): void {
-    const ip = this.resolveClientIp(client);
+    const ip = resolveSocketClientIp(client);
     const ipCount = this.activeConnectionsByIp.get(ip) ?? 0;
 
     if (
       this.totalConnections >= MAX_TOTAL_CONNECTIONS ||
       ipCount >= MAX_CONNECTIONS_PER_IP
     ) {
+      const ipHash = createHash('sha256').update(ip).digest('hex').slice(0, 12);
       this.logger.emitEvent(
         'warn',
-        `WebSocket connection limit reached for ${ip}`,
+        `WebSocket connection limit reached (ipHash=${ipHash})`,
         {
           context: WorldGateway.name,
           errorCode: 'WS_CONNECTION_LIMIT_HIT',
@@ -134,23 +154,5 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
       context: WorldGateway.name,
       traceId: event.traceId,
     });
-  }
-
-  private resolveClientIp(client: Socket): string {
-    const trustProxy = Number(process.env['TRUST_PROXY'] ?? '0');
-    if (trustProxy > 0) {
-      const forwarded = client.handshake.headers['x-forwarded-for'];
-      const rawForwarded = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-      const hops =
-        rawForwarded
-          ?.split(',')
-          .map((ip) => ip.trim())
-          .filter(Boolean) ?? [];
-      if (hops.length > 0) {
-        const trustedIndex = Math.max(0, hops.length - trustProxy);
-        return hops[trustedIndex] ?? client.handshake.address ?? 'unknown';
-      }
-    }
-    return client.handshake.address || 'unknown';
   }
 }

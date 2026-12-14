@@ -64,9 +64,6 @@
     "verify:push": "node scripts/run-verify-suite.mjs --mode=push"
   },
   "devDependencies": {
-    "@neon/config": "^1.14.4",
-    "@neon/env": "^2.1.7",
-    "@prisma/config": "^6.19.3",
     "eslint-plugin-sonarjs": "^4.2.2",
     "jscpd": "^5.4.3"
   },

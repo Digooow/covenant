@@ -85,15 +85,27 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
   const deployPath = path.join(repoRoot, '.github', 'workflows', 'deploy.yml');
   const headersPath = path.join(repoRoot, 'apps', 'web', 'public', '_headers');
   const routesPath = path.join(repoRoot, 'apps', 'web', 'public', '_routes.json');
+  const deployContent = fs.existsSync(deployPath) ? fs.readFileSync(deployPath, 'utf8') : '';
+  const deployRuleErrors = [];
+  if (deployContent?.split(/\r?\n/).some((line) => line.trim() === 'push:')) {
+    deployRuleErrors.push('deploy.yml must trigger via workflow_run, not direct push:.');
+  }
+  if (deployContent.includes('/health/live')) {
+    deployRuleErrors.push('deploy.yml must verify /health/ready instead of /health/live.');
+  }
 
   return [
     ...validateRequiredTokens(
       deployPath,
       'Missing .github/workflows/deploy.yml.',
       [
+        'workflow_run:',
+        "workflows: ['CI Verification & Docker Build']",
         'file: infra/docker/api.Dockerfile',
         'prisma migrate deploy',
         'id: db-secret',
+        'exit 1',
+        '/health/ready',
         'npm run audit:ui',
         'needs: [changes, deploy-api-azure]',
         'node scripts/ci-changed-areas.mjs --mode=deploy',
@@ -101,6 +113,7 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
       ],
       (token) => `deploy.yml missing required invariant: ${token}`,
     ),
+    ...deployRuleErrors,
     ...findInlineSecretConditions(deployPath, 'deploy.yml'),
     ...validateRequiredTokens(
       headersPath,

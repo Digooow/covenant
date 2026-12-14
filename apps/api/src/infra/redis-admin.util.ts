@@ -1,4 +1,5 @@
 import type {
+  AdminRedisPurgeablePrefix,
   AdminRedisQuery,
   AdminRedisSummaryResponse,
 } from '@covenant/shared';
@@ -6,7 +7,12 @@ import type Redis from 'ioredis';
 
 const SCAN_PAGE_SIZE = 100;
 const MAX_SCAN_ITERATIONS = 15;
-const SENSITIVE_PREFIXES = new Set(['session:', 'otp:', 'throttle:']);
+export const ADMIN_REDIS_SENSITIVE_PREFIXES = new Set([
+  'sess:',
+  'account_sessions:',
+  'otp:',
+  'rl:',
+]);
 
 function parseRedisInfoField(infoText: string, field: string): string | null {
   for (const line of infoText.split(/\r?\n/)) {
@@ -91,7 +97,7 @@ export async function collectRedisAdminSummary(params: {
       return {
         prefix,
         keysCount: scanned.count,
-        sensitive: SENSITIVE_PREFIXES.has(prefix),
+        sensitive: ADMIN_REDIS_SENSITIVE_PREFIXES.has(prefix),
         sampleKeys: scanned.keys,
       };
     }),
@@ -100,7 +106,9 @@ export async function collectRedisAdminSummary(params: {
   const selected = namespaceResults.find(
     (entry) => entry.prefix === params.query.prefix,
   );
-  const isSensitiveSample = SENSITIVE_PREFIXES.has(params.query.prefix);
+  const isSensitiveSample = ADMIN_REDIS_SENSITIVE_PREFIXES.has(
+    params.query.prefix,
+  );
   const rawSampleKeys = isSensitiveSample ? [] : (selected?.sampleKeys ?? []);
 
   const sampleKeys = await Promise.all(
@@ -127,7 +135,7 @@ export async function collectRedisAdminSummary(params: {
 
 export async function unlinkRedisKeysByPrefix(
   client: Redis,
-  prefix: 'covenant:cache:' | 'covenant:world:',
+  prefix: AdminRedisPurgeablePrefix,
 ): Promise<number> {
   const scanned = await scanPrefixKeys({
     client,

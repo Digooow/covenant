@@ -33,6 +33,21 @@ export function chunksAround(center: ChunkKey, radius: number): readonly ChunkKe
   );
 }
 
+export function createWantedChunksReader(
+  radius: number,
+): (center: ChunkKey) => readonly ChunkKey[] {
+  let cachedId: string | null = null;
+  let cachedKeys: readonly ChunkKey[] = [];
+  return (center) => {
+    const id = chunkId(center);
+    if (cachedId !== id) {
+      cachedId = id;
+      cachedKeys = chunksAround(center, radius);
+    }
+    return cachedKeys;
+  };
+}
+
 export function chunkHexes(layout: WorldMapLayout, key: ChunkKey): readonly HexIndex[] {
   const size = layout.chunkHexes;
   return Array.from({ length: size * size }, (_, index) => ({

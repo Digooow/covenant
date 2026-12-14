@@ -2,15 +2,18 @@ import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import {
+  type AdminRedisPurgeablePrefix,
   type AdminRedisQuery,
   type AdminRedisSummaryResponse,
   HEALTH_PROBE_TIMEOUT_MS,
+  formatUnknownError,
 } from '@covenant/shared';
 import Redis from 'ioredis';
 import {
   collectRedisAdminSummary,
   unlinkRedisKeysByPrefix,
 } from './redis-admin.util';
+import { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
 import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
@@ -33,12 +36,15 @@ export class RedisService
   implements SessionRepository, OtpStore, OnModuleDestroy
 {
   private readonly client: Redis;
+  private connectPromise: Promise<void> | null = null;
+  private lastErrorLogMs = 0;
 
   constructor(
     config: ConfigService<ApiEnvConfig, true>,
     @Optional()
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
+    @Optional() private readonly logger?: StructuredLoggerService,
   ) {
     const redisUrl = config.get('REDIS_URL', { infer: true });
     this.client = new Redis(redisUrl, {
@@ -50,12 +56,32 @@ export class RedisService
       ...(redisUrl.startsWith('rediss://') ? { tls: {} } : {}),
     });
 
-    this.client.on('error', () => undefined);
+    this.client.on('error', (error: unknown) => {
+      const now = Date.now();
+      if (now - this.lastErrorLogMs < 15_000) {
+        return;
+      }
+      this.lastErrorLogMs = now;
+      this.logger?.emitEvent(
+        'warn',
+        `Redis client error: ${formatUnknownError(error)}`,
+        { context: RedisService.name, errorCode: 'REDIS_CLIENT_ERROR' },
+      );
+    });
   }
 
   async ensureConnected(): Promise<void> {
-    if (this.client.status === 'wait') {
-      await this.client.connect();
+    if (this.client.status === 'ready') {
+      return;
+    }
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+    if (this.client.status === 'wait' || this.client.status === 'end') {
+      this.connectPromise = this.client.connect().finally(() => {
+        this.connectPromise = null;
+      });
+      return this.connectPromise;
     }
   }
 
@@ -113,10 +139,7 @@ export class RedisService
 
   async consumeJson<T>(key: string): Promise<T | null> {
     const raw = await this.consumeString(key);
-    if (!raw) {
-      return null;
-    }
-    return JSON.parse(raw) as T;
+    return this.safeParseJson<T>(raw);
   }
 
   async addToSetWithTtl(
@@ -147,10 +170,18 @@ export class RedisService
   async getJson<T>(key: string): Promise<T | null> {
     await this.ensureConnected();
     const raw = await this.client.get(key);
+    return this.safeParseJson<T>(raw);
+  }
+
+  private safeParseJson<T>(raw: string | null): T | null {
     if (!raw) {
       return null;
     }
-    return JSON.parse(raw) as T;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
   }
 
   async setJsonEx(
@@ -279,9 +310,7 @@ export class RedisService
     });
   }
 
-  async unlinkCachePrefix(
-    prefix: 'covenant:cache:' | 'covenant:world:',
-  ): Promise<number> {
+  async unlinkCachePrefix(prefix: AdminRedisPurgeablePrefix): Promise<number> {
     await this.ensureConnected();
     return unlinkRedisKeysByPrefix(this.client, prefix);
   }

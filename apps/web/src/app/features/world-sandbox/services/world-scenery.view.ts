@@ -61,6 +61,12 @@ export interface SceneryTemplates {
   readonly rocks: readonly Mesh[];
 }
 
+export function disposeSceneryTemplates(templates: SceneryTemplates): void {
+  if (!templates.trunk.isDisposed()) templates.trunk.dispose(false, true);
+  for (const mesh of templates.crowns) if (!mesh.isDisposed()) mesh.dispose(false, true);
+  for (const mesh of templates.rocks) if (!mesh.isDisposed()) mesh.dispose(false, true);
+}
+
 export function createSceneryTemplates(scene: Scene): SceneryTemplates {
   const trunk = CreateCylinder(
     'world-tree-trunk',

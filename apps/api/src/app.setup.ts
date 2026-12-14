@@ -58,7 +58,6 @@ export function configureApiApp(app: INestApplication): {
   });
 
   app.use(express.json({ limit: '64kb' }));
-  app.use(express.urlencoded({ limit: '16kb', extended: false }));
   app.use(cookieParser());
   app.enableCors({
     origin: allowedOrigins,

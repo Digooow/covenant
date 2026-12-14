@@ -20,15 +20,24 @@ import {
 import { createWorldFarTerrain } from './world-far-terrain';
 import { WORLD_VIEW_PROFILES, type WorldViewProfile } from './world-far-terrain.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
-import { type ChunkKey, chunkId, chunkKeyAt, chunksAround } from './world-hex-chunk.model';
+import {
+  type ChunkKey,
+  chunkId,
+  chunkKeyAt,
+  createWantedChunksReader,
+} from './world-hex-chunk.model';
 import { type NatureKit, applyTreeFadeRange } from './world-nature-kit.view';
 import {
   type ShadowCaster,
   type ShadowRemover,
   createSceneryTemplates,
+  disposeSceneryTemplates,
 } from './world-scenery.view';
 import { type WorldSceneryBatcher, createWorldSceneryBatcher } from './world-scenery-batcher.view';
+import type { WorldStreamerPerfStats } from './world-perf-probe';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
+
+export type { WorldStreamerPerfStats } from './world-perf-probe';
 
 export const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
@@ -43,17 +52,6 @@ export const WORLD_STREAMING = {
   TREE_FADE_WIDE_END_M: 185,
   TREE_FADE_BASE_END_M: 120,
 } as const;
-
-export interface WorldStreamerPerfStats {
-  readonly loadedChunks: number;
-  readonly farTiles: number;
-  readonly sceneryObjects: number;
-  readonly chunkBuildsTotal: number;
-  readonly lastChunkMs: number;
-  readonly maxChunkMs: number;
-  readonly lastColliderMs: number;
-  readonly lastFarTileMs: number;
-}
 
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
@@ -90,10 +88,11 @@ interface StreamerState {
   lastZ: number;
   headingX: number;
   headingZ: number;
+  readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
 }
 
 function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: WorldGenPool): void {
-  for (const key of chunksAround(center, state.viewRadiusChunks)) {
+  for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
     if (state.loaded.has(id) || state.pending.has(id)) continue;
     const priority = chunkPriority(center, key, { x: state.headingX, z: state.headingZ });
@@ -143,7 +142,7 @@ function applyChunkStep(state: StreamerState, center: ChunkKey): boolean {
     }
     return appliedAny;
   }
-  for (const key of chunksAround(center, state.viewRadiusChunks)) {
+  for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
     if (state.loaded.has(id)) continue;
     const payload = generateChunkSyncPayload(state.context.layout, key);
@@ -219,13 +218,10 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
     loadedCount: () => loaded.size,
     farTileCount: far.tileCount,
     perfStats: () => ({
+      ...perf,
       loadedChunks: loaded.size,
       farTiles: far.tileCount(),
       sceneryObjects: batcher.objectCount(),
-      chunkBuildsTotal: perf.chunkBuildsTotal,
-      lastChunkMs: perf.lastChunkMs,
-      maxChunkMs: perf.maxChunkMs,
-      lastColliderMs: perf.lastColliderMs,
       lastFarTileMs: far.lastRebuildMs(),
     }),
     resetPerf: () => {
@@ -247,6 +243,8 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       loaded.clear();
       batcher.dispose();
       far.dispose();
+      disposeSceneryTemplates(context.templates);
+      context.material.dispose(false, true);
     },
   };
 }
@@ -261,16 +259,18 @@ export function createWorldChunkStreamer(
 ): WorldChunkStreamer {
   const spawn = worldSpawnPosition(layout);
   const pool = options.pool ?? null;
+  const radius = options.viewRadiusChunks ?? WORLD_STREAMING.VIEW_RADIUS_CHUNKS;
+  const material = createTerrainSplatMaterial(
+    scene,
+    options.terrainTextureSize ?? terrainTextureSize,
+    undefined,
+    undefined,
+    options.terrainAnisotropy,
+  );
   const context: StreamerContext = {
     scene,
     layout,
-    material: createTerrainSplatMaterial(
-      scene,
-      options.terrainTextureSize ?? terrainTextureSize,
-      undefined,
-      undefined,
-      options.terrainAnisotropy,
-    ),
+    material,
     templates: createSceneryTemplates(scene),
     cast,
     removeShadow: options.removeShadow,
@@ -281,7 +281,7 @@ export function createWorldChunkStreamer(
   const state: StreamerState = {
     context,
     pool,
-    viewRadiusChunks: options.viewRadiusChunks ?? WORLD_STREAMING.VIEW_RADIUS_CHUNKS,
+    viewRadiusChunks: radius,
     batcher: createWorldSceneryBatcher(context),
     loaded: new Map(),
     pending: new Map(),
@@ -289,7 +289,7 @@ export function createWorldChunkStreamer(
     far: createWorldFarTerrain(
       scene,
       layout,
-      context.material,
+      material,
       options.view ?? view,
       (cx, cz) => state.loaded.has(chunkId({ cx, cz })),
       pool ? { pool } : {},
@@ -299,6 +299,7 @@ export function createWorldChunkStreamer(
     lastZ: spawn.z,
     headingX: 0,
     headingZ: 1,
+    wantedAround: createWantedChunksReader(radius),
   };
   return buildStreamerHandle(state);
 }

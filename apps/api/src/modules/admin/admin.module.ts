@@ -7,5 +7,6 @@ import { AdminService } from './admin.service';
 @Module({
   controllers: [AdminController],
   providers: [AdminRepository, AdminMfaGuard, AdminService],
+  exports: [AdminRepository, AdminMfaGuard],
 })
 export class AdminModule {}

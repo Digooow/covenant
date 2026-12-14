@@ -17,7 +17,9 @@ const LAP_TOLERANCE_M = 50;
 
 describe('world-map-layout (mundo sem borda)', () => {
   it('falls back to the default world for unknown map ids', () => {
-    expect(getWorldMapLayout('mapa-inexistente')).toBe(layout);
+    expect(
+      getWorldMapLayout('mapa-inexistente' as unknown as Parameters<typeof getWorldMapLayout>[0]),
+    ).toBe(layout);
     expect(layout.displayName).toBe('Terras de Porto Alvor');
   });
 

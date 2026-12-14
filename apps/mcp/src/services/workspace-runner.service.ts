@@ -25,6 +25,36 @@ export type AllowedWorkspaceCheck = (typeof ALLOWED_WORKSPACE_CHECKS)[number];
 const MAX_OUTPUT_CHARS = 12_000;
 const CHECK_TIMEOUT_MS = 120_000;
 
+const ALLOWED_WORKSPACE_ENV_KEYS = [
+  'PATH',
+  'HOME',
+  'USERPROFILE',
+  'SYSTEMROOT',
+  'COMSPEC',
+  'NODE_ENV',
+  'TMP',
+  'TEMP',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'LANG',
+  'LC_ALL',
+  'CI',
+  'COVENANT_REPO_ROOT',
+] as const;
+
+export function buildSanitizedWorkspaceEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const sanitized: NodeJS.ProcessEnv = {};
+  for (const key of ALLOWED_WORKSPACE_ENV_KEYS) {
+    const val = sourceEnv[key];
+    if (typeof val === 'string' && val.length > 0) {
+      sanitized[key] = val;
+    }
+  }
+  return sanitized;
+}
+
 function resolveNpmCli(repoRoot: string): { readonly bin: string; readonly prefix: string[] } {
   const bundled = path.join(
     path.dirname(process.execPath),
@@ -62,10 +92,17 @@ export async function runAllowlistedWorkspaceCheck(
   readonly ok: boolean;
   readonly output: string;
 }> {
+  if (
+    process.env['NODE_ENV'] === 'production' &&
+    process.env['COVENANT_MCP_ALLOW_WORKSPACE_CHECK'] !== 'true'
+  ) {
+    throw new Error('run_workspace_check is disabled in production environments.');
+  }
   const { bin, prefix } = resolveNpmCli(repoRoot);
   try {
     const { stdout, stderr } = await execFileAsync(bin, [...prefix, 'run', checkName], {
       cwd: repoRoot,
+      env: buildSanitizedWorkspaceEnv(),
       timeout: CHECK_TIMEOUT_MS,
       maxBuffer: 8 * 1024 * 1024,
       shell: false,

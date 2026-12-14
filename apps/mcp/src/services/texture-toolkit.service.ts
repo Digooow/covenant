@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  ALLOWED_PUBLIC_ASSETS_PREFIX,
   ALLOWED_TEXTURE_WRITE_PREFIX,
   resolveSafeWorkspacePath,
   toPosixRelative,
@@ -8,6 +9,9 @@ import {
 
 const TEXTURE_EXTENSIONS = new Set(['.webp', '.png', '.jpg', '.jpeg', '.svg', '.ktx2']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const MAX_SCAN_FILES = 500;
+const MAX_SCAN_DEPTH = 6;
+const MAX_GENERATED_SVG_FILES = 100;
 
 export type ProceduralTexturePattern =
   'grid' | 'hex-holo' | 'metal-brushed' | 'scanline-hud' | 'checker-uv';
@@ -98,11 +102,17 @@ function buildTextureWarnings(
   return warnings;
 }
 
-function collectFilesRecursive(dirPath: string, out: string[] = []): string[] {
+function collectFilesRecursive(dirPath: string, out: string[] = [], depth = 0): string[] {
+  if (depth > MAX_SCAN_DEPTH || out.length >= MAX_SCAN_FILES) {
+    return out;
+  }
   for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    if (out.length >= MAX_SCAN_FILES) {
+      break;
+    }
     const full = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      collectFilesRecursive(full, out);
+      collectFilesRecursive(full, out, depth + 1);
     } else if (TEXTURE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       out.push(full);
     }
@@ -117,6 +127,7 @@ export function inspectTextureDirectory(
   const { fullPath, relativePosix } = resolveSafeWorkspacePath({
     repoRoot,
     relativePath: relativeDir,
+    allowedPrefixes: [ALLOWED_PUBLIC_ASSETS_PREFIX],
   });
   const files = collectFilesRecursive(fullPath).sort((a, b) => a.localeCompare(b));
 
@@ -229,6 +240,9 @@ export function generateProceduralTextureAsset(params: {
 
   let writtenPath: string | null = null;
   if (params.outputRelativePath) {
+    if (process.env['NODE_ENV'] === 'production') {
+      throw new Error('Procedural texture disk writes are disabled in production.');
+    }
     const { fullPath, relativePosix } = resolveSafeWorkspacePath({
       repoRoot: params.repoRoot,
       relativePath: params.outputRelativePath,
@@ -237,7 +251,14 @@ export function generateProceduralTextureAsset(params: {
     if (!relativePosix.endsWith('.svg')) {
       throw new Error('Procedural texture output file must use .svg extension.');
     }
-    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    const outDir = path.dirname(fullPath);
+    fs.mkdirSync(outDir, { recursive: true });
+    const existingSvgCount = fs
+      .readdirSync(outDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.svg')).length;
+    if (existingSvgCount >= MAX_GENERATED_SVG_FILES && !fs.existsSync(fullPath)) {
+      throw new Error(`Generated texture cap (${MAX_GENERATED_SVG_FILES}) reached.`);
+    }
     fs.writeFileSync(fullPath, svg, 'utf8');
     writtenPath = relativePosix;
   }

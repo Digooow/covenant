@@ -11,7 +11,17 @@ import {
   detectWorldPerfBottleneck,
   roundPerf,
 } from '../../../core/engine-ports/world-perf.port';
-import type { WorldStreamerPerfStats } from './world-chunk-streamer';
+
+export interface WorldStreamerPerfStats {
+  readonly loadedChunks: number;
+  readonly farTiles: number;
+  readonly sceneryObjects: number;
+  readonly chunkBuildsTotal: number;
+  readonly lastChunkMs: number;
+  readonly maxChunkMs: number;
+  readonly lastColliderMs: number;
+  readonly lastFarTileMs: number;
+}
 
 const BYTES_PER_MIB = 1024 * 1024;
 

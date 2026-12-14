@@ -13,6 +13,12 @@ const WEB_ONLY_PREFIXES = ['apps/web/'];
 const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
 const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/', 'assets/krita-imagens/'];
 const API_IMAGE_DOCS = new Set(['AGENTS.md', 'README.md']);
+const API_SHARED_WEB_FILES = new Set(['apps/web/src/styles/_tokens.scss']);
+const API_SHARED_WEB_PREFIXES = [
+  'apps/web/public/assets/models/',
+  'apps/web/public/assets/textures/',
+  'apps/web/public/assets/game/',
+];
 
 const startsWithAny = (file, prefixes) => prefixes.some((prefix) => file.startsWith(prefix));
 
@@ -20,12 +26,18 @@ const isDocsFile = (file) => startsWithAny(file, DOCS_PREFIXES) || file.endsWith
 
 const shipsInsideApiImage = (file) => file.startsWith('docs/') || API_IMAGE_DOCS.has(file);
 
+const isSharedWebAssetForApi = (file) =>
+  API_SHARED_WEB_FILES.has(file) || startsWithAny(file, API_SHARED_WEB_PREFIXES);
+
 function classifyFile(file, mode) {
   if (mode === CHANGE_MODE.DEPLOY && shipsInsideApiImage(file)) {
     return { api: true, web: false };
   }
   if (isDocsFile(file)) {
     return { api: false, web: false };
+  }
+  if (isSharedWebAssetForApi(file)) {
+    return { api: true, web: true };
   }
   if (startsWithAny(file, WEB_ONLY_PREFIXES)) {
     return { api: false, web: true };
@@ -43,7 +55,10 @@ export function resolveChangedAreas(files, mode = CHANGE_MODE.CI) {
   return files.reduce(
     (areas, file) => {
       const fileAreas = classifyFile(file, mode);
-      return { api: areas.api || fileAreas.api, web: areas.web || fileAreas.web };
+      return {
+        api: areas.api || fileAreas.api,
+        web: areas.web || fileAreas.web,
+      };
     },
     { api: false, web: false },
   );
@@ -109,6 +124,14 @@ async function collectChangeContext({ eventName, event, repo, token }) {
       detectPushFromMergedPullRequest(repo, event.after, token),
     ]);
     return { files, prMerge };
+  }
+  if (eventName === 'workflow_run' && event.workflow_run?.head_sha) {
+    const commit = await githubGet(`/repos/${repo}/commits/${event.workflow_run.head_sha}`, token);
+    const files = (commit.files ?? []).map((entry) => entry.filename);
+    return {
+      files: files.length >= COMPARE_FILE_CAP ? [] : files,
+      prMerge: false,
+    };
   }
   return { files: [], prMerge: false };
 }

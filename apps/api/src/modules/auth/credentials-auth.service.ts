@@ -127,9 +127,10 @@ export class CredentialsAuthService implements OnModuleInit {
       (await this.redis.getString(attemptKey)) ?? '0',
     );
     if (currentAttempts >= LOGIN_MAX_FAILURES) {
+      const ipHash = this.crypto.sha256Hex(clientIp).slice(0, 12);
       this.logger.emitEvent(
         'warn',
-        `Login rate guard blocked excessive failed attempts from ${clientIp}`,
+        `Login rate guard blocked excessive failed attempts (ipHash=${ipHash})`,
         {
           context: CredentialsAuthService.name,
           errorCode: 'LOGIN_RATE_LIMIT_HIT',

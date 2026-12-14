@@ -52,8 +52,8 @@ describe('AdminService', () => {
         usedMemoryHuman: '1.2M',
         dbSize: 42,
         hitRatio: 0.92,
-        namespaces: [{ prefix: 'covenant:', keysCount: 15, sensitive: false }],
-        sampleKeys: [{ key: 'covenant:ai:budget:1', ttlSec: 600 }],
+        namespaces: [{ prefix: 'world:', keysCount: 15, sensitive: false }],
+        sampleKeys: [{ key: 'world:presence:atlas', ttlSec: 600 }],
         cachedAt: new Date().toISOString(),
       }),
       unlinkCachePrefix: jest.fn().mockResolvedValue(4),
@@ -147,12 +147,12 @@ describe('AdminService', () => {
 
     await service.getRedisSummary(
       ACTOR,
-      { prefix: 'covenant:', limit: 25 },
+      { prefix: 'world:', limit: 25 },
       'trace-1',
     );
     await service.getRedisSummary(
       ACTOR,
-      { prefix: 'covenant:', limit: 25 },
+      { prefix: 'world:', limit: 25 },
       'trace-2',
     );
     expect(redis.inspectAdminSummary).toHaveBeenCalledTimes(2);
@@ -190,11 +190,11 @@ describe('AdminService', () => {
 
     const purge = await service.purgeRedisCache(
       ACTOR,
-      { confirm: true, prefix: 'covenant:cache:' },
+      { confirm: true, prefix: 'world:presence:' },
       't-2',
     );
-    expect(purge).toEqual({ unlinkedCount: 4, prefix: 'covenant:cache:' });
-    expect(redis.unlinkCachePrefix).toHaveBeenCalledWith('covenant:cache:');
+    expect(purge).toEqual({ unlinkedCount: 4, prefix: 'world:presence:' });
+    expect(redis.unlinkCachePrefix).toHaveBeenCalledWith('world:presence:');
     expect(auditTrail.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'admin.redis.cache.purged' }),
     );

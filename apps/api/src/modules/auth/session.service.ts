@@ -55,7 +55,6 @@ export class SessionService {
     readonly sessionCookieName: string;
     readonly refreshCookieName: string;
     readonly oauthBindCookieName: string;
-    readonly secure: boolean;
     readonly sameSite: 'lax' | 'strict' | 'none';
     readonly domain?: string;
   } {
@@ -81,7 +80,6 @@ export class SessionService {
       oauthBindCookieName: secure
         ? '__Secure-covenant_oauth_bind'
         : 'covenant_oauth_bind',
-      secure,
       sameSite,
       ...(domain ? { domain } : {}),
     };

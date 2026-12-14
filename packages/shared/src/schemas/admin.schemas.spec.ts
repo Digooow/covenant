@@ -23,13 +23,14 @@ describe('admin and ops:admin shared schemas', () => {
       false,
     );
     expect(AdminDatabaseQuerySchema.safeParse({ extraField: 'sql' }).success).toBe(false);
-    expect(AdminRedisQuerySchema.safeParse({ prefix: 'session:' }).success).toBe(true);
+    expect(AdminDatabaseQuerySchema.safeParse({ offset: 99_999 }).success).toBe(false);
+    expect(AdminRedisQuerySchema.safeParse({ prefix: 'sess:' }).success).toBe(true);
     expect(AdminRedisQuerySchema.safeParse({ prefix: '*' }).success).toBe(false);
+    expect(AdminRedisPurgeInputSchema.safeParse({ confirm: true, prefix: 'sess:' }).success).toBe(
+      false,
+    );
     expect(
-      AdminRedisPurgeInputSchema.safeParse({ confirm: true, prefix: 'session:' }).success,
-    ).toBe(false);
-    expect(
-      AdminRedisPurgeInputSchema.safeParse({ confirm: true, prefix: 'covenant:cache:' }).success,
+      AdminRedisPurgeInputSchema.safeParse({ confirm: true, prefix: 'world:presence:' }).success,
     ).toBe(true);
   });
 

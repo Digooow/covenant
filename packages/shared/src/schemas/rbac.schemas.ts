@@ -21,14 +21,13 @@ const PLAYER_BASE_SCOPES: readonly PermissionScope[] = [
   'account:manage',
   'character:read',
   'character:write',
-  'devkit:run',
 ];
 
 export const ROLE_DEFAULT_SCOPES: Readonly<Record<AccountRole, readonly PermissionScope[]>> = {
   VISITOR: ['world:read'],
   PLAYER: PLAYER_BASE_SCOPES,
   MODERATOR: [...PLAYER_BASE_SCOPES, 'ops:audit'],
-  ADMIN: [...PLAYER_BASE_SCOPES, 'ops:audit', 'ops:admin'],
+  ADMIN: [...PLAYER_BASE_SCOPES, 'ops:audit', 'ops:admin', 'devkit:run'],
 };
 
 export function hasRequiredRole(

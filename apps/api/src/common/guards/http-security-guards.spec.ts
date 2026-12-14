@@ -13,6 +13,7 @@ import type { RequestWithAccount } from '../decorators/current-account.decorator
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
 import { CsrfOriginGuard } from './csrf-origin.guard';
+import { RedisThrottlerStorage } from './redis-throttler.storage';
 import { SessionAuthGuard, readSessionCookie } from './session-auth.guard';
 import { AccountThrottlerGuard } from './account-throttler.guard';
 
@@ -168,6 +169,20 @@ describe('HTTP Security Guards (SessionAuthGuard, CsrfOriginGuard, AccountThrott
       ),
     ).toThrow(ForbiddenException);
 
+    expect(
+      guard.canActivate(
+        createHttpContext(
+          makeReq({
+            method: 'POST',
+            headers: {
+              'sec-fetch-site': 'cross-site',
+              origin: 'https://covenant.pages.dev',
+            },
+          }),
+        ),
+      ),
+    ).toBe(true);
+
     expect(() =>
       guard.canActivate(
         createHttpContext(
@@ -219,5 +234,42 @@ describe('HTTP Security Guards (SessionAuthGuard, CsrfOriginGuard, AccountThrott
       'ip:192.168.1.5',
     );
     expect(await throttler.getTracker({ ip: '' })).toBe('ip:unknown');
+  });
+
+  it('enforces bounded in-memory rate limit fallback when Redis throws', async () => {
+    const logger = new StructuredLoggerService();
+    jest.spyOn(logger, 'emitEvent').mockImplementation(() => undefined);
+    const storage = new RedisThrottlerStorage(
+      {
+        incrementThrottle: jest.fn().mockRejectedValue(new Error('Redis down')),
+      } as never,
+      logger,
+    );
+
+    const first = await storage.increment(
+      'ip:1.2.3.4',
+      60_000,
+      2,
+      30_000,
+      'default',
+    );
+    const second = await storage.increment(
+      'ip:1.2.3.4',
+      60_000,
+      2,
+      30_000,
+      'default',
+    );
+    const third = await storage.increment(
+      'ip:1.2.3.4',
+      60_000,
+      2,
+      30_000,
+      'default',
+    );
+    expect(first.isBlocked).toBe(false);
+    expect(second.isBlocked).toBe(false);
+    expect(third.isBlocked).toBe(true);
+    expect(third.timeToBlockExpire).toBeGreaterThan(0);
   });
 });

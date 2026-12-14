@@ -170,12 +170,13 @@ export type MfaChallengeVerifyInput = z.infer<typeof MfaChallengeVerifySchema>;
 export const DisableTotpSchema = z
   .object({
     currentPassword: z.string().min(1).max(128).optional(),
-    code: z.string().trim().min(6).max(16).optional(),
+    code: z
+      .string()
+      .trim()
+      .min(6, 'Informe o código TOTP de 6 dígitos ou um código de backup.')
+      .max(16),
   })
-  .strict()
-  .refine((val) => Boolean(val.currentPassword || val.code), {
-    message: 'Informe sua senha atual ou um código TOTP/backup para desativar.',
-  });
+  .strict();
 
 export type DisableTotpInput = z.infer<typeof DisableTotpSchema>;
 
@@ -290,6 +291,20 @@ export const AccountCharacterExportSummarySchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const AccountBookExportSummarySchema = z.object({
+  id: z.uuid(),
+  title: z.string().min(1),
+  status: z.string().min(1),
+  createdAt: z.iso.datetime(),
+});
+
+export const AccountDevkitThreadExportSummarySchema = z.object({
+  id: z.uuid(),
+  title: z.string().min(1),
+  status: z.string().min(1),
+  createdAt: z.iso.datetime(),
+});
+
 export const AccountDataExportSchema = z.object({
   exportedAt: z.iso.datetime(),
   account: AccountProfileSchema,
@@ -302,6 +317,8 @@ export const AccountDataExportSchema = z.object({
   ),
   passkeys: z.array(PasskeySummarySchema),
   characters: z.array(AccountCharacterExportSummarySchema),
+  books: z.array(AccountBookExportSummarySchema).optional().default([]),
+  devkitThreads: z.array(AccountDevkitThreadExportSummarySchema).optional().default([]),
 });
 
 export type AccountDataExport = z.infer<typeof AccountDataExportSchema>;

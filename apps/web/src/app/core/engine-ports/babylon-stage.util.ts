@@ -144,11 +144,16 @@ export function resizeBabylonCanvas(
   minHeight = 200,
 ): void {
   const parent = canvas.parentElement;
-  const width = Math.max(220, canvas.clientWidth || parent?.clientWidth || 320);
-  const height = Math.max(minHeight, canvas.clientHeight || parent?.clientHeight || 260);
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
+  if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+    const width = Math.max(220, parent?.clientWidth || 320);
+    const height = Math.max(minHeight, parent?.clientHeight || 260);
+    const dpr = 1 / Math.max(engine.getHardwareScalingLevel(), 0.25);
+    const scaledWidth = Math.round(width * dpr);
+    const scaledHeight = Math.round(height * dpr);
+    if (canvas.width !== scaledWidth || canvas.height !== scaledHeight) {
+      canvas.width = scaledWidth;
+      canvas.height = scaledHeight;
+    }
   }
   engine.resize();
 }

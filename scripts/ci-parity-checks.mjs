@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { validateAuditSecurityInvariants } from './audit-parity-checks.mjs';
 import { validateApiDockerfileBuildContext } from './docker-parity-checks.mjs';
 import { scanRepositorySecrets } from './secrets-parity-checks.mjs';
 import {
@@ -186,6 +187,7 @@ function runSecretChecks(failures) {
   const errors = [
     ...findings.map((f) => `[secrets:${f.rule}] ${f.file}:${f.line}`),
     ...validateCodeqlSecurityInvariants(REPO_ROOT),
+    ...validateAuditSecurityInvariants(REPO_ROOT),
   ];
   if (errors.length > 0) failures.push(...errors);
   else

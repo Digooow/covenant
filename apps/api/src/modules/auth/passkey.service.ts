@@ -92,7 +92,7 @@ export class PasskeyService {
       })),
       authenticatorSelection: {
         residentKey: 'preferred',
-        userVerification: 'preferred',
+        userVerification: 'required',
       },
     });
 
@@ -123,7 +123,7 @@ export class PasskeyService {
       expectedChallenge,
       expectedOrigin: this.getAllowedOrigins(),
       expectedRPID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
-      requireUserVerification: false,
+      requireUserVerification: true,
     }).catch(() => {
       throw new BadRequestException(
         'Falha na verificação criptográfica da Passkey.',
@@ -179,7 +179,7 @@ export class PasskeyService {
 
     const options = await generateAuthenticationOptions({
       rpID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
-      userVerification: 'preferred',
+      userVerification: 'required',
       ...(allowCredentials ? { allowCredentials } : {}),
     });
 
@@ -251,7 +251,7 @@ export class PasskeyService {
       expectedChallenge,
       expectedOrigin: this.getAllowedOrigins(),
       expectedRPID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
-      requireUserVerification: false,
+      requireUserVerification: true,
       credential: {
         id: passkey.credentialId,
         publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')),
@@ -273,7 +273,7 @@ export class PasskeyService {
     expectedAccountId: string | null,
     currentRawSid?: string,
   ): Promise<PasskeyLoginResult> {
-    let activeSid = currentRawSid;
+    let activeSid: string | undefined;
     let familyId: string = randomUUID();
     let mfaMethods: readonly MfaMethod[] = ['passkey'];
 
@@ -285,6 +285,8 @@ export class PasskeyService {
         familyId = promoted.familyId;
         mfaMethods = promoted.mfaMethods;
       }
+    } else if (currentRawSid) {
+      await this.sessionService.revokeByRawSid(currentRawSid);
     }
 
     if (!activeSid) {

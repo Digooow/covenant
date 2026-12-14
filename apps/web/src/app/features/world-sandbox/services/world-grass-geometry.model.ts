@@ -32,25 +32,25 @@ const TURF = {
   WIDTH_SPAN_M: 0.016,
   LEAN_MIN_M: 0.14,
   LEAN_SPAN_M: 0.12,
-  BROAD_LEAVES: 4,
+  BROAD_LEAVES: 3,
 } as const;
 
 const FLOWER = {
-  STEMS: 4,
+  STEMS: 3,
   PETAL_PAINT: 1,
   CENTER_PAINT: 2,
 } as const;
 
 const FERN = {
-  FRONDS: 8,
-  SEGMENTS: 8,
+  FRONDS: 6,
+  SEGMENTS: 5,
   LENGTH_MIN_M: 0.58,
   LENGTH_SPAN_M: 0.32,
   RISE_MIN_M: 0.36,
   RISE_SPAN_M: 0.26,
   DROOP: 0.9,
   ARCH: 0.9,
-  LEAFLET_SHARE: 0.14,
+  LEAFLET_SHARE: 0.17,
   LEAFLET_FORWARD: 0.35,
   LEAFLET_SAG: 0.25,
   UV_BASE: 0.25,
@@ -108,7 +108,7 @@ export function lowTurfGeometry(blades: number, widen = 1): PlantGeometry {
         (TURF.LEAN_MIN_M + seededUnit(i + 105) * TURF.LEAN_SPAN_M) * Math.sqrt(widen),
       ],
       seededUnit(i + 121) * Math.PI * 2,
-      2,
+      1,
     );
   }
   for (let i = 0; i < TURF.BROAD_LEAVES; i += 1) {
@@ -147,7 +147,7 @@ function pushWildBlossom(geo: PlantGeometry, top: Vec3, radius: number, petals: 
 }
 
 export function flowerGeometry(): PlantGeometry {
-  const geo = grassClumpGeometry(FLOWER.STEMS);
+  const geo = grassClumpGeometry(FLOWER.STEMS, 1, 1);
   const stems: readonly [Vec3, number, number, number, number][] = [
     [[0.02, 0, 0.01], 0.36, 0.04, 0.4, 0.042],
     [[-0.03, 0, 0.02], 0.29, 0.05, 2.3, 0.034],
@@ -163,7 +163,7 @@ export function flowerGeometry(): PlantGeometry {
       paint: 0,
     });
     const top = pushCrossedStem(geo, base, [height, 0.007, lean, yaw]);
-    pushWildBlossom(geo, top, radius, 5);
+    pushWildBlossom(geo, top, radius, 4);
   }
   return geo;
 }

@@ -2,6 +2,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
 import type { WorldGenPool } from './world-gen.pool';
+import type { GrassRingName } from './world-gen.protocol';
 import {
   type GrassRing,
   type StoredGrassTile,
@@ -28,6 +29,12 @@ export const GRASS_STREAMING = {
   GRASS_PRIORITY_BASE: 50,
 } as const;
 
+const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
+  near: 4,
+  far: 2,
+  horizon: 2,
+};
+
 interface ReadyGrassTile {
   readonly key: string;
   readonly ring: GrassRing;
@@ -52,7 +59,7 @@ interface GrassFieldState {
   readonly nearTiles: Set<StoredGrassTile>;
   readonly sectorMeshes: Map<string, Map<string, Mesh>>;
   readonly sectorRings: Map<string, GrassRing>;
-  readonly nearFlowerMeshes: Map<number, Mesh>;
+  readonly nearFlowerMeshes: Map<string, Mesh>;
   readonly dirtySectors: Set<string>;
   readonly pending: Map<string, () => void>;
   readonly ready: ReadyGrassTile[];
@@ -75,7 +82,7 @@ function storeGrassTile(
     state.sectorTiles.get(prev.sectorKey)?.delete(prev);
     state.nearTiles.delete(prev);
   }
-  const sectorKey = sectorKeyFor(ring.name, tile, GRASS_STREAMING.SECTOR_TILES);
+  const sectorKey = sectorKeyFor(ring.name, tile, SECTOR_TILES_BY_RING[ring.name]);
   const entry: StoredGrassTile = { ring, tile, sectorKey, scatter };
   state.tiles.set(key, entry);
   let members = state.sectorTiles.get(sectorKey);

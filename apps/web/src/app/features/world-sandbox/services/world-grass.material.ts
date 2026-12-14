@@ -53,6 +53,10 @@ void main(void) {
   float radialJitter = (fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 18.0;
   float dist = max(0.0, distance(root.xz, focusPos.xz) + radialJitter);
   float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist));
+  if (shrink <= 0.001) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   vEdge = smoothstep(fade.z * 0.72, fade.w, dist) * edgeBlend;
   vec3 local = position;
   local.y *= shrink;

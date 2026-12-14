@@ -263,10 +263,10 @@ export function scatterGrassTile(
       const cz = tile.tz * tileM + (sz + 0.5) * sampleM;
       const cell: CellContext = { cx, cz, ...merged, road, grid, profile };
       scatterGrass(cell, writers.grass);
-      scatterLowGrass(cell, writers.grass);
-      if (!far || profile.lowPerM2 >= 1) scatterTurf(cell, writers.turf);
-      scatterFlowers(cell, writers.flowers, far);
-      scatterFerns(cell, writers.ferns);
+      if (cell.profile.lowPerM2 > 0) scatterLowGrass(cell, writers.grass);
+      if (!far && cell.profile.lowPerM2 > 0) scatterTurf(cell, writers.turf);
+      if (cell.profile.flowersPerM2 > 0) scatterFlowers(cell, writers.flowers, far);
+      if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
     }
   }
   return {

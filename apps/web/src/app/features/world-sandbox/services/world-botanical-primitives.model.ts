@@ -95,36 +95,44 @@ export function pushArchedBlade(
   segments = 3,
   uvPaint = 0,
 ): void {
+  const segs = Math.max(1, segments);
   const [height, width, lean] = size;
   const start = geo.positions.length / 3;
   const dx = Math.cos(yaw);
   const dz = Math.sin(yaw);
-  for (let i = 0; i <= segments; i += 1) {
-    const t = i / segments;
+  const [nx, ny, nz] = normalized(-dz * BLADE_NORMAL_SIDE, 1, dx * BLADE_NORMAL_SIDE);
+  for (let i = 0; i < segs; i += 1) {
+    const t = i / segs;
     const half = width * (1 - t * BLADE_TIP_NARROW);
     const bend = lean * t * t;
     const cx = base[0] - dz * bend;
     const cz = base[2] + dx * bend;
     const y = base[1] + height * t;
     geo.positions.push(cx - dx * half, y, cz - dz * half, cx + dx * half, y, cz + dz * half);
-    const [nx, ny, nz] = normalized(-dz * BLADE_NORMAL_SIDE, 1, dx * BLADE_NORMAL_SIDE);
     geo.normals.push(nx, ny, nz, nx, ny, nz);
     geo.uvs.push(uvPaint, t, uvPaint, t);
   }
-  for (let i = 0; i < segments; i += 1) {
+  const tipIdx = start + segs * 2;
+  geo.positions.push(base[0] - dz * lean, base[1] + height, base[2] + dx * lean);
+  geo.normals.push(nx, ny, nz);
+  geo.uvs.push(uvPaint, 1);
+  for (let i = 0; i < segs - 1; i += 1) {
     const a = start + i * 2;
     geo.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
+  const last = start + (segs - 1) * 2;
+  geo.indices.push(last, last + 1, tipIdx);
 }
 
 export function pushCrossedStem(
   geo: PlantGeometry,
   base: Vec3,
   spec: readonly [height: number, width: number, lean: number, yaw: number],
+  segments = 2,
 ): Vec3 {
   const [height, width, lean, yaw] = spec;
-  pushArchedBlade(geo, base, [height, width, lean], yaw, 3, 0);
-  pushArchedBlade(geo, base, [height, width, lean], yaw + Math.PI / 2, 3, 0);
+  pushArchedBlade(geo, base, [height, width, lean], yaw, segments, 0);
+  pushArchedBlade(geo, base, [height, width, lean], yaw + Math.PI / 2, segments, 0);
   return [base[0] - Math.sin(yaw) * lean, base[1] + height, base[2] + Math.cos(yaw) * lean];
 }
 
@@ -134,36 +142,24 @@ export function pushCurvedLeaf(geo: PlantGeometry, origin: Vec3, shape: LeafShap
   const fz = Math.sin(shape.yaw);
   const sx = -fz;
   const sz = fx;
-  const steps = 3;
-  const centerPts: Vec3[] = [];
-  const leftPts: Vec3[] = [];
-  const rightPts: Vec3[] = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const reach = shape.length * t;
-    const y = origin[1] + shape.arch * Math.sin(t * Math.PI * 0.72) - shape.droop * t * t;
-    const cx = origin[0] + fx * reach;
-    const cz = origin[2] + fz * reach;
-    const w = shape.width * Math.sin(Math.pow(t, 0.7) * Math.PI * 0.92);
-    const ridgeLift = w * 0.24;
-    centerPts.push([cx, y + ridgeLift * 0.35, cz]);
-    leftPts.push([cx + sx * w, y + ridgeLift, cz + sz * w]);
-    rightPts.push([cx - sx * w, y + ridgeLift, cz - sz * w]);
-  }
-  for (let i = 0; i < steps; i += 1) {
-    const uv0: Uv2 = [paint, 0.15 + (i / steps) * 0.65];
-    const uv1: Uv2 = [paint, 0.15 + ((i + 1) / steps) * 0.65];
-    const c0 = centerPts[i] ?? origin;
-    const c1 = centerPts[i + 1] ?? origin;
-    const l0 = leftPts[i] ?? origin;
-    const l1 = leftPts[i + 1] ?? origin;
-    const r0 = rightPts[i] ?? origin;
-    const r1 = rightPts[i + 1] ?? origin;
-    pushTriangle(geo, [c0, l0, c1], [uv0, uv0, uv1]);
-    pushTriangle(geo, [l0, l1, c1], [uv0, uv1, uv1]);
-    pushTriangle(geo, [c0, c1, r0], [uv0, uv1, uv0]);
-    pushTriangle(geo, [r0, c1, r1], [uv0, uv1, uv1]);
-  }
+  const midReach = shape.length * 0.5;
+  const midY = origin[1] + shape.arch * Math.sin(Math.PI * 0.36) - shape.droop * 0.25;
+  const midW = shape.width * Math.sin(Math.pow(0.5, 0.7) * Math.PI * 0.92);
+  const ridgeLift = midW * 0.24;
+  const midCx = origin[0] + fx * midReach;
+  const midCz = origin[2] + fz * midReach;
+  const midC: Vec3 = [midCx, midY + ridgeLift * 0.35, midCz];
+  const midL: Vec3 = [midCx + sx * midW, midY + ridgeLift, midCz + sz * midW];
+  const midR: Vec3 = [midCx - sx * midW, midY + ridgeLift, midCz - sz * midW];
+  const tipY = origin[1] + shape.arch * Math.sin(Math.PI * 0.72) - shape.droop;
+  const tipC: Vec3 = [origin[0] + fx * shape.length, tipY, origin[2] + fz * shape.length];
+  const uvBase: Uv2 = [paint, 0.15];
+  const uvMid: Uv2 = [paint, 0.48];
+  const uvTip: Uv2 = [paint, 0.8];
+  pushTriangle(geo, [origin, midL, midC], [uvBase, uvMid, uvMid]);
+  pushTriangle(geo, [origin, midC, midR], [uvBase, uvMid, uvMid]);
+  pushTriangle(geo, [midL, tipC, midC], [uvMid, uvTip, uvMid]);
+  pushTriangle(geo, [midC, tipC, midR], [uvMid, uvTip, uvMid]);
 }
 
 export function pushSculptedPetal(geo: PlantGeometry, origin: Vec3, shape: PetalShape): void {
@@ -177,54 +173,29 @@ export function pushSculptedPetal(geo: PlantGeometry, origin: Vec3, shape: Petal
   const midY = origin[1] + fy * mReach - cup * 0.25;
   const tipY = origin[1] + fy * length + cup * 0.6;
   const edgeLift = cup * 0.45;
-  const midC: Vec3 = [origin[0] + fx * mReach, midY, origin[2] + fz * mReach];
-  const midL: Vec3 = [midC[0] + sx * width * 0.62, midY + edgeLift, midC[2] + sz * width * 0.62];
-  const midR: Vec3 = [midC[0] - sx * width * 0.62, midY + edgeLift, midC[2] - sz * width * 0.62];
+  const midCx = origin[0] + fx * mReach;
+  const midCz = origin[2] + fz * mReach;
+  const midL: Vec3 = [midCx + sx * width * 0.62, midY + edgeLift, midCz + sz * width * 0.62];
+  const midR: Vec3 = [midCx - sx * width * 0.62, midY + edgeLift, midCz - sz * width * 0.62];
   const tipC: Vec3 = [origin[0] + fx * length, tipY, origin[2] + fz * length];
-  const tipL: Vec3 = [
-    tipC[0] + sx * width * 0.28,
-    tipY + edgeLift * 0.5,
-    tipC[2] + sz * width * 0.28,
-  ];
-  const tipR: Vec3 = [
-    tipC[0] - sx * width * 0.28,
-    tipY + edgeLift * 0.5,
-    tipC[2] - sz * width * 0.28,
-  ];
   const uvBase: Uv2 = [paint, 0.55];
   const uvMid: Uv2 = [paint, 0.8];
   const uvTip: Uv2 = [paint, 1];
-  pushTriangle(geo, [origin, midL, midC], [uvBase, uvMid, uvMid]);
-  pushTriangle(geo, [origin, midC, midR], [uvBase, uvMid, uvMid]);
-  pushTriangle(geo, [midL, tipL, tipC], [uvMid, uvTip, uvTip]);
-  pushTriangle(geo, [midL, tipC, midC], [uvMid, uvTip, uvMid]);
-  pushTriangle(geo, [midC, tipC, tipR], [uvMid, uvTip, uvTip]);
-  pushTriangle(geo, [midC, tipR, midR], [uvMid, uvTip, uvMid]);
+  pushTriangle(geo, [origin, midL, tipC], [uvBase, uvMid, uvTip]);
+  pushTriangle(geo, [origin, tipC, midR], [uvBase, uvTip, uvMid]);
 }
 
 export function pushDomedDisk(geo: PlantGeometry, centre: Vec3, shape: DomeShape): void {
   const { radius, height, segments, paint } = shape;
+  const segs = Math.max(4, Math.min(5, segments));
   const apexIdx = geo.positions.length / 3;
   geo.positions.push(centre[0], centre[1] + height, centre[2]);
   geo.normals.push(0, 1, 0);
   geo.uvs.push(paint, 1);
 
-  const midRadius = radius * 0.62;
-  const midY = centre[1] + height * 0.65;
-  const midStart = geo.positions.length / 3;
-  for (let i = 0; i < segments; i += 1) {
-    const a = (i / segments) * Math.PI * 2;
-    const cx = Math.cos(a);
-    const cz = Math.sin(a);
-    geo.positions.push(centre[0] + cx * midRadius, midY, centre[2] + cz * midRadius);
-    const [nx, ny, nz] = normalized(cx * 0.5, 0.86, cz * 0.5);
-    geo.normals.push(nx, ny, nz);
-    geo.uvs.push(paint, 0.85);
-  }
-
   const rimStart = geo.positions.length / 3;
-  for (let i = 0; i < segments; i += 1) {
-    const a = (i / segments) * Math.PI * 2;
+  for (let i = 0; i < segs; i += 1) {
+    const a = (i / segs) * Math.PI * 2;
     const cx = Math.cos(a);
     const cz = Math.sin(a);
     geo.positions.push(centre[0] + cx * radius, centre[1], centre[2] + cz * radius);
@@ -233,19 +204,9 @@ export function pushDomedDisk(geo: PlantGeometry, centre: Vec3, shape: DomeShape
     geo.uvs.push(paint, 0.62);
   }
 
-  for (let i = 0; i < segments; i += 1) {
-    const next = (i + 1) % segments;
-    geo.indices.push(
-      apexIdx,
-      midStart + i,
-      midStart + next,
-      midStart + i,
-      rimStart + i,
-      rimStart + next,
-      midStart + i,
-      rimStart + next,
-      midStart + next,
-    );
+  for (let i = 0; i < segs; i += 1) {
+    const next = (i + 1) % segs;
+    geo.indices.push(apexIdx, rimStart + i, rimStart + next);
   }
 }
 

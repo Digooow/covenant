@@ -70,31 +70,31 @@ const farProfile = (
 
 export const GROUND_COVER_RULES = {
   SHORE_MARGIN_M: 0.2,
-  FAR_WIDEN: 1.9,
-  HORIZON_WIDEN: 2.65,
-  CROSSFADE_M: 22,
-  FLOWERS_PER_M2: 3.1,
+  FAR_WIDEN: 2.1,
+  HORIZON_WIDEN: 2.8,
+  CROSSFADE_M: 14,
+  FLOWERS_PER_M2: 2.8,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([64, 20, 16, 14], 1.45, 1.25, 0.65),
-  balanced: nearProfile([48, 15, 13, 10], 1.1, 0.85, 0.4),
-  lite: nearProfile([26, 9, 9, 5], 0.55, 0.45, 0),
+  ultra: nearProfile([52, 16, 12, 10], 1.15, 0.9, 0.6),
+  balanced: nearProfile([40, 12, 10, 7], 0.85, 0.65, 0.35),
+  lite: nearProfile([24, 8, 8, 4], 0.45, 0.35, 0),
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([168, 3.4, 8, 1.8], 0.45),
-  balanced: farProfile([118, 2.5, 7, 1.3], 0.32, [FAR_GRID, 1.85]),
-  lite: farProfile([58, 1, 5, 0.5], 0.16, [FAR_GRID, 1.65]),
+  ultra: farProfile([145, 1.8, 6, 0], 0.28),
+  balanced: farProfile([105, 1.3, 5, 0], 0.2, [FAR_GRID, 2]),
+  lite: farProfile([52, 0.75, 4, 0], 0.12, [FAR_GRID, 1.8]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([295, 1.05, 5, 0.6], 0.18, horizon),
-  balanced: farProfile([205, 0.75, 5, 0.42], 0.12, [HORIZON_GRID, 2.5]),
-  lite: farProfile([94, 0.38, 3, 0.25], 0.08, [HORIZON_GRID, 2.2]),
+  ultra: farProfile([245, 0.55, 4, 0], 0, horizon),
+  balanced: farProfile([175, 0.4, 4, 0], 0, [HORIZON_GRID, 2.6]),
+  lite: farProfile([85, 0.25, 3, 0], 0, [HORIZON_GRID, 2.3]),
 };
 
 export interface GroundCover {

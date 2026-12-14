@@ -150,32 +150,53 @@ export function syncSectorMeshes(
   }
 }
 
+const FLOWER_QUADRANT_TILES = 6;
+
+function groupTilesByFlowerQuadrant(
+  nearTiles: readonly StoredGrassTile[],
+): Map<string, StoredGrassTile[]> {
+  const quadrants = new Map<string, StoredGrassTile[]>();
+  for (const entry of nearTiles) {
+    const qx = Math.floor(entry.tile.tx / FLOWER_QUADRANT_TILES);
+    const qz = Math.floor(entry.tile.tz / FLOWER_QUADRANT_TILES);
+    const key = `${qx},${qz}`;
+    const list = quadrants.get(key);
+    if (list) list.push(entry);
+    else quadrants.set(key, [entry]);
+  }
+  return quadrants;
+}
+
 export function syncNearSpeciesFlowers(
   scene: Scene,
   near: GrassRing,
   nearTiles: readonly StoredGrassTile[],
-  flowerMeshes: Map<number, Mesh>,
+  flowerMeshes: Map<string, Mesh>,
 ): void {
   const kits = near.speciesFlowerKits;
   if (!kits) return;
-  const bySpecies = splitFlowersBySpecies(nearTiles.map((entry) => entry.scatter.flowers));
-  for (let speciesId = 0; speciesId < kits.length; speciesId += 1) {
-    const kit = kits[speciesId];
-    const batch = bySpecies.get(speciesId);
-    const prev = flowerMeshes.get(speciesId);
-    if (!kit || !batch || batch.count === 0) {
-      if (prev) {
-        prev.dispose();
-        flowerMeshes.delete(speciesId);
+  const activeKeys = new Set<string>();
+  for (const [quadKey, tiles] of groupTilesByFlowerQuadrant(nearTiles)) {
+    const bySpecies = splitFlowersBySpecies(tiles.map((entry) => entry.scatter.flowers));
+    for (let speciesId = 0; speciesId < kits.length; speciesId += 1) {
+      const kit = kits[speciesId];
+      const batch = bySpecies.get(speciesId);
+      if (!kit || !batch || batch.count === 0) continue;
+      const meshKey = `${quadKey}:${speciesId}`;
+      activeKeys.add(meshKey);
+      const prev = flowerMeshes.get(meshKey);
+      if (prev) updateLayerMesh(prev, kit, batch);
+      else {
+        flowerMeshes.set(
+          meshKey,
+          createLayerMesh(scene, `world-flowers-near-${quadKey}-s${speciesId}`, kit, batch),
+        );
       }
-      continue;
     }
-    if (prev) updateLayerMesh(prev, kit, batch);
-    else {
-      flowerMeshes.set(
-        speciesId,
-        createLayerMesh(scene, `world-flowers-near-s${speciesId}`, kit, batch),
-      );
-    }
+  }
+  for (const [meshKey, prev] of flowerMeshes) {
+    if (activeKeys.has(meshKey)) continue;
+    prev.dispose();
+    flowerMeshes.delete(meshKey);
   }
 }

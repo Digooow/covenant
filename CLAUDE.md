@@ -69,7 +69,7 @@ A request passes through: global session guard (routes are private unless marked
 - `infra/` holds the Prisma, Redis and Kafka services, plus `object-storage.port.ts` with its S3 adapter. Services depend on ports, not concrete infra.
 - `modules/`:
   - `auth` is split by concern: credentials, session issuing and refresh, OTP, TOTP MFA, passkeys/WebAuthn, Google OAuth PKCE, recovery, GDPR/LGPD and an outbox publisher.
-  - The others are `characters`, `devkit-agent`, `events`, `notifications`, `world` (Socket.IO gateway `/ws/world`), `system` (telemetry ingestion) and `health`.
+  - The others are `admin`, `books`, `characters`, `devkit-agent`, `events`, `notifications`, `world` (Socket.IO gateways `/ws/world` and `/ws/world-sync`), `system` (telemetry ingestion) and `health`.
 - Unit tests mock Prisma with `createDeepPrismaMock()` from `src/testing/prisma-mock.helper.ts`.
 
 ### State and concurrency invariants (enforced in review)
@@ -89,7 +89,7 @@ A request passes through: global session guard (routes are private unless marked
 ### Web (`apps/web/src`)
 
 - `app/core/` holds the signal-based stores (`*.store.ts`: auth, audio, quality, world ticker, privacy consent…), interceptors (auth, trace), `authGuard`, telemetry, audio (dual-deck `MusicPlayerService` + `GameAudioDirectorStore`) and `engine-ports/` (Babylon/Havok stage utilities behind an `avatar-stage.port.ts` abstraction).
-- `app/features/` holds the lazy-loaded routes: `title-screen` (`/`), `home-hub` (`/inicio`), `character-studio` (`/personagem`, full-screen 3D), `devkit-agent` (`/devkit`, behind auth), and `under-construction` (`/mundo`, `/combate`).
+- `app/features/` holds the lazy-loaded routes: `title-screen` (`/`), `home-hub` (`/inicio`), `character-studio` (`/personagem`, full-screen 3D), `devkit-agent` (`/devkit`, behind auth + `devkitGuard`), `books` (`/biblioteca`), `world-sandbox` (`/mundo/explorar`), `admin-console` (`/admin`, behind auth + `adminGuard`) and `under-construction` (`/mundo`, `/combate`).
 - Stores and services must not touch the DOM (`document.querySelector`). Use directives and `viewChild`.
 - Styling uses only the `--game-*` tokens in `src/styles/_tokens.scss` and the `.cov-*` primitives. The strict CSP allows no `innerHTML` and no inline scripts.
 - Draco decoders and the Havok WASM are copied into `public/assets` by `scripts/sync-draco-assets.mjs`, which runs automatically as `prestart`/`prebuild`.

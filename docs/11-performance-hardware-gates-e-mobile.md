@@ -19,15 +19,15 @@ Essa experiência real motivou estender a mesma disciplina de desempenho — **o
 
 ---
 
-> **Mundo 3D (`/mundo/explorar`):** o diagnóstico das travadas de 2026-12-08, o que o navegador permite ou limita e o plano por fases (Web Workers, orçamento por quadro, *thin instances*, WebGPU, medidor de FPS e metas por máquina) estão no [doc 29](29-plano-desempenho-do-mundo-3d.md). O *FpsWatchdog* desta seção existe hoje só no Estúdio de Personagem; ligá-lo no mundo é a Fase 5 daquele plano.
+> **Mundo 3D (`/mundo/explorar`):** o diagnóstico das travadas de 2026-12-08, os limites reais do navegador e o plano de desempenho estão no [doc 29](29-plano-desempenho-do-mundo-3d.md). As **Fases 1–5 (`MEL-26`)** e o laboratório **`MEL-27`** (`PerfHUD` + `npm run perf:world`) já foram entregues em `2026-12-13`, com `world-fps-watchdog.ts` ativo também no mundo 3D; restam no roadmap a Fase 6 (`MEL-28`) e o Gate 3 automatizado (`MEL-29`).
 
 ## 2. Detecção Automática de Hardware e Perfis Adaptativos (`ULTRA`, `BALANCED`, `LITE`)
 
-Ao inicializar a plataforma (`apps/web`), o serviço `HardwareDetectorService` inspeciona de forma não bloqueante as capacidades reais do dispositivo do usuário e escolhe o perfil ideal antes de instanciar engines 2D/3D ou baixar assets pesados:
+Ao inicializar a plataforma (`apps/web`), a store [`QualityStore`](../apps/web/src/app/core/stores/quality.store.ts) inspeciona de forma não bloqueante as capacidades reais do dispositivo do usuário e escolhe o perfil ideal antes de instanciar cenas 3D ou baixar assets pesados:
 
 ```mermaid
 flowchart TD
-  Start["Boot da Aplicação"] --> Probe["HardwareDetectorService (CPU, RAM, WebGL, Conexão, Touch)"]
+  Start["Boot da Aplicação"] --> Probe["QualityStore (CPU, RAM, WebGL, GPU integrada, Conexão, Touch)"]
   Probe --> CheckLite{"RAM < 4GB OU saveData OU sem WebGL2 OU reduced-motion?"}
   CheckLite -->|"Sim"| Lite["Perfil LITE (Mobile Fraco / Economia)"]
   CheckLite -->|"Não"| CheckMid{"Mobile Touch OU CPU <= 4 cores?"}
@@ -59,14 +59,14 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Pixel Ratio (`DPR`)** | `Math.min(dpr, 2.0)` | `Math.min(dpr, 1.5)` | `1.0` fixo (reduz pixels renderizados em até 75%) |
 | **Babylon.js 9 + Havok (Personagem / Cenas 3D / Title)** | Glow/PBR + GLSL shaders + `100%` partículas + sombras suaves | Sem *post-processing* pesado, `40%` partículas, materiais PBR/Standard leves | Substituição elegante para visualização 2D CSS/Sprite HD sem contexto WebGL pesado (ou malha mínima sem shader complexo) |
-| **Phaser Overworld** | Ciclo dia/noite com `Light2D` + partículas de chuva/vagalumes + `60–120 FPS` | Iluminação por tintura leve, `30%` partículas, alvo `60 FPS` | Mapa limpo sem filtros por câmera, partículas desligadas, alvo `30–60 FPS` estável |
+| **Mundo 3D (`/mundo/explorar`)** | Splat Top-4 `1024²` (`aniso 4`), sombras suaves, 4 Workers (`world-gen.pool.ts`), horizonte ~2,9 km | Splat Top-4 `512²` (`aniso 2`), `refreshRate = 2`, iGPUs padronizadas em `balanced`, horizonte ~1,9 km | `viewRadiusChunks = 2`, `512²` (`aniso 1`), sem sombras/pós-processamento, horizonte ~480 m |
 | **Assets & Cenários** | Desktop WebP/AVIF (`1920px`, `~300–500 KB`), apenas ativo decodificado | Mobile/Tablet WebP/AVIF (`1080px`, `~150–250 KB`), apenas ativo no DOM | Mobile WebP (`720px–800px`, `< 100 KB`), carregamento único sob demanda |
 
 ### 2.3. Degradação Dinâmica em Tempo de Execução (*FpsWatchdog*)
 
 - Mesmo se um aparelho declarar boas especificações no papel (ex.: modo economia de bateria ativo ou superaquecimento térmico), um monitor leve baseado em janela deslizante de `requestAnimationFrame` observa os quadros durante cenas ativas:
-  - Se quadros consecutivos (~3 segundos) registrarem **média abaixo do alvo** (`< 35 FPS` no Estúdio e `< 45 FPS` planejado no Mundo), o gerenciador reduz o tier em um degrau (`ULTRA -> BALANCED` ou `BALANCED -> LITE`) em tempo real via `QualityStore.downgradeAutoTier()` e notifica discretamente no HUD.
-  - **Estado atual no código:** `advanceStageFpsWatchdog` ([`stage-orbit.util.ts`](../apps/web/src/app/core/engine-ports/stage-orbit.util.ts)) já protege o Estúdio de Personagem (`/personagem`), enquanto a integração em `/mundo/explorar` ([`world-sandbox.renderer.ts`](../apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts)) e a distinção de GPUs integradas em [`QualityStore`](../apps/web/src/app/core/stores/quality.store.ts) fazem parte de **`MEL-26`**.
+  - Se quadros consecutivos (~3 segundos) registrarem **média abaixo do alvo** (`< 35 FPS` no Estúdio e limites críticos no Mundo), o gerenciador reduz a resolução/tier (`ULTRA -> BALANCED` ou `BALANCED -> LITE`) em tempo real via `QualityStore.downgradeAutoTier()` e notifica discretamente no HUD.
+  - **Estado atual no código (`MEL-26` concluído em 2026-12-13):** `advanceStageFpsWatchdog` ([`stage-orbit.util.ts`](../apps/web/src/app/core/engine-ports/stage-orbit.util.ts)) protege o Estúdio de Personagem (`/personagem`), enquanto [`world-fps-watchdog.ts`](../apps/web/src/app/features/world-sandbox/services/world-fps-watchdog.ts) integrado em [`world-sandbox.renderer.ts`](../apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts) e a detecção de GPUs integradas (`isIntegratedWebGlRenderer`) em [`QualityStore`](../apps/web/src/app/core/stores/quality.store.ts) protegem `/mundo/explorar`.
   - O usuário pode fixar manualmente sua preferência (**Auto / Ultra / Balanceado / Lite**) no menu de configurações do HUD.
 
 ---
@@ -82,12 +82,12 @@ Como a plataforma atende Web Desktop e Smartphones modernos ou modestos:
 3. **Pré-Renderização de Microtexturas (*Texture Baking*):**
    - Filtros SVG pesados (`feTurbulence`, `feDiffuseLighting`) não devem ser recalculados pelo navegador sobre elementos com `mix-blend-mode` durante rotações 3D; texturas granuladas de metal e plástico devem ser pré-geradas em bitmap pequeno *tileable* (`96×96` PNG/WebP cacheado) ou *OffscreenCanvas* único no boot.
 4. **Ergonomia Touch-First & Safe Areas:**
-   - Todos os alvos interativos (botões de cenário, dock HUD, slots, D-Pad virtual do Overworld e botões do portátil) respeitam área mínima de toque **`44 × 44 px`** e `touch-action: manipulation` (elimina atraso de `300ms` e zoom acidental por toque duplo).
-   - O Overworld e o Arcade em mobile exibem controles táteis nas laterais respeitando recortes de tela (`env(safe-area-inset-bottom)`, `safe-area-inset-left/right`) e alternando suavemente entre retrato e paisagem.
+   - Todos os alvos interativos (botões de cenário, dock HUD, slots e direcional virtual `cov-world-touch-controls`) respeitam área mínima de toque **`44 × 44 px`** e `touch-action: manipulation` (elimina atraso de `300ms` e zoom acidental por toque duplo).
+   - O mundo 3D (`/mundo/explorar`) em mobile exibe controles táteis nas laterais respeitando recortes de tela (`env(safe-area-inset-bottom)`, `safe-area-inset-left/right`) e alternando suavemente entre retrato e paisagem.
 5. **Isolamento de Pintura em Listas Longas:**
    - Listagens como catálogos extensos, histórico de threads e inventário usam `contain: layout style paint` e `content-visibility: auto` (com `contain-intrinsic-size` exato) ou virtualização quando visíveis simultaneamente.
 6. **Economia de Bateria:**
-   - Pausa automática de áudio (`AudioContext.suspend()`), timers e render loops Babylon.js/Phaser no evento `visibilitychange` quando o navegador móvel vai para segundo plano.
+   - Pausa automática de áudio (`AudioContext.suspend()`), timers e render loops Babylon.js no evento `visibilitychange` quando o navegador móvel vai para segundo plano.
 
 ---
 
@@ -102,7 +102,7 @@ Nenhuma estimativa subjetiva: toda camada tem metas numéricas verificáveis.
 | **LCP (*Largest Contentful Paint*)** | `<= 1.8 s` | `<= 2.5 s` (4G lento emulado) | Lighthouse CI + RUM `PerformanceObserver` |
 | **INP (*Interaction to Next Paint*)** | `<= 100 ms` | `<= 200 ms` | Chrome Traces + RUM `event` observer |
 | **CLS (*Cumulative Layout Shift*)** | `<= 0.02` | `<= 0.05` | Lighthouse CI + Playwright |
-| **Bundle JS Inicial (Shell Angular)** | `<= 220 KB` gzip | `<= 220 KB` gzip (Phaser/Babylon/Havok/WASM em *lazy chunks*) | `angular.json` budgets no build |
+| **Bundle JS Inicial (Shell Angular)** | `<= 750 kB` aviso / `<= 950 kB` erro | `<= 750 kB` aviso / `<= 950 kB` erro (`@babylonjs/*` e Havok WASM em *lazy chunks*) | `apps/web/angular.json` budgets no build |
 | **Sustained Frame Rate (Cenas Ativas)** | `>= 58 FPS` | `>= 50 FPS` (`BALANCED`) / `>= 45 FPS` (`LITE`) | `FpsWatchdog` + Playwright trace |
 | **Long Tasks (`> 50ms` na Main Thread)** | `<= 2` no boot | `<= 3` no boot; `0` durante scroll/abertura | `PerformanceObserver('longtask')` |
 | **Vazamento de Memória GPU (WebGL)** | `0` objetos retidos após unmount | `0` objetos retidos após unmount | Contadores Babylon `scene.meshes`/`textures` + `dispose()` no E2E |
@@ -113,7 +113,7 @@ Nenhuma estimativa subjetiva: toda camada tem metas numéricas verificáveis.
 | :--- | :--- | :---: | :--- |
 | **API HTTP (Cache Hit)** | Latência `p95` / `p99` | `p95 <= 50 ms` \| `p99 <= 120 ms` | Load Test `k6` + OpenTelemetry |
 | **API HTTP (DB Read/Write)** | Latência `p95` / `p99` | `p95 <= 150 ms` \| `p99 <= 350 ms` | Load Test `k6` + OpenTelemetry |
-| **WebSockets (Overworld / Batalha)** | Latência de propagação de turno/movimento | `p95 <= 80 ms` | Teste sintético WS multi-cliente |
+| **WebSockets (`/ws/world` & `/ws/world-sync`)** | Latência de propagação de estado/movimento | `p95 <= 80 ms` | Teste E2E/WS multi-cliente |
 | **PostgreSQL / Prisma** | Queries por requisição HTTP | `<= 3` queries em rotas críticas (**zero N+1**) | Contador via `prisma.$on('query')` em testes |
 | **PostgreSQL Planos de Execução** | Varreduras em tabelas quentes | `0 Seq Scan` em tabelas `> 1.000` linhas | `EXPLAIN ANALYZE` automatizado na suíte DB |
 | **Redis Cache** | Cache Hit Ratio Redis (Sessões & Consultas) | `>= 90%` após aquecimento | Métrica customizada `cache_hits / requests` |
@@ -137,41 +137,35 @@ Nenhuma estimativa subjetiva: toda camada tem metas numéricas verificáveis.
 
 ---
 
-## 6. Testes Obrigatórios e Performance Release Gates (Bloqueio no CI/CD)
+## 6. Testes Obrigatórios e Performance Release Gates (Ativos vs. Planejados no CI/CD)
 
-Toda alteração em Pull Request ou candidata a release passa por **5 Portões de Desempenho automatizados** no GitHub Actions. **Se qualquer gate falhar, o merge e o deploy são bloqueados até que o gargalo seja refatorado:**
+Os portões abaixo distinguem o que **já bloqueia o CI hoje** (`.github/workflows/ci.yml` + `npm run verify:push`) do que está **planejado no roadmap** (`MEL-29` e fase seguinte de load/profiling):
 
 ```mermaid
 flowchart LR
-  PR["Commit / Pull Request"] --> G1["Gate 1: Bundle Budget (Angular/API)"]
-  G1 -->|"Passou"| G2["Gate 2: Lighthouse CI (Mobile 4G Lento)"]
-  G2 -->|"Passou"| G3["Gate 3: Playwright FPS, Zero Reflow e WebGL Memory"]
-  G3 -->|"Passou"| G4["Gate 4: DB Query Budget (Anti-N+1 & EXPLAIN)"]
-  G4 -->|"Passou"| G5["Gate 5: Carga k6 + Caos Outbox/DLQ"]
-  G5 -->|"Aprovado em Todos"| Deploy["Liberado para Deploy em Produção"]
+  PR["Commit / Pull Request"] --> G1["Gate 1 (Ativo): Bundle Budget Angular + audit:ui"]
+  G1 -->|"Passou"| G2["Gate 2 (Ativo): Playwright E2E Web + Caos API"]
+  G2 -->|"Passou"| G3["Gate 3 (MEL-29 Planejado): perf:world p95/longtasks/VRAM"]
+  G3 -->|"Passou"| G4["Gates Futuros: Lighthouse CI, EXPLAIN & k6"]
+  G4 -->|"Aprovado"| Deploy["Liberado para Deploy em Produção"]
 
-  G1 -->|"Estourou KB"| Reject["BLOQUEADO: Volta para Refatoração"]
-  G2 -->|"LCP/INP/CLS ruim"| Reject
+  G1 -->|"Estourou KB/UI"| Reject["BLOQUEADO: Volta para Refatoração"]
+  G2 -->|"E2E falhou"| Reject
   G3 -->|"FPS baixo ou Leak GPU"| Reject
-  G4 -->|"N+1 ou Seq Scan"| Reject
-  G5 -->|"p95 > SLO ou Erro > 0.5%"| Reject
 ```
 
 ### Especificação de cada Gate
 
-1. **Gate 1 — Orçamento de Bundle & Dependências (`angular.json` + Script CI):**
-   - Reprova automaticamente o build caso o JavaScript inicial ultrapasse `220 KB` gzipados ou se bibliotecas pesadas (`@babylonjs/*`, `phaser`, cores WASM) vazarem para o bundle principal em vez de *lazy chunks*.
-2. **Gate 2 — Lighthouse CI no Perfil Mobile Emulado (`Moto G Power / Slow 4G`):**
-   - Executa auditoria automatizada na rota pública (`/`, `/inicio`, `/personagem`) exigindo `Performance >= 90`, `Accessibility >= 95`, `LCP <= 2.5s`, `CLS <= 0.05`.
-3. **Gate 3 — Suíte Playwright de Renderização, FPS e Vazamento WebGL:**
-   - Emula viewport mobile `375×812` com throttling de CPU `4x`:
-     - Navega pelas abas do Estúdio `/personagem` validando que o tempo de layout/reflow durante transições fica dentro do limite sem animar `padding`/`height`;
-     - Navega Title Screen -> Estúdio 3D `/personagem` -> desmonta -> verifica via inspeção da cena que `scene.dispose()` e `engine.dispose()` liberam malhas, materiais e texturas WebGL sem retenção.
-4. **Gate 4 — Auditoria de Queries SQL & Anti-N+1 em Integração:**
-   - Executa suíte de testes contra PostgreSQL real usando `prisma.$on('query')`: cada endpoint crítico declara um teto máximo de queries (ex.: listar times com membros <= `2` queries; carregar slots <= `1` query). Consultas fora do orçamento ou planos `EXPLAIN ANALYZE` acusando `Seq Scan` em índices obrigatórios quebram o teste.
-5. **Gate 5 — Teste de Carga (`k6`) e Resiliência sob Caos:**
-   - Script `k6` em ambiente de staging/CI simula usuários virtuais criando personagens, executando runs `/devkit` e disparando eventos WebSocket, falhando automaticamente caso `p95` ultrapasse o SLO ou falhas `5xx` superem `0.5%`.
-   - Cenário automatizado de caos valida degradação segura se serviços externos (Gemini/OAuth/SMTP) responderem `500`/timeout (fallback resiliente) e reprocessamento limpo sem duplicação quando o broker Kafka reinicia.
+1. **Gate 1 — Orçamento de Bundle & Qualidade Visual (`angular.json` + `npm run audit:ui` — Ativo no CI):**
+   - Reprova automaticamente o `build:web` caso o bundle inicial ultrapasse `750 kB` (aviso) / `950 kB` (erro) e valida contraste, tipografia e ausência de overflow em `1440×900` e `375×812` sem vazamento de `@babylonjs/*` para o bundle inicial.
+2. **Gate 2 — Jornada Playwright Web & Caos/Integração API (`test:e2e:web` + `events-chaos.spec.ts` — Ativo no CI):**
+   - Executa fluxos completos em Chromium (`/` -> `/inicio` -> `/personagem` -> `/biblioteca` -> `/mundo/explorar` -> `/devkit` -> `/admin`), validando zero erros de console e resiliência de Outbox/DLQ/fallback offline.
+3. **Gate 3 — Suíte Playwright de Renderização, FPS e Vazamento WebGL (`MEL-29` — Planejado para CI; manual hoje via `npm run perf:world`):**
+   - Estenderá o laboratório `perf:world` (`MEL-27`) para bloquear regressões no `verify:push`/CI com medição contínua de *frame time* `p95`/`p99`, detecção de *long tasks* (`> 50 ms`) durante deslocamento no mapa e verificação de `0` malhas/materiais/texturas retidos após `dispose()`.
+4. **Gates Futuros (Roadmap pós-`MEL-29` — Ainda não ativos no `ci.yml`):**
+   - **Lighthouse CI (Mobile Slow 4G):** auditoria automatizada de `Performance >= 90`, `Accessibility >= 95`, `LCP <= 2.5s`, `CLS <= 0.05`.
+   - **Auditoria de Queries SQL & `EXPLAIN ANALYZE`:** verificação automatizada de orçamento de queries via `prisma.$on('query')` e ausência de `Seq Scan` em tabelas quentes.
+   - **Teste de Carga (`k6`):** simulação de carga HTTP/WebSocket validando `p95` dentro do SLO e taxa `5xx < 0.5%`.
 
 ---
 

@@ -6,7 +6,7 @@ O **Redis 7** atua como camada em memória de baixíssima latência (`< 5ms`) co
 
 | Domínio | Padrão & Estrutura de Chave | Estrutura Redis | TTL / Retenção |
 | :--- | :--- | :--- | :--- |
-| **Sessões Opacas BFF (`SessionService`)** | `sess:{sid}`, `account_sessions:{accountId}` | String / Set | Conforme expiração da sessão (`900s` access / rotação refresh) |
+| **Sessões Opacas BFF (`SessionService`)** | `sess:{sidHash}`, `account_sessions:{accountId}` | String / Set | Conforme expiração da sessão (`900s` access / rotação refresh) |
 | **Códigos OTP & Lockouts (`OtpService`)** | `otp:*`, `login_fail:*`, `otp_attempts:*` | String + Lua `INCR` + `EXPIRE` | Janela curta (`300s`–`900s`) |
 | **Consumo Atômico OAuth/WebAuthn** | Desafios PKCE & FIDO2 (`consumeString`/`consumeJson` via `GETDEL`) | String | `300s` uso único atômico |
 | **Rate Limiting (`RedisThrottlerStorage`)** | `rl:hits:*`, `rl:block:*` | Script Lua atômico (`INCR` + `PEXPIRE`) | `60s` janela deslizante |
@@ -54,7 +54,7 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- | :--- |
 | **`covenant.world.events.v1`** | `accountId` | `AuthModule`, `CharactersModule`, `BooksModule` (`book.published`) | `WorldEventsConsumerService` + `WorldGateway` | Eventos globais do mundo enviados ao ticker `/ws/world` |
 | **`covenant.world.presence.v1`** | `accountId` | `WorldPresenceEventsPublisher` (publicação direta, *best-effort*, sem Outbox por ser estado efêmero) | Workers futuros (analytics, rotinas offline) | Entrada/saída de avatares nos mapas (`world.presence.joined` / `world.presence.left`) |
-| **`covenant.notifications.email.v1`** | `accountId` | `AuthOutboxPublisherService` | `EmailNotificationsConsumerService` | Envio assíncrono de OTP/alertas cifrados com **AES-256-GCM** obrigatório |
+| **`covenant.notifications.email.v1`** | `accountId` | `AuthOutboxPublisher` | `EmailNotificationsConsumerService` | Envio assíncrono de OTP/alertas cifrados com **AES-256-GCM** obrigatório |
 | **`covenant.character.events.v1`** | `characterId` | `CharactersModule` | Workers futuros (`MEL-14`) | Evolução, prática de skills e transações de bazar |
 | **`covenant.combat.results.v1`** | `matchId` | Futuro `CombatModule` | Ranking & Telemetria (`MEL-14`) | Resultados e ranking autoritativo de encontros/combate |
 | **`covenant.dlq.v1`** | Original | Consumers em falha | Alerta & Inspeção | **DLQ unificada**: isola eventos falhos após retentativas preservando headers e `trace_id` |

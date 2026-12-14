@@ -73,4 +73,4 @@ flowchart TB
 | **Tokens e traces multiplicados no 2º turno** | `Checkpointer` recarrega o `state` do turno 1; reducers `prev + next` somam o turno 1 de novo no turno 2 | Rastrear apenas os tokens e traces **gerados na execução atual** (ou resetar acumuladores de turno no início do `runTurn`) |
 | **`SystemMessage` repetido no histórico** | Passar `new SystemMessage(...)` na entrada de todo `runTurn` empilha múltiplos prompts de sistema no `MessagesAnnotation` | Guardar no `state.messages` apenas `Human`/`AI`/`Tool` e compor a `SystemMessage` (+ RAG) dinamicamente dentro do `agent_planner` |
 | **HITL ocultando segunda tool call** | Exibir apenas `firstSensitive` quando o modelo pede 2 ferramentas no mesmo turno | Listar **todas** as chamadas pendentes do turno no payload `pendingApproval` |
-| **Loop infinito de ferramentas** | LLM chama tools indefinidamente em caso de erro repetido | `stepsRemaining` (`MAX_GRAPH_STEPS = 6`) + `recursionLimit: 14` |
+| **Loop infinito de ferramentas** | LLM chama tools indefinidamente em caso de erro repetido | `stepsRemaining` (`MAX_GRAPH_STEPS = 6`) + `recursionLimit: 16` |

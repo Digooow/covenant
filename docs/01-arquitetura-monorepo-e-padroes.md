@@ -6,31 +6,38 @@
 covenant/ (Monorepo Covenant Engine)
 ├── apps/
 │   ├── web/                               # Front-end Angular 22 Zoneless + Babylon.js 9 + Havok WASM
-│   │   ├── public/assets/                 # draco/, havok/, game/ (manifesto ATLAS-82), models/characters/
+│   │   ├── cloudflare/                    # Proxy same-origin api-proxy.ts para Cloudflare Pages
+│   │   ├── functions/                     # Pages Functions (/api/*, /health/*, /socket.io/*)
+│   │   ├── public/assets/                 # backgrounds/, brand/, draco/, fonts/, game/, havok/, icons/, textures/, ui-kit/
 │   │   └── src/app/
-│   │       ├── core/                      # AuthGuard, Interceptors, Telemetry, Engine Ports (Babylon/Havok), Signal Stores
-│   │       ├── shared/                    # Design System HUD (--game-* / .cov-*), diálogos, diretivas ([covRequiresAccount])
+│   │       ├── core/                      # AuthGuard, AdminGuard, Interceptors, Telemetry, Engine Ports (Babylon/Havok), Signal Stores
+│   │       ├── shared/                    # Design System HUD (--game-* / .cov-*), sandbox-hud/, diálogos, diretivas ([covRequiresAccount])
 │   │       └── features/
 │   │           ├── title-screen/          # Tela Inicial (/) sem barra superior
 │   │           ├── home-hub/              # Hub Inicial (/inicio)
 │   │           ├── character-studio/      # Estúdio de Personagem (/personagem) + Holograma 3D + Prática + Bazar
+│   │           ├── books/                 # Biblioteca de Crônicas (/biblioteca) — rascunho, assinatura e leitura
+│   │           ├── world-sandbox/         # Mundo 3D (/mundo/explorar) — terreno splat, workers, Havok, mapa Atlas, PerfHUD
 │   │           ├── devkit-agent/          # Assistente Devkit IA (/devkit) — LangGraph + RAG + MCP HITL
+│   │           ├── admin-console/         # Ops Console Admin (/admin) — 6 abas (overview, users, database, redis, kafka, telemetry)
 │   │           └── under-construction/    # Pré-visualizações protegidas de /mundo e /combate
 │   │
 │   ├── api/                               # Back-end NestJS 11 (REST + WebSockets + Outbox Workers)
-│   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e migrações (inicial + livros)
+│   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e 2 migrações (inicial + livros)
 │   │   └── src/
 │   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel
 │   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter
 │   │       └── modules/
+│   │           ├── admin/                 # /api/v1/admin/* (@Roles('ADMIN'), @Scopes('ops:admin'), AdminMfaGuard)
 │   │           ├── auth/                  # BFF Sessão opaca Redis, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth, LGPD
+│   │           ├── books/                 # /api/v1/books — livros de jogadores (Postgres + MinIO/S3 + Outbox)
 │   │           ├── characters/            # CRUD personagens livres + alocação atômica + vitais
 │   │           ├── devkit-agent/          # StateGraph LangGraph + RAG pgvector/FTS + bridge @covenant/mcp
 │   │           ├── events/                # OutboxRelay (atomic lease) + Consumidores Kafka idempotentes
 │   │           ├── health/                # /health/live e /health/ready
 │   │           ├── notifications/         # Adapter SMTP/Resend para OTP cifrado via Kafka
-│   │           ├── system/                # /api/v1/system/bootstrap, telemetria RUM/errors e snapshot admin
-│   │           └── world/                 # WorldGateway (/ws/world) para ticker em tempo real
+│   │           ├── system/                # /api/v1/system/bootstrap, telemetria RUM/world-perf/errors e snapshot admin
+│   │           └── world/                 # WorldGateway (/ws/world), WorldSyncGateway (/ws/world-sync), WorldPresenceStore & WorldLastPositionStore
 │   │
 │   └── mcp/                               # Servidor MCP Devkit (@covenant/mcp, stdio / InMemoryTransport)
 │       └── src/
@@ -43,8 +50,8 @@ covenant/ (Monorepo Covenant Engine)
 │   └── shared/                            # Contratos únicos (@covenant/shared — Zod v4 + Domínio puro)
 │       └── src/
 │           ├── constants/                 # platform.constants.ts (rotas, cenários e escopos)
-│           ├── domain/                    # character-{bazaar,domain,presets,progression,rules,skill-catalog}.ts + soundtrack-{catalog,director,events,player,scenarios,selection}.ts
-│           ├── schemas/                   # audio, audio-taxonomy, auth, character, devkit-agent, environment, events, health, rbac, telemetry
+│           ├── domain/                    # 25 módulos puros: book-rules.ts, 9 character-*.ts, 6 soundtrack-*.ts e 9 world-*.ts
+│           ├── schemas/                   # 14 módulos Zod: admin, audio, audio-taxonomy, auth, book, character, devkit-agent, environment, events, health, rbac, telemetry, world-perf, world-sync
 │           └── types/                     # AsyncState e helpers tipados
 │
 ├── art-source/ & assets/krita-imagens/    # Fontes-mestre 3D/2D & Krita preservadas fora do runtime web

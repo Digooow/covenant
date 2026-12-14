@@ -38,8 +38,8 @@ flowchart LR
     corr["CorrelationMiddleware<br/>traceparent + RED HTTP"]
     otelSvc["OpenTelemetryService<br/>NodeSDK 3 Sinais OTLP"]
     logger["StructuredLoggerService<br/>JSON + DLP + OTel Logs"]
-    filter["GlobalExceptionFilter<br/>5xx + ErrorReporterPort"]
-    ingest["ClientTelemetryController<br/>/api/v1/telemetry/rum & errors"]
+    filter["GlobalExceptionFilter<br/>5xx + StructuredLoggerService"]
+    ingest["ClientTelemetryController<br/>/api/v1/telemetry/rum, world-perf & errors"]
   end
 
   subgraph infra["Dados & Mensageria"]
@@ -68,7 +68,7 @@ flowchart LR
   end
 
   webTrace -->|"HTTP /api/* same-origin"| corr
-  webRum -->|"POST /api/v1/telemetry/rum"| ingest
+  webRum -->|"POST /api/v1/telemetry/rum & world-perf"| ingest
   webErr -->|"POST /api/v1/telemetry/errors"| ingest
   corr --> otelSvc
   ingest --> otelSvc
@@ -103,8 +103,8 @@ flowchart LR
 
 | Componente | Arquivo | Responsabilidade Técnica |
 | :--- | :--- | :--- |
-| **Bootstrap dos 3 Sinais** | [`otel-sdk.bootstrap.ts`](../apps/api/src/common/telemetry/otel-sdk.bootstrap.ts) | Inicializa `NodeSDK` com `HttpInstrumentation`, `OTLPTraceExporter` (`/v1/traces`), `PeriodicExportingMetricReader` + `OTLPMetricExporter` (`/v1/metrics` a cada `15s`), `BatchLogRecordProcessor` + `OTLPLogExporter` (`/v1/logs`) e `Resource` com `service.name`, `service.version` e `deployment.environment.name`. |
-| **Porta & Serviço de Métricas/Spans** | [`telemetry.port.ts`](../apps/api/src/common/telemetry/telemetry.port.ts) + [`opentelemetry.service.ts`](../apps/api/src/common/telemetry/opentelemetry.service.ts) + [`otel-instruments.util.ts`](../apps/api/src/common/telemetry/otel-instruments.util.ts) | Implementa `TelemetryMetricsPort` (padrão DIP), expondo `withSpan()`, `recordHttpRequest()`, `recordCacheOutcome()`, `recordDatabaseQuery()`, `recordKafkaPublish()`, `recordKafkaConsume()`, `recordWsConnectionDelta()`, `recordWsBroadcast()`, `recordRumSample()`, `recordUnhandledError()` e `getSnapshot()`. |
+| **Bootstrap dos 3 Sinais** | [`instrumentation.ts`](../apps/api/src/instrumentation.ts) + [`otel-preload.ts`](../apps/api/src/otel-preload.ts) + [`otel-sdk.bootstrap.ts`](../apps/api/src/common/telemetry/otel-sdk.bootstrap.ts) | Pré-carrega o SDK antes do Nest (`HttpInstrumentation`) e inicializa `NodeSDK` com `OTLPTraceExporter` (`/v1/traces`), `PeriodicExportingMetricReader` + `OTLPMetricExporter` (`/v1/metrics` a cada `15s`), `BatchLogRecordProcessor` + `OTLPLogExporter` (`/v1/logs`) e `Resource` com `service.name`, `service.version` e `deployment.environment.name`. |
+| **Porta & Serviço de Métricas/Spans** | [`telemetry.port.ts`](../apps/api/src/common/telemetry/telemetry.port.ts) + [`opentelemetry.service.ts`](../apps/api/src/common/telemetry/opentelemetry.service.ts) + [`otel-instruments.util.ts`](../apps/api/src/common/telemetry/otel-instruments.util.ts) | Implementa `TelemetryMetricsPort` (padrão DIP), expondo `withSpan()`, `recordHttpRequest()`, `recordCacheOutcome()`, `recordDatabaseQuery()`, `recordKafkaPublish()`, `recordKafkaConsume()`, `recordWsConnectionDelta()`, `recordWsBroadcast()`, `recordRumSample()`, `recordWorldPerfSession()`, `recordAiExecution()`, `recordBusiness*()` (`business_account_registrations_total`, `business_account_logins_total`, `business_character_created_total`, `business_devkit_runs_total`), `recordUnhandledError()` e `getSnapshot()`. |
 | **Correlação HTTP & RED** | [`correlation.middleware.ts`](../apps/api/src/common/middleware/correlation.middleware.ts) | Lê ou gera `traceparent` W3C (`00-<traceId>-<spanId>-01`) e `x-correlation-id`, propaga nos headers de resposta e registra duração e código HTTP por grupo de rota. |
 | **Logger Estruturado + OTel Logs** | [`structured-logger.service.ts`](../apps/api/src/common/telemetry/structured-logger.service.ts) | Emite JSON estruturado em `stdout`/`stderr` e `LogRecord` na API de Logs do OpenTelemetry, extraindo automaticamente `trace_id`/`span_id` do span ativo (`trace.getActiveSpan()`) quando não fornecidos explicitamente, após passar por redação DLP (`redactSensitiveText` / `sanitizeLogValue`). |
 | **Instrumentação de Infra** | [`prisma.service.ts`](../apps/api/src/infra/prisma.service.ts), [`redis.service.ts`](../apps/api/src/infra/redis.service.ts), [`kafka.service.ts`](../apps/api/src/infra/kafka.service.ts), [`world.gateway.ts`](../apps/api/src/modules/world/world.gateway.ts) | Registra duração de queries Prisma (`$on('query')`), spans de operações Redis, spans de publicação Kafka (`kafka.publish`) e gauge/spans de WebSocket. |
@@ -112,12 +112,12 @@ flowchart LR
 
 ### 2.2. Instrumentação no Front-end Angular (`apps/web`) e Túnel BFF
 
-O navegador no **Covenant Engine** opera sob **Content Security Policy (CSP) estrito** em [`apps/web/public/_headers`](../apps/web/public/_headers) (`connect-src 'self' blob:`), impedindo conexões arbitrárias a endpoints externos de telemetria e protegendo o usuário contra exfiltração.
+O navegador no **Covenant Engine** opera sob **Content Security Policy (CSP) estrito** em [`apps/web/public/_headers`](../apps/web/public/_headers) (`connect-src 'self' blob: https://cloudflareinsights.com`), impedindo conexões arbitrárias a endpoints externos de telemetria e protegendo o usuário contra exfiltração.
 
 Por isso, a telemetria Web segue o padrão **Same-Origin BFF Telemetry Tunnel**:
 
 1. **Propagação W3C (`telemetryTraceInterceptor`):** em [`telemetry-trace.interceptor.ts`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) + [`trace-context.util.ts`](../apps/web/src/app/core/telemetry/trace-context.util.ts), toda requisição HTTP para `/api/*` ou `/health/*` recebe um header `traceparent` gerado via `crypto.getRandomValues`, conectando o clique na interface ao trace distribuído do NestJS.
-2. **Coleta de RUM / Core Web Vitals (`WebTelemetryService`):** em [`web-telemetry.service.ts`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts), `PerformanceObserver` captura `LCP`, `CLS` e `LONG_TASK` e envia em lotes no evento `visibilitychange` (`hidden`) para `POST /api/v1/telemetry/rum` usando `fetch(..., { keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } })` (compatível com `CsrfOriginGuard`).
+2. **Coleta de RUM / Core Web Vitals (`WebTelemetryService`) & Desempenho 3D (`WorldPerfStore`):** em [`web-telemetry.service.ts`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts), `PerformanceObserver` captura `LCP`, `CLS` e `LONG_TASK` e envia em lotes no evento `visibilitychange` (`hidden`) para `POST /api/v1/telemetry/rum` usando `fetch(..., { keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } })` (compatível com `CsrfOriginGuard`); em paralelo, [`WorldPerfStore`](../apps/web/src/app/core/stores/world-perf.store.ts) envia o resumo de FPS/p99/VRAM de `/mundo/explorar` por perfil (`P1`–`P4`/`M1`) via `POST /api/v1/telemetry/world-perf`.
 3. **Captura Global de Exceções (`GlobalErrorHandler`):** [`global-error-handler.ts`](../apps/web/src/app/core/telemetry/global-error-handler.ts) captura erros não tratados do Angular (com trava máxima de `5` envios por sessão) e encaminha via `POST /api/v1/telemetry/errors` para [`ClientTelemetryController`](../apps/api/src/modules/system/client-telemetry.controller.ts) + [`TelemetryIngestionService`](../apps/api/src/modules/system/telemetry-ingestion.service.ts), validados por Zod v4 em [`telemetry.schemas.ts`](../packages/shared/src/schemas/telemetry.schemas.ts).
 4. **Gate Obrigatório de Privacidade (LGPD):** tanto `WebTelemetryService` quanto `GlobalErrorHandler` **bloqueiam qualquer envio de RUM ou crash** enquanto `PrivacyConsentStore.optionalTelemetryEnabled()` for `false` (`REQ-SEC-18`).
 
@@ -158,7 +158,7 @@ Configuração em [`prometheus.yml`](../infra/observability/prometheus/prometheu
 
 | Fonte / Target | Porta Interna / Path | Métricas Coletadas |
 | :--- | :--- | :--- |
-| **`otel-collector`** | `:8889` | `http_server_request_duration_milliseconds_*`, `http_server_errors_5xx_total`, `cache_covenant_outcomes_total`, `db_prisma_query_duration_milliseconds_*`, `messaging_kafka_published_total`, `messaging_kafka_consumed_total`, `messaging_kafka_consume_duration_milliseconds_*`, `ws_world_active_connections`, `web_vitals_value_milliseconds_*`, `app_unhandled_errors_total`, `client_ui_errors_total`. |
+| **`otel-collector`** | `:8889` | `http_server_request_duration_milliseconds_*`, `http_server_errors_5xx_total`, `cache_covenant_outcomes_total`, `db_prisma_query_duration_milliseconds_*`, `messaging_kafka_published_total`, `messaging_kafka_consumed_total`, `messaging_kafka_consume_duration_milliseconds_*`, `ws_world_active_connections`, `web_vitals_value_milliseconds_*`, `world_perf_fps_avg`, `world_perf_frame_p99`, `ai_devkit_executions_total`, `ai_devkit_duration_milliseconds_*`, `ai_devkit_tokens_total`, `business_*_total`, `app_unhandled_errors_total`, `client_ui_errors_total`. |
 | **`postgres-exporter`** | `:9187` (`/metrics`) | `pg_up`, conexões ativas (`pg_stat_activity_count`), *deadlocks*, *cache hit ratio* de buffers compartilhados, transações commit/rollback e tamanho de tabelas (`OutboxEvent`, `AuditLog`). |
 | **`redis-exporter`** | `:9121` (`/metrics`) | `redis_up`, memória usada vs. `maxmemory`, taxa de hits/misses internos do Redis, clientes conectados, chaves expiradas e comandos por segundo. |
 | **`redpanda`** | `:9644` (`/public_metrics`) | Saúde de partições, latência de produção/consumo, *consumer group lag* e taxa de bytes por tópico. |
@@ -305,7 +305,7 @@ npm run dev:web
 Após subir os serviços:
 
 1. Acesse **`http://127.0.0.1:3005`** e faça login com `GRAFANA_ADMIN_USER` e `GRAFANA_ADMIN_PASSWORD`.
-2. Abra o dashboard **`Covenant Engine — Observabilidade 360 (RED, USE, Negocio & RUM)`** na pasta `covenant OS`.
+2. Abra o dashboard **`Covenant Engine — Observabilidade 360 (RED, USE, Negocio & RUM)`** na pasta `Covenant Engine`.
 3. Em **`http://127.0.0.1:9090/targets`**, confirme que todos os alvos (`otel-collector`, `prometheus`, `postgres-exporter`, `redis-exporter`, `redpanda`, `minio`) estão com estado **`UP`**.
 4. Para testar a correlação ponta a ponta: aceite os cookies/telemetria no banner LGPD, navegue até `/personagem` ou `/devkit` e clique em qualquer linha de log com `trace_id` no painel **Loki** do Grafana para abrir a árvore completa de spans no **Tempo**.
 5. Para acompanhar **visitantes, contas criadas, Outbox, Redis e Kafka em produção** (e conferir a especificação do futuro painel **`/admin`**), consulte [`22 — Observabilidade em Produção, Guia de Uso Operacional e Painel Admin`](22-observabilidade-em-producao-uso-e-painel-admin.md).

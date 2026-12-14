@@ -27,11 +27,11 @@
 | REP-1 | 38 músicas MP3 a 320 kbps (150 MB) | 🔴 | ~100 MB a menos no site e no Git; jogador no celular baixa ~70% menos | ❓ |
 | REP-2 | Histórico do Git com 69 MB de arquivos já apagados | 🟢 | Clone mais rápido | ❓ |
 | REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Menos edição em 3 lugares | 📋 |
-| TOK-1 | `docs/14` com 356 KB (~90 mil tokens) e regra de editar em toda mudança | 🔴 | Dezenas de milhares de tokens por thread | ❓ |
-| TOK-2 | Leitura obrigatória de CLAUDE + AGENTS + ARCHITECTURE (~52 KB) | 🟠 | ~13–15 mil tokens por thread | ❓ |
-| TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills que não existem | 🟠 | Agentes procuram skills inexistentes | 📋 |
+| TOK-1 | `docs/14` com ~95 KB após compactação das tabelas (antes 665 KB); histórico anual ainda extenso | 🟠 | ~140 mil tokens economizados vs. antes; ainda pode ser enxugado para resumo | ✅ Compactado |
+| TOK-2 | Leitura obrigatória de CLAUDE (14,7 KB) + AGENTS (14,0 KB) + ARCHITECTURE (27,6 KB) | 🟠 | ~14 mil tokens por thread | ❓ |
+| TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills `sonarqube-*` (existem no nível global do agente, não no repo) | 🟢 | Documentação esclarecida no doc 21 | ✅ Esclarecido |
 | TOK-4 | `verify:push` roda tudo (build, Playwright, Docker) em todo push | 🟠 | Vários minutos por push nas threads | 📋 |
-| QG-1 | Sonar Free: 43,7 mil linhas de 47,5 mil do teto local | 🟠 | Sobra ~3,8 mil linhas | ❓ |
+| QG-1 | Sonar Free: 44.803 linhas de 47.500 do teto local (`**/*.html` já excluído) | 🟠 | Sobram 2.697 linhas | ❓ |
 
 ## Infraestrutura
 
@@ -97,12 +97,12 @@
 
 ## Tokens e fluxo das threads
 
-- **TOK-1 ❓ `docs/14` gigante:** 356 KB em 74 linhas (há linhas de 12 KB). O `AGENTS.md` manda atualizar esse arquivo em toda mudança, então cada thread lê e reescreve um pedaço enorme. Proposta: `docs/14` com só o estado atual (até ~10 KB, uma linha por marco) e o histórico movido para `docs/14-arquivo-2026.md`, que ninguém precisa ler no dia a dia.
-- **TOK-2 ❓ Leitura obrigatória:** CLAUDE.md (13 KB, já carregado automaticamente), AGENTS.md (13 KB) e ARCHITECTURE.md (26 KB) somam ~13–15 mil tokens por thread, com muito texto repetido entre eles. Proposta: CLAUDE.md curto como índice, AGENTS.md como único livro de regras, e os exemplos longos de código do ARCHITECTURE lidos só quando a tarefa é de código.
-- **TOK-3 📋 Skills fantasmas:** `sonarqube-clean-code` e `sonarqube-quality-gate` são citadas no AGENTS, ARCHITECTURE e doc 21, mas não existem no repositório. Trocar as citações pelo doc 21.
+- **TOK-1 ✅ `docs/14` compactado:** tinha crescido até `664,7 KB` devido ao padding de tabelas; foi compactado para `~95 KB` mantendo o changelog íntegro. Se continuar crescendo, mover o histórico de 2026 para `docs/14-arquivo-2026.md` reduz para ~10 KB.
+- **TOK-2 ❓ Leitura obrigatória:** `CLAUDE.md` (`14,7 KB`, carregado automaticamente), `AGENTS.md` (`14,0 KB`) e `ARCHITECTURE.md` (`27,6 KB`) somam `~56 KB` (`~14 mil` tokens por thread). Proposta: `CLAUDE.md` curto como índice, `AGENTS.md` como único livro de regras e exemplos longos lidos só sob demanda.
+- **TOK-3 ✅ Skills globais:** `sonarqube-clean-code` e `sonarqube-quality-gate` residem no perfil global do agente (`~/.gemini/config/skills/`), não em `.agents/skills/` do repositório; o [doc 21 §4](21-qualidade-de-codigo-sonarqube-e-regras.md#4-skills-preventivas-para-agentes-de-ia) já esclarece essa distinção.
 - **TOK-4 📋 `verify:push` pesado:** todo push roda build web, Playwright, auditoria de UI e build Docker, mesmo mudando só a API ou só docs, e o CI repete tudo. Proposta: usar o mesmo `scripts/ci-changed-areas.mjs` no pre-push para rodar só a área mexida.
 
 ## Qualidade
 
-- **QG-1 ❓ Teto do Sonar:** `npm run audit:sonar:loc` estima 43.684 linhas, contra 47,5 mil do teto local (50 mil do Sonar Free privado). Sobram ~3,8 mil linhas, cerca de 3–4 features médias. Opções quando chegar perto: repositório público (Sonar sem teto), plano pago, ou excluir testes/e2e da análise.
-- **Desempenho do mundo:** já catalogado em [29](29-plano-desempenho-do-mundo-3d.md) (MEL-27 e MEL-26 no topo da fila).
+- **QG-1 ❓ Teto do Sonar:** `npm run audit:sonar:loc` estima **`44.803` linhas** (`ts=44796, mts=7`), contra `47.500` do teto local (`50.000` do Sonar Free privado). Sobram **`2.697` linhas** após a exclusão de `**/*.html` (coberta localmente pelo `checkHtmlParity`). Opções quando chegar perto do teto: tornar o repositório público (Sonar sem limite), plano pago ou excluir testes/e2e da análise.
+- **Desempenho do mundo:** `MEL-27` (laboratório `PerfHUD` + `perf:world`) e `MEL-26` (Fases 1–5 do [doc 29](29-plano-desempenho-do-mundo-3d.md)) concluídos em `2026-12-13` (restam `MEL-28` e `MEL-29`).

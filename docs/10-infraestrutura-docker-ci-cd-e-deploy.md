@@ -15,149 +15,13 @@ docker compose --env-file .env -f infra/docker/docker-compose.yml up -d
 - **Stack Completa de Observabilidade Local + Perfil SaaS (`infra/observability/`):** além dos serviços transacionais (`postgres`, `redis`, `redpanda`, `redpanda-console`, `minio`/`pgsty/silo`, `mailpit`), o `docker-compose.yml` orquestra `otel-collector` (`:4317/:4318/:8889`), `prometheus` (`:9090` + `alerts.yml`), `postgres-exporter` (`:9187`), `redis-exporter` (`:9121`), `loki` (`:3100`, retenção `30d`), `promtail`, `tempo` (`:3200`), `grafana` (`:3005` autenticado em `127.0.0.1`) e o `datadog-agent` isolado em `--profile datadog` (`npm run infra:datadog:up`). Consulte a arquitetura completa em [19 — Observabilidade Híbrida, Telemetria e Monitoramento](19-observabilidade-telemetria-e-monitoramento.md).
 - **Object Storage S3 local (`pgsty/silo`):** como as imagens públicas antigas `minio/minio` e `minio/mc` no Docker Hub tiveram o acesso público restringido, o ambiente usa a release pinada `pgsty/silo:RELEASE.2026-11-12T00-00-00Z` (drop-in 100% compatível com a API S3, console na `:9001` e cliente `mc` embutido na mesma imagem), reduzindo também o número de downloads.
 
-```yaml
-services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: covenant-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER no .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
-      POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB no .env}
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
+A definição versionada completa vive em [`infra/docker/docker-compose.yml`](../infra/docker/docker-compose.yml), com todas as portas mapeadas obrigatoriamente para `127.0.0.1:` (invariante cobrado pelo CI `--docker-sim`) e três grupos de serviços:
 
-  redis:
-    image: redis:7-alpine
-    container_name: covenant-redis
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
-
-  redpanda:
-    image: redpandadata/redpanda:v24.2.4
-    container_name: covenant-redpanda
-    restart: unless-stopped
-    command:
-      - redpanda
-      - start
-      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
-      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:${REDPANDA_KAFKA_PORT:-19092}
-      - --pandaproxy-addr internal://0.0.0.0:8082,external://0.0.0.0:18082
-      - --advertise-pandaproxy-addr internal://redpanda:8082,external://localhost:${REDPANDA_PROXY_PORT:-18082}
-      - --smp 1
-      - --memory 1G
-      - --mode dev-container
-    ports:
-      - "${REDPANDA_KAFKA_PORT:-19092}:19092"
-      - "${REDPANDA_PROXY_PORT:-18082}:18082"
-    volumes:
-      - redpanda_data:/var/lib/redpanda/data
-    healthcheck:
-      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-
-  redpanda-console:
-    image: redpandadata/console:v2.7.2
-    container_name: covenant-redpanda-console
-    restart: unless-stopped
-    depends_on:
-      redpanda:
-        condition: service_healthy
-    environment:
-      KAFKA_BROKERS: redpanda:9092
-    ports:
-      - "${REDPANDA_CONSOLE_PORT:-8085}:8080"
-
-  minio:
-    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
-    container_name: covenant-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Defina MINIO_ROOT_USER no .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Defina MINIO_ROOT_PASSWORD no .env}
-    ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-
-  minio-init:
-    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
-    container_name: covenant-minio-init
-    restart: "no"
-    depends_on:
-      minio:
-        condition: service_healthy
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Defina MINIO_ROOT_USER no .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Defina MINIO_ROOT_PASSWORD no .env}
-      S3_BUCKET_ROMS: ${S3_BUCKET_ROMS:-covenant-assets}
-      S3_BUCKET_SAVES: ${S3_BUCKET_SAVES:-covenant-saves}
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        set -eu
-        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
-        mc mb --ignore-existing "local/$${S3_BUCKET_ROMS}"
-        mc mb --ignore-existing "local/$${S3_BUCKET_SAVES}"
-        mc anonymous set none "local/$${S3_BUCKET_ROMS}"
-        mc anonymous set none "local/$${S3_BUCKET_SAVES}"
-        mc ls local
-
-  mailpit:
-    image: axllent/mailpit:v1.22
-    container_name: covenant-mailpit
-    restart: unless-stopped
-    environment:
-      MP_MAX_MESSAGES: 500
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
-    ports:
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
-    healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
-
-volumes:
-  pg_data:
-  redis_data:
-  redpanda_data:
-  minio_data:
-```
+| Grupo / Perfil | Serviços e Portas (`127.0.0.1`) | Notas Técnicas |
+| :--- | :--- | :--- |
+| **Transacional & Storage (padrão)** | `postgres` (`pgvector/pgvector:pg16`, `:5433`), `redis` (`redis:7-alpine`, `:6379`), `redpanda` (`v24.2.4`, `:19092/:18082`), `redpanda-console` (`v2.7.2`, `:8085`), `minio` (`pgsty/silo:RELEASE.2026-11-12T00-00-00Z`, `:9000/:9001`), `minio-init` e `mailpit` (`v1.22`, `:1025/:8025`) | `minio` usa `MINIO_PROMETHEUS_AUTH_TYPE: public`; `minio-init` cria os buckets privados `S3_BUCKET_ASSETS` (`covenant-assets`) e `S3_BUCKET_SAVES` (`covenant-saves`) |
+| **Observabilidade local (padrão)** | `otel-collector` (`:4317/:4318/:8889`), `prometheus` (`:9090`), `postgres-exporter` (`:9187`), `redis-exporter` (`:9121`), `loki` (`:3100`), `promtail`, `tempo` (`:3200`) e `grafana` (`:3005`) | Provisionamento automático de datasources, alertas (`alerts.yml`) e dashboard `Covenant Engine` |
+| **Opcional (`--profile`)** | `datadog-agent` (`--profile datadog`, `npm run infra:datadog:up`) e `api` (`--profile app` via `infra/docker/api.Dockerfile`, `:3000`) | Permite subir o container de produção da API ou exportar métricas ao Datadog Pro sob demanda |
 
 ---
 
@@ -165,7 +29,7 @@ volumes:
 
 Todos os serviços empacotados em container (`apps/api`, Workers, Web SSR/Nginx) seguem rigorosamente:
 
-1. **Multi-Stage Build:** etapa `builder` instala dependências e compila TypeScript; etapa `runner` copia apenas o artefato compilado e dependências de produção sobre base mínima (`node:22-alpine` ou `distroless`).
+1. **Multi-Stage Build:** etapa `builder` compila os pacotes TypeScript (`@covenant/shared`, `@covenant/mcp` e `covenant-api`); etapa `prod-deps` instala apenas dependências de produção e gera o `.prisma/client`; etapa `runner` copia apenas os artefatos finais sobre base **`node:22-slim`** (`infra/docker/api.Dockerfile`).
 2. **Execução sem privilégios de `root`:** usuário e grupo dedicados (`USER node` / `appuser`) com permissões mínimas de escrita.
 3. **`HEALTHCHECK` nativo no Dockerfile** apontando para `/health/live`.
 4. **12-Factor App:** configuração integral via variáveis de ambiente (`.env` fora do repositório) e processos *stateless*.
@@ -228,8 +92,8 @@ flowchart LR
 | **Front-end Angular + WASM** | **Cloudflare Pages** (ou **Vercel Hobby**) | Gratuito permanente; banda estática ilimitada no Cloudflare Pages | *Cloudflare for Students* também isenta `$5/mês` do Workers Paid por 12 meses |
 | **PostgreSQL** | **Neon** (ou **Supabase**) | Free Tier permanente sem cartão | Evitar Postgres gratuito do Render porque expira após 30 dias |
 | **Redis** | **Upstash Redis** | Free Tier serverless permanente sem cartão | Ideal para sessões opacas BFF, rate limit Lua e cota diária de IA |
-| **Storage ROMs & Saves** | **Cloudflare R2** | `10 GB` grátis sempre com **`$0` de taxa de tráfego (egress)** | Compatível com SDK S3; impede cobranças por downloads repetidos de ROMs |
-| **Apache Kafka** | **Aiven for Apache Kafka Free** (ou **CloudAMQP Free** se optar por AMQP) | Até `5` tópicos (`2` partições cada, retenção `3d`) sem cartão | Tópicos consolidados em `4` de domínio + `1` DLQ unificada (ver [doc 06](06-cache-redis-e-eventos-kafka.md)) |
+| **Storage Assets & Saves** | **Cloudflare R2** | `10 GB` grátis sempre com **`$0` de taxa de tráfego (egress)** | Compatível com SDK S3; hospeda `covenant-assets` (assets do jogo) e `covenant-saves` (livros/saves) sem taxa de saída |
+| **Apache Kafka** | **Aiven for Apache Kafka Free** (ou **CloudAMQP Free** se optar por AMQP) | Até `5` tópicos por serviço gratuito no plano Free (ou tópico extra quando consolidado) | `@covenant/shared` define `6` tópicos (`5` de domínio + `1` DLQ unificada, incluindo `covenant.world.presence.v1` — ver [doc 06](06-cache-redis-e-eventos-kafka.md)) |
 | **Back-end NestJS + Workers** | **Azure for Students** / **Heroku Student Pack** / **Oracle Always Free** / **Render Free** | Azure: `$100` por 12m sem cartão; Heroku Student: `$13/mês` por 24m; Oracle: VM ARM Always Free; Render: 750h/mês com *spin-down* 15m | Azure/Heroku Student mantêm WebSockets ativos 24/7 sem hibernação; DigitalOcean/Fly/Koyeb não possuem mais free tier equivalente |
 | **Domínio Customizado** | **Namecheap / Name.com** (GitHub Student Pack) | `1` ano gratuito (`.me` ou `.tech`) | HTTPS automático via Cloudflare DNS |
 
@@ -267,18 +131,18 @@ flowchart LR
   2. **Suporte Cloud Gerenciado no Back-end:** `env.schema.ts`, `RedisService`, `KafkaService`, `InfraProbesService`, `app.setup.ts`, `schema.prisma` (`directUrl = env("DATABASE_URL_UNPOOLED")`) e `SessionService` preparados para **Neon** (`DATABASE_URL` `-pooler` + `DATABASE_URL_UNPOOLED` direta + timeout `4000ms` para *scale-to-zero*), **Upstash** (`rediss://` TLS + guard contra quedas transitórias), **Aiven Kafka** (`KAFKA_SSL`, `KAFKA_SSL_CA_PEM`, `KAFKA_SSL_CERT_PEM`, `KAFKA_SSL_KEY_PEM`, `KAFKA_SASL_*`), **`S3_ENABLED=false`** antes do R2, **`TRUST_PROXY=1`** atrás do proxy Azure/Cloudflare e cookies flexíveis (`COOKIE_SAMESITE`, `COOKIE_DOMAIN`).
   3. **Proxy Same-Origin & Headers no Cloudflare Pages:** [api-proxy.ts](../apps/web/cloudflare/api-proxy.ts) (com timeout `15s` e `502` JSON seguro), rotas em `apps/web/functions/{api,health,socket.io}/[[path]].ts`, [apps/web/public/_routes.json](../apps/web/public/_routes.json) e [apps/web/public/_headers](../apps/web/public/_headers) (`Strict-Transport-Security` + `connect-src 'self' blob:` sem `ws: wss:` wildcard) — garantindo cookies `__Host-*` e WebSocket no mesmo host (`*.pages.dev` ou domínio customizado do projeto).
   4. **Pipelines GitHub Actions:**
-     - [ci.yml](../.github/workflows/ci.yml): job `verify` (**Gitleaks** pré-`npm ci` com [`.gitleaks.toml`](../.gitleaks.toml), `npm audit --omit=dev --audit-level=high` com `0` vulnerabilidades via `overrides` + `@prisma/config` na raiz, `typecheck`, `lint` com `eslint-plugin-sonarjs`, `no-await-in-loop`, `max-params`, `prefer-optional-chain` e `prefer-readonly`, `format:check`, **`audit:duplication`** com `jscpd` a `0%` e paridade estática SonarCloud via [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs), unitários/caos, E2E HTTP edge e WebSocket ([app.e2e-spec.ts](../apps/api/test/app.e2e-spec.ts), [oauth-cache-storage.e2e-spec.ts](../apps/api/test/oauth-cache-storage.e2e-spec.ts) e [world-sync.e2e-spec.ts](../apps/api/test/world-sync.e2e-spec.ts)), `build`, `audit:ui`, **Playwright E2E Web** (`npm run test:e2e:web` em [covenant-journey.e2e.ts](../apps/web/e2e/covenant-journey.e2e.ts)), `docker build` + **Trivy** via `aquasecurity/trivy-action` pinado por commit SHA de `v0.36.0` + SBOM CycloneDX), job **`sonarqube`** (`needs: [verify]`, checkout com `fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}` usando strings *truthy* para não cair no *falsy* `0 || 1`, checagem prévia de `SONAR_TOKEN` em repositório privado, validando `Quality Gate OK`, **`0` issues de qualquer severidade**, **`0` Security Hotspots `TO_REVIEW`** e **`0` linhas/blocos duplicados** via [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs) e opcionalmente `SonarSource/sonarqube-scan-action` quando `SONAR_CI_SCAN=true`, com [`.sonarcloud.properties`](../.sonarcloud.properties) classificando testes unitários, integração, Playwright E2E e `spec-helper.ts` em `sonar.test.inclusions`, conforme [doc 21](21-qualidade-de-codigo-sonarqube-e-regras.md)), job `sast` (**CodeQL v4** executando análise completa com upload para GitHub Code Scanning quando repositório público ou `ENABLE_CODEQL_UPLOAD=true`, e portão bloqueante local sobre SARIF via `node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results` + artefato `covenant-codeql-sarif` em repositórios privados sem GHAS) e job `integration-e2e` com `services:` reais (`postgres:16-alpine`, `redis:7-alpine`, `apache/kafka:3.9.2`, corrigindo o bug `KAFKA-18281` da `3.9.0`) e container S3 compatível (`pgsty/silo:RELEASE.2026-11-12T00-00-00Z`, `S3_ENABLED=true`), aplicando `prisma migrate deploy` e executando [app.integration-spec.ts](../apps/api/test/app.integration-spec.ts) (também executável localmente via `npm run test:integration:tc --workspace=covenant-api` com **Testcontainers** subindo Postgres, Redis, Redpanda e `pgsty/silo`). Governança complementada por [`.github/CODEOWNERS`](../.github/CODEOWNERS) e [`.github/pull_request_template.md`](../.github/pull_request_template.md).
+     - [ci.yml](../.github/workflows/ci.yml): job `verify` (**Gitleaks** pré-`npm ci` com [`.gitleaks.toml`](../.gitleaks.toml), `npm audit --omit=dev --audit-level=high` com `0` vulnerabilidades via `overrides` + `@prisma/config` na raiz, `typecheck`, `lint` com `eslint-plugin-sonarjs`, `no-await-in-loop`, `max-params`, `prefer-optional-chain` e `prefer-readonly`, `format:check`, **`audit:duplication`** com `jscpd` a `0%` e paridade estática SonarCloud via [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs), unitários/caos, 7 suítes E2E HTTP edge e WebSocket ([app.e2e-spec.ts](../apps/api/test/app.e2e-spec.ts), [oauth-cache-storage.e2e-spec.ts](../apps/api/test/oauth-cache-storage.e2e-spec.ts), [characters.e2e-spec.ts](../apps/api/test/characters.e2e-spec.ts), [books.e2e-spec.ts](../apps/api/test/books.e2e-spec.ts), [admin.e2e-spec.ts](../apps/api/test/admin.e2e-spec.ts), [devkit-agent.e2e-spec.ts](../apps/api/test/devkit-agent.e2e-spec.ts) e [world-sync.e2e-spec.ts](../apps/api/test/world-sync.e2e-spec.ts)), `build`, `audit:ui`, **Playwright E2E Web** (`npm run test:e2e:web` em [covenant-journey.e2e.ts](../apps/web/e2e/covenant-journey.e2e.ts)), `docker build` + **Trivy** via `aquasecurity/trivy-action` pinado por commit SHA de `v0.36.0` + SBOM CycloneDX), job **`sonarqube`** (`needs: [verify]`, checkout com `fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}` usando strings *truthy* para não cair no *falsy* `0 || 1`, checagem prévia de `SONAR_TOKEN` em repositório privado, validando `Quality Gate OK`, **`0` issues de qualquer severidade**, **`0` Security Hotspots `TO_REVIEW`** e **`0` linhas/blocos duplicados** via [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs) e opcionalmente `SonarSource/sonarqube-scan-action` quando `SONAR_CI_SCAN=true`, com [`.sonarcloud.properties`](../.sonarcloud.properties) classificando testes unitários, integração, Playwright E2E e `spec-helper.ts` em `sonar.test.inclusions`, conforme [doc 21](21-qualidade-de-codigo-sonarqube-e-regras.md)), job `sast` (**CodeQL v4** executando análise completa com upload para GitHub Code Scanning quando repositório público ou `ENABLE_CODEQL_UPLOAD=true`, e portão bloqueante local sobre SARIF via `node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results` + artefato `covenant-codeql-sarif` em repositórios privados sem GHAS) e job `integration-e2e` com `services:` reais (`pgvector/pgvector:pg16`, `redis:7-alpine`, `apache/kafka:3.9.2`, corrigindo o bug `KAFKA-18281` da `3.9.0`) e container S3 compatível (`pgsty/silo:RELEASE.2026-11-12T00-00-00Z`, `S3_ENABLED=true`), aplicando `prisma migrate deploy` e executando [app.integration-spec.ts](../apps/api/test/app.integration-spec.ts) (também executável localmente via `npm run test:integration:tc --workspace=covenant-api` com **Testcontainers** subindo Postgres, Redis, Redpanda e `pgsty/silo`). Governança complementada por [`.github/CODEOWNERS`](../.github/CODEOWNERS) e [`.github/pull_request_template.md`](../.github/pull_request_template.md).
      - [deploy.yml](../.github/workflows/deploy.yml): build/push ACR, detecção prévia do secret `DATABASE_URL_UNPOOLED` via step `db-secret` (sem acessar `secrets.*` diretamente em `if:`) e **step pré-deploy único de `prisma migrate deploy`**, atualização do Azure Container App e deploy no Cloudflare Pages (`ENABLE_CLOUD_DEPLOY=true` ou *dispatch* manual).
      - **Economia de minutos do GitHub Actions (repositório privado):** `ci.yml` tem `concurrency` com `cancel-in-progress` (um push novo no mesmo PR ou na `main` cancela o run antigo), `paths-ignore` para mudanças só de documentação (`docs/**`, `**/*.md`, `.claude/**`, `.agents/**`, `.gemini/**`, `assets/krita-imagens/**`), `workflow_dispatch` para rodar sob demanda, cache de camadas do `docker build` (`docker/build-push-action` com `type=gha`) e `timeout-minutes` em todo job. Mudanças só de docs passam pelo [docs-gate.yml](../.github/workflows/docs-gate.yml) (Gitleaks, `audit:boundaries`, `audit:secrets`, ~1 min). `deploy.yml` usa o grupo `deploy-production` sem cancelar o deploy em andamento. O job `changes` ([`scripts/ci-changed-areas.mjs`](../scripts/ci-changed-areas.mjs), via API do GitHub, sem `npm ci`) detecta o push que é o merge de um PR já testado e, nesse caso, pula `verify`, `sast`, `integration-e2e` e `sonarqube` (push direto na `main` segue com CI completo); também separa a área mexida: mudança só em `apps/web/` pula a integração real, o E2E HTTP da API, o `docker build` e o Trivy, e mudança só em `apps/api/`, `apps/mcp/` ou `infra/docker/` pula `audit:ui` e o Playwright (shared, scripts, lockfile e workflows rodam tudo). No `deploy.yml`, o mesmo script (`--mode=deploy`) publica só a API (mudanças de API ou de `docs/`, `AGENTS.md`, `README.md`, que vão na imagem para o RAG do Devkit) e/ou só o site; `workflow_dispatch` publica os dois. Todo job usa `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`: com a variável de repositório `CI_RUNNER` vazia, roda nos runners do GitHub; com `CI_RUNNER=covenant`, roda no runner próprio do responsável (Ubuntu no WSL do PC dele, instalado por [`scripts/runner-local/instalar-runner-wsl.sh`](../scripts/runner-local/instalar-runner-wsl.sh) com Node.js 22, Docker, Google Chrome e Azure CLI), que não gasta minutos. Adotado em 2026-12-11, quando a cota do Actions acabou até 22/01 e o GitHub passou a recusar os jobs; o CI e o deploy só rodam com o PC ligado e o runner ativo, e para voltar aos runners do GitHub basta apagar a variável. O runner próprio não é descartável como o do GitHub: containers com nome fixo (como o `covenant-ci-s3` da integração) são removidos antes de subir e no fim do job (`if: always()`), regra cobrada por `findUnreapedNamedContainers` em `scripts/ci-parity-checks.mjs`. Invariantes cobertos por [`scripts/ci-workflow-budget.spec.mjs`](../scripts/ci-workflow-budget.spec.mjs) e [`scripts/ci-changed-areas.spec.mjs`](../scripts/ci-changed-areas.spec.mjs) em `npm run test:quality-gates`.
 - **Provisionamento Externo & Produção ao Vivo (Estado Real):**
-  - [x] **Neon (Postgres 16 + `pgvector` `0.8.7` — `aws-sa-east-1`):** projeto `covenant` (`floral-heart-71252126`), branch `production` (`br-plain-dream-b6k7037b`), banco `covenant` criado e migração `20261201000000_init_covenant_schema` aplicada com sucesso (`12` tabelas incluindo `_prisma_migrations`).
+  - [x] **Neon (Postgres 16 + `pgvector` `0.8.7` — `aws-sa-east-1`):** projeto `covenant` (`floral-heart-71252126`), branch `production` (`br-plain-dream-b6k7037b`), banco `covenant` criado e migrações `20261201000000_init_covenant_schema` + `20261205120000_add_player_books` aplicadas (`12` tabelas de domínio + `_prisma_migrations` = `13`).
   - [x] **Upstash (`covenant-redis` — `sa-east-1`):** banco gratuito (`c1715045-0914-4ba4-a76f-85096add696a`, `saved-ewe-133250.upstash.io`, TLS `rediss://`) migrado e configurado em `REDIS_URL` da API.
   - [x] **Aiven for Apache Kafka Free (`do-nyc`):** instância gerenciada Aiven Kafka (mTLS, porta `16824`) reconfigurada com os `3` tópicos do Covenant (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.dlq.v1`).
   - [x] **Resend (`MAIL_TRANSPORT=resend`):** chave `covenant-prod` configurada com `MAIL_FROM=Covenant <onboarding@resend.dev>` para envio de OTPs (remetente de onboarding entrega ao e-mail titular da conta Resend até a verificação de um domínio próprio).
   - [x] **Azure for Students (`brazilsouth`):** grupo de recursos legado removido; criados `rg-covenant-prod`, ACR `acrcovenantprod`, Environment `cae-covenant-prod` e Container App `covenant-api` (`covenant-api.icyplant-358bd793.brazilsouth.azurecontainerapps.io`, `minReplicas=1`, `S3_ENABLED=false`) com `/health/live` e `/health/ready` (`200 OK`).
   - [x] **Cloudflare Pages (`covenant-game`):** front-end Angular + `_worker.js` proxy (`API_ORIGIN=https://covenant-api.icyplant-358bd793.brazilsouth.azurecontainerapps.io`) + `_headers` + `_routes.json` publicados em `https://covenant-game.pages.dev`, com `/`, `/health/live` e `/health/ready` respondendo `200 OK` via same-origin.
   - [x] **Automação `deploy.yml` no GitHub Actions (`Digooow/covenant`):** Secrets (`AZURE_CREDENTIALS`, `DATABASE_URL_UNPOOLED`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) e Variables (`AZURE_ACR_NAME=acrcovenantprod`, `AZURE_CONTAINER_APP_NAME=covenant-api`, `AZURE_RESOURCE_GROUP=rg-covenant-prod`, `AZURE_API_FQDN=covenant-api.icyplant-358bd793.brazilsouth.azurecontainerapps.io`, `CF_PAGES_PROJECT=covenant-game`, `ENABLE_CLOUD_DEPLOY=true`) configurados e validados com deploy concluído em Azure + Cloudflare Pages.
-  - [x] **SonarCloud (`Digooow_covenant` na org `digooow`, Free 50k privado) & Variables de `ci.yml`:** projeto privado vinculado com **Análise Automática ON**, GitHub App `SonarQubeCloud` ativo, `SONAR_TOKEN` cadastrado em GitHub Secrets e `.env` (`GITHUB_TOKEN` também no `.env` para `npm run audit:ci`), Quality Gate `OK` (`0` issues, `0.0%` duplicação; margem de ~`1.2k` LOC restantes dentro dos `50k` — `48.844k / 50k` contabilizados). As 5 *Repository Variables* opcionais de [`ci.yml`](../.github/workflows/ci.yml) com seus valores padrão recomendados em **Settings → Secrets and variables → Actions → Variables** (que também eliminam avisos `Context access might be invalid` na extensão GitHub Actions do editor) são: `SONAR_CI_SCAN=false`, `SONAR_ORGANIZATION=digooow`, `SONAR_PROJECT_KEY=Digooow_covenant`, `SONAR_HOST_URL=https://sonarcloud.io` (salvar como URL pura, sem link Markdown `[url](url)` — por precaução, `resolveHostUrl` em [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs) normaliza wrappers acidentais com aviso) e `ENABLE_CODEQL_UPLOAD=false`.
+  - [x] **SonarCloud (`Digooow_covenant` na org `digooow`, Free 50k privado) & Variables de `ci.yml`:** projeto privado vinculado com **Análise Automática ON**, GitHub App `SonarQubeCloud` ativo, `SONAR_TOKEN` cadastrado em GitHub Secrets e `.env` (`GITHUB_TOKEN` também no `.env` para `npm run audit:ci`), Quality Gate `OK` (`0` issues, `0.0%` duplicação; monitorado localmente por `npm run audit:sonar:loc` dentro do teto de `47.500` para os `50k` do plano Free). As 5 *Repository Variables* opcionais de [`ci.yml`](../.github/workflows/ci.yml) com seus valores padrão recomendados em **Settings → Secrets and variables → Actions → Variables** (que também eliminam avisos `Context access might be invalid` na extensão GitHub Actions do editor) são: `SONAR_CI_SCAN=false`, `SONAR_ORGANIZATION=digooow`, `SONAR_PROJECT_KEY=Digooow_covenant`, `SONAR_HOST_URL=https://sonarcloud.io` (salvar como URL pura, sem link Markdown `` `[url](url)` `` — por precaução, `resolveHostUrl` em [`scripts/sonar-quality-gate.mjs`](../scripts/sonar-quality-gate.mjs) normaliza wrappers acidentais com aviso) e `ENABLE_CODEQL_UPLOAD=false`.
   - [x] **Google OAuth 2.0 PKCE (`covenant-api` + `.env`):** cliente Web criado e ativo no Google Cloud Console (`meu-jogo-agora-vai`, projeto `540881253180`) com URIs autorizadas `https://covenant-game.pages.dev/api/v1/auth/google/callback` e `http://127.0.0.1:4200/api/v1/auth/google/callback`, segredos `google-client-id` e `google-client-secret` gravados em `rg-covenant-prod` (`covenant-api`) e no `.env` local, e `/api/v1/auth/providers` respondendo `googleEnabled: true`.
   - [ ] **Pendência opcional de domínio customizado (Student Pack) & R2:** registrar domínio próprio, vincular no Cloudflare Pages/DNS, habilitar R2 no Dashboard se desejar `S3_ENABLED=true`, verificar domínio remetente no Resend para envio público de OTPs e atualizar `CORS_ORIGINS`, `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN` e `GOOGLE_REDIRECT_URI` na Azure.
-  - Hardening entregue na **Onda 4 (Código + CI/CD)**: RBAC granular (`@Roles`/`@Scopes` + `RbacGuard` *deny-by-default*), `AccountThrottlerGuard`, `assertSafeOutboundUrl`, `AuditLog` append-only no PostgreSQL + `AuditTrailService`, redação DLP ampliada, SBOM CycloneDX e SAST CodeQL em `ci.yml`. Permanece pendente em Cloud/Ops e Fases futuras (`Ondas 2–5`): `WsAuthGuard`/WASM, WAF/DDoS Cloudflare na origem, cofre centralizado/KMS, DAST automatizado, proteção EDoS de faturamento, revisão de terceiros, alertas/playbooks IRP e Gate Pré-IA ([13 — Dossiê de Segurança e Blindagem](13-dossie-de-seguranca-e-blindagem.md) e [16 — Requisitos (`REQ-SEC-01..35`)](16-cookies-lgpd-e-requisitos.md)).
+  - Hardening entregue nas **Ondas 4–5 (Código + CI/CD)**: RBAC granular (`@Roles`/`@Scopes` + `RbacGuard` *deny-by-default*), `AccountThrottlerGuard`, `assertSafeOutboundUrl`, `AuditLog` append-only no PostgreSQL + `AuditTrailService`, redação DLP ampliada, SBOM CycloneDX, SAST CodeQL em `ci.yml`, autenticação por cookie BFF no `/ws/world-sync` e controles de runtime do `DevkitAgentModule` (Onda 5: scrub PII/segredos, anti-*prompt-injection*, DLP na saída, orçamento Lua e HITL). Permanecem pendentes em Cloud/Ops e evoluções futuras: WAF/DDoS Cloudflare estrito na origem, cofre centralizado/KMS, DAST automatizado, moderação semântica/drift, revisão trimestral de terceiros e alertas/playbooks IRP ([13 — Dossiê de Segurança e Blindagem](13-dossie-de-seguranca-e-blindagem.md) e [16 — Requisitos (`REQ-SEC-01..35`)](16-cookies-lgpd-e-requisitos.md)).

@@ -4,7 +4,7 @@
 
 ## 1. Ângulos de Demonstração
 
-1. **Estúdio 3D Livre (`/personagem`):** radar heptagonal de 7 atributos, evolução por uso contínuo de skills em cascata (sem níveis fixos), emergência orgânica de classes e 15 profissões integradas ao avatar 3D CC0.
+1. **Estúdio 3D Livre (`/personagem`):** radar heptagonal de 7 atributos, evolução por uso contínuo de skills em cascata (sem níveis fixos), emergência orgânica de classes e 15 profissões integradas ao personagem 3D modular `chr_kit_*` e aos modelos de heróis.
 2. **Engenharia & IA Aplicada (`/devkit`):** agente LangGraph com aprovação humana (**HITL**), memória persistente no PostgreSQL, busca híbrida `pgvector` + FTS e servidor `@covenant/mcp` integrado ao Blender.
 
 ## 2. Canais Recomendados

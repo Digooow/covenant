@@ -1,6 +1,6 @@
 # 01 — SEO Técnico e Previews Sociais — Covenant Engine
 
-> **Escopo:** tornar rotas públicas (`/`, `/inicio`, `/personagem`) rastreáveis e compartilháveis sem expor telas autenticadas (`/devkit`, `/mundo`, `/combate`).
+> **Escopo:** tornar rotas públicas (`/`, `/inicio`, `/personagem`) rastreáveis e compartilháveis sem expor telas autenticadas (`/devkit`, `/biblioteca`, `/mundo`, `/mundo/explorar`, `/admin`, `/combate`).
 
 ## 1. Diretivas por Rota
 
@@ -9,7 +9,10 @@
 | `/` | Pública | `index,follow` |
 | `/inicio` | Pública | `index,follow` |
 | `/personagem` | Pública (Prévia 3D livre) | `index,follow` |
-| `/devkit` | Privada (`authGuard`) | `noindex,nofollow` |
+| `/devkit` | Privada (`authGuard` + `devkitGuard`) | `noindex,nofollow` |
+| `/biblioteca` | Privada (`authGuard`) | `noindex,nofollow` |
+| `/mundo/explorar` | Privada (`authGuard`) | `noindex,nofollow` |
+| `/admin` | Privada (`authGuard` + `adminGuard`) | `noindex,nofollow` |
 | `/mundo` | Privada (`authGuard`) | `noindex,nofollow` |
 | `/combate` | Privada (`authGuard`) | `noindex,nofollow` |
 

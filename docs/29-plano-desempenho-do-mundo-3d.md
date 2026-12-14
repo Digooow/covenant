@@ -2,7 +2,7 @@
 
 > **Itens da fila:** [`MEL-27`](00-fila-prioritaria-melhorias.md) (laboratório de medição e perfis de hardware — **concluído em 2026-12-13**) e [`MEL-26`](00-fila-prioritaria-melhorias.md) (correções de desempenho Fases 1–5 — **concluído em 2026-12-13**).
 > **Origem:** em 2026-12-08 o responsável relatou "travadinhas" no mundo mesmo num PC forte (32 GB de RAM, placa de vídeo dedicada de ponta), depois das entregas de relevo, texturas, biomas e horizonte sem névoa. Este documento registra a investigação, as medições e o plano para o jogo rodar liso e aproveitar o hardware de quem joga, do PC fraco ao forte.
-> **Complementa:** [doc 11](11-performance-hardware-gates-e-mobile.md) (tiers de hardware, orçamentos e gates) e [doc 03](03-motores-graficos-phaser-e-threejs.md) (Babylon.js 9 + Havok).
+> **Complementa:** [doc 11](11-performance-hardware-gates-e-mobile.md) (tiers de hardware, orçamentos e gates) e [doc 03](03-motores-graficos-babylon-e-havok.md) (Babylon.js 9 + Havok).
 
 ---
 
@@ -31,9 +31,9 @@ Medição feita fora do navegador, rodando em Node as mesmas funções puras que
 
 Ficaram de fora da medição, por exigirem o navegador: criação do colisor Havok (`PhysicsShapeType.MESH`) por pedaço, envio da geometria para a GPU e compilação de shaders na primeira vez.
 
-### 2.2. Causas, da mais provável para a menos provável
+### 2.2. Causas históricas diagnosticadas (antes do `MEL-26`)
 
-1. **Geração do terreno perto, síncrona e acima do orçamento (causa principal).** [`world-chunk-streamer.ts`](../apps/web/src/app/features/world-sandbox/services/world-chunk-streamer.ts) monta até `BUILDS_PER_FRAME = 2` pedaços no mesmo quadro, na thread principal. Cada vértice chama `sampleSurfaceHeight` **5 vezes** (1 altura + 4 amostras extras para a inclinação) e ainda calcula os pesos de bioma e de textura: são ~9 mil amostras de relevo por pedaço. Um pedaço tem ~69 × 60 m; correndo a 7,6 m/s, o jogador entra num pedaço novo a cada **~8 s**, e uma fileira inteira (5 pedaços) é montada em 3 quadros seguidos, com 80 a 240 ms de trava.
+1. **Geração do terreno perto, síncrona e acima do orçamento (causa principal à época).** [`world-chunk-streamer.ts`](../apps/web/src/app/features/world-sandbox/services/world-chunk-streamer.ts) montava até `BUILDS_PER_FRAME = 2` pedaços no mesmo quadro, na thread principal (após o `MEL-26`, usa `1` operação por quadro e pool de Web Workers). Cada vértice chamava `sampleSurfaceHeight` **5 vezes** (1 altura + 4 amostras extras para a inclinação) e ainda calculava os pesos de bioma e de textura: eram ~9 mil amostras de relevo por pedaço. Um pedaço tem ~69 × 60 m; correndo a 7,6 m/s, o jogador entra num pedaço novo a cada **~8 s**, e uma fileira inteira (5 pedaços) era montada em 3 quadros seguidos, com 80 a 240 ms de trava.
 2. **Horizonte distante refeito de uma vez.** [`world-far-terrain.ts`](../apps/web/src/app/features/world-sandbox/services/world-far-terrain.ts) refaz **todos** os blocos marcados como sujos no mesmo quadro (`rebuildDirty`), sem limite. Cada pedaço perto que entra ou sai suja um bloco do anel; quando o centro do anel muda (a cada 4 pedaços, ~260 m), entram de 7 a 9 blocos novos de uma vez (anel de 4 pedaços), e o anel largo (16 pedaços) também se desloca de tempos em tempos.
 3. **Colisor de física por pedaço.** Cada pedaço cria um `PhysicsAggregate` de malha (~3,4 mil triângulos) no mesmo quadro em que é montado.
 4. **Custo fixo por quadro com milhares de objetos.** Num raio de 5×5 pedaços há **~4.700 objetos de cenário** (≈2.070 grama, 1.730 flores, 312 árvores com tronco e copa, 234 arbustos, 250 samambaias, 80 pinheiros, 66 pedras), cada um como `InstancedMesh` separado. O Babylon confere visibilidade e matriz de cada um a todo quadro, e as árvores e pedras ainda entram no mapa de sombras. Não trava, mas consome a folga da thread principal.
@@ -126,7 +126,7 @@ Implementa no mundo o painel previsto no [doc 11 §5](11-performance-hardware-ga
 
 ### 6.2. Roteiro de medição automatizado
 
-- Script Playwright `npm run perf:world` ([`scripts/perf-world-lab.mjs`](../scripts/perf-world-lab.mjs) + [`scripts/perf-world-lab.model.mjs`](../scripts/perf-world-lab.model.mjs) + [`scripts/perf-world-lab.spec.mjs`](../scripts/perf-world-lab.spec.mjs)) que abre `/mundo/explorar` em modo solo, aplica o tier e throttling de CPU por perfil, abre o `PerfHUD` (`Ctrl+Shift+P`), corre em linha reta, em zigue-zague e fica parado (`--mode=full`: 60 s + 60 s + 20 s; `--mode=standard`: 15 s + 15 s + 5 s; `--mode=quick`: 6 s + 6 s + 3 s), grava o relatório JSON em `.cache/perf-world/latest-report.json` e, com `--trace`, captura o _trace_ do Chrome e screenshots do `PerfHUD`.
+- Script Playwright `npm run perf:world` ([`scripts/perf-world-lab.mjs`](../scripts/perf-world-lab.mjs) + [`scripts/perf-world-lab.model.mjs`](../scripts/perf-world-lab.model.mjs) + [`scripts/perf-world-lab.server.mjs`](../scripts/perf-world-lab.server.mjs) + [`scripts/perf-world-lab.spec.mjs`](../scripts/perf-world-lab.spec.mjs)) que abre `/mundo/explorar` em modo solo, aplica o tier e throttling de CPU por perfil, abre o `PerfHUD` (`Ctrl+Shift+P`), corre em linha reta, em zigue-zague e fica parado (`--mode=full`: 60 s + 60 s + 20 s; `--mode=standard`: 15 s + 15 s + 5 s; `--mode=quick`: 6 s + 6 s + 3 s), grava o relatório JSON em `.cache/perf-world/latest-report.json` e, com `--trace`, captura o _trace_ do Chrome e screenshots do `PerfHUD`.
 - Compara com [`docs/perf/world-perf-baseline.json`](perf/world-perf-baseline.json) e marca regressão se `frameP99Ms` ou quadros acima de 50 ms por minuto piorarem mais de 10% (`--fail-on-regression` para bloqueio em pipeline; `--update-baseline` para atualizar a linha de base).
 - Roda nos perfis do §7 (`--profile=P1,P2,P3,P4,M1` ou `--profile=all`, com suporte a `--software-gpu` para SwiftShader): com emulação no laboratório e, sempre que possível, em máquina real.
 

@@ -87,10 +87,10 @@ Personagens seguem o orçamento próprio do kit humano (hoje ~4,5 mil perto e ~1
 
 | Item                                    |   `ultra`   | `balanced` e celular |   `lite`   |
 | :-------------------------------------- | :---------: | :------------------: | :--------: |
-| Raio de grama perto (`near`, com `turf`) |    64 m     |         48 m         |    26 m    |
-| Raio de grama média (`far`, com `turf`) |    168 m    |        118 m         |    58 m    |
-| Raio de grama horizonte (`horizon`)     |    295 m    |        205 m         |    94 m    |
-| Densidade de grama/flores (tufos/m²)    |   16 / 3,1  |       11 / 2,0       |  7 / 1,1   |
+| Raio de grama perto (`near`, com `turf`) |    52 m     |         40 m         |    24 m    |
+| Raio de grama média (`far`, com `turf`) |    145 m    |        105 m         |    52 m    |
+| Raio de grama horizonte (`horizon`)     |    245 m    |        175 m         |    85 m    |
+| Densidade de grama/flores (tufos/m²)    |  16 / 3,22  |      12 / 2,38       |  8 / 1,26  |
 | Raio do LOD0/LOD1 das árvores e rochas  | 60 m (`balanced` LOD) | 40 m (`lite` LOD) | 25 m (`lite`) |
 | Triângulos de cenário na tela (meta)    |   ≤ 6 mi    |       ≤ 2,5 mi       |  ≤ 0,8 mi  |
 
@@ -103,7 +103,7 @@ Além do raio, o chão pintado com as cores do bioma e a neblina assumem. Os nú
 | Árvore Tripo (`env_tree_tripo`)      |                 1024² (q92)            | 1024² (q88) | 1024² (q88) | 512² (q84) |
 | Prop, rocha, planta (por objeto)     |                 1024²                  |    512²    |  512²   |  256²  |
 | Atlas de kit de bioma                |                 1024²                  |   1024²    |  1024²  |  512²  |
-| Terreno (por camada) e _trim sheets_ | 1024² (2048² só no remaster, com KTX2) |   1024²    |  1024²  |  512²  |
+| Terreno (por camada) e _trim sheets_ | 1024² (2048² só no remaster, com KTX2) |   512²    |  512²   |  512²  |
 
 Formato: `.glb` com Draco; texturas `.ktx2` (Basis Universal) assim que o carregamento KTX2 estiver ligado (§5.6), WebP até lá. O celular usa a malha do `balanced` com teto de memória menor (≤ 800 MB na aba, doc 29 §7.1).
 
@@ -162,7 +162,7 @@ Rochas vindas da IA chegam com UV ruim. Regra: **rocha usa projeção triplanar*
 | :--------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Parallax Occlusion (`useParallax` + `useParallaxOcclusion` do `PBRMaterial`) | Só em superfícies de destaque (calçamento de pedra, muro de tijolo, ruínas), texturas 512² ou 1024², `balanced`/`ultra`. Usa `PBRMaterial` só nesses materiais, calibrado para casar com a luz do `StandardMaterial` do resto da cena (antes × depois obrigatório). |
 | _Interior mapping_ ("quartos falsos")                                        | Janelas das construções das vilas: plano liso com shader que simula o cômodo. Entra junto com as vilas, não com a natureza.                                                                                                                                         |
-| Deslocamento de vértice no chão                                              | Só como anel de ~6 m no `ultra` (skill `terreno-3d-pbr` §5), depois do MEL-26.                                                                                                                                                                                      |
+| Deslocamento de vértice no chão                                              | Só como anel de ~6 m no `ultra` (skill `terreno-3d-pbr` §5), agora liberado após a conclusão do `MEL-26`.                                                                                                                                                                       |
 | Bibliotecas de scan prontas                                                  | Visual fotográfico e genérico; só como estrutura de altura/normal.                                                                                                                                                                                                  |
 
 ### 5.6. KTX2 (Basis Universal)
@@ -175,15 +175,15 @@ Texturas de produção devem ir para `.ktx2`: ficam compactadas na própria plac
 
 ## 6. Escala e pivô
 
-| Objeto | Tamanho no jogo | Classe ATLAS |
-| :-------------------- | :----------: |
-| Humano (referência) | 1,8 m | M |
-| Tufo de grama / flor | 3.000 | 0,3–0,6 m | XS |
-| Arbusto | 8.000 | 0,8–1,5 m | S–M |
-| Rocha pequena / média | 0,4 m / 1,2 m | XS / M |
-| Rochedo | 3–5 m | XL–XXL |
-| Árvore (copa larga) | 6–10 m | Colossal |
-| Pinheiro | 15.000 | 8–12 m | Colossal |
+| Objeto                | Tamanho no jogo | Classe ATLAS |
+| :-------------------- | :-------------: | :----------: |
+| Humano (referência)     |      1,8 m      |      M       |
+| Tufo de grama / flor  |   0,3–0,6 m     |      XS      |
+| Arbusto               |   0,8–1,5 m     |     S–M      |
+| Rocha pequena / média |  0,4 m / 1,2 m  |    XS / M    |
+| Rochedo               |     3–5 m       |    XL–XXL    |
+| Árvore (copa larga)   |    6–10 m       |   Colossal   |
+| Pinheiro              |    8–12 m       |   Colossal   |
 
 - Pivô no centro da base, apoiado em Y = 0; frente em −Z depois da importação no Babylon; escala aplicada no Blender (1,0).
 - Variação no jogo: escala aleatória de ±15% e giro em Y livre. Nunca escalar uma rocha média para virar rochedo (a textura estica e a silhueta denuncia).
@@ -237,22 +237,22 @@ O mundo precisa de milhares de plantas e árvores diferentes entre si. Isso sai 
 - Rotação Y livre, escala 0,7×–1,3×, inclinação leve e fase de vento diferente por instância.
 - Tufos montados no Blender (4–5 cópias giradas num `.glb`), para cada instância já colocar um grupo.
 - Montagem por partes (_kitbash_): troncos, copas e galhos combinados por script geram árvores diferentes do mesmo kit.
-- Instâncias 3D só no raio do perfil (§4.2: 50 m no `ultra`, 35 m no `balanced`, 20 m no `lite`); além disso, a textura do chão pintada com as cores do bioma e a neblina assumem.
+- Instâncias 3D apenas dentro dos raios configurados por perfil em §4.2 (`near` `52 / 40 / 24 m`, `far` `145 / 105 / 52 m`, `horizon` `245 / 175 / 85 m`); além disso, a textura do chão pintada com as cores do bioma e a neblina assumem.
 
 ### 8.4. Grama, flores e sub-bosque feitos por código (implementado)
 
 Grama e florzinha não vêm do Tripo. O tapete que cobre o chão é gerado no navegador, de graça, a partir das camadas do chão e dos biomas:
 
-- [`world-ground-cover.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-ground-cover.model.ts) lê, a cada 2 m, quanto de grama, grama seca, flores e samambaia o bioma pede (tabela de ecologia em [`catalogo-de-relevo-e-estruturas.md`](design-de-jogo/catalogo-de-relevo-e-estruturas.md) §1.1) e só cobre chão de terra (nada de grama em rocha, areia, cascalho ou trilha), e define os perfis (`near` `64 / 48 / 26 m`, `far` `168 / 118 / 58 m`, `horizon` `295 / 205 / 94 m`, `CROSSFADE_M: 22`, tufos por m² `16 / 11 / 7`, flores por m² `3,1 / 2,0 / 1,1` e lâminas por tufo `14 / 11 / 8` no `ultra` / `balanced` / `lite`).
+- [`world-ground-cover.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-ground-cover.model.ts) lê, a cada 2 m, quanto de grama, grama seca, flores e samambaia o bioma pede (tabela de ecologia em [`catalogo-de-relevo-e-estruturas.md`](design-de-jogo/catalogo-de-relevo-e-estruturas.md) §1.1) e só cobre chão de terra (nada de grama em rocha, areia, cascalho ou trilha), e define os perfis (`near` `52 / 40 / 24 m`, `far` `145 / 105 / 52 m`, `horizon` `245 / 175 / 85 m`, `CROSSFADE_M: 14`, tufos por m² `16 / 12 / 8`, flores por m² `3,22 / 2,38 / 1,26` e lâminas por tufo `12 / 10 / 8` no `ultra` / `balanced` / `lite`).
 - [`world-grass-scatter.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-scatter.model.ts) (com `buildTileSurfaceData` extraído em [`world-grass-batch.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-batch.model.ts)) espalha tufos altos, camada rasteira **`turf`** sobre todo solo verde (`lush + dry + bare * 0,85` para tampar buracos quando a câmera olha de cima), flores e samambaias (`expoente 1,35`) em blocos de 8 m, com altura do chão interpolada, giro, escala e tom por instância determinísticos.
 - [`world-botanical-primitives.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-botanical-primitives.model.ts) e [`world-grass-geometry.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-geometry.model.ts) montam lâminas largas arqueadas com base preenchida, a malha `lowTurfGeometry` (folhas curvas e tufos baixos abertos), flores 3D com pétalas côncavas, caules cruzados e rosetas basais, samambaia de 9 frondes e o raio de sol.
 - [`world-grass.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass.material.ts) aplica oclusão de raiz (`0,52`), brilho solar nas pontas, iluminação real pelas normais nas pétalas, vento/rajadas e **jitter radial determinístico de 18 m** por tufo no vértice somado à transição suave `vEdge` rumo à cor sincronizada do tapete (`world-terrain-splat.material.ts`), dissolvendo o anel circular de renderização sem corte seco.
-- [`world-grass-field.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-field.view.ts) e [`world-grass-rings.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-rings.view.ts) aquecem `32 m` iniciais (`PRIME_RADIUS_M`), aplicam `8` lotes e `4` setores por quadro com `ThinInstances` nos 3 anéis (`near` com `turf`, `far` com `turf`, e `horizon` em setores de 24 m via [`world-grass-sectors.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-sectors.view.ts)).
+- [`world-grass-field.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-field.view.ts) e [`world-grass-rings.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-rings.view.ts) aquecem `32 m` iniciais (`PRIME_RADIUS_M`), aplicam lotes com `ThinInstances` nos 3 anéis (`near` em blocos de 8 m com `turf`, `far` em blocos de `24 m` com `turf`, e `horizon` em setores de `32 m` via [`world-grass-sectors.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-sectors.view.ts)).
 - Variedade do gramado ([`world-grass-scatter.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-scatter.model.ts)): manchas de grama baixa, média e alta (ondas de ~23 m, mais alta no seco e na floresta), manchas amareladas (~17 m), e lâminas soltas de palha (5%), folha queimada (3%) e avermelhada (2%) no meio do verde.
 - Flores e plantas ([`world-flower-geometry.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-flower-geometry.model.ts) e [`world-flower-scatter.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-flower-scatter.model.ts)): oito espécies botânicas 3D em malha única indexada por `uv2` (`dente-de-leão`, `meadowSpray` em buquê de raminhos brancos no lugar dos antigos hexágonos flutuantes, `margarida`, `papoula`, `espiga roxa`, `flor silvestre`, `trevo` e `tanchagem`), construídas com pétalas côncavas esculpidas, miolos abobadados, caules em cruz e rosetas basais em escala natural (`0,9–1,4`, `WEED_BASELINE: 0,24`).
 - [`world-look.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-look.view.ts) liga a névoa exponencial leve do horizonte e o acabamento de tela (contraste, saturação, vinheta suave) no `balanced` e no `ultra`, com antisserrilhado de verdade (MSAA 4× no `ultra`, 2× no `balanced`). Sem _bloom_ e sem HDR: o _bloom_ em HDR espalhava um pixel inválido (NaN) num quadrado preto na tela e deixava a imagem lavada; o FXAA borrava as lâminas.
 - Cobertura contínua do chão ([`world-terrain-splat.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-splat.material.ts)): além de cobrir toda a área verde com `turf`, o chão recebe pinceladas finas sincronizadas ao `terrainCarpetColor` com `NEAR_SHARE: 0,34`, `FAR_SHARE: 0,8`, `GAIN: 0,94` e `REACH_START_SHARE: 0,35`, casado ao `focusPos` e ao jitter radial do shader de grama.
-- Grama até o horizonte e trilha limpa: terceiro anel de grama (**horizonte**, em [`world-grass-sectors.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-sectors.view.ts)) vai até `295 / 205 / 94 m` (`ultra` / `balanced` / `lite`), com máscara da trilha em [`world-grass-batch.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-batch.model.ts) e `roadWeightAt` em [`world-terrain-surface.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-surface.model.ts).
+- Grama até o horizonte e trilha limpa: terceiro anel de grama (**horizonte**, em [`world-grass-sectors.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-sectors.view.ts), setores de `32 m`) vai até `245 / 175 / 85 m` (`ultra` / `balanced` / `lite`), com máscara da trilha em [`world-grass-batch.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-grass-batch.model.ts) e `roadWeightAt` em [`world-terrain-surface.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-surface.model.ts).
 - [`world-terrain-splat.material.ts`](../apps/web/src/app/features/world-sandbox/services/world-terrain-splat.material.ts) acalma o detalhe das texturas do chão com a distância (de 22 a 130 m), evitando ruído no horizonte.
 
 Os modelos do Tripo ficam para as peças médias (arbusto, folhas largas), usados perto do original, e entram por lote aprovado.
@@ -277,7 +277,7 @@ Saída: `models/env/arvores/env_arvore_<espécie>-<perfil>.glb` (manifesto `env_
 
 1. **Prévia (§8.1):** reaproveitar recortes já aprovados (folha de referência) sempre que possível; quando faltar, gerar a prévia no Gemini com o bloco de estilo da skill `arte-prompts-ia`, mudando só o assunto. Só segue com o OK do responsável.
 2. **Modelo 3D (imagem → 3D, Tripo H3.0 com 1 geração, §8.2):** formas robustas e legíveis (evitar peças finas que quebram ao decimar), textura ligada no padrão (sem 4K/8K) e iluminação removida da textura (_delight_). Exportar `.glb`.
-3. **Blender (gratuito), automatizado por `scripts/blender/process_tripo_asset.py` (a criar):** importa o `.glb` bruto (a IA entrega 30–100 mil triângulos, UV fragmentada e luz assada), gera LOD0 (`ultra`), LOD1 e LOD2 pelos tetos do §4.1 mantendo a silhueta, põe a origem no centro da base (Y = 0 no jogo), gera a máscara de quina/curvatura, faz Smart UV + bake 1024² nos props (rochas pulam a UV e usam triplanar), gera as texturas nos tamanhos do §4.3 e exporta `--preset web --draco` (`blender-export-pipelines`), sempre passando pelo `blender-asset-qa`.
+3. **Blender (gratuito), automatizado por scripts em `scripts/blender/` (`env_tree_tripo_optimize.py` + `rebuild-tripo-trees.mjs` para árvores; expansível para rochas/props):** importa o `.glb` bruto (a IA entrega 30–100 mil triângulos, UV fragmentada e luz assada), gera LOD0 (`ultra`), LOD1 e LOD2 pelos tetos do §4.1 mantendo a silhueta, põe a origem no centro da base (Y = 0 no jogo), gera a máscara de quina/curvatura, faz Smart UV + bake nos props (rochas pulam a UV e usam triplanar), gera as texturas nos tamanhos do §4.3 e exporta com Draco + WebP, sempre passando pelo `blender-asset-qa` e `assets:gate`.
 4. **Texturas de chão:** modelo de _tiling_ em 1024², conferência 3×3, `cavidade_empacotar.py` gera `_cor` e `_nar`.
 5. **No jogo:** antes × depois a 1440×900 e 375×812, números do `PerfHUD` quando existir, manifesto + `assets:gate`, OK do responsável.
 
@@ -291,9 +291,9 @@ Cada etapa é um PR pequeno, com spec, antes × depois e docs no mesmo PR.
 
 | Etapa | Entrega                                                                                                                                                                                                                                            | Custo de crédito |
 | :---: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------: |
-|   1   | Este guia + regra curta `pipeline-assets-mundo.md` em `.claude/rules/` e `.agents/rules/` apontando para cá.                                                                                                                                       |      nenhum      |
-|   2   | Lote piloto (1 árvore, 1 rocha, 1 planta, 1 textura de chão) com o fluxo do §9, prévia aprovada antes; resultado registrado aqui.                                                                                                                  |    só com OK     |
-|   3   | `scripts/blender/process_tripo_asset.py` (decimação, pivô, máscara de quina, bake, LOD1, export Draco).                                                                                                                                            |      nenhum      |
+|   1   | **Concluído:** Este guia + regra curta `pipeline-assets-mundo.md` em `.claude/rules/` e `.agents/rules/` apontando para cá. | nenhum |
+|   2   | **Parcial (14 espécies de árvores Tripo entregues em §8.5):** faltam ainda lotes piloto de rocha, planta dedicada e textura de chão com o fluxo completo `_cor` + `_nar`. | só com OK |
+|   3   | **Entregue para árvores (`env_tree_tripo_optimize.py` + `rebuild-tripo-trees.mjs`):** generalizar script genérico (`process_tripo_asset.py`) para rochas, props e máscara de quina quando iniciar o próximo lote. | nenhum |
 |   4   | Biblioteca de materiais em `apps/web/src/app/core/engine-ports/materials/`: triplanar para rochas, material de prop estilizado (máscara de quina), mistura do chão com ruído macro (evolução do `TerrainSplatPlugin`, sem trocar o look aprovado). |      nenhum      |
 |   5   | KTX2 nos `.glb` (transcodificador servido como o Draco) e depois no chão (MEL-28).                                                                                                                                                                 |      nenhum      |
 |   6   | Vilas: _trim sheets_, material de janela com _interior mapping_, Parallax seletivo em calçamento e ruínas.                                                                                                                                         |    só com OK     |

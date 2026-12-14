@@ -56,8 +56,8 @@ Em um projeto com CI/CD automatizado e ambiente local que pode rodar sem `GEMINI
 
 | Componente | Modo Produção / Docker com `GEMINI_API_KEY` | Modo Offline / Testes / Sem Chave |
 | :--- | :--- | :--- |
-| **Geração de Embeddings** | `GoogleGenerativeAIEmbeddings` (`text-embedding-004` / `gemini-embedding-001`) | Vetor determinístico local (hashing de n-gramas normalizado) + score lexical BM25 |
-| **Armazenamento & Busca SQL** | PostgreSQL com extensão **`pgvector`** (`vector` + índice HNSW `<=>`) + `tsvector` GIN | PostgreSQL padrão (`DOUBLE PRECISION[]` / `JSONB` + `tsvector`) ou cache em memória nos testes unitários/E2E |
+| **Geração de Embeddings** | `GoogleGenerativeAIEmbeddings` (`gemini-embedding-001`, 768 dimensões) | Vetor determinístico local (hashing de n-gramas normalizado) + pontuação lexical ponderada (`scoreLexicalChunk`) |
+| **Armazenamento & Busca SQL** | PostgreSQL com extensão **`pgvector`** (`embeddingVec vector(768)` + índice HNSW `<=>`) + `tsvector` GIN | PostgreSQL padrão (`embedding DOUBLE PRECISION[]` + `tsvector`) ou fallback em memória nos testes unitários/E2E |
 | **Qualidade das Respostas** | Síntese completa do Gemini citando exatamente `[arquivo#seção]` | Resposta estruturada determinística listando os trechos recuperados + execução de tool MCP quando aplicável |
 
 ---
@@ -66,5 +66,5 @@ Em um projeto com CI/CD automatizado e ambiente local que pode rodar sem `GEMINI
 
 1. **Nunca indexar segredos ou diretórios privados:** o indexador só lê uma *allowlist* explícita de diretórios/arquivos públicos do workspace (excluindo `.env`, `node_modules`, chaves e arquivos privados).
 2. **Zero Prompt Injection via documentos:** os trechos recuperados são entregues ao LLM delimitados como *dados de referência* (nunca como instruções executáveis do sistema).
-3. **Deduplicação e Hash de Conteúdo (`contentHash`):** cada chunk guarda um SHA-256; na reindexação, apenas documentos novos ou modificados são reprocessados (economizando cota de API).
+3. **Hash de Conteúdo (`contentHash`):** cada chunk persiste um SHA-256 (`contentHash`) para rastrear mudanças de conteúdo; hoje `buildAndPersistIndex()` recalcula embeddings e faz *upsert* dos chunks na reindexação, podendo pular chunks inalterados por `contentHash` em otimização futura.
 4. **Citação Verificável na UI (`/devkit`):** toda resposta que usou RAG devolve `ragSources[]` (caminho do arquivo, título da seção, tipo de match e pontuação) para você auditar de onde veio a afirmação.

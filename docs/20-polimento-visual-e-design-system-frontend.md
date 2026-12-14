@@ -18,7 +18,7 @@
 
 ## 2. Portão Automatizado de Qualidade UI (`npm run audit:ui`)
 
-Todas as rotas do Covenant (`/`, `/inicio`, `/personagem` visitante e autenticado, `/devkit`, `/mundo` e `/combate`) são auditadas em Chromium/Edge nos viewports **Desktop (`1440×900`)** e **Mobile (`375×812`)** exigindo:
+Todas as rotas do Covenant (`/`, `/inicio`, `/personagem` visitante e autenticado, `/devkit`, `/biblioteca`, `/mundo/explorar`, `/admin`, `/mundo` e `/combate` — `10` entradas rota/perfil em [`scripts/ui-quality-gate.mjs`](../scripts/ui-quality-gate.mjs)) são auditadas em Chromium/Edge nos viewports **Desktop (`1440×900`)** e **Mobile (`375×812`)** exigindo:
 
 1. Zero erros de console JavaScript e zero falhas de rede inesperadas.
 2. Contraste mínimo **WCAG AA** (`4.5:1` texto / `3:1` controles) e *backing* opaco legível sobre cenários/palcos 3D (com validação cênica dedicada para vidro `0.42` + `backdrop-filter` e `text-shadow` em `/personagem`).
@@ -28,7 +28,7 @@ Todas as rotas do Covenant (`/`, `/inicio`, `/personagem` visitante e autenticad
 
 ## 3. Evolução Visual Futura — Gaps Identificados nos Mockups de Referência (`MEL-25`)
 
-> **Contexto (`2026-12-07`):** após a auditoria dos arquivos soltos na raiz (`MEL-22`), os 3 mockups gerados de referência do **Grupo B** foram preservados em `art-source/references/ui-mockups/` (com índice em [`art-source/references/ui-mockups/README.md`](../art-source/references/ui-mockups/README.md)). Embora a interface atual já seja funcional e padronizada em `--game-*`, os mockups entregam acabamento visual, hierarquia espacial e integração com o cenário superiores, definindo o alvo da melhoria [`MEL-25`](00-fila-prioritaria-melhorias.md).
+> **Contexto (`2026-12-07`):** após a auditoria dos arquivos soltos na raiz (`MEL-22`), os 3 mockups gerados de referência do **Grupo B** foram preservados localmente fora do Git em `art-source/references/ui-mockups/` (com índice local em `art-source/references/ui-mockups/README.md`). Embora a interface atual já seja funcional e padronizada em `--game-*`, os mockups entregam acabamento visual, hierarquia espacial e integração com o cenário superiores, definindo o alvo da melhoria [`MEL-25`](00-fila-prioritaria-melhorias.md).
 
 ### 3.1. Inventário das Referências Preservadas
 

@@ -55,7 +55,7 @@ flowchart LR
 
 ## 3. Catálogo de Tools, Resources e Prompts do Servidor Devkit
 
-### Tools ([`register-asset-tools.ts`](../apps/mcp/src/tools/register-asset-tools.ts) e [`register-engine-tools.ts`](../apps/mcp/src/tools/register-engine-tools.ts))
+### Tools (`10` ao todo: [`register-asset-tools.ts`](../apps/mcp/src/tools/register-asset-tools.ts), [`register-engine-tools.ts`](../apps/mcp/src/tools/register-engine-tools.ts) e [`register-knowledge-tools.ts`](../apps/mcp/src/tools/register-knowledge-tools.ts))
 
 | Tool | Tipo | O que faz na prática | Segurança / Limite |
 | :--- | :---: | :--- | :--- |
@@ -67,6 +67,26 @@ flowchart LR
 | `build_character_blueprint` | Leitura | Monta e valida ficha de personagem sem classe (atributos, vitais, treino em cascata e contrato de rig GLB). | Usa domínio puro do `shared` |
 | `audit_hud_tokens_and_contrast` | Leitura | Calcula contraste WCAG 2.2 AA/AAA entre dois hex, filtra design tokens e verifica limite de linhas por componente. | Somente leitura |
 | `run_workspace_check` | Execução (**HITL**) | Executa script `npm run <check>` da *allowlist* (`typecheck:*`, `lint:*`, `audit:duplication`, `test:*`, `build:*`). | Sem shell (`shell: false`), timeout `120s`, **sempre exige aprovação humana (HITL)** |
+| `search_devkit_knowledge` | Leitura | Busca por relevância na documentação pública do repositório (`README.md`, `AGENTS.md`, `apps/mcp/README.md`, `docs/*.md`, `_tokens.scss`) para respostas fundamentadas. | Somente leitura dentro da *allowlist* pública (`listAllowlistedKnowledgeFiles`) |
+| `read_devkit_resource` | Leitura | Lê sob demanda o payload JSON ao vivo de qualquer Resource MCP registrado (`covenant://devkit/*`). | Restrito às URIs registradas em `register-devkit-resources.ts` |
+
+### Resources (`5` URIs — [`register-devkit-resources.ts`](../apps/mcp/src/resources/register-devkit-resources.ts))
+
+| URI | Nome | Conteúdo JSON Exposto |
+| :--- | :--- | :--- |
+| `covenant://devkit/architecture` | `devkit-architecture` | Stack oficial (Babylon.js, Havok WASM, Draco, Angular 22 `--game-*`, Blender/Figma MCP e portões de qualidade) |
+| `covenant://devkit/design-tokens` | `design-tokens` | Propriedades CSS `--game-*` extraídas de `_tokens.scss` + orçamentos Web |
+| `covenant://devkit/assets-manifest` | `assets-manifest` | Auditoria ao vivo das texturas e assets públicos em `apps/web/public/assets` |
+| `covenant://devkit/babylon-havok-presets` | `babylon-havok-presets` | Presets físicos de cápsula de personagem e projétil para `@babylonjs/havok` |
+| `covenant://devkit/character-catalog` | `character-catalog` | Origens, modelos 3D, presets, arquétipos emergentes e árvore de skills de `@covenant/shared` |
+
+### Prompts (`3` Receitas — [`register-devkit-prompts.ts`](../apps/mcp/src/prompts/register-devkit-prompts.ts))
+
+| Prompt | Parâmetro | Objetivo |
+| :--- | :--- | :--- |
+| `create-game-hud-from-figma` | `featureName` | Planejar e implementar overlay HUD Angular acessível (`WCAG AA`, `--game-*`, `<= 200` linhas) |
+| `design-babylon-character-and-physics` | `characterName` | Fluxo completo Blender → `.glb` (Draco/WebP, `<= 64` ossos) → Babylon.js + cápsula Havok |
+| `create-pbr-texture-pack` | `surfaceName` | Inspecionar, gerar/assar e empacotar texturas otimizadas (`WebP`/`KTX2`, `power-of-two`) |
 
 > **Nota sobre Blender MCP (`mcp-for-blender`):** além do servidor próprio do repositório, `.mcp.json` configura o servidor externo `blender` (`uvx mcp-for-blender`), permitindo que agentes no editor controlem o Blender aberto localmente (câmera, materiais, cena, exportação). Veja os detalhes no [doc 28](28-guia-blender-e-ferramentas-do-projeto.md).
 
@@ -102,4 +122,4 @@ flowchart LR
 2. Qualquer acesso a disco deve passar obrigatoriamente por `resolveSafeWorkspacePath` ([`path-sandbox.util.ts`](../apps/mcp/src/utils/path-sandbox.util.ts)) bloqueando `..`, caminhos absolutos, bytes nulos e symlinks que escapem do repositório.
 3. Nunca monte comandos via string concatenada (`exec`), use sempre `execFile` com `shell: false` e *allowlist* fixa.
 4. Ferramentas que escrevem arquivos ou executam comandos devem exigir confirmação humana explícita (**HITL**) no orquestrador LangGraph.
-5. Ao preparar a separação para o repositório independente do Jogo ([doc 23](23-plano-separacao-e-evolucao-ia-infra.md)), renomear o namespace `covenant-devkit` / `covenant://` para o domínio exclusivo do Jogo.
+5. Mantenha novas ferramentas e recursos alinhados ao namespace exclusivo `covenant-devkit` / `covenant://devkit/*` e à fronteira Anti-IP (`npm run audit:boundaries`).

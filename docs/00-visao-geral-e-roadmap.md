@@ -6,8 +6,8 @@
 
 O **Covenant Engine** separa integralmente a experiência do jogo autoral em um monorepo próprio com **propriedade intelectual original (`ATLAS-82`)**, design tátil com tokens exclusivos `--game-*` e zero dependência de franquias externas (`npm run audit:boundaries`).
 
-- **Entrada & Navegação:** Tela de Título (`/`, `TitleScreenComponent` sem barra superior) → Hub Inicial (`/inicio`, `HomeHubComponent`) → **Estúdio de Personagem (`/personagem`)**, **Assistente Devkit IA (`/devkit`)**, **Mundo (`/mundo`)** e **Combate (`/combate`)**.
-- **Detecção Automática de Hardware (`ULTRA` / `BALANCED` / `LITE`):** throttling adaptativo, proteção `webglcontextlost`, `prefers-reduced-motion` e orçamento de bundle `<= 501 kB` validados por [`11 — Desempenho Ponta a Ponta`](11-performance-hardware-gates-e-mobile.md).
+- **Entrada & Navegação:** Tela de Título (`/`, `TitleScreenComponent` sem barra superior) → Hub Inicial (`/inicio`, `HomeHubComponent`) → **Estúdio de Personagem (`/personagem`)**, **Exploração 3D (`/mundo/explorar`)**, **Biblioteca de Crônicas (`/biblioteca`)**, **Assistente Devkit IA (`/devkit`, `ADMIN`/`dev:web`)**, **Ops Console Admin (`/admin`, `ADMIN` + MFA)**, **Mundo (`/mundo`)** e **Combate (`/combate`)**.
+- **Detecção Automática de Hardware (`ULTRA` / `BALANCED` / `LITE`):** throttling adaptativo, proteção `webglcontextlost`, `prefers-reduced-motion` e orçamento de bundle inicial (`750 kB` aviso / `950 kB` erro no `angular.json`) validados por [`11 — Desempenho Ponta a Ponta`](11-performance-hardware-gates-e-mobile.md).
 
 ---
 
@@ -22,13 +22,18 @@ flowchart TB
   Title -->|"Sessão BFF"| AuthHub["Hub + Dock do Covenant Engine"]
 
   AuthHub --> CharCloud["/personagem (Persistência + Alocação ACID)"]
+  AuthHub --> Books["/biblioteca (Crônicas + S3 + Outbox)"]
+  AuthHub --> Explore["/mundo/explorar (Mundo 3D Compartilhado Ativo)"]
   AuthHub --> Devkit["/devkit (LangGraph + RAG + @covenant/mcp + HITL)"]
-  AuthHub --> World["/mundo (Explorável 3D — Roadmap)"]
-  AuthHub --> Combat["/combate (Combate Tático — Roadmap)"]
+  AuthHub --> Admin["/admin (Ops Console ADMIN + 2FA)"]
+  AuthHub --> World["/mundo (Prévia) & /combate (Roadmap)"]
 
   CharPreview -->|"HTTP REST"| NestAPI["covenant-api (NestJS + WebSockets)"]
   CharCloud -->|"HTTP REST + WS"| NestAPI
+  Books -->|"HTTP REST + S3"| NestAPI
+  Explore -->|"WS /ws/world-sync"| NestAPI
   Devkit -->|"HTTP REST + HITL"| NestAPI
+  Admin -->|"HTTP REST + MFA"| NestAPI
 
   NestAPI --> PG[("PostgreSQL + pgvector (Prisma ORM)")]
   NestAPI --> RD[("Redis 7 (Sessão BFF, Cache & Rate Limit)")]
@@ -45,6 +50,9 @@ flowchart TB
 | **Tela Inicial (`/`) & Hub (`/inicio`)** | Permitido | Permitido | Recepção e acesso às áreas do jogo |
 | **Estúdio de Personagem — Prévia 3D (`/personagem`)** | Permitido (Rascunho Local) | Permitido (Persistência + Alocação) | Criação livre (*classless*) preservando rascunho até login |
 | **Assistente Devkit IA (`/devkit`)** | Bloqueado (`authGuard` + `devkitGuard`) | Permitido apenas para `ADMIN` (ou modo dev; Opt-in LGPD + HITL) | Execução controlada via LangGraph, orçamento Redis Lua e trilha `AuditLog` |
+| **Biblioteca (`/biblioteca`)** | Bloqueado (`authGuard`) | Permitido (Leitura, rascunho, assinatura e publicação) | Livros persistidos com revisão otimista no Postgres + MinIO/S3 |
+| **Exploração 3D (`/mundo/explorar`)** | Bloqueado (`authGuard`) | Ativo (Protótipo compartilhado `/ws/world-sync`) | Mundo persistente _Terras de Porto Alvor_ com terreno 10 km, biomas, Havok e `PerfHUD` |
+| **Ops Console Admin (`/admin`)** | Bloqueado (`authGuard` + `adminGuard`) | Permitido apenas para `ADMIN` (`ops:admin` + MFA) | Painel operacional com 6 abas, trilha `AuditLog` e telemetria RUM/world-perf |
 | **Mundo (`/mundo`) & Combate (`/combate`)** | Bloqueado (`authGuard`) | Em construção (preview de status) | Módulos de gameplay conectados ao estado persistente e `/ws/world` |
 
 ---
@@ -53,11 +61,11 @@ flowchart TB
 
 | Etapa | Nome da Entrega | Status | Escopo Principal |
 | :--- | :--- | :---: | :--- |
-| **Marco 1** | **Núcleo Independente Covenant Engine** | **Concluído** | Workspaces `@covenant/shared`, `@covenant/mcp`, `covenant-api`, `covenant-web`; esquema Prisma limpo (`11` modelos, `4` enums); IAM BFF (`Account`, TOTP, Passkeys, OAuth, LGPD); tokens `--game-*` + Anti-IP (`audit:boundaries`). |
-| **Marco 2** | **Estúdio 3D & Pipeline Blender `ATLAS-82`** | **Concluído** | Holograma Babylon.js 9 + Havok WASM (`/personagem`), modelos `.glb` CC0, add-on `atlas_studio_addon.py` e gate `assets:gate`. |
+| **Marco 1** | **Núcleo Independente Covenant Engine** | **Concluído** | Workspaces `@covenant/shared`, `@covenant/mcp`, `covenant-api`, `covenant-web`; esquema Prisma limpo (`12` modelos, `5` enums, `2` migrações); IAM BFF (`Account`, TOTP, Passkeys, OAuth, LGPD); tokens `--game-*` + Anti-IP (`audit:boundaries`). |
+| **Marco 2** | **Estúdio 3D & Pipeline Blender `ATLAS-82`** | **Concluído** | Holograma Babylon.js 9 + Havok WASM (`/personagem`), modelos `.glb` CC0/Tripo, add-on `atlas_studio_addon.py` e gate `assets:gate`. |
 | **Marco 3** | **Devkit IA + RAG Híbrido + MCP** | **Concluído** | `DevkitAgentModule` com `StateGraph`, `PostgresSaver`, `@covenant/mcp/server`, RAG `pgvector` + FTS e interface `/devkit`. |
-| **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (Código) / Ops Cloud** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); resta ativação externa de OTLP (Grafana Cloud)/Web Analytics/monitor de uptime/Search Console (sem Sentry por decisão de evitar ferramenta duplicada). |
-| **Marco 5** | **Exploração do Mundo (`/mundo`) & Combate (`/combate`)** | **Planejado** | Cenas 3D navegáveis no Babylon.js 9 + Havok WASM, ferramenta de voo/navegação livre do criador (`MEL-34`), ferramenta unificada de cenários, plantio, construção e criação de vilas/cidades (`MEL-35`), inventário, criaturas `ATLAS-82` e loop tático em tempo real (`MEL-14`). |
+| **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (Código) / Ops Cloud** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); OTLP/Grafana Cloud, Cloudflare Web Analytics e monitor no Better Stack configurados (faltando confirmar ingestão em produção e Search Console). |
+| **Marco 5** | **Exploração do Mundo (`/mundo/explorar`) & Combate (`/combate`)** | **Em Evolução (Protótipo Ativo)** | Protótipo `/mundo/explorar` ativo (`WorldSyncGateway`, terreno splat + 4 Web Workers + Havok + Mapa Atlas + `PerfHUD` + `MEL-26`/`MEL-27`); seguem no backlog biomas completos (`MEL-23`), voo livre criador (`MEL-34`), construção/vilas/cidades (`MEL-35`), `WebGPU`/`KTX2` (`MEL-28`) e combate tático (`MEL-21`/`MEL-14`). |
 
 ---
 
@@ -65,7 +73,7 @@ flowchart TB
 
 - [01 — Arquitetura do Monorepo e Padrões de Engenharia](01-arquitetura-monorepo-e-padroes.md)
 - [02 — Front-end Angular, HUD e Gerenciamento de Estado](02-frontend-angular-hud-e-estado.md)
-- [03 — Motores Gráficos: Babylon.js 9, Havok WASM & Blender Atlas Studio](03-motores-graficos-phaser-e-threejs.md)
+- [03 — Motores Gráficos: Babylon.js 9, Havok WASM & Blender Atlas Studio](03-motores-graficos-babylon-e-havok.md)
 - [04 — Back-end NestJS, Autenticação e Segurança](04-backend-nestjs-auth-e-seguranca.md)
 - [05 — Banco de Dados PostgreSQL e Prisma ORM](05-banco-de-dados-postgresql-e-prisma.md)
 - [06 — Cache com Redis e Mensageria com Apache Kafka / Redpanda](06-cache-redis-e-eventos-kafka.md)
@@ -74,12 +82,16 @@ flowchart TB
 - [13 — Dossiê Completo de Segurança e Blindagem](13-dossie-de-seguranca-e-blindagem.md)
 - [14 — Status Real da Implementação e Changelog](14-status-e-changelog-implementacao.md)
 - [16 — Cookies, Privacidade (LGPD) e Levantamento de Requisitos](16-cookies-lgpd-e-requisitos.md)
-- [17 — Plano SOLID, Clean Code e Engenharia Big Tech](17-plano-solid-clean-code-e-engenharia-big-tech.md)
-- [18 — Auditoria Técnica e Plano de Dívida Técnica (`ARCHITECTURE.md`)](18-auditoria-e-plano-divida-tecnica-arquitetura.md)
 - [19 — Observabilidade Híbrida: OpenTelemetry, Prometheus, Loki, Tempo e Grafana](19-observabilidade-telemetria-e-monitoramento.md)
 - [20 — Polimento Visual e Design System Front-end](20-polimento-visual-e-design-system-frontend.md)
 - [21 — Prioridade Máxima: Qualidade de Código, SonarQube e Regras de CI/CD](21-qualidade-de-codigo-sonarqube-e-regras.md)
 - [22 — Observabilidade em Produção e Painel Admin (`/admin`)](22-observabilidade-em-producao-uso-e-painel-admin.md)
-- [23 — Registro da Separação Arquitetural](23-plano-separacao-e-evolucao-ia-infra.md)
-- [24–28 — Guias IA/MCP/RAG/LangGraph/Blender](24-diagnostico-erros-ia-mcp-rag-infra.md)
+- [25 — Guia MCP (Model Context Protocol)](25-guia-mcp-model-context-protocol.md)
+- [26 — Guia RAG Híbrido (`pgvector` + FTS)](26-guia-rag-busca-hibrida-pgvector.md)
+- [27 — Guia LangChain e LangGraph](27-guia-langchain-e-langgraph.md)
+- [28 — Guia Blender e Ferramentas do Projeto](28-guia-blender-e-ferramentas-do-projeto.md)
+- [29 — Plano de Desempenho do Mundo 3D](29-plano-desempenho-do-mundo-3d.md)
+- [30 — Guia de Estilo do Mundo ("Pintado com Relevo")](30-guia-de-estilo-do-mundo.md)
+- [31 — Auditoria do Projeto (Custos, Gargalos e Quotas)](31-auditoria-do-projeto.md)
+- [Design de Jogo — Catálogo de Relevo e Estruturas](design-de-jogo/catalogo-de-relevo-e-estruturas.md)
 - [Growth — SEO Técnico, Comunidades e Métricas](growth-e-marketing/README.md)

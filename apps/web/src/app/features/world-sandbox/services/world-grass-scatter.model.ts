@@ -238,6 +238,21 @@ function roadMask(layout: WorldMapLayout, tile: TileKey, profile: GrassProfile):
   );
 }
 
+interface GrassBatchWriters {
+  readonly grass: BatchWriter;
+  readonly turf: BatchWriter;
+  readonly flowers: BatchWriter;
+  readonly ferns: BatchWriter;
+}
+
+function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: boolean): void {
+  scatterGrass(cell, writers.grass);
+  if (cell.profile.lowPerM2 > 0) scatterLowGrass(cell, writers.grass);
+  if (!far && cell.profile.lowPerM2 > 0) scatterTurf(cell, writers.turf);
+  if (cell.profile.flowersPerM2 > 0) scatterFlowers(cell, writers.flowers, far);
+  if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
+}
+
 export function scatterGrassTile(
   layout: WorldMapLayout,
   tile: TileKey,
@@ -247,7 +262,7 @@ export function scatterGrassTile(
   const far = profile.grid !== NEAR_GRID;
   const { grid, covers } = buildTileSurfaceData(layout, tile, profile);
   const road = roadMask(layout, tile, profile);
-  const writers = {
+  const writers: GrassBatchWriters = {
     grass: new BatchWriter(),
     turf: new BatchWriter(),
     flowers: new BatchWriter(),
@@ -261,12 +276,7 @@ export function scatterGrassTile(
       if (!merged) continue;
       const cx = tile.tx * tileM + (sx + 0.5) * sampleM;
       const cz = tile.tz * tileM + (sz + 0.5) * sampleM;
-      const cell: CellContext = { cx, cz, ...merged, road, grid, profile };
-      scatterGrass(cell, writers.grass);
-      if (cell.profile.lowPerM2 > 0) scatterLowGrass(cell, writers.grass);
-      if (!far && cell.profile.lowPerM2 > 0) scatterTurf(cell, writers.turf);
-      if (cell.profile.flowersPerM2 > 0) scatterFlowers(cell, writers.flowers, far);
-      if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
+      scatterGrassCell({ cx, cz, ...merged, road, grid, profile }, writers, far);
     }
   }
   return {

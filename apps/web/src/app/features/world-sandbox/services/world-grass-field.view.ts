@@ -85,11 +85,8 @@ function storeGrassTile(
   const sectorKey = sectorKeyFor(ring.name, tile, SECTOR_TILES_BY_RING[ring.name]);
   const entry: StoredGrassTile = { ring, tile, sectorKey, scatter };
   state.tiles.set(key, entry);
-  let members = state.sectorTiles.get(sectorKey);
-  if (!members) {
-    members = new Set();
-    state.sectorTiles.set(sectorKey, members);
-  }
+  const members = state.sectorTiles.get(sectorKey) ?? new Set<StoredGrassTile>();
+  state.sectorTiles.set(sectorKey, members);
   members.add(entry);
   state.sectorRings.set(sectorKey, ring);
   state.dirtySectors.add(sectorKey);
@@ -212,19 +209,18 @@ function updateGrassAsync(state: GrassFieldState, activePool: WorldGenPool): voi
   }
 }
 
+function buildAndStoreTile(state: GrassFieldState, ring: GrassRing, entry: WantedTile): void {
+  const scatter = scatterGrassTile(state.layout, entry.tile, ring.profile);
+  storeGrassTile(state, ring, entry.key, entry.tile, scatter);
+}
+
 function updateGrassSync(state: GrassFieldState): void {
   let budget: number = GRASS_STREAMING.BUILDS_PER_FRAME;
   for (const { ring, entries } of state.cachedWanted) {
     for (const entry of entries) {
       if (budget === 0) break;
       if (state.tiles.has(entry.key)) continue;
-      storeGrassTile(
-        state,
-        ring,
-        entry.key,
-        entry.tile,
-        scatterGrassTile(state.layout, entry.tile, ring.profile),
-      );
+      buildAndStoreTile(state, ring, entry);
       budget -= 1;
     }
   }
@@ -258,13 +254,7 @@ function primeGrassField(state: GrassFieldState, x: number, z: number, pool?: Wo
   if (near) {
     for (const entry of wantedTiles(near, x, z, GRASS_STREAMING.CORNER_SHARE)) {
       if (entry.distance > GRASS_STREAMING.PRIME_RADIUS_M || state.tiles.has(entry.key)) continue;
-      storeGrassTile(
-        state,
-        near,
-        entry.key,
-        entry.tile,
-        scatterGrassTile(state.layout, entry.tile, near.profile),
-      );
+      buildAndStoreTile(state, near, entry);
     }
     flushDirtySectors(state, Number.POSITIVE_INFINITY);
   }

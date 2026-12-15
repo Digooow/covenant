@@ -93,6 +93,11 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
   if (deployContent.includes('/health/live')) {
     deployRuleErrors.push('deploy.yml must verify /health/ready instead of /health/live.');
   }
+  if (deployContent.includes('--project-name=$CF_PAGES_PROJECT')) {
+    deployRuleErrors.push(
+      'deploy.yml must interpolate CF_PAGES_PROJECT as a GitHub Actions expression.',
+    );
+  }
 
   return [
     ...validateRequiredTokens(
@@ -110,6 +115,7 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
         'needs: [changes, deploy-api-azure]',
         'node scripts/ci-changed-areas.mjs --mode=deploy',
         'wrangler-action',
+        '--project-name=${{ vars.CF_PAGES_PROJECT }}',
       ],
       (token) => `deploy.yml missing required invariant: ${token}`,
     ),

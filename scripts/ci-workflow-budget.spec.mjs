@@ -56,6 +56,13 @@ test('deploy.yml runs only after CI Verification succeeds and deploys changed ta
   assert.ok(deployYml.includes("needs.changes.outputs.web == 'true'"));
 });
 
+test('Cloudflare Pages project variable is interpolated by GitHub Actions', () => {
+  const deployYml = readWorkflow('deploy.yml');
+  assert.ok(deployYml.includes('--project-name=${{ vars.CF_PAGES_PROJECT }}'));
+  assert.ok(!deployYml.includes('--project-name=$CF_PAGES_PROJECT'));
+  assert.ok(deployYml.includes('Validate Cloudflare Pages project variable'));
+});
+
 test('docs-gate.yml keeps secret and boundary checks on docs-only changes', () => {
   const docsGateYml = readWorkflow('docs-gate.yml');
   for (const docsPath of DOCS_ONLY_PATHS) {

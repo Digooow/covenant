@@ -153,12 +153,19 @@ jobs:
       - name: Run UI Quality Gate before Cloudflare Pages deploy
         run: npm run audit:ui
 
-      - name: Publish to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+      - name: Validate Cloudflare Pages project variable
         env:
           CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          if [ -z "${CF_PAGES_PROJECT}" ]; then
+            echo "::error::A variável CF_PAGES_PROJECT não está configurada no GitHub Actions."
+            exit 1
+          fi
+
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/web
-          command: pages deploy dist/covenant-web/browser --project-name=$CF_PAGES_PROJECT --branch=main
+          command: pages deploy dist/covenant-web/browser --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main

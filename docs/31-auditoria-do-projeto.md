@@ -12,7 +12,7 @@
 | INF-1 | Outbox consulta o Postgres a cada 750 ms, 24h por dia | 🔴 | Neon dormindo quando ninguém joga; evita estourar 100 CU-h do plano grátis | ✅ |
 | INF-2 | Container App da Azure com `minReplicas=1` | 🔴 | Até ~US$ 10–35/mês do crédito de estudante | ❓ |
 | INF-3 | Sem alertas de cota/gasto em nenhum serviço | 🔴 | Evita repetir o caso dos minutos do Actions | ❓ |
-| INF-4 | Sonda `/health/ready` toca Postgres e Redis | 🟠 | Até ~260 mil comandos Redis/mês se a Azure sondar a cada 10 s | ❓ |
+| INF-4 | Sonda `/health/ready` toca Postgres e Redis | 🔴 | Monitor Better Stack (3 min) impedia o Neon de dormir: ~100% do mês ligado | ✅ (código) |
 | INF-5 | Presença do mundo grava no Redis a cada 500 ms por jogador | 🟠 | Cota grátis do Upstash (500 mil/mês) dá ~70 h de jogador andando | ❓ |
 | INF-6 | Imagem Docker da API levava 150 MB de música | 🟠 | Imagem ~150 MB menor: push, pull e partida a frio mais rápidos | ✅ |
 | INF-7 | Deploy da API reconstruía a imagem sem cache | 🟢 | ~1 min por deploy da API | ✅ |
@@ -39,6 +39,7 @@
 
 - **Evidência:** `OutboxRelayService` consultava `OutboxEvent` a cada 750 ms mesmo sem ninguém usando o site (~3,4 milhões de consultas por mês). O Neon só desliga o computador depois de 5 min sem atividade, então nunca desligava. O plano grátis do Neon dá 100 CU-h por mês (~400 h a 0,25 CU); um mês tem 730 h, então o banco seria suspenso perto do dia 17 até o mês seguinte. Também mantinha a réplica da Azure acima do limite de "ociosa" (0,01 vCPU), cobrando na tarifa ativa.
 - **Correção:** `OutboxPollSchedule` mantém 750 ms enquanto há tráfego (janela de 60 s após qualquer requisição HTTP, fora `/health`) e, sem tráfego, dobra o intervalo até 10 min. O `OutboxActivityMiddleware` acorda o relay na hora quando chega uma requisição, então o e-mail de OTP continua saindo em menos de 1 s.
+- **Correção 2 (`MEL-42`, 2026-12-16):** o teto de 10 min ainda deixava o Neon ligado cerca de metade do tempo (acorda, fica 5 min ativo, dorme 5 min, acorda de novo). Agora o relay entra em repouso depois de ~6 min de buscas vazias e só volta com tráfego real. O middleware virou o `ApiActivityMiddleware` (em `common/middleware`), que marca o `AppActivityTracker` compartilhado.
 - **Falta:** conferir no painel do Neon (Usage → Compute) se as horas caem nos dias seguintes. Se a Azure sondar `/health/ready`, ver INF-4.
 
 ### INF-2 — Azure Container Apps sempre ligado 🔴 ❓
@@ -52,10 +53,12 @@
 - **Evidência:** o gasto do Actions só foi notado com 90% da cota. Não há alerta configurado em nenhum painel (não é algo que o código veja).
 - **Recomendação (10 min no navegador):** GitHub → Billing → limite de gasto US$ 0 e e-mail em 75%/90%; Azure → Cost Management → Budget com alerta em 50% e 80% do crédito; Neon, Upstash e Aiven → e-mails de uso; Resend → alerta de cota.
 
-### INF-4 — Sonda de prontidão gastando banco e Redis 🟠 ❓
+### INF-4 — Sonda de prontidão mantendo o Neon acordado 🔴 ✅ (código)
 
 - **Evidência:** `/health/ready` roda `SELECT 1` no Postgres e `PING` no Redis. Se a Azure estiver sondando esse caminho a cada 10 s, o Neon nunca dorme e são ~260 mil comandos Redis por mês (metade da cota grátis do Upstash).
-- **Recomendação:** apontar as sondas de liveness e readiness da Azure para `/health/live` (não toca em nada) e usar `/health/ready` só para diagnóstico manual. Precisa de acesso à Azure.
+- **Achado (`MEL-42`, 2026-12-16):** o monitor do Better Stack ([doc 22 §3.1](22-observabilidade-em-producao-uso-e-painel-admin.md#31-decisões-de-infraestrutura-aplicadas-mel-08-infra)) chama `/health/ready` a cada 3 min. Como o Neon só suspende após 5 min sem consultas, esse `SELECT 1` mantinha o banco ligado o mês inteiro, sozinho: é a fonte dominante do alerta de 80,2 CU-h.
+- **Correção no código:** `InfraProbesService.checkPostgres()` só roda o `SELECT 1` quando houve tráfego real nos últimos 4 min (`DATABASE_WARM_WINDOW_MS`, abaixo dos 5 min do Neon) ou quando a última sonda falhou. Fora disso, repete o último resultado saudável com `detail: 'idle: scale-to-zero, last probe up'`. A própria sonda não conta como tráfego, então um monitor externo não consegue manter o banco acordado. Logo após o boot a sonda é real, o que mantém o teste de fumaça do `deploy.yml`. Redis e Kafka continuam sondados a cada chamada.
+- **Recomendação que continua valendo:** apontar o Better Stack e as sondas da Azure (se existirem) para `/health/live`, que não toca em nada. Precisa de acesso aos painéis.
 
 ### INF-5 — Presença do mundo no Redis a cada 500 ms 🟠 ❓
 

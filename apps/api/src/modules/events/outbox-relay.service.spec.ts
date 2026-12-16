@@ -6,6 +6,7 @@ import type {
   ClaimedOutboxEvent,
   OutboxEventRepository,
 } from './outbox-event.repository';
+import { AppActivityTracker } from '../../infra/app-activity.tracker';
 import { OutboxRelayService } from './outbox-relay.service';
 
 describe('OutboxRelayService atomic lease & DLQ handling', () => {
@@ -55,6 +56,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       kafkaMock,
       configMock,
       new StructuredLoggerService(),
+      new AppActivityTracker(),
     );
 
     const processed = await relay.processPendingBatch();
@@ -102,6 +104,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       kafkaMock,
       configMock,
       new StructuredLoggerService(),
+      new AppActivityTracker(),
     );
 
     const processed = await relay.processPendingBatch();
@@ -137,6 +140,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
         {} as KafkaService,
         prodConfig,
         new StructuredLoggerService(),
+        new AppActivityTracker(),
       );
       jest.setSystemTime(Date.now() + 120_000);
       relay.onModuleInit();
@@ -151,6 +155,40 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       expect(claimPendingBatch).toHaveBeenCalledTimes(2);
 
       await relay.onModuleDestroy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+  it('stops polling once idle and resumes when the activity tracker fires', async () => {
+    jest.useFakeTimers();
+    try {
+      const claimPendingBatch = jest.fn().mockResolvedValue([]);
+      const tracker = new AppActivityTracker();
+      const relay = new OutboxRelayService(
+        { claimPendingBatch } as unknown as OutboxEventRepository,
+        {} as KafkaService,
+        {
+          get: jest.fn(() => 'production'),
+        } as unknown as ConfigService<ApiEnvConfig, true>,
+        new StructuredLoggerService(),
+        tracker,
+      );
+      jest.setSystemTime(Date.now() + 120_000);
+      relay.onModuleInit();
+      await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+      const callsWhenDormant = claimPendingBatch.mock.calls.length;
+
+      await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+      expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant);
+
+      tracker.markActivity();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant + 1);
+
+      await relay.onModuleDestroy();
+      tracker.markActivity();
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant + 1);
     } finally {
       jest.useRealTimers();
     }

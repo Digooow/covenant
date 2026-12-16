@@ -6,7 +6,14 @@ import {
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { ApiEnvConfig } from '../config/env.schema';
-import { InfraProbesService } from './infra-probes.service';
+import {
+  AppActivityTracker,
+  DATABASE_WARM_WINDOW_MS,
+} from './app-activity.tracker';
+import {
+  InfraProbesService,
+  POSTGRES_IDLE_PROBE_DETAIL,
+} from './infra-probes.service';
 import type { KafkaService } from './kafka.service';
 import { assertSafeStorageKey } from './object-storage.port';
 import type { PrismaService } from './prisma.service';
@@ -27,6 +34,31 @@ function createS3ConfigMock(
   return {
     get: jest.fn((key: keyof ApiEnvConfig) => map[key]),
   } as unknown as ConfigService<ApiEnvConfig, true>;
+}
+
+function createProbeHarness(tracker = new AppActivityTracker()) {
+  const prisma = {
+    $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+  };
+  const redis = {
+    ping: jest.fn().mockResolvedValue('PONG'),
+  };
+  const kafka = {
+    describeCluster: jest.fn().mockResolvedValue(1),
+  };
+  const storage = {
+    isEnabled: jest.fn().mockReturnValue(false),
+    verifyBucketsReachable: jest.fn().mockResolvedValue(undefined),
+  };
+  const probes = new InfraProbesService(
+    createS3ConfigMock(false),
+    prisma as unknown as PrismaService,
+    redis as unknown as RedisService,
+    kafka as unknown as KafkaService,
+    storage,
+    tracker,
+  );
+  return { probes, prisma, redis, kafka, storage, tracker };
 }
 
 describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', () => {
@@ -126,27 +158,7 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
   });
 
   it('probes postgres, redis, kafka, and s3 health independently', async () => {
-    const prisma = {
-      $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
-    } as unknown as PrismaService;
-    const redis = {
-      ping: jest.fn().mockResolvedValue('PONG'),
-    } as unknown as RedisService;
-    const kafka = {
-      describeCluster: jest.fn().mockResolvedValue(1),
-    } as unknown as KafkaService;
-    const storage = {
-      isEnabled: jest.fn().mockReturnValue(false),
-      verifyBucketsReachable: jest.fn().mockResolvedValue(undefined),
-    };
-
-    const probes = new InfraProbesService(
-      createS3ConfigMock(false),
-      prisma,
-      redis,
-      kafka,
-      storage,
-    );
+    const { probes, redis, kafka, storage } = createProbeHarness();
 
     const healthy = await probes.checkAll();
     expect(healthy.postgres.status).toBe('up');
@@ -158,8 +170,8 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
       detail: 'disabled',
     });
 
-    (redis.ping as jest.Mock).mockResolvedValueOnce('UNEXPECTED');
-    (kafka.describeCluster as jest.Mock).mockResolvedValueOnce(0);
+    redis.ping.mockResolvedValueOnce('UNEXPECTED');
+    kafka.describeCluster.mockResolvedValueOnce(0);
     storage.isEnabled.mockReturnValueOnce(true);
     storage.verifyBucketsReachable.mockRejectedValueOnce(new Error('S3 down'));
 
@@ -167,5 +179,40 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     expect(degraded.redis.status).toBe('down');
     expect(degraded.kafka.status).toBe('down');
     expect(degraded.s3.status).toBe('down');
+  });
+  it('skips the postgres query while the API is idle so Neon can scale to zero', async () => {
+    const tracker = new AppActivityTracker();
+    const { probes, prisma } = createProbeHarness(tracker);
+    const bootMs = Date.now();
+    tracker.markActivity(bootMs);
+
+    expect((await probes.checkPostgres()).status).toBe('up');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+
+    tracker.markActivity(bootMs - DATABASE_WARM_WINDOW_MS);
+    const idle = await probes.checkPostgres();
+
+    expect(idle).toEqual({
+      status: 'up',
+      latencyMs: 0,
+      detail: POSTGRES_IDLE_PROBE_DETAIL,
+    });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+
+    tracker.markActivity();
+    await probes.checkPostgres();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps probing an idle database whose last probe failed, to detect recovery', async () => {
+    const tracker = new AppActivityTracker();
+    const { probes, prisma } = createProbeHarness(tracker);
+    prisma.$queryRaw.mockRejectedValueOnce(new Error('connection refused'));
+
+    expect((await probes.checkPostgres()).status).toBe('down');
+
+    tracker.markActivity(Date.now() - DATABASE_WARM_WINDOW_MS);
+    expect((await probes.checkPostgres()).status).toBe('up');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
   });
 });

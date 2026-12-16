@@ -1,0 +1,67 @@
+import type { ConfigService } from '@nestjs/config';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
+import type { ApiEnvConfig } from '../../config/env.schema';
+import {
+  AppActivityTracker,
+  DATABASE_WARM_WINDOW_MS,
+} from '../../infra/app-activity.tracker';
+import type { AccountRepository } from './account.repository';
+import type { AuthTokenRepository } from './auth-token.repository';
+import { SessionManagementService } from './session-management.service';
+import type { SessionService } from './session.service';
+
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
+function createService(tracker: AppActivityTracker) {
+  const purgeExpiredTokensAndPublishedOutbox = jest
+    .fn()
+    .mockResolvedValue({ deletedRefreshTokens: 0, deletedOutboxEvents: 0 });
+  const service = new SessionManagementService(
+    {} as AccountRepository,
+    { purgeExpiredTokensAndPublishedOutbox } as unknown as AuthTokenRepository,
+    {} as SessionService,
+    { get: jest.fn(() => 'test') } as unknown as ConfigService<
+      ApiEnvConfig,
+      true
+    >,
+    new StructuredLoggerService(),
+    tracker,
+  );
+  return { service, purgeExpiredTokensAndPublishedOutbox };
+}
+
+describe('SessionManagementService scheduled purge', () => {
+  it('does not purge before the 6h interval elapses', async () => {
+    const tracker = new AppActivityTracker();
+    const { service, purgeExpiredTokensAndPublishedOutbox } =
+      createService(tracker);
+    const nowMs = Date.now() + SIX_HOURS_MS - 1;
+    tracker.markActivity(nowMs);
+
+    await expect(service.runPurgeIfDue(nowMs)).resolves.toBe(false);
+    expect(purgeExpiredTokensAndPublishedOutbox).not.toHaveBeenCalled();
+  });
+
+  it('defers a due purge while the database sleeps, so it never wakes Neon by itself', async () => {
+    const tracker = new AppActivityTracker();
+    const { service, purgeExpiredTokensAndPublishedOutbox } =
+      createService(tracker);
+    const nowMs = Date.now() + SIX_HOURS_MS;
+    tracker.markActivity(nowMs - DATABASE_WARM_WINDOW_MS);
+
+    await expect(service.runPurgeIfDue(nowMs)).resolves.toBe(false);
+    expect(purgeExpiredTokensAndPublishedOutbox).not.toHaveBeenCalled();
+  });
+
+  it('runs a due purge once the API is active, then waits another interval', async () => {
+    const tracker = new AppActivityTracker();
+    const { service, purgeExpiredTokensAndPublishedOutbox } =
+      createService(tracker);
+    const nowMs = Date.now() + SIX_HOURS_MS;
+    tracker.markActivity(nowMs);
+
+    await expect(service.runPurgeIfDue(nowMs)).resolves.toBe(true);
+    await expect(service.runPurgeIfDue(nowMs + 1)).resolves.toBe(false);
+    expect(purgeExpiredTokensAndPublishedOutbox).toHaveBeenCalledTimes(1);
+  });
+});

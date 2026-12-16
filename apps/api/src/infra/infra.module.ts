@@ -4,6 +4,7 @@ import { AuditTrailService } from '../common/telemetry/audit-trail.service';
 import { OpenTelemetryService } from '../common/telemetry/opentelemetry.service';
 import { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
 import { TELEMETRY_METRICS_PORT } from '../common/telemetry/telemetry.port';
+import { AppActivityTracker } from './app-activity.tracker';
 import { InfraProbesService } from './infra-probes.service';
 import { KafkaService } from './kafka.service';
 import { OBJECT_STORAGE_PORT } from './object-storage.port';
@@ -24,6 +25,7 @@ import { S3ObjectStorageAdapter } from './s3-object-storage.adapter';
     KafkaService,
     S3ObjectStorageAdapter,
     { provide: OBJECT_STORAGE_PORT, useExisting: S3ObjectStorageAdapter },
+    AppActivityTracker,
     InfraProbesService,
   ],
   exports: [
@@ -37,6 +39,7 @@ import { S3ObjectStorageAdapter } from './s3-object-storage.adapter';
     KafkaService,
     S3ObjectStorageAdapter,
     OBJECT_STORAGE_PORT,
+    AppActivityTracker,
     InfraProbesService,
   ],
 })

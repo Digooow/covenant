@@ -5,6 +5,7 @@ import * as argon2 from 'argon2';
 import { CryptoService } from '../../common/security/crypto.service';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
+import { AppActivityTracker } from '../../infra/app-activity.tracker';
 import type { PrismaService } from '../../infra/prisma.service';
 import type { RedisService } from '../../infra/redis.service';
 import { AccountGdprService } from './account-gdpr.service';
@@ -107,6 +108,7 @@ function createAuthService(params: {
       sessionService,
       params.configMock,
       logger,
+      new AppActivityTracker(),
     ),
     new AccountGdprService(
       accountRepo,

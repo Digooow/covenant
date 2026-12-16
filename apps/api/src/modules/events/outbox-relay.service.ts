@@ -3,12 +3,17 @@ import { ConfigService } from '@nestjs/config';
 import { formatUnknownError } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
+import { AppActivityTracker } from '../../infra/app-activity.tracker';
 import { KafkaService } from '../../infra/kafka.service';
 import {
   type ClaimedOutboxEvent,
   OutboxEventRepository,
 } from './outbox-event.repository';
-import { OUTBOX_POLL_TIMING, OutboxPollSchedule } from './outbox-poll-schedule';
+import {
+  OUTBOX_POLL_TIMING,
+  type OutboxPollDelay,
+  OutboxPollSchedule,
+} from './outbox-poll-schedule';
 
 const OUTBOX_BATCH_SIZE = 25;
 const OUTBOX_LEASE_SECONDS = 60;
@@ -21,6 +26,8 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
   private stopped = false;
   private currentBatchPromise: Promise<void> | null = null;
   private pendingDelayMs = 0;
+  private dormant = false;
+  private unsubscribeActivity: (() => void) | null = null;
   private readonly schedule = new OutboxPollSchedule(Date.now());
 
   constructor(
@@ -28,22 +35,32 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     private readonly kafka: KafkaService,
     private readonly config: ConfigService<ApiEnvConfig, true>,
     private readonly logger: StructuredLoggerService,
+    private readonly activity: AppActivityTracker,
   ) {}
 
   onModuleInit(): void {
     if (this.config.get('NODE_ENV', { infer: true }) === 'test') {
       return;
     }
+    this.unsubscribeActivity = this.activity.onActivity(() =>
+      this.markActivity(),
+    );
     this.scheduleNext(OUTBOX_POLL_TIMING.BUSY_MS);
   }
 
   markActivity(): void {
     this.schedule.markActivity(Date.now());
-    const isSleeping =
+    if (this.currentBatchPromise !== null) {
+      return;
+    }
+    if (this.dormant) {
+      this.scheduleNext(OUTBOX_POLL_TIMING.BUSY_MS);
+      return;
+    }
+    const isBackingOff =
       this.pollTimer !== null &&
-      this.currentBatchPromise === null &&
       this.pendingDelayMs > OUTBOX_POLL_TIMING.ACTIVE_IDLE_MS;
-    if (!isSleeping) {
+    if (!isBackingOff) {
       return;
     }
     clearTimeout(this.pollTimer ?? undefined);
@@ -92,6 +109,8 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    this.unsubscribeActivity?.();
+    this.unsubscribeActivity = null;
     if (this.pollTimer) {
       clearTimeout(this.pollTimer);
       this.pollTimer = null;
@@ -101,8 +120,9 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private scheduleNext(delayMs: number): void {
-    if (this.stopped) {
+  private scheduleNext(delayMs: OutboxPollDelay): void {
+    this.dormant = delayMs === null;
+    if (this.stopped || delayMs === null) {
       return;
     }
     this.pendingDelayMs = delayMs;

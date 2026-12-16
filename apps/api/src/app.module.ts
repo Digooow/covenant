@@ -8,6 +8,7 @@ import { RbacGuard } from './common/guards/rbac.guard';
 import { RedisThrottlerStorage } from './common/guards/redis-throttler.storage';
 import { SessionAuthGuard } from './common/guards/session-auth.guard';
 import { AccountThrottlerGuard } from './common/guards/account-throttler.guard';
+import { ApiActivityMiddleware } from './common/middleware/api-activity.middleware';
 import { CorrelationMiddleware } from './common/middleware/correlation.middleware';
 import { StructuredLoggerService } from './common/telemetry/structured-logger.service';
 import { validateApiEnv } from './config/env.schema';
@@ -71,6 +72,6 @@ import { WorldModule } from './modules/world/world.module';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(CorrelationMiddleware).forRoutes('*');
+    consumer.apply(CorrelationMiddleware, ApiActivityMiddleware).forRoutes('*');
   }
 }

@@ -6,6 +6,7 @@ import {
   POSTGRES_PROBE_TIMEOUT_MS,
 } from '@covenant/shared';
 import type { ApiEnvConfig } from '../config/env.schema';
+import { AppActivityTracker } from './app-activity.tracker';
 import { KafkaService } from './kafka.service';
 import {
   OBJECT_STORAGE_PORT,
@@ -13,6 +14,13 @@ import {
 } from './object-storage.port';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
+
+/**
+ * Banco em repouso (scale-to-zero do Neon): sem tráfego real recente, a sonda
+ * repete o último resultado saudável em vez de acordar o compute a cada visita
+ * de um monitor externo.
+ */
+export const POSTGRES_IDLE_PROBE_DETAIL = 'idle: scale-to-zero, last probe up';
 
 export interface ReadinessChecks {
   readonly postgres: DependencyStatus;
@@ -25,6 +33,7 @@ export interface ReadinessChecks {
 export class InfraProbesService {
   private readonly assetsBucket: string;
   private readonly savesBucket: string;
+  private lastPostgresStatus: DependencyStatus | null = null;
 
   constructor(
     config: ConfigService<ApiEnvConfig, true>,
@@ -33,6 +42,7 @@ export class InfraProbesService {
     private readonly kafka: KafkaService,
     @Inject(OBJECT_STORAGE_PORT)
     private readonly objectStorage: ObjectStoragePort,
+    private readonly activity: AppActivityTracker,
   ) {
     this.assetsBucket = config.get('S3_BUCKET_ASSETS', { infer: true });
     this.savesBucket = config.get('S3_BUCKET_SAVES', { infer: true });
@@ -49,14 +59,20 @@ export class InfraProbesService {
     return { postgres, redis, kafka, s3 };
   }
 
-  checkPostgres(): Promise<DependencyStatus> {
-    return this.measureProbe(
+  async checkPostgres(): Promise<DependencyStatus> {
+    const lastKnownUp = this.lastPostgresStatus?.status === 'up';
+    if (lastKnownUp && !this.activity.isWarm()) {
+      return { status: 'up', latencyMs: 0, detail: POSTGRES_IDLE_PROBE_DETAIL };
+    }
+    const result = await this.measureProbe(
       'PostgreSQL unreachable',
       async () => {
         await this.prisma.$queryRaw`SELECT 1`;
       },
       POSTGRES_PROBE_TIMEOUT_MS,
     );
+    this.lastPostgresStatus = result;
+    return result;
   }
 
   checkRedis(): Promise<DependencyStatus> {

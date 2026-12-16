@@ -16,6 +16,7 @@ import {
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
+import { AppActivityTracker } from '../../infra/app-activity.tracker';
 import { resolveProvidersAvailability } from './account-session-issuer.service';
 import { AccountRepository } from './account.repository';
 import { AuthTokenRepository } from './auth-token.repository';
@@ -23,10 +24,13 @@ import { SessionService } from './session.service';
 
 const RETENTION_WINDOW_MS = 7 * 86_400_000;
 const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Checagem barata em memória; a limpeza só roda vencida e com o banco já acordado. */
+const PURGE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
   private purgeTimer: ReturnType<typeof setInterval> | null = null;
+  private lastPurgeMs: number = Date.now();
 
   constructor(
     private readonly accountRepository: AccountRepository,
@@ -34,6 +38,7 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
     private readonly sessionService: SessionService,
     private readonly config: ConfigService<ApiEnvConfig, true>,
     private readonly logger: StructuredLoggerService,
+    private readonly activity: AppActivityTracker,
   ) {}
 
   onModuleInit(): void {
@@ -41,8 +46,8 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     this.purgeTimer = setInterval(() => {
-      void this.runScheduledPurge();
-    }, PURGE_INTERVAL_MS);
+      void this.runPurgeIfDue();
+    }, PURGE_CHECK_INTERVAL_MS);
     this.purgeTimer.unref?.();
   }
 
@@ -135,6 +140,16 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
     return this.authTokenRepository.purgeExpiredTokensAndPublishedOutbox(
       cutoff,
     );
+  }
+
+  async runPurgeIfDue(nowMs: number = Date.now()): Promise<boolean> {
+    const isDue = nowMs - this.lastPurgeMs >= PURGE_INTERVAL_MS;
+    if (!isDue || !this.activity.isWarm(nowMs)) {
+      return false;
+    }
+    this.lastPurgeMs = nowMs;
+    await this.runScheduledPurge();
+    return true;
   }
 
   async runScheduledPurge(): Promise<void> {

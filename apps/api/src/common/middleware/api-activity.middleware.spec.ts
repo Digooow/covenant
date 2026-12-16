@@ -1,16 +1,16 @@
 import type { NextFunction, Request, Response } from 'express';
-import { OutboxActivityMiddleware } from './outbox-activity.middleware';
-import type { OutboxRelayService } from './outbox-relay.service';
+import { AppActivityTracker } from '../../infra/app-activity.tracker';
+import { ApiActivityMiddleware } from './api-activity.middleware';
 
-describe('OutboxActivityMiddleware', () => {
-  const markActivity = jest.fn();
-  const relayMock = { markActivity } as unknown as OutboxRelayService;
-  const middleware = new OutboxActivityMiddleware(relayMock);
+describe('ApiActivityMiddleware', () => {
+  const tracker = new AppActivityTracker();
+  const markActivity = jest.spyOn(tracker, 'markActivity');
+  const middleware = new ApiActivityMiddleware(tracker);
   const next: NextFunction = jest.fn();
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('wakes the outbox relay on API traffic', () => {
+  it('marks real API traffic as activity', () => {
     middleware.use(
       { originalUrl: '/api/v1/auth/login' } as Request,
       {} as Response,

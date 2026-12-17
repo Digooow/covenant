@@ -11,8 +11,6 @@ import {
 
 export function resetBrowserPreferencesState(): void {
   document.cookie = 'covenant_consent=; Path=/; Max-Age=0';
-  // Limpa tudo: uma lista fixa de chaves deixava preferências novas (como
-  // covenant_audio_player_prefs) vazarem entre specs do mesmo worker.
   globalThis.localStorage.clear();
 }
 

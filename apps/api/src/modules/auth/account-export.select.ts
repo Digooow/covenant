@@ -31,15 +31,5 @@ export function buildAccountExportSelect<
         createdAt: true,
       },
     },
-    books: {
-      orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
-      take: 200,
-      select: { id: true, title: true, status: true, createdAt: true },
-    },
-    devkitThreads: {
-      orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
-      take: 200,
-      select: { id: true, title: true, status: true, createdAt: true },
-    },
   };
 }

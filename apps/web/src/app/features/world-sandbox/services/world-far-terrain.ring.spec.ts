@@ -1,0 +1,112 @@
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Scene } from '@babylonjs/core/scene';
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import { buildFarTerrainTile } from './world-far-terrain.model';
+import { FarTerrainRing } from './world-far-terrain.ring';
+import type { WorldGenFarTileResult, WorldGenPool } from './world-gen.pool';
+import type { ChunkKey } from './world-hex-chunk.model';
+import type { FarTerrainLevel } from './world-view-profile.model';
+
+const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+const LEVEL: FarTerrainLevel = { tileChunks: 4, cells: 4, radiusTiles: 1 };
+const nothingCovered = () => false;
+
+interface QueuedTile {
+  readonly tile: ChunkKey;
+  readonly onDone: (result: WorldGenFarTileResult) => void;
+  readonly cancel: ReturnType<typeof vi.fn>;
+}
+
+function fakePool(queued: QueuedTile[]): WorldGenPool {
+  const enqueueFarTile: WorldGenPool['enqueueFarTile'] = (
+    _mapId,
+    _level,
+    tile,
+    _mask,
+    _p,
+    onDone,
+  ) => {
+    const cancel = vi.fn();
+    queued.push({ tile, onDone, cancel });
+    return cancel;
+  };
+  return { isActive: () => true, enqueueFarTile } as unknown as WorldGenPool;
+}
+
+function setup(withPool: boolean) {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const material = new StandardMaterial('terrain', scene);
+  const queued: QueuedTile[] = [];
+  const changed: ChunkKey[] = [];
+  const ring = new FarTerrainRing(
+    { scene, layout, material, pool: withPool ? fakePool(queued) : null },
+    LEVEL,
+    nothingCovered,
+    (chunk) => changed.push(chunk),
+    0,
+  );
+  const answer = (entry: QueuedTile) =>
+    entry.onDone({
+      surface: buildFarTerrainTile(layout, LEVEL, entry.tile, nothingCovered),
+    } as WorldGenFarTileResult);
+  return {
+    ring,
+    queued,
+    changed,
+    answer,
+    dispose: () => {
+      ring.dispose();
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}
+
+describe('FarTerrainRing', () => {
+  it('builds every tile around the player at once without workers', () => {
+    const { ring, changed, dispose } = setup(false);
+    ring.follow({ cx: 0, cz: 0 });
+    expect(changed).toHaveLength(9);
+    expect(changed).toContainEqual({ cx: -4, cz: 4 });
+    const result = ring.step(Number.POSITIVE_INFINITY);
+    expect(result.applied).toBe(9);
+    expect(ring.count()).toBe(9);
+    dispose();
+  });
+
+  it('sends tiles to the workers and applies their answers within the budget', () => {
+    const { ring, queued, answer, dispose } = setup(true);
+    ring.follow({ cx: 0, cz: 0 });
+    expect(ring.step(1).applied).toBe(0);
+    expect(queued).toHaveLength(9);
+    for (const entry of queued) answer(entry);
+    expect(ring.step(2).applied).toBe(2);
+    expect(ring.count()).toBe(2);
+    dispose();
+  });
+
+  it('drops a worker answer that a newer change made stale', () => {
+    const { ring, queued, answer, dispose } = setup(true);
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(0);
+    const first = queued[0];
+    if (!first) throw new Error('expected a queued tile');
+    ring.markChunkChanged({ cx: first.tile.cx * 4, cz: first.tile.cz * 4 });
+    ring.step(0);
+    expect(first.cancel).toHaveBeenCalled();
+    answer(first);
+    expect(ring.step(Number.POSITIVE_INFINITY).applied).toBe(0);
+    dispose();
+  });
+
+  it('covers only chunks inside its tiles after it follows the player', () => {
+    const { ring, dispose } = setup(false);
+    expect(ring.covers(0, 0)).toBe(false);
+    ring.follow({ cx: 0, cz: 0 });
+    expect(ring.covers(5, -3)).toBe(true);
+    expect(ring.covers(9, 0)).toBe(false);
+    dispose();
+  });
+});

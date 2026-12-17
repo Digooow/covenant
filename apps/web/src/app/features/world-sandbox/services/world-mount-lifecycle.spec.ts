@@ -1,0 +1,230 @@
+import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { Scene } from '@babylonjs/core/scene';
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldPeriod } from '@covenant/shared';
+import type { LocalAvatarFrame } from '../../../core/engine-ports/world-sandbox.port';
+import type { WorldFrameParts } from './world-frame-step';
+import {
+  type WorldMountCleanupHandles,
+  buildWorldSceneController,
+  createMountCleanupHandles,
+  createWorldEngine,
+  disposeWorldMountResources,
+} from './world-mount-lifecycle';
+import type { WorldPerfProbe } from './world-perf-probe';
+
+const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+
+function fakeEngine(): Engine {
+  return {
+    setHardwareScalingLevel: vi.fn(),
+    stopRenderLoop: vi.fn(),
+    dispose: vi.fn(),
+  } as unknown as Engine;
+}
+
+function recordingEngineCtor() {
+  const calls: { antialias?: boolean; options?: Record<string, unknown> }[] = [];
+  const engine = fakeEngine();
+  const ctor = function (
+    this: unknown,
+    _canvas: HTMLCanvasElement,
+    antialias?: boolean,
+    options?: Record<string, unknown>,
+  ) {
+    calls.push({ antialias, options });
+    return engine;
+  } as unknown as new (
+    canvas: HTMLCanvasElement,
+    antialias?: boolean,
+    options?: Record<string, unknown>,
+  ) => Engine;
+  return { ctor, calls, engine };
+}
+
+function disposable() {
+  return { dispose: vi.fn() };
+}
+
+function fakeWorld(): WorldFrameParts {
+  return {
+    layout,
+    followCamera: { resetBehind: vi.fn() },
+    character: { yaw: 1.5, dispose: vi.fn() },
+    stamina: { setMax: vi.fn() },
+    ground: { resetPerf: vi.fn(), dispose: vi.fn(), follow: vi.fn() },
+  } as unknown as WorldFrameParts;
+}
+
+function frameAt(x: number, z: number): LocalAvatarFrame {
+  return {
+    position: { x, y: 3, z },
+    velocity: { x: 0, y: 0, z: 0 },
+    yawRad: 0,
+    locomotion: 'idle',
+  };
+}
+
+describe('createWorldEngine', () => {
+  const canvas = {} as HTMLCanvasElement;
+
+  it('asks for a high performance GPU with antialias on desktop tiers', () => {
+    const { ctor, calls } = recordingEngineCtor();
+    createWorldEngine(canvas, 'ultra', ctor);
+    expect(calls[0]?.antialias).toBe(true);
+    expect(calls[0]?.options).toMatchObject({
+      powerPreference: 'high-performance',
+      audioEngine: false,
+      stencil: false,
+    });
+  });
+
+  it('keeps the default GPU and no antialias on the lite tier', () => {
+    const { ctor, calls } = recordingEngineCtor();
+    createWorldEngine(canvas, 'lite', ctor);
+    expect(calls[0]?.antialias).toBe(false);
+    expect(calls[0]?.options?.['powerPreference']).toBe('default');
+  });
+
+  it('keeps the default GPU on touch screens', () => {
+    const { ctor, calls } = recordingEngineCtor();
+    createWorldEngine(canvas, 'balanced', ctor, true);
+    expect(calls[0]?.options?.['powerPreference']).toBe('default');
+  });
+
+  it('caps the pixel ratio per tier', () => {
+    const original = globalThis.devicePixelRatio;
+    Object.defineProperty(globalThis, 'devicePixelRatio', { value: 3, configurable: true });
+    try {
+      const lite = recordingEngineCtor();
+      createWorldEngine(canvas, 'lite', lite.ctor);
+      expect(lite.engine.setHardwareScalingLevel).toHaveBeenCalledWith(1);
+      const balanced = recordingEngineCtor();
+      createWorldEngine(canvas, 'balanced', balanced.ctor);
+      expect(balanced.engine.setHardwareScalingLevel).toHaveBeenCalledWith(1 / 1.25);
+    } finally {
+      Object.defineProperty(globalThis, 'devicePixelRatio', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+});
+
+describe('world mount cleanup', () => {
+  it('starts with no attached parts', () => {
+    const engine = fakeEngine();
+    const scene = { dispose: vi.fn() } as unknown as Scene;
+    const handles = createMountCleanupHandles(engine, scene);
+    expect(handles).toEqual({
+      engine,
+      scene,
+      world: null,
+      playerInput: null,
+      suspension: null,
+      resizeObserver: null,
+      perfProbe: null,
+      look: null,
+    });
+  });
+
+  it('disposes every attached part and then the scene and engine', () => {
+    const order: string[] = [];
+    const track = (name: string) => ({ dispose: vi.fn(() => order.push(name)) });
+    const engine = fakeEngine();
+    vi.mocked(engine.dispose).mockImplementation(() => order.push('engine'));
+    const handles: WorldMountCleanupHandles = {
+      engine,
+      scene: track('scene') as unknown as Scene,
+      world: {
+        remotes: track('remotes'),
+        ground: track('ground'),
+        character: track('character'),
+        local: track('local'),
+        kit: track('kit'),
+      } as unknown as WorldMountCleanupHandles['world'],
+      playerInput: track('input'),
+      suspension: { set: vi.fn(), suspended: () => false, ...track('suspension') },
+      resizeObserver: { disconnect: vi.fn() } as unknown as ResizeObserver,
+      perfProbe: track('probe') as unknown as WorldPerfProbe,
+      look: track('look'),
+    };
+    disposeWorldMountResources(handles);
+    expect(handles.resizeObserver?.disconnect).toHaveBeenCalled();
+    expect(engine.stopRenderLoop).toHaveBeenCalled();
+    expect(order).toEqual([
+      'probe',
+      'look',
+      'input',
+      'suspension',
+      'remotes',
+      'ground',
+      'character',
+      'local',
+      'kit',
+      'scene',
+      'engine',
+    ]);
+  });
+
+  it('still disposes the scene and engine before the world is assembled', () => {
+    const engine = fakeEngine();
+    const scene = disposable() as unknown as Scene;
+    disposeWorldMountResources(createMountCleanupHandles(engine, scene));
+    expect(scene.dispose).toHaveBeenCalled();
+    expect(engine.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('buildWorldSceneController', () => {
+  function setup(lastFrame: LocalAvatarFrame | null = null) {
+    const handles = createMountCleanupHandles(fakeEngine(), disposable() as unknown as Scene);
+    const world = fakeWorld();
+    const actions = {
+      resize: vi.fn(),
+      setReducedMotion: vi.fn(),
+      setLook: vi.fn(),
+      lastFrame: () => lastFrame,
+    };
+    return { handles, world, controller: buildWorldSceneController(handles, world, actions) };
+  }
+
+  it('reports no position before the first frame', () => {
+    expect(setup().controller.localPosition()).toBeNull();
+  });
+
+  it('reports the planar position wrapped into the map', () => {
+    const period = worldPeriod(layout);
+    const { controller } = setup(frameAt(period.x + 4, period.z - 2));
+    const point = controller.localPosition();
+    expect(point?.x).toBeCloseTo(4);
+    expect(point?.z).toBeCloseTo(-2);
+  });
+
+  it('turns the camera behind the character', () => {
+    const { controller, world } = setup();
+    controller.resetCamera();
+    expect(world.followCamera.resetBehind).toHaveBeenCalledWith(1.5);
+  });
+
+  it('fails to read perf before the probe is attached', () => {
+    expect(() => setup().controller.readPerfSnapshot?.()).toThrow('Perf probe not attached');
+  });
+
+  it('reads and resets perf through the attached probe', () => {
+    const { controller, handles, world } = setup();
+    const probe = { snapshot: vi.fn(() => ({ fps: 60 })), resetSession: vi.fn() };
+    handles.perfProbe = probe as unknown as WorldPerfProbe;
+    expect(controller.readPerfSnapshot?.()).toEqual({ fps: 60 });
+    controller.resetPerfSession?.();
+    expect(probe.resetSession).toHaveBeenCalled();
+    expect(world.ground.resetPerf).toHaveBeenCalled();
+  });
+
+  it('passes suspension to the attached handle', () => {
+    const { controller, handles } = setup();
+    const set = vi.fn();
+    handles.suspension = { set, suspended: () => false, dispose: vi.fn() };
+    controller.setSuspended(true);
+    expect(set).toHaveBeenCalledWith(true);
+  });
+});

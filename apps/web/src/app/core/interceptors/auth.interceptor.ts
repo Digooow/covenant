@@ -9,6 +9,10 @@ const AUTH_SKIP_REFRESH_PATHS = [
   '/api/v1/auth/refresh',
   '/api/v1/auth/session',
   '/api/v1/auth/logout',
+  // Credencial errada nestas rotas devolve 401 de propósito; tentar refresh
+  // derrubaria a sessão pendente de 2FA e deslogaria as outras abas.
+  '/api/v1/auth/mfa/verify',
+  '/api/v1/auth/passkeys/login/',
 ];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {

@@ -1,0 +1,123 @@
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
+import type { GrassRingName } from './world-gen.protocol';
+import {
+  type GrassRing,
+  type StoredGrassTile,
+  type WantedTile,
+  sectorKeyFor,
+} from './world-grass-rings.view';
+import { syncNearSpeciesFlowers, syncSectorMeshes } from './world-grass-sectors.view';
+import type { TileKey, TileScatter } from './world-grass-scatter.model';
+
+const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
+  near: 4,
+  far: 2,
+  horizon: 2,
+};
+
+export interface ReadyGrassTile {
+  readonly key: string;
+  readonly ring: GrassRing;
+  readonly tile: TileKey;
+  readonly scatter: TileScatter;
+}
+
+export interface GrassFieldState {
+  readonly scene: Scene;
+  readonly layout: WorldMapLayout;
+  readonly tier: HardwareTier;
+  readonly rings: readonly GrassRing[];
+  readonly tiles: Map<string, StoredGrassTile>;
+  readonly sectorTiles: Map<string, Set<StoredGrassTile>>;
+  readonly nearTiles: Set<StoredGrassTile>;
+  readonly sectorMeshes: Map<string, Map<string, Mesh>>;
+  readonly sectorRings: Map<string, GrassRing>;
+  readonly nearFlowerMeshes: Map<string, Mesh>;
+  readonly dirtySectors: Set<string>;
+  readonly pending: Map<string, () => void>;
+  readonly ready: ReadyGrassTile[];
+  nearFlowersDirty: boolean;
+  lastScanX: number;
+  lastScanZ: number;
+  cachedWanted: { readonly ring: GrassRing; readonly entries: WantedTile[] }[];
+  cachedWantedKeys: Set<string>;
+}
+
+export function storeGrassTile(
+  state: GrassFieldState,
+  ring: GrassRing,
+  key: string,
+  tile: TileKey,
+  scatter: TileScatter,
+): void {
+  const prev = state.tiles.get(key);
+  if (prev) {
+    state.sectorTiles.get(prev.sectorKey)?.delete(prev);
+    state.nearTiles.delete(prev);
+  }
+  const sectorKey = sectorKeyFor(ring.name, tile, SECTOR_TILES_BY_RING[ring.name]);
+  const entry: StoredGrassTile = { ring, tile, sectorKey, scatter };
+  state.tiles.set(key, entry);
+  const members = state.sectorTiles.get(sectorKey) ?? new Set<StoredGrassTile>();
+  state.sectorTiles.set(sectorKey, members);
+  members.add(entry);
+  state.sectorRings.set(sectorKey, ring);
+  state.dirtySectors.add(sectorKey);
+  if (ring.name === 'near') {
+    state.nearTiles.add(entry);
+    state.nearFlowersDirty = true;
+  }
+}
+
+export function dropGrassTile(state: GrassFieldState, key: string): void {
+  const existing = state.tiles.get(key);
+  if (!existing) return;
+  state.tiles.delete(key);
+  const members = state.sectorTiles.get(existing.sectorKey);
+  members?.delete(existing);
+  if (members?.size === 0) state.sectorTiles.delete(existing.sectorKey);
+  state.dirtySectors.add(existing.sectorKey);
+  if (existing.ring.name === 'near') {
+    state.nearTiles.delete(existing);
+    state.nearFlowersDirty = true;
+  }
+}
+
+function flushOneSector(state: GrassFieldState, sectorKey: string): void {
+  state.dirtySectors.delete(sectorKey);
+  const members = state.sectorTiles.get(sectorKey);
+  const ring = state.sectorRings.get(sectorKey);
+  const existing = state.sectorMeshes.get(sectorKey);
+  if (!members || members.size === 0 || !ring) {
+    if (existing) {
+      for (const mesh of existing.values()) mesh.dispose();
+    }
+    state.sectorMeshes.delete(sectorKey);
+    state.sectorRings.delete(sectorKey);
+    return;
+  }
+  const map = existing ?? new Map<string, Mesh>();
+  state.sectorMeshes.set(sectorKey, map);
+  syncSectorMeshes(state.scene, sectorKey, ring, [...members], map);
+}
+
+export function flushDirtySectors(state: GrassFieldState, limit: number): void {
+  let flushedSectors = 0;
+  const batchKeys: string[] = [];
+  for (const key of state.dirtySectors) {
+    if (batchKeys.length >= limit) break;
+    batchKeys.push(key);
+  }
+  for (const sectorKey of batchKeys) {
+    flushOneSector(state, sectorKey);
+    flushedSectors += 1;
+  }
+  const near = state.rings[0];
+  const flushAll = !Number.isFinite(limit);
+  if (state.nearFlowersDirty && near && (flushAll || flushedSectors === 0)) {
+    state.nearFlowersDirty = false;
+    syncNearSpeciesFlowers(state.scene, near, [...state.nearTiles], state.nearFlowerMeshes);
+  }
+}

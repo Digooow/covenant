@@ -70,11 +70,24 @@ function buildUpstreamUnavailableResponse(): Response {
   );
 }
 
-function buildUpstreamHeaders(request: Request, incomingUrl: URL): Headers {
+function isWebSocketUpgrade(request: Request): boolean {
+  return request.headers.get('upgrade')?.toLowerCase() === 'websocket';
+}
+
+/**
+ * Remove os cabeçalhos hop-by-hop do proxy HTTP comum. No handshake WebSocket,
+ * `Upgrade` e `Connection` são justamente o pedido de troca de protocolo: sem
+ * eles o upstream responde como HTTP e o Socket.IO cai para long-polling.
+ */
+function buildUpstreamHeaders(request: Request, incomingUrl: URL, websocket: boolean): Headers {
   const upstreamHeaders = new Headers(request.headers);
   upstreamHeaders.delete('host');
   for (const header of HOP_BY_HOP_HEADERS) {
     upstreamHeaders.delete(header);
+  }
+  if (websocket) {
+    upstreamHeaders.set('upgrade', 'websocket');
+    upstreamHeaders.set('connection', 'Upgrade');
   }
   const cfIp = request.headers.get('cf-connecting-ip')?.trim();
   if (cfIp) {
@@ -132,9 +145,10 @@ export async function proxyToApiOrigin(context: PagesFunctionContext): Promise<R
 
   const incomingUrl = new URL(request.url);
   const targetUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, upstreamBase);
-  const upstreamHeaders = buildUpstreamHeaders(request, incomingUrl);
+  const websocket = isWebSocketUpgrade(request);
+  const upstreamHeaders = buildUpstreamHeaders(request, incomingUrl, websocket);
 
-  if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') {
+  if (websocket) {
     try {
       return await fetch(
         new Request(targetUrl.toString(), {

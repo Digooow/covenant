@@ -5,10 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import {
-  type AuthSessionResponse,
-  SAFE_INTERNAL_ROUTE_PATTERN,
-} from '@covenant/shared';
+import type { AuthSessionResponse } from '@covenant/shared';
 import {
   AccountOAuthRepository,
   type CreatedGoogleAccountRecord,
@@ -20,74 +17,18 @@ import {
 } from './account.repository';
 import { AuthOutboxPublisher } from './auth-outbox-publisher.service';
 import type { VerifiedGoogleClaims } from './google-oidc.verifier';
+import {
+  buildGoogleRedirectUrl,
+  resolvePublicOAuthReturnPath,
+  sanitizeOAuthReturnPath,
+} from './google-oauth-redirect.util';
+import { pickGoogleUsernamePrefix } from './google-username.util';
 
 export interface GoogleAccountResolutionResult {
   readonly redirectUrl: string;
   readonly sessionSid?: string;
   readonly refreshToken?: string | null;
   readonly session?: AuthSessionResponse;
-}
-
-const PUBLIC_OAUTH_RETURN_PATHS = new Set(['/', '/inicio', '/personagem']);
-
-export function sanitizeOAuthReturnPath(returnTo?: string): string {
-  const trimmed = returnTo?.trim() ?? '';
-  if (!trimmed || !SAFE_INTERNAL_ROUTE_PATTERN.test(trimmed)) {
-    return '/';
-  }
-  return trimmed;
-}
-
-export function resolvePublicOAuthReturnPath(returnPath: string): string {
-  return PUBLIC_OAUTH_RETURN_PATHS.has(returnPath) ? returnPath : '/';
-}
-
-function trimTrailingSlash(value: string): string {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === '/') {
-    end -= 1;
-  }
-  return value.slice(0, end);
-}
-
-function trimEdgeDelimiters(value: string): string {
-  let start = 0;
-  let end = value.length;
-  while (start < end && (value[start] === '_' || value[start] === '-')) {
-    start += 1;
-  }
-  while (end > start && (value[end - 1] === '_' || value[end - 1] === '-')) {
-    end -= 1;
-  }
-  return value.slice(start, end);
-}
-
-export function buildGoogleRedirectUrl(
-  baseRedirect: string,
-  returnPath: string,
-  query?: Readonly<Record<string, string>>,
-): string {
-  const normalizedBase = trimTrailingSlash(baseRedirect);
-  const safePath = sanitizeOAuthReturnPath(returnPath);
-  const search = query ? new URLSearchParams(query).toString() : '';
-  return search
-    ? `${normalizedBase}${safePath}?${search}`
-    : `${normalizedBase}${safePath}`;
-}
-
-function normalizeGoogleUsernameSegment(raw: string): string {
-  const ascii = raw
-    .normalize('NFD')
-    .replaceAll(/[\u0300-\u036f]/g, '')
-    .replaceAll(/[^a-zA-Z0-9_-]/g, '_')
-    .replaceAll(/_+/g, '_');
-  return trimEdgeDelimiters(ascii).slice(0, 18);
-}
-
-function isUsableUsernamePrefix(candidate: string): boolean {
-  return (
-    candidate.length >= 3 && (candidate.match(/[a-zA-Z0-9]/g)?.length ?? 0) >= 2
-  );
 }
 
 @Injectable()
@@ -270,19 +211,12 @@ export class GoogleAccountLinker {
     claims: VerifiedGoogleClaims,
     traceId: string | null,
   ): Promise<CreatedGoogleAccountRecord> {
-    const fromName = claims.name
-      ? normalizeGoogleUsernameSegment(claims.name)
-      : '';
-    const fromEmail = normalizeGoogleUsernameSegment(
-      claims.email.split('@')[0] ?? '',
+    return this.createAccountWithUniqueUsername(
+      claims,
+      pickGoogleUsernamePrefix(claims),
+      traceId,
+      0,
     );
-    let prefix = 'Wanderer';
-    if (isUsableUsernamePrefix(fromName)) {
-      prefix = fromName;
-    } else if (isUsableUsernamePrefix(fromEmail)) {
-      prefix = fromEmail;
-    }
-    return this.createAccountWithUniqueUsername(claims, prefix, traceId, 0);
   }
 
   private async createAccountWithUniqueUsername(

@@ -1,18 +1,23 @@
 import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ThrottlerStorage } from '@nestjs/throttler';
 import {
   type AdminRedisPurgeablePrefix,
   type AdminRedisQuery,
   type AdminRedisSummaryResponse,
-  HEALTH_PROBE_TIMEOUT_MS,
   formatUnknownError,
 } from '@covenant/shared';
-import Redis from 'ioredis';
+import type Redis from 'ioredis';
 import {
   collectRedisAdminSummary,
   unlinkRedisKeysByPrefix,
 } from './redis-admin.util';
+import {
+  type ThrottleRecord,
+  createLazyRedisClient,
+  createThrottledErrorReporter,
+  parseRedisJson,
+  toThrottleRecord,
+} from './redis-client.util';
 import { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
 import {
   TELEMETRY_METRICS_PORT,
@@ -29,15 +34,12 @@ import {
   THROTTLE_LUA_SCRIPT,
 } from './redis-lua.scripts';
 
-type ThrottleRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>;
-
 @Injectable()
 export class RedisService
   implements SessionRepository, OtpStore, OnModuleDestroy
 {
   private readonly client: Redis;
   private connectPromise: Promise<void> | null = null;
-  private lastErrorLogMs = 0;
 
   constructor(
     config: ConfigService<ApiEnvConfig, true>,
@@ -46,28 +48,19 @@ export class RedisService
     private readonly telemetry?: TelemetryMetricsPort,
     @Optional() private readonly logger?: StructuredLoggerService,
   ) {
-    const redisUrl = config.get('REDIS_URL', { infer: true });
-    this.client = new Redis(redisUrl, {
-      lazyConnect: true,
-      connectTimeout: HEALTH_PROBE_TIMEOUT_MS,
-      commandTimeout: HEALTH_PROBE_TIMEOUT_MS,
-      maxRetriesPerRequest: 1,
-      enableOfflineQueue: false,
-      ...(redisUrl.startsWith('rediss://') ? { tls: {} } : {}),
-    });
-
-    this.client.on('error', (error: unknown) => {
-      const now = Date.now();
-      if (now - this.lastErrorLogMs < 15_000) {
-        return;
-      }
-      this.lastErrorLogMs = now;
-      this.logger?.emitEvent(
-        'warn',
-        `Redis client error: ${formatUnknownError(error)}`,
-        { context: RedisService.name, errorCode: 'REDIS_CLIENT_ERROR' },
-      );
-    });
+    this.client = createLazyRedisClient(
+      config.get('REDIS_URL', { infer: true }),
+    );
+    this.client.on(
+      'error',
+      createThrottledErrorReporter((error) => {
+        this.logger?.emitEvent(
+          'warn',
+          `Redis client error: ${formatUnknownError(error)}`,
+          { context: RedisService.name, errorCode: 'REDIS_CLIENT_ERROR' },
+        );
+      }),
+    );
   }
 
   async ensureConnected(): Promise<void> {
@@ -139,7 +132,7 @@ export class RedisService
 
   async consumeJson<T>(key: string): Promise<T | null> {
     const raw = await this.consumeString(key);
-    return this.safeParseJson<T>(raw);
+    return parseRedisJson<T>(raw);
   }
 
   async addToSetWithTtl(
@@ -170,18 +163,7 @@ export class RedisService
   async getJson<T>(key: string): Promise<T | null> {
     await this.ensureConnected();
     const raw = await this.client.get(key);
-    return this.safeParseJson<T>(raw);
-  }
-
-  private safeParseJson<T>(raw: string | null): T | null {
-    if (!raw) {
-      return null;
-    }
-    try {
-      return JSON.parse(raw) as T;
-    } catch {
-      return null;
-    }
+    return parseRedisJson<T>(raw);
   }
 
   async setJsonEx(
@@ -289,13 +271,7 @@ export class RedisService
       String(limit),
       String(Math.max(0, blockDurationMs)),
     )) as [number, number, number, number];
-
-    return {
-      totalHits: Number(rawResult[0] ?? 1),
-      timeToExpire: Number(rawResult[1] ?? Math.ceil(ttlMs / 1000)),
-      isBlocked: Number(rawResult[2] ?? 0) === 1,
-      timeToBlockExpire: Number(rawResult[3] ?? 0),
-    };
+    return toThrottleRecord(rawResult, ttlMs);
   }
 
   async inspectAdminSummary(

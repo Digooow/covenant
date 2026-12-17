@@ -8,10 +8,17 @@ import {
   type MusicPlaybackTarget,
   type MusicPlaybackStatus,
   MusicCrossfadeController,
-  clampUnitGain,
   hasBrowserActivation,
   isNotAllowedError,
 } from './music-crossfade.util';
+import { MusicDeckPair } from './music-deck-pair.util';
+import { DocumentGestureUnlock } from './music-gesture-unlock.util';
+import {
+  isPausedByHiddenTab,
+  isPlaybackSilenced,
+  resolveTargetVolume,
+  shouldAdvanceAfterDeckEnded,
+} from './music-playback-rules.util';
 
 export {
   AUDIO_ELEMENT_FACTORY,
@@ -38,21 +45,18 @@ export class MusicPlayerService implements OnDestroy {
   readonly unlocked = this.unlockedSignal.asReadonly();
   readonly trackEnded$ = this.trackEndedSubject.asObservable();
 
-  private readonly decks: [AudioDeckHandle | null, AudioDeckHandle | null] = [null, null];
-  private readonly deckEndedHandlers: readonly [() => void, () => void] = [
-    () => this.handleDeckEnded(0),
-    () => this.handleDeckEnded(1),
-  ];
+  private readonly decks = new MusicDeckPair(this.createDeck, (index) =>
+    this.handleDeckEnded(index),
+  );
   private activeIndex: 0 | 1 = 0;
   private activeSource: string | null = null;
   private pendingSource: string | null = null;
   private latestTarget: MusicPlaybackTarget | null = null;
-  private gestureListenersBound = false;
   private playToken = 0;
 
-  private readonly onGesture = () => {
-    this.unlockFromUserGesture();
-  };
+  private readonly gestureUnlock = new DocumentGestureUnlock(this.doc, () =>
+    this.unlockFromUserGesture(),
+  );
 
   private readonly onVisibilityChange = () => {
     if (this.doc.hidden && !this.latestTarget?.keepPlayingWhenHidden) {
@@ -96,8 +100,7 @@ export class MusicPlayerService implements OnDestroy {
       this.doc.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.unbindGestureUnlockListeners();
     }
-    this.disposeDeck(0);
-    this.disposeDeck(1);
+    this.decks.disposeAll();
     this.activeSource = null;
     this.pendingSource = null;
     this.trackEndedSubject.complete();
@@ -110,7 +113,7 @@ export class MusicPlayerService implements OnDestroy {
   }
 
   private applyTarget(target: MusicPlaybackTarget): void {
-    if (target.muted || !target.enabled || target.masterVolume <= 0) {
+    if (isPlaybackSilenced(target)) {
       this.pauseAllDecks(target.muted ? 'muted' : 'paused');
       return;
     }
@@ -120,7 +123,7 @@ export class MusicPlayerService implements OnDestroy {
       return;
     }
 
-    if (this.doc.hidden && !target.keepPlayingWhenHidden) {
+    if (isPausedByHiddenTab(target, this.doc.hidden)) {
       this.pauseAllDecks('paused');
       return;
     }
@@ -129,8 +132,8 @@ export class MusicPlayerService implements OnDestroy {
       return;
     }
 
-    const desiredVolume = clampUnitGain(target.track.gain * target.masterVolume);
-    const activeDeck = this.decks[this.activeIndex];
+    const desiredVolume = resolveTargetVolume(target);
+    const activeDeck = this.decks.get(this.activeIndex);
 
     if (activeDeck && this.activeSource === target.track.assetPath) {
       this.resumeOrAdjustActiveDeck(activeDeck, target.track, desiredVolume);
@@ -161,7 +164,7 @@ export class MusicPlayerService implements OnDestroy {
     this.startDeckPlayback(deck, track.assetPath, () => {
       if (this.latestTarget?.track.assetPath === track.assetPath) {
         deck.loop = this.latestTarget.track.loop;
-        deck.volume = clampUnitGain(this.latestTarget.track.gain * this.latestTarget.masterVolume);
+        deck.volume = resolveTargetVolume(this.latestTarget);
       }
       this.playbackStatusSignal.set('playing');
     });
@@ -170,7 +173,7 @@ export class MusicPlayerService implements OnDestroy {
   private transitionToNewTrack(track: MusicTrackSpec, desiredVolume: number): void {
     const incomingIndex: 0 | 1 = this.activeIndex === 0 ? 1 : 0;
     const outgoingIndex = this.activeIndex;
-    const incoming = this.ensureDeck(incomingIndex);
+    const incoming = this.decks.ensure(incomingIndex);
     if (!incoming) {
       this.playbackStatusSignal.set('paused');
       return;
@@ -195,10 +198,8 @@ export class MusicPlayerService implements OnDestroy {
         incoming.loop = latestTarget.track.loop;
       }
 
-      const outgoing = this.decks[outgoingIndex];
-      const latestDesiredVolume = latestTarget
-        ? clampUnitGain(latestTarget.track.gain * latestTarget.masterVolume)
-        : desiredVolume;
+      const outgoing = this.decks.get(outgoingIndex);
+      const latestDesiredVolume = latestTarget ? resolveTargetVolume(latestTarget) : desiredVolume;
       const fadeDurationMs = Math.max(track.fadeInMs, track.fadeOutMs);
       this.crossfade.start({
         incoming,
@@ -256,71 +257,33 @@ export class MusicPlayerService implements OnDestroy {
     this.playToken += 1;
     this.pendingSource = null;
     this.crossfade.clear();
-    for (const deck of this.decks) {
-      if (deck) {
-        deck.pause();
-        deck.volume = 0;
-      }
-    }
+    this.decks.silenceAll();
     this.playbackStatusSignal.set(status);
-  }
-
-  private ensureDeck(index: 0 | 1): AudioDeckHandle | null {
-    if (!this.decks[index]) {
-      const created = this.createDeck();
-      if (created) {
-        created.addEventListener?.('ended', this.deckEndedHandlers[index]);
-        this.decks[index] = created;
-      }
-    }
-    return this.decks[index];
-  }
-
-  private disposeDeck(index: 0 | 1): void {
-    const deck = this.decks[index];
-    if (!deck) return;
-    deck.removeEventListener?.('ended', this.deckEndedHandlers[index]);
-    deck.pause();
-    deck.src = '';
-    this.decks[index] = null;
   }
 
   private handleDeckEnded(deckIndex: 0 | 1): void {
     const target = this.latestTarget;
-    if (
-      !target ||
-      deckIndex !== this.activeIndex ||
-      this.pendingSource !== null ||
-      this.activeSource !== target.track.assetPath ||
-      target.track.loop ||
-      target.track.endBehavior !== 'advance'
-    ) {
-      return;
+    const shouldAdvance = shouldAdvanceAfterDeckEnded(target, {
+      deckIndex,
+      activeIndex: this.activeIndex,
+      pendingSource: this.pendingSource,
+      activeSource: this.activeSource,
+      documentHidden: this.doc.hidden,
+    });
+    if (shouldAdvance) {
+      this.trackEndedSubject.next(target.track.id);
     }
-    if (target.muted || !target.enabled || target.masterVolume <= 0) {
-      return;
-    }
-    if (this.doc.hidden && !target.keepPlayingWhenHidden) {
-      return;
-    }
-    this.trackEndedSubject.next(target.track.id);
   }
 
   private bindGestureUnlockListeners(): void {
-    if (!this.isBrowser || this.gestureListenersBound) {
-      return;
+    if (this.isBrowser) {
+      this.gestureUnlock.bind();
     }
-    this.gestureListenersBound = true;
-    this.doc.addEventListener('click', this.onGesture, { passive: true });
-    this.doc.addEventListener('keydown', this.onGesture, { passive: true });
   }
 
   private unbindGestureUnlockListeners(): void {
-    if (!this.isBrowser || !this.gestureListenersBound) {
-      return;
+    if (this.isBrowser) {
+      this.gestureUnlock.unbind();
     }
-    this.gestureListenersBound = false;
-    this.doc.removeEventListener('click', this.onGesture);
-    this.doc.removeEventListener('keydown', this.onGesture);
   }
 }

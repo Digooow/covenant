@@ -38,6 +38,7 @@ import {
 import { InfraProbesService } from '../../infra/infra-probes.service';
 import { KafkaService } from '../../infra/kafka.service';
 import { RedisService } from '../../infra/redis.service';
+import { buildAdminOverviewPayload } from './admin.mapper';
 import { AdminRepository } from './admin.repository';
 import {
   buildKafkaSummaryFallback,
@@ -76,43 +77,15 @@ export class AdminService {
       this.readRedisSummarySafe({ prefix: 'world:', limit: 1 }),
       this.readKafkaSummarySafe(),
     ]);
-    const snapshot = this.telemetry.getSnapshot();
-
-    return AdminOverviewResponseSchema.parse({
-      accounts: {
-        total: stats.accountsTotal,
-        verified: stats.accountsVerified,
-        mfaEnabled: stats.accountsMfa,
-        privileged: stats.accountsPrivileged,
-        new24h: stats.new24h,
-        new7d: stats.new7d,
-        new30d: stats.new30d,
-      },
-      charactersTotal: stats.charactersTotal,
-      booksTotal: stats.booksTotal,
-      devkitThreadsTotal: stats.devkitThreadsTotal,
-      outbox: {
-        pending: stats.outboxPending,
-        published: stats.outboxPublished,
-        failed: stats.outboxFailed,
-      },
-      redis: {
-        available: redisSummary.available,
-        usedMemoryHuman: redisSummary.usedMemoryHuman,
-        dbSize: redisSummary.dbSize,
-      },
-      kafka: {
-        available: kafkaSummary.available,
-        topicsCount: kafkaSummary.topics.length,
-        totalLag: kafkaSummary.consumerGroups.reduce(
-          (acc, group) => acc + group.totalLag,
-          0,
-        ),
-      },
-      apiUptimeSec: Number(process.uptime().toFixed(2)),
-      error5xxCount: snapshot.http.error5xxCount,
-      dailySignups: stats.dailySignups,
-    });
+    return AdminOverviewResponseSchema.parse(
+      buildAdminOverviewPayload({
+        stats,
+        redisSummary,
+        kafkaSummary,
+        snapshot: this.telemetry.getSnapshot(),
+        apiUptimeSec: Number(process.uptime().toFixed(2)),
+      }),
+    );
   }
 
   async listUsers(

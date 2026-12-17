@@ -3,7 +3,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { createWorldFarTerrain } from './world-far-terrain';
-import type { WorldViewProfile } from './world-far-terrain.model';
+import type { WorldViewProfile } from './world-view-profile.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const PROFILE: WorldViewProfile = {

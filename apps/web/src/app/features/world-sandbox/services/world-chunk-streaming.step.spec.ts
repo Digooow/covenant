@@ -1,0 +1,104 @@
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import type { LoadedChunk, ReadyChunkPayload, StreamerContext } from './world-chunk-assembly';
+import {
+  type StreamerState,
+  primeSpawnChunk,
+  syncChunksAround,
+} from './world-chunk-streaming.step';
+import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
+import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
+import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
+
+const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+
+interface QueuedChunk {
+  readonly key: ChunkKey;
+  readonly onDone: (result: WorldGenChunkResult) => void;
+}
+
+function loadedAt(key: ChunkKey): LoadedChunk {
+  return {
+    key,
+    ground: [],
+    heightField: {} as never,
+    placements: [],
+    colliders: [],
+    nearActive: true,
+  };
+}
+
+function setup(options: { readonly flushed?: number } = {}) {
+  const queued: QueuedChunk[] = [];
+  const enqueueChunk: WorldGenPool['enqueueChunk'] = (_mapId, key, _priority, onDone) => {
+    queued.push({ key, onDone });
+    return vi.fn();
+  };
+  const far = { follow: vi.fn(), markChunkChanged: vi.fn() };
+  const batcher = { flush: vi.fn(() => options.flushed ?? 0) };
+  const state = {
+    context: { layout } as StreamerContext,
+    pool: { isActive: () => true, enqueueChunk } as unknown as WorldGenPool,
+    viewRadiusChunks: 1,
+    batcher: batcher as unknown as WorldSceneryBatcher,
+    loaded: new Map<string, LoadedChunk>(),
+    pending: new Map<string, () => void>(),
+    readyQueue: [] as ReadyChunkPayload[],
+    far: far as unknown as StreamerState['far'],
+    perf: { chunkBuildsTotal: 0, lastChunkMs: 0, maxChunkMs: 0, lastColliderMs: 0 },
+    lastX: 0,
+    lastZ: 0,
+    headingX: 0,
+    headingZ: 1,
+    wantedAround: (center: ChunkKey) => [center, { cx: center.cx + 1, cz: center.cz }],
+  } satisfies StreamerState;
+  return { state, queued, far, batcher };
+}
+
+describe('world chunk streaming step', () => {
+  it('asks the workers once for every wanted chunk', () => {
+    const { state, queued } = setup();
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(state, 0, 0);
+    syncChunksAround(state, 0, 0);
+    expect(queued.map((entry) => entry.key)).toEqual([{ cx: center.cx + 1, cz: center.cz }]);
+    expect(state.pending.size).toBe(1);
+  });
+
+  it('queues a finished worker chunk for the next frame', () => {
+    const { state, queued } = setup();
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    primeSpawnChunk(state, 0, 0);
+    const [entry] = queued;
+    if (!entry) throw new Error('expected a queued chunk');
+    entry.onDone({ surface: {}, heightField: {}, scenery: [] } as unknown as WorldGenChunkResult);
+    expect(state.pending.size).toBe(0);
+    expect(state.readyQueue).toHaveLength(1);
+    expect(state.readyQueue[0]?.id).toBe(chunkId(entry.key));
+  });
+
+  it('lets the far rings rebuild only on a quiet frame', () => {
+    const quiet = setup();
+    const center = chunkKeyAt(layout, 0, 0);
+    quiet.state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(quiet.state, 0, 0);
+    expect(quiet.far.follow).toHaveBeenCalledWith(center, true);
+
+    const busy = setup({ flushed: 1 });
+    busy.state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(busy.state, 0, 0);
+    expect(busy.far.follow).toHaveBeenCalledWith(center, false);
+  });
+
+  it('primes the spawn chunk and starts the far rings around it', () => {
+    const { state, far, batcher } = setup();
+    const center = chunkKeyAt(layout, 10, 20);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    primeSpawnChunk(state, 10, 20);
+    expect(state.lastX).toBe(10);
+    expect(state.lastZ).toBe(20);
+    expect(batcher.flush).toHaveBeenCalledWith(1);
+    expect(far.follow).toHaveBeenCalledWith(center);
+  });
+});

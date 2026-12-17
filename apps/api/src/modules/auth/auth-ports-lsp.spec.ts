@@ -168,6 +168,7 @@ describe('DIP Ports & LSP Substitution Invariants (OtpStore, SessionRepository, 
 
     const promoted = await sessionService.promoteVerifiedSession(
       pending.rawSid,
+      'acc-1',
     );
     expect(promoted?.rawSid).toBeTruthy();
     expect(promoted?.rawSid).not.toBe(pending.rawSid);

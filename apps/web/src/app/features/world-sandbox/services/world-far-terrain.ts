@@ -10,12 +10,11 @@ import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port
 import { type ChunkKey, chunkId, chunksAround } from './world-hex-chunk.model';
 import {
   type ChunkCoverage,
-  type FarTerrainLevel,
-  type WorldViewProfile,
   buildFarTerrainTile,
   collectFarTileOpenCells,
   farTileKeyAt,
 } from './world-far-terrain.model';
+import { type FarTerrainLevel, type WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
 import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 import type { TerrainSurface } from './world-terrain-surface.model';

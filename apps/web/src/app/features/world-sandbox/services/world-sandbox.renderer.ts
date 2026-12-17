@@ -36,7 +36,7 @@ import {
   WORLD_VIEW_PROFILES,
   type WorldViewDistances,
   worldViewDistances,
-} from './world-far-terrain.model';
+} from './world-view-profile.model';
 import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
 import { createWorldGround } from './world-sandbox-ground';
 import {

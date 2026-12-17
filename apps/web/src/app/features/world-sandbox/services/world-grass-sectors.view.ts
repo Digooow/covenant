@@ -4,7 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { FLOWER_SPECIES } from './world-flower-geometry.model';
+import { FLOWER_SPECIES } from './world-flower-species.model';
 import type { GrassRing, LayerKit, LayerName, StoredGrassTile } from './world-grass-rings.view';
 import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
 

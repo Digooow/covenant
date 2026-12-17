@@ -11,7 +11,7 @@ Lista de referência das formas de relevo, biomas, corpos d'água e estruturas q
 - **Origem:** `Real` existe na natureza; `Fantasia` só existe em mundos mágicos; `Ambos` tem versão real e versão mágica.
 - **Status:** `Feito` já aparece em `/mundo/explorar`; `Próximo` está na fila imediata; `Futuro` depende de outro sistema (água corrente, cavernas, construção, magia).
 - **Como gerar:** técnica sugerida dentro do gerador atual, que é periódico (dá a volta nas bordas) e igual para todos os clientes. Ruído periódico, isolinhas, ruído com cristas (_ridged_), distorção de domínio e escavação por máscara são as ferramentas principais.
-- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo) e, no cliente, em `world-biome-ecology.model.ts` (o que cada bioma pode ter e onde), `world-scenery.model.ts` (posiciona árvores, pedras e plantas), `world-ground-cover.model.ts` (tapete de grama, flores e samambaias) e `world-biome-ground.model.ts` (chão por bioma).
+- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo) e, no cliente, em `world-biome-catalog.model.ts` (o que cada bioma pode ter), `world-biome-ecology.model.ts` (onde cada peça pode nascer), `world-scenery.model.ts` (posiciona árvores, pedras e plantas), `world-ground-cover.model.ts` (tapete de grama, flores e samambaias) e `world-biome-ground.model.ts` (chão por bioma).
 
 ## 1. Biomas
 
@@ -39,7 +39,7 @@ Lista de referência das formas de relevo, biomas, corpos d'água e estruturas q
 
 ### 1.1. Ecologia por bioma (o que nasce onde)
 
-Cada bioma tem um conjunto **exclusivo** de cobertura, peças e árvores ([`world-biome-ecology.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-biome-ecology.model.ts)). Nada de um bioma aparece no meio de outro.
+Cada bioma tem um conjunto **exclusivo** de cobertura, peças e árvores ([`world-biome-catalog.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-biome-catalog.model.ts)). Nada de um bioma aparece no meio de outro.
 
 | Bioma | Tapete (grama / seca / flores / samambaia) | Peças | Árvores | Chão que sobra |
 | :--- | :--- | :--- | :--- | :--- |

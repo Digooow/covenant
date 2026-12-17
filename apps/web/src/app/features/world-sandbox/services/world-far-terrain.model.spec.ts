@@ -1,14 +1,7 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, sampleSurfaceHeight } from '@covenant/shared';
-import {
-  FAR_TERRAIN_RULES,
-  type FarTerrainLevel,
-  WORLD_VIEW_PROFILES,
-  buildFarTerrainTile,
-  farTileKeyAt,
-  withBorderSkirts,
-  worldViewDistances,
-} from './world-far-terrain.model';
+import { buildFarTerrainTile, farTileKeyAt, withBorderSkirts } from './world-far-terrain.model';
+import { FAR_TERRAIN_RULES, type FarTerrainLevel } from './world-view-profile.model';
 import { chunkOrigin } from './world-terrain-surface.model';
 import { buildTerrainSurface } from './world-terrain-heightfield.model';
 
@@ -25,20 +18,6 @@ function faceNormals(positions: ArrayLike<number>, indices: ArrayLike<number>): 
 }
 
 describe('World far terrain model', () => {
-  it('sees farther on stronger devices and keeps fog and sky inside the camera range', () => {
-    const lite = worldViewDistances(layout, WORLD_VIEW_PROFILES.lite);
-    const balanced = worldViewDistances(layout, WORLD_VIEW_PROFILES.balanced);
-    const ultra = worldViewDistances(layout, WORLD_VIEW_PROFILES.ultra);
-    expect(lite.reachM).toBeGreaterThan(400);
-    expect(balanced.reachM).toBeGreaterThan(lite.reachM);
-    expect(ultra.reachM).toBeGreaterThan(balanced.reachM);
-    for (const view of [lite, balanced, ultra]) {
-      expect(view.fogStartM).toBeLessThan(view.fogEndM);
-      expect(view.fogEndM).toBeLessThan(view.skyDomeDiameterM / 2);
-      expect(view.skyDomeDiameterM / 2).toBeLessThan(view.cameraMaxZ);
-    }
-  });
-
   it('maps chunks to the tile that contains them, also below zero', () => {
     expect(farTileKeyAt(LEVEL, { cx: 7, cz: 0 })).toEqual({ cx: 1, cz: 0 });
     expect(farTileKeyAt(LEVEL, { cx: -1, cz: -4 })).toEqual({ cx: -1, cz: -1 });

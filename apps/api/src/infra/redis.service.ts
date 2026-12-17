@@ -16,7 +16,6 @@ import {
   createLazyRedisClient,
   createThrottledErrorReporter,
   parseRedisJson,
-  toThrottleRecord,
 } from './redis-client.util';
 import { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
 import {
@@ -29,10 +28,12 @@ import type {
   SessionRepository,
 } from '../modules/auth/auth-storage.ports';
 import {
-  INCRBY_WITH_TTL_LUA_SCRIPT,
-  INCR_WITH_TTL_LUA_SCRIPT,
-  THROTTLE_LUA_SCRIPT,
-} from './redis-lua.scripts';
+  evalIncrementByWithTtl,
+  evalIncrementWithTtl,
+  evalThrottle,
+  idempotencyLockKey,
+  traceRedisOperation,
+} from './redis-counters.util';
 
 @Injectable()
 export class RedisService
@@ -181,7 +182,7 @@ export class RedisService
     ttlSeconds = 86400,
   ): Promise<boolean> {
     await this.ensureConnected();
-    const key = `idemp:${consumerGroup}:${eventId}`;
+    const key = idempotencyLockKey(consumerGroup, eventId);
     const result = await this.client.set(key, '1', 'EX', ttlSeconds, 'NX');
     return result === 'OK';
   }
@@ -190,7 +191,7 @@ export class RedisService
     consumerGroup: string,
     eventId: string,
   ): Promise<void> {
-    await this.delKeys(`idemp:${consumerGroup}:${eventId}`);
+    await this.delKeys(idempotencyLockKey(consumerGroup, eventId));
   }
 
   async incrementCounterWithTtl(
@@ -199,13 +200,7 @@ export class RedisService
   ): Promise<number> {
     return this.traceRedis('eval.incr_ttl', async () => {
       await this.ensureConnected();
-      const rawResult = await this.client.eval(
-        INCR_WITH_TTL_LUA_SCRIPT,
-        1,
-        key,
-        String(Math.max(1, ttlSeconds)),
-      );
-      return Number(rawResult ?? 1);
+      return evalIncrementWithTtl(this.client, key, ttlSeconds);
     });
   }
 
@@ -221,14 +216,7 @@ export class RedisService
     }
     return this.traceRedis('eval.incrby_ttl', async () => {
       await this.ensureConnected();
-      const rawResult = await this.client.eval(
-        INCRBY_WITH_TTL_LUA_SCRIPT,
-        1,
-        key,
-        String(safeDelta),
-        String(Math.max(1, ttlSeconds)),
-      );
-      return Number(rawResult ?? safeDelta);
+      return evalIncrementByWithTtl(this.client, key, safeDelta, ttlSeconds);
     });
   }
 
@@ -245,14 +233,7 @@ export class RedisService
   }
 
   private traceRedis<T>(operation: string, fn: () => Promise<T>): Promise<T> {
-    if (!this.telemetry) {
-      return fn();
-    }
-    return this.telemetry.withSpan(
-      `redis.${operation}`,
-      { 'db.system': 'redis', 'db.operation.name': operation },
-      fn,
-    );
+    return traceRedisOperation(this.telemetry, operation, fn);
   }
 
   async incrementThrottle(
@@ -262,16 +243,7 @@ export class RedisService
     blockDurationMs: number,
   ): Promise<ThrottleRecord> {
     await this.ensureConnected();
-    const rawResult = (await this.client.eval(
-      THROTTLE_LUA_SCRIPT,
-      2,
-      `rl:hits:${key}`,
-      `rl:block:${key}`,
-      String(Math.max(1000, ttlMs)),
-      String(limit),
-      String(Math.max(0, blockDurationMs)),
-    )) as [number, number, number, number];
-    return toThrottleRecord(rawResult, ttlMs);
+    return evalThrottle(this.client, { key, ttlMs, limit, blockDurationMs });
   }
 
   async inspectAdminSummary(

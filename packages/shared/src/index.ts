@@ -2,6 +2,8 @@ export * from './types/async-state';
 export * from './constants/platform.constants';
 export * from './schemas/admin.schemas';
 export * from './schemas/auth.schemas';
+export * from './schemas/auth-mfa.schemas';
+export * from './schemas/account-privacy.schemas';
 export * from './schemas/audio.schemas';
 export * from './schemas/environment.schemas';
 export * from './schemas/events.schemas';

@@ -1,6 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-  CHARACTER_INITIAL_ATTRIBUTE_POOL,
   CHARACTER_MAX_PER_ACCOUNT,
   type CharacterAppearance,
   type CharacterAttributeAllocation,
@@ -13,32 +12,21 @@ import {
   DEFAULT_EMERGENT_ARCHETYPE,
   type SkillTrainingResult,
   applySkillTrainingAction,
-  buildInitialAttributes,
-  computeCharacterDerivedVitals,
-  computeStarterKitWeightKg,
   createInitialTrainingState,
-  getCharacterOriginByKey,
-  outfitForModelChange,
-  sumAttributeAllocation,
 } from '@covenant/shared';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
 import { resetOnAccountChange } from '../../../core/stores/account-scope.util';
 import { ActiveCharacterStore } from '../../../core/stores/active-character.store';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { CharacterApiClient } from '../../../core/http/character-api.client';
+import { CharacterDraftState } from './character-draft.state';
 import {
   CLOUD_SAVE_PROMPT,
   type CharacterMutationState,
   type CharacterStudioTab,
-  DEFAULT_CHARACTER_APPEARANCE,
-  DEFAULT_PRESET_ALLOCATION,
-  adjustAllocationPoint,
   buildVisitorPreviewSheet,
   computeTrainingEffectiveVitals,
-  createZeroAllocation,
-  resolveInitialPresetAllocation,
   resolveSheetTrainingState,
-  validateCharacterDraftPayload,
 } from './character-studio.constants';
 
 export type { CharacterMutationState, CharacterStudioTab } from './character-studio.constants';
@@ -54,24 +42,16 @@ export class CharacterStudioStore {
   private readonly visitorPreviewSignal = signal<CharacterSheet | null>(null);
   private readonly trainingMapSignal = signal<Readonly<Record<string, CharacterTrainingState>>>({});
   private readonly lastTrainingSignal = signal<SkillTrainingResult | null>(null);
-
-  private readonly draftNameSignal = signal('');
-  private readonly draftOriginSignal = signal<CharacterOriginKey>('settler');
-  private readonly draftAppearanceSignal = signal<CharacterAppearance>(
-    DEFAULT_CHARACTER_APPEARANCE,
-  );
-  private readonly draftAllocationSignal = signal<CharacterAttributeAllocation>({
-    ...DEFAULT_PRESET_ALLOCATION,
-  });
+  private readonly draft = new CharacterDraftState();
 
   readonly charactersState = this.roster.rosterState;
   readonly selectedCharacterId = this.roster.selectedId;
   readonly activeTab = this.activeTabSignal.asReadonly();
   readonly mutationState = this.mutationSignal.asReadonly();
-  readonly draftName = this.draftNameSignal.asReadonly();
-  readonly draftOriginKey = this.draftOriginSignal.asReadonly();
-  readonly draftAppearance = this.draftAppearanceSignal.asReadonly();
-  readonly draftAllocation = this.draftAllocationSignal.asReadonly();
+  readonly draftName = this.draft.name;
+  readonly draftOriginKey = this.draft.originKey;
+  readonly draftAppearance = this.draft.appearance;
+  readonly draftAllocation = this.draft.allocation;
   readonly lastTrainingResult = this.lastTrainingSignal.asReadonly();
 
   readonly isSubmitting = computed(() => this.mutationSignal().status === 'submitting');
@@ -80,15 +60,11 @@ export class CharacterStudioStore {
   readonly canCreateMore = computed(
     () => this.savedCharacters().length < CHARACTER_MAX_PER_ACCOUNT,
   );
-  readonly remainingInitialPoints = computed(
-    () => CHARACTER_INITIAL_ATTRIBUTE_POOL - sumAttributeAllocation(this.draftAllocationSignal()),
-  );
-  readonly draftAttributes = computed(() => buildInitialAttributes(this.draftAllocationSignal()));
-  readonly draftVitals = computed(() => computeCharacterDerivedVitals(1, this.draftAttributes()));
-  readonly draftOrigin = computed(() => getCharacterOriginByKey(this.draftOriginSignal()));
-  readonly draftStarterKitWeightKg = computed(() =>
-    computeStarterKitWeightKg(this.draftOriginSignal()),
-  );
+  readonly remainingInitialPoints = this.draft.remainingPoints;
+  readonly draftAttributes = this.draft.attributes;
+  readonly draftVitals = this.draft.vitals;
+  readonly draftOrigin = this.draft.origin;
+  readonly draftStarterKitWeightKg = this.draft.starterKitWeightKg;
 
   readonly activeSheet = computed<CharacterSheet | null>(() => {
     if (!this.auth.isAuthenticated()) return this.visitorPreviewSignal();
@@ -136,59 +112,22 @@ export class CharacterStudioStore {
     });
   }
 
-  setDraftName(name: string): void {
-    this.draftNameSignal.set(name);
-    this.clearFeedback();
-  }
-
-  setDraftOrigin(originKey: CharacterOriginKey): void {
-    this.draftOriginSignal.set(originKey);
-    this.clearFeedback();
-  }
-
-  setDraftBodyModel(bodyModel: CharacterBodyModel): void {
-    this.draftAppearanceSignal.update((current) => ({
-      ...current,
-      bodyModel,
-      heroModel: null,
-      outfitStyle: outfitForModelChange(current.outfitStyle, null),
-    }));
-    this.clearFeedback();
-  }
-
+  setDraftName = (name: string) => this.editDraft(() => this.draft.setName(name));
+  setDraftOrigin = (originKey: CharacterOriginKey) =>
+    this.editDraft(() => this.draft.setOrigin(originKey));
+  setDraftBodyModel = (bodyModel: CharacterBodyModel) =>
+    this.editDraft(() => this.draft.setBodyModel(bodyModel));
   /** Herói pronto (começa com a roupa original) ou `null` para o corpo personalizável do kit. */
-  setDraftHeroModel(heroModel: CharacterHeroModel | null): void {
-    this.draftAppearanceSignal.update((current) => ({
-      ...current,
-      heroModel,
-      outfitStyle: outfitForModelChange(current.outfitStyle, heroModel),
-    }));
-    this.clearFeedback();
-  }
-
-  updateAppearance(patch: Partial<CharacterAppearance>): void {
-    this.draftAppearanceSignal.update((current) => ({ ...current, ...patch }));
-    this.clearFeedback();
-  }
-
-  adjustInitialPoint(key: CharacterAttributeKey, delta: number): void {
-    const remainingPool = this.remainingInitialPoints();
-    this.draftAllocationSignal.update((current) =>
-      adjustAllocationPoint({ current, key, delta, remainingPool }),
-    );
-    this.clearFeedback();
-  }
+  setDraftHeroModel = (heroModel: CharacterHeroModel | null) =>
+    this.editDraft(() => this.draft.setHeroModel(heroModel));
+  updateAppearance = (patch: Partial<CharacterAppearance>) =>
+    this.editDraft(() => this.draft.updateAppearance(patch));
+  adjustInitialPoint = (key: CharacterAttributeKey, delta: number) =>
+    this.editDraft(() => this.draft.adjustPoint(key, delta));
+  resetInitialAllocation = () => this.editDraft(() => this.draft.resetAllocation());
 
   applyInitialPreset(presetKey: 'balanced' | 'vanguard' | 'arcanist'): void {
-    const allocation = resolveInitialPresetAllocation(presetKey);
-    if (!allocation) return;
-    this.draftAllocationSignal.set(allocation);
-    this.clearFeedback();
-  }
-
-  resetInitialAllocation(): void {
-    this.draftAllocationSignal.set(createZeroAllocation());
-    this.clearFeedback();
+    if (this.draft.applyPreset(presetKey)) this.clearFeedback();
   }
 
   openCreateTab(): void {
@@ -229,7 +168,7 @@ export class CharacterStudioStore {
   }
 
   openVisitorPreview(requireName = false): void {
-    const parsed = this.validateDraft(requireName);
+    const parsed = this.draft.validate(requireName);
     if (!parsed.valid) {
       this.mutationSignal.set({ status: 'error', message: parsed.message });
       return;
@@ -258,7 +197,7 @@ export class CharacterStudioStore {
       this.requestCloudSaveLogin();
       return;
     }
-    const parsed = this.validateDraft(true);
+    const parsed = this.draft.validate(true);
     if (!parsed.valid) {
       this.mutationSignal.set({ status: 'error', message: parsed.message });
       return;
@@ -269,7 +208,7 @@ export class CharacterStudioStore {
         this.roster.upsert(created);
         this.roster.select(created.id);
         this.activeTabSignal.set('sheet');
-        this.draftNameSignal.set('');
+        this.draft.setName('');
         this.mutationSignal.set({
           status: 'success',
           message: `${created.name} criado sem classe fixa e pronto para treinar!`,
@@ -304,14 +243,9 @@ export class CharacterStudioStore {
     if (status === 'error' || status === 'success') this.mutationSignal.set({ status: 'idle' });
   }
 
-  private validateDraft(requireName: boolean) {
-    return validateCharacterDraftPayload({
-      rawName: this.draftNameSignal(),
-      originKey: this.draftOriginSignal(),
-      appearance: this.draftAppearanceSignal(),
-      initialAttributes: this.draftAllocationSignal(),
-      requireName,
-    });
+  private editDraft(change: () => void): void {
+    change();
+    this.clearFeedback();
   }
 
   private setMutationError(err: unknown, fallback: string): void {

@@ -8,6 +8,7 @@ import {
 } from '@covenant/shared';
 import { type Observable, type Subscription, firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
+import { resetOnAccountChange } from '../../../core/stores/account-scope.util';
 import { BookApiClient, type BookShelfScope } from './book-api.client';
 
 export interface BookDraftForm {
@@ -77,9 +78,22 @@ export class BooksStore implements OnDestroy {
     });
   }
 
+  constructor() {
+    resetOnAccountChange(() => this.resetAccountState());
+  }
+
   ngOnDestroy(): void {
     this.shelfSub?.unsubscribe();
     this.bookSub?.unsubscribe();
+  }
+
+  /** Cancela cargas em voo e descarta estante e rascunhos da conta que saiu. */
+  private resetAccountState(): void {
+    this.ngOnDestroy();
+    this.scopeSignal.set('library');
+    this.shelfSignal.set({ status: 'idle' });
+    this.bookSignal.set({ status: 'idle' });
+    this.mutationSignal.set({ status: 'idle' });
   }
 
   startNewBook(): void {

@@ -109,7 +109,10 @@ export class WorldAtlasMapComponent {
   constructor() {
     effect(() => {
       const dialog = this.dialogRef()?.nativeElement;
-      if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+      // showModal() lança InvalidStateError num <dialog> fora do documento.
+      if (dialog?.isConnected && !dialog.open && typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      }
     });
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;

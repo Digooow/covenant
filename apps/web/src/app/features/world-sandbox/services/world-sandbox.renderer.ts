@@ -36,20 +36,22 @@ import {
   WORLD_VIEW_PROFILES,
   type WorldViewDistances,
   worldViewDistances,
-} from './world-far-terrain.model';
+} from './world-view-profile.model';
 import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
 import { createWorldGround } from './world-sandbox-ground';
 import {
   type WorldFrameParts,
   attachWorldFpsWatchdog,
-  attachWorldPerfProbe,
   bindWorldFrameStep,
+  publishRestingPresence,
+} from './world-frame-step';
+import {
+  attachWorldPerfProbe,
   buildWorldSceneController,
   createMountCleanupHandles,
   createWorldEngine,
   disposeWorldMountResources,
-  publishRestingPresence,
-} from './world-frame-step';
+} from './world-mount-lifecycle';
 
 function viewDistancesFor(options: WorldSandboxSceneOptions): WorldViewDistances {
   return worldViewDistances(getWorldMapLayout(options.mapId), WORLD_VIEW_PROFILES[options.tier]);
@@ -86,7 +88,7 @@ function bindWorldPlayerInput(
   character: ChibiCharacterController,
 ): WorldPlayerInput {
   const layout = getWorldMapLayout(options.mapId);
-  const keyboard = bindChibiKeyboardInput();
+  const keyboard = bindChibiKeyboardInput(globalThis.window, () => options.canvas.isConnected);
   const clickToMove = bindClickToMove(
     scene,
     options.canvas,

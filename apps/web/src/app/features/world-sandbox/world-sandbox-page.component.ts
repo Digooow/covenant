@@ -77,7 +77,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('worldCanvas');
   private controller: WorldSandboxSceneController | null = null;
   private mountedTier: HardwareTier | null = null;
-  private mounting = false;
+  /** Signal: o effect de tier roda de novo ao fim da montagem e pega a troca feita durante ela. */
+  private readonly mounting = signal(false);
   private disposed = false;
 
   readonly sceneState = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -125,7 +126,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
     });
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;
-      if (!canvas || !this.canUseWebGl() || this.controller || this.mounting) return;
+      if (!canvas || !this.canUseWebGl() || this.controller || this.mounting()) return;
       untracked(() => void this.mountScene(canvas));
     });
     effect(() => this.controller?.setReducedMotion(this.quality.reducedMotion()));
@@ -133,7 +134,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
     effect(() => this.controller?.setStaminaMax(this.baseVitals().staminaMax));
     effect(() => {
       const nextTier = this.quality.tier();
-      if (!this.controller || this.mounting || this.disposed || nextTier === this.mountedTier)
+      if (this.mounting() || !this.controller || this.disposed || nextTier === this.mountedTier)
         return;
       const canvas = untracked(() => this.canvasRef()?.nativeElement);
       untracked(() => {
@@ -167,7 +168,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   }
 
   private async mountScene(canvas: HTMLCanvasElement): Promise<void> {
-    this.mounting = true;
+    this.mounting.set(true);
     try {
       const mount = await this.loadMounter();
       if (this.disposed) return;
@@ -195,13 +196,14 @@ export class WorldSandboxPageComponent implements OnDestroy {
       controller.setLook(this.look());
       attachSandboxPerf(this.perf, controller);
       this.sceneState.set('ready');
+      controller.setSuspended(this.session.phase() !== 'playing');
       this.sync.connect(this.mapLayout.mapId);
     } catch (error) {
       const reason = error instanceof Error ? error.name : 'UnknownError';
       console.warn(`[WorldSandbox] Falha ao montar cena 3D (${reason}).`);
       this.sceneState.set('failed');
     } finally {
-      this.mounting = false;
+      this.mounting.set(false);
     }
   }
 }

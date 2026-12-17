@@ -22,7 +22,9 @@ import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 import {
   type NatureKit,
   type NatureKitTemplates,
+  disposeReplacedMaterials,
   disposeUniqueMeshes,
+  firstRejection,
 } from './world-nature-kit.util';
 
 export {
@@ -240,7 +242,12 @@ async function loadTemplate(
   }
   container.addAllToScene();
   const primitives = bakedPrimitives(container);
+  const originals = primitives.map((primitive) => primitive.material);
   for (const primitive of primitives) dressPrimitive(scene, model, primitive);
+  disposeReplacedMaterials(
+    originals,
+    primitives.map((primitive) => primitive.material),
+  );
   const merged = Mesh.MergeMeshes(primitives, true, true, undefined, false, true);
   if (!merged) {
     container.dispose();
@@ -266,19 +273,20 @@ export async function loadNatureKit(
   const paintedModels = tier === 'lite' ? [] : models.filter((model) => Boolean(model.painted));
   const lodTier: HardwareTier = tier === 'ultra' ? 'balanced' : 'lite';
 
-  try {
-    await Promise.all([
+  const failure = firstRejection(
+    await Promise.allSettled([
       ...models.map(async (model) =>
         templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
       ),
       ...paintedModels.map(async (model) =>
         lodTemplates.set(model, await loadTemplate(scene, model, [lodTier, loadContainer])),
       ),
-    ]);
-  } catch (error) {
+    ]),
+  );
+  if (failure) {
     disposeUniqueMeshes(templates.values());
     disposeUniqueMeshes(lodTemplates.values());
-    throw error;
+    throw failure.reason;
   }
 
   const kit = {} as Record<SceneryKind, readonly Mesh[]> & { lod?: NatureKitTemplates };

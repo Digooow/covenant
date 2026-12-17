@@ -106,12 +106,29 @@ export interface ChibiKeyboardInput {
   readonly dispose: () => void;
 }
 
-export function bindChibiKeyboardInput(target: Window = globalThis.window): ChibiKeyboardInput {
+/**
+ * `isActive` desliga o teclado sem desmontar a cena: com o mundo minimizado
+ * (rota estacionada), o canvas sai do DOM, mas o listener na `window` ficava
+ * ativo e engolia WASD/setas/espaço (preventDefault) no resto do site.
+ */
+export function bindChibiKeyboardInput(
+  target: Window = globalThis.window,
+  isActive: () => boolean = () => true,
+): ChibiKeyboardInput {
   const pressed = new Set<string>();
   const taps = createTapTracker();
   let jumpQueued = false;
 
+  const onBlur = () => {
+    pressed.clear();
+    taps.reset();
+    jumpQueued = false;
+  };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (!isActive()) {
+      onBlur();
+      return;
+    }
     if (!HANDLED_KEYS.has(event.code) || isTypingTarget(event.target)) return;
     if (JUMP_KEYS.has(event.code) && isActivatableControl(event.target)) return;
     event.preventDefault();
@@ -122,11 +139,6 @@ export function bindChibiKeyboardInput(target: Window = globalThis.window): Chib
   const onKeyUp = (event: KeyboardEvent) => {
     pressed.delete(event.code);
     taps.release(pressed);
-  };
-  const onBlur = () => {
-    pressed.clear();
-    taps.reset();
-    jumpQueued = false;
   };
 
   target.addEventListener('keydown', onKeyDown);

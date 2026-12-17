@@ -55,7 +55,8 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
   });
 
   private readonly controllerSignal = signal<CharacterHologramSceneController | null>(null);
-  private mounting = false;
+  /** Signal para o effect de montagem rodar de novo quando uma montagem termina. */
+  private readonly mounting = signal(false);
   private disposed = false;
 
   readonly bodyModel = computed(() => this.appearance().bodyModel ?? 'male');
@@ -100,7 +101,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
         untracked(() => this.disposeController());
         return;
       }
-      if (!untracked(() => this.controllerSignal()) && !this.mounting) {
+      if (!untracked(() => this.controllerSignal()) && !this.mounting()) {
         untracked(() => void this.mountScene(canvas));
       }
     });
@@ -151,10 +152,14 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
   }
 
   private async mountScene(canvas: HTMLCanvasElement): Promise<void> {
-    this.mounting = true;
+    this.mounting.set(true);
     try {
       const mount = await this.loadSceneMounter();
-      if (this.disposed || !this.canUseWebGl()) return;
+      // O canvas pode ter sido recriado durante o await; montar no antigo deixaria
+      // a cena num elemento fora do DOM e o novo canvas vazio.
+      if (this.disposed || !this.canUseWebGl() || this.canvasRef()?.nativeElement !== canvas) {
+        return;
+      }
       const isFullscreen = this.fullscreen();
       const mounted = mount({
         canvas,
@@ -181,7 +186,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
     } catch {
       this.initFailed.set(true);
     } finally {
-      this.mounting = false;
+      this.mounting.set(false);
     }
   }
 

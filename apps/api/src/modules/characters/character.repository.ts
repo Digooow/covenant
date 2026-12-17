@@ -154,6 +154,9 @@ export class CharacterRepository {
   ): Promise<CreateCharacterRecordResult> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // Trava a linha da conta: sem isso, duas criações simultâneas liam a
+        // mesma contagem e passavam do limite de personagens.
+        await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${params.accountId}::uuid FOR UPDATE`;
         const existingCount = await tx.character.count({
           where: { accountId: params.accountId },
         });

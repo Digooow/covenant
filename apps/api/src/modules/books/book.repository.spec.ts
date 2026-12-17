@@ -252,16 +252,38 @@ describe('BookRepository', () => {
   it('deletes drafts and returns the content key to clean up', async () => {
     const draft = createPersistedBookFixture();
     prisma.book.findFirst.mockResolvedValue(draft as never);
+    prisma.book.deleteMany.mockResolvedValue({ count: 1 });
 
     const result = await repository.deleteDraft({
       bookId: BOOK_ID,
       accountId: ACCOUNT_ID,
     });
 
-    expect(prisma.book.delete).toHaveBeenCalledWith({ where: { id: BOOK_ID } });
+    expect(prisma.book.deleteMany).toHaveBeenCalledWith({
+      where: { id: BOOK_ID, authorAccountId: ACCOUNT_ID, status: 'DRAFT' },
+    });
+    expect(prisma.book.delete).not.toHaveBeenCalled();
     expect(result).toEqual(
       expect.objectContaining({ replacedContentKey: draft.contentKey }),
     );
+  });
+
+  it('keeps a book that was signed between the read and the delete', async () => {
+    prisma.book.findFirst
+      .mockResolvedValueOnce(createPersistedBookFixture() as never)
+      .mockResolvedValue({
+        ...createPersistedBookFixture(),
+        status: 'SIGNED',
+      } as never);
+    prisma.book.deleteMany.mockResolvedValue({ count: 0 });
+
+    const result = await repository.deleteDraft({
+      bookId: BOOK_ID,
+      accountId: ACCOUNT_ID,
+    });
+
+    expect(result.status).not.toBe('applied');
+    expect(prisma.book.delete).not.toHaveBeenCalled();
   });
 
   it('returns not_found when deleting a missing book', async () => {

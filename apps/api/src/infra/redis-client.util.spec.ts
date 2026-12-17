@@ -1,9 +1,12 @@
+import { EventEmitter } from 'node:events';
+import type Redis from 'ioredis';
 import {
   REDIS_ERROR_LOG_INTERVAL_MS,
   createLazyRedisClient,
   createThrottledErrorReporter,
   parseRedisJson,
   toThrottleRecord,
+  waitForRedisReady,
 } from './redis-client.util';
 
 const START_MS = 1_000_000;
@@ -59,5 +62,32 @@ describe('redis-client.util', () => {
       isBlocked: false,
       timeToBlockExpire: 0,
     });
+  });
+});
+
+describe('waitForRedisReady', () => {
+  function fakeClient(status: string): EventEmitter & { status: string } {
+    return Object.assign(new EventEmitter(), { status });
+  }
+
+  it('waits for ready while ioredis is still connecting', async () => {
+    const client = fakeClient('connecting');
+    const ready = waitForRedisReady(client as unknown as Redis, 1_000);
+    client.status = 'ready';
+    client.emit('ready');
+    await expect(ready).resolves.toBeUndefined();
+    expect(client.listenerCount('ready')).toBe(0);
+    expect(client.listenerCount('end')).toBe(0);
+  });
+
+  it('fails when the connection ends or never becomes ready', async () => {
+    const ended = fakeClient('reconnecting');
+    const endedWait = waitForRedisReady(ended as unknown as Redis, 1_000);
+    ended.emit('end');
+    await expect(endedWait).rejects.toThrow('encerrada');
+
+    await expect(
+      waitForRedisReady(fakeClient('connecting') as unknown as Redis, 10),
+    ).rejects.toThrow('10 ms');
   });
 });

@@ -79,12 +79,14 @@ describe('KafkaService', () => {
       detail: 'Broker down',
     });
 
-    await service.publishDlq(
-      'covenant.world.events.v1',
-      '{"ok":true}',
-      'Retries exhausted',
-      'a'.repeat(32),
-    );
+    await expect(
+      service.publishDlq(
+        'covenant.world.events.v1',
+        '{"ok":true}',
+        'Retries exhausted',
+        'a'.repeat(32),
+      ),
+    ).rejects.toEqual({ retriable: false, detail: 'Broker down' });
 
     expect(emitEvent).toHaveBeenCalledWith(
       'error',

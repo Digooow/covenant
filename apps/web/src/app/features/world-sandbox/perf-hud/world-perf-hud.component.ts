@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { type PerfPreference, WORLD_PERF_PROFILES } from '@covenant/shared';
 import { QualityStore } from '../../../core/stores/quality.store';
 import { WorldPerfStore } from '../../../core/stores/world-perf.store';
@@ -30,6 +37,7 @@ const PRESSURE_LABELS: Readonly<Record<string, string>> = {
 export class WorldPerfHudComponent {
   readonly perf = inject(WorldPerfStore);
   readonly quality = inject(QualityStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly tierChoices = TIER_CHOICES;
   readonly copyState = signal<'idle' | 'copied' | 'failed'>('idle');
@@ -38,7 +46,7 @@ export class WorldPerfHudComponent {
   readonly pressureLabel = computed(() => PRESSURE_LABELS[this.perf.cpuPressure()] ?? 'n/d');
 
   onKeydown(event: KeyboardEvent): void {
-    if (event.repeat) return;
+    if (event.repeat || !this.host.nativeElement.isConnected) return;
     if (event.ctrlKey && event.shiftKey && event.code === 'KeyP') {
       event.preventDefault();
       this.perf.toggle();

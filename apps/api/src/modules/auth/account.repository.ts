@@ -120,6 +120,8 @@ export type RegisterAccountResult =
   | { readonly status: 'conflict' }
   | { readonly status: 'created'; readonly account: SessionAccountRecord };
 
+const BOOK_KEY_PAGE_SIZE = 200;
+
 @Injectable()
 export class AccountRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -273,22 +275,35 @@ export class AccountRepository {
       this.prisma as unknown as {
         book?: {
           findMany: (args: {
-            where: { authorAccountId: string };
-            select: { contentKey: true };
+            where: { authorAccountId: string; id?: { gt: string } };
+            select: { id: true; contentKey: true };
+            orderBy: { id: 'asc' };
             take: number;
-          }) => Promise<Array<{ contentKey: string }>>;
+          }) => Promise<Array<{ id: string; contentKey: string }>>;
         };
       }
     ).book;
     if (!delegate || typeof delegate.findMany !== 'function') {
       return [];
     }
-    const rows = await delegate.findMany({
-      where: { authorAccountId: accountId },
-      select: { contentKey: true },
-      take: 200,
-    });
-    return rows.map((row) => row.contentKey);
+    // Paginado: com `take: 200` fixo, os objetos S3 dos livros além do 200º
+    // ficavam órfãos depois da exclusão LGPD.
+    const collect = async (after?: string): Promise<string[]> => {
+      const rows = await delegate.findMany({
+        where: {
+          authorAccountId: accountId,
+          ...(after && { id: { gt: after } }),
+        },
+        select: { id: true, contentKey: true },
+        orderBy: { id: 'asc' },
+        take: BOOK_KEY_PAGE_SIZE,
+      });
+      const keys = rows.map((row) => row.contentKey);
+      const last = rows.at(-1);
+      if (rows.length < BOOK_KEY_PAGE_SIZE || !last) return keys;
+      return [...keys, ...(await collect(last.id))];
+    };
+    return collect();
   }
 
   async deleteAccountById(accountId: string): Promise<boolean> {

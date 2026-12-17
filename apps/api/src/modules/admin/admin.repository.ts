@@ -182,7 +182,15 @@ export class AdminRepository {
   > {
     const claim = await this.prisma.outboxEvent.updateMany({
       where: { id: eventId, status: 'FAILED' },
-      data: { status: 'PENDING', processedAt: null },
+      // Zera as tentativas: com retryCount no máximo, a linha esgotava de novo
+      // na primeira falha e o retry manual valia uma tentativa só.
+      data: {
+        status: 'PENDING',
+        processedAt: null,
+        retryCount: 0,
+        nextRetryAt: null,
+        lastError: null,
+      },
     });
     if (claim.count > 0) {
       return {

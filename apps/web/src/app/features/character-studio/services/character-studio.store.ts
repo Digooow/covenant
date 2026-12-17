@@ -22,6 +22,7 @@ import {
   sumAttributeAllocation,
 } from '@covenant/shared';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
+import { resetOnAccountChange } from '../../../core/stores/account-scope.util';
 import { ActiveCharacterStore } from '../../../core/stores/active-character.store';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { CharacterApiClient } from '../../../core/http/character-api.client';
@@ -97,6 +98,14 @@ export class CharacterStudioStore {
   readonly isShowingPreview = computed(
     () => !this.auth.isAuthenticated() && this.visitorPreviewSignal() !== null,
   );
+
+  constructor() {
+    resetOnAccountChange(() => {
+      this.mutationSignal.set({ status: 'idle' });
+      this.trainingMapSignal.set({});
+      this.lastTrainingSignal.set(null);
+    });
+  }
 
   readonly activeTrainingState = computed<CharacterTrainingState | null>(() =>
     resolveSheetTrainingState(this.activeSheet(), this.trainingMapSignal()),

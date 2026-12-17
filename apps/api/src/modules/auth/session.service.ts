@@ -172,11 +172,20 @@ export class SessionService {
     });
   }
 
+  /**
+   * Promove uma sessão `MFA_PENDING` para `AUTHENTICATED` somente quando ela
+   * pertence à conta que acabou de provar o segundo fator. Sem esse vínculo, um
+   * cookie de outra conta poderia ser promovido (bypass de 2FA).
+   */
   async promoteVerifiedSession(
     rawSid: string,
+    expectedAccountId: string,
   ): Promise<(ActiveRedisSession & { readonly rawSid?: string }) | null> {
     const current = await this.getSessionByRawSid(rawSid);
-    if (!current) {
+    if (
+      current?.accountId !== expectedAccountId ||
+      current.state !== 'MFA_PENDING'
+    ) {
       return null;
     }
 

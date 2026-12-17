@@ -1683,8 +1683,9 @@ test('MEL-36..40 — auditoria de segurança (Devkit RBAC+MFA, MCP sandbox, Pass
     findAuthHardeningViolations(
       "userVerification: 'preferred', requireUserVerification: false",
       "import argon2 from 'argon2'; if (input.currentPassword) return true;",
+      'requireUserVerification: false',
     ).length,
-    4,
+    5,
   );
   assert.equal(
     findInfraHardeningViolations('environment:\n  PORT: 3000', 'node_modules\n').length,

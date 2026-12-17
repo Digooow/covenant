@@ -14,7 +14,6 @@ import {
   DEVKIT_AGENT_PROMPT_VERSION,
   type DevkitAgentCatalogResponse,
   DevkitAgentCatalogResponseSchema,
-  type DevkitAgentMessage,
   type DevkitAgentThreadDetail,
   type DevkitAgentThreadListResponse,
   DevkitAgentThreadListResponseSchema,
@@ -27,22 +26,17 @@ import { CryptoService } from '../../common/security/crypto.service';
 import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { DevkitAgentSecurityService } from './devkit-agent-security.service';
+import { DevkitLangGraphOrchestrator } from './devkit-langgraph.orchestrator';
 import {
-  DevkitLangGraphOrchestrator,
-  type DevkitOrchestratorOutcome,
-} from './devkit-langgraph.orchestrator';
+  type DevkitOutcomePersistenceParams,
+  persistAndAuditDevkitOutcome,
+} from './devkit-outcome-persistence.util';
 import {
-  buildDevkitOutcomeTelemetry,
-  buildSanitizedAssistantMessage,
   createSystemOrUserMessage,
   mapDevkitThreadDetail,
   mapDevkitThreadSummary,
-  parseDevkitMessages,
 } from './devkit-thread.mapper';
-import {
-  DevkitThreadRepository,
-  type PersistedDevkitThreadDetail,
-} from './devkit-thread.repository';
+import { DevkitThreadRepository } from './devkit-thread.repository';
 import {
   RUNNABLE_THREAD_STATUSES,
   resolveOrCreateDevkitThread,
@@ -247,58 +241,20 @@ export class DevkitAgentService {
     return { deleted: true, threadId: params.threadId };
   }
 
-  private async persistAndAuditOutcome(params: {
-    readonly accountId: string;
-    readonly actorRole: AccountRole;
-    readonly existing: PersistedDevkitThreadDetail;
-    readonly leadingMessage: DevkitAgentMessage;
-    readonly outcome: DevkitOrchestratorOutcome;
-    readonly action: string;
-    readonly traceId: string | null;
-  }): Promise<DevkitAgentThreadDetail> {
-    const assistantMsg = buildSanitizedAssistantMessage(params.outcome, (raw) =>
-      this.securityService.sanitizeAgentOutput(raw),
-    );
-    const mergedMessages = [
-      ...parseDevkitMessages(params.existing.messages),
-      params.leadingMessage,
-      assistantMsg,
-    ].slice(-60);
-
-    const updated = await this.threadRepository.updateThreadState({
-      accountId: params.accountId,
-      threadId: params.existing.id,
-      status: params.outcome.status,
-      provider: params.outcome.provider,
-      modelName: params.outcome.modelName,
-      lastNode: params.outcome.lastNode,
-      totalTokensUsed:
-        params.existing.totalTokensUsed + params.outcome.tokensUsed,
-      pendingApproval: params.outcome.pendingApproval,
-      messages: mergedMessages,
-    });
-
-    const outcomeMeta = buildDevkitOutcomeTelemetry({
-      action: params.action,
-      accountHash: this.crypto.sha256Hex(params.accountId).slice(0, 12),
-      thread: updated,
-      outcome: params.outcome,
-    });
-    this.logger.log(outcomeMeta.logPayload, 'DevkitAgentService');
-    await this.auditTrail?.record({
-      actorAccountId: params.accountId,
-      actorRole: params.actorRole,
-      action: params.action,
-      resource: `devkit_thread:${updated.id}`,
-      outcome: 'SUCCESS',
-      traceId: params.traceId,
-      metadata: outcomeMeta.auditMetadata,
-    });
-    this.telemetry?.recordBusinessDevkitRun?.(updated.status);
-    const runtime = await this.orchestrator.getRuntimeSnapshot();
-    return mapDevkitThreadDetail(
-      updated,
-      runtime.tools.map((item) => item.name),
+  private persistAndAuditOutcome(
+    params: DevkitOutcomePersistenceParams,
+  ): Promise<DevkitAgentThreadDetail> {
+    return persistAndAuditDevkitOutcome(
+      {
+        threadRepository: this.threadRepository,
+        orchestrator: this.orchestrator,
+        securityService: this.securityService,
+        logger: this.logger,
+        crypto: this.crypto,
+        auditTrail: this.auditTrail,
+        telemetry: this.telemetry,
+      },
+      params,
     );
   }
 }

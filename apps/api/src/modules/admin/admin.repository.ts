@@ -4,51 +4,19 @@ import {
   type AdminOutboxRetryResponse,
   type AdminUsersQuery,
   type AdminUsersResponse,
-  maskEmailForAdmin,
 } from '@covenant/shared';
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { PrismaService } from '../../infra/prisma.service';
-
-const ADMIN_USER_SELECT = {
-  id: true,
-  username: true,
-  email: true,
-  role: true,
-  emailVerifiedAt: true,
-  mfaEnabled: true,
-  createdAt: true,
-  _count: {
-    select: {
-      passkeys: true,
-      oauthAccounts: true,
-      characters: true,
-    },
-  },
-} as const satisfies Prisma.AccountSelect;
-
-const ADMIN_OUTBOX_SELECT = {
-  id: true,
-  aggregateType: true,
-  aggregateId: true,
-  eventType: true,
-  status: true,
-  retryCount: true,
-  lastError: true,
-  createdAt: true,
-  processedAt: true,
-} as const satisfies Prisma.OutboxEventSelect;
-
-const ADMIN_AUDIT_SELECT = {
-  id: true,
-  actorAccountId: true,
-  actorRole: true,
-  action: true,
-  resource: true,
-  outcome: true,
-  traceId: true,
-  createdAt: true,
-} as const satisfies Prisma.AuditLogSelect;
+import {
+  ADMIN_AUDIT_SELECT,
+  ADMIN_OUTBOX_SELECT,
+  ADMIN_USER_SELECT,
+  toAdminAuditItem,
+  toAdminOutboxItem,
+  toAdminUserItem,
+  toDailySignup,
+} from './admin.mapper';
 
 export interface AdminOverviewStats {
   readonly accountsTotal: number;
@@ -166,18 +134,7 @@ export class AdminRepository {
     ]);
 
     return {
-      items: rows.map((row) => ({
-        id: row.id,
-        username: row.username,
-        maskedEmail: maskEmailForAdmin(row.email),
-        role: row.role,
-        emailVerified: row.emailVerifiedAt !== null,
-        mfaEnabled: row.mfaEnabled,
-        passkeysCount: row._count.passkeys,
-        oauthCount: row._count.oauthAccounts,
-        charactersCount: row._count.characters,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      items: rows.map((row) => toAdminUserItem(row)),
       total,
       limit: query.limit,
       offset: query.offset,
@@ -208,16 +165,9 @@ export class AdminRepository {
 
     return {
       tables,
-      outboxItems: outboxRows.map((row) => ({
-        ...row,
-        createdAt: row.createdAt.toISOString(),
-        processedAt: row.processedAt?.toISOString() ?? null,
-      })),
+      outboxItems: outboxRows.map((row) => toAdminOutboxItem(row)),
       outboxTotal,
-      auditLogs: auditRows.map((row) => ({
-        ...row,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      auditLogs: auditRows.map((row) => toAdminAuditItem(row)),
       limit: query.limit,
       offset: query.offset,
     };
@@ -289,13 +239,7 @@ export class AdminRepository {
         ORDER BY 1 DESC
         LIMIT 14
       `;
-      return rows.map((row) => ({
-        day:
-          row.day instanceof Date
-            ? row.day.toISOString().slice(0, 10)
-            : String(row.day).slice(0, 10),
-        count: Number(row.total),
-      }));
+      return rows.map((row) => toDailySignup(row));
     } catch (error) {
       this.logger?.warn(
         {

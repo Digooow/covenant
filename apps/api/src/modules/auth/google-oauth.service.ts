@@ -7,10 +7,12 @@ import { RedisService } from '../../infra/redis.service';
 import {
   GoogleAccountLinker,
   type GoogleAccountResolutionResult,
+} from './google-account-linker.service';
+import {
   buildGoogleRedirectUrl,
   resolvePublicOAuthReturnPath,
   sanitizeOAuthReturnPath,
-} from './google-account-linker.service';
+} from './google-oauth-redirect.util';
 import { GoogleOAuthHttpClient } from './google-oauth-http.client';
 import {
   GoogleOidcVerifier,

@@ -70,7 +70,7 @@ export function findMcpSandboxViolations(runnerSrc, glbSrc, textureSrc) {
   ];
 }
 
-export function findAuthHardeningViolations(passkeySrc, totpSrc) {
+export function findAuthHardeningViolations(passkeySrc, totpSrc, passkeyWebAuthnSrc) {
   return [
     ...collectPatternErrors(passkeySrc, [
       [
@@ -82,6 +82,13 @@ export function findAuthHardeningViolations(passkeySrc, totpSrc) {
         true,
         /requireUserVerification\s*:\s*true/,
         'passkey.service.ts must enforce requireUserVerification: true.',
+      ],
+    ]),
+    ...collectPatternErrors(passkeyWebAuthnSrc, [
+      [
+        true,
+        /requireUserVerification\s*:\s*true/,
+        'passkey-webauthn.util.ts must enforce requireUserVerification: true on login assertions.',
       ],
     ]),
     ...collectPatternErrors(totpSrc, [
@@ -142,6 +149,7 @@ const FILE_SETS = {
   mcpGlb: ['apps', 'mcp', 'src', 'services', 'glb-inspector.service.ts'],
   mcpTexture: ['apps', 'mcp', 'src', 'services', 'texture-toolkit.service.ts'],
   passkey: ['apps', 'api', 'src', 'modules', 'auth', 'passkey.service.ts'],
+  passkeyWebAuthn: ['apps', 'api', 'src', 'modules', 'auth', 'passkey-webauthn.util.ts'],
   totp: ['apps', 'api', 'src', 'modules', 'auth', 'mfa-totp.service.ts'],
   compose: ['infra', 'docker', 'docker-compose.yml'],
   dockerignore: ['.dockerignore'],
@@ -171,7 +179,7 @@ export function validateAuditSecurityInvariants(repoRoot) {
   return [
     ...findDevkitRbacViolations(contents.devkitController, contents.rbacSchemas),
     ...findMcpSandboxViolations(contents.mcpRunner, contents.mcpGlb, contents.mcpTexture),
-    ...findAuthHardeningViolations(contents.passkey, contents.totp),
+    ...findAuthHardeningViolations(contents.passkey, contents.totp, contents.passkeyWebAuthn),
     ...findInfraHardeningViolations(contents.compose, contents.dockerignore),
     ...findBabylonGuardViolations(contents.physics, contents.hologram),
   ];

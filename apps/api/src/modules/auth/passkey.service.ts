@@ -6,30 +6,35 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  type AuthSessionResponse,
-  type MfaMethod,
-  type PasskeyLoginVerifyInput,
-  type PasskeyRegisterVerifyInput,
-  type PasskeySummary,
-  PasskeySummarySchema,
+import type {
+  AuthSessionResponse,
+  MfaMethod,
+  PasskeyLoginVerifyInput,
+  PasskeyRegisterVerifyInput,
+  PasskeySummary,
 } from '@covenant/shared';
 import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
   generateAuthenticationOptions,
   generateRegistrationOptions,
-  verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { RedisService } from '../../infra/redis.service';
 import { AccountSessionIssuer } from './account-session-issuer.service';
-import type { PersistedPasskeySummary } from './account.repository';
 import {
   type PasskeyAssertionRecord,
   PasskeyRepository,
 } from './passkey.repository';
+import {
+  type PasskeyLoginTarget,
+  type WebAuthnRelyingParty,
+  resolveWebAuthnRelyingParty,
+  selectPasskeyLoginTarget,
+  toPasskeySummary,
+  verifyPasskeyAssertion,
+} from './passkey-webauthn.util';
 import { SessionService } from './session.service';
 
 const CHALLENGE_TTL_SEC = 120;
@@ -47,17 +52,21 @@ interface PasskeyLoginResult {
 
 @Injectable()
 export class PasskeyService {
+  private readonly relyingParty: WebAuthnRelyingParty;
+
   constructor(
     private readonly passkeyRepository: PasskeyRepository,
     private readonly redis: RedisService,
     private readonly sessionService: SessionService,
     private readonly sessionIssuer: AccountSessionIssuer,
     private readonly config: ConfigService<ApiEnvConfig, true>,
-  ) {}
+  ) {
+    this.relyingParty = resolveWebAuthnRelyingParty(config);
+  }
 
   async listPasskeys(accountId: string): Promise<PasskeySummary[]> {
     const rows = await this.passkeyRepository.listPasskeysByAccount(accountId);
-    return rows.map((row) => this.toPasskeySummary(row));
+    return rows.map((row) => toPasskeySummary(row));
   }
 
   async deletePasskey(accountId: string, passkeyId: string): Promise<void> {
@@ -81,7 +90,7 @@ export class PasskeyService {
 
     const options = await generateRegistrationOptions({
       rpName: this.config.get('WEBAUTHN_RP_NAME', { infer: true }),
-      rpID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
+      rpID: this.relyingParty.rpId,
       userName: account.email,
       userDisplayName: account.username,
       userID: new Uint8Array(Buffer.from(account.id, 'utf8')),
@@ -121,8 +130,8 @@ export class PasskeyService {
     const verification = await verifyRegistrationResponse({
       response,
       expectedChallenge,
-      expectedOrigin: this.getAllowedOrigins(),
-      expectedRPID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
+      expectedOrigin: this.relyingParty.origins,
+      expectedRPID: this.relyingParty.rpId,
       requireUserVerification: true,
     }).catch(() => {
       throw new BadRequestException(
@@ -150,21 +159,12 @@ export class PasskeyService {
       label: input.label ?? 'Passkey do Dispositivo',
     });
 
-    return this.toPasskeySummary(saved);
+    return toPasskeySummary(saved);
   }
 
-  async generateLoginOptions(params: {
-    readonly email?: string;
-    readonly pendingAccountId?: string;
-  }) {
+  async generateLoginOptions(params: PasskeyLoginTarget) {
     const targetAccountId = params.pendingAccountId ?? null;
-    let selector:
-      { readonly accountId: string } | { readonly email: string } | null = null;
-    if (targetAccountId) {
-      selector = { accountId: targetAccountId };
-    } else if (params.email) {
-      selector = { email: params.email };
-    }
+    const selector = selectPasskeyLoginTarget(params);
     const descriptors = selector
       ? await this.passkeyRepository.findPasskeyDescriptorsForLogin(selector)
       : [];
@@ -178,7 +178,7 @@ export class PasskeyService {
         : undefined;
 
     const options = await generateAuthenticationOptions({
-      rpID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
+      rpID: this.relyingParty.rpId,
       userVerification: 'required',
       ...(allowCredentials ? { allowCredentials } : {}),
     });
@@ -223,10 +223,11 @@ export class PasskeyService {
       throw new UnauthorizedException('Passkey não reconhecida.');
     }
 
-    const newCounter = await this.verifyAssertionCryptographically(
+    const newCounter = await verifyPasskeyAssertion(
       authResponse,
       challengeRecord.challenge,
       passkey,
+      this.relyingParty,
     );
     await this.passkeyRepository.updateUsage(
       passkey.id,
@@ -239,33 +240,6 @@ export class PasskeyService {
       challengeRecord.expectedAccountId,
       currentRawSid,
     );
-  }
-
-  private async verifyAssertionCryptographically(
-    authResponse: AuthenticationResponseJSON,
-    expectedChallenge: string,
-    passkey: PasskeyAssertionRecord,
-  ): Promise<number> {
-    const verification = await verifyAuthenticationResponse({
-      response: authResponse,
-      expectedChallenge,
-      expectedOrigin: this.getAllowedOrigins(),
-      expectedRPID: this.config.get('WEBAUTHN_RP_ID', { infer: true }),
-      requireUserVerification: true,
-      credential: {
-        id: passkey.credentialId,
-        publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')),
-        counter: passkey.counter,
-        transports: passkey.transports,
-      },
-    }).catch(() => {
-      throw new UnauthorizedException('Assinatura da Passkey inválida.');
-    });
-
-    if (!verification.verified) {
-      throw new UnauthorizedException('Assinatura da Passkey inválida.');
-    }
-    return verification.authenticationInfo.newCounter;
   }
 
   private async issuePasskeyLoginSession(
@@ -312,23 +286,5 @@ export class PasskeyService {
     );
     this.sessionIssuer.recordLogin('passkey', expectedAccountId !== null);
     return { session, sessionSid: activeSid, refreshToken };
-  }
-
-  private toPasskeySummary(row: PersistedPasskeySummary): PasskeySummary {
-    return PasskeySummarySchema.parse({
-      ...row,
-      createdAt: row.createdAt.toISOString(),
-      lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
-    });
-  }
-
-  private getAllowedOrigins(): string[] {
-    const primary = this.config.get('WEBAUTHN_ORIGIN', { infer: true }).trim();
-    const cors = this.config
-      .get('CORS_ORIGINS', { infer: true })
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    return Array.from(new Set([primary, ...cors]));
   }
 }

@@ -9,28 +9,9 @@ import {
   getCharacterOriginByKey,
 } from '@covenant/shared';
 
-const TEST_STORAGE_KEYS = [
-  'covenant_perf_pref',
-  'covenant_cenario_ativo',
-  'covenant_cenario_auto',
-  'covenant_audio_muted',
-  'covenant_audio_sfx',
-  'covenant_audio_music',
-  'covenant_audio_music_volume',
-  'covenant_audio_music_selection',
-  'covenant_audio_music_end_behavior',
-  'covenant_lgpd_ack',
-  'covenant_active_character',
-  'covenant_systems_sidebar_pinned',
-  'backgroundMusicMode',
-  'backgroundSfxMode',
-] as const;
-
 export function resetBrowserPreferencesState(): void {
   document.cookie = 'covenant_consent=; Path=/; Max-Age=0';
-  for (const key of TEST_STORAGE_KEYS) {
-    globalThis.localStorage.removeItem(key);
-  }
+  globalThis.localStorage.clear();
 }
 
 export function flushInitialRequests(

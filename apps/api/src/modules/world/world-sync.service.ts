@@ -19,7 +19,6 @@ import {
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { avatarStateOf, planTeleportAnchor } from './world-avatar-state';
 import { WorldLastPositionStore } from './world-last-position.store';
-import { WorldPresenceEventsPublisher } from './world-presence-events.publisher';
 import { WorldPresenceStore } from './world-presence.store';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
 import type {
@@ -41,7 +40,6 @@ export class WorldSyncService {
 
   constructor(
     private readonly presence: WorldPresenceStore,
-    private readonly presenceEvents: WorldPresenceEventsPublisher,
     private readonly lastPositions: WorldLastPositionStore,
     private readonly logger: StructuredLoggerService,
   ) {}
@@ -89,7 +87,6 @@ export class WorldSyncService {
     await this.presence
       .upsert(initialState, nowMs)
       .catch((error: unknown) => this.logPresenceFailure('upsert', error));
-    void this.presenceEvents.publish('world.presence.joined', account, mapId);
 
     const avatars = await this.safeSnapshot(mapId, nowMs);
     return {
@@ -211,7 +208,6 @@ export class WorldSyncService {
     await this.presence
       .remove(mapId, account.accountId)
       .catch((error: unknown) => this.logPresenceFailure('remove', error));
-    void this.presenceEvents.publish('world.presence.left', account, mapId);
     return { accountId: account.accountId, mapId };
   }
 

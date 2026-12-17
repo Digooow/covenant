@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  WORLD_SYNC_LIMITS,
-  WorldMoveIntentSchema,
-  WorldPresenceEventSchema,
-} from '../schemas/world-sync.schemas';
+import { WORLD_SYNC_LIMITS, WorldMoveIntentSchema } from '../schemas/world-sync.schemas';
 import {
   clampToWorldBounds,
   computeAllowedTravel,
@@ -78,16 +74,5 @@ describe('world-movement-rules (autoridade de movimento)', () => {
       false,
     );
     expect(WorldMoveIntentSchema.safeParse({ ...intent, seq: -1 }).success).toBe(false);
-    expect(
-      WorldPresenceEventSchema.safeParse({
-        eventId: '0b8f6a4e-6f3b-4c2a-9d7e-2f1c3b4a5d6e',
-        eventType: 'world.presence.joined',
-        accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
-        username: 'viajante',
-        mapId: 'porto-alvor',
-        occurredAt: new Date(0).toISOString(),
-        traceId: null,
-      }).success,
-    ).toBe(true);
   });
 });

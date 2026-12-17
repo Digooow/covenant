@@ -10,7 +10,6 @@ import {
 } from '@covenant/shared';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldLastPositionStore } from './world-last-position.store';
-import type { WorldPresenceEventsPublisher } from './world-presence-events.publisher';
 import type { WorldPresenceStore } from './world-presence.store';
 import { WorldSyncService } from './world-sync.service';
 
@@ -61,7 +60,6 @@ function createService() {
     ]),
     remove: jest.fn().mockResolvedValue(undefined),
   };
-  const publisher = { publish: jest.fn().mockResolvedValue(undefined) };
   const logger = { emitEvent: jest.fn() };
   const lastPositions = {
     read: jest.fn().mockResolvedValue(null),
@@ -69,16 +67,15 @@ function createService() {
   };
   const service = new WorldSyncService(
     presence as unknown as WorldPresenceStore,
-    publisher as unknown as WorldPresenceEventsPublisher,
     lastPositions as unknown as WorldLastPositionStore,
     logger as unknown as StructuredLoggerService,
   );
-  return { service, presence, publisher, logger, lastPositions };
+  return { service, presence, logger, lastPositions };
 }
 
 describe('WorldSyncService (sincronização autoritativa)', () => {
-  it('joins a map, publishes presence to Redpanda and returns a snapshot without the caller', async () => {
-    const { service, publisher } = createService();
+  it('joins a map, writes presence to Redis and returns a snapshot without the caller', async () => {
+    const { service, presence } = createService();
     const { snapshot, left } = await service.join(
       'socket-1',
       ACCOUNT,
@@ -90,11 +87,7 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     expect(snapshot.avatars.map((a) => a.accountId)).toEqual([
       OTHER_ACCOUNT_ID,
     ]);
-    expect(publisher.publish).toHaveBeenCalledWith(
-      'world.presence.joined',
-      ACCOUNT,
-      MAP_ID,
-    );
+    expect(presence.upsert).toHaveBeenCalledTimes(1);
   });
 
   it('ignores moves before join, for another map, and replayed sequences', async () => {
@@ -160,7 +153,7 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
   });
 
   it('removes presence on leave and keeps working when Redis fails', async () => {
-    const { service, presence, publisher, logger } = createService();
+    const { service, presence, logger } = createService();
     presence.snapshot.mockRejectedValueOnce(new Error('redis down'));
     presence.remove.mockRejectedValueOnce(new Error('redis down'));
 
@@ -172,11 +165,7 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
       mapId: MAP_ID,
     });
     expect(await service.leave('socket-1')).toBeNull();
-    expect(publisher.publish).toHaveBeenCalledWith(
-      'world.presence.left',
-      ACCOUNT,
-      MAP_ID,
-    );
+    expect(presence.remove).toHaveBeenCalledWith(MAP_ID, ACCOUNT.accountId);
     expect(logger.emitEvent).toHaveBeenCalledTimes(2);
   });
 
@@ -305,7 +294,7 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
   });
 
   it('keeps presence active while another tab for the same account remains connected on the map', async () => {
-    const { service, presence, publisher } = createService();
+    const { service, presence } = createService();
     await service.join('tab-1', ACCOUNT, MAP_ID, 0);
     await service.join('tab-2', ACCOUNT, MAP_ID, 10);
 
@@ -317,10 +306,5 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
       mapId: MAP_ID,
     });
     expect(presence.remove).toHaveBeenCalledWith(MAP_ID, ACCOUNT.accountId);
-    expect(publisher.publish).toHaveBeenCalledWith(
-      'world.presence.left',
-      ACCOUNT,
-      MAP_ID,
-    );
   });
 });

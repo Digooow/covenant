@@ -1084,6 +1084,21 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   const syntheticSonarToken = ['sqp_', 'a'.repeat(40)].join('');
   const syntheticPostgresUri = ['postgres', '://user:', 'supersecret', '@db:5432/prod'].join('');
   const benignLoopbackUri = ['postgresql', '://mock:', 'mock', '@127.0.0.1:5432/mock'].join('');
+  const websocketSampleNonce = ['dGhlIHNhbXBsZSBub25j', 'ZQ=='].join('');
+  const genericSecretLine = `headers: { 'sec-websocket-key': '${websocketSampleNonce}' }`;
+
+  assert.equal(
+    scanSecretsContent('apps/web/a.spec.ts', genericSecretLine)[0]?.rule,
+    'generic-api-key',
+  );
+  assert.deepEqual(scanSecretsContent('apps/web/a.spec.ts', genericSecretLine, allowlist), []);
+  assert.deepEqual(
+    scanSecretsContent(
+      'apps/api/a.spec.ts',
+      "const fixture = { password: 'PlainPassword123', key: 'saves/account-1/slot-0.sav' };",
+    ),
+    [],
+  );
 
   assert.equal(
     scanSecretsContent('apps/api/src/a.ts', `const db = '${syntheticPostgresUri}';`, allowlist)[0]

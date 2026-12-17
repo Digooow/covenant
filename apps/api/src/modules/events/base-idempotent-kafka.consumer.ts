@@ -11,6 +11,10 @@ import type { ApiEnvConfig } from '../../config/env.schema';
 import type { KafkaService } from '../../infra/kafka.service';
 import type { RedisService } from '../../infra/redis.service';
 
+/** Falhas de `processEvent` por evento antes de mandá-lo para a DLQ. */
+export const KAFKA_MAX_PROCESS_ATTEMPTS = 5;
+const PROCESS_ATTEMPTS_TTL_SEC = 3600;
+
 export interface IdempotentKafkaEvent {
   readonly eventId: string;
   readonly traceId: string | null;
@@ -127,16 +131,20 @@ export abstract class BaseIdempotentKafkaConsumer<
       return 'duplicate';
     }
 
-    return this.executeWithIdempotencyRollback(event);
+    return this.executeWithIdempotencyRollback(event, topic, rawValue);
+  }
+
+  private dlqPayloadFor(rawValue: string): string {
+    return this.options.redactDlqPayload
+      ? JSON.stringify({ redacted: true })
+      : rawValue;
   }
 
   private async parseAndValidateEvent(
     topic: string,
     rawValue: string,
   ): Promise<TEvent | null> {
-    const dlqPayload = this.options.redactDlqPayload
-      ? JSON.stringify({ redacted: true })
-      : rawValue;
+    const dlqPayload = this.dlqPayloadFor(rawValue);
 
     let decoded: unknown;
     try {
@@ -165,20 +173,56 @@ export abstract class BaseIdempotentKafkaConsumer<
     return parsed.data;
   }
 
+  /**
+   * Uma mensagem que sempre falha travava a partição: o erro voltava ao
+   * kafkajs, que reentregava o mesmo offset para sempre. Depois de
+   * KAFKA_MAX_PROCESS_ATTEMPTS falhas o evento vai para a DLQ e o lock de
+   * idempotência fica, então reentregas viram `duplicate`.
+   */
   private async executeWithIdempotencyRollback(
     event: TEvent,
+    topic: string,
+    rawValue: string,
   ): Promise<KafkaConsumeOutcome> {
     try {
       await this.processEvent(event);
       return 'processed';
     } catch (error) {
-      if (typeof this.redis.releaseIdempotencyLock === 'function') {
-        await this.redis
-          .releaseIdempotencyLock(this.options.consumerGroupId, event.eventId)
-          .catch(() => undefined);
+      const attempts = await this.countFailedAttempt(event);
+      if (attempts < KAFKA_MAX_PROCESS_ATTEMPTS) {
+        await this.releaseLock(event);
+        throw error;
       }
-      throw error;
+      try {
+        await this.kafka.publishDlq(
+          topic,
+          this.dlqPayloadFor(rawValue),
+          `Processing failed after ${attempts} attempts: ${error instanceof Error ? error.message : 'unknown error'}`,
+          event.traceId,
+        );
+      } catch (dlqError) {
+        await this.releaseLock(event);
+        throw dlqError;
+      }
+      return 'dlq';
     }
+  }
+
+  private async countFailedAttempt(event: TEvent): Promise<number> {
+    if (typeof this.redis.incrementCounterWithTtl !== 'function') return 0;
+    return this.redis
+      .incrementCounterWithTtl(
+        `kafka_attempts:${this.options.consumerGroupId}:${event.eventId}`,
+        PROCESS_ATTEMPTS_TTL_SEC,
+      )
+      .catch(() => 0);
+  }
+
+  private async releaseLock(event: TEvent): Promise<void> {
+    if (typeof this.redis.releaseIdempotencyLock !== 'function') return;
+    await this.redis
+      .releaseIdempotencyLock(this.options.consumerGroupId, event.eventId)
+      .catch(() => undefined);
   }
 
   async onModuleDestroy(): Promise<void> {

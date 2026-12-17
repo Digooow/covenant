@@ -18,7 +18,7 @@ import {
   updateHeading,
 } from './world-chunk-assembly';
 import { createWorldFarTerrain } from './world-far-terrain';
-import { WORLD_VIEW_PROFILES, type WorldViewProfile } from './world-far-terrain.model';
+import { WORLD_VIEW_PROFILES, type WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import {
   type ChunkKey,

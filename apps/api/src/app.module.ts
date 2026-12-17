@@ -3,11 +3,8 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { CsrfOriginGuard } from './common/guards/csrf-origin.guard';
-import { RbacGuard } from './common/guards/rbac.guard';
+import { GLOBAL_GUARD_CHAIN } from './common/guards/global-guard-chain';
 import { RedisThrottlerStorage } from './common/guards/redis-throttler.storage';
-import { SessionAuthGuard } from './common/guards/session-auth.guard';
-import { AccountThrottlerGuard } from './common/guards/account-throttler.guard';
 import { ApiActivityMiddleware } from './common/middleware/api-activity.middleware';
 import { CorrelationMiddleware } from './common/middleware/correlation.middleware';
 import { StructuredLoggerService } from './common/telemetry/structured-logger.service';
@@ -63,12 +60,10 @@ import { WorldModule } from './modules/world/world.module';
     HealthModule,
     SystemModule,
   ],
-  providers: [
-    { provide: APP_GUARD, useClass: CsrfOriginGuard },
-    { provide: APP_GUARD, useClass: SessionAuthGuard },
-    { provide: APP_GUARD, useClass: RbacGuard },
-    { provide: APP_GUARD, useClass: AccountThrottlerGuard },
-  ],
+  providers: GLOBAL_GUARD_CHAIN.map((useClass) => ({
+    provide: APP_GUARD,
+    useClass,
+  })),
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

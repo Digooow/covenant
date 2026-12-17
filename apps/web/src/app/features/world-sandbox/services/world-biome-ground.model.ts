@@ -1,5 +1,5 @@
 import { type BiomeWeights, type WorldBiome, WORLD_BIOMES, blendBiomes } from '@covenant/shared';
-import { BIOME_ECOLOGY } from './world-biome-ecology.model';
+import { BIOME_ECOLOGY } from './world-biome-catalog.model';
 import type { TerrainBlendLayer } from './world-terrain-layers';
 
 export type BiomeFloor = readonly (readonly [TerrainBlendLayer, number])[];

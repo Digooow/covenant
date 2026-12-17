@@ -17,6 +17,37 @@ export function createLazyRedisClient(redisUrl: string): Redis {
   });
 }
 
+/**
+ * Espera o cliente ficar `ready`. Com `enableOfflineQueue: false`, um comando
+ * enviado em 'connecting'/'reconnecting' falha na hora em vez de esperar.
+ */
+export function waitForRedisReady(
+  client: Redis,
+  timeoutMs: number,
+): Promise<void> {
+  if (client.status === 'ready') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const settle = (error?: Error) => {
+      clearTimeout(timer);
+      client.off('ready', onReady);
+      client.off('end', onEnd);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onReady = () => settle();
+    const onEnd = () =>
+      settle(new Error('Conexão Redis encerrada antes de ficar pronta.'));
+    const timer = setTimeout(
+      () => settle(new Error(`Redis não ficou pronto em ${timeoutMs} ms.`)),
+      timeoutMs,
+    );
+    client.once('ready', onReady);
+    client.once('end', onEnd);
+  });
+}
+
 export function createThrottledErrorReporter(
   report: (error: unknown) => void,
   now: () => number = Date.now,

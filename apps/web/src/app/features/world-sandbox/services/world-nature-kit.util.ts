@@ -1,3 +1,4 @@
+import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { setFoliageFadeRange } from './world-foliage.material';
@@ -14,6 +15,31 @@ export function disposeUniqueMeshes(meshes: Iterable<Mesh>): void {
   for (const mesh of unique) {
     if (!mesh.isDisposed()) mesh.dispose(false, true);
   }
+}
+
+/**
+ * Descarta os materiais PBR do glTF que a folhagem substituiu. As texturas
+ * ficam: a albedo segue em uso pelo material novo e some quando o template
+ * for descartado.
+ */
+export function disposeReplacedMaterials(
+  originals: Iterable<Material | null>,
+  inUse: Iterable<Material | null>,
+): void {
+  const used = new Set(inUse);
+  for (const material of new Set(originals)) {
+    if (material && !used.has(material)) material.dispose(false, false);
+  }
+}
+
+/**
+ * Espera todos os carregamentos antes de decidir: com `Promise.all`, os
+ * templates que terminavam depois da primeira falha nunca eram descartados.
+ */
+export function firstRejection(
+  results: readonly PromiseSettledResult<unknown>[],
+): PromiseRejectedResult | undefined {
+  return results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
 }
 
 export function disposeNatureKit(kit: NatureKit): void {

@@ -3,11 +3,11 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 import {
-  FLOWER_SPECIES,
   type SpeciesGeometry,
   farFlowerGeometry,
   flowerKitGeometry,
 } from './world-flower-geometry.model';
+import { FLOWER_SPECIES } from './world-flower-species.model';
 import type { GrassRingName } from './world-gen.protocol';
 import {
   type PlantGeometry,

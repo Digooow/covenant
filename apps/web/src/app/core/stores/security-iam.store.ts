@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../http/api-error.util';
 import { downloadAccountExport } from './account-export-download.util';
 import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
+import { resetOnAccountChange } from './account-scope.util';
 import { AuthStore } from './auth.store';
 import {
   type ActiveSessionsState,
@@ -46,6 +47,10 @@ export class SecurityIamStore {
   readonly totpState = this.totpStateSignal.asReadonly();
   readonly busyAction = this.busyActionSignal.asReadonly();
   readonly feedback = this.feedbackSignal.asReadonly();
+
+  constructor() {
+    resetOnAccountChange(() => this.resetAccountState());
+  }
 
   openDialog(): void {
     const pendingFeedback = this.auth.consumeSecurityFeedback();
@@ -270,5 +275,15 @@ export class SecurityIamStore {
     } finally {
       this.busyActionSignal.set(null);
     }
+  }
+
+  /** Descarta tudo que pertence à conta que saiu (segredo TOTP, códigos, sessões). */
+  private resetAccountState(): void {
+    this.dialogOpenSignal.set(false);
+    this.overviewSignal.set({ status: 'idle' });
+    this.sessionsSignal.set({ status: 'idle' });
+    this.totpStateSignal.set({ status: 'idle' });
+    this.busyActionSignal.set(null);
+    this.feedbackSignal.set(null);
   }
 }

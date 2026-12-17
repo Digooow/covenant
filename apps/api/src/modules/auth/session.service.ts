@@ -56,6 +56,7 @@ export class SessionService {
     readonly refreshCookieName: string;
     readonly oauthBindCookieName: string;
     readonly sameSite: 'lax' | 'strict' | 'none';
+    readonly secure: boolean;
     readonly domain?: string;
   } {
     const rawSecure = this.config.get('COOKIE_SECURE', { infer: true });
@@ -81,6 +82,7 @@ export class SessionService {
         ? '__Secure-covenant_oauth_bind'
         : 'covenant_oauth_bind',
       sameSite,
+      secure,
       ...(domain ? { domain } : {}),
     };
   }
@@ -170,11 +172,20 @@ export class SessionService {
     });
   }
 
+  /**
+   * Promove uma sessão `MFA_PENDING` para `AUTHENTICATED` somente quando ela
+   * pertence à conta que acabou de provar o segundo fator. Sem esse vínculo, um
+   * cookie de outra conta poderia ser promovido (bypass de 2FA).
+   */
   async promoteVerifiedSession(
     rawSid: string,
+    expectedAccountId: string,
   ): Promise<(ActiveRedisSession & { readonly rawSid?: string }) | null> {
     const current = await this.getSessionByRawSid(rawSid);
-    if (!current) {
+    if (
+      current?.accountId !== expectedAccountId ||
+      current.state !== 'MFA_PENDING'
+    ) {
       return null;
     }
 

@@ -108,6 +108,16 @@ describe('CharacterRepository', () => {
     });
 
     expect(result).toEqual({ status: 'limit_reached' });
+    const lock = prisma.$queryRaw as unknown as jest.Mock;
+    const [sql, lockedId] = lock.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+    ];
+    expect(sql.join('?')).toContain('FOR UPDATE');
+    expect(lockedId).toBe('550e8400-e29b-41d4-a716-446655440000');
+    expect(lock.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.character.count.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it('maps Prisma P2002 unique constraint error to name_taken', async () => {

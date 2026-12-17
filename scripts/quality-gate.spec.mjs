@@ -13,6 +13,7 @@ import {
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   findUnknownDockerfileInstructions,
+  findUnpinnedActionRefs,
   findUnreapedNamedContainers,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
@@ -880,6 +881,17 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
   assert.deepEqual(validateWorkflowsRunnerHygiene(REPO_ROOT), []);
   assert.equal(findUnreapedNamedContainers('docker run -d --name s3 img', 'ci.yml').length, 1);
+  assert.equal(findUnpinnedActionRefs('      - uses: actions/checkout@v4', 'ci.yml').length, 1);
+  assert.deepEqual(
+    findUnpinnedActionRefs(
+      [
+        `        uses: actions/checkout@${'a'.repeat(40)} # v4`,
+        '        uses: ./.github/actions/local',
+      ].join('\n'),
+      'ci.yml',
+    ),
+    [],
+  );
 
   const missingTokenErr = enrichRemoteSonarError(
     new Error("HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist"),

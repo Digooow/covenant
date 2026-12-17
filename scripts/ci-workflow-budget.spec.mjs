@@ -9,6 +9,8 @@ import {
   findFalsyExpressionBranches,
   findUnreapedNamedContainers,
   validateWorkflowsRunnerHygiene,
+  findCommittedSymlinks,
+  parseSymlinkIndexEntries,
 } from './ci-parity-checks.mjs';
 import { CI_STATIC_WAVES, PUSH_WAVES, filterPushWavesForFiles } from './run-verify-suite.mjs';
 import {
@@ -493,4 +495,16 @@ test('world E2E on software WebGL: shared limits and a fake socket that never ti
     assert.match(readE2e(file), /test\.setTimeout\(WORLD_TEST_TIMEOUT_MS\)/);
     assert.doesNotMatch(readE2e(file), /test\.setTimeout\(\d/);
   }
+});
+
+test('committed symlinks are rejected so a cloud-sandbox node_modules link never reaches Windows checkouts', () => {
+  const sandboxSymlinkIndex = [
+    `120000 ${'c'.repeat(40)} 0\tnode_modules`,
+    `100644 ${'a'.repeat(40)} 0\tpackage.json`,
+  ].join('\0');
+  assert.deepEqual(
+    parseSymlinkIndexEntries(sandboxSymlinkIndex).map((err) => err.split(':')[0]),
+    ['node_modules'],
+  );
+  assert.deepEqual(findCommittedSymlinks(REPO_ROOT), []);
 });

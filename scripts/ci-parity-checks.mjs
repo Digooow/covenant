@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateAuditSecurityInvariants } from './audit-parity-checks.mjs';
 import { validateApiDockerfileBuildContext } from './docker-parity-checks.mjs';
+import { findExecutable } from './resolve-executable.mjs';
 import { scanRepositorySecrets } from './secrets-parity-checks.mjs';
 import {
   validateCodeqlSecurityInvariants,
@@ -41,6 +42,33 @@ export {
 } from './workflow-parity-checks.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+const GIT_SYMLINK_MODE = '120000';
+
+// Symlink versionado (ex.: `node_modules` de um sandbox Linux) vira, num
+// checkout no Windows, a troca da pasta real pelo link, e o git apaga em
+// cascata pelas junções dos workspaces do npm.
+export function parseSymlinkIndexEntries(lsFilesStageOutput) {
+  return lsFilesStageOutput
+    .split('\0')
+    .filter((entry) => entry.startsWith(`${GIT_SYMLINK_MODE} `))
+    .map((entry) => entry.slice(entry.indexOf('\t') + 1))
+    .map(
+      (filePath) => `${filePath}: symlinks must not be committed (git mode ${GIT_SYMLINK_MODE}).`,
+    );
+}
+
+export function findCommittedSymlinks(repoRoot) {
+  const gitBin = findExecutable('git');
+  if (!gitBin || !fs.existsSync(path.join(repoRoot, '.git'))) {
+    return [];
+  }
+  const raw = execFileSync(gitBin, ['ls-files', '--stage', '-z'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return parseSymlinkIndexEntries(raw);
+}
 
 function validatePrismaMigrations(migrationsDir) {
   if (!fs.existsSync(migrationsDir)) {
@@ -216,8 +244,9 @@ const CLI_CHECKS = [
       ...validateApiDockerfileBuildContext(REPO_ROOT),
       ...validateComposeLoopbackPorts(REPO_ROOT),
       ...validateRootDependenciesHygiene(REPO_ROOT),
+      ...findCommittedSymlinks(REPO_ROOT),
     ],
-    'Dockerfile context, Compose loopback & root deps valid.',
+    'Dockerfile context, Compose loopback, root deps & no committed symlinks valid.',
   ],
   [
     '--deploy',

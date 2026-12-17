@@ -2,7 +2,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { scanRepositorySecrets, validatePrismaSchema } from './ci-parity-checks.mjs';
+import {
+  findCommittedSymlinks,
+  scanRepositorySecrets,
+  validatePrismaSchema,
+} from './ci-parity-checks.mjs';
 import { detectSonarCpdClones, formatSonarCpdClone, isCpdExcluded } from './sonar-cpd-parity.mjs';
 import { findExecutable } from './resolve-executable.mjs';
 import { checkMarkdownParity, formatParityFinding, scanFileParity } from './sonar-parity-rules.mjs';
@@ -174,6 +178,8 @@ export function runFastCommitChecks(repoRoot = REPO_ROOT) {
   for (const finding of secretFindings) {
     failures.push(`[secrets:${finding.rule}] ${finding.file}:${finding.line}`);
   }
+
+  failures.push(...findCommittedSymlinks(repoRoot).map((err) => `[symlink] ${err}`));
 
   const stagedFiles = getStagedFiles(repoRoot);
 

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { RequestWithAccount } from '../decorators/current-account.decorator';
+import { resolveClientIp } from './ip-throttler.guard';
 
 @Injectable()
 export class AccountThrottlerGuard extends ThrottlerGuard {
@@ -9,8 +10,6 @@ export class AccountThrottlerGuard extends ThrottlerGuard {
     if (typedReq.account?.accountId) {
       return Promise.resolve(`account:${typedReq.account.accountId}`);
     }
-    const ip =
-      typeof req['ip'] === 'string' && req['ip'] ? req['ip'] : 'unknown';
-    return Promise.resolve(`ip:${ip}`);
+    return Promise.resolve(`ip:${resolveClientIp(req)}`);
   }
 }

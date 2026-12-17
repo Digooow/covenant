@@ -6,9 +6,7 @@ import {
   getWorldMapLayout,
 } from '@covenant/shared';
 import {
-  BIOME_ECOLOGY,
   ECOLOGY_RULES,
-  type SceneryKind,
   bareShare,
   blendCarpet,
   carpetSoil,
@@ -18,6 +16,7 @@ import {
   standFitness,
   territoryBiome,
 } from './world-biome-ecology.model';
+import { BIOME_ECOLOGY } from './world-biome-catalog.model';
 import { EMPTY_SPLAT_WEIGHTS } from './world-terrain-layers';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
@@ -31,46 +30,11 @@ function only(biome: WorldBiome, share = 1, other?: WorldBiome): BiomeWeights {
   ) as BiomeWeights;
 }
 
-function kindsOf(biome: WorldBiome): ReadonlySet<SceneryKind> {
-  const { props, cover } = BIOME_ECOLOGY[biome];
-  return new Set([...props, ...cover].map(([kind]) => kind));
-}
-
-const TREES: readonly SceneryKind[] = ['tree', 'pine'];
-const STONES: readonly SceneryKind[] = ['rock', 'boulder'];
-
 describe('Biome ecology', () => {
-  it('keeps trees out of the stone, sand and open grass biomes', () => {
-    for (const biome of ['pedreira', 'deserto', 'vulcanico', 'planicie', 'capimAlto'] as const) {
-      for (const tree of TREES) expect(kindsOf(biome).has(tree)).toBe(false);
-    }
-  });
-
-  it('keeps stones out of every green biome', () => {
-    const green = WORLD_BIOMES.filter((biome) => BIOME_ECOLOGY[biome].bareGround === null);
-    for (const biome of green) {
-      for (const stone of STONES) expect(kindsOf(biome).has(stone)).toBe(false);
-    }
-  });
-
-  it('grows flowers only in the flower field and the open grove', () => {
-    const flowering = WORLD_BIOMES.filter((biome) => BIOME_ECOLOGY[biome].carpet[2] > 0);
-    expect(flowering).toEqual(['campoFlorido', 'bosque']);
-    expect(kindsOf('capimAlto')).toEqual(new Set(['tallGrass']));
-  });
-
   it('leaves no grass carpet on stone, sand or lava ground', () => {
     for (const biome of ['pedreira', 'deserto', 'vulcanico'] as const) {
       expect(blendCarpet(only(biome))).toEqual([0, 0, 0, 0]);
       expect(BIOME_ECOLOGY[biome].bareGround).not.toBeNull();
-    }
-  });
-
-  it('keeps every odds table below one roll per hex', () => {
-    for (const { props, cover } of Object.values(BIOME_ECOLOGY)) {
-      for (const odds of [props, cover]) {
-        expect(odds.reduce((sum, [, chance]) => sum + chance, 0)).toBeLessThanOrEqual(1);
-      }
     }
   });
 

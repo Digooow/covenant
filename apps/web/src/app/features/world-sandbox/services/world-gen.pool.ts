@@ -1,5 +1,5 @@
 import type { HardwareTier, WorldMapId } from '@covenant/shared';
-import type { FarTerrainLevel } from './world-far-terrain.model';
+import type { FarTerrainLevel } from './world-view-profile.model';
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
 import type { ChunkKey } from './world-hex-chunk.model';
 import type { SceneryPlacement } from './world-scenery.model';

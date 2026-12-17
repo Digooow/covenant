@@ -12,10 +12,6 @@ import {
   wrapIndex,
 } from '@covenant/shared';
 import {
-  BIOME_ECOLOGY,
-  type BiomeEcology,
-  type PropOdds,
-  type SceneryKind,
   bareShare,
   groveMaskAt,
   fitsSubstrate,
@@ -23,10 +19,16 @@ import {
   standFitness,
   territoryBiome,
 } from './world-biome-ecology.model';
+import {
+  BIOME_ECOLOGY,
+  type BiomeEcology,
+  type PropOdds,
+  type SceneryKind,
+} from './world-biome-catalog.model';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
 import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
 
-export { SCENERY_KINDS, type SceneryKind } from './world-biome-ecology.model';
+export { SCENERY_KINDS, type SceneryKind } from './world-biome-catalog.model';
 
 export interface SceneryPlacement {
   readonly kind: SceneryKind;

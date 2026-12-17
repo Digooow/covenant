@@ -134,6 +134,10 @@ export function buildWorldSceneController(
     resize: actions.resize,
     setSuspended: (suspended) => handles.suspension?.set(suspended),
     localPosition: () => wrappedPlanarOf(world.layout, actions.lastFrame()),
+    localFeet: () => {
+      const frame = actions.lastFrame();
+      return frame ? wrapPosition(world.layout, frame.position) : null;
+    },
     readPerfSnapshot: () => {
       if (!handles.perfProbe) throw new Error('Perf probe not attached');
       return handles.perfProbe.snapshot();

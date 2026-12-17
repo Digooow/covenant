@@ -227,6 +227,7 @@ const ApiEnvSchema = z
       .min(1000)
       .max(120_000)
       .default(30_000),
+    DEVKIT_AGENT_ENABLED: BooleanFalseDefaultSchema,
     RAG_ENABLED: BooleanTrueDefaultSchema,
     RAG_TOP_K: z.coerce.number().int().min(1).max(12).default(5),
     LANGGRAPH_CHECKPOINTER: z

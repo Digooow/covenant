@@ -12,13 +12,13 @@ test('lista vazia ou desconhecida roda tudo', () => {
   assert.deepEqual(resolveChangedAreas(undefined), BOTH);
 });
 
-test('mudança só no site não roda a parte da API, exceto tokens/assets compartilhados na imagem API', () => {
+test('mudança só no site não roda a parte da API, exceto os tokens que vão na imagem da API', () => {
   assert.deepEqual(resolveChangedAreas(['apps/web/src/main.ts', 'docs/10-x.md']), WEB);
   assert.deepEqual(resolveChangedAreas(['apps/web/src/styles/_tokens.scss']), BOTH);
-  assert.deepEqual(resolveChangedAreas(['apps/web/public/assets/models/hero.glb']), BOTH);
+  assert.deepEqual(resolveChangedAreas(['apps/web/public/assets/models/hero.glb']), WEB);
   assert.deepEqual(
     resolveChangedAreas(['apps/web/public/assets/game/terrain/grass.webp'], CHANGE_MODE.DEPLOY),
-    BOTH,
+    WEB,
   );
 });
 

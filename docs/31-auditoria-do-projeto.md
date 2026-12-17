@@ -69,6 +69,7 @@
 
 - **Evidência:** o `api.Dockerfile` copia `apps/web/public/assets/game`, que tem 150 MB de MP3. A API só usa modelos e texturas (Devkit/MCP), nunca o áudio.
 - **Correção:** `.dockerignore` exclui `apps/web/public/assets/game/audio`. Teste em `scripts/ci-workflow-budget.spec.mjs`.
+- **Complemento (2026-12-17):** os modelos 3D e as texturas (~21 MB) também saíram da imagem, junto com toda a pasta `apps/web/public`. O `DevkitAgentModule`, único que lia esses arquivos, agora só sobe com `DEVKIT_AGENT_ENABLED=true`.
 
 ### INF-7 — Deploy sem cache de camadas 🟢 ✅
 

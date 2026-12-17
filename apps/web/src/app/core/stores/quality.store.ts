@@ -10,7 +10,6 @@ import {
 import { PrivacyConsentStore } from './privacy-consent.store';
 
 const PERF_STORAGE_KEY = 'covenant_perf_pref';
-const PERF_CYCLE: readonly PerfPreference[] = ['auto', 'ultra', 'balanced', 'lite'];
 const SOFTWARE_WEBGL_TOKENS = [
   'swiftshader',
   'llvmpipe',
@@ -113,12 +112,6 @@ export class QualityStore {
     });
     this.profileSignal.set(next);
     this.persistPreference(preference);
-  }
-
-  cyclePreference(): void {
-    const currentIdx = PERF_CYCLE.indexOf(this.profileSignal().preference);
-    const next = PERF_CYCLE[(currentIdx + 1) % PERF_CYCLE.length] ?? 'auto';
-    this.setPreference(next);
   }
 
   downgradeAutoTier(): void {

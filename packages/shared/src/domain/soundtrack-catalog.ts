@@ -127,9 +127,6 @@ export const BATTLE_TRACKS: readonly MusicTrackSpec[] = MUSIC_TRACKS.filter(
   (track) => track.pool === 'battle',
 );
 
-export const CHILLING_TRACK_IDS: readonly MusicTrackId[] = CHILLING_TRACKS.map((t) => t.id);
-export const BATTLE_TRACK_IDS: readonly MusicTrackId[] = BATTLE_TRACKS.map((t) => t.id);
-
 export const AMBIENT_ACTIVITY_TRACKS: Readonly<
   Record<Exclude<AmbientMusicActivity, 'none'>, MusicTrackId>
 > = {

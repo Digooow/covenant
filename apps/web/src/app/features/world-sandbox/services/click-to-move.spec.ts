@@ -27,6 +27,18 @@ describe('Click to move', () => {
     expect(rayTerrainHit(skyward, FLAT_GROUND)).toBeNull();
   });
 
+  it('samples the terrain once per march step and refinement, ending on the ground', () => {
+    const ray = { origin: { x: 0, y: 10, z: 0 }, direction: { x: 0.6, y: -0.8, z: 0 } };
+    const samples: number[] = [];
+    const hit = rayTerrainHit(ray, (x) => {
+      samples.push(x);
+      return 0;
+    });
+    const marchSteps = Math.ceil(12.5 / CLICK_TO_MOVE.PICK_STEP_M);
+    expect(samples).toHaveLength(marchSteps + CLICK_TO_MOVE.REFINE_ITERATIONS + 1);
+    expect(samples.at(-1)).toBe(hit?.x);
+  });
+
   it('steers toward the destination relative to the camera and stops on arrival', () => {
     const feet = { x: 0, y: 0, z: 0 };
     const heading = Math.PI / 3;

@@ -88,7 +88,7 @@ function bindWorldPlayerInput(
   character: ChibiCharacterController,
 ): WorldPlayerInput {
   const layout = getWorldMapLayout(options.mapId);
-  const keyboard = bindChibiKeyboardInput();
+  const keyboard = bindChibiKeyboardInput(globalThis.window, () => options.canvas.isConnected);
   const clickToMove = bindClickToMove(
     scene,
     options.canvas,

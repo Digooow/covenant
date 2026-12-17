@@ -141,4 +141,29 @@ describe('Nature kit', () => {
     expect(kinds).toContain(PBRMaterial);
     dispose();
   });
+
+  it('disposes the glTF leaf materials that the foliage shader replaced', async () => {
+    const { scene, dispose } = createTestScene();
+    await loadNatureKit(scene, 'balanced', () => Promise.resolve(fakeContainer(scene)));
+    const names = scene.materials.map((material) => material.name);
+    expect(names).not.toContain('Leaves_NormalTree');
+    expect(names).toContain('Bark_NormalTree');
+    dispose();
+  });
+
+  it('disposes templates that finish loading after another model failed', async () => {
+    const { scene, dispose } = createTestScene();
+    let calls = 0;
+    const loading = loadNatureKit(scene, 'lite', async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('glb 404');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return fakeContainer(scene);
+    });
+    await expect(loading).rejects.toThrow('glb 404');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls).toBeGreaterThan(1);
+    expect(scene.meshes.filter((mesh) => !mesh.isDisposed())).toHaveLength(0);
+    dispose();
+  });
 });

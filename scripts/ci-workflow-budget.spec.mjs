@@ -115,6 +115,15 @@ test('every workflow job can move to the self-hosted runner through vars.CI_RUNN
   }
 });
 
+test('self-hosted runner installer declares the Docker Desktop credential helper for buildx pushes', () => {
+  const installer = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'runner-local', 'instalar-runner-wsl.sh'),
+    'utf8',
+  );
+  assert.ok(installer.includes('"credsStore": "desktop.exe"'));
+  assert.ok(installer.includes('docker-credential-desktop.exe'));
+});
+
 test('named CI containers are removed before reuse on the persistent self-hosted runner', () => {
   const run = 'docker run -d --name covenant-ci-s3 -p 9000:9000 img';
   assert.equal(findUnreapedNamedContainers(run, 'ci.yml').length, 1);

@@ -1,11 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  SpanStatusCode,
-  type Tracer,
-  metrics,
-  trace,
-} from '@opentelemetry/api';
+import { type Tracer, metrics, trace } from '@opentelemetry/api';
 import {
   type ClientRumSample,
   type TelemetrySnapshot,
@@ -20,6 +15,10 @@ import {
   createOtelInstruments,
   pushLatencySample,
 } from './otel-instruments.util';
+import {
+  recordAiExecutionMetrics,
+  runInActiveSpan,
+} from './otel-recording.util';
 import { accumulateWorldPerfSession } from './world-perf-telemetry.util';
 import {
   type OtelSdkBootstrapHandle,
@@ -90,24 +89,7 @@ export class OpenTelemetryService
     attributes: Record<string, string | number | boolean>,
     fn: () => Promise<T>,
   ): Promise<T> {
-    return this.tracer.startActiveSpan(name, { attributes }, async (span) => {
-      try {
-        const result = await fn();
-        span.setStatus({ code: SpanStatusCode.OK });
-        return result;
-      } catch (error) {
-        span.setStatus({
-          code: SpanStatusCode.ERROR,
-          message: error instanceof Error ? error.message : 'Span failure',
-        });
-        if (error instanceof Error) {
-          span.recordException(error);
-        }
-        throw error;
-      } finally {
-        span.end();
-      }
-    });
+    return runInActiveSpan(this.tracer, name, attributes, fn);
   }
 
   recordHttpRequest(
@@ -233,35 +215,7 @@ export class OpenTelemetryService
   }
 
   recordAiExecution(params: AiExecutionTelemetry): void {
-    const {
-      stage,
-      outcome,
-      durationMs,
-      tokensUsed = 0,
-      fallback = false,
-      provider = 'unknown',
-    } = params;
-    if (stage === 'graph') this.counters.aiRunsCount += 1;
-    else if (stage === 'rag') this.counters.aiRagRetrievalsCount += 1;
-    else if (stage === 'mcp') this.counters.aiMcpCallsCount += 1;
-    if (fallback) this.counters.aiFallbackCount += 1;
-    if (stage === 'graph' || stage === 'llm') {
-      pushLatencySample(this.counters.aiLatenciesMs, durationMs);
-    }
-    this.instruments.aiExecutionsCounter.add(1, {
-      stage,
-      outcome,
-      provider,
-      fallback,
-    });
-    this.instruments.aiDurationHistogram.record(durationMs, {
-      stage,
-      outcome,
-      provider,
-    });
-    if (tokensUsed > 0) {
-      this.instruments.aiTokensCounter.add(tokensUsed, { stage, provider });
-    }
+    recordAiExecutionMetrics(this.counters, this.instruments, params);
   }
 
   recordBusinessRegistration(method: 'password' | 'google'): void {

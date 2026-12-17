@@ -2,7 +2,7 @@ import { type HardwareTier, type WorldMapLayout } from '@covenant/shared';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
-import { WORLD_VIEW_PROFILES, worldViewDistances } from './world-far-terrain.model';
+import { WORLD_VIEW_PROFILES, worldViewDistances } from './world-view-profile.model';
 import type { WorldFrameParts } from './world-frame-step';
 import { createWorldGenPool } from './world-gen.pool';
 import { createGrassField } from './world-grass-field.view';

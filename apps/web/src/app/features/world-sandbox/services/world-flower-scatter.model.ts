@@ -1,6 +1,6 @@
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
 import { coverNoise } from './world-ground-cover.model';
-import { FLOWER_SPECIES, type FlowerSpecies } from './world-flower-geometry.model';
+import { FLOWER_SPECIES, type FlowerSpecies } from './world-flower-species.model';
 
 type Rgb = readonly [number, number, number];
 

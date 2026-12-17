@@ -1,80 +1,14 @@
-import {
-  type HardwareTier,
-  type WorldMapLayout,
-  hexColumnSpacing,
-  hexRowSpacing,
-} from '@covenant/shared';
+import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
 import { type TerrainSurface, chunkOrigin } from './world-terrain-surface.model';
 import { sampleTerrainGridVertices } from './world-terrain-heightfield.model';
-
-export interface FarTerrainLevel {
-  readonly tileChunks: number;
-  readonly cells: number;
-  readonly radiusTiles: number;
-}
-
-export interface WorldViewProfile {
-  readonly levels: readonly FarTerrainLevel[];
-}
-
-export interface WorldViewDistances {
-  readonly reachM: number;
-  readonly fogStartM: number;
-  readonly fogEndM: number;
-  readonly cameraMaxZ: number;
-  readonly skyDomeDiameterM: number;
-}
+import {
+  FAR_TERRAIN_RULES,
+  type FarTerrainLevel,
+  worldChunkSize,
+} from './world-view-profile.model';
 
 export type ChunkCoverage = (cx: number, cz: number) => boolean;
-
-const NEAR_LEVEL: FarTerrainLevel = { tileChunks: 4, cells: 16, radiusTiles: 3 };
-const WIDE_LEVEL: FarTerrainLevel = { tileChunks: 16, cells: 16, radiusTiles: 2 };
-
-export const WORLD_VIEW_PROFILES: Readonly<Record<HardwareTier, WorldViewProfile>> = {
-  lite: { levels: [{ ...NEAR_LEVEL, radiusTiles: 2 }] },
-  balanced: { levels: [NEAR_LEVEL, WIDE_LEVEL] },
-  ultra: {
-    levels: [
-      { ...NEAR_LEVEL, radiusTiles: 4 },
-      { ...WIDE_LEVEL, radiusTiles: 3 },
-    ],
-  },
-};
-
-export const FAR_TERRAIN_RULES = {
-  SKIRT_DEPTH_M: 3,
-  FOG_START_SHARE: 0.62,
-  CAMERA_REACH_SHARE: 1.6,
-  SKY_DOME_SHARE: 0.92,
-} as const;
-
-function chunkSize(layout: WorldMapLayout): { readonly x: number; readonly z: number } {
-  return {
-    x: layout.chunkHexes * hexColumnSpacing(layout.hexRadiusM),
-    z: layout.chunkHexes * hexRowSpacing(layout.hexRadiusM),
-  };
-}
-
-export function worldViewDistances(
-  layout: WorldMapLayout,
-  profile: WorldViewProfile,
-): WorldViewDistances {
-  const size = chunkSize(layout);
-  const reachM = profile.levels.reduce(
-    (reach, level) =>
-      Math.max(reach, level.radiusTiles * level.tileChunks * Math.min(size.x, size.z)),
-    0,
-  );
-  return {
-    reachM,
-    fogStartM: reachM * FAR_TERRAIN_RULES.FOG_START_SHARE,
-    fogEndM: reachM,
-    cameraMaxZ: reachM * FAR_TERRAIN_RULES.CAMERA_REACH_SHARE,
-    skyDomeDiameterM:
-      2 * reachM * FAR_TERRAIN_RULES.CAMERA_REACH_SHARE * FAR_TERRAIN_RULES.SKY_DOME_SHARE,
-  };
-}
 
 export function farTileKeyAt(level: FarTerrainLevel, chunk: ChunkKey): ChunkKey {
   return {
@@ -270,7 +204,7 @@ export function buildFarTerrainTileFromMask(
     cx: tile.cx * tileChunks,
     cz: tile.cz * tileChunks,
   });
-  const size = chunkSize(layout);
+  const size = worldChunkSize(layout);
   const vertices = sampleTerrainGridVertices(layout, {
     originX: origin.x,
     originZ: origin.z,

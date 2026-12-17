@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   changes:
-    name: Detect Changed Areas & PR Merge Pushes
+    name: Detect Changed Areas (API/Web)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -39,7 +39,6 @@ jobs:
     outputs:
       api: ${{ steps.areas.outputs.api }}
       web: ${{ steps.areas.outputs.web }}
-      pr_merge: ${{ steps.areas.outputs.pr_merge }}
     steps:
       - name: Checkout CI scripts only
         uses: actions/checkout@v4
@@ -47,7 +46,7 @@ jobs:
           sparse-checkout: scripts
           sparse-checkout-cone-mode: true
 
-      - name: Resolve changed areas (api/web) and PR merge pushes
+      - name: Resolve changed areas (api/web)
         id: areas
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,7 +55,6 @@ jobs:
   verify:
     name: Build, Lint, Typecheck, Security & Unit/Edge Tests
     needs: [changes]
-    if: needs.changes.outputs.pr_merge != 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
 
@@ -84,6 +82,15 @@ jobs:
 
       - name: Enforce Anti-IP and domain boundary gate
         run: npm run audit:boundaries
+
+      - name: Enforce secrets, Prisma and SonarCloud LOC budget parity
+        run: |
+          npm run audit:secrets
+          npm run audit:prisma
+          npm run audit:sonar:loc
+
+      - name: Verify game asset manifest gate
+        run: npm run assets:gate
 
       - name: Enforce Docker Compose loopback, deploy parity & root dependency hygiene
         run: |
@@ -265,7 +272,6 @@ jobs:
   sast:
     name: SAST Security Scan (CodeQL)
     needs: [changes]
-    if: needs.changes.outputs.pr_merge != 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
@@ -304,7 +310,7 @@ jobs:
   integration-e2e:
     name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)
     needs: [changes]
-    if: needs.changes.outputs.pr_merge != 'true' && needs.changes.outputs.api == 'true'
+    if: needs.changes.outputs.api == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 

@@ -12,4 +12,6 @@ regexes = [
   '''^0123456789abcdef0123456789abcdef(?:0123456789abcdef0123456789abcdef)?$''',
   '''^abc123def456$''',
   '''^covenant_cenario_(?:ativo|auto)$''',
+  # Nonce de exemplo da RFC 6455 ("the sample nonce" em base64), usado nos specs do proxy WebSocket.
+  '''^dGhlIHNhbXBsZSBub25jZQ(?:==)?$''',
 ]

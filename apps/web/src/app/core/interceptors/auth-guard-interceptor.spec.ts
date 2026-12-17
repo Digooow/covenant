@@ -116,6 +116,20 @@ describe('authGuard & authInterceptor', () => {
     await expect(protectedFailPromise).rejects.toThrow();
   });
 
+  it.each(['/api/v1/auth/mfa/verify', '/api/v1/auth/passkeys/login/verify'])(
+    'keeps a wrong second factor on %s from triggering refresh and cross-tab logout',
+    async (url) => {
+      const http = TestBed.inject(HttpClient);
+      const httpMock = TestBed.inject(HttpTestingController);
+
+      const failed = firstValueFrom(http.post(url, { code: '000000' }));
+      httpMock.expectOne(url).flush({ message: 'Inválido' }, { status: 401, statusText: 'No' });
+
+      await expect(failed).rejects.toThrow();
+      httpMock.expectNone('/api/v1/auth/refresh');
+    },
+  );
+
   it('unlocks protected feature routes in authGuard when dev access policy enables unlockGameFeaturesWithoutLogin', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({

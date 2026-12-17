@@ -8,6 +8,7 @@ import type {
 } from '@covenant/shared';
 import { type Subscription, forkJoin } from 'rxjs';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
+import { resetOnAccountChange } from '../../../core/stores/account-scope.util';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { PrivacyConsentStore } from '../../../core/stores/privacy-consent.store';
 import { DevkitAgentApiClient } from './devkit-agent-api.client';
@@ -75,6 +76,10 @@ export class DevkitAgentStore implements OnDestroy {
   readonly mutating = this.mutatingState.asReadonly();
   readonly mutationError = this.mutationErrorState.asReadonly();
   readonly aiConsentAccepted = this.privacy.aiAssistantOptIn;
+
+  constructor() {
+    resetOnAccountChange(() => this.resetAccountState());
+  }
 
   readonly catalog = computed(() => {
     const current = this.workspaceState();
@@ -257,6 +262,19 @@ export class DevkitAgentStore implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelInFlight();
+  }
+
+  /** Cancela requisições em voo e descarta threads da conta que saiu. */
+  private resetAccountState(): void {
+    this.cancelInFlight();
+    this.workspaceState.set({ status: 'idle' });
+    this.activeThreadState.set(null);
+    this.mutatingState.set(false);
+    this.mutationErrorState.set(null);
+  }
+
+  private cancelInFlight(): void {
     this.workspaceSub?.unsubscribe();
     this.threadSub?.unsubscribe();
     this.metaSub?.unsubscribe();

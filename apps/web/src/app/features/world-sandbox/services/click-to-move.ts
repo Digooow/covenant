@@ -65,27 +65,27 @@ export function rayTerrainHit(
   ray: GroundRay,
   groundHeightAt: GroundHeightSampler,
 ): GroundPoint | null {
-  const at = (distance: number): GroundPoint => ({
-    x: ray.origin.x + ray.direction.x * distance,
-    y: ray.origin.y + ray.direction.y * distance,
-    z: ray.origin.z + ray.direction.z * distance,
-  });
-  const below = (point: GroundPoint) => point.y <= groundHeightAt(point.x, point.z);
+  const below = (distance: number): boolean =>
+    ray.origin.y + ray.direction.y * distance <=
+    groundHeightAt(
+      ray.origin.x + ray.direction.x * distance,
+      ray.origin.z + ray.direction.z * distance,
+    );
   let previous = 0;
   for (
     let distance = CLICK_TO_MOVE.PICK_STEP_M;
     distance <= CLICK_TO_MOVE.MAX_PICK_DISTANCE_M;
     distance += CLICK_TO_MOVE.PICK_STEP_M
   ) {
-    if (below(at(distance))) return refineHit(at, below, previous, distance, groundHeightAt);
+    if (below(distance)) return refineHit(ray, below, previous, distance, groundHeightAt);
     previous = distance;
   }
   return null;
 }
 
 function refineHit(
-  at: (distance: number) => GroundPoint,
-  below: (point: GroundPoint) => boolean,
+  ray: GroundRay,
+  below: (distance: number) => boolean,
   above: number,
   under: number,
   groundHeightAt: GroundHeightSampler,
@@ -94,11 +94,12 @@ function refineHit(
   let high = under;
   for (let step = 0; step < CLICK_TO_MOVE.REFINE_ITERATIONS; step += 1) {
     const middle = (low + high) / 2;
-    if (below(at(middle))) high = middle;
+    if (below(middle)) high = middle;
     else low = middle;
   }
-  const hit = at(high);
-  return { x: hit.x, y: groundHeightAt(hit.x, hit.z), z: hit.z };
+  const x = ray.origin.x + ray.direction.x * high;
+  const z = ray.origin.z + ray.direction.z * high;
+  return { x, y: groundHeightAt(x, z), z };
 }
 
 export function steerTowardsDestination(

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { type WorldMapLayout, type WorldPlanarPoint } from '@covenant/shared';
 import { environment } from '../../../../environments/environment';
 import { AuthStore } from '../../../core/stores/auth.store';
@@ -47,6 +55,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export class WorldAtlasMapLauncherComponent {
   private readonly auth = inject(AuthStore);
   private readonly sync = inject(WorldSyncStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly layout = input.required<WorldMapLayout>();
   readonly locate = input<() => WorldPlanarPoint | null>(() => null);
@@ -83,6 +92,8 @@ export class WorldAtlasMapLauncherComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    // Com o mundo minimizado o componente segue vivo fora do DOM; M não deve abrir o mapa.
+    if (!this.host.nativeElement.isConnected) return;
     if (!this.available() || event.code !== ATLAS_MAP_TOGGLE_CODE || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
     event.preventDefault();

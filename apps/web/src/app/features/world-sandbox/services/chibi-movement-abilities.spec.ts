@@ -1,6 +1,11 @@
 import { WORLD_SYNC_LIMITS, computeAllowedTravel } from '@covenant/shared';
 import { alphaBehindYaw } from './chibi-follow-camera';
-import { DOUBLE_TAP_WINDOW_MS, createTapTracker, isDoubleTap } from './chibi-keyboard-input';
+import {
+  DOUBLE_TAP_WINDOW_MS,
+  createTapTracker,
+  isDoubleTap,
+  readChibiInput,
+} from './chibi-keyboard-input';
 import {
   CHIBI_MOVEMENT,
   IDLE_CHIBI_INPUT,
@@ -94,6 +99,14 @@ describe('Double taps and double clicks', () => {
     expect(taps.consume().superSprint).toBe(true);
     taps.release(new Set());
     expect(taps.consume().superSprint).toBe(false);
+  });
+
+  it('reads axes and run from the held keys, cancelling opposite directions', () => {
+    expect(readChibiInput(new Set(), false)).toMatchObject({ forward: 0, right: 0, run: false });
+    const held = readChibiInput(new Set(['KeyW', 'ArrowLeft', 'ShiftRight']), true);
+    expect(held).toMatchObject({ forward: 1, right: -1, run: true, jump: true });
+    const opposite = readChibiInput(new Set(['KeyW', 'ArrowDown', 'KeyA', 'KeyD']), false);
+    expect(opposite).toMatchObject({ forward: 0, right: 0, run: false });
   });
 
   it('dashes once per double tap of a movement key', () => {

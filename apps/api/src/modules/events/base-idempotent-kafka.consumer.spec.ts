@@ -6,7 +6,10 @@ import type { TelemetryMetricsPort } from '../../common/telemetry/telemetry.port
 import type { ApiEnvConfig } from '../../config/env.schema';
 import type { KafkaService } from '../../infra/kafka.service';
 import type { RedisService } from '../../infra/redis.service';
-import { BaseIdempotentKafkaConsumer } from './base-idempotent-kafka.consumer';
+import {
+  BaseIdempotentKafkaConsumer,
+  KAFKA_MAX_PROCESS_ATTEMPTS,
+} from './base-idempotent-kafka.consumer';
 
 type MessageHandler = (payload: EachMessagePayload) => Promise<void>;
 
@@ -189,5 +192,78 @@ describe('BaseIdempotentKafkaConsumer', () => {
       'processed',
       expect.any(Number),
     );
+  });
+
+  describe('poison pill', () => {
+    const eventId = '550e8400-e29b-41d4-a716-446655440789';
+    const raw = JSON.stringify({ eventId, traceId: null, payload: 'ping' });
+
+    function poisonedConsumer(publishDlq: jest.Mock) {
+      const attempts = new Map<string, number>();
+      const redis = {
+        acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
+        releaseIdempotencyLock: jest.fn().mockResolvedValue(undefined),
+        incrementCounterWithTtl: jest.fn((key: string) => {
+          const next = (attempts.get(key) ?? 0) + 1;
+          attempts.set(key, next);
+          return Promise.resolve(next);
+        }),
+      };
+      const consumer = new DummyKafkaConsumer(
+        { createConsumer: jest.fn(), publishDlq } as unknown as KafkaService,
+        redis as unknown as RedisService,
+        { get: jest.fn(() => 'test') } as unknown as ConfigService<
+          ApiEnvConfig,
+          true
+        >,
+        new StructuredLoggerService(),
+        () => {
+          throw new Error('handler always fails');
+        },
+      );
+      return { consumer, redis };
+    }
+
+    it('sends a message that keeps failing to the DLQ instead of blocking the partition', async () => {
+      const publishDlq = jest.fn().mockResolvedValue(undefined);
+      const { consumer, redis } = poisonedConsumer(publishDlq);
+
+      for (let attempt = 1; attempt < KAFKA_MAX_PROCESS_ATTEMPTS; attempt++) {
+        await expect(
+          consumer.handleRawMessage('covenant.test.events.v1', raw),
+        ).rejects.toThrow('handler always fails');
+      }
+      await expect(
+        consumer.handleRawMessage('covenant.test.events.v1', raw),
+      ).resolves.toBe('dlq');
+
+      expect(publishDlq).toHaveBeenCalledTimes(1);
+      expect(publishDlq).toHaveBeenCalledWith(
+        'covenant.test.events.v1',
+        raw,
+        `Processing failed after ${KAFKA_MAX_PROCESS_ATTEMPTS} attempts: handler always fails`,
+        null,
+      );
+      expect(redis.releaseIdempotencyLock).toHaveBeenCalledTimes(
+        KAFKA_MAX_PROCESS_ATTEMPTS - 1,
+      );
+    });
+
+    it('keeps the message for redelivery when the DLQ publish itself fails', async () => {
+      const publishDlq = jest.fn().mockRejectedValue(new Error('dlq down'));
+      const { consumer, redis } = poisonedConsumer(publishDlq);
+
+      for (let attempt = 1; attempt < KAFKA_MAX_PROCESS_ATTEMPTS; attempt++) {
+        await expect(
+          consumer.handleRawMessage('covenant.test.events.v1', raw),
+        ).rejects.toThrow('handler always fails');
+      }
+      await expect(
+        consumer.handleRawMessage('covenant.test.events.v1', raw),
+      ).rejects.toThrow('dlq down');
+      expect(redis.releaseIdempotencyLock).toHaveBeenCalledTimes(
+        KAFKA_MAX_PROCESS_ATTEMPTS,
+      );
+    });
   });
 });

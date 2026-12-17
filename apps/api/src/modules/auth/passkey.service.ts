@@ -251,9 +251,11 @@ export class PasskeyService {
     let familyId: string = randomUUID();
     let mfaMethods: readonly MfaMethod[] = ['passkey'];
 
-    if (currentRawSid && expectedAccountId) {
-      const promoted =
-        await this.sessionService.promoteVerifiedSession(currentRawSid);
+    if (currentRawSid && expectedAccountId === account.id) {
+      const promoted = await this.sessionService.promoteVerifiedSession(
+        currentRawSid,
+        account.id,
+      );
       activeSid = promoted ? (promoted.rawSid ?? currentRawSid) : undefined;
       if (promoted) {
         familyId = promoted.familyId;

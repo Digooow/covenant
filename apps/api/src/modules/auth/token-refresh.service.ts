@@ -19,8 +19,8 @@ import {
   isGraceEnvelopeForFamily,
   isGraceSessionForFamily,
   looksLikeRefreshToken,
+  pollRefreshGrace,
   refreshGraceKey,
-  waitRefreshGraceRetry,
 } from './refresh-grace.util';
 import { type SessionAccountRecord, SessionService } from './session.service';
 
@@ -291,7 +291,8 @@ export class TokenRefreshService {
     if (first) {
       return first;
     }
-    await waitRefreshGraceRetry();
-    return this.tryResolveRefreshGrace(tokenHash, account, familyId);
+    return pollRefreshGrace(() =>
+      this.tryResolveRefreshGrace(tokenHash, account, familyId),
+    );
   }
 }

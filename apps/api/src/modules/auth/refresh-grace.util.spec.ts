@@ -3,6 +3,7 @@ import {
   isGraceEnvelopeForFamily,
   isGraceSessionForFamily,
   looksLikeRefreshToken,
+  pollRefreshGrace,
   refreshGraceKey,
 } from './refresh-grace.util';
 
@@ -49,5 +50,22 @@ describe('refresh-grace.util', () => {
     expect(isGraceSessionForFamily(session, 'acc-1', 'fam-1')).toBe(true);
     expect(isGraceSessionForFamily(null, 'acc-1', 'fam-1')).toBe(false);
     expect(isGraceSessionForFamily(session, 'acc-1', 'fam-2')).toBe(false);
+  });
+
+  it('repete a leitura da graça até achar e para na primeira resposta', async () => {
+    const resolveGrace = jest
+      .fn<Promise<string | null>, []>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('sessao');
+    await expect(pollRefreshGrace(resolveGrace, [0, 0, 0])).resolves.toBe(
+      'sessao',
+    );
+    expect(resolveGrace).toHaveBeenCalledTimes(2);
+  });
+
+  it('devolve null quando as esperas acabam sem graça', async () => {
+    const resolveGrace = jest.fn(() => Promise.resolve(null));
+    await expect(pollRefreshGrace(resolveGrace, [0, 0])).resolves.toBeNull();
+    expect(resolveGrace).toHaveBeenCalledTimes(2);
   });
 });

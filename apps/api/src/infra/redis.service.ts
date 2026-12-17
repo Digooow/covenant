@@ -4,6 +4,7 @@ import {
   type AdminRedisPurgeablePrefix,
   type AdminRedisQuery,
   type AdminRedisSummaryResponse,
+  HEALTH_PROBE_TIMEOUT_MS,
   formatUnknownError,
 } from '@covenant/shared';
 import type Redis from 'ioredis';
@@ -16,6 +17,7 @@ import {
   createLazyRedisClient,
   createThrottledErrorReporter,
   parseRedisJson,
+  waitForRedisReady,
 } from './redis-client.util';
 import { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
 import {
@@ -71,12 +73,14 @@ export class RedisService
     if (this.connectPromise) {
       return this.connectPromise;
     }
-    if (this.client.status === 'wait' || this.client.status === 'end') {
-      this.connectPromise = this.client.connect().finally(() => {
-        this.connectPromise = null;
-      });
-      return this.connectPromise;
-    }
+    const pending =
+      this.client.status === 'wait' || this.client.status === 'end'
+        ? this.client.connect()
+        : waitForRedisReady(this.client, HEALTH_PROBE_TIMEOUT_MS);
+    this.connectPromise = pending.finally(() => {
+      this.connectPromise = null;
+    });
+    return this.connectPromise;
   }
 
   async ping(): Promise<string> {

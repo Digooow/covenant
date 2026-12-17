@@ -24,6 +24,11 @@ const DASH_BY_KEY = new Map<string, DashAxis>([
   ...[...RIGHT_KEYS].map((key): [string, DashAxis] => [key, { forward: 0, right: 1 }]),
 ]);
 
+function hasAnyKey(pressed: ReadonlySet<string>, keys: ReadonlySet<string>): boolean {
+  for (const key of keys) if (pressed.has(key)) return true;
+  return false;
+}
+
 export function isDoubleTap(previousMs: number | undefined, nowMs: number): boolean {
   return previousMs !== undefined && nowMs - previousMs <= DOUBLE_TAP_WINDOW_MS;
 }
@@ -49,7 +54,7 @@ export function createTapTracker() {
       else dash = DASH_BY_KEY.get(code) ?? null;
     },
     release: (pressed: ReadonlySet<string>) => {
-      if (![...RUN_KEYS].some((key) => pressed.has(key))) superSprint = false;
+      if (!hasAnyKey(pressed, RUN_KEYS)) superSprint = false;
     },
     consume: (): KeyboardTapState => {
       const state = { superSprint, dash };
@@ -80,8 +85,7 @@ function axis(
   positive: ReadonlySet<string>,
   negative: ReadonlySet<string>,
 ): number {
-  const has = (keys: ReadonlySet<string>) => [...keys].some((key) => pressed.has(key));
-  return (has(positive) ? 1 : 0) - (has(negative) ? 1 : 0);
+  return (hasAnyKey(pressed, positive) ? 1 : 0) - (hasAnyKey(pressed, negative) ? 1 : 0);
 }
 
 const NO_TAPS: KeyboardTapState = { superSprint: false, dash: null };
@@ -94,7 +98,7 @@ export function readChibiInput(
   return {
     forward: axis(pressed, FORWARD_KEYS, BACKWARD_KEYS),
     right: axis(pressed, RIGHT_KEYS, LEFT_KEYS),
-    run: [...RUN_KEYS].some((key) => pressed.has(key)),
+    run: hasAnyKey(pressed, RUN_KEYS),
     jump: jumpQueued,
     superSprint: taps.superSprint,
     dash: taps.dash,
@@ -106,12 +110,29 @@ export interface ChibiKeyboardInput {
   readonly dispose: () => void;
 }
 
-export function bindChibiKeyboardInput(target: Window = globalThis.window): ChibiKeyboardInput {
+/**
+ * `isActive` desliga o teclado sem desmontar a cena: com o mundo minimizado
+ * (rota estacionada), o canvas sai do DOM, mas o listener na `window` ficava
+ * ativo e engolia WASD/setas/espaço (preventDefault) no resto do site.
+ */
+export function bindChibiKeyboardInput(
+  target: Window = globalThis.window,
+  isActive: () => boolean = () => true,
+): ChibiKeyboardInput {
   const pressed = new Set<string>();
   const taps = createTapTracker();
   let jumpQueued = false;
 
+  const onBlur = () => {
+    pressed.clear();
+    taps.reset();
+    jumpQueued = false;
+  };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (!isActive()) {
+      onBlur();
+      return;
+    }
     if (!HANDLED_KEYS.has(event.code) || isTypingTarget(event.target)) return;
     if (JUMP_KEYS.has(event.code) && isActivatableControl(event.target)) return;
     event.preventDefault();
@@ -122,11 +143,6 @@ export function bindChibiKeyboardInput(target: Window = globalThis.window): Chib
   const onKeyUp = (event: KeyboardEvent) => {
     pressed.delete(event.code);
     taps.release(pressed);
-  };
-  const onBlur = () => {
-    pressed.clear();
-    taps.reset();
-    jumpQueued = false;
   };
 
   target.addEventListener('keydown', onKeyDown);

@@ -170,10 +170,20 @@ export class BookRepository {
         },
         select: BOOK_RECORD_SELECT,
       });
-      if (!draft) {
+      // Apaga só se ainda for rascunho: entre o findFirst e um delete por id,
+      // uma assinatura concorrente virava SIGNED e era apagada mesmo assim.
+      const removed = draft
+        ? await tx.book.deleteMany({
+            where: {
+              id: draft.id,
+              authorAccountId: params.accountId,
+              status: 'DRAFT',
+            },
+          })
+        : { count: 0 };
+      if (!draft || removed.count === 0) {
         return this.resolveMiss(tx, params);
       }
-      await tx.book.delete({ where: { id: draft.id } });
       return {
         status: 'applied',
         book: draft,

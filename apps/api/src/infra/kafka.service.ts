@@ -241,6 +241,9 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
           traceId,
         },
       );
+      // Relança: engolir o erro deixava o consumer confirmar o offset e a
+      // mensagem sumia sem chegar à DLQ.
+      throw error;
     }
   }
 

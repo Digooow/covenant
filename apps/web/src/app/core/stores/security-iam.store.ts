@@ -2,56 +2,32 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import {
   AccountDataExportSchema,
-  type ActiveSessionFamily,
   ActiveSessionsResponseSchema,
   type DisableTotpInput,
   GenericMessageResponseSchema,
   PasskeyChallengeObjectSchema,
   PasskeySummarySchema,
   RevokeOtherSessionsResponseSchema,
-  type SecurityOverviewResponse,
   SecurityOverviewResponseSchema,
   TotpEnableResponseSchema,
-  type TotpSetupResponse,
   TotpSetupResponseSchema,
 } from '@covenant/shared';
-import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../http/api-error.util';
+import { downloadAccountExport } from './account-export-download.util';
 import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
+import { resetOnAccountChange } from './account-scope.util';
 import { AuthStore } from './auth.store';
+import {
+  type ActiveSessionsState,
+  DEFAULT_SEC_ERROR,
+  type SecurityFeedback,
+  type SecurityOverviewState,
+  type TotpSetupUiState,
+  isPasskeyCreationOptions,
+} from './security-iam.models';
 
-export type SecurityOverviewState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly data: SecurityOverviewResponse };
-
-export type ActiveSessionsState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly sessions: readonly ActiveSessionFamily[] };
-
-export type TotpSetupUiState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'loading' }
-  | { readonly status: 'qr-ready'; readonly data: TotpSetupResponse }
-  | { readonly status: 'enabled'; readonly backupCodes: readonly string[] }
-  | { readonly status: 'error'; readonly message: string };
-
-const DEFAULT_SEC_ERROR = 'Não foi possível concluir a operação de segurança.';
-
-function isPasskeyCreationOptions(value: unknown): value is PublicKeyCredentialCreationOptionsJSON {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'challenge' in value &&
-    'rp' in value &&
-    'user' in value &&
-    'pubKeyCredParams' in value
-  );
-}
+export type { ActiveSessionsState, SecurityOverviewState, TotpSetupUiState };
 
 @Injectable({ providedIn: 'root' })
 export class SecurityIamStore {
@@ -63,10 +39,7 @@ export class SecurityIamStore {
   private readonly sessionsSignal = signal<ActiveSessionsState>({ status: 'idle' });
   private readonly totpStateSignal = signal<TotpSetupUiState>({ status: 'idle' });
   private readonly busyActionSignal = signal<string | null>(null);
-  private readonly feedbackSignal = signal<{
-    readonly tone: 'ok' | 'error';
-    readonly text: string;
-  } | null>(null);
+  private readonly feedbackSignal = signal<SecurityFeedback | null>(null);
 
   readonly dialogOpen = this.dialogOpenSignal.asReadonly();
   readonly overviewState = this.overviewSignal.asReadonly();
@@ -74,6 +47,10 @@ export class SecurityIamStore {
   readonly totpState = this.totpStateSignal.asReadonly();
   readonly busyAction = this.busyActionSignal.asReadonly();
   readonly feedback = this.feedbackSignal.asReadonly();
+
+  constructor() {
+    resetOnAccountChange(() => this.resetAccountState());
+  }
 
   openDialog(): void {
     const pendingFeedback = this.auth.consumeSecurityFeedback();
@@ -268,23 +245,7 @@ export class SecurityIamStore {
         });
         return;
       }
-      if (typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        const blob = new Blob([JSON.stringify(parsed.data, null, 2)], {
-          type: 'application/json;charset=utf-8',
-        });
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        const safeFileUsername = parsed.data.account.username
-          .trim()
-          .toLowerCase()
-          .replaceAll(/\s+/g, '-');
-        link.download = `covenant-dados-${safeFileUsername}.json`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(objectUrl);
-      }
+      downloadAccountExport(parsed.data);
       this.feedbackSignal.set({
         tone: 'ok',
         text: 'Arquivo JSON com seus dados exportado com sucesso (LGPD).',
@@ -314,5 +275,15 @@ export class SecurityIamStore {
     } finally {
       this.busyActionSignal.set(null);
     }
+  }
+
+  /** Descarta tudo que pertence à conta que saiu (segredo TOTP, códigos, sessões). */
+  private resetAccountState(): void {
+    this.dialogOpenSignal.set(false);
+    this.overviewSignal.set({ status: 'idle' });
+    this.sessionsSignal.set({ status: 'idle' });
+    this.totpStateSignal.set({ status: 'idle' });
+    this.busyActionSignal.set(null);
+    this.feedbackSignal.set(null);
   }
 }

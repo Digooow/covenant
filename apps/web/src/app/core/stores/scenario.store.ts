@@ -89,7 +89,6 @@ export class ScenarioStore implements OnDestroy {
   private readonly transitioningToCleanupSignal = signal(false);
   private readonly currentUrlSignal = signal<string>(this.router?.url ?? '/');
 
-  readonly scenarios = CONCRETE_SCENARIOS;
   readonly concreteScenarios = CONCRETE_SCENARIOS;
   readonly activeScenario = this.activeScenarioSignal.asReadonly();
   readonly routeScenarioId = computed<ConcreteScenarioId>(() =>
@@ -148,11 +147,6 @@ export class ScenarioStore implements OnDestroy {
     if (manualInteraction) {
       this.setAutoEnabled(false);
     }
-  }
-
-  cycleScenario(): void {
-    this.setAutoEnabled(false);
-    this.advanceNextScenario();
   }
 
   toggleAuto(): void {

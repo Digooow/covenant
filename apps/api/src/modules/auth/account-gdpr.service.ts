@@ -11,6 +11,7 @@ import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { RedisService } from '../../infra/redis.service';
 import { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
+import { buildLastPositionKey } from '../world/world-last-position.store';
 import { AccountRepository } from './account.repository';
 import { SessionService } from './session.service';
 import { refreshGraceKey } from './refresh-grace.util';
@@ -126,8 +127,10 @@ export class AccountGdprService {
     bookKeys: readonly string[],
     rawRefreshToken?: string,
   ): Promise<void> {
-    const keysToDelete = WORLD_MAP_IDS.map(
-      (mapId) => `world:last-position:${mapId}:${accountId}`,
+    // Mesma chave do WorldLastPositionStore (hash tag `{mapId}`): montada à mão,
+    // a chave sem chaves nunca casava e a posição sobrevivia à exclusão LGPD.
+    const keysToDelete = WORLD_MAP_IDS.map((mapId) =>
+      buildLastPositionKey(mapId, accountId),
     );
     if (rawRefreshToken) {
       keysToDelete.push(

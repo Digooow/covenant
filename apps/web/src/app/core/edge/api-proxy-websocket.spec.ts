@@ -1,0 +1,57 @@
+import { proxyToApiOrigin } from '../../../../cloudflare/api-proxy';
+
+const API_ORIGIN = 'https://api.covenant.test';
+const EDGE_URL = 'https://covenant.test/socket.io/?EIO=4&transport=websocket';
+
+function captureUpstream(): { readonly sent: () => Request | undefined } {
+  let captured: Request | undefined;
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    captured = input instanceof Request ? input : new Request(String(input), init);
+    return Promise.resolve(new Response(null, { status: 200 }));
+  });
+  return { sent: () => captured };
+}
+
+describe('Cloudflare Pages proxy (handshake WebSocket)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps Upgrade, Connection and Sec-WebSocket-* on the upgrade request', async () => {
+    const upstream = captureUpstream();
+
+    await proxyToApiOrigin({
+      env: { API_ORIGIN },
+      request: new Request(EDGE_URL, {
+        headers: {
+          upgrade: 'websocket',
+          connection: 'keep-alive, Upgrade',
+          'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+          'sec-websocket-version': '13',
+          cookie: '__Host-covenant_session=sid',
+        },
+      }),
+    });
+
+    const sent = upstream.sent();
+    expect(sent?.url).toBe(`${API_ORIGIN}/socket.io/?EIO=4&transport=websocket`);
+    expect(sent?.headers.get('upgrade')).toBe('websocket');
+    expect(sent?.headers.get('connection')).toBe('Upgrade');
+    expect(sent?.headers.get('sec-websocket-key')).toBe('dGhlIHNhbXBsZSBub25jZQ==');
+    expect(sent?.headers.get('cookie')).toBe('__Host-covenant_session=sid');
+  });
+
+  it('still strips hop-by-hop headers on plain HTTP requests', async () => {
+    const upstream = captureUpstream();
+
+    await proxyToApiOrigin({
+      env: { API_ORIGIN },
+      request: new Request('https://covenant.test/api/v1/health', {
+        headers: { connection: 'keep-alive', 'keep-alive': 'timeout=5' },
+      }),
+    });
+
+    expect(upstream.sent()?.headers.get('connection')).toBeNull();
+    expect(upstream.sent()?.headers.get('keep-alive')).toBeNull();
+  });
+});

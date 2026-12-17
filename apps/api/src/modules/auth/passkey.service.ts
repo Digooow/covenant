@@ -20,6 +20,7 @@ import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { CryptoService } from '../../common/security/crypto.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { RedisService } from '../../infra/redis.service';
 import { AccountSessionIssuer } from './account-session-issuer.service';
@@ -30,6 +31,8 @@ import {
 import {
   type PasskeyLoginTarget,
   type WebAuthnRelyingParty,
+  decoyPasskeyDescriptors,
+  normalizePasskeyLoginEmail,
   resolveWebAuthnRelyingParty,
   selectPasskeyLoginTarget,
   toPasskeySummary,
@@ -60,6 +63,7 @@ export class PasskeyService {
     private readonly sessionService: SessionService,
     private readonly sessionIssuer: AccountSessionIssuer,
     private readonly config: ConfigService<ApiEnvConfig, true>,
+    private readonly crypto: CryptoService,
   ) {
     this.relyingParty = resolveWebAuthnRelyingParty(config);
   }
@@ -165,9 +169,18 @@ export class PasskeyService {
   async generateLoginOptions(params: PasskeyLoginTarget) {
     const targetAccountId = params.pendingAccountId ?? null;
     const selector = selectPasskeyLoginTarget(params);
-    const descriptors = selector
+    const found = selector
       ? await this.passkeyRepository.findPasskeyDescriptorsForLogin(selector)
       : [];
+    const descriptors =
+      found.length === 0 && selector && 'email' in selector
+        ? decoyPasskeyDescriptors(
+            this.crypto.hmacSha256Hex(
+              'passkey-login-decoy',
+              normalizePasskeyLoginEmail(selector.email),
+            ),
+          )
+        : found;
 
     const allowCredentials =
       descriptors.length > 0

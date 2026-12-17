@@ -7,7 +7,10 @@ import {
 } from '@simplewebauthn/server';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import type { PersistedPasskeySummary } from './account.repository';
-import type { PasskeyAssertionRecord } from './passkey.repository';
+import type {
+  PasskeyAssertionRecord,
+  PasskeyCredentialDescriptor,
+} from './passkey.repository';
 
 export type PasskeyLoginSelector =
   { readonly accountId: string } | { readonly email: string };
@@ -44,6 +47,26 @@ export function selectPasskeyLoginTarget(
     return { accountId: target.pendingAccountId };
   }
   return target.email ? { email: target.email } : null;
+}
+
+const DECOY_CREDENTIAL_BYTES = 32;
+
+/**
+ * Builds a fixed fake credential for an e-mail with no passkey, so the public
+ * login options look the same whether or not the account exists. The seed must
+ * be a keyed HMAC of the normalized e-mail, never the e-mail itself.
+ */
+export function decoyPasskeyDescriptors(
+  seedHex: string,
+): PasskeyCredentialDescriptor[] {
+  const id = Buffer.from(seedHex, 'hex')
+    .subarray(0, DECOY_CREDENTIAL_BYTES)
+    .toString('base64url');
+  return [{ credentialId: id, transports: ['internal', 'hybrid'] }];
+}
+
+export function normalizePasskeyLoginEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
 export async function verifyPasskeyAssertion(

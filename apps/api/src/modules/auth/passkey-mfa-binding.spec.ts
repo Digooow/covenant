@@ -138,6 +138,7 @@ function buildHarness() {
       config,
     ),
     config,
+    crypto,
   );
   return { store, sessionService, passkeyService };
 }

@@ -9,7 +9,6 @@ import {
   getCharacterOriginByKey,
 } from '@covenant/shared';
 
-
 export function resetBrowserPreferencesState(): void {
   document.cookie = 'covenant_consent=; Path=/; Max-Age=0';
   // Limpa tudo: uma lista fixa de chaves deixava preferências novas (como

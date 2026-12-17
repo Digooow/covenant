@@ -79,3 +79,5 @@ export * from './domain/world-terrain-surface';
 export * from './domain/world-biome-field';
 export * from './domain/world-relief-field';
 export * from './domain/world-atlas-map';
+export * from './schemas/combat.schemas';
+export * from './domain/combat-rules';

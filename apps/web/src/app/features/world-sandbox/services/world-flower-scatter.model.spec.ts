@@ -1,4 +1,4 @@
-import { FLOWER_SPECIES } from './world-flower-geometry.model';
+import { FLOWER_SPECIES } from './world-flower-species.model';
 import { FLOWER_PALETTES, pickSpecies } from './world-flower-scatter.model';
 
 describe('Flower scatter model', () => {

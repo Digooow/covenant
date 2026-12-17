@@ -978,6 +978,15 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     .split(/\r?\n/)
     .find((line) => line.trim().startsWith('Content-Security-Policy:'));
   assert.ok(cspLine, 'apps/web/public/_headers must define Content-Security-Policy.');
+  const headerLines = new Set(headersFile.split(/\r?\n/).map((line) => line.trim()));
+  assert.ok(
+    headerLines.has('Cross-Origin-Opener-Policy: same-origin'),
+    'MEL-28: COOP same-origin isola a aba; o login Google é redirect, não popup.',
+  );
+  assert.ok(
+    headerLines.has('Cross-Origin-Embedder-Policy: credentialless'),
+    'MEL-28: COEP credentialless libera SharedArrayBuffer sem exigir CORP dos assets externos.',
+  );
   assert.match(cspLine, /script-src[^;]*'wasm-unsafe-eval'/);
   assert.match(
     cspLine,

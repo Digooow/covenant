@@ -7,11 +7,11 @@ import {
   FOLIAGE_PALETTES,
   FOLIAGE_SIGHT,
   FOLIAGE_WIND,
-  PAINTED_TREE_LOOK,
   createFoliageMaterial,
   createPaintedFoliageMaterial,
   setFoliageFadeRange,
 } from './world-foliage.material';
+import { PAINTED_TREE_LOOK } from './world-foliage.shader';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
   const engine = new NullEngine();

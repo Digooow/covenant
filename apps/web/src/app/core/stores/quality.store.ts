@@ -212,7 +212,7 @@ export class QualityStore {
       return { supported: false, softwareRenderer: false, integratedRenderer: false };
     }
     try {
-      const canvas = document.createElement('canvas');
+      const canvas = this.doc.createElement('canvas');
       const ctx = canvas.getContext('webgl2');
       if (!ctx) {
         return { supported: false, softwareRenderer: false, integratedRenderer: false };

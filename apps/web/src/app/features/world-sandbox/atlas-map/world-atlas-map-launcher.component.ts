@@ -10,17 +10,11 @@ import {
 import { type WorldMapLayout, type WorldPlanarPoint } from '@covenant/shared';
 import { environment } from '../../../../environments/environment';
 import { AuthStore } from '../../../core/stores/auth.store';
+import { isTypingTarget } from '../../../shared/dom/typing-target.util';
 import { WorldSyncStore } from '../services/world-sync.store';
 import { type AtlasMapPeer, WorldAtlasMapComponent } from './world-atlas-map.component';
 
 export const ATLAS_MAP_TOGGLE_CODE = 'KeyM';
-
-const TYPING_TARGETS: ReadonlySet<string> = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || TYPING_TARGETS.has(target.tagName);
-}
 
 @Component({
   selector: 'cov-world-atlas-map-launcher',

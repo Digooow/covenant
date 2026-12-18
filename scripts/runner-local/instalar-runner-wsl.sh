@@ -57,6 +57,14 @@ install_runner() {
     version="$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r .tag_name)"
     version="${version#v}"
   fi
+  # Com a integração WSL do Docker Desktop, `az acr login` grava a credencial
+  # no helper do Windows. Sem `credsStore` declarado, o buildx (driver
+  # docker-container) faz o push sem credencial e o ACR responde 401.
+  if command -v docker-credential-desktop.exe >/dev/null 2>&1 && [[ ! -f "$HOME/.docker/config.json" ]]; then
+    mkdir -p "$HOME/.docker"
+    printf '{\n  "credsStore": "desktop.exe"\n}\n' >"$HOME/.docker/config.json"
+    chmod 600 "$HOME/.docker/config.json"
+  fi
   mkdir -p "$dir"
   cd "$dir"
   if [[ ! -x ./config.sh ]]; then

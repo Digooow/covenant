@@ -13,6 +13,7 @@ import {
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   findUnknownDockerfileInstructions,
+  findUnpinnedActionRefs,
   findUnreapedNamedContainers,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
@@ -880,6 +881,17 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
   assert.deepEqual(validateWorkflowsRunnerHygiene(REPO_ROOT), []);
   assert.equal(findUnreapedNamedContainers('docker run -d --name s3 img', 'ci.yml').length, 1);
+  assert.equal(findUnpinnedActionRefs('      - uses: actions/checkout@v4', 'ci.yml').length, 1);
+  assert.deepEqual(
+    findUnpinnedActionRefs(
+      [
+        `        uses: actions/checkout@${'a'.repeat(40)} # v4`,
+        '        uses: ./.github/actions/local',
+      ].join('\n'),
+      'ci.yml',
+    ),
+    [],
+  );
 
   const missingTokenErr = enrichRemoteSonarError(
     new Error("HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist"),
@@ -1072,6 +1084,21 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   const syntheticSonarToken = ['sqp_', 'a'.repeat(40)].join('');
   const syntheticPostgresUri = ['postgres', '://user:', 'supersecret', '@db:5432/prod'].join('');
   const benignLoopbackUri = ['postgresql', '://mock:', 'mock', '@127.0.0.1:5432/mock'].join('');
+  const websocketSampleNonce = ['dGhlIHNhbXBsZSBub25j', 'ZQ=='].join('');
+  const genericSecretLine = `headers: { 'sec-websocket-key': '${websocketSampleNonce}' }`;
+
+  assert.equal(
+    scanSecretsContent('apps/web/a.spec.ts', genericSecretLine)[0]?.rule,
+    'generic-api-key',
+  );
+  assert.deepEqual(scanSecretsContent('apps/web/a.spec.ts', genericSecretLine, allowlist), []);
+  assert.deepEqual(
+    scanSecretsContent(
+      'apps/api/a.spec.ts',
+      "const fixture = { password: 'PlainPassword123', key: 'saves/account-1/slot-0.sav' };",
+    ),
+    [],
+  );
 
   assert.equal(
     scanSecretsContent('apps/api/src/a.ts', `const db = '${syntheticPostgresUri}';`, allowlist)[0]

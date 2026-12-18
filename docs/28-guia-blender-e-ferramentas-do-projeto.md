@@ -17,7 +17,7 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
    - **82 cores exatas (`ATLAS-82`):** famílias de materiais (`ardosia`, `pedra`, `madeira`, `terra`, `ferro`, `latao`, `linho`, `musgo`, `folha`, `agua`, `safira`, `rubi`, `ambar`, `arcano`), 6 tons de pele e 8 cores especiais. Proibido `#000000` e `#ffffff` puros.
 3. **CLI de Portão de Assets ([`scripts/game-assets-gate.mjs`](../scripts/game-assets-gate.mjs)):**
    - `npm run blender:setup`: instala/atualiza o add-on no Blender local e gera a cena-mestre em `art-source/` (pasta ignorada pelo Git).
-   - `npm run assets:quantize -- <arquivo.png>`: converte cores de PNGs para a cor mais próxima da paleta ATLAS-82 usando distância perceptual Oklab e alpha binário (0 ou 255).
+   - `npm run assets:quantize -- <entrada.png|pasta> <saida.png|pasta>`: converte cores de PNGs para a cor mais próxima da paleta ATLAS-82 usando distância perceptual Oklab e alpha binário (0 ou 255).
    - `npm run assets:verify-palette -- <arquivo.png>`: valida que `100%` dos pixels pertencem à paleta ATLAS-82.
    - `npm run assets:gate`: audita o [`asset-manifest.json`](../apps/web/public/assets/game/asset-manifest.json), convenção de nomes (`chr_`, `crt_`, `itm_`, `ico_`, `env_`, `ui_`, `vfx_`, `tex_`, `fnt_`, `mus_`) e bloqueia licenças copyleft incompatíveis (`GPL`, `AGPL`, `CC-BY-SA`).
 4. **Blender via MCP (`mcp-for-blender`) & Agent Skills (`EL4CTEO/blender-skills`):**
@@ -55,7 +55,7 @@ O pipeline visual do Jogo transforma modelos 3D criados no **Blender 4.2+** em a
 | **Redis 7** | Sessões opacas BFF (`HttpOnly`), OTP, throttling distribuído e orçamento diário de IA em Lua | [`redis.service.ts`](../apps/api/src/infra/redis.service.ts) |
 | **Redpanda (Kafka-compatible)** | Broker de eventos assíncronos alimentado por Transactional Outbox + DLQ | [`outbox-relay.service.ts`](../apps/api/src/modules/events/outbox-relay.service.ts) |
 | **MinIO / `pgsty/silo` (S3) / Cloudflare R2** | Object Storage compatível com S3 para assets binários e saves sem inflar o Postgres | [`s3-object-storage.adapter.ts`](../apps/api/src/infra/s3-object-storage.adapter.ts) |
-| **Mailpit** | Servidor SMTP local + UI web (`:8025`) para testar e-mails transacionais sem envio real | `docker-compose.yml` |
+| **Mailpit** | Servidor SMTP local + UI web (`:8025`) para testar e-mails transacionais sem envio real | `infra/docker/docker-compose.yml` |
 | **LangChain + LangGraph + Gemini + `@covenant/mcp`** | Orquestração agêntica com RAG híbrido, ferramentas MCP e checkpoint HITL | [`devkit-agent/`](../apps/api/src/modules/devkit-agent/) e [docs 25–27](27-guia-langchain-e-langgraph.md) |
 
 ### 2.3. Observabilidade, Cloud, Segurança & Portões de Qualidade (`P0-CI`)

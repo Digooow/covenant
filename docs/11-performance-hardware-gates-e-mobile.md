@@ -28,9 +28,9 @@ Ao inicializar a plataforma (`apps/web`), a store [`QualityStore`](../apps/web/s
 ```mermaid
 flowchart TD
   Start["Boot da Aplicação"] --> Probe["QualityStore (CPU, RAM, WebGL, GPU integrada, Conexão, Touch)"]
-  Probe --> CheckLite{"RAM < 4GB OU saveData OU sem WebGL2 OU reduced-motion?"}
+  Probe --> CheckLite{"RAM <= 2GB OU saveData OU sem WebGL2 OU GPU por software OU reduced-motion?"}
   CheckLite -->|"Sim"| Lite["Perfil LITE (Mobile Fraco / Economia)"]
-  CheckLite -->|"Não"| CheckMid{"Mobile Touch OU CPU <= 4 cores?"}
+  CheckLite -->|"Não"| CheckMid{"Mobile Touch OU GPU integrada OU CPU <= 4 cores OU RAM <= 4GB?"}
   CheckMid -->|"Sim"| Balanced["Perfil BALANCED (Mobile Médio / Ultrabook)"]
   CheckMid -->|"Não"| Ultra["Perfil ULTRA (Desktop / GPU Dedicada)"]
 
@@ -38,7 +38,7 @@ flowchart TD
   Balanced --> Watchdog
   Lite --> Watchdog
 
-  Watchdog -->|"FPS médio < 45 por 3s seguidos"| Downgrade["Rebaixamento Automático de Tier (ULTRA -> BALANCED -> LITE)"]
+  Watchdog -->|"FPS médio < 35 por 3s (Estúdio) ou < 20 sustentado (Mundo)"| Downgrade["Rebaixamento Automático de Tier (ULTRA -> BALANCED -> LITE)"]
   Downgrade --> HudSwitch["Override Manual Sempre Disponível no HUD"]
 ```
 
@@ -48,18 +48,18 @@ flowchart TD
 | :--- | :--- | :--- |
 | `navigator.deviceMemory` | Memória RAM aproximada do dispositivo (GB) | `<= 2 GB` força `LITE`; `4 GB` sugere `BALANCED`; `>= 8 GB` permite `ULTRA` |
 | `navigator.hardwareConcurrency` | Núcleos lógicos de CPU disponíveis | `<= 4` núcleos evita *post-processing* e reduz partículas |
-| `navigator.connection?.saveData` / `effectiveType` | Economia de dados ativada ou rede `2g`/`3g` | Ativa `LITE` para baixar apenas imagens compactas (`< 120 KB`) e adiar áudio pesado |
+| `navigator.connection?.saveData` | Economia de dados ativada | Ativa `LITE` para baixar apenas imagens compactas (`< 120 KB`) e adiar áudio pesado |
 | `matchMedia('(pointer: coarse)')` | Dispositivo primariamente touch (celular/tablet) | Ativa ergonomia Mobile-First, controles virtuais e teto de `BALANCED` por padrão |
 | `matchMedia('(prefers-reduced-motion: reduce)')` | Sensibilidade vestibular / preferência de acessibilidade | Desativa câmera cinemática, tremores, partículas contínuas e gira em transição instantânea |
-| `WebGL2RenderingContext` (`UNMASKED_RENDERER` / `MAX_TEXTURE_SIZE`) | Capacidade real de GPU e suporte a shaders | Ausência de WebGL2 ou `SwiftShader`/software rasterizer ativa modo `LITE` 2D sem travar |
+| `WebGL2RenderingContext` (`UNMASKED_RENDERER_WEBGL`) | Capacidade real de GPU e suporte a shaders | Ausência de WebGL2 ou `SwiftShader`/software rasterizer ativa modo `LITE` 2D sem travar |
 
 ### 2.2. Matriz de Qualidade por Perfil (`ULTRA` vs. `BALANCED` vs. `LITE`)
 
 | Subsistema | `ULTRA` (Desktop GPU) | `BALANCED` (Mobile Médio / Laptop) | `LITE` (Celular de Entrada / Hardware Fraco) |
 | :--- | :--- | :--- | :--- |
-| **Pixel Ratio (`DPR`)** | `Math.min(dpr, 2.0)` | `Math.min(dpr, 1.5)` | `1.0` fixo (reduz pixels renderizados em até 75%) |
+| **Pixel Ratio (`DPR`)** | `Math.min(dpr, 2.0)` | `Math.min(dpr, 1.5)` no Estúdio / `Math.min(dpr, 1.25)` no mundo 3D | `1.0` fixo no mundo 3D (reduz pixels renderizados em até 75%); `Math.min(dpr, 1.5)` no Estúdio |
 | **Babylon.js 9 + Havok (Personagem / Cenas 3D / Title)** | Glow/PBR + GLSL shaders + `100%` partículas + sombras suaves | Sem *post-processing* pesado, `40%` partículas, materiais PBR/Standard leves | Substituição elegante para visualização 2D CSS/Sprite HD sem contexto WebGL pesado (ou malha mínima sem shader complexo) |
-| **Mundo 3D (`/mundo/explorar`)** | Splat Top-4 `1024²` (`aniso 4`), sombras suaves, 4 Workers (`world-gen.pool.ts`), horizonte ~2,9 km | Splat Top-4 `512²` (`aniso 2`), `refreshRate = 2`, iGPUs padronizadas em `balanced`, horizonte ~1,9 km | `viewRadiusChunks = 2`, `512²` (`aniso 1`), sem sombras/pós-processamento, horizonte ~480 m |
+| **Mundo 3D (`/mundo/explorar`)** | Splat Top-4 `1024²` (`aniso 4`), sombras suaves, até 4 Workers (`world-gen.pool.ts`), horizonte ~2,9 km | Splat Top-4 `512²` (`aniso 2`), `refreshRate = 2`, iGPUs padronizadas em `balanced`, horizonte ~1,9 km | `viewRadiusChunks = 2`, `512²` (`aniso 1`), sem sombras/pós-processamento, horizonte ~480 m |
 | **Assets & Cenários** | Desktop WebP/AVIF (`1920px`, `~300–500 KB`), apenas ativo decodificado | Mobile/Tablet WebP/AVIF (`1080px`, `~150–250 KB`), apenas ativo no DOM | Mobile WebP (`720px–800px`, `< 100 KB`), carregamento único sob demanda |
 
 ### 2.3. Degradação Dinâmica em Tempo de Execução (*FpsWatchdog*)
@@ -193,7 +193,7 @@ flowchart LR
    - Entregues o **`PerfHUD` (`Ctrl+Shift+P`)** com marcas de `performance` por fatia, roteiro Playwright `npm run perf:world` com comparação contra linha de base (`docs/perf/world-perf-baseline.json`), perfis de teste (`P1` Fraco a `P4` Topo + `M1` Celular) e resumo RUM opt-in (`POST /api/v1/telemetry/world-perf` + painel `/admin`).
 2. **Fase 1 / Núcleo Principal & Multi-Core CPU (`MEL-26` — Concluído em 2026-12-13): Estancar o Lag Atual do Mundo 3D + Pool de Web Workers (`doc 29 §5` Fases 1–5):**
    - **Terreno/GPU:** `TerrainSplatPlugin` em **Top-4 camadas dominantes** + fast-path de tapete e `bindForSubMesh` sem closures, texturas `1024²` (`ultra`) / `512²` (`balanced`/`lite`), anisotropia `4`/`2`/`1` e `OffscreenCanvas` com `willReadFrequently: true`.
-   - **Streaming, geração barata & colisão leves:** orçamento único por quadro em `world-chunk-streamer.ts` (`1` chunk/unload/collider/flush por quadro, `viewRadiusChunks = 2` no `lite`/mobile) e `world-far-terrain.ts` (1 bloco distante por quadro mantendo o antigo visível, `dontForceSubMeshRecreation = true` + `useBoundingInfoFromGeometry`), gradiente central pelos vizinhos em `Float32Array`/`Uint32Array`, colisor `PhysicsShapeHeightField` `39×39` no Havok e matrizes congeladas (`freezeWorldMatrix()`).
+   - **Streaming, geração barata & colisão leves:** orçamento único por quadro em `world-chunk-streamer.ts` (`1` chunk/unload/collider/flush por quadro, `viewRadiusChunks = 2` no `lite`/mobile) e `world-far-terrain.ts` (1 bloco distante por quadro mantendo o antigo visível, `useBoundingInfoFromGeometry`), gradiente central pelos vizinhos em `Float32Array`/`Uint32Array`, colisor `PhysicsShapeHeightField` `39×39` no Havok e matrizes congeladas (`freezeWorldMatrix()`).
    - **Sombras, folhagem, Workers & watchdog:** batching regional sem `Mesh.clone()` (`DeepCopy`) com reciclagem e LOD1 `-lite.glb` em `world-scenery-batcher.view.ts`, `bush` fora do mapa de sombras, snap de 2 m + `refreshRate = 2` no `balanced`, tick único + `Effect.ShadersStore` + `warmNatureKitShaders`, flores em 2 passagens `Float32Array` em `world-grass-sectors.view.ts`, `scene.skipPointerMovePicking = true`, `<cov-cenarios-backdrop />` oculto no mundo 3D, pool de até 4 Web Workers (`world-gen.pool.ts`) com `Transferable` zero-copy, `WorldFpsWatchdog` conectado ao mundo e detecção de GPU integrada em `QualityStore`. Métricas pós-`MEL-26` gravadas em [`docs/perf/world-perf-baseline.json`](perf/world-perf-baseline.json) e [doc 29 §7.3](29-plano-desempenho-do-mundo-3d.md#73-resultado-medido-pós-mel-26-fases-15--2026-12-13).
 3. **Fase 2 / Multi-Core Avançado & GPU Moderna (`MEL-28` — Prioridade P1): `COOP`/`COEP` + `OffscreenCanvas` + `WebGPUEngine` + `KTX2` (`doc 29 §5` Fase 6):**
    - Configurar `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: credentialless` em [`_headers`](../apps/web/public/_headers) (validando Google OAuth e scripts externos) para habilitar `SharedArrayBuffer` e threads WASM, e avaliar execução de Babylon.js + `HavokPhysics` em Worker dedicado via **`OffscreenCanvas`** caso as medições exijam.

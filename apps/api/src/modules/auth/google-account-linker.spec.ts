@@ -1,3 +1,4 @@
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { AccountOAuthRepository } from './account-oauth.repository';
 import type { AccountSessionIssuer } from './account-session-issuer.service';
 import type { AccountRepository } from './account.repository';
@@ -32,6 +33,7 @@ function createLinker(options: {
       conflicted = true;
       return Promise.resolve('conflict');
     }),
+    unlinkGoogleIfOtherAuth: jest.fn().mockResolvedValue('unlinked'),
   };
   const accounts = {
     findAuthRecordByEmail: jest
@@ -114,5 +116,22 @@ describe('GoogleAccountLinker (vínculo Google concorrente, P2002)', () => {
 
     expect(result.sessionSid).toBe('sid-1');
     expect(issuer.issueAuthenticatedOrMfaSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('desvincula o Google só quando o repositório confirma outro método de login', async () => {
+    const { linker, oauth } = createLinker({ linkAfterConflict: null });
+
+    await expect(linker.unlinkGoogle(accountId)).resolves.toBeUndefined();
+    expect(oauth.unlinkGoogleIfOtherAuth).toHaveBeenCalledWith(accountId);
+
+    oauth.unlinkGoogleIfOtherAuth.mockResolvedValueOnce('no_other_auth');
+    await expect(linker.unlinkGoogle(accountId)).rejects.toThrow(
+      BadRequestException,
+    );
+
+    oauth.unlinkGoogleIfOtherAuth.mockResolvedValueOnce('not_found');
+    await expect(linker.unlinkGoogle(accountId)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 });

@@ -98,25 +98,17 @@ export class GoogleAccountLinker {
   }
 
   async unlinkGoogle(accountId: string): Promise<void> {
-    const account =
-      await this.accountOAuthRepository.findUnlinkCandidates(accountId);
+    const outcome =
+      await this.accountOAuthRepository.unlinkGoogleIfOtherAuth(accountId);
 
-    if (!account) {
+    if (outcome === 'not_found') {
       throw new UnauthorizedException('Conta não encontrada.');
     }
-
-    const hasOtherAuth =
-      account.passwordHash !== null ||
-      account.passkeys.length > 0 ||
-      account.oauthAccounts.some((acc) => acc.provider !== 'google');
-
-    if (!hasOtherAuth) {
+    if (outcome === 'no_other_auth') {
       throw new BadRequestException(
         'Defina uma senha ou cadastre uma Passkey antes de desvincular sua conta Google.',
       );
     }
-
-    await this.accountOAuthRepository.deleteGoogleLinks(accountId);
   }
 
   private async linkToExistingSessionAccount(

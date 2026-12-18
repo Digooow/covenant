@@ -19,7 +19,11 @@ jest.mock('@simplewebauthn/server', () => {
   };
 });
 
-import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CryptoService } from '../../common/security/crypto.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
@@ -62,7 +66,6 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
   it('lists account passkeys and throws NotFoundException when deleting an absent passkey', async () => {
     const passkeyId = '550e8400-e29b-41d4-a716-446655440055';
     const createdAt = new Date('2026-11-20T09:00:00.000Z');
-    const deleteMany = jest.fn();
 
     const prismaMock = {
       accountPasskey: {
@@ -76,7 +79,6 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
             lastUsedAt: null,
           },
         ]),
-        deleteMany,
       },
     } as unknown as PrismaService;
 
@@ -84,8 +86,10 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
     const configMock = createConfigMock();
     const crypto = new CryptoService(configMock);
     const sessionService = new SessionService(redisMock, crypto, configMock);
+    const repository = new PasskeyRepository(prismaMock);
+    const deletePasskey = jest.spyOn(repository, 'deletePasskeyForAccount');
     const service = new PasskeyService(
-      new PasskeyRepository(prismaMock),
+      repository,
       redisMock,
       sessionService,
       new AccountSessionIssuer(
@@ -110,14 +114,19 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
       },
     ]);
 
-    deleteMany.mockResolvedValueOnce({ count: 1 });
+    deletePasskey.mockResolvedValueOnce('deleted');
     await expect(
       service.deletePasskey(accountId, passkeyId),
     ).resolves.toBeUndefined();
 
-    deleteMany.mockResolvedValueOnce({ count: 0 });
+    deletePasskey.mockResolvedValueOnce('not_found');
     await expect(service.deletePasskey(accountId, passkeyId)).rejects.toThrow(
       NotFoundException,
+    );
+
+    deletePasskey.mockResolvedValueOnce('last_login_method');
+    await expect(service.deletePasskey(accountId, passkeyId)).rejects.toThrow(
+      BadRequestException,
     );
   });
 

@@ -1,7 +1,10 @@
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { createDeepPrismaMock } from '../../testing/prisma-mock.helper';
 import { AccountOAuthRepository } from './account-oauth.repository';
-import { MAX_OAUTH_ACCOUNTS_PER_ACCOUNT } from './account.repository';
+import {
+  MAX_OAUTH_ACCOUNTS_PER_ACCOUNT,
+  MAX_PASSKEYS_PER_ACCOUNT,
+} from './account.repository';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
 
 describe('AccountOAuthRepository (jest-mock-extended)', () => {
@@ -64,14 +67,9 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
         email: 'elena@covenant.dev',
       }),
     ).toBe('conflict');
-
-    await repo.deleteGoogleLinks(accountId);
-    expect(prisma.accountOAuthAccount.deleteMany).toHaveBeenCalledWith({
-      where: { accountId, provider: 'google' },
-    });
   });
 
-  it('creates Google account with OutboxEvent, maps P2002 to conflict, and applies explicit take on unlink lookup', async () => {
+  it('creates Google account with OutboxEvent and maps P2002 to conflict', async () => {
     const prisma = createDeepPrismaMock();
     prisma.$transaction.mockImplementation((fn) =>
       (fn as (tx: typeof prisma) => Promise<unknown>)(prisma),
@@ -136,19 +134,56 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
         outboxEvent,
       }),
     ).rejects.toThrow('DB connection lost');
+  });
 
-    prisma.account.findUnique.mockResolvedValueOnce(null);
-    await repo.findUnlinkCandidates(accountId);
-    expect(prisma.account.findUnique).toHaveBeenCalledWith({
+  it('locks the account and unlinks Google only when another login method stays', async () => {
+    const prisma = createDeepPrismaMock();
+    prisma.$transaction.mockImplementation((fn) =>
+      (fn as (tx: typeof prisma) => Promise<unknown>)(prisma),
+    );
+    prisma.$queryRaw.mockResolvedValue([{ id: accountId }] as never);
+    prisma.accountOAuthAccount.deleteMany.mockResolvedValue({ count: 1 });
+    const repo = new AccountOAuthRepository(prisma);
+    const methods = (
+      passwordHash: string | null,
+      passkeys: number,
+      providers: readonly string[],
+    ) =>
+      ({
+        passwordHash,
+        passkeys: Array.from({ length: passkeys }, (_, i) => ({
+          id: `pk-${i}`,
+        })),
+        oauthAccounts: providers.map((provider) => ({ provider })),
+      }) as never;
+
+    prisma.account.findUnique.mockResolvedValueOnce(
+      methods(null, 0, ['google']),
+    );
+    expect(await repo.unlinkGoogleIfOtherAuth(accountId)).toBe('no_other_auth');
+    expect(prisma.accountOAuthAccount.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.account.findUnique).toHaveBeenLastCalledWith({
       where: { id: accountId },
       select: {
         passwordHash: true,
-        passkeys: { select: { id: true }, take: 1 },
+        passkeys: { select: { id: true }, take: MAX_PASSKEYS_PER_ACCOUNT },
         oauthAccounts: {
-          select: { id: true, provider: true },
+          select: { provider: true },
           take: MAX_OAUTH_ACCOUNTS_PER_ACCOUNT,
         },
       },
     });
+
+    prisma.account.findUnique.mockResolvedValueOnce(
+      methods(null, 1, ['google']),
+    );
+    expect(await repo.unlinkGoogleIfOtherAuth(accountId)).toBe('unlinked');
+    expect(prisma.accountOAuthAccount.deleteMany).toHaveBeenCalledWith({
+      where: { accountId, provider: 'google' },
+    });
+
+    prisma.$queryRaw.mockResolvedValueOnce([] as never);
+    expect(await repo.unlinkGoogleIfOtherAuth(accountId)).toBe('not_found');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
   });
 });

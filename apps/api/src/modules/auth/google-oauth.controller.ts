@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Query,
   Req,
   Res,
@@ -14,6 +15,7 @@ import {
   GoogleOAuthCallbackQuerySchema,
   type GoogleOAuthStartQuery,
   GoogleOAuthStartQuerySchema,
+  formatUnknownError,
 } from '@covenant/shared';
 import type { Request, Response } from 'express';
 import {
@@ -25,6 +27,7 @@ import { Roles, Scopes } from '../../common/decorators/rbac.decorator';
 import { readSessionCookie } from '../../common/guards/session-auth.guard';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { GoogleOAuthService } from './google-oauth.service';
 import {
   clearOAuthBindCookie,
@@ -33,11 +36,14 @@ import {
 } from './session-cookies.util';
 import { SessionService } from './session.service';
 
+const LOG_CONTEXT = 'GoogleOAuthController';
+
 @Controller('auth/google')
 export class GoogleOAuthController {
   constructor(
     private readonly googleOAuth: GoogleOAuthService,
     private readonly sessionService: SessionService,
+    @Optional() private readonly logger?: StructuredLoggerService,
   ) {}
 
   @Public()
@@ -121,7 +127,15 @@ export class GoogleOAuthController {
       }
 
       res.redirect(outcome.redirectUrl);
-    } catch {
+    } catch (error) {
+      this.logger?.warn(
+        {
+          message: 'Falha no callback do login com Google.',
+          traceId: req.traceId ?? null,
+          reason: formatUnknownError(error),
+        },
+        LOG_CONTEXT,
+      );
       res.redirect(
         this.googleOAuth.buildFrontendErrorRedirect('google_auth_failed'),
       );

@@ -66,10 +66,12 @@ export class WorldPerfStore implements OnDestroy {
   open(): void {
     this.visible.set(true);
     this.refreshNow();
+    this.startPolling();
   }
 
   close(): void {
     this.visible.set(false);
+    this.stopPolling();
   }
 
   toggle(): void {
@@ -85,9 +87,7 @@ export class WorldPerfStore implements OnDestroy {
 
     this.startObservers();
     this.refreshNow();
-    this.pollHandle = setInterval(() => {
-      if (this.visible()) this.refreshNow();
-    }, 250);
+    if (this.visible()) this.startPolling();
     (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf = {
       getReport: () => this.buildReport(),
       reset: () => this.resetSession(),
@@ -111,9 +111,19 @@ export class WorldPerfStore implements OnDestroy {
     this.longTaskObserver?.disconnect();
     this.pressureObserver?.disconnect();
     this.longTaskObserver = this.pressureObserver = null;
+    this.stopPolling();
+    if (this.isBrowser) delete (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf;
+  }
+
+  /** O painel só atualiza a cada 250 ms enquanto está aberto e há um mundo ligado. */
+  private startPolling(): void {
+    if (!this.isBrowser || !this.sampler || this.pollHandle !== null) return;
+    this.pollHandle = setInterval(() => this.refreshNow(), 250);
+  }
+
+  private stopPolling(): void {
     if (this.pollHandle !== null) clearInterval(this.pollHandle);
     this.pollHandle = null;
-    if (this.isBrowser) delete (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf;
   }
 
   buildReport(): WorldPerfReport | null {

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   type AccountProfile,
@@ -16,6 +16,12 @@ import {
   SESSION_REPOSITORY,
   type SessionRepository,
 } from './auth-storage.ports';
+import {
+  accountSessionsKey,
+  loadAccountSessions,
+  sessionKey,
+} from './session-index.util';
+import { SessionRevocationNotifier } from './session-revocation.notifier';
 
 export interface SessionAccountRecord {
   readonly id: string;
@@ -49,6 +55,7 @@ export class SessionService {
     private readonly redis: SessionRepository,
     private readonly crypto: CryptoService,
     private readonly config: ConfigService<ApiEnvConfig, true>,
+    @Optional() private readonly revocations?: SessionRevocationNotifier,
   ) {}
 
   getCookieNames(): {
@@ -119,9 +126,9 @@ export class SessionService {
       createdAt: new Date().toISOString(),
     };
 
-    await this.redis.setJsonEx(this.sessionKey(sidHash), ttlSec, session);
+    await this.redis.setJsonEx(sessionKey(sidHash), ttlSec, session);
     await this.redis.addToSetWithTtl(
-      this.accountSessionsKey(input.accountId),
+      accountSessionsKey(input.accountId),
       sidHash,
       ttlSec + 60,
     );
@@ -137,7 +144,7 @@ export class SessionService {
     }
 
     const sidHash = this.crypto.sha256Hex(rawSid);
-    return this.redis.getJson<ActiveRedisSession>(this.sessionKey(sidHash));
+    return this.redis.getJson<ActiveRedisSession>(sessionKey(sidHash));
   }
 
   toAccountProfile(row: SessionAccountRecord): AccountProfile {
@@ -196,16 +203,16 @@ export class SessionService {
     };
     const ttlSec = this.getSessionTtlSec();
 
-    await this.redis.delKeys(this.sessionKey(current.sidHash));
+    await this.redis.delKeys(sessionKey(current.sidHash));
     if (typeof this.redis.removeSetMembers === 'function') {
       await this.redis.removeSetMembers(
-        this.accountSessionsKey(current.accountId),
+        accountSessionsKey(current.accountId),
         current.sidHash,
       );
     }
-    await this.redis.setJsonEx(this.sessionKey(nextSidHash), ttlSec, promoted);
+    await this.redis.setJsonEx(sessionKey(nextSidHash), ttlSec, promoted);
     await this.redis.addToSetWithTtl(
-      this.accountSessionsKey(current.accountId),
+      accountSessionsKey(current.accountId),
       nextSidHash,
       ttlSec + 60,
     );
@@ -216,44 +223,44 @@ export class SessionService {
     if (!rawSid || rawSid.length < 20) {
       return;
     }
-    const sidHash = this.crypto.sha256Hex(rawSid);
-    await this.redis.delKeys(this.sessionKey(sidHash));
+    const key = sessionKey(this.crypto.sha256Hex(rawSid));
+    const revoked = this.revocations
+      ? await this.redis.getJson<ActiveRedisSession>(key)
+      : null;
+    await this.redis.delKeys(key);
+    if (revoked) {
+      await this.announceFamilyEndIfLast(revoked);
+    }
   }
 
   async revokeAllForAccount(accountId: string): Promise<void> {
-    const indexKey = this.accountSessionsKey(accountId);
+    const indexKey = accountSessionsKey(accountId);
     const sidHashes = await this.redis.getSetMembers(indexKey);
-    const keysToDelete = sidHashes.map((sidHash) => this.sessionKey(sidHash));
+    const keysToDelete = sidHashes.map((sidHash) => sessionKey(sidHash));
     keysToDelete.push(indexKey);
     await this.redis.delKeys(...keysToDelete);
+    this.revocations?.publish({ kind: 'account', accountId });
   }
 
   async revokeOtherSessionsForAccount(
     accountId: string,
     currentFamilyId: string,
   ): Promise<number> {
-    const indexKey = this.accountSessionsKey(accountId);
-    const sidHashes = await this.redis.getSetMembers(indexKey);
+    const indexKey = accountSessionsKey(accountId);
     const keysToDelete: string[] = [];
     const membersToRemove: string[] = [];
     let revokedCount = 0;
 
-    const entries = await Promise.all(
-      sidHashes.map(async (sidHash) => ({
-        sidHash,
-        session: await this.redis.getJson<ActiveRedisSession>(
-          this.sessionKey(sidHash),
-        ),
-      })),
-    );
-
-    for (const { sidHash, session } of entries) {
+    for (const {
+      sidHash,
+      session,
+    } of await loadAccountSessions<ActiveRedisSession>(this.redis, accountId)) {
       if (!session) {
         membersToRemove.push(sidHash);
         continue;
       }
       if (session.familyId !== currentFamilyId) {
-        keysToDelete.push(this.sessionKey(sidHash));
+        keysToDelete.push(sessionKey(sidHash));
         membersToRemove.push(sidHash);
         revokedCount += 1;
       }
@@ -261,14 +268,36 @@ export class SessionService {
 
     await this.redis.delKeys(...keysToDelete);
     await this.redis.removeSetMembers?.(indexKey, ...membersToRemove);
+    this.revocations?.publish({
+      kind: 'other-families',
+      accountId,
+      keepFamilyId: currentFamilyId,
+    });
     return revokedCount;
   }
 
-  private sessionKey(sidHash: string): string {
-    return `sess:${sidHash}`;
-  }
-
-  private accountSessionsKey(accountId: string): string {
-    return `account_sessions:${accountId}`;
+  /**
+   * A rotação (refresh, promoção de MFA) cria a sessão nova antes de apagar a
+   * antiga, então a família continua viva e nada é anunciado. No logout não
+   * sobra sessão da família, e as conexões dela precisam cair.
+   */
+  private async announceFamilyEndIfLast(
+    revoked: ActiveRedisSession,
+  ): Promise<void> {
+    const siblings = await loadAccountSessions<ActiveRedisSession>(
+      this.redis,
+      revoked.accountId,
+    );
+    const familyAlive = siblings.some(
+      ({ session }) => session?.familyId === revoked.familyId,
+    );
+    if (familyAlive) {
+      return;
+    }
+    this.revocations?.publish({
+      kind: 'family',
+      accountId: revoked.accountId,
+      familyId: revoked.familyId,
+    });
   }
 }

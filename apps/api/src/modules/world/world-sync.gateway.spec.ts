@@ -1,5 +1,6 @@
 import { WORLD_SYNC_SOCKET_EVENTS } from '@covenant/shared';
 import type { Server } from 'socket.io';
+import { SessionRevocationNotifier } from '../auth/session-revocation.notifier';
 import type { SessionService } from '../auth/session.service';
 import {
   WorldSocketSessionResolver,
@@ -16,6 +17,7 @@ const ACCOUNT = {
   accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
   username: 'viajante',
   role: 'PLAYER' as const,
+  familyId: 'family-1',
 };
 
 function createSocket(headers: Record<string, string | undefined>) {
@@ -63,15 +65,31 @@ function createGateway(account: typeof ACCOUNT | null) {
       mapId: 'porto-alvor',
     }),
   };
+  const revocations = new SessionRevocationNotifier();
   const gateway = new WorldSyncGateway(
     resolver as unknown as WorldSocketSessionResolver,
     sync as unknown as WorldSyncService,
+    revocations,
   );
   const serverEmit = jest.fn();
+  const disconnectSockets = jest.fn();
+  const except = jest.fn().mockReturnValue({ disconnectSockets });
+  const roomIn = jest.fn().mockReturnValue({ disconnectSockets, except });
   gateway.server = {
     to: jest.fn().mockReturnValue({ emit: serverEmit }),
+    in: roomIn,
+    use: jest.fn(),
   } as unknown as Server;
-  return { gateway, resolver, sync, serverEmit };
+  return {
+    gateway,
+    resolver,
+    sync,
+    serverEmit,
+    revocations,
+    roomIn,
+    except,
+    disconnectSockets,
+  };
 }
 
 describe('WorldSyncGateway (/ws/world-sync)', () => {
@@ -244,5 +262,70 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     await gateway.handleJoin(typed, { mapId: 'porto-alvor' });
     expect(sync.leave).toHaveBeenCalledWith(socket.id);
     expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it('puts each socket in its account and session family rooms', async () => {
+    const { gateway } = createGateway(ACCOUNT);
+    const { socket, typed } = createSocket({ cookie: 'c=1' });
+    await gateway.handleConnection(typed);
+    expect(socket.join).toHaveBeenCalledWith([
+      `account:${ACCOUNT.accountId}`,
+      'family:family-1',
+    ]);
+  });
+
+  it('drops world sockets when the session is revoked (logout, password reset, LGPD, other devices)', () => {
+    const { gateway, revocations, roomIn, except, disconnectSockets } =
+      createGateway(ACCOUNT);
+    gateway.afterInit(gateway.server as Server);
+
+    revocations.publish({ kind: 'account', accountId: ACCOUNT.accountId });
+    expect(roomIn).toHaveBeenLastCalledWith(`account:${ACCOUNT.accountId}`);
+
+    revocations.publish({
+      kind: 'family',
+      accountId: ACCOUNT.accountId,
+      familyId: 'family-1',
+    });
+    expect(roomIn).toHaveBeenLastCalledWith('family:family-1');
+
+    revocations.publish({
+      kind: 'other-families',
+      accountId: ACCOUNT.accountId,
+      keepFamilyId: 'family-1',
+    });
+    expect(roomIn).toHaveBeenLastCalledWith(`account:${ACCOUNT.accountId}`);
+    expect(except).toHaveBeenCalledWith('family:family-1');
+    expect(disconnectSockets).toHaveBeenCalledTimes(3);
+    expect(disconnectSockets).toHaveBeenCalledWith(true);
+
+    gateway.onModuleDestroy();
+    revocations.publish({ kind: 'account', accountId: ACCOUNT.accountId });
+    expect(disconnectSockets).toHaveBeenCalledTimes(3);
+  });
+
+  it('runs two world:join on the same socket one after the other', async () => {
+    const { gateway, sync } = createGateway(ACCOUNT);
+    const { socket, typed } = createSocket({ cookie: 'c=1' });
+    await gateway.handleConnection(typed);
+    const firstResult: unknown = await sync.join();
+    sync.join.mockClear();
+    let releaseFirst: () => void = () => undefined;
+    sync.join.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = () => resolve(firstResult);
+        }),
+    );
+
+    const first = gateway.handleJoin(typed, { mapId: 'porto-alvor' });
+    const second = gateway.handleJoin(typed, { mapId: 'porto-alvor' });
+    await Promise.resolve();
+    expect(sync.join).toHaveBeenCalledTimes(1);
+
+    releaseFirst();
+    await Promise.all([first, second]);
+    expect(sync.join).toHaveBeenCalledTimes(2);
+    expect(socket.leave).toHaveBeenCalledWith(buildMapRoom('porto-alvor'));
   });
 });

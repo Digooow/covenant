@@ -10,6 +10,15 @@ import {
   MAX_OAUTH_ACCOUNTS_PER_ACCOUNT,
 } from './account.repository';
 
+// P2002: violou um @@unique. Com @@unique([accountId, provider]), dois vínculos
+// Google simultâneos na mesma conta também caem aqui em vez de virar 500.
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
 export interface CreatedGoogleAccountRecord {
   readonly id: string;
   readonly username: string;
@@ -90,15 +99,21 @@ export class AccountOAuthRepository {
     readonly accountId: string;
     readonly providerAccountId: string;
     readonly email: string;
-  }): Promise<void> {
-    await this.prisma.accountOAuthAccount.create({
-      data: {
-        accountId: params.accountId,
-        provider: 'google',
-        providerAccountId: params.providerAccountId,
-        email: params.email,
-      },
-    });
+  }): Promise<'created' | 'conflict'> {
+    try {
+      await this.prisma.accountOAuthAccount.create({
+        data: {
+          accountId: params.accountId,
+          provider: 'google',
+          providerAccountId: params.providerAccountId,
+          email: params.email,
+        },
+      });
+      return 'created';
+    } catch (error) {
+      if (isUniqueViolation(error)) return 'conflict';
+      throw error;
+    }
   }
 
   async createGoogleAccountWithOutbox(params: {
@@ -137,12 +152,7 @@ export class AccountOAuthRepository {
 
       return { status: 'created', account };
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        return { status: 'conflict' };
-      }
+      if (isUniqueViolation(error)) return { status: 'conflict' };
       throw error;
     }
   }

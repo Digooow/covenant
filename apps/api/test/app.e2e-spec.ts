@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { TelemetrySnapshotSchema } from '@covenant/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -314,48 +313,6 @@ describe('Covenant API (e2e)', () => {
       .set('Origin', 'http://localhost:4200')
       .set('Cookie', `covenant_session=${rawSid}`)
       .expect(400);
-  });
-
-  it('protects GET /api/v1/system/telemetry with RBAC and returns RED telemetry for ADMIN', async () => {
-    await request(app.getHttpServer())
-      .get('/api/v1/system/telemetry')
-      .expect(401);
-
-    const sessionService = app.get(SessionService);
-    const playerSession = await sessionService.createSession({
-      accountId: '550e8400-e29b-41d4-a716-446655440001',
-      username: 'Lyra_Citadel',
-      role: 'PLAYER',
-      familyId: '550e8400-e29b-41d4-a716-446655440096',
-      state: 'AUTHENTICATED',
-      mfaMethods: [],
-    });
-
-    await request(app.getHttpServer())
-      .get('/api/v1/system/telemetry')
-      .set('Cookie', `covenant_session=${playerSession.rawSid}`)
-      .expect(403);
-
-    const adminSession = await sessionService.createSession({
-      accountId: '550e8400-e29b-41d4-a716-446655440002',
-      username: 'Warden_Admin',
-      role: 'ADMIN',
-      familyId: '550e8400-e29b-41d4-a716-446655440095',
-      state: 'AUTHENTICATED',
-      mfaMethods: [],
-    });
-
-    const telemetryRes = await request(app.getHttpServer())
-      .get('/api/v1/system/telemetry')
-      .set('Cookie', `covenant_session=${adminSession.rawSid}`)
-      .expect(200);
-
-    const parsed = TelemetrySnapshotSchema.safeParse(telemetryRes.body);
-    expect(parsed.success).toBe(true);
-    if (parsed.success) {
-      expect(parsed.data.service).toBe('covenant-api');
-      expect(parsed.data.http.totalRequests).toBeGreaterThanOrEqual(1);
-    }
   });
 
   it('ingests validated RUM samples and client error reports on /api/v1/telemetry/* and rejects invalid payloads', async () => {

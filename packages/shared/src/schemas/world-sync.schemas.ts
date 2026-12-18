@@ -156,22 +156,3 @@ export const WorldTeleportedSchema = z.object({
 });
 
 export type WorldTeleported = z.infer<typeof WorldTeleportedSchema>;
-
-export const WorldPresenceEventTypeSchema = z.enum([
-  'world.presence.joined',
-  'world.presence.left',
-]);
-
-export type WorldPresenceEventType = z.infer<typeof WorldPresenceEventTypeSchema>;
-
-export const WorldPresenceEventSchema = z.object({
-  eventId: z.uuid(),
-  eventType: WorldPresenceEventTypeSchema,
-  accountId: z.uuid(),
-  username: z.string().min(1).max(32),
-  mapId: WorldMapIdSchema,
-  occurredAt: z.iso.datetime(),
-  traceId: z.string().nullable(),
-});
-
-export type WorldPresenceEvent = z.infer<typeof WorldPresenceEventSchema>;

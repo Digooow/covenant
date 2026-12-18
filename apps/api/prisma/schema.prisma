@@ -81,6 +81,8 @@ model RefreshToken {
 
   @@index([accountId, revokedAt, expiresAt])
   @@index([familyId])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 model MfaBackupCode {
@@ -106,7 +108,7 @@ model AccountOAuthAccount {
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
-  @@index([accountId])
+  @@unique([accountId, provider])
 }
 
 model AccountPasskey {
@@ -139,6 +141,8 @@ model OutboxEvent {
   createdAt     DateTime     @default(now()) @db.Timestamptz(6)
   processedAt   DateTime?    @db.Timestamptz(6)
   nextRetryAt   DateTime?    @db.Timestamptz(6)
+
+  @@index([status, createdAt])
 }
 
 model AuditLog {
@@ -262,4 +266,5 @@ model Book {
 
   @@index([authorAccountId, updatedAt(sort: Desc), id])
   @@index([status, publishedAt(sort: Desc), id])
+  @@index([authorCharacterId])
 }

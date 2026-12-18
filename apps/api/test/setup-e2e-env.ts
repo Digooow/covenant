@@ -24,6 +24,7 @@ const DEFAULT_E2E_ENV: Readonly<Record<string, string>> = {
   AI_PROVIDER_MODE: 'deterministic',
   LANGGRAPH_CHECKPOINTER: 'memory',
   MCP_TRANSPORT_MODE: 'in-memory',
+  DEVKIT_AGENT_ENABLED: 'true',
 };
 
 for (const [key, value] of Object.entries(DEFAULT_E2E_ENV)) {

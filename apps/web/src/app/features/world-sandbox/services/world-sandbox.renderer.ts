@@ -205,6 +205,7 @@ async function assembleWorld(
     shadows,
     remotes: createRemoteAvatarsView(kit),
     stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
+    freeFlight: options.freeFlight,
     look: worldLook,
   };
 }

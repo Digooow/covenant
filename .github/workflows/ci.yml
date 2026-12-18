@@ -292,8 +292,8 @@ jobs:
         with:
           category: '/language:javascript-typescript'
           output: codeql-results
-          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}
-          upload-database: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'true' || 'false' }}
+          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}
+          upload-database: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'true' || 'false' }}
 
       - name: Enforce CodeQL SARIF zero-finding gate
         run: node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results

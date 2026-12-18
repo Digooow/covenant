@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  validateS3Env,
+  validateUnpooledDatabaseUrl,
+} from './env-refinements.util';
 
 const BooleanFalseDefaultSchema = z
   .enum(['true', 'false'])
@@ -9,43 +13,6 @@ const BooleanTrueDefaultSchema = z
   .enum(['true', 'false'])
   .default('true')
   .transform((value) => value === 'true');
-
-function validateS3Env(
-  env: {
-    readonly S3_ENABLED: boolean;
-    readonly S3_ENDPOINT: string;
-    readonly MINIO_ROOT_USER: string;
-    readonly MINIO_ROOT_PASSWORD: string;
-  },
-  ctx: z.RefinementCtx,
-): void {
-  if (!env.S3_ENABLED) {
-    return;
-  }
-
-  if (!z.url().safeParse(env.S3_ENDPOINT).success) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['S3_ENDPOINT'],
-      message: 'S3_ENDPOINT válido é obrigatório quando S3_ENABLED=true.',
-    });
-  }
-  if (env.MINIO_ROOT_USER.trim().length < 3) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['MINIO_ROOT_USER'],
-      message: 'MINIO_ROOT_USER é obrigatório quando S3_ENABLED=true.',
-    });
-  }
-  if (env.MINIO_ROOT_PASSWORD.trim().length < 8) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['MINIO_ROOT_PASSWORD'],
-      message:
-        'MINIO_ROOT_PASSWORD (>= 8 caracteres) é obrigatória quando S3_ENABLED=true.',
-    });
-  }
-}
 
 function validateCookieAndTransportEnv(
   env: {
@@ -91,28 +58,6 @@ function validateCookieAndTransportEnv(
       path: ['KAFKA_SASL_USERNAME'],
       message:
         'KAFKA_SASL_USERNAME e KAFKA_SASL_PASSWORD são obrigatórios quando KAFKA_SASL_MECHANISM está definido.',
-    });
-  }
-}
-
-function validateUnpooledDatabaseUrl(
-  rawUrl: string,
-  ctx: z.RefinementCtx,
-): void {
-  const unpooledUrl = rawUrl.trim();
-  if (unpooledUrl.length === 0) {
-    return;
-  }
-
-  const hasPostgresScheme =
-    unpooledUrl.startsWith('postgresql://') ||
-    unpooledUrl.startsWith('postgres://');
-  if (!z.url().safeParse(unpooledUrl).success || !hasPostgresScheme) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['DATABASE_URL_UNPOOLED'],
-      message:
-        'DATABASE_URL_UNPOOLED deve iniciar com postgresql:// ou postgres:// quando definida.',
     });
   }
 }
@@ -168,6 +113,7 @@ const ApiEnvSchema = z
           value.startsWith('redis://') || value.startsWith('rediss://'),
         'REDIS_URL deve iniciar com redis:// ou rediss://.',
       ),
+    WS_REDIS_ADAPTER: BooleanFalseDefaultSchema,
     KAFKA_BROKERS: z.string().min(1),
     KAFKA_SSL: BooleanFalseDefaultSchema,
     KAFKA_SSL_CA_PEM: z.string().optional().default(''),
@@ -227,6 +173,7 @@ const ApiEnvSchema = z
       .min(1000)
       .max(120_000)
       .default(30_000),
+    DEVKIT_AGENT_ENABLED: BooleanFalseDefaultSchema,
     RAG_ENABLED: BooleanTrueDefaultSchema,
     RAG_TOP_K: z.coerce.number().int().min(1).max(12).default(5),
     LANGGRAPH_CHECKPOINTER: z

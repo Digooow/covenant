@@ -9,7 +9,7 @@ import {
 const CONSENT_COOKIE_NAME = 'covenant_consent';
 const CONSENT_MAX_AGE_SEC = 180 * 86_400;
 const CONSENT_CHANNEL_NAME = 'covenant_consent_sync';
-export const PRIVACY_NOTICE_ACK_STORAGE_KEY = 'covenant_lgpd_ack';
+const PRIVACY_NOTICE_ACK_STORAGE_KEY = 'covenant_lgpd_ack';
 const INITIAL_NON_ESSENTIAL_STORAGE_KEYS = [
   'covenant_perf_pref',
   'covenant_cenario_ativo',

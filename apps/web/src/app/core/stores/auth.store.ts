@@ -15,6 +15,7 @@ import type {
 } from '@covenant/shared';
 import { type Observable, finalize } from 'rxjs';
 import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
+import { AuthDialogState } from './auth-dialog.state';
 import {
   AuthCrossTabSyncService,
   type OAuthCallbackParams,
@@ -23,16 +24,15 @@ import {
 } from './auth-cross-tab-sync.service';
 import {
   type AuthDialogMode,
-  type AuthMutationState,
   AuthRecoveryService,
   type GenericMessageOutcome,
   type SessionBootstrapOutcome,
   type SessionResponseOutcome,
-  type VisitorPromptContext,
   resolveAuthOutcomeError,
 } from './auth-recovery.service';
 
-export type { AuthDialogMode, AuthMutationState, VisitorPromptContext };
+export type { AuthDialogMode };
+export type { AuthMutationState, VisitorPromptContext } from './auth-recovery.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthStore implements OnDestroy {
@@ -42,10 +42,7 @@ export class AuthStore implements OnDestroy {
   private readonly accessPolicy = inject(AUTH_ACCESS_POLICY);
 
   private readonly sessionSignal = signal<AuthSessionResponse | null>(null);
-  private readonly visitorPromptSignal = signal<VisitorPromptContext | null>(null);
-  private readonly securityModalOpenSignal = signal(false);
-  private readonly pendingSecurityFeedbackSignal = signal<SecurityFeedbackBanner | null>(null);
-  private readonly mutationSignal = signal<AuthMutationState>({ status: 'idle' });
+  private readonly dialog = new AuthDialogState();
   private readonly providersSignal = signal<{ googleEnabled: boolean; webauthnEnabled: boolean }>({
     googleEnabled: false,
     webauthnEnabled: true,
@@ -67,9 +64,9 @@ export class AuthStore implements OnDestroy {
   readonly accessMode = computed<AccessMode>(() =>
     this.isAuthenticated() ? 'account' : 'visitor',
   );
-  readonly visitorPrompt = this.visitorPromptSignal.asReadonly();
-  readonly securityModalOpen = this.securityModalOpenSignal.asReadonly();
-  readonly mutationState = this.mutationSignal.asReadonly();
+  readonly visitorPrompt = this.dialog.visitorPrompt;
+  readonly securityModalOpen = this.dialog.securityModalOpen;
+  readonly mutationState = this.dialog.mutationState;
   readonly providers = this.providersSignal.asReadonly();
 
   constructor() {
@@ -93,11 +90,8 @@ export class AuthStore implements OnDestroy {
 
   restoreInitialSession = (): Promise<void> => this.initialRestorePromise ?? this.restoreSession();
 
-  consumeSecurityFeedback(): SecurityFeedbackBanner | null {
-    const current = this.pendingSecurityFeedbackSignal();
-    this.pendingSecurityFeedbackSignal.set(null);
-    return current;
-  }
+  consumeSecurityFeedback = (): SecurityFeedbackBanner | null =>
+    this.dialog.consumeSecurityFeedback();
 
   loadProviders = () =>
     this.recovery.fetchProviders().subscribe((parsed) => {
@@ -111,10 +105,10 @@ export class AuthStore implements OnDestroy {
     this.submitSessionPost('/api/v1/auth/mfa/verify', input);
 
   async loginWithPasskey(email?: string): Promise<void> {
-    if (!this.beginSubmitting()) return;
+    if (!this.dialog.beginSubmitting()) return;
     const outcome = await this.recovery.authenticateWithPasskey(email);
     if ('customError' in outcome) {
-      this.setMutationError(outcome.customError);
+      this.dialog.fail(outcome.customError);
       return;
     }
     this.handleSessionOutcome(outcome);
@@ -126,18 +120,16 @@ export class AuthStore implements OnDestroy {
   };
 
   resolveGoogleStartUrl = () =>
-    buildGoogleOAuthStartUrl(
-      this.visitorPromptSignal()?.targetRoute ?? globalThis.location?.pathname,
-    );
+    buildGoogleOAuthStartUrl(this.dialog.targetRoute() ?? globalThis.location?.pathname);
 
   verifyEmailOtp(input: VerifyEmailOtpInput): void {
-    if (!this.beginSubmitting()) return;
-    const targetRoute = this.visitorPromptSignal()?.targetRoute;
+    if (!this.dialog.beginSubmitting()) return;
+    const targetRoute = this.dialog.targetRoute();
 
     this.recovery.verifyEmailOtp(input).subscribe((outcome) => {
       const errorMsg = resolveAuthOutcomeError(outcome, 'Resposta inválida do servidor.');
       if (errorMsg) {
-        this.setMutationError(errorMsg);
+        this.dialog.fail(errorMsg);
         return;
       }
       const current = this.sessionSignal();
@@ -147,8 +139,7 @@ export class AuthStore implements OnDestroy {
           account: { ...current.account, emailVerifiedAt: new Date().toISOString() },
         });
       }
-      this.mutationSignal.set({ status: 'idle' });
-      this.visitorPromptSignal.set(null);
+      this.dialog.dismissPrompt();
       if (targetRoute) void this.router.navigateByUrl(targetRoute);
     });
   }
@@ -171,7 +162,7 @@ export class AuthStore implements OnDestroy {
   logout(): void {
     const epoch = ++this.sessionEpoch;
     this.clearLocalSessionState();
-    this.mutationSignal.set({ status: 'idle' });
+    this.dialog.settle();
     this.crossTabSync.broadcast({ type: 'logout' });
     this.recovery.postLogout().subscribe({
       next: () => (this.sessionEpoch === epoch ? this.sessionSignal.set(null) : undefined),
@@ -185,41 +176,21 @@ export class AuthStore implements OnDestroy {
     this.requestAccountAccess(
       'Verificação em 2 Etapas (2FA)',
       'Sua sessão está em estado MFA_PENDING. Confirme com seu Authenticator App, código de backup ou Passkey.',
-      this.visitorPromptSignal()?.targetRoute,
+      this.dialog.targetRoute(),
       'mfa-challenge',
     );
 
-  requestAccountAccess(
+  requestAccountAccess = (
     title: string,
     description: string,
     targetRoute?: string,
     initialMode?: AuthDialogMode,
-  ): void {
-    this.mutationSignal.set({ status: 'idle' });
-    this.visitorPromptSignal.set({ title, description, targetRoute, initialMode });
-  }
+  ): void => this.dialog.requestAccess(title, description, targetRoute, initialMode);
 
-  dismissVisitorPrompt(): void {
-    this.mutationSignal.set({ status: 'idle' });
-    this.visitorPromptSignal.set(null);
-  }
-
-  openSecuritySettings = () => this.securityModalOpenSignal.set(true);
-  closeSecuritySettings = () => this.securityModalOpenSignal.set(false);
-
-  clearMutationFeedback(): void {
-    const status = this.mutationSignal().status;
-    if (status === 'error' || status === 'success') this.mutationSignal.set({ status: 'idle' });
-  }
-
-  private beginSubmitting(): boolean {
-    if (this.mutationSignal().status === 'submitting') return false;
-    this.mutationSignal.set({ status: 'submitting' });
-    return true;
-  }
-
-  private readonly setMutationError = (message: string) =>
-    this.mutationSignal.set({ status: 'error', message });
+  dismissVisitorPrompt = () => this.dialog.dismissPrompt();
+  openSecuritySettings = () => this.dialog.openSecurity();
+  closeSecuritySettings = () => this.dialog.closeSecurity();
+  clearMutationFeedback = () => this.dialog.clearFeedback();
 
   private applyBootstrapResult(
     parsed: SessionBootstrapOutcome,
@@ -244,24 +215,23 @@ export class AuthStore implements OnDestroy {
 
   private clearLocalSessionState(): void {
     this.sessionSignal.set(null);
-    this.visitorPromptSignal.set(null);
-    this.securityModalOpenSignal.set(false);
+    this.dialog.reset();
   }
 
   private submitSessionPost(url: string, body: unknown): void {
-    if (!this.beginSubmitting()) return;
+    if (!this.dialog.beginSubmitting()) return;
     this.recovery.postSession(url, body).subscribe((outcome) => this.handleSessionOutcome(outcome));
   }
 
   private runMessageMutation(obs: Observable<GenericMessageOutcome>, onSuccess?: () => void): void {
-    if (!this.beginSubmitting()) return;
+    if (!this.dialog.beginSubmitting()) return;
     obs.subscribe((outcome) => {
       const errorMsg = resolveAuthOutcomeError(outcome, 'Resposta inválida do servidor.');
       if (errorMsg || 'httpError' in outcome || !outcome.success) {
-        this.setMutationError(errorMsg ?? 'Resposta inválida do servidor.');
+        this.dialog.fail(errorMsg ?? 'Resposta inválida do servidor.');
         return;
       }
-      this.mutationSignal.set({ status: 'success', message: outcome.data.message });
+      this.dialog.succeed(outcome.data.message);
       onSuccess?.();
     });
   }
@@ -275,10 +245,7 @@ export class AuthStore implements OnDestroy {
       return;
     }
     const feedback = this.crossTabSync.resolveAuthenticatedOAuthFeedback(oauthReturn);
-    if (feedback) {
-      this.pendingSecurityFeedbackSignal.set(feedback);
-      this.openSecuritySettings();
-    }
+    if (feedback) this.dialog.queueSecurityFeedback(feedback);
   }
 
   private handleSessionOutcome(outcome: SessionResponseOutcome): void {
@@ -287,18 +254,18 @@ export class AuthStore implements OnDestroy {
       'Resposta de sessão inválida recebida do servidor.',
     );
     if (errorMsg || 'httpError' in outcome || !outcome.success) {
-      this.setMutationError(errorMsg ?? 'Resposta de sessão inválida recebida do servidor.');
+      this.dialog.fail(errorMsg ?? 'Resposta de sessão inválida recebida do servidor.');
       return;
     }
 
-    const targetRoute = this.visitorPromptSignal()?.targetRoute;
+    const targetRoute = this.dialog.targetRoute();
     this.applySessionAndBroadcast(outcome.data);
-    this.mutationSignal.set({ status: 'idle' });
+    this.dialog.settle();
     if (outcome.data.sessionState === 'MFA_PENDING') {
       this.openMfaChallengePrompt();
       return;
     }
-    this.visitorPromptSignal.set(null);
+    this.dialog.closePrompt();
     if (targetRoute) void this.router.navigateByUrl(targetRoute);
   }
 
@@ -309,7 +276,7 @@ export class AuthStore implements OnDestroy {
       undefined,
       'login',
     );
-    this.setMutationError(this.crossTabSync.mapOAuthErrorCode(errorCode));
+    this.dialog.fail(this.crossTabSync.mapOAuthErrorCode(errorCode));
   }
 
   private async executeRefresh(): Promise<boolean> {

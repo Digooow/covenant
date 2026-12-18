@@ -9,7 +9,6 @@ on:
       - '.claude/**'
       - '.agents/**'
       - '.gemini/**'
-      - 'assets/krita-imagens/**'
   pull_request:
     branches: [main]
     paths-ignore:
@@ -18,7 +17,6 @@ on:
       - '.claude/**'
       - '.agents/**'
       - '.gemini/**'
-      - 'assets/krita-imagens/**'
   workflow_dispatch:
 
 permissions:

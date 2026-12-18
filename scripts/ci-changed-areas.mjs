@@ -11,7 +11,7 @@ const NULL_SHA = /^0+$/;
 
 const WEB_ONLY_PREFIXES = ['apps/web/'];
 const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
-const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/', 'assets/krita-imagens/'];
+const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/'];
 const API_IMAGE_DOCS = new Set(['AGENTS.md', 'README.md']);
 const API_SHARED_WEB_FILES = new Set(['apps/web/src/styles/_tokens.scss']);
 

@@ -38,6 +38,43 @@ export interface AdminOverviewStats {
   }>;
 }
 
+interface OverviewCountRow {
+  readonly total: bigint;
+  readonly verified: bigint;
+  readonly mfa: bigint;
+  readonly privileged: bigint;
+  readonly new24h: bigint;
+  readonly new7d: bigint;
+  readonly new30d: bigint;
+  readonly characters: bigint;
+  readonly books: bigint;
+  readonly devkit_threads: bigint;
+  readonly pending: bigint;
+  readonly published: bigint;
+  readonly failed: bigint;
+}
+
+function toOverviewCounts(
+  row: OverviewCountRow | undefined,
+): Omit<AdminOverviewStats, 'dailySignups'> {
+  const n = (value: bigint | undefined) => Number(value ?? 0);
+  return {
+    accountsTotal: n(row?.total),
+    accountsVerified: n(row?.verified),
+    accountsMfa: n(row?.mfa),
+    accountsPrivileged: n(row?.privileged),
+    new24h: n(row?.new24h),
+    new7d: n(row?.new7d),
+    new30d: n(row?.new30d),
+    charactersTotal: n(row?.characters),
+    booksTotal: n(row?.books),
+    devkitThreadsTotal: n(row?.devkit_threads),
+    outboxPending: n(row?.pending),
+    outboxPublished: n(row?.published),
+    outboxFailed: n(row?.failed),
+  };
+}
+
 @Injectable()
 export class AdminRepository {
   constructor(
@@ -54,60 +91,47 @@ export class AdminRepository {
     });
   }
 
+  /**
+   * Todas as contagens do painel saem de uma única consulta (COUNT ... FILTER),
+   * em vez de 13 COUNTs em paralelo disputando o pool de conexões do Neon.
+   */
   async getOverviewStats(): Promise<AdminOverviewStats> {
     const now = Date.now();
     const dayAgo = new Date(now - 86_400_000);
     const weekAgo = new Date(now - 7 * 86_400_000);
     const monthAgo = new Date(now - 30 * 86_400_000);
 
-    const [
-      accountsTotal,
-      accountsVerified,
-      accountsMfa,
-      accountsPrivileged,
-      new24h,
-      new7d,
-      new30d,
-      charactersTotal,
-      booksTotal,
-      devkitThreadsTotal,
-      outboxPending,
-      outboxPublished,
-      outboxFailed,
-      dailySignups,
-    ] = await Promise.all([
-      this.prisma.account.count(),
-      this.prisma.account.count({ where: { emailVerifiedAt: { not: null } } }),
-      this.prisma.account.count({ where: { mfaEnabled: true } }),
-      this.prisma.account.count({ where: { role: { not: 'PLAYER' } } }),
-      this.prisma.account.count({ where: { createdAt: { gte: dayAgo } } }),
-      this.prisma.account.count({ where: { createdAt: { gte: weekAgo } } }),
-      this.prisma.account.count({ where: { createdAt: { gte: monthAgo } } }),
-      this.prisma.character.count(),
-      this.prisma.book.count(),
-      this.prisma.devkitAgentThread.count(),
-      this.prisma.outboxEvent.count({ where: { status: 'PENDING' } }),
-      this.prisma.outboxEvent.count({ where: { status: 'PUBLISHED' } }),
-      this.prisma.outboxEvent.count({ where: { status: 'FAILED' } }),
+    const [rows, dailySignups] = await Promise.all([
+      this.prisma.$queryRaw<OverviewCountRow[]>`
+        SELECT
+          a.total, a.verified, a.mfa, a.privileged, a.new24h, a.new7d, a.new30d,
+          (SELECT COUNT(*) FROM "Character")::bigint AS characters,
+          (SELECT COUNT(*) FROM "Book")::bigint AS books,
+          (SELECT COUNT(*) FROM "DevkitAgentThread")::bigint AS devkit_threads,
+          o.pending, o.published, o.failed
+        FROM (
+          SELECT
+            COUNT(*)::bigint AS total,
+            COUNT(*) FILTER (WHERE "emailVerifiedAt" IS NOT NULL)::bigint AS verified,
+            COUNT(*) FILTER (WHERE "mfaEnabled")::bigint AS mfa,
+            COUNT(*) FILTER (WHERE "role" <> 'PLAYER')::bigint AS privileged,
+            COUNT(*) FILTER (WHERE "createdAt" >= ${dayAgo})::bigint AS new24h,
+            COUNT(*) FILTER (WHERE "createdAt" >= ${weekAgo})::bigint AS new7d,
+            COUNT(*) FILTER (WHERE "createdAt" >= ${monthAgo})::bigint AS new30d
+          FROM "Account"
+        ) a
+        CROSS JOIN (
+          SELECT
+            COUNT(*) FILTER (WHERE "status" = 'PENDING')::bigint AS pending,
+            COUNT(*) FILTER (WHERE "status" = 'PUBLISHED')::bigint AS published,
+            COUNT(*) FILTER (WHERE "status" = 'FAILED')::bigint AS failed
+          FROM "OutboxEvent"
+        ) o
+      `,
       this.fetchDailySignups(),
     ]);
 
-    return {
-      accountsTotal,
-      accountsVerified,
-      accountsMfa,
-      accountsPrivileged,
-      new24h,
-      new7d,
-      new30d,
-      charactersTotal,
-      booksTotal,
-      devkitThreadsTotal,
-      outboxPending,
-      outboxPublished,
-      outboxFailed,
-      dailySignups,
-    };
+    return { ...toOverviewCounts(rows[0]), dailySignups };
   }
 
   async listUsers(query: AdminUsersQuery): Promise<AdminUsersResponse> {

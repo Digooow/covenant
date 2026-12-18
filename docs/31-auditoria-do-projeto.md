@@ -4,6 +4,8 @@
 >
 > **Severidade:** 🔴 Alta (custo real ou risco de queda) · 🟠 Média · 🟢 Baixa.
 > **Situação:** ✅ Corrigido neste PR · ✔️ Já corrigido antes · ❓ Decisão do Rodrigo · 📋 Pendente (dá para fazer depois, sem decisão).
+>
+> **Atualização de 2026-12-18:** CI-3 e o tamanho do `docs/14` (TOK-1) foram revistos contra a `main`, e a seção [Auditoria externa de 2026-12](#auditoria-externa-de-2026-12-74-achados) traz o status dos 74 achados da auditoria de código feita com o Antigravity.
 
 ## Resumo
 
@@ -20,18 +22,18 @@
 | INF-9 | `S3_ENABLED=false` em produção (livros dão 503) | 🟠 | Funcionalidade, não custo | ❓ |
 | CI-1 | CI duplicado, sem cache, docs rodando CI inteiro | 🔴 | ~25–30% dos minutos | ✔️ PR 34 |
 | CI-2 | CodeQL em todo push de PR (~3,3 min) | 🟠 | ~400 min/mês | ❓ |
-| CI-3 | Deploy não espera o CI | 🟠 | Evita publicar código quebrado | ❓ |
+| CI-3 | Deploy não espera o CI | 🟠 | Evita publicar código quebrado | ✔️ `workflow_run` + PR 72 |
 | CI-4 | Pushes diretos na `main` | 🟠 | 48 de 57 pushes na `main` falharam no CI | ❓ |
 | CI-5 | `npm ci` repetido em 3–4 jobs (~50 s cada) | 🟢 | ~2–3 min por PR | 📋 |
 | CI-6 | SBOM e testes unitários de todas as áreas em todo PR | 🟢 | ~0,5–1 min por PR | 📋 |
 | REP-1 | 38 músicas MP3 a 320 kbps (150 MB) | 🔴 | ~100 MB a menos no site e no Git; jogador no celular baixa ~70% menos | ❓ |
 | REP-2 | Histórico do Git com 69 MB de arquivos já apagados | 🟢 | Clone mais rápido | ❓ |
 | REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Menos edição em 3 lugares | 📋 |
-| TOK-1 | `docs/14` com ~95 KB após compactação das tabelas (antes 665 KB); histórico anual ainda extenso | 🟠 | ~140 mil tokens economizados vs. antes; ainda pode ser enxugado para resumo | ✅ Compactado |
+| TOK-1 | `docs/14` com ~95 KB após compactação das tabelas (antes 665 KB; ~106 KB em 2026-12-18); histórico anual ainda extenso | 🟠 | ~140 mil tokens economizados vs. antes; ainda pode ser enxugado para resumo | ✅ Compactado |
 | TOK-2 | Leitura obrigatória de CLAUDE (14,7 KB) + AGENTS (14,0 KB) + ARCHITECTURE (27,6 KB) | 🟠 | ~14 mil tokens por thread | ❓ |
 | TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills `sonarqube-*` (existem no nível global do agente, não no repo) | 🟢 | Documentação esclarecida no doc 21 | ✅ Esclarecido |
 | TOK-4 | `verify:push` roda tudo (build, Playwright, Docker) em todo push | 🟠 | Vários minutos por push nas threads | 📋 |
-| QG-1 | Sonar Free: 44.803 linhas de 47.500 do teto local (`**/*.html` já excluído) | 🟠 | Sobram 2.697 linhas | ❓ |
+| QG-1 | Sonar Free: 44.803 linhas de 47.500 do teto local (`**/*.html` já excluído; medido em 2026-12-10) | 🟠 | Sobravam 2.697 linhas; medir de novo | ❓ |
 
 ## Infraestrutura
 
@@ -87,7 +89,7 @@
 
 - **CI-1 ✔️:** PR 34 cortou execução dupla, cancela execuções antigas, ignora mudanças só de docs, cacheia o Docker e só testa/publica a área mexida.
 - **CI-2 ❓ CodeQL:** ~3,3 min por execução e foi o 2º maior gasto (447 min em 8 dias). Opção: rodar só quando o PR abre ou muda código de `apps/`/`packages/` e uma vez por semana.
-- **CI-3 ❓ Deploy sem esperar CI:** hoje publica mesmo com o CI vermelho. Ligar o portão bloqueia deploys enquanto a `main` estiver vermelha.
+- **CI-3 ✔️ Deploy sem esperar CI:** o `deploy.yml` agora dispara por `workflow_run` e só publica quando o CI da `main` termina com sucesso (ou por `workflow_dispatch`). Desde o PR 72, o CI do merge na `main` roda os gates completos em vez de pular os testes já feitos no PR.
 - **CI-4 ❓ Pushes diretos na `main`:** os commits grandes feitos direto na `main` rodam o CI inteiro e o deploy, e foram a maior parte das falhas. Opção: sempre via PR (ou proteção de branch).
 - **CI-5 📋:** cachear `node_modules` pelo hash do `package-lock.json` e pular o `npm ci` quando bater (~1,2 GB; ganho real precisa ser medido).
 - **CI-6 📋:** gerar o SBOM só na `main`/semanal e pular os testes unitários da área que não mudou.
@@ -100,12 +102,117 @@
 
 ## Tokens e fluxo das threads
 
-- **TOK-1 ✅ `docs/14` compactado:** tinha crescido até `664,7 KB` devido ao padding de tabelas; foi compactado para `~95 KB` mantendo o changelog íntegro. Se continuar crescendo, mover o histórico de 2026 para `docs/14-arquivo-2026.md` reduz para ~10 KB.
+- **TOK-1 ✅ `docs/14` compactado:** tinha crescido até `664,7 KB` devido ao padding de tabelas; foi compactado para `~95 KB` mantendo o changelog íntegro (em 2026-12-18 está com `~106 KB`). Se continuar crescendo, mover o histórico de 2026 para `docs/14-arquivo-2026.md` reduz para ~10 KB.
 - **TOK-2 ❓ Leitura obrigatória:** `CLAUDE.md` (`14,7 KB`, carregado automaticamente), `AGENTS.md` (`14,0 KB`) e `ARCHITECTURE.md` (`27,6 KB`) somam `~56 KB` (`~14 mil` tokens por thread). Proposta: `CLAUDE.md` curto como índice, `AGENTS.md` como único livro de regras e exemplos longos lidos só sob demanda.
 - **TOK-3 ✅ Skills globais:** `sonarqube-clean-code` e `sonarqube-quality-gate` residem no perfil global do agente (`~/.gemini/config/skills/`), não em `.agents/skills/` do repositório; o [doc 21 §4](21-qualidade-de-codigo-sonarqube-e-regras.md#4-skills-preventivas-para-agentes-de-ia) já esclarece essa distinção.
 - **TOK-4 📋 `verify:push` pesado:** todo push roda build web, Playwright, auditoria de UI e build Docker, mesmo mudando só a API ou só docs, e o CI repete tudo. Proposta: usar o mesmo `scripts/ci-changed-areas.mjs` no pre-push para rodar só a área mexida.
 
 ## Qualidade
 
-- **QG-1 ❓ Teto do Sonar:** `npm run audit:sonar:loc` estima **`44.803` linhas** (`ts=44796, mts=7`), contra `47.500` do teto local (`50.000` do Sonar Free privado). Sobram **`2.697` linhas** após a exclusão de `**/*.html` (coberta localmente pelo `checkHtmlParity`). Opções quando chegar perto do teto: tornar o repositório público (Sonar sem limite), plano pago ou excluir testes/e2e da análise.
+- **QG-1 ❓ Teto do Sonar:** em 2026-12-10, `npm run audit:sonar:loc` estimava **`44.803` linhas** (`ts=44796, mts=7`), contra `47.500` do teto local (`50.000` do Sonar Free privado). Sobravam **`2.697` linhas** após a exclusão de `**/*.html` (coberta localmente pelo `checkHtmlParity`). Opções quando chegar perto do teto: tornar o repositório público (Sonar sem limite), plano pago ou excluir testes/e2e da análise.
 - **Desempenho do mundo:** `MEL-27` (laboratório `PerfHUD` + `perf:world`) e `MEL-26` (Fases 1–5 do [doc 29](29-plano-desempenho-do-mundo-3d.md)) concluídos em `2026-12-13` (restam `MEL-28` e `MEL-29`).
+
+## Auditoria externa de 2026-12 (74 achados)
+
+> Auditoria de código feita com o Antigravity e conferida contra a `main` em 2026-12-18, às 01:00 UTC (commit `8bb7bf9`, merge do #72). Nessa hora os PRs #70 e #73 a #77 ainda estavam abertos; quando forem mergeados, os itens da tabela "Em PR aberto" passam para "Corrigido na `main`". A gravidade é a leitura de 2026-12-18, não a da auditoria.
+
+**Resumo:** 20 corrigidos na `main`, 8 em PR aberto, 35 abertos e 11 errados, desatualizados ou mantidos de propósito. Os 6 críticos já estão na `main`: bypass do 2FA (#60), proxy WebSocket (#65), ordem do limitador de taxa (#62), stores sem limpeza no logout (#63), vazamento de VRAM (#66) e CI pulado no merge (#72).
+
+### Corrigido na `main` (20)
+
+| Achado | Gravidade | Onde |
+| :-- | :-: | :-- |
+| Bypass do 2FA trocando o cookie no login por passkey | Crítica | #60: `session.service.ts` exige a mesma conta e `MFA_PENDING` |
+| Proxy do Cloudflare Pages apagava `Upgrade`/`Connection` do WebSocket | Crítica | #65: `api-proxy.ts`, com spec nova |
+| Limitador de taxa rodava depois da sessão e do RBAC | Crítica | #62: `global-guard-chain.ts` (limite por IP antes da sessão) |
+| Stores root mantinham TOTP, rascunhos e threads depois do logout | Crítica | #63: `account-scope.util.ts` nos 4 stores |
+| CI pulava os testes no merge para a `main` e o deploy saía assim | Crítica | #72: `ci.yml` roda os 4 gates no merge; Actions fixadas por SHA |
+| `PBRMaterial` órfãos e templates vazando quando um `.glb` falha | Alta | #66: `world-nature-kit.view.ts` (`allSettled`) |
+| Poison pill no consumidor Kafka e `publishDlq` engolindo erro | Alta | #67: teto de 5 tentativas; `kafka.service.ts` relança |
+| Exclusão LGPD com chave Redis errada e S3 cortado em 200 objetos | Alta | #67: `account-gdpr.service.ts`; paginação em `account.repository.ts` |
+| Teclado, `M` e `Ctrl+Shift+P` agindo com o mundo minimizado | Alta | #66: checam `isConnected` |
+| Corridas de montagem do WebGL no estúdio e no mundo | Alta | #66: `mounting` virou signal |
+| `deleteDraft` podia apagar livro recém-assinado | Alta | #68: `deleteMany` com `status: 'DRAFT'` |
+| Grace de 40 ms no refresh derrubava todas as sessões | Alta | #68: polling de ~600 ms |
+| Corrida no limite de 5 personagens | Média | #68: `character.repository.ts` (`FOR UPDATE`) |
+| Retry manual do outbox sem zerar `retryCount` | Média | #67 |
+| `ensureConnected` do Redis voltava cedo em `connecting` | Média | #68: `waitForRedisReady` |
+| 401 do 2FA disparava refresh e logout nas outras abas | Média | #63: `auth.interceptor.ts` |
+| Havok WASM carregado de novo a cada cena | Média | #66: cache em `babylon-physics.util.ts` |
+| Alocações por quadro no clique-para-andar e no teclado | Média | #69 |
+| `cycleScenario`, `scenarios` e `cyclePreference` sem uso | Baixa | #69 |
+| `CHARACTER_STARTING_LEVEL`, `CHILLING_TRACK_IDS` e `BATTLE_TRACK_IDS` sem uso | Baixa | #69 |
+
+### Em PR aberto (8)
+
+| Achado | Gravidade | PR |
+| :-- | :-: | :-- |
+| Enumeração de contas e passkeys em `passkeys/login/options` | Média | #70 (ID falso fixo por e-mail) |
+| Falta `@@unique([accountId, provider])` e o `P2002` vira 500 | Média | #74 (o Neon não tem duplicados, conferido em 2026-12-17) |
+| Índices faltando em `RefreshToken`, `OutboxEvent` e `Book.authorCharacterId` | Média | #74 |
+| WebSocket sem Redis adapter para várias réplicas | Média | #75 (desligado por padrão) |
+| Rota duplicada `/api/v1/system/telemetry`, com guarda mais fraca e sem MFA | Média | #76 |
+| Devkit com indexação RAG no boot da API de produção | Média | #77 (desliga por padrão; o código do RAG não muda) |
+| Tópico Kafka `WORLD_PRESENCE` publicado sem consumidor | Baixa | #76 |
+| 20 MB de modelos 3D dentro da imagem Docker da API | Baixa | #77 |
+
+### Ainda aberto (35)
+
+| Achado | Gravidade | Evidência |
+| :-- | :-: | :-- |
+| Sockets do mundo não caem no logout, na redefinição de senha nem na exclusão LGPD | Alta | Nenhum `disconnectSockets` em `apps/api/src/modules` |
+| HUD do sandbox: `I`, `J` e `1`–`6` agem com o mundo minimizado; o ledger chama `showModal` fora do DOM | Alta | `sandbox-hud.component.ts`, `hud-ledger-dialog.component.ts` |
+| Corrida entre `unlinkGoogle` e `deletePasskey` pode deixar a conta sem nenhum método de login | Média | `google-account-linker.service.ts`; `passkey.repository.ts` não confere nada |
+| Boot da API cai se o Kafka oscilar; `producerConnected` nunca volta a `false` | Média | `kafka.service.ts` |
+| LGPD não limpa chaves auxiliares do Redis; falha do Redis depois do delete deixa sessões e não grava o `AuditLog` | Média | `account-gdpr.service.ts` |
+| Corrida no limite de rascunhos de livro | Média | `book.repository.ts` (sem `FOR UPDATE`) |
+| `/health/ready` abre uma conexão Kafka Admin a cada sonda | Média | `infra-probes.service.ts` chama `kafka.service.ts` |
+| 183 MB de binários no Git sem LFS (157 MB de MP3) | Média | `apps/web/public`, sem `.gitattributes` (ver REP-1 e REP-2) |
+| E2E da API e Playwright rodam sobre BFF mockado; 6 arquivos citados seguem sem spec | Média | `redis.service`, `prisma.service`, `google-oidc.verifier`, `admin.repository`, `devkit-rag.repository`, renderer do holograma |
+| Consumer group único `covenant-world-ticker` (só pesa com 2 ou mais réplicas) | Baixa | `world-events.consumer.ts` |
+| Dois `world:join` concorrentes | Baixa | `world-sync.gateway.ts` |
+| `EngineInstrumentation` e timer de 250 ms sempre ligados | Baixa | `world-perf.store.ts`, `world-perf-probe.ts` |
+| Jobs cancelados ficam na fila do pool de geração | Baixa | `world-gen.pool.ts` |
+| Streamer de chunks e grama varrem tudo a cada quadro | Baixa | `world-chunk-streamer.ts` |
+| Havok liga no estúdio em tela cheia sem nenhum corpo físico | Baixa | `character-avatar-preview.component.ts` |
+| Arquivos acima de 300 linhas (6 na API, vários na web) | Baixa | Parte em #78 e #83 (`MEL-41`) |
+| `core/engine-ports` importa renderers de `features/` | Baixa | `avatar-stage.port.ts`, `world-sandbox.port.ts` (import dinâmico) |
+| APIs privadas do Babylon | Baixa | `world-far-terrain.ts`, `world-perf-probe.ts` |
+| `catch {}` sem log no OAuth | Baixa | `google-oauth.controller.ts`, `google-oidc.verifier.ts` |
+| `isTypingTarget` copiado 3 vezes | Baixa | launcher do Atlas, `chibi-keyboard-input.ts`, HUD do sandbox |
+| Stores usando `document` global | Baixa | `privacy-consent.store.ts`, `quality.store.ts` |
+| `getOverviewStats` dispara 14 queries | Baixa | `admin.repository.ts` |
+| Busca de usuários com `ILIKE '%q%'` sem índice trigram | Baixa | `admin.repository.ts` |
+| Scripts Blender `.mjs` importam pacotes não declarados | Baixa | `hero-reorder-joints.mjs`, `hero-tripo-rig-pack.mjs` |
+| `instalar-runner-wsl.sh` baixa e executa script com `curl` direto no `bash` | Baixa | `scripts/runner-local/` |
+| `assets/krita-imagens/` citado, mas inexistente | Baixa | Docs corrigidos no PR de alinhamento dos docs; `ci.yml`, `docs-gate.yml` e `ci-changed-areas.mjs` ficam com o PR que apaga a pasta |
+| `docs/10` contradiz o código (`/health/live` no deploy, timeout de 15 s, 3 tópicos) | Baixa | Corrigido no PR de alinhamento dos docs |
+| `docs/31` desatualizado (CI-3, contagem de linhas) | Baixa | Atualizado neste PR |
+| `AuthService.purgeExpiredTokensAndEvents` só usado em spec | Baixa | `auth.service.ts` |
+| `CharacterAvatar.animate` sem chamada | Baixa | `character-avatar.assembler.ts` |
+| Picking `selectable` sem nenhuma malha marcada | Baixa | `chibi-follow-camera.ts` |
+| `buildTerrainSurface`, `tileHeightGrid` e `groundCoverAt` só usados em testes | Baixa | `world-sandbox` |
+| ~24 exports usados só no próprio arquivo | Baixa | `world-sandbox`, stores, `shared` |
+| `pickBiome`, `hexCorner` e `hexNeighbor` só usados em testes | Baixa | `packages/shared/src/domain` |
+| Versões diferentes do Prettier | Baixa | API `3.4.2`, web `3.8.1` |
+
+### Errado, desatualizado ou mantido de propósito (11)
+
+| Achado | Situação | Por quê |
+| :-- | :-: | :-- |
+| `secure: true` fixo nos cookies | De propósito | O #68 mudou e o #71 voltou: o gate `MEL-16` exige o literal e `localhost` aceita cookie `Secure` |
+| `process.env` lido fora do `ConfigService` | Errado hoje | Nenhuma leitura fora de `apps/api/src/config` |
+| `testcontainers` sem uso | Errado | `apps/api/test/integration-containers.helper.ts` importa direto |
+| `tslib` sem uso | Errado | `apps/web/tsconfig.json` tem `importHelpers: true` |
+| Ciclo `character-kit` ↔ `character-kit-choices` | Exagerado | Um lado é `import type`, que some no build |
+| Referências velhas no `ShadowGenerator` da praça | Duvidoso | O `dispose` do Babylon tira a malha das listas de sombra; `recycled` é limpo em `world-scenery-batcher.view.ts` |
+| Falta índice em `nextRetryAt` | Contestado | O índice parcial `idx_outbox_pending` com `LIMIT` já serve (ver #74) |
+| Scripts Blender órfãos | Exagerado | São ferramentas manuais citadas em `docs/14` e `docs/28` |
+| Regras triplicadas em `.agents/`, `.claude/` e `.gemini/` | De propósito | Uma pasta por ferramenta de IA (ver REP-3) |
+| Hooks de áudio e `canEditBook`/`canSignBook`/`canPublishBook` sem uso | De propósito | API planejada, mantida no #69 |
+| `world-sandbox/services` fragmentado | Decisão | Hoje tem 101 arquivos; os splits contra o teto de linhas aumentaram esse número |
+
+### Próximos passos
+
+- **Dá para corrigir sem decisão:** derrubar os sockets do mundo no logout, na redefinição de senha e na exclusão LGPD; proteger os atalhos do HUD do sandbox; travar a `Account` com `FOR UPDATE` ao remover passkey ou desvincular o Google; travar o limite de rascunhos de livro; não derrubar o boot quando o Kafka oscila e reconectar o producer; limpar as chaves auxiliares na exclusão LGPD; cache curto no `/health/ready`; tirar da fila os jobs cancelados do pool de geração; limpar o código morto listado acima.
+- **❓ Precisam de decisão do Rodrigo:** timer de GPU do `PerfHUD` (alimenta a telemetria da sessão), consumer group do world ticker (depende do #75), MP3 fora do Git (REP-1 e REP-2) e dependências novas para os scripts Blender.

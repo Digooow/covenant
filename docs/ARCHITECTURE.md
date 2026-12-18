@@ -120,7 +120,7 @@ export class CharactersService {
 
 - Instâncias NestJS **não guardam estado mutável em memória** (proibido `Map`/`Set` em RAM para sessões, bloqueios de login, contagem de tentativas ou presença de usuários; apenas cache efêmero de processo estritamente não-crítico ou *singleflight* de leitura idempotente sem estado de sessão).
 - **Redis é a fonte única para estado transitório distribuído:**
-  - Sessões **BFF opacas** (`sess:*`, `trainer_sessions:*`) vinculadas a cookies `HttpOnly` (`__Host-` / `__Secure-`); zero JWT trafegando em `localStorage` ou JS do navegador.
+  - Sessões **BFF opacas** (`sess:*`, `account_sessions:*`) vinculadas a cookies `HttpOnly` (`__Host-` / `__Secure-`); zero JWT trafegando em `localStorage` ou JS do navegador.
   - Códigos OTP (`otp:*`) e desafios temporários (WebAuthn, OAuth PKCE `state`).
   - Contadores de segurança e *rate limiting* (`rl:*`) executados **atomicamente via script Lua (`INCR` + `EXPIRE`)** — leitura (`GET`) seguida de gravação (`SET`) é proibida por criar janela de corrida (*TOCTOU*).
   - **Zero efeito externo pré-constraint:** nunca grave, sobrescreva ou apague chaves de OTP/sessão no Redis antes de uma operação SQL com constraint `UNIQUE` confirmar sucesso no PostgreSQL; erros `P2002` jamais podem apagar estado pertencente à conta já existente.
@@ -144,7 +144,7 @@ export class CharactersService {
 
 - Toda fronteira externa (`@Body`, `@Query`, `@Param`, eventos Socket.IO e mensagens consumidas do Kafka) **deve** passar por validação rigorosa via **schemas Zod v4** (`@covenant/shared`) e `ZodValidationPipe` antes de alcançar qualquer Service.
 - Schemas de entrada devem rejeitar propriedades desconhecidas (`.strict()`) e validar limites explícitos (tamanhos de string, faixas inteiras, UUIDs, formatos de e-mail e paginação).
-- Toda rota do NestJS nasce protegida pelo guard global de sessão; exceções públicas recebem explicitamente `@Public()`, e mutações autenticadas validam posse do recurso (`resource.accountId === trainer.id` contra **IDOR/BOLA**) além de origem via `CsrfOriginGuard`.
+- Toda rota do NestJS nasce protegida pelo guard global de sessão; exceções públicas recebem explicitamente `@Public()`, e mutações autenticadas validam posse do recurso (`resource.accountId === account.id` contra **IDOR/BOLA**) além de origem via `CsrfOriginGuard`.
 
 ### 3.2. Zero Hardcoding e Boot Fail-Fast
 
@@ -154,7 +154,7 @@ export class CharactersService {
 ### 3.3. Sanitização Total contra Injeção de SQL e XSS
 
 - **SQL Injection:** use exclusivamente o Prisma ORM tipado e parametrizado. Em consultas SQL nativas excepcionais (como CTEs de *atomic lease*), utilize apenas `prisma.$queryRaw` com *tagged template literals* parametrizadas — `$queryRawUnsafe` ou concatenação/interpolação manual de strings SQL são terminantemente proibidos.
-- **XSS e Segurança HTTP/Front-end:** proibido `innerHTML`, `dangerouslySetInnerHTML`, `bypassSecurityTrustHtml` sem sanitização estrita ou inserção direta de HTML de usuário. URLs dinâmicas devem ser validadas contra esquemas `javascript:` e `data:` (exigindo `https:` via `isHttpsUrl` / `HttpsUrlSchema`). A borda HTTP aplica `helmet()` e CSP estrito sem `script-src 'unsafe-inline'` (mantendo `style-src 'unsafe-inline'` no front até adoção futura de `ngCspNonce`).
+- **XSS e Segurança HTTP/Front-end:** proibido `innerHTML`, `dangerouslySetInnerHTML`, `bypassSecurityTrustHtml` sem sanitização estrita ou inserção direta de HTML de usuário. URLs dinâmicas devem ser validadas contra esquemas `javascript:` e `data:` (exigindo `https:`). A borda HTTP aplica `helmet()` e CSP estrito sem `script-src 'unsafe-inline'` (mantendo `style-src 'unsafe-inline'` no front até adoção futura de `ngCspNonce`).
 - **Logs e Erros Seguros:** o `GlobalExceptionFilter` nunca expõe stack traces, queries SQL, chaves ou PII ao cliente, emitindo logs estruturados em JSON com `correlationId`/`traceparent` sanitizados.
 
 ---

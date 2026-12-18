@@ -22,9 +22,10 @@ erDiagram
 ## 2. Schema Oficial ([`schema.prisma`](../apps/api/prisma/schema.prisma))
 
 - **Versão instalada:** Prisma `6.19.3` (`12` modelos e `5` enums: `OutboxStatus`, `AccountRole`, `CharacterPresenceMode`, `BookStatus`, `DevkitThreadStatus`).
-- **Migrações versionadas (`2`):**
+- **Migrações versionadas (`3`):**
   1. [`20261201000000_init_covenant_schema/migration.sql`](../apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql) (schema inicial + `AuditLog` append-only + índice parcial Outbox + `pgvector` HNSW e GIN FTS).
   2. [`20261205120000_add_player_books/migration.sql`](../apps/api/prisma/migrations/20261205120000_add_player_books/migration.sql) (tabela `Book`, enum `BookStatus` e constraints `CHECK` de assinatura/publicação).
+  3. [`20261214000000_audit_indexes_and_outbox_backoff/migration.sql`](../apps/api/prisma/migrations/20261214000000_audit_indexes_and_outbox_backoff/migration.sql) (coluna `nextRetryAt` do backoff do Outbox + índices `Account(createdAt DESC)`, `RefreshToken(familyId)` e `AuditLog(createdAt DESC)`).
 
 ### 2.1. Tabelas Principais
 

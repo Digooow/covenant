@@ -113,7 +113,7 @@ sequenceDiagram
    - Pré-computar um hash Argon2id fictício (`DUMMY_ARGON2_HASH`) na inicialização do `AuthService`. Se o `email` não existir no banco, executar `await argon2.verify(DUMMY_ARGON2_HASH, input.password)` antes de responder `401 Credenciais inválidas.`, mantendo exatamente a mesma latência (`~40–100ms`).
    - Padronizar mensagens de `/register` quando possível ou aplicar cooldown por IP para impedir coleta de e-mails cadastrados.
 2. **Throttling Multidimensional em Banco/Redis no Login:**
-   - Limitar por **IP + e-mail normalizado** (ex.: 5 falhas -> backoff exponencial / bloqueio temporário de 5 min no Redis para a dupla `(ip, email)`, impedindo *credential stuffing* distribuído sem causar bloqueio permanente da conta por atacante).
+   - Limitar por **IP + e-mail normalizado** (5 falhas -> bloqueio temporário de 5 min no Redis para a dupla `(ip, email)`, com resposta `429`; chave `login_fail:*` em `CredentialsAuthService`, impedindo *credential stuffing* distribuído sem causar bloqueio permanente da conta por atacante).
 3. **Semântica Máxima de Cookies em Produção (`NODE_ENV=production`):**
    - Prefixos **`__Host-`** / **`__Secure-`** quando sobre HTTPS sem atributo `Domain`:
      - Cookie de Sessão: `__Host-covenant_session` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`).

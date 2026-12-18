@@ -28,7 +28,7 @@ import { AuthOutboxPublisher } from './auth-outbox-publisher.service';
 import { OtpService } from './otp.service';
 import { SessionService } from './session.service';
 
-const LOGIN_MAX_FAILURES = 8;
+const LOGIN_MAX_FAILURES = 5;
 const LOGIN_LOCK_WINDOW_SEC = 300;
 
 @Injectable()

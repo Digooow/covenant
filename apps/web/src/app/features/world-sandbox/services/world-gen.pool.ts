@@ -33,6 +33,8 @@ export type WorldGenWorkerFactory = () => Worker | null;
 export interface WorldGenPool {
   readonly isActive: () => boolean;
   readonly workerStats: () => readonly WorldGenWorkerStat[];
+  /** Jobs esperando um worker livre (os cancelados saem da fila na hora). */
+  readonly queuedJobs: () => number;
   readonly enqueueChunk: (
     mapId: WorldMapId,
     key: ChunkKey,
@@ -152,6 +154,8 @@ function enqueuePoolJob(
   state.dispatch();
   return () => {
     job.cancelled = true;
+    const queuedAt = state.queue.indexOf(job);
+    if (queuedAt >= 0) state.queue.splice(queuedAt, 1);
   };
 }
 
@@ -177,6 +181,7 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
       const now = performance.now();
       return state.slots.map((slot) => ({ id: slot.id, busyMs: pruneWorkSamples(slot, now) }));
     },
+    queuedJobs: () => state.queue.length,
     enqueueChunk: (mapId, key, priority, onDone) =>
       enqueuePoolJob(state, { id: nextJobId(), kind: 'chunk', mapId, key }, priority, (res) => {
         if (res.kind === 'chunk') {

@@ -56,7 +56,6 @@ export class SessionService {
     readonly refreshCookieName: string;
     readonly oauthBindCookieName: string;
     readonly sameSite: 'lax' | 'strict' | 'none';
-    readonly secure: boolean;
     readonly domain?: string;
   } {
     const rawSecure = this.config.get('COOKIE_SECURE', { infer: true });
@@ -82,7 +81,6 @@ export class SessionService {
         ? '__Secure-covenant_oauth_bind'
         : 'covenant_oauth_bind',
       sameSite,
-      secure,
       ...(domain ? { domain } : {}),
     };
   }

@@ -8,20 +8,13 @@ import {
 } from './session-cookies.util';
 import type { SessionService } from './session.service';
 
-function createSessionServiceMock(secure = true): SessionService {
+function createSessionServiceMock(): SessionService {
   return {
     getCookieNames: () => ({
-      sessionCookieName: secure
-        ? '__Host-covenant_session'
-        : 'covenant_session',
-      refreshCookieName: secure
-        ? '__Secure-covenant_refresh'
-        : 'covenant_refresh',
-      oauthBindCookieName: secure
-        ? '__Secure-covenant_oauth_bind'
-        : 'covenant_oauth_bind',
+      sessionCookieName: '__Host-covenant_session',
+      refreshCookieName: '__Secure-covenant_refresh',
+      oauthBindCookieName: '__Secure-covenant_oauth_bind',
       sameSite: 'strict',
-      secure,
     }),
     getSessionTtlSec: () => 900,
     getRefreshTtlDays: () => 7,
@@ -29,7 +22,7 @@ function createSessionServiceMock(secure = true): SessionService {
 }
 
 describe('session-cookies.util', () => {
-  it('writes auth and OAuth bind cookies with httpOnly and secure flags when secure is on', () => {
+  it('always writes auth and OAuth bind cookies with httpOnly and secure flags', () => {
     const cookieCalls: Array<
       readonly [string, string, Record<string, unknown>]
     > = [];
@@ -64,30 +57,6 @@ describe('session-cookies.util', () => {
     for (const [, opts] of clearCalls) {
       expect(opts['httpOnly']).toBe(true);
       expect(opts['secure']).toBe(true);
-    }
-  });
-
-  it('drops the secure flag when COOKIE_SECURE is off, so local http dev keeps the session', () => {
-    const options: Array<Record<string, unknown>> = [];
-    const res = {
-      cookie: jest.fn((_n: string, _v: string, opts: Record<string, unknown>) =>
-        options.push(opts),
-      ),
-      clearCookie: jest.fn((_n: string, opts: Record<string, unknown>) =>
-        options.push(opts),
-      ),
-    } as unknown as Response;
-    const sessionService = createSessionServiceMock(false);
-
-    writeAuthCookies(res, sessionService, 'sid-1', 'refresh-1');
-    writeOAuthBindCookie(res, sessionService, 'bind-1');
-    clearAuthCookies(res, sessionService);
-    clearOAuthBindCookie(res, sessionService);
-
-    expect(options).toHaveLength(6);
-    for (const opts of options) {
-      expect(opts['secure']).toBe(false);
-      expect(opts['httpOnly']).toBe(true);
     }
   });
 });

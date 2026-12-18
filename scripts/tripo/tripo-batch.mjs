@@ -1,7 +1,8 @@
 // Lote do Tripo a partir de um plano (padrão: scripts/tripo/lote-vegetacao-v2.json).
 //
 // Sem --run só mostra o que rodaria e o custo estimado (nada é gasto).
-//   node scripts/tripo/tripo-batch.mjs                       # resumo do lote
+// Sem --ids, usa só os itens da fase atual do plano ("faseAtual"); --fase 2 ou --fase todas muda.
+//   node scripts/tripo/tripo-batch.mjs                       # resumo da fase atual
 //   node scripts/tripo/tripo-batch.mjs --prompts             # prompts das prévias 2D (Gemini)
 //   node scripts/tripo/tripo-batch.mjs --ids a,b --run --max-credits 60
 //
@@ -24,6 +25,7 @@ const DEFAULT_PLAN = path.join(import.meta.dirname, 'lote-vegetacao-v2.json');
 const CLI_OPTIONS = Object.freeze({
   plan: { type: 'string', default: DEFAULT_PLAN },
   ids: { type: 'string', default: '' },
+  fase: { type: 'string', default: '' },
   run: { type: 'boolean', default: false },
   'max-credits': { type: 'string', default: '0' },
   prompts: { type: 'boolean', default: false },
@@ -47,9 +49,7 @@ function printSummary(plan, rows) {
   );
   const now = estimateCredits(plan, ready);
   console.log(`\nItens: ${rows.length}. Prontos para gerar agora: ${ready.length}.`);
-  console.log(
-    `Lote inteiro: ~${all.estudio} créditos no Studio (H3.0) ou até ${all.apiTeto} na API.`,
-  );
+  console.log(`Seleção: ~${all.estudio} créditos no Studio (H3.0) ou até ${all.apiTeto} na API.`);
   console.log(`Prontos agora: até ${now.apiTeto} créditos na API.`);
 }
 
@@ -73,7 +73,7 @@ async function main() {
   const errors = validatePlan(plan);
   if (errors.length > 0) throw new Error(`Plano inválido:\n- ${errors.join('\n- ')}`);
   const ids = values.ids.split(',').filter(Boolean);
-  const items = selectItems(plan, ids);
+  const items = selectItems(plan, ids, values.fase || plan.faseAtual);
   if (values.prompts) {
     printPrompts(plan, items);
     return;

@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import { ROW_STATUS, describeBatch, readLedger, runBatch } from './tripo-batch-run.mjs';
 import { createTripoClient, readApiKey } from './tripo-client.mjs';
 import {
+  ALL_PHASES,
   LOD_PROFILES,
   buildPreviewPrompt,
   buildTaskBody,
@@ -73,7 +74,11 @@ describe('plano do lote de vegetação', () => {
 
   it('acusa id repetido, classe sem orçamento e saída fora do padrão', () => {
     const plan = structuredClone(REAL_PLAN);
-    plan.itens.push({ ...plan.itens[0], classe: 'nada', saida: 'models/Errado' });
+    plan.itens.push({
+      ...plan.itens[0],
+      classe: 'nada',
+      saida: 'models/Errado',
+    });
     const errors = validatePlan(plan);
     assert.ok(errors.some((error) => error.includes('id repetido')));
     assert.ok(errors.some((error) => error.includes('sem orçamento')));
@@ -82,7 +87,10 @@ describe('plano do lote de vegetação', () => {
 
   it('estima o custo pelo Studio e pelo teto da API', () => {
     const items = REAL_PLAN.itens.slice(0, 4);
-    assert.deepEqual(estimateCredits(REAL_PLAN, items), { estudio: 60, apiTeto: 120 });
+    assert.deepEqual(estimateCredits(REAL_PLAN, items), {
+      estudio: 60,
+      apiTeto: 120,
+    });
   });
 
   it('monta prompt de prévia e corpo da tarefa sem PBR e com uma geração', () => {
@@ -96,6 +104,33 @@ describe('plano do lote de vegetação', () => {
 
   it('recusa ids que não estão no plano', () => {
     assert.throws(() => selectItems(REAL_PLAN, ['nao-existe']), /fora do plano/);
+  });
+
+  it('sem ids usa só a fase atual, a dos biomas verdes', () => {
+    const green = new Set(['floresta', 'bosque', 'campo', 'campoFlorido', 'capimAlto']);
+    const items = selectItems(REAL_PLAN, []);
+    assert.equal(REAL_PLAN.faseAtual, 1);
+    assert.equal(items.length, 19);
+    assert.ok(items.every((item) => green.has(item.bioma)));
+    assert.deepEqual(estimateCredits(REAL_PLAN, items), {
+      estudio: 285,
+      apiTeto: 570,
+    });
+  });
+
+  it('escolhe outra fase ou todas, e recusa fase desconhecida', () => {
+    assert.equal(selectItems(REAL_PLAN, [], 2).length, 8);
+    assert.equal(selectItems(REAL_PLAN, [], ALL_PHASES).length, REAL_PLAN.itens.length);
+    assert.throws(() => selectItems(REAL_PLAN, [], 9), /fase 9 fora do plano/);
+  });
+
+  it('acusa item sem fase válida e faseAtual fora de "fases"', () => {
+    const plan = structuredClone(REAL_PLAN);
+    plan.faseAtual = 7;
+    plan.itens[0].fase = 3;
+    const errors = validatePlan(plan);
+    assert.ok(errors.some((error) => error.includes('faseAtual fora')));
+    assert.ok(errors.some((error) => error.includes(`${plan.itens[0].id}: fase 3`)));
   });
 });
 
@@ -140,7 +175,11 @@ describe('execução do lote', () => {
     const calls = [];
     const rows = describeBatch(plan, [item], ledger, root);
     assert.equal(rows[0].status, ROW_STATUS.PENDING);
-    await runBatch(fakeClient(calls), plan, rows, ledger, { ...quiet, root, maxCredits: 1 });
+    await runBatch(fakeClient(calls), plan, rows, ledger, {
+      ...quiet,
+      root,
+      maxCredits: 1,
+    });
     assert.equal(calls.filter(([kind]) => kind === 'create').length, 0);
     assert.equal(describeBatch(plan, [item], ledger, root)[0].status, ROW_STATUS.DONE);
   });

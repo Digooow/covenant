@@ -1,6 +1,11 @@
 {
   "lote": "vegetacao-v2",
   "descricao": "Árvores, arbustos, plantas de chão e flores novas do mundo aberto (doc 32). Nada roda sem prévia aprovada e OK escrito do responsável para o lote.",
+  "faseAtual": 1,
+  "fases": {
+    "1": "Biomas verdes primeiro: floresta, bosque, campo, campo florido e capins (pedido do responsável em 18/12).",
+    "2": "Outros biomas (pântano, deserto, vulcânico), depois que a fase 1 estiver aprovada no jogo."
+  },
   "fonte": "art-source/tripo-vegetacao/v2",
   "saidaWeb": "apps/web/public/assets/game",
   "padrao": {
@@ -52,6 +57,7 @@
     {
       "id": "floresta-abeto",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "pine",
       "classe": "arvore",
       "alturaM": 11,
@@ -64,6 +70,7 @@
     {
       "id": "floresta-pinheiro-jovem",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "pine",
       "classe": "arvore",
       "alturaM": 7,
@@ -76,6 +83,7 @@
     {
       "id": "floresta-faia",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "tree",
       "classe": "arvore",
       "alturaM": 9.5,
@@ -88,6 +96,7 @@
     {
       "id": "pantano-arvore-morta-a",
       "bioma": "pantano",
+      "fase": 2,
       "tipo": "deadTree",
       "classe": "arvoreMorta",
       "alturaM": 5,
@@ -100,6 +109,7 @@
     {
       "id": "pantano-arvore-morta-b",
       "bioma": "pantano",
+      "fase": 2,
       "tipo": "deadTree",
       "classe": "arvoreMorta",
       "alturaM": 3.5,
@@ -112,6 +122,7 @@
     {
       "id": "vulcanico-arvore-carbonizada",
       "bioma": "vulcanico",
+      "fase": 2,
       "tipo": "deadTree",
       "classe": "arvoreMorta",
       "alturaM": 4,
@@ -124,6 +135,7 @@
     {
       "id": "campo-arbusto-redondo-a",
       "bioma": "campo",
+      "fase": 1,
       "tipo": "bush",
       "classe": "arbusto",
       "alturaM": 1.1,
@@ -136,6 +148,7 @@
     {
       "id": "campo-arbusto-redondo-b",
       "bioma": "campo",
+      "fase": 1,
       "tipo": "bush",
       "classe": "arbusto",
       "alturaM": 0.9,
@@ -148,6 +161,7 @@
     {
       "id": "bosque-arbusto-frutinhas",
       "bioma": "bosque",
+      "fase": 1,
       "tipo": "bush",
       "classe": "arbusto",
       "alturaM": 1.2,
@@ -160,6 +174,7 @@
     {
       "id": "floresta-folhas-largas",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "bush",
       "classe": "arbusto",
       "alturaM": 1,
@@ -172,6 +187,7 @@
     {
       "id": "pantano-arbusto",
       "bioma": "pantano",
+      "fase": 2,
       "tipo": "bush",
       "classe": "arbusto",
       "alturaM": 0.9,
@@ -184,6 +200,7 @@
     {
       "id": "deserto-arbusto-seco-a",
       "bioma": "deserto",
+      "fase": 2,
       "tipo": "bush",
       "classe": "arbusto",
       "alturaM": 0.7,
@@ -196,6 +213,7 @@
     {
       "id": "deserto-tufo-seco-b",
       "bioma": "deserto",
+      "fase": 2,
       "tipo": "bush",
       "classe": "capim",
       "alturaM": 0.6,
@@ -208,6 +226,7 @@
     {
       "id": "floresta-samambaia-a",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "fern",
       "classe": "chao",
       "alturaM": 0.8,
@@ -220,6 +239,7 @@
     {
       "id": "floresta-samambaia-b",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "fern",
       "classe": "chao",
       "alturaM": 1,
@@ -232,6 +252,7 @@
     {
       "id": "floresta-cogumelos",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "fern",
       "classe": "chao",
       "alturaM": 0.35,
@@ -244,6 +265,7 @@
     {
       "id": "floresta-tronco-caido",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "novo",
       "classe": "arbusto",
       "alturaM": 0.6,
@@ -256,6 +278,7 @@
     {
       "id": "floresta-toco-musgo",
       "bioma": "floresta",
+      "fase": 1,
       "tipo": "novo",
       "classe": "chao",
       "alturaM": 0.6,
@@ -268,6 +291,7 @@
     {
       "id": "campoFlorido-tufo-tulipas",
       "bioma": "campoFlorido",
+      "fase": 1,
       "tipo": "flowers",
       "classe": "tufoFlores",
       "alturaM": 0.45,
@@ -280,6 +304,7 @@
     {
       "id": "campoFlorido-tufo-margaridas",
       "bioma": "campoFlorido",
+      "fase": 1,
       "tipo": "flowers",
       "classe": "tufoFlores",
       "alturaM": 0.35,
@@ -292,6 +317,7 @@
     {
       "id": "campoFlorido-tufo-lavanda",
       "bioma": "campoFlorido",
+      "fase": 1,
       "tipo": "flowers",
       "classe": "tufoFlores",
       "alturaM": 0.5,
@@ -304,6 +330,7 @@
     {
       "id": "campoFlorido-tufo-campanulas",
       "bioma": "campoFlorido",
+      "fase": 1,
       "tipo": "flowers",
       "classe": "tufoFlores",
       "alturaM": 0.4,
@@ -314,8 +341,48 @@
       "previaAprovada": false
     },
     {
+      "id": "campo-tufo-capim",
+      "bioma": "campo",
+      "fase": 1,
+      "tipo": "grass",
+      "classe": "capim",
+      "alturaM": 0.5,
+      "saida": "models/env/campo/env_campo_tufo-capim",
+      "tint": false,
+      "previa": "a round stylized grass tuft, about 16 thick soft blades fanning out from a dense base, deep green at the base fading to fresh yellow-green tips, a few blades gently curled",
+      "risco": "médio (lâminas finas)",
+      "previaAprovada": false
+    },
+    {
+      "id": "bosque-tufo-capim-fino",
+      "bioma": "bosque",
+      "fase": 1,
+      "tipo": "grass",
+      "classe": "capim",
+      "alturaM": 0.45,
+      "saida": "models/env/bosque/env_bosque_tufo-capim-fino",
+      "tint": false,
+      "previa": "a loose stylized wispy grass tuft, about 12 thick blades leaning outward with 3 chunky seed-head stalks, cool green base and warm light green tips",
+      "risco": "médio (lâminas finas)",
+      "previaAprovada": false
+    },
+    {
+      "id": "capimAlto-tufo-capim-alto",
+      "bioma": "capimAlto",
+      "fase": 1,
+      "tipo": "tallGrass",
+      "classe": "capim",
+      "alturaM": 1.1,
+      "saida": "models/env/capim-alto/env_capim-alto_tufo-capim-alto",
+      "tint": true,
+      "previa": "a tall stylized meadow grass clump, about 14 thick upright blades with 4 chunky feathery seed plumes on top, pale straw cream colour so it can be recoloured, slightly darker base",
+      "risco": "médio (lâminas finas)",
+      "previaAprovada": false
+    },
+    {
       "id": "pantano-taboa",
       "bioma": "pantano",
+      "fase": 2,
       "tipo": "reed",
       "classe": "capim",
       "alturaM": 1.2,
@@ -328,6 +395,7 @@
     {
       "id": "pantano-juncos",
       "bioma": "pantano",
+      "fase": 2,
       "tipo": "reed",
       "classe": "capim",
       "alturaM": 0.9,

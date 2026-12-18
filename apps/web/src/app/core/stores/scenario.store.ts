@@ -36,7 +36,7 @@ const CONCRETE_SCENARIO_TUPLES: readonly ConcreteScenarioTuple[] = [
   ['crepusculo', 'Porto ao Crepúsculo', 'covenant-account'],
 ];
 
-export const CONCRETE_SCENARIOS: readonly ScenarioDefinition[] = CONCRETE_SCENARIO_TUPLES.map(
+const CONCRETE_SCENARIOS: readonly ScenarioDefinition[] = CONCRETE_SCENARIO_TUPLES.map(
   ([id, label, slug]) => ({
     id,
     label,
@@ -47,12 +47,12 @@ export const CONCRETE_SCENARIOS: readonly ScenarioDefinition[] = CONCRETE_SCENAR
 );
 
 /** Rotas com cenário fixo, que ignoram a escolha manual de Configurações. */
-export function resolveLockedRouteScenarioId(url: string): 'criacao' | null {
+function resolveLockedRouteScenarioId(url: string): 'criacao' | null {
   const cleanUrl = url.split('?')[0] ?? '/';
   return cleanUrl.startsWith('/personagem') ? 'criacao' : null;
 }
 
-export function resolveRouteScenarioId(url: string): ConcreteScenarioId {
+function resolveRouteScenarioId(url: string): ConcreteScenarioId {
   const cleanUrl = url.split('?')[0] ?? '/';
   if (cleanUrl === '' || cleanUrl === '/') {
     return 'titulo';

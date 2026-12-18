@@ -9,16 +9,26 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DIST_BROWSER_DIR = path.join(REPO_ROOT, 'apps', 'web', 'dist', 'covenant-web', 'browser');
 const HEADERS_PATH = path.join(REPO_ROOT, 'apps', 'web', 'public', '_headers');
 
-function readProductionCspHeader() {
+function readProductionHeader(name) {
   const lines = fs.readFileSync(HEADERS_PATH, 'utf8').split(/\r?\n/);
-  const cspLine = lines.find((line) => line.trim().startsWith('Content-Security-Policy:'));
-  if (!cspLine) {
-    throw new Error(`Missing Content-Security-Policy directive in ${HEADERS_PATH}`);
+  const line = lines.find((entry) => entry.trim().startsWith(`${name}:`));
+  if (!line) {
+    throw new Error(`Missing ${name} directive in ${HEADERS_PATH}`);
   }
-  return cspLine.trim().slice('Content-Security-Policy:'.length).trim();
+  return line.trim().slice(`${name}:`.length).trim();
+}
+
+function readProductionCspHeader() {
+  return readProductionHeader('Content-Security-Policy');
 }
 
 const PRODUCTION_CSP = readProductionCspHeader();
+// MEL-28: o servidor local repete o isolamento entre origens da produção, para
+// a auditoria pegar asset externo que o COEP bloquearia.
+const PRODUCTION_ISOLATION_HEADERS = {
+  'Cross-Origin-Opener-Policy': readProductionHeader('Cross-Origin-Opener-Policy'),
+  'Cross-Origin-Embedder-Policy': readProductionHeader('Cross-Origin-Embedder-Policy'),
+};
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -287,7 +297,10 @@ function serveDistAsset(pathname, res) {
   }
 
   const ext = path.extname(targetPath);
-  const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
+  const headers = {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    ...PRODUCTION_ISOLATION_HEADERS,
+  };
   if (ext === '.html') {
     headers['Content-Security-Policy'] = PRODUCTION_CSP;
   }
@@ -903,6 +916,16 @@ async function runSingleAudit(cdp, baseUrl, serverState, scenario, viewport) {
           },
         ]
       : [];
+  const isolated = await cdp.evaluate('globalThis.crossOriginIsolated === true');
+  const isolationFailures = isolated
+    ? []
+    : [
+        {
+          scenario: label,
+          rule: 'CROSS_ORIGIN_ISOLATION_MISSING',
+          detail: 'MEL-28: COOP/COEP de _headers não deixaram crossOriginIsolated === true.',
+        },
+      ];
   const pageFailures = await cdp.evaluate(AUDIT_PAGE_FN);
   const consoleFailures = cdp.consoleErrors.map((errMsg) => ({
     scenario: label,
@@ -910,7 +933,7 @@ async function runSingleAudit(cdp, baseUrl, serverState, scenario, viewport) {
     detail: errMsg,
   }));
   const domFailures = (pageFailures || []).map((f) => ({ scenario: label, ...f }));
-  return [...routeFailures, ...consoleFailures, ...domFailures];
+  return [...routeFailures, ...isolationFailures, ...consoleFailures, ...domFailures];
 }
 
 async function runAuditRuns(cdp, baseUrl, serverState, runs, index = 0, acc = []) {

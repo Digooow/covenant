@@ -160,7 +160,6 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
       if (this.disposed || !this.canUseWebGl() || this.canvasRef()?.nativeElement !== canvas) {
         return;
       }
-      const isFullscreen = this.fullscreen();
       const mounted = mount({
         canvas,
         tier: this.quality.tier(),
@@ -168,8 +167,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
         autoRotate: this.autoRotate(),
         look: this.appearance(),
         originKey: this.originKey(),
-        stageStyle: isFullscreen ? 'pavilion' : 'hologram',
-        enablePhysics: isFullscreen,
+        stageStyle: this.fullscreen() ? 'pavilion' : 'hologram',
         onAutoRotateChange: (next) => {
           if (!this.disposed) this.autoRotate.set(next);
         },

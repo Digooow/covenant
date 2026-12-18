@@ -14,7 +14,7 @@ metadata:
 Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
 
 - Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
-- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Não mexa em `art-source/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
 - Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
 - Orçamento do Covenant (vence a tabela "Web" abaixo): personagem `world` ≈ 1.800 e `studio` ≈ 4.500 triângulos, texturas até 1.024 px (512 px no LOD de mundo), 1–2 materiais, rig de 64 ossos. Perfis de hardware `ULTRA`/`BALANCED`/`LITE` e metas mobile em `docs/11-performance-hardware-gates-e-mobile.md`.
 - Use `mesh_stats.py --budget web` como ponto de partida e compare com os números acima.

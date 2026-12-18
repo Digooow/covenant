@@ -12,7 +12,7 @@ O fluxo de RAG tem duas fases distintas: **Indexação (Offline/Boot)** e **Recu
 flowchart TB
   subgraph Indexing["Fase 1 — Indexação (Ingestão de Conhecimento)"]
     Src["Fontes Confiáveis<br/>(docs/*.md, AGENTS.md, README.md,<br/>_tokens.scss, MCP Resources)"]
-    Chunk["1. Chunking Estruturado<br/>(divide por cabeçalhos # / ## com overlap)"]
+    Chunk["1. Chunking Estruturado<br/>(divide por cabeçalhos # / ## / ###, sem overlap)"]
     Emb["2. Embeddings + Termos<br/>(Gemini embedding-001 OU fallback determinístico)"]
     DB[("3. Persistência Híbrida<br/>PostgreSQL + pgvector + tsvector")]
     Src --> Chunk --> Emb --> DB

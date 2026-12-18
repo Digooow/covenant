@@ -13,6 +13,8 @@ import {
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   findUnknownDockerfileInstructions,
+  findCodeqlUploadVisibilityCoupling,
+  findUnpinnedActionRefs,
   findUnreapedNamedContainers,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,
@@ -877,9 +879,34 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   }
 
   assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
+  assert.equal(
+    findCodeqlUploadVisibilityCoupling(
+      "          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      'ci.yml',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    findCodeqlUploadVisibilityCoupling(
+      "          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}",
+      'ci.yml',
+    ),
+    [],
+  );
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
   assert.deepEqual(validateWorkflowsRunnerHygiene(REPO_ROOT), []);
   assert.equal(findUnreapedNamedContainers('docker run -d --name s3 img', 'ci.yml').length, 1);
+  assert.equal(findUnpinnedActionRefs('      - uses: actions/checkout@v4', 'ci.yml').length, 1);
+  assert.deepEqual(
+    findUnpinnedActionRefs(
+      [
+        `        uses: actions/checkout@${'a'.repeat(40)} # v4`,
+        '        uses: ./.github/actions/local',
+      ].join('\n'),
+      'ci.yml',
+    ),
+    [],
+  );
 
   const missingTokenErr = enrichRemoteSonarError(
     new Error("HTTP 404 from https://sonarcloud.io/api/hotspots/search: Project doesn't exist"),
@@ -978,6 +1005,15 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     .split(/\r?\n/)
     .find((line) => line.trim().startsWith('Content-Security-Policy:'));
   assert.ok(cspLine, 'apps/web/public/_headers must define Content-Security-Policy.');
+  const headerLines = new Set(headersFile.split(/\r?\n/).map((line) => line.trim()));
+  assert.ok(
+    headerLines.has('Cross-Origin-Opener-Policy: same-origin'),
+    'MEL-28: COOP same-origin isola a aba; o login Google é redirect, não popup.',
+  );
+  assert.ok(
+    headerLines.has('Cross-Origin-Embedder-Policy: credentialless'),
+    'MEL-28: COEP credentialless libera SharedArrayBuffer sem exigir CORP dos assets externos.',
+  );
   assert.match(cspLine, /script-src[^;]*'wasm-unsafe-eval'/);
   assert.match(
     cspLine,
@@ -1072,6 +1108,21 @@ test('Suite 5 — Local Secret Scanning Parity (Gitleaks gate)', () => {
   const syntheticSonarToken = ['sqp_', 'a'.repeat(40)].join('');
   const syntheticPostgresUri = ['postgres', '://user:', 'supersecret', '@db:5432/prod'].join('');
   const benignLoopbackUri = ['postgresql', '://mock:', 'mock', '@127.0.0.1:5432/mock'].join('');
+  const websocketSampleNonce = ['dGhlIHNhbXBsZSBub25j', 'ZQ=='].join('');
+  const genericSecretLine = `headers: { 'sec-websocket-key': '${websocketSampleNonce}' }`;
+
+  assert.equal(
+    scanSecretsContent('apps/web/a.spec.ts', genericSecretLine)[0]?.rule,
+    'generic-api-key',
+  );
+  assert.deepEqual(scanSecretsContent('apps/web/a.spec.ts', genericSecretLine, allowlist), []);
+  assert.deepEqual(
+    scanSecretsContent(
+      'apps/api/a.spec.ts',
+      "const fixture = { password: 'PlainPassword123', key: 'saves/account-1/slot-0.sav' };",
+    ),
+    [],
+  );
 
   assert.equal(
     scanSecretsContent('apps/api/src/a.ts', `const db = '${syntheticPostgresUri}';`, allowlist)[0]
@@ -1595,6 +1646,7 @@ test('MEL-08-INFRA — observabilidade usa só OTel/Grafana: reporter do Sentry 
   }
   for (const file of [
     path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env.schema.ts'),
+    path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env-refinements.util.ts'),
     path.join(REPO_ROOT, '.env.example'),
     path.join(REPO_ROOT, 'packages', 'shared', 'src', 'schemas', 'health.schemas.ts'),
   ]) {

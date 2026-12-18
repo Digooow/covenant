@@ -29,6 +29,8 @@ export {
 } from './secrets-parity-checks.mjs';
 export {
   findFalsyExpressionBranches,
+  findCodeqlUploadVisibilityCoupling,
+  findUnpinnedActionRefs,
   findUnreapedNamedContainers,
   validateCiWorkflowCodeqlGate,
   validateCiWorkflowSonarGate,

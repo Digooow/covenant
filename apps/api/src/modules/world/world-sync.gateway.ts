@@ -1,3 +1,4 @@
+import { type OnModuleDestroy } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -21,17 +22,23 @@ import {
   isAllowedWebSocketOrigin,
   resolveSocketClientIp,
 } from './world.gateway';
+import { SessionRevocationNotifier } from '../auth/session-revocation.notifier';
 import {
-  type WorldSocketAccount,
+  type WorldSocketIdentity,
   WorldSocketSessionResolver,
 } from './world-socket-session.resolver';
+import {
+  buildAccountRoom,
+  buildFamilyRoom,
+  dropRevokedWorldSockets,
+} from './world-sync-revocation.util';
 import { WorldSyncService } from './world-sync.service';
 
 const MAX_SYNC_PER_IP = 10;
 const MAX_SYNC_TOTAL = 1000;
 
 interface WorldSyncSocketData {
-  account?: WorldSocketAccount;
+  account?: WorldSocketIdentity;
   mapId?: WorldMapId;
 }
 
@@ -59,21 +66,31 @@ export function buildMapRoom(mapId: WorldMapId): string {
   },
 })
 export class WorldSyncGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+  implements
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+    OnModuleDestroy
 {
   @WebSocketServer()
   server?: Server;
 
   private readonly connectionsByIp = new Map<string, number>();
   private readonly socketIpMap = new Map<string, string>();
+  private readonly joinChains = new Map<string, Promise<void>>();
   private totalConnections = 0;
+  private unsubscribeRevocations?: () => void;
 
   constructor(
     private readonly sessionResolver: WorldSocketSessionResolver,
     private readonly worldSync: WorldSyncService,
+    private readonly revocations: SessionRevocationNotifier,
   ) {}
 
   afterInit(server: Server): void {
+    this.unsubscribeRevocations = this.revocations.subscribe((revocation) => {
+      dropRevokedWorldSockets(this.server ?? server, revocation);
+    });
     server.use((socket, next) => {
       void this.authenticateHandshake(socket as WorldSyncSocket)
         .then((account) => {
@@ -109,9 +126,17 @@ export class WorldSyncGateway
       return;
     }
     client.data.account = account;
+    await client.join([
+      buildAccountRoom(account.accountId),
+      buildFamilyRoom(account.familyId),
+    ]);
     this.socketIpMap.set(client.id, ip);
     this.connectionsByIp.set(ip, ipCount + 1);
     this.totalConnections += 1;
+  }
+
+  onModuleDestroy(): void {
+    this.unsubscribeRevocations?.();
   }
 
   async handleDisconnect(client: WorldSyncSocket): Promise<void> {
@@ -120,39 +145,26 @@ export class WorldSyncGateway
     this.announceLeft(left);
   }
 
+  /**
+   * Dois `world:join` seguidos no mesmo socket rodam um depois do outro: em
+   * paralelo, os dois entravam em salas de mapa e só um saía.
+   */
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.JOIN)
   async handleJoin(
     @ConnectedSocket() client: WorldSyncSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
-    const account = client.data.account;
-    const parsed = WorldJoinRequestSchema.safeParse(body);
-    if (!account || !parsed.success) {
-      return;
+    const previous = this.joinChains.get(client.id) ?? Promise.resolve();
+    const current = previous.then(() => this.joinMap(client, body));
+    const settled = current.catch(() => undefined);
+    this.joinChains.set(client.id, settled);
+    try {
+      await current;
+    } finally {
+      if (this.joinChains.get(client.id) === settled) {
+        this.joinChains.delete(client.id);
+      }
     }
-    const { mapId } = parsed.data;
-    const { snapshot, left, spawn, initialState } = await this.worldSync.join(
-      client.id,
-      account,
-      mapId,
-      Date.now(),
-    );
-    if (client.connected === false) {
-      const cleanupLeft = await this.worldSync.leave(client.id);
-      this.announceLeft(cleanupLeft);
-      return;
-    }
-    if (client.data.mapId) {
-      await client.leave(buildMapRoom(client.data.mapId));
-    }
-    this.announceLeft(left);
-    client.data.mapId = mapId;
-    await client.join(buildMapRoom(mapId));
-    client.emit(WORLD_SYNC_SOCKET_EVENTS.SPAWN, spawn);
-    client.emit(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, snapshot);
-    client
-      .to(buildMapRoom(mapId))
-      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, initialState);
   }
 
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.MOVE)
@@ -203,9 +215,40 @@ export class WorldSyncGateway
     client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
   }
 
+  private async joinMap(client: WorldSyncSocket, body: unknown): Promise<void> {
+    const account = client.data.account;
+    const parsed = WorldJoinRequestSchema.safeParse(body);
+    if (!account || !parsed.success) {
+      return;
+    }
+    const { mapId } = parsed.data;
+    const { snapshot, left, spawn, initialState } = await this.worldSync.join(
+      client.id,
+      account,
+      mapId,
+      Date.now(),
+    );
+    if (client.connected === false) {
+      const cleanupLeft = await this.worldSync.leave(client.id);
+      this.announceLeft(cleanupLeft);
+      return;
+    }
+    if (client.data.mapId) {
+      await client.leave(buildMapRoom(client.data.mapId));
+    }
+    this.announceLeft(left);
+    client.data.mapId = mapId;
+    await client.join(buildMapRoom(mapId));
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.SPAWN, spawn);
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, snapshot);
+    client
+      .to(buildMapRoom(mapId))
+      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, initialState);
+  }
+
   private authenticateHandshake(
     client: WorldSyncSocket,
-  ): Promise<WorldSocketAccount | null> {
+  ): Promise<WorldSocketIdentity | null> {
     const { origin, cookie } = client.handshake.headers;
     if (!isAllowedWebSocketOrigin(origin)) {
       return Promise.resolve(null);

@@ -51,6 +51,18 @@ const SECRET_RULES = [
 
 const POSTGRES_URI_REGEX =
   /\bpostgres(?:ql)?:\/\/([^:@/\s'"`]{1,64}):([^@\s'"`]{1,128})@([^:/\s'"`?]{1,128})/g;
+// Aproximação local da regra `generic-api-key` do Gitleaks: nome com cara de
+// credencial recebendo um valor literal de alta entropia. Valores com palavras
+// (stopwords do Gitleaks) ou estrutura de caminho/slug não contam.
+const QUOTED_LITERAL_REGEX = /['"`]([\w.=+/~-]{10,150})['"`]/g;
+const CREDENTIAL_NAME_REGEX = /access|auth|api|credential|creds|key|passwd|password|secret|token/i;
+const ASSIGNMENT_OPERATORS = ['=>', ':=', ':', '='];
+const IDENTIFIER_CHAR_REGEX = /[\w.-]/;
+const GENERIC_SECRET_MIN_ENTROPY = 3.5;
+const GENERIC_SECRET_STOPWORDS_REGEX =
+  /password|secret|token|plain|test|mock|fake|example|valid|correct|expired|missing/i;
+const SLUG_SEPARATOR_REGEX = /[-_/.]/;
+const WORD_PREFIX_REGEX = /^[a-z]{3}/i;
 const BENIGN_URI_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const BENIGN_URI_PASSWORDS = new Set(['mock', 'pass', 'password', 'ci_ephemeral_password']);
 const DEFAULT_ALLOWLIST = { paths: [], regexes: [] };
@@ -108,6 +120,70 @@ function isBenignPostgresUri(password, host) {
   return BENIGN_URI_PASSWORDS.has(password.toLowerCase());
 }
 
+function shannonEntropy(value) {
+  const counts = new Map();
+  for (const char of value) {
+    counts.set(char, (counts.get(char) ?? 0) + 1);
+  }
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const probability = count / value.length;
+    entropy -= probability * Math.log2(probability);
+  }
+  return entropy;
+}
+
+function hasWordStructure(value) {
+  const parts = value.split(SLUG_SEPARATOR_REGEX);
+  return parts.length > 1 && parts.some((part) => WORD_PREFIX_REGEX.test(part));
+}
+
+function looksLikeGenericSecret(value) {
+  return (
+    shannonEntropy(value) >= GENERIC_SECRET_MIN_ENTROPY &&
+    /\d/.test(value) &&
+    /[a-z]/i.test(value) &&
+    !GENERIC_SECRET_STOPWORDS_REGEX.test(value) &&
+    !hasWordStructure(value)
+  );
+}
+
+// Nome à esquerda do literal: `nome = '...'`, `'nome': '...'`, `nome := "..."`.
+function assignedName(prefix) {
+  let rest = prefix.trimEnd();
+  const operator = ASSIGNMENT_OPERATORS.find((candidate) => rest.endsWith(candidate));
+  if (!operator) {
+    return '';
+  }
+  rest = rest.slice(0, -operator.length).trimEnd();
+  if (rest.endsWith("'") || rest.endsWith('"')) {
+    rest = rest.slice(0, -1);
+  }
+  let start = rest.length;
+  while (start > 0 && IDENTIFIER_CHAR_REGEX.test(rest[start - 1])) {
+    start -= 1;
+  }
+  return rest.slice(start);
+}
+
+function scanGenericSecretAssignments(normalized, lines, allowlist) {
+  const findings = [];
+  lines.forEach((lineText, index) => {
+    for (const match of lineText.matchAll(QUOTED_LITERAL_REGEX)) {
+      const value = match[1] ?? '';
+      const name = assignedName(lineText.slice(0, match.index ?? 0));
+      if (
+        CREDENTIAL_NAME_REGEX.test(name) &&
+        looksLikeGenericSecret(value) &&
+        !isAllowedMatch(value, lineText, allowlist)
+      ) {
+        findings.push({ rule: 'generic-api-key', file: normalized, line: index + 1 });
+      }
+    }
+  });
+  return findings;
+}
+
 function scanPostgresUriSecrets(normalized, content, lines, allowlist) {
   const findings = [];
   const regex = new RegExp(POSTGRES_URI_REGEX.source, POSTGRES_URI_REGEX.flags);
@@ -145,7 +221,10 @@ export function scanSecretsContent(rel, content, allowlist = DEFAULT_ALLOWLIST) 
     }
   }
 
-  findings.push(...scanPostgresUriSecrets(normalized, content, lines, allowlist));
+  findings.push(
+    ...scanPostgresUriSecrets(normalized, content, lines, allowlist),
+    ...scanGenericSecretAssignments(normalized, lines, allowlist),
+  );
   return findings;
 }
 

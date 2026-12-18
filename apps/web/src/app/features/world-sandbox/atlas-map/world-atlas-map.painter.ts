@@ -4,11 +4,11 @@ import type {
   AtlasMapRaster,
 } from './world-atlas-map.model';
 
-export const ATLAS_MAP_MAIN_THREAD_BUDGET_MS = 8;
+const ATLAS_MAP_MAIN_THREAD_BUDGET_MS = 8;
 
 export type AtlasMapWorkerFactory = () => Worker | null;
 
-export const createAtlasMapWorker: AtlasMapWorkerFactory = () =>
+const createAtlasMapWorker: AtlasMapWorkerFactory = () =>
   typeof Worker === 'function'
     ? new Worker(new URL('./world-atlas-map.worker', import.meta.url), { type: 'module' })
     : null;

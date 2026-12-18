@@ -1,8 +1,7 @@
-import { type PlanarPoint, type WorldMapLayout, sampleSurfaceHeight } from '@covenant/shared';
+import type { PlanarPoint, WorldMapLayout } from '@covenant/shared';
 import {
   type GrassProfile,
   type GroundCover,
-  type ScatterGrid,
   coverNoise,
   groundCoverFromSample,
 } from './world-ground-cover.model';
@@ -106,16 +105,6 @@ export function tileSampleGrid(
   };
 }
 
-export function tileHeightGrid(
-  layout: WorldMapLayout,
-  tile: TileKey,
-  grid: ScatterGrid,
-): HeightGrid {
-  return tileSampleGrid(tile, [grid.tileM, grid.sampleM], (point) =>
-    sampleSurfaceHeight(layout, point),
-  );
-}
-
 export type CornerSoil = readonly [number, number, number, number];
 
 export interface CellContext {
@@ -137,7 +126,7 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function soilAt(cell: CellContext, x: number, z: number): number {
+function soilAt(cell: CellContext, x: number, z: number): number {
   const size = cell.profile.grid.sampleM;
   const u = unit((x - cell.cx) / size + 0.5);
   const v = unit((z - cell.cz) / size + 0.5);

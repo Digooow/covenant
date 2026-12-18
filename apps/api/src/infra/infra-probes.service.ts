@@ -22,6 +22,19 @@ import { RedisService } from './redis.service';
  */
 export const POSTGRES_IDLE_PROBE_DETAIL = 'idle: scale-to-zero, last probe up';
 
+/**
+ * Cada sonda do Kafka abre uma conexão Admin nova (TCP, TLS e SASL) e o
+ * /health/ready é público. O resultado fica guardado por alguns segundos;
+ * uma queda expira antes, para a volta do broker aparecer logo.
+ */
+export const KAFKA_PROBE_CACHE_UP_MS = 15_000;
+export const KAFKA_PROBE_CACHE_DOWN_MS = 5_000;
+
+interface CachedProbe {
+  readonly status: DependencyStatus;
+  readonly expiresAtMs: number;
+}
+
 export interface ReadinessChecks {
   readonly postgres: DependencyStatus;
   readonly redis: DependencyStatus;
@@ -34,6 +47,8 @@ export class InfraProbesService {
   private readonly assetsBucket: string;
   private readonly savesBucket: string;
   private lastPostgresStatus: DependencyStatus | null = null;
+  private kafkaCache: CachedProbe | null = null;
+  private kafkaInFlight: Promise<DependencyStatus> | null = null;
 
   constructor(
     config: ConfigService<ApiEnvConfig, true>,
@@ -84,13 +99,32 @@ export class InfraProbesService {
     });
   }
 
-  checkKafka(): Promise<DependencyStatus> {
-    return this.measureProbe('Kafka broker unreachable', async () => {
-      const brokersCount = await this.kafka.describeCluster();
-      if (brokersCount === 0) {
-        throw new Error('Zero active brokers reported by cluster');
-      }
+  checkKafka(nowMs: number = Date.now()): Promise<DependencyStatus> {
+    if (this.kafkaCache && this.kafkaCache.expiresAtMs > nowMs) {
+      return Promise.resolve(this.kafkaCache.status);
+    }
+    this.kafkaInFlight ??= this.probeKafka().finally(() => {
+      this.kafkaInFlight = null;
     });
+    return this.kafkaInFlight;
+  }
+
+  private async probeKafka(): Promise<DependencyStatus> {
+    const status = await this.measureProbe(
+      'Kafka broker unreachable',
+      async () => {
+        const brokersCount = await this.kafka.describeCluster();
+        if (brokersCount === 0) {
+          throw new Error('Zero active brokers reported by cluster');
+        }
+      },
+    );
+    const ttlMs =
+      status.status === 'up'
+        ? KAFKA_PROBE_CACHE_UP_MS
+        : KAFKA_PROBE_CACHE_DOWN_MS;
+    this.kafkaCache = { status, expiresAtMs: Date.now() + ttlMs };
+    return status;
   }
 
   checkS3(): Promise<DependencyStatus> {

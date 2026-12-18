@@ -14,7 +14,7 @@ metadata:
 Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
 
 - Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
-- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Não mexa em `art-source/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
 - Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
 - Rode este portão técnico **e depois** o `arte-portao-de-qualidade` (G0–G11). Este não substitui aquele.
 - Perfil padrão: `--profile game`. Para personagem do mundo, confira também o orçamento do LOD (`world` ≈ 1.800, `studio` ≈ 4.500 triângulos).

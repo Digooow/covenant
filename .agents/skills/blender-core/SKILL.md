@@ -15,7 +15,7 @@ metadata:
 Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
 
 - Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
-- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Não mexa em `art-source/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
 - Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
 - **Versão:** estas skills pedem Blender 5.2 LTS ou mais novo. Os scripts próprios do repo (`scripts/blender/*.py`) rodam em Blender 4.2+ e, na nuvem, em `bpy` instalado por `pip` (ver `docs/28`). Confira a versão com `scripts/env_report.py` antes de usar os scripts destas skills; se for menor que 5.2, use só as regras, não os scripts.
 - **Onde ficam:** `<skills_dir>` aqui é `.agents/skills` (espelhos em `.claude/skills` e `.gemini/skills`).

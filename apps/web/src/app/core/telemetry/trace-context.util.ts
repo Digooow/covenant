@@ -17,7 +17,7 @@ function generateFallbackHexId(byteLength: 16 | 8): string {
   return `${seqHex}${timeHex}${seqHex}`.slice(0, byteLength * 2).padEnd(byteLength * 2, '0');
 }
 
-export function generateHexId(byteLength: 16 | 8): string {
+function generateHexId(byteLength: 16 | 8): string {
   if (typeof globalThis.crypto?.getRandomValues !== 'function') {
     return generateFallbackHexId(byteLength);
   }

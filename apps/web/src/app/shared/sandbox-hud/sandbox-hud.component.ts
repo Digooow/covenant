@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { isTypingTarget } from '../dom/typing-target.util';
 import { HudHotbarComponent } from './hud-hotbar.component';
 import { HudLedgerDialogComponent } from './hud-ledger-dialog.component';
 import { HudVitalsComponent } from './hud-vitals.component';
@@ -14,11 +23,6 @@ import { SandboxHudStore } from './sandbox-hud.store';
 
 const LEDGER_HOTKEYS: Readonly<Record<string, HudLedgerTab>> = { i: 'inventory', j: 'journal' };
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-}
-
 @Component({
   selector: 'cov-sandbox-hud',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +34,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 })
 export class SandboxHudComponent {
   readonly store = inject(SandboxHudStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly vitals = input.required<HudVitalsSnapshot>();
   readonly items = input<readonly HudInventoryItem[]>([]);
@@ -46,6 +51,8 @@ export class SandboxHudComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    // Com o mundo minimizado o HUD segue vivo fora do DOM; I, J e 1–6 não devem agir.
+    if (!this.host.nativeElement.isConnected) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (isTypingTarget(event.target)) return;
 

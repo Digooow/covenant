@@ -10,7 +10,7 @@ import {
 } from '@covenant/shared';
 import { chunkKeyAt } from './world-hex-chunk.model';
 import { TERRAIN_GRID, chunkOrigin, splatWeightsAt } from './world-terrain-surface.model';
-import { buildTerrainSurface } from './world-terrain-heightfield.model';
+import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
 import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
@@ -26,7 +26,7 @@ const onlyBiome = (biome: WorldBiome) =>
 
 describe('World terrain surface', () => {
   it('builds an upward-facing grid sampled from the smooth surface', () => {
-    const surface = buildTerrainSurface(layout, { cx: 7, cz: 5 });
+    const surface = buildTerrainSurfaceWithHeightField(layout, { cx: 7, cz: 5 }).surface;
     const vertices = (TERRAIN_GRID.CELLS_X + 1) * (TERRAIN_GRID.CELLS_Z + 1);
     expect(surface.positions).toHaveLength(vertices * 3);
     expect(surface.normals).toHaveLength(vertices * 3);
@@ -39,7 +39,7 @@ describe('World terrain surface', () => {
   });
 
   it('winds triangles so the ground faces the sky', () => {
-    const surface = buildTerrainSurface(layout, spawnKey);
+    const surface = buildTerrainSurfaceWithHeightField(layout, spawnKey).surface;
     const computed: number[] = [];
     VertexData.ComputeNormals(surface.positions, surface.indices, computed);
     for (let offset = 1; offset < computed.length; offset += 3) {
@@ -48,8 +48,11 @@ describe('World terrain surface', () => {
   });
 
   it('stitches neighbouring chunks without seams', () => {
-    const left = buildTerrainSurface(layout, spawnKey);
-    const right = buildTerrainSurface(layout, { cx: spawnKey.cx + 1, cz: spawnKey.cz });
+    const left = buildTerrainSurfaceWithHeightField(layout, spawnKey).surface;
+    const right = buildTerrainSurfaceWithHeightField(layout, {
+      cx: spawnKey.cx + 1,
+      cz: spawnKey.cz,
+    }).surface;
     for (let row = 0; row <= TERRAIN_GRID.CELLS_Z; row += 1) {
       const edge = (row * SPAN + SPAN - 1) * 3;
       const start = row * SPAN * 3;
@@ -63,8 +66,11 @@ describe('World terrain surface', () => {
 
   it('repeats the same relief after a full lap', () => {
     const chunksX = layout.columns / layout.chunkHexes;
-    const here = buildTerrainSurface(layout, spawnKey);
-    const lapped = buildTerrainSurface(layout, { cx: spawnKey.cx + chunksX, cz: spawnKey.cz });
+    const here = buildTerrainSurfaceWithHeightField(layout, spawnKey).surface;
+    const lapped = buildTerrainSurfaceWithHeightField(layout, {
+      cx: spawnKey.cx + chunksX,
+      cz: spawnKey.cz,
+    }).surface;
     expect(lapped.positions[0]).toBeCloseTo((here.positions[0] ?? 0) + worldPeriod(layout).x, 3);
     expect(lapped.positions[1]).toBeCloseTo(here.positions[1] ?? Number.NaN, 4);
   });
@@ -107,7 +113,7 @@ describe('World terrain surface', () => {
   });
 
   it('packs the twelve blend weights into the three vertex attributes', () => {
-    const surface = buildTerrainSurface(layout, spawnKey);
+    const surface = buildTerrainSurfaceWithHeightField(layout, spawnKey).surface;
     const vertices = surface.positions.length / 3;
     expect(surface.splat).toHaveLength(TERRAIN_SPLAT_ATTRIBUTES.length);
     surface.splat.forEach((values) => expect(values).toHaveLength(vertices * 4));

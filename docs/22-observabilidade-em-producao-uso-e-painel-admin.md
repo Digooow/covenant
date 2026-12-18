@@ -19,11 +19,11 @@
 
 | Camada | O que já funciona no código / infra | Status Operacional (`MEL-08-INFRA`) |
 | :--- | :--- | :--- |
-| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts) (`GET /api/v1/system/telemetry`), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`), contadores `business_*` (`MEL-08`) e `world.perf.*` (`MEL-27`). | OTLP ativo na Azure desde `2026-12-06` (`OTEL_ENABLED=true`, `OTEL_EXPORTER_OTLP_ENDPOINT` e segredo `otel-otlp-headers`); restam deploy do pré-carregamento [`instrumentation.ts`](../apps/api/src/instrumentation.ts) + confirmar chegada no Grafana Cloud. |
+| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`), contadores `business_*` (`MEL-08`) e `world.perf.*` (`MEL-27`). | OTLP ativo na Azure desde `2026-12-06` (`OTEL_ENABLED=true`, `OTEL_EXPORTER_OTLP_ENDPOINT` e segredo `otel-otlp-headers`); restam deploy do pré-carregamento [`instrumentation.ts`](../apps/api/src/instrumentation.ts) + confirmar chegada no Grafana Cloud. |
 | **Front-end Angular** | [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) (`LCP`/`CLS`/`LONG_TASK`), [`WorldPerfStore`](../apps/web/src/app/core/stores/world-perf.store.ts) (`POST /api/v1/telemetry/world-perf`), [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) (sob opt-in LGPD), [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) e rota lazy **`/admin`** ([`AdminConsolePageComponent`](../apps/web/src/app/features/admin-console/admin-console-page.component.ts) com `adminGuard`). | Cloudflare Web Analytics já ativado no painel e CSP liberada em `_headers`; monitor Better Stack ativo em `/health/ready` (aguardando apenas deploy final). |
 | **PostgreSQL (Neon)** | 12 modelos no [`schema.prisma`](../apps/api/prisma/schema.prisma) (`Account`, `RefreshToken`, `MfaBackupCode`, `AccountOAuthAccount`, `AccountPasskey`, `OutboxEvent`, `AuditLog` append-only, `Character`, `CharacterAttribute`, `Book`, `DevkitAgentThread`, `DevkitKnowledgeChunk`). | Visível tanto no SQL Editor do Neon quanto na aba **Banco de Dados** do `/admin`. |
 | **Redis (Upstash)** | Sessões opacas BFF (`sess:*`), OTP, cota diária de IA (`ai:devkit:budget:*`), presença do mundo (`world:presence:*`) e Throttler em TLS (`rediss://`). | Visível no console Upstash e na aba **Redis** do `/admin` (`SCAN`/`UNLINK` seguro). |
-| **Kafka (Aiven)** | `OutboxRelayService` + `@covenant/shared` definindo `6` tópicos (`covenant.world.events.v1`, `covenant.world.presence.v1`, `covenant.notifications.email.v1`, `covenant.character.events.v1`, `covenant.combat.results.v1`, `covenant.dlq.v1`). | Visível no console Aiven e na aba **Kafka** do `/admin`. |
+| **Kafka (Aiven)** | `OutboxRelayService` + `@covenant/shared` definindo `5` tópicos (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.character.events.v1`, `covenant.combat.results.v1`, `covenant.dlq.v1`). | Visível no console Aiven e na aba **Kafka** do `/admin`. |
 
 ---
 
@@ -114,17 +114,17 @@ LIMIT 30;
 ```redis
 DBSIZE
 INFO memory
-SCAN 0 MATCH session:* COUNT 100
-SCAN 0 MATCH covenant:* COUNT 100
+SCAN 0 MATCH sess:* COUNT 100
+SCAN 0 MATCH world:* COUNT 100
 ```
 
-> **Regra de segurança:** nunca leia nem copie valores inteiros de `session:*` ou `otp:*` para logs ou prints; apenas valide existência/contagem via `SCAN` e `TTL`.
+> **Regra de segurança:** nunca leia nem copie valores inteiros de `sess:*` ou `otp:*` para logs ou prints; apenas valide existência/contagem via `SCAN` e `TTL`.
 
 ### 2.4. Tópicos, Lag e DLQ (Aiven for Apache Kafka)
 
 1. Acesse o **Aiven Console** → serviço **`covenant-kafka`** (`free-0`).
 2. Abra a aba **Topics** e verifique os tópicos provisionados em produção:
-   - `covenant.world.events.v1` (cadastros, criação de personagens e publicação de livros)
+   - `covenant.world.events.v1` (cadastros e publicação de livros)
    - `covenant.notifications.email.v1` (envios de OTP e boas-vindas — payload cifrado com AES-256-GCM)
    - `covenant.dlq.v1` (**Dead Letter Queue:** idealmente sempre com `0` mensagens; se houver mensagens, indica falha após retries no consumidor).
 3. Na aba **Consumer groups**, verifique se o lag está em `0` (todos os eventos processados pelos consumidores NestJS).
@@ -141,8 +141,8 @@ SCAN 0 MATCH covenant:* COUNT 100
      --follow
    ```
 
-3. **Endpoint protegido já existente (`GET /api/v1/system/telemetry`):**
-   - Já implementado em [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts), exigindo `@Roles('MODERATOR', 'ADMIN')` e `@Scopes('ops:audit')`.
+3. **Endpoint protegido já existente (`GET /api/v1/admin/telemetry`):**
+   - Já implementado no [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts), exigindo `@Roles('ADMIN')`, `@Scopes('ops:admin')` e MFA; é o mesmo dado que a aba de telemetria do `/admin` mostra (a rota antiga `/api/v1/system/telemetry` saiu em 2026-12-17).
    - Para consultar com sua própria conta em produção:
      1. Crie sua conta normalmente em `https://covenant-game.pages.dev/`, verifique o e-mail e ative o **MFA (TOTP ou Passkey)**.
      2. Promova apenas a **sua** conta no SQL Editor do Neon (bootstrap administrativo seguro, sem rota HTTP pública):
@@ -151,7 +151,7 @@ SCAN 0 MATCH covenant:* COUNT 100
         UPDATE "Account" SET role = 'ADMIN' WHERE username = 'seu_username';
         ```
 
-     3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `https://covenant-game.pages.dev/api/v1/system/telemetry` autenticado no navegador.
+     3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `/admin` (ou `https://covenant-game.pages.dev/api/v1/admin/telemetry`) autenticado no navegador.
 
 ### 2.6. Entregabilidade de E-mails (Resend)
 
@@ -161,7 +161,7 @@ SCAN 0 MATCH covenant:* COUNT 100
 
 ## 3. Parte 2 — Métricas de Negócio (`MEL-08`) & `world-perf` (`MEL-27`) Implementadas
 
-O endpoint `GET /api/v1/system/telemetry` retorna o snapshot em memória da réplica (HTTP, Redis, Prisma, Kafka, WS, RUM, `worldPerf`, IA e contadores de negócio), enquanto a exportação OTLP mantém histórico persistente na nuvem (Grafana Cloud).
+O endpoint `GET /api/v1/admin/telemetry` retorna o snapshot em memória da réplica (HTTP, Redis, Prisma, Kafka, WS, RUM, `worldPerf`, IA e contadores de negócio), enquanto a exportação OTLP mantém histórico persistente na nuvem (Grafana Cloud).
 
 ### 3.1. Decisões de Infraestrutura Aplicadas (`MEL-08-INFRA`)
 
@@ -179,7 +179,7 @@ Estendidos em [`TelemetryMetricsPort`](../apps/api/src/common/telemetry/telemetr
 | `business_account_logins_total` | Counter | `method=password\|google\|passkey`, `mfa=true\|false` | `AccountSessionIssuer` (`CredentialsAuthService` / `GoogleAccountLinker` / `PasskeyService`) |
 | `business_character_created_total` | Counter | `origin` | `CharactersService` |
 | `business_devkit_runs_total` | Counter | `status` | `DevkitAgentService` |
-| `world.perf.fps_avg` / `world.perf.frame_p99` | Histogram | `profile`, `tier`, `bottleneck` | `TelemetryIngestionService` (`POST /api/v1/telemetry/world-perf`, `MEL-27`) |
+| `world.perf.fps_avg` / `world.perf.frame_p99` | Histogram | `hardware.profile`, `hardware.tier`, `perf.below_target` | `TelemetryIngestionService` (`POST /api/v1/telemetry/world-perf`, `MEL-27`) |
 
 ---
 
@@ -193,7 +193,7 @@ O painel administrativo está implementado em [`AdminModule`](../apps/api/src/mo
 flowchart LR
   AdminUser(["Operador (ADMIN + MFA)"]) -->|"Rota lazy /admin<br/>(adminGuard)"| WebAdmin["Angular AdminConsolePageComponent<br/>(apps/web)"]
   WebAdmin -->|"HTTPS same-origin + Cookie HttpOnly"| Proxy["Cloudflare Pages Proxy<br/>/api/v1/admin/*"]
-  Proxy --> Guards["NestJS Guards:<br/>SessionAuthGuard -> RbacGuard (@Roles ADMIN, @Scopes ops:admin) -> AdminMfaGuard -> AccountThrottlerGuard"]
+  Proxy --> Guards["NestJS Guards:<br/>SessionAuthGuard -> RbacGuard (@Roles ADMIN, @Scopes ops:admin) -> AccountThrottlerGuard -> AdminMfaGuard"]
   Guards --> AdminCtrl["AdminController + AdminService<br/>(apps/api/src/modules/admin)"]
   AdminCtrl -->|"AdminRepository (sem hashes)"| PG[("PostgreSQL / Prisma<br/>Account, OutboxEvent, AuditLog")]
   AdminCtrl -->|"SCAN limitado + INFO"| RD[("Upstash Redis<br/>Namespaces & Cache")]
@@ -215,7 +215,7 @@ flowchart LR
    - **Redis seguro:** `GET /admin/redis/summary` lê apenas `INFO`, `DBSIZE`, contagem por prefixo via `SCAN` limitado com cache curto; valores de `sess:*`, `otp:*` e `rl:*` nunca são expostos.
    - **Kafka seguro:** exibe apenas tópicos, partições, offsets, *consumer group lag* e metadados sanitizados da DLQ; nunca exibe payloads de `covenant.notifications.email.v1`.
 4. **Auditoria Imutável (`AuditLog`):**
-   - Leituras sensíveis (`admin.users.listed`, `admin.audit.viewed`, `admin.kafka.viewed`) e mutações (`admin.outbox.retried`, `admin.redis.cache.purged`) gravam registro append-only em `AuditLog` com `actorAccountId`, `traceId` e metadados.
+   - Leituras sensíveis (`admin.users.listed`, `admin.database.viewed`, `admin.kafka.viewed`) e mutações (`admin.outbox.retried`, `admin.redis.cache.purged`) gravam registro append-only em `AuditLog` com `actorAccountId`, `traceId` e metadados.
 5. **Bootstrap de Admin fora da API:**
    - Nenhum endpoint HTTP público promove usuário a `ADMIN` — a promoção inicial ocorre via SQL direto no Neon.
 
@@ -225,13 +225,13 @@ Os contratos de query e resposta residem em [`admin.schemas.ts`](../packages/sha
 
 | Método & Rota | Descrição | Guardas & Observações |
 | :--- | :--- | :--- |
-| `GET /api/v1/admin/overview` | KPIs consolidados: total de contas, novos nas últimas 24h/7d/14d, verificados, MFA ativo, `charactersTotal`, `booksTotal`, `devkitThreadsTotal`, status do Outbox, memória Redis, lag Kafka e uptime da API. | `ADMIN` + `ops:admin` + `AdminMfaGuard` |
+| `GET /api/v1/admin/overview` | KPIs consolidados: total de contas, novos nas últimas 24h/7d/30d, verificados, MFA ativo, `charactersTotal`, `booksTotal`, `devkitThreadsTotal`, status do Outbox, memória Redis, lag Kafka e uptime da API. | `ADMIN` + `ops:admin` + `AdminMfaGuard` |
 | `GET /api/v1/admin/users?limit=20&offset=0&q=&role=&verified=` | Lista paginada de contas (`id`, `username`, `email` mascarado, `role`, `emailVerified`, `mfaEnabled`, contagem de `passkeys`/`oauthAccounts`/`characters`, `createdAt`). | Sem colunas de hash/segredo; grava `AuditLog`. |
 | `GET /api/v1/admin/database/summary?outboxStatus=&limit=20&offset=0` | Contagem exata das `12` tabelas do schema, lista paginada de `OutboxEvent` (`PENDING`/`PUBLISHED`/`FAILED`) e lista paginada de `AuditLog`. | Consultas tipadas via `AdminRepository` (zero `$queryRawUnsafe`). |
-| `POST /api/v1/admin/database/outbox/:eventId/retry` | Reenfileira um `OutboxEvent` com status `FAILED` resetando `status = 'PENDING'` e `processedAt = null` para o `OutboxRelayService` reprocessar. | Ação auditada + confirmação explícita na UI. |
-| `GET /api/v1/admin/redis/summary?prefix=covenant:&cursor=0&limit=25` | `DBSIZE`, uso de memória (`used_memory_human`), taxa hit/miss do Redis e contagem por prefixo sem expor valores sensíveis. | Cache curto para proteger cota Upstash. |
-| `DELETE /api/v1/admin/redis/cache` | Invalida chaves públicas em lote controlado (`SCAN` + `UNLINK` restrito a `covenant:cache:` / `covenant:world:`). | Exige confirmação na UI e grava `AuditLog`. |
-| `GET /api/v1/admin/kafka/summary` | Lista tópicos (`KAFKA_TOPICS`), partições, *watermarks*, *consumer groups* e lag por partição via `kafka.admin()`, além da `covenant.dlq.v1`. | Timeout curto para não travar a tela se o broker oscilar. |
+| `POST /api/v1/admin/database/outbox/:eventId/retry` | Reenfileira um `OutboxEvent` com status `FAILED` resetando `status = 'PENDING'`, `processedAt = null` e `retryCount = 0` para o `OutboxRelayService` reprocessar. | Ação auditada + confirmação explícita na UI. |
+| `GET /api/v1/admin/redis/summary?prefix=world:&limit=25` | `DBSIZE`, uso de memória (`used_memory_human`), taxa hit/miss do Redis e contagem por prefixo sem expor valores sensíveis. | Cache curto para proteger cota Upstash. |
+| `DELETE /api/v1/admin/redis/cache` | Invalida chaves públicas em lote controlado (`SCAN` + `UNLINK` restrito a `world:presence:` / `world:last-position:`). | Exige confirmação na UI e grava `AuditLog`. |
+| `GET /api/v1/admin/kafka/summary` | Lista tópicos (`KAFKA_TOPICS`), partições, *watermarks*, *consumer groups* e lag total por grupo via `kafka.admin()`, além da `covenant.dlq.v1`. | Timeout curto para não travar a tela se o broker oscilar. |
 | `GET /api/v1/admin/telemetry` | Agrega `TelemetrySnapshot` atual (incluindo métricas `worldPerf` por perfil), `/health/ready`, saúde do PostgreSQL/Redis/Kafka/S3, métricas de IA e conexões WebSocket ativas. | Reutiliza `TelemetryMetricsPort` + `InfraProbesService`. |
 
 ### 4.4. Arquitetura Front-end Ativa (`apps/web/src/app/features/admin-console/`)
@@ -247,10 +247,10 @@ Carregada em chunk lazy para não impactar o orçamento inicial (`750 kB` aviso 
    - `admin-console.store.ts` + `admin-api.client.ts` (estado por Signal com *Discriminated Unions*).
    - `admin-console-page.component.ts` com 6 abas segmentadas usando tokens `--game-*` e primitivos `.cov-*`:
      1. **Visão Geral:** cards de métricas (Contas, Verificados, MFA, Personagens, Livros, Devkit Threads, Outbox, Redis, Kafka, Erros 5xx) + série diária dos últimos `14` dias.
-     2. **Usuários & Contas:** busca, filtros (`role`, `emailVerified`, `mfaEnabled`) e tabela paginada.
-     3. **Banco de Dados & Auditoria:** saúde das `12` tabelas, fila `OutboxEvent` com botão **Reprocessar** (`FAILED`) e trilha `AuditLog` filtrável.
-     4. **Redis & Cache:** consumo de memória, hit ratio e limpeza controlada (`covenant:cache:` / `covenant:world:`).
-     5. **Kafka & Mensageria:** tópicos, partições, *consumer lag* e inspetor sanitizado da DLQ (`covenant.dlq.v1`).
+     2. **Usuários & Contas:** busca, filtros (`role` e `verified`) e tabela paginada.
+     3. **Banco de Dados & Auditoria:** saúde das `12` tabelas, fila `OutboxEvent` filtrável por status, com botão **Reprocessar** (`FAILED`), e trilha `AuditLog`.
+     4. **Redis & Cache:** consumo de memória, hit ratio e limpeza controlada (`world:presence:` / `world:last-position:`).
+     5. **Kafka & Mensageria:** tópicos, partições, *high watermark* e contagem estimada da DLQ (`covenant.dlq.v1`), sem payloads (o lag total dos consumidores aparece na Visão Geral).
      6. **Telemetria & Saúde:** leitura viva de `/api/v1/admin/telemetry` (incluindo tabela `world-perf` por perfil), probes (`Postgres`, `Redis`, `Kafka`, `S3`) e métricas de IA/WebSocket.
 3. **Estados Completos e Acessibilidade (WCAG 2.2 AA):**
    - Todas as 6 abas tratam *Loading*, *Empty*, *Error* (com *Tentar novamente*), *Success* e *Mutating* com confirmação explícita em duas etapas.

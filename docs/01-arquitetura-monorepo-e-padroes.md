@@ -8,7 +8,7 @@ covenant/ (Monorepo Covenant Engine)
 │   ├── web/                               # Front-end Angular 22 Zoneless + Babylon.js 9 + Havok WASM
 │   │   ├── cloudflare/                    # Proxy same-origin api-proxy.ts para Cloudflare Pages
 │   │   ├── functions/                     # Pages Functions (/api/*, /health/*, /socket.io/*)
-│   │   ├── public/assets/                 # backgrounds/, brand/, draco/, fonts/, game/, havok/, icons/, textures/, ui-kit/
+│   │   ├── public/assets/                 # backgrounds/, brand/, draco/, fonts/, game/, havok/, icons/, models/, textures/, ui-kit/
 │   │   └── src/app/
 │   │       ├── core/                      # AuthGuard, AdminGuard, Interceptors, Telemetry, Engine Ports (Babylon/Havok), Signal Stores
 │   │       ├── shared/                    # Design System HUD (--game-* / .cov-*), sandbox-hud/, diálogos, diretivas ([covRequiresAccount])
@@ -23,7 +23,7 @@ covenant/ (Monorepo Covenant Engine)
 │   │           └── under-construction/    # Pré-visualizações protegidas de /mundo e /combate
 │   │
 │   ├── api/                               # Back-end NestJS 11 (REST + WebSockets + Outbox Workers)
-│   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e 2 migrações (inicial + livros)
+│   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e 3 migrações (inicial, livros e índices/backoff do Outbox)
 │   │   └── src/
 │   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel
 │   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter
@@ -42,9 +42,9 @@ covenant/ (Monorepo Covenant Engine)
 │   └── mcp/                               # Servidor MCP Devkit (@covenant/mcp, stdio / InMemoryTransport)
 │       └── src/
 │           ├── services/                  # GLB Inspector, Texture Toolkit, Babylon/Havok Scaffold, HUD/WCAG, Runner
-│           ├── tools/                     # 10 tools tipadas (Zod v4) incluindo RAG + verify:*
+│           ├── tools/                     # 10 tools tipadas (Zod v4) incluindo RAG + checagens de workspace em allowlist (typecheck, lint, testes, build)
 │           ├── resources/                 # 5 recursos covenant://devkit/* para arquitetura, tokens e assets
-│           └── prompts/                   # 3 prompts guiados (Blender -> Babylon.js, criação de cena, auditoria UI)
+│           └── prompts/                   # 3 prompts guiados (HUD a partir do Figma, personagem Blender -> Babylon.js + Havok, pacote de texturas PBR)
 │
 ├── packages/
 │   └── shared/                            # Contratos únicos (@covenant/shared — Zod v4 + Domínio puro)
@@ -52,9 +52,10 @@ covenant/ (Monorepo Covenant Engine)
 │           ├── constants/                 # platform.constants.ts (rotas, cenários e escopos)
 │           ├── domain/                    # 25 módulos puros: book-rules.ts, 9 character-*.ts, 6 soundtrack-*.ts e 9 world-*.ts
 │           ├── schemas/                   # 14 módulos Zod: admin, audio, audio-taxonomy, auth, book, character, devkit-agent, environment, events, health, rbac, telemetry, world-perf, world-sync
-│           └── types/                     # AsyncState e helpers tipados
+│           ├── types/                     # AsyncState e helpers tipados
+│           └── utils/                     # formatUnknownError
 │
-├── art-source/ & assets/krita-imagens/    # Fontes-mestre 3D/2D & Krita preservadas fora do runtime web
+├── art-source/                            # Fontes-mestre 3D/2D preservadas fora do runtime web e do Git (`.gitignore`)
 ├── docs/                                  # Documentação arquitetural e guias técnicos IA/MCP/Blender
 ├── infra/                                 # docker/ (Compose, Dockerfile multi-stage) e observability/
 ├── scripts/                               # Portões quality-gate, ui-quality-gate, audit:boundaries, assets:gate, world-biome-map (mapa de biomas), blender/

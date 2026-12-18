@@ -104,11 +104,11 @@ flowchart LR
 | Componente | Arquivo | Responsabilidade Técnica |
 | :--- | :--- | :--- |
 | **Bootstrap dos 3 Sinais** | [`instrumentation.ts`](../apps/api/src/instrumentation.ts) + [`otel-preload.ts`](../apps/api/src/common/telemetry/otel-preload.ts) + [`otel-sdk.bootstrap.ts`](../apps/api/src/common/telemetry/otel-sdk.bootstrap.ts) | Pré-carrega o SDK antes do Nest (`HttpInstrumentation`) e inicializa `NodeSDK` com `OTLPTraceExporter` (`/v1/traces`), `PeriodicExportingMetricReader` + `OTLPMetricExporter` (`/v1/metrics` a cada `15s`), `BatchLogRecordProcessor` + `OTLPLogExporter` (`/v1/logs`) e `Resource` com `service.name`, `service.version` e `deployment.environment.name`. |
-| **Porta & Serviço de Métricas/Spans** | [`telemetry.port.ts`](../apps/api/src/common/telemetry/telemetry.port.ts) + [`opentelemetry.service.ts`](../apps/api/src/common/telemetry/opentelemetry.service.ts) + [`otel-instruments.util.ts`](../apps/api/src/common/telemetry/otel-instruments.util.ts) | Implementa `TelemetryMetricsPort` (padrão DIP), expondo `withSpan()`, `recordHttpRequest()`, `recordCacheOutcome()`, `recordDatabaseQuery()`, `recordKafkaPublish()`, `recordKafkaConsume()`, `recordWsConnectionDelta()`, `recordWsBroadcast()`, `recordRumSample()`, `recordWorldPerfSession()`, `recordAiExecution()`, `recordBusiness*()` (`business_account_registrations_total`, `business_account_logins_total`, `business_character_created_total`, `business_devkit_runs_total`), `recordUnhandledError()` e `getSnapshot()`. |
+| **Porta & Serviço de Métricas/Spans** | [`telemetry.port.ts`](../apps/api/src/common/telemetry/telemetry.port.ts) + [`opentelemetry.service.ts`](../apps/api/src/common/telemetry/opentelemetry.service.ts) + [`otel-instruments.util.ts`](../apps/api/src/common/telemetry/otel-instruments.util.ts) + [`otel-recording.util.ts`](../apps/api/src/common/telemetry/otel-recording.util.ts) (span ativo e métricas de IA) | Implementa `TelemetryMetricsPort` (padrão DIP), expondo `withSpan()`, `recordHttpRequest()`, `recordCacheOutcome()`, `recordDatabaseQuery()`, `recordKafkaPublish()`, `recordKafkaConsume()`, `recordWsConnectionDelta()`, `recordWsBroadcast()`, `recordRumSample()`, `recordWorldPerfSession()`, `recordAiExecution()`, `recordBusiness*()` (`business_account_registrations_total`, `business_account_logins_total`, `business_character_created_total`, `business_devkit_runs_total`), `recordUnhandledError()` e `getSnapshot()`. |
 | **Correlação HTTP & RED** | [`correlation.middleware.ts`](../apps/api/src/common/middleware/correlation.middleware.ts) | Lê ou gera `traceparent` W3C (`00-<traceId>-<spanId>-01`) e `x-correlation-id`, propaga nos headers de resposta e registra duração e código HTTP por grupo de rota. |
 | **Logger Estruturado + OTel Logs** | [`structured-logger.service.ts`](../apps/api/src/common/telemetry/structured-logger.service.ts) | Emite JSON estruturado em `stdout`/`stderr` e `LogRecord` na API de Logs do OpenTelemetry, extraindo automaticamente `trace_id`/`span_id` do span ativo (`trace.getActiveSpan()`) quando não fornecidos explicitamente, após passar por redação DLP (`redactSensitiveText` / `sanitizeLogValue`). |
 | **Instrumentação de Infra** | [`prisma.service.ts`](../apps/api/src/infra/prisma.service.ts), [`redis.service.ts`](../apps/api/src/infra/redis.service.ts), [`kafka.service.ts`](../apps/api/src/infra/kafka.service.ts), [`world.gateway.ts`](../apps/api/src/modules/world/world.gateway.ts) | Registra duração de queries Prisma (`$on('query')`), spans de operações Redis, spans de publicação Kafka (`kafka.publish`) e gauge/spans de WebSocket. |
-| **Endpoint Protegido de Diagnóstico** | [`telemetry.controller.ts`](../apps/api/src/modules/system/telemetry.controller.ts) | Expõe `GET /api/v1/system/telemetry` (`TelemetrySnapshotSchema`) protegido por `@Roles('MODERATOR', 'ADMIN')` + `@Scopes('ops:audit')`. |
+| **Endpoint Protegido de Diagnóstico** | [`admin.controller.ts`](../apps/api/src/modules/admin/admin.controller.ts) | Expõe `GET /api/v1/admin/telemetry` (`TelemetrySnapshotSchema`) protegido por `@Roles('ADMIN')` + `@Scopes('ops:admin')` + MFA. A rota duplicada `/api/v1/system/telemetry` foi removida em 2026-12-17. |
 
 ### 2.2. Instrumentação no Front-end Angular (`apps/web`) e Túnel BFF
 
@@ -133,10 +133,10 @@ sequenceDiagram
   participant Consumer as "World / Email Consumer"
   participant Tempo as "Grafana Tempo"
 
-  User->>Web: "Cria Personagem Kael Vance"
-  Web->>API: "POST /api/v1/characters (traceparent: 00-traceId-spanA-01)"
-  API->>API: "Transaction ACID: Character + CharacterAttribute + OutboxEvent (traceId)"
-  API-->>Web: "200 OK (x-correlation-id + traceparent)"
+  User->>Web: "Cria conta"
+  Web->>API: "POST /api/v1/auth/register (traceparent: 00-traceId-spanA-01)"
+  API->>API: "Transaction ACID: Account + RefreshToken + OutboxEvent (traceId)"
+  API-->>Web: "201 Created (x-correlation-id + traceparent)"
   Outbox->>Kafka: "kafka.publish (headers: eventId, traceparent)"
   Kafka-->>Consumer: "Entrega at-least-once"
   Consumer->>Consumer: "withSpan('kafka.consume') + recordKafkaConsume"
@@ -256,7 +256,7 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
   2. **Coleta de logs de todos os containers Docker** (`DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true`);
   3. **Métricas de host/container** para correlação SaaS Enterprise comparativa lado a lado com o Grafana local.
 
-> Para enviar os sinais OTel simultaneamente ao Grafana local e ao Datadog Agent, adicione um exporter `otlphttp/datadog` apontando para `http://datadog-agent:4318` nos pipelines desejados de `otel-collector-config.yml` (ou aponte `OTEL_EXPORTER_OTLP_ENDPOINT` para `http://localhost:8126` / `http://localhost:4318`).
+> Para enviar os sinais OTel simultaneamente ao Grafana local e ao Datadog Agent, adicione um exporter `otlphttp/datadog` apontando para `http://datadog-agent:4318` nos pipelines desejados de `otel-collector-config.yml` (a porta OTLP `4318` do agente não é publicada no host: no host, `http://localhost:4318` é o `otel-collector`, e `8126` é a API de traces do Datadog, não OTLP).
 
 ---
 
@@ -278,7 +278,7 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
 | Serviço | Porta Padrão | Variável `.env` | Observação |
 | :--- | :---: | :--- | :--- |
 | **Grafana** | `3005` | `GRAFANA_PORT` | Porta `3005` no host para não colidir com a `covenant-api` (`3000`). Login obrigatório. |
-| **OTel Collector (gRPC / HTTP / Prom)** | `4317` / `4318` / `8889` | `OTEL_COLLECTOR_*` | Endpoint `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. |
+| **OTel Collector (gRPC / HTTP / Prom)** | `4317` / `4318` / `8889` | `OTEL_COLLECTOR_GRPC_PORT` / `OTEL_COLLECTOR_HTTP_PORT` / `OTEL_PROM_PORT` | Endpoint `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. |
 | **Prometheus** | `9090` | `PROMETHEUS_PORT` | UI de queries PromQL, `/targets` e `/alerts`. |
 | **PostgreSQL / Redis Exporters** | `9187` / `9121` | `POSTGRES_EXPORTER_PORT` / `REDIS_EXPORTER_PORT` | Métricas de infra consumidas pelo Prometheus. |
 | **Grafana Loki** | `3100` | `LOKI_PORT` | Armazenamento TSDB de logs. |

@@ -3,7 +3,7 @@ import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, sampleSurfaceHeight } from '@c
 import { buildFarTerrainTile, farTileKeyAt, withBorderSkirts } from './world-far-terrain.model';
 import { FAR_TERRAIN_RULES, type FarTerrainLevel } from './world-view-profile.model';
 import { chunkOrigin } from './world-terrain-surface.model';
-import { buildTerrainSurface } from './world-terrain-heightfield.model';
+import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const LEVEL: FarTerrainLevel = { tileChunks: 4, cells: 16, radiusTiles: 2 };
@@ -56,7 +56,7 @@ describe('World far terrain model', () => {
   });
 
   it('adds downward skirts around a detailed chunk without touching its grid', () => {
-    const base = buildTerrainSurface(layout, { cx: 5, cz: 5 });
+    const base = buildTerrainSurfaceWithHeightField(layout, { cx: 5, cz: 5 }).surface;
     const skirted = withBorderSkirts(base, 44, 38);
     const added = 2 * (44 + 38);
     expect(skirted.indices).toHaveLength(base.indices.length + added * QUAD_INDICES);

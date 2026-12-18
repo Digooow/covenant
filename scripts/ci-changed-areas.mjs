@@ -14,11 +14,6 @@ const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
 const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/', 'assets/krita-imagens/'];
 const API_IMAGE_DOCS = new Set(['AGENTS.md', 'README.md']);
 const API_SHARED_WEB_FILES = new Set(['apps/web/src/styles/_tokens.scss']);
-const API_SHARED_WEB_PREFIXES = [
-  'apps/web/public/assets/models/',
-  'apps/web/public/assets/textures/',
-  'apps/web/public/assets/game/',
-];
 
 const startsWithAny = (file, prefixes) => prefixes.some((prefix) => file.startsWith(prefix));
 
@@ -26,8 +21,7 @@ const isDocsFile = (file) => startsWithAny(file, DOCS_PREFIXES) || file.endsWith
 
 const shipsInsideApiImage = (file) => file.startsWith('docs/') || API_IMAGE_DOCS.has(file);
 
-const isSharedWebAssetForApi = (file) =>
-  API_SHARED_WEB_FILES.has(file) || startsWithAny(file, API_SHARED_WEB_PREFIXES);
+const isSharedWebAssetForApi = (file) => API_SHARED_WEB_FILES.has(file);
 
 function classifyFile(file, mode) {
   if (mode === CHANGE_MODE.DEPLOY && shipsInsideApiImage(file)) {
@@ -62,10 +56,6 @@ export function resolveChangedAreas(files, mode = CHANGE_MODE.CI) {
     },
     { api: false, web: false },
   );
-}
-
-export function isPullRequestMergeCommit(pulls, sha) {
-  return pulls.some((pull) => pull.merged_at && pull.merge_commit_sha === sha);
 }
 
 async function githubGet(route, token) {
@@ -108,32 +98,20 @@ async function listPushFiles(repo, event, token) {
   return files.length >= COMPARE_FILE_CAP ? [] : files;
 }
 
-async function detectPushFromMergedPullRequest(repo, sha, token) {
-  const pulls = await githubGet(`/repos/${repo}/commits/${sha}/pulls`, token);
-  return isPullRequestMergeCommit(pulls, sha);
-}
-
-async function collectChangeContext({ eventName, event, repo, token }) {
+async function collectChangedFiles({ eventName, event, repo, token }) {
   if (eventName === 'pull_request') {
     const files = await listPullRequestFiles(repo, event.pull_request.number, token);
-    return { files: files ?? [], prMerge: false };
+    return files ?? [];
   }
   if (eventName === 'push') {
-    const [files, prMerge] = await Promise.all([
-      listPushFiles(repo, event, token),
-      detectPushFromMergedPullRequest(repo, event.after, token),
-    ]);
-    return { files, prMerge };
+    return listPushFiles(repo, event, token);
   }
   if (eventName === 'workflow_run' && event.workflow_run?.head_sha) {
     const commit = await githubGet(`/repos/${repo}/commits/${event.workflow_run.head_sha}`, token);
     const files = (commit.files ?? []).map((entry) => entry.filename);
-    return {
-      files: files.length >= COMPARE_FILE_CAP ? [] : files,
-      prMerge: false,
-    };
+    return files.length >= COMPARE_FILE_CAP ? [] : files;
   }
-  return { files: [], prMerge: false };
+  return [];
 }
 
 function readMode(argv) {
@@ -148,14 +126,14 @@ function readMode(argv) {
 async function runCli() {
   const mode = readMode(process.argv.slice(2));
   const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  const { files, prMerge } = await collectChangeContext({
+  const files = await collectChangedFiles({
     eventName: process.env.GITHUB_EVENT_NAME,
     event,
     repo: process.env.GITHUB_REPOSITORY,
     token: process.env.GITHUB_TOKEN,
   });
   const areas = resolveChangedAreas(files, mode);
-  const lines = [`api=${areas.api}`, `web=${areas.web}`, `pr_merge=${prMerge}`];
+  const lines = [`api=${areas.api}`, `web=${areas.web}`];
   console.log(`[ci-changed-areas] ${files.length} arquivos (${mode}): ${lines.join(' ')}`);
   fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
 }

@@ -23,7 +23,6 @@ export interface CharacterHologramSceneOptions {
   readonly look: CharacterKitLook;
   readonly originKey: CharacterOriginKey;
   readonly stageStyle?: 'pavilion' | 'hologram';
-  readonly enablePhysics?: boolean;
   readonly onAutoRotateChange?: (autoRotate: boolean) => void;
   readonly onMediaStateChange?: (media: CharacterHologramMediaState) => void;
   readonly onContextLost: () => void;

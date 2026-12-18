@@ -1,0 +1,103 @@
+<section class="arena-page" aria-labelledby="main-heading">
+  <header class="cov-glass-card arena-hero">
+    <div class="arena-hero__copy">
+      <span class="cov-badge">PROTÓTIPO · COMBATE TÁTICO</span>
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="arena-hero__title">
+        Arena da Cidadela
+      </h1>
+      <p class="arena-hero__subtitle">
+        Uma ação por turno: andar, atacar quem estiver ao alcance ou erguer a guarda. O servidor
+        resolve o turno e a resposta dos inimigos.
+      </p>
+    </div>
+    <a class="cov-btn cov-btn--ghost" routerLink="/combate">Voltar para Arena &amp; Guildas</a>
+  </header>
+
+  @if (store.error(); as error) {
+    <div class="cov-glass-card arena-alert" role="alert">
+      <p>{{ error }}</p>
+      <button type="button" class="cov-btn cov-btn--secondary" (click)="store.resume()">
+        Tentar de novo
+      </button>
+    </div>
+  }
+
+  @if (store.match(); as match) {
+    <div class="arena-layout">
+      <fieldset
+        class="arena-board"
+        [style.--arena-columns]="columns"
+        [attr.aria-busy]="store.busy()"
+      >
+        <legend class="visually-hidden">Tabuleiro da arena</legend>
+        @for (cell of cells(); track cell.key) {
+          <button
+            type="button"
+            class="arena-cell"
+            [class.arena-cell--reach]="cell.reachable"
+            [class.arena-cell--target]="cell.targetable"
+            [class.arena-cell--hero]="cell.unit?.side === 'hero'"
+            [class.arena-cell--foe]="cell.unit?.side === 'foe'"
+            [disabled]="isCellDisabled(cell)"
+            [attr.aria-label]="label(cell)"
+            [attr.data-cell]="cell.key"
+            (click)="onCell(cell)"
+          >
+            @if (cell.unit; as unit) {
+              <span class="arena-cell__name">{{ unit.name }}</span>
+              <span class="arena-cell__hp" aria-hidden="true">
+                <span class="arena-cell__hp-fill" [style.inline-size.%]="hpPercent(unit)"></span>
+              </span>
+              @if (unit.guarding) {
+                <span class="arena-cell__tag">Em guarda</span>
+              }
+            }
+          </button>
+        }
+      </fieldset>
+
+      <aside class="cov-glass-card arena-panel" aria-label="Turno e registro">
+        <p class="arena-panel__turn">Turno {{ match.turn }}</p>
+        @if (store.hero(); as hero) {
+          <p class="arena-panel__hero">
+            {{ hero.name }}: <strong>{{ hero.hp }}/{{ hero.maxHp }}</strong> de vida
+          </p>
+        }
+        <ul class="arena-panel__foes">
+          @for (foe of store.foes(); track foe.id) {
+            <li [class.arena-panel__foe--down]="foe.hp === 0">
+              {{ foe.name }}: {{ foe.hp }}/{{ foe.maxHp }}
+            </li>
+          }
+        </ul>
+
+        @if (result(); as text) {
+          <output class="arena-result">{{ text }}</output>
+          <button type="button" class="cov-btn cov-btn--primary" (click)="store.startMatch()">
+            Lutar de novo
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="cov-btn cov-btn--secondary"
+            [disabled]="store.busy()"
+            (click)="store.guard()"
+          >
+            Erguer guarda
+          </button>
+        }
+
+        <h2 class="arena-panel__log-title">Registro</h2>
+        <ol class="arena-log" aria-live="polite">
+          @for (entry of recentLog(); track $index) {
+            <li>
+              <span class="arena-log__turn">T{{ entry.turn }}</span> {{ entry.text }}
+            </li>
+          }
+        </ol>
+      </aside>
+    </div>
+  } @else if (store.busy()) {
+    <div class="cov-glass-card arena-alert" aria-busy="true">Preparando a arena…</div>
+  }
+</section>

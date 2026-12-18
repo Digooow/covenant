@@ -14,7 +14,7 @@ metadata:
 Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
 
 - Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
-- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Não mexa em `art-source/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
 - Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
 - **Use Draco, não meshopt:** o Babylon do Covenant só tem o decodificador Draco configurado (`ensureSelfHostedDraco`, `/assets/draco/`). Exporte com `--preset web --draco` (texturas WebP; até 1.024 px).
 - Saída final vai para `apps/web/public/assets/game/models/...` **só quando o responsável pedir**, registrada no `asset-manifest.json` (a suíte 9 do `scripts/quality-gate.spec.mjs` exige GLB e manifesto em sincronia), e passa no `npm run assets:gate`.

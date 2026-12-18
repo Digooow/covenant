@@ -94,4 +94,19 @@ describe('World generation worker pool', () => {
     expect(pool.workerStats()).toEqual([]);
     pool.dispose();
   });
+
+  it('drops cancelled jobs from the queue right away instead of keeping them until a worker frees up', () => {
+    const pool = createWorldGenPool(() => new FakeWorker() as unknown as Worker, 1);
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 0, cz: 0 }, 1, () => undefined);
+    const cancels = [1, 2, 3].map((cx) =>
+      pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx, cz: 0 }, 10, () => undefined),
+    );
+    expect(pool.queuedJobs()).toBe(3);
+
+    for (const cancel of cancels) cancel();
+    cancels[0]?.();
+
+    expect(pool.queuedJobs()).toBe(0);
+    pool.dispose();
+  });
 });

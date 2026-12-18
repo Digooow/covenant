@@ -20,6 +20,7 @@ import { PasskeyRepository } from './passkey.repository';
 import { PasskeyService } from './passkey.service';
 import { SessionManagementService } from './session-management.service';
 import { SessionService } from './session.service';
+import { SessionRevocationNotifier } from './session-revocation.notifier';
 import { TokenRefreshService } from './token-refresh.service';
 import { AccountGdprService } from './account-gdpr.service';
 import { AccountOAuthRepository } from './account-oauth.repository';
@@ -45,6 +46,7 @@ import { AccountRepository } from './account.repository';
     SessionManagementService,
     AccountGdprService,
     SessionService,
+    SessionRevocationNotifier,
     OtpService,
     MfaTotpService,
     PasskeyService,
@@ -68,6 +70,7 @@ import { AccountRepository } from './account.repository';
     SessionManagementService,
     AccountGdprService,
     SessionService,
+    SessionRevocationNotifier,
     OtpService,
     MfaTotpService,
     PasskeyService,

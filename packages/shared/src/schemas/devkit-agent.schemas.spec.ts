@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRIVACY_CONSENT_VERSION, PrivacyConsentSchema } from './auth.schemas';
+import { PRIVACY_CONSENT_VERSION, PrivacyConsentSchema } from './account-privacy.schemas';
 import {
   DEVKIT_AGENT_PROMPT_VERSION,
   DevkitAgentCatalogResponseSchema,

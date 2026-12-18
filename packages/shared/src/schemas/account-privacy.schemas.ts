@@ -1,0 +1,78 @@
+import * as z from 'zod';
+import { AccountProfileSchema } from './auth.schemas';
+import { PasskeySummarySchema } from './auth-mfa.schemas';
+
+export const PRIVACY_CONSENT_VERSION = 1 as const;
+
+export const PrivacyConsentSchema = z.object({
+  version: z.literal(PRIVACY_CONSENT_VERSION),
+  essential: z.literal(true),
+  functionalPreferences: z.boolean(),
+  optionalTelemetry: z.boolean(),
+  aiAssistantOptIn: z.boolean().optional().default(false),
+  updatedAt: z.iso.datetime(),
+});
+
+export type PrivacyConsent = z.infer<typeof PrivacyConsentSchema>;
+
+export const ActiveSessionFamilySchema = z.object({
+  familyId: z.uuid(),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  isCurrent: z.boolean(),
+});
+
+export type ActiveSessionFamily = z.infer<typeof ActiveSessionFamilySchema>;
+
+export const ActiveSessionsResponseSchema = z.object({
+  sessions: z.array(ActiveSessionFamilySchema),
+});
+
+export type ActiveSessionsResponse = z.infer<typeof ActiveSessionsResponseSchema>;
+
+export const RevokeOtherSessionsResponseSchema = z.object({
+  revokedCount: z.number().int().nonnegative(),
+  message: z.string().min(1),
+});
+
+export type RevokeOtherSessionsResponse = z.infer<typeof RevokeOtherSessionsResponseSchema>;
+
+export const AccountCharacterExportSummarySchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1).max(24),
+  originKey: z.string().min(1).max(32),
+  level: z.number().int().positive(),
+  createdAt: z.iso.datetime(),
+});
+
+export const AccountBookExportSummarySchema = z.object({
+  id: z.uuid(),
+  title: z.string().min(1),
+  status: z.string().min(1),
+  createdAt: z.iso.datetime(),
+});
+
+export const AccountDevkitThreadExportSummarySchema = z.object({
+  id: z.uuid(),
+  title: z.string().min(1),
+  status: z.string().min(1),
+  createdAt: z.iso.datetime(),
+});
+
+export const AccountDataExportSchema = z.object({
+  exportedAt: z.iso.datetime(),
+  account: AccountProfileSchema,
+  oauthProviders: z.array(
+    z.object({
+      provider: z.string().min(1),
+      email: z.email(),
+      linkedAt: z.iso.datetime(),
+    }),
+  ),
+  passkeys: z.array(PasskeySummarySchema),
+  characters: z.array(AccountCharacterExportSummarySchema),
+  books: z.array(AccountBookExportSummarySchema).optional().default([]),
+  devkitThreads: z.array(AccountDevkitThreadExportSummarySchema).optional().default([]),
+});
+
+export type AccountDataExport = z.infer<typeof AccountDataExportSchema>;

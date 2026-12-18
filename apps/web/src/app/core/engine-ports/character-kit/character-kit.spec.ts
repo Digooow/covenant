@@ -71,11 +71,11 @@ describe('character kit (engine port)', () => {
     );
     const avatar = await createCharacterAvatar(assets, 'local', look);
     expect(loadContainer).toHaveBeenCalledTimes(1);
-    avatar.animate('walk', false);
+    avatar.play('walk', false);
     expect(walk.start).toHaveBeenCalledTimes(1);
     avatar.play('sprint', false, 1.1);
     expect(idle.start).toHaveBeenCalledTimes(1);
-    avatar.animate('jump', false);
+    avatar.play('jump', false);
     expect(walk.stop).toHaveBeenCalled();
     expect(idle.start).toHaveBeenCalledTimes(1);
     scene.dispose();

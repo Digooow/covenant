@@ -1,3 +1,4 @@
+import { isTypingTarget } from '../../../shared/dom/typing-target.util';
 import type { ChibiInputState, DashAxis } from './chibi-locomotion.model';
 
 export const DOUBLE_TAP_WINDOW_MS = 280;
@@ -67,11 +68,6 @@ export function createTapTracker() {
       dash = null;
     },
   };
-}
-
-export function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
 function isActivatableControl(target: EventTarget | null): boolean {

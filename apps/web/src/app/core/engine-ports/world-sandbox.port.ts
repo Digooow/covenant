@@ -32,6 +32,19 @@ export interface WorldSyncPort {
   readonly readNetworkMetrics?: () => WorldPerfNetworkMetrics;
 }
 
+/** MEL-34: voo livre do criador (ADMIN/`dev:web`), lido pelo renderer a cada quadro. */
+export interface FreeFlightState {
+  readonly active: boolean;
+  readonly noclip: boolean;
+  readonly speedMultiplier: number;
+  /** -1 desce, 0 mantém, 1 sobe. */
+  readonly vertical: number;
+}
+
+export interface FreeFlightSource {
+  readonly read: () => FreeFlightState;
+}
+
 export interface WorldMoveInputState {
   readonly forward: number;
   readonly right: number;
@@ -56,6 +69,7 @@ export interface WorldSandboxSceneOptions {
   readonly onAutoDowngrade?: () => void;
   readonly staminaMax: number;
   readonly onStaminaChange: (current: number, max: number) => void;
+  readonly freeFlight?: FreeFlightSource;
 }
 
 export interface WorldSandboxSceneController {
@@ -66,6 +80,7 @@ export interface WorldSandboxSceneController {
   readonly resize: () => void;
   readonly setSuspended: (suspended: boolean) => void;
   readonly localPosition: () => WorldPlanarPoint | null;
+  readonly localFeet?: () => WorldVector3 | null;
   readonly readPerfSnapshot?: () => WorldPerfSnapshot;
   readonly resetPerfSession?: () => void;
   readonly dispose: () => void;

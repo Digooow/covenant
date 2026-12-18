@@ -14,7 +14,7 @@ metadata:
 Copiado de [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, commit `9e2c3aa`, licença em `LICENSE`). O texto em inglês abaixo é o original testado; a seção em pt-BR adapta ao Covenant e vence em caso de conflito.
 
 - Leia antes `CLAUDE.md`, `AGENTS.md` e a skill `arte-direcao-atlas` (identidade Atlas, paleta ATLAS-82, anti-IP).
-- Não mexa em `art-source/`, `assets/krita-imagens/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
+- Não mexa em `art-source/` nem `apps/web/public/assets/` sem pedido explícito. Nunca troque ou simplifique modelo, material ou animação existente sem aprovação (Regra Zero de UI).
 - Todo asset novo passa por `arte-portao-de-qualidade` e `npm run assets:gate` (prefixos `chr_`, `env_`, `itm_`, `crt_`…, licença no `asset-manifest.json`).
 - O sombreamento toon feito em nós **não exporta** para o Babylon. No jogo, o visual vem dos materiais do Babylon; use esta skill para renders de referência, sprites/retratos (Fonte Única 3D) e para gerar dados de contorno (`--smooth-normals`) que um shader do Babylon possa ler.
 - Cores fixas do Atlas: contorno `#16121c` (passe `--outline-color` em sRGB 0–1 equivalente), luz principal quente `#ffe5b4` no alto à esquerda, rim frio `#7fa8e0`. Sombra fria e saturada, nunca cinza ou preta.

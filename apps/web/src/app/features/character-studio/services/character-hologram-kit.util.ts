@@ -17,7 +17,7 @@ import {
   createCharacterKitAssets,
 } from '../../../core/engine-ports/character-kit/character-kit.assets';
 
-export const STUDIO_AVATAR_LOD: CharacterKitLod = 'studio';
+const STUDIO_AVATAR_LOD: CharacterKitLod = 'studio';
 const STUDIO_AVATAR_NAME = 'studio-avatar';
 const STUDIO_AVATAR_HEIGHT = 1.52;
 const STUDIO_FLOOR_Y = -0.66;

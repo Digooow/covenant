@@ -1,0 +1,132 @@
+import type { ConfigService } from '@nestjs/config';
+import { CryptoService } from '../../common/security/crypto.service';
+import type { ApiEnvConfig } from '../../config/env.schema';
+import type { SessionRepository } from './auth-storage.ports';
+import {
+  type SessionRevocation,
+  SessionRevocationNotifier,
+} from './session-revocation.notifier';
+import { SessionService } from './session.service';
+
+const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333';
+
+function buildSessions() {
+  const values: Record<string, string> = {};
+  const indexes: Record<string, string[]> = {};
+  const redis: SessionRepository = {
+    getJson: <T>(key: string) =>
+      Promise.resolve(
+        values[key] === undefined ? null : (JSON.parse(values[key]) as T),
+      ),
+    setJsonEx: (key, _ttl, value) => {
+      values[key] = JSON.stringify(value);
+      return Promise.resolve();
+    },
+    delKeys: (...keys) => {
+      keys.forEach((key) => delete values[key]);
+      return Promise.resolve(keys.length);
+    },
+    addToSetWithTtl: (key, member) => {
+      indexes[key] = [...(indexes[key] ?? []), member];
+      return Promise.resolve();
+    },
+    getSetMembers: (key) => Promise.resolve([...(indexes[key] ?? [])]),
+    removeSetMembers: (key, ...members) => {
+      indexes[key] = (indexes[key] ?? []).filter((m) => !members.includes(m));
+      return Promise.resolve();
+    },
+  };
+  const config = {
+    get: (key: keyof ApiEnvConfig) =>
+      ({ APP_ENCRYPTION_KEY: 'e'.repeat(64), SESSION_TTL_SEC: 900 })[
+        key as string
+      ],
+  } as unknown as ConfigService<ApiEnvConfig, true>;
+  const notifier = new SessionRevocationNotifier();
+  const published: SessionRevocation[] = [];
+  notifier.subscribe((revocation) => published.push(revocation));
+  const service = new SessionService(
+    redis,
+    new CryptoService(config),
+    config,
+    notifier,
+  );
+  const open = (familyId: string) =>
+    service.createSession({
+      accountId: ACCOUNT_ID,
+      username: 'viajante',
+      familyId,
+      state: 'AUTHENTICATED',
+      mfaMethods: [],
+    });
+  return { service, published, open, notifier };
+}
+
+describe('SessionService revocation events (world sockets)', () => {
+  it('announces the family on logout, when no session of it is left', async () => {
+    const { service, published, open } = buildSessions();
+    const { rawSid } = await open('family-a');
+
+    await service.revokeByRawSid(rawSid);
+
+    expect(published).toEqual([
+      { kind: 'family', accountId: ACCOUNT_ID, familyId: 'family-a' },
+    ]);
+  });
+
+  it('stays quiet on refresh rotation, because the new session of the family already exists', async () => {
+    const { service, published, open } = buildSessions();
+    const previous = await open('family-a');
+    await open('family-a');
+
+    await service.revokeByRawSid(previous.rawSid);
+
+    expect(published).toEqual([]);
+  });
+
+  it('announces nothing for an unknown or already expired sid', async () => {
+    const { service, published } = buildSessions();
+    await service.revokeByRawSid('x'.repeat(43));
+    await service.revokeByRawSid(undefined);
+    expect(published).toEqual([]);
+  });
+
+  it('announces the whole account on password reset, refresh reuse and LGPD deletion', async () => {
+    const { service, published, open } = buildSessions();
+    await open('family-a');
+
+    await service.revokeAllForAccount(ACCOUNT_ID);
+
+    expect(published).toEqual([{ kind: 'account', accountId: ACCOUNT_ID }]);
+  });
+
+  it('announces the other families when the user ends the other devices', async () => {
+    const { service, published, open } = buildSessions();
+    await open('family-a');
+    await open('family-b');
+
+    await expect(
+      service.revokeOtherSessionsForAccount(ACCOUNT_ID, 'family-a'),
+    ).resolves.toBe(1);
+
+    expect(published).toEqual([
+      {
+        kind: 'other-families',
+        accountId: ACCOUNT_ID,
+        keepFamilyId: 'family-a',
+      },
+    ]);
+  });
+
+  it('stops delivering after unsubscribe', () => {
+    const { notifier, published } = buildSessions();
+    const late: SessionRevocation[] = [];
+    const unsubscribe = notifier.subscribe((revocation) =>
+      late.push(revocation),
+    );
+    unsubscribe();
+    notifier.publish({ kind: 'account', accountId: ACCOUNT_ID });
+    expect(late).toEqual([]);
+    expect(published).toHaveLength(1);
+  });
+});

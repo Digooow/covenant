@@ -36,7 +36,7 @@ export const TERRAIN_SPLAT_ATTRIBUTES = [
   readonly layers: readonly TerrainBlendLayer[];
 }[];
 
-export const TERRAIN_BLEND_LAYERS: readonly TerrainBlendLayer[] = TERRAIN_SPLAT_ATTRIBUTES.flatMap(
+const TERRAIN_BLEND_LAYERS: readonly TerrainBlendLayer[] = TERRAIN_SPLAT_ATTRIBUTES.flatMap(
   (attribute) => attribute.layers,
 );
 

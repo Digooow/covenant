@@ -3,20 +3,24 @@ import { PLATFORM_MODULES } from '../constants/platform.constants';
 import {
   AccountDataExportSchema,
   ActiveSessionsResponseSchema,
-  AuthSessionResponseSchema,
+  PRIVACY_CONSENT_VERSION,
+  PrivacyConsentSchema,
+  RevokeOtherSessionsResponseSchema,
+} from './account-privacy.schemas';
+import {
   DisableTotpSchema,
+  MfaChallengeVerifySchema,
+  TotpEnableResponseSchema,
+} from './auth-mfa.schemas';
+import {
+  AuthSessionResponseSchema,
   GoogleOAuthCallbackQuerySchema,
   GoogleOAuthStartQuerySchema,
   LoginAccountSchema,
-  MfaChallengeVerifySchema,
-  PRIVACY_CONSENT_VERSION,
   PasskeyIdParamSchema,
-  PrivacyConsentSchema,
   RegisterAccountSchema,
   ResetPasswordOtpSchema,
-  RevokeOtherSessionsResponseSchema,
   SessionBootstrapResponseSchema,
-  TotpEnableResponseSchema,
   VerifyEmailOtpSchema,
 } from './auth.schemas';
 import {

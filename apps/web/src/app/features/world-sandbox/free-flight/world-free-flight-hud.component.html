@@ -1,0 +1,76 @@
+@if (available()) {
+  <button
+    type="button"
+    class="cov-btn free-flight__toggle"
+    aria-keyshortcuts="F"
+    [attr.aria-pressed]="flight.active()"
+    (click)="toggle()"
+  >
+    {{ flight.active() ? 'Pousar' : 'Voar' }}
+  </button>
+
+  @if (flight.active()) {
+    <section class="cov-glass-card free-flight" aria-label="Voo livre do criador">
+      <header class="free-flight__header">
+        <h2 class="free-flight__title">Voo livre</h2>
+        <output class="cov-chip free-flight__speed">×{{ flight.speedMultiplier() }}</output>
+        <button
+          type="button"
+          class="cov-chip free-flight__noclip"
+          aria-keyshortcuts="N"
+          [attr.aria-pressed]="flight.noclip()"
+          (click)="flight.toggleNoclip()"
+        >
+          Atravessar relevo
+        </button>
+      </header>
+
+      @if (readout(); as spot) {
+        <dl class="free-flight__readout">
+          <div>
+            <dt>Posição</dt>
+            <dd>x {{ spot.x }} · z {{ spot.z }} · altura {{ spot.y }} m</dd>
+          </div>
+          <div>
+            <dt>Hexágono</dt>
+            <dd>coluna {{ spot.col }} · linha {{ spot.row }}</dd>
+          </div>
+          <div>
+            <dt>Terreno</dt>
+            <dd>{{ spot.terrain }}</dd>
+          </div>
+        </dl>
+      }
+
+      <form class="free-flight__form" (submit)="teleportToCoordinates($event, x.value, z.value)">
+        <label>x <input #x type="number" step="1" inputmode="numeric" /></label>
+        <label>z <input #z type="number" step="1" inputmode="numeric" /></label>
+        <button type="submit" class="cov-btn">Ir</button>
+      </form>
+      <form class="free-flight__form" (submit)="teleportToHex($event, col.value, row.value)">
+        <label>coluna <input #col type="number" step="1" inputmode="numeric" /></label>
+        <label>linha <input #row type="number" step="1" inputmode="numeric" /></label>
+        <button type="submit" class="cov-btn">Ir</button>
+      </form>
+      <form class="free-flight__form" (submit)="teleportToBiome($event, biome.value)">
+        <label>
+          bioma
+          <select #biome>
+            @for (option of biomes; track option.id) {
+              <option [value]="option.id">{{ option.label }}</option>
+            }
+          </select>
+        </label>
+        <button type="submit" class="cov-btn">Ir</button>
+      </form>
+
+      @if (notice(); as message) {
+        <output class="free-flight__notice">{{ message }}</output>
+      }
+      <p class="free-flight__keys">
+        <kbd>Espaço</kbd>/<kbd>E</kbd> sobe · <kbd>C</kbd>/<kbd>Q</kbd> desce · <kbd>+</kbd> e
+        <kbd>-</kbd> velocidade · <kbd>N</kbd> atravessar · <kbd>F</kbd> pousar
+      </p>
+    </section>
+  }
+}

@@ -1,8 +1,11 @@
 import { createPublicKey, createVerify, type JsonWebKey } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
+import { formatUnknownError } from '@covenant/shared';
 import { z } from 'zod';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { RedisService } from '../../infra/redis.service';
 
+const LOG_CONTEXT = 'GoogleOidcVerifier';
 const GOOGLE_JWKS_CACHE_KEY = 'google:oidc:jwks:v3';
 const GOOGLE_JWKS_CACHE_TTL_SEC = 3600;
 
@@ -64,8 +67,10 @@ function decodeGoogleIdTokenParts(idToken: string): {
         Buffer.from(payloadB64, 'base64url').toString('utf8'),
       ),
     };
-  } catch {
-    throw new UnauthorizedException('Falha ao decodificar ID token OIDC.');
+  } catch (error) {
+    throw new UnauthorizedException('Falha ao decodificar ID token OIDC.', {
+      cause: error,
+    });
   }
 }
 
@@ -145,7 +150,10 @@ export function verifyGoogleIdTokenSignature(params: {
 
 @Injectable()
 export class GoogleOidcVerifier {
-  constructor(private readonly redis: RedisService) {}
+  constructor(
+    private readonly redis: RedisService,
+    @Optional() private readonly logger?: StructuredLoggerService,
+  ) {}
 
   async verifyTokenWithJwksCache(params: {
     readonly idToken: string;
@@ -161,7 +169,15 @@ export class GoogleOidcVerifier {
         expectedAudience: params.expectedAudience,
         expectedNonce: params.expectedNonce,
       });
-    } catch {
+    } catch (error) {
+      this.logger?.debug(
+        {
+          message:
+            'ID token não bateu com as chaves JWKS em cache; buscando chaves novas.',
+          reason: formatUnknownError(error),
+        },
+        LOG_CONTEXT,
+      );
       const freshKeys = await this.loadCachedJwks(true, params.fetchJwks);
       return verifyGoogleIdTokenSignature({
         idToken: params.idToken,

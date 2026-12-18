@@ -4,11 +4,13 @@ import path from 'node:path';
 import { test as base } from '@playwright/test';
 import type {
   CharacterSheet,
+  CombatMatchState,
   DevkitAgentThreadDetail,
   WorldMoveIntent,
   WorldTeleportRequest,
 } from '@covenant/shared';
 import { handleE2eCharacterRoute } from './bff-e2e-character.data';
+import { handleE2eCombatRoute } from './bff-e2e-combat.data';
 import { handleE2eDevkitRoute } from './bff-e2e-devkit.data';
 import { installE2eWorldWebSocket } from './bff-e2e-world.data';
 
@@ -162,6 +164,7 @@ async function handleApiRoute(
   pathname: string,
   characters: Map<string, CharacterSheet>,
   devkitThreads: Map<string, DevkitAgentThreadDetail>,
+  combatMatches: Map<string, CombatMatchState>,
 ): Promise<boolean> {
   if (pathname === '/health/ready') {
     writeJson(res, 200, {
@@ -187,6 +190,18 @@ async function handleApiRoute(
     return true;
   }
   if (await handleAuthRoute(req, res, pathname)) {
+    return true;
+  }
+  if (
+    await handleE2eCombatRoute({
+      req,
+      res,
+      pathname,
+      matches: combatMatches,
+      readRequestBody,
+      writeJson,
+    })
+  ) {
     return true;
   }
   if (
@@ -259,13 +274,16 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
 
     const characters = new Map<string, CharacterSheet>();
     const devkitThreads = new Map<string, DevkitAgentThreadDetail>();
+    const combatMatches = new Map<string, CombatMatchState>();
     const server = http.createServer((req, res) => {
       const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
-      void handleApiRoute(req, res, pathname, characters, devkitThreads).then((handled) => {
-        if (!handled) {
-          serveStaticAsset(pathname, res);
-        }
-      });
+      void handleApiRoute(req, res, pathname, characters, devkitThreads, combatMatches).then(
+        (handled) => {
+          if (!handled) {
+            serveStaticAsset(pathname, res);
+          }
+        },
+      );
     });
 
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

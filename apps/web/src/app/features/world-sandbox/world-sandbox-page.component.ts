@@ -38,8 +38,8 @@ import {
   withLiveStamina,
   worldJournalEntries,
 } from './world-sandbox-hud.mappers';
-import { WorldAtlasMapLauncherComponent } from './atlas-map/world-atlas-map-launcher.component';
 import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
+import { WorldCreatorToolsComponent } from './free-flight/world-creator-tools.component';
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
@@ -49,7 +49,7 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
   selector: 'cov-world-sandbox-page',
   imports: [
     SandboxHudComponent,
-    WorldAtlasMapLauncherComponent,
+    WorldCreatorToolsComponent,
     WorldPerfHudComponent,
     WorldSessionControlsComponent,
     WorldTouchControlsComponent,
@@ -75,6 +75,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   readonly mapLayout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('worldCanvas');
+  private readonly creatorTools = viewChild(WorldCreatorToolsComponent);
   private controller: WorldSandboxSceneController | null = null;
   private mountedTier: HardwareTier | null = null;
   /** Signal: o effect de tier roda de novo ao fim da montagem e pega a troca feita durante ela. */
@@ -145,7 +146,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   }
 
   onHotbarSlotActivated = (slotIndex: number): void => this.lastActivatedSlot.set(slotIndex);
-  readonly locatePlayer = () => this.controller?.localPosition() ?? null;
+  readonly locatePlayer = () => this.controller?.localFeet?.() ?? null;
   onResetCamera = (): void => this.controller?.resetCamera();
   onResize = (): void => this.controller?.resize();
 
@@ -177,6 +178,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         canvas,
         mapId: this.mapLayout.mapId,
         touchInput: this.touchInput,
+        freeFlight: this.creatorTools()?.flight,
         tier,
         coarsePointer: this.quality.coarsePointer(),
         reducedMotion: this.quality.reducedMotion(),

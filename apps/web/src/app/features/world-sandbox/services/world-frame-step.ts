@@ -10,10 +10,12 @@ import {
 } from '@covenant/shared';
 import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type {
+  FreeFlightSource,
   LocalAvatarFrame,
   RemoteAvatarView,
   WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
+import { freeFlightVelocity } from '../free-flight/world-free-flight.model';
 import type { ChibiCharacterController } from './chibi-character.controller';
 import type { ChibiFollowCamera } from './chibi-follow-camera';
 import type { StaminaGauge } from './chibi-stamina.model';
@@ -70,8 +72,13 @@ function exchangeWithPeers(
   layout: WorldMapLayout,
   frame: LocalAvatarFrame,
   nowMs: number,
+  publish: boolean,
 ): readonly RemoteAvatarView[] {
-  sync.publishLocalFrame({ ...frame, position: wrapPosition(layout, frame.position) }, nowMs);
+  // MEL-34: em voo livre nada sai; o pouso vira um `world:teleport` autoritativo e os
+  // limites anti-teleporte do servidor seguem intactos.
+  if (publish) {
+    sync.publishLocalFrame({ ...frame, position: wrapPosition(layout, frame.position) }, nowMs);
+  }
   return sync
     .sampleRemoteAvatars(nowMs)
     .map((view) => ({ ...view, position: nearestImage(layout, frame.position, view.position) }));
@@ -119,6 +126,7 @@ export interface WorldFrameParts {
   readonly shadows: WorldShadows;
   readonly remotes: ReturnType<typeof createRemoteAvatarsView>;
   readonly stamina: StaminaGauge;
+  readonly freeFlight?: FreeFlightSource;
 }
 
 function steerCharacter(
@@ -126,6 +134,16 @@ function steerCharacter(
   input: ChibiInputState,
   dtSec: number,
 ): LocalAvatarFrame {
+  const flight = parts.freeFlight?.read();
+  if (flight?.active) {
+    const velocity = freeFlightVelocity(
+      input,
+      flight.vertical,
+      parts.followCamera.heading(),
+      flight.speedMultiplier,
+    );
+    return parts.character.fly(dtSec, velocity, flight.noclip);
+  }
   const gated = parts.stamina.gate(input);
   const frame = parts.character.update(dtSec, gated, parts.followCamera.heading());
   parts.stamina.settle({
@@ -171,7 +189,8 @@ export function bindWorldFrameStep(
     ground.follow(frame.position.x, frame.position.z);
     const groundMs = performance.now() - groundStart;
     shadows.follow(frame.position.x, frame.position.y, frame.position.z);
-    const nearby = exchangeWithPeers(sync, layout, frame, performance.now());
+    const flying = parts.freeFlight?.read().active === true;
+    const nearby = exchangeWithPeers(sync, layout, frame, performance.now(), !flying);
     parts.remotes.render(nearby, reducedMotion());
     perfProbe?.recordWorldBuildMs(groundMs);
     perfProbe?.recordLogicMs(Math.max(0, performance.now() - logicStart - groundMs));

@@ -8,6 +8,11 @@ export interface WorldSocketAccount {
   readonly role: AccountRole;
 }
 
+/** Conta do socket mais a família da sessão, usada para derrubá-lo no logout. */
+export interface WorldSocketIdentity extends WorldSocketAccount {
+  readonly familyId: string;
+}
+
 const MAX_COOKIE_HEADER_LENGTH = 8_192;
 
 export function readCookieFromHeader(
@@ -41,7 +46,7 @@ export class WorldSocketSessionResolver {
 
   async resolve(
     cookieHeader: string | undefined,
-  ): Promise<WorldSocketAccount | null> {
+  ): Promise<WorldSocketIdentity | null> {
     const { sessionCookieName } = this.sessionService.getCookieNames();
     const rawSid = readCookieFromHeader(cookieHeader, sessionCookieName);
     const session = await this.sessionService.getSessionByRawSid(rawSid);
@@ -52,6 +57,7 @@ export class WorldSocketSessionResolver {
       accountId: session.accountId,
       username: session.username,
       role: session.role ?? 'PLAYER',
+      familyId: session.familyId,
     };
   }
 }

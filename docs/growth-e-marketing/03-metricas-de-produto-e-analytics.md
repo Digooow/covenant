@@ -16,5 +16,5 @@
 - `business_account_registrations_total` (`method=password|google`)
 - `business_account_logins_total` (`method=password|google|passkey`, `mfa=true|false`)
 - `business_character_created_total` (`origin`)
-- `business_devkit_runs_total` (`status=completed|awaiting_approval|error`)
+- `business_devkit_runs_total` (`status=COMPLETED|AWAITING_APPROVAL|REJECTED|FAILED`, status da thread)
 - `world.perf.fps_avg` / `world.perf.frame_p99` (`POST /api/v1/telemetry/world-perf`, `MEL-27`)

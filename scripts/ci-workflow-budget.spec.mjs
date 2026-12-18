@@ -33,10 +33,13 @@ test('ci.yml cancels superseded runs, skips docs-only changes and caches Docker 
   }
 });
 
-test('ci.yml skips heavy jobs on PR merge pushes and runs only changed areas', () => {
+test('ci.yml runs full verify on every push (merges included) and gates only changed areas', () => {
   const ciYml = readWorkflow('ci.yml');
   assert.ok(ciYml.includes('node scripts/ci-changed-areas.mjs --mode=ci'));
-  assert.equal(ciYml.match(/needs\.changes\.outputs\.pr_merge != 'true'/g)?.length, 3);
+  assert.ok(!ciYml.includes('pr_merge'), 'main precisa de verify completo antes do deploy');
+  for (const gate of ['audit:secrets', 'audit:prisma', 'audit:sonar:loc', 'assets:gate']) {
+    assert.ok(ciYml.includes(`npm run ${gate}`), `ci.yml verify missing ${gate}`);
+  }
   assert.equal(ciYml.match(/needs\.changes\.outputs\.web == 'true'/g)?.length, 2);
   assert.ok((ciYml.match(/needs\.changes\.outputs\.api == 'true'/g)?.length ?? 0) >= 4);
 });
@@ -93,9 +96,13 @@ test('deploy.yml reuses the CI Docker layer cache when pushing the API image', (
   assert.match(readWorkflow('deploy.yml'), /cache-from: type=gha,scope=api-image/);
 });
 
-test('API image leaves the web music out of the Docker build context', () => {
+test('API image leaves the web public assets (music, 3D models, textures) out of the build', () => {
   const dockerignore = fs.readFileSync(path.join(REPO_ROOT, '.dockerignore'), 'utf8');
-  assert.ok(dockerignore.split(/\r?\n/).includes('apps/web/public/assets/game/audio'));
+  const dockerfile = fs.readFileSync(path.join(REPO_ROOT, 'infra/docker/api.Dockerfile'), 'utf8');
+  const lines = dockerignore.split(/\r?\n/);
+  assert.ok(lines.includes('apps/web/*'));
+  assert.ok(!lines.some((line) => line.startsWith('!apps/web/public')));
+  assert.doesNotMatch(dockerfile, /apps\/web\/public/);
 });
 
 test('every workflow job can move to the self-hosted runner through vars.CI_RUNNER', () => {
@@ -110,6 +117,15 @@ test('every workflow job can move to the self-hosted runner through vars.CI_RUNN
       );
     }
   }
+});
+
+test('self-hosted runner installer declares the Docker Desktop credential helper for buildx pushes', () => {
+  const installer = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'runner-local', 'instalar-runner-wsl.sh'),
+    'utf8',
+  );
+  assert.ok(installer.includes('"credsStore": "desktop.exe"'));
+  assert.ok(installer.includes('docker-credential-desktop.exe'));
 });
 
 test('named CI containers are removed before reuse on the persistent self-hosted runner', () => {
@@ -150,7 +166,7 @@ test('workflow expressions never short-circuit falsy values in && ... || branche
   );
   assert.deepEqual(
     findFalsyExpressionBranches(
-      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}",
       'ci.yml',
     ),
     [],

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FALSY_GHA_BRANCH_RE = /&&\s+(?:-?0|false|null|''|"")\s+\|\|/;
+const ACTION_USES_RE = /^\s*(?:-\s+)?uses:\s*([^\s#]+)/;
+const PINNED_ACTION_REF_RE = /@[0-9a-f]{40}$/;
 
 function validateRequiredTokens(filePath, missingMessage, tokens, formatError) {
   if (!fs.existsSync(filePath)) return [missingMessage];
@@ -35,6 +37,18 @@ export function findUnreapedNamedContainers(content, workflowName) {
   return errors;
 }
 
+// Tag móvel (`@v4`) deixa o dono da Action trocar o código que roda com os
+// segredos de deploy; só o SHA do commit é imutável. Actions locais (`./`) e
+// imagens `docker://` ficam de fora.
+export function findUnpinnedActionRefs(content, workflowName) {
+  return content
+    .split(/\r?\n/)
+    .map((line) => ACTION_USES_RE.exec(line)?.[1])
+    .filter((ref) => ref && !ref.startsWith('./') && !ref.startsWith('docker://'))
+    .filter((ref) => !PINNED_ACTION_REF_RE.test(ref))
+    .map((ref) => `${workflowName} must pin ${ref} to a full commit SHA (owner/repo@<sha> # vX).`);
+}
+
 export function findFalsyExpressionBranches(content, workflowName) {
   return content
     .split(/\r?\n/)
@@ -58,6 +72,7 @@ export function validateWorkflowsRunnerHygiene(repoRoot) {
       return [
         ...findUnreapedNamedContainers(content, name),
         ...findFalsyExpressionBranches(content, name),
+        ...findUnpinnedActionRefs(content, name),
       ];
     });
 }
@@ -151,18 +166,39 @@ export function validateCiWorkflowSonarGate(repoRoot) {
   ];
 }
 
+const CODEQL_UPLOAD_LINE_RE = /^\s*upload(?:-database)?:/;
+
+// O upload para o GitHub Code Scanning é só por opt-in (`ENABLE_CODEQL_UPLOAD`):
+// atrelado à visibilidade do repositório, um evento com `private == false`
+// tentou subir o SARIF com o Code Scanning desligado e derrubou o job.
+export function findCodeqlUploadVisibilityCoupling(content, workflowName) {
+  return content
+    .split(/\r?\n/)
+    .filter((line) => CODEQL_UPLOAD_LINE_RE.test(line) && line.includes('repository.'))
+    .map(
+      (line) =>
+        `${workflowName} CodeQL upload must depend only on vars.ENABLE_CODEQL_UPLOAD -> ${line.trim()}`,
+    );
+}
+
 export function validateCiWorkflowCodeqlGate(repoRoot) {
   const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
-  return validateRequiredTokens(
-    ciPath,
-    'Missing .github/workflows/ci.yml.',
-    [
-      'github/codeql-action/init@v4',
-      'github/codeql-action/analyze@v4',
-      'output: codeql-results',
-      'ENABLE_CODEQL_UPLOAD',
-      'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',
-    ],
-    (token) => `ci.yml missing CodeQL SAST gate invariant: ${token}`,
-  );
+  const coupling = fs.existsSync(ciPath)
+    ? findCodeqlUploadVisibilityCoupling(fs.readFileSync(ciPath, 'utf8'), 'ci.yml')
+    : [];
+  return [
+    ...coupling,
+    ...validateRequiredTokens(
+      ciPath,
+      'Missing .github/workflows/ci.yml.',
+      [
+        'github/codeql-action/init@',
+        'github/codeql-action/analyze@',
+        'output: codeql-results',
+        'ENABLE_CODEQL_UPLOAD',
+        'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',
+      ],
+      (token) => `ci.yml missing CodeQL SAST gate invariant: ${token}`,
+    ),
+  ];
 }

@@ -39,7 +39,7 @@ import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terra
 
 export type { WorldStreamerPerfStats } from './world-perf-probe';
 
-export const WORLD_STREAMING = {
+const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
   UNLOAD_MARGIN_CHUNKS: 1,
   ACTIVE_PHYSICS_RADIUS_CHUNKS: 1,

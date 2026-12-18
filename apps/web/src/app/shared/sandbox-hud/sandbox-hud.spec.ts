@@ -116,4 +116,22 @@ describe('SandboxHudComponent', () => {
     expect(host.querySelector('.hud-ledger__card')).toBeNull();
     field.remove();
   });
+
+  it('ignores I, J and 1–6 while the world is minimized (HUD alive outside the DOM)', async () => {
+    const fixture = TestBed.createComponent(HudHostComponent);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const parent = host.parentNode;
+    host.remove();
+
+    const slotKey = new KeyboardEvent('keydown', { key: '2', bubbles: true, cancelable: true });
+    document.dispatchEvent(slotKey);
+    pressKey('i');
+    await fixture.whenStable();
+
+    expect(slotKey.defaultPrevented).toBe(false);
+    expect(fixture.componentInstance.activated()).toBeNull();
+    expect(host.querySelector('.hud-ledger__card')).toBeNull();
+    parent?.appendChild(host);
+  });
 });

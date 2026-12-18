@@ -51,7 +51,8 @@ export class HudLedgerDialogComponent {
       const open = this.tab() !== null;
       const dialog = this.dialogRef()?.nativeElement;
       if (!dialog) return;
-      if (open && !dialog.open && typeof dialog.showModal === 'function') {
+      // showModal num <dialog> fora do DOM (mundo minimizado) lança InvalidStateError.
+      if (open && dialog.isConnected && !dialog.open && typeof dialog.showModal === 'function') {
         dialog.showModal();
         return;
       }

@@ -15,6 +15,9 @@ export const PLAN_FILES = Object.freeze({
 
 export const LOD_PROFILES = Object.freeze(['ultra', 'balanced', 'lite']);
 
+/** Valor de `--fase` que seleciona todos os itens, de todas as fases. */
+export const ALL_PHASES = 'todas';
+
 const ID_PATTERN = /^[a-zA-Z0-9-]+$/;
 const OUTPUT_PATTERN = /^models\/env\/[a-z-]+\/env_[a-z-]+(_[a-z0-9-]+)?$/;
 const REQUIRED_ITEM_FIELDS = Object.freeze([
@@ -43,8 +46,13 @@ function validateItem(plan, item, seen) {
     errors.push(`${item.id}: saída fora do padrão doc 30 §7`);
   if (typeof item.alturaM !== 'number' || item.alturaM <= 0)
     errors.push(`${item.id}: altura inválida`);
+  if (!hasPhase(plan, item.fase)) errors.push(`${item.id}: fase ${item.fase} fora de "fases"`);
   seen.add(item.id);
   return errors;
+}
+
+function hasPhase(plan, phase) {
+  return Number.isInteger(phase) && Object.hasOwn(plan.fases ?? {}, String(phase));
 }
 
 function validateClass(name, lods) {
@@ -53,10 +61,16 @@ function validateClass(name, lods) {
   return missing.map((profile) => `classe ${name}: falta o perfil ${profile}`);
 }
 
-export function validatePlan(plan) {
+function validateHeader(plan) {
   const errors = [];
-  if (!plan?.fonte || !plan?.saidaWeb || !plan?.padrao)
+  if (!plan.fonte || !plan.saidaWeb || !plan.padrao)
     errors.push('plano sem fonte, saidaWeb ou padrao');
+  if (!hasPhase(plan, plan.faseAtual)) errors.push('faseAtual fora de "fases"');
+  return errors;
+}
+
+export function validatePlan(plan) {
+  const errors = validateHeader(plan ?? {});
   for (const [name, lods] of Object.entries(plan?.classes ?? {})) {
     errors.push(...validateClass(name, lods));
   }
@@ -65,11 +79,18 @@ export function validatePlan(plan) {
   return errors;
 }
 
-export function selectItems(plan, ids) {
-  if (!ids || ids.length === 0) return [...plan.itens];
+export function selectItems(plan, ids, phase = plan.faseAtual) {
+  if (!ids || ids.length === 0) return selectPhase(plan, phase);
   const unknown = ids.filter((id) => !plan.itens.some((item) => item.id === id));
   if (unknown.length > 0) throw new Error(`ids fora do plano: ${unknown.join(', ')}`);
   return plan.itens.filter((item) => ids.includes(item.id));
+}
+
+function selectPhase(plan, phase) {
+  if (phase === ALL_PHASES) return [...plan.itens];
+  const wanted = Number(phase);
+  if (!hasPhase(plan, wanted)) throw new Error(`fase ${phase} fora do plano`);
+  return plan.itens.filter((item) => item.fase === wanted);
 }
 
 export function sourceDir(plan, root = REPO_ROOT) {

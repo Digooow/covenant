@@ -102,7 +102,7 @@ function plazaOriginFor(context: StreamerContext, key: ChunkKey): WorldVector3 |
   };
 }
 
-export function attachChunkColliders(
+function attachChunkColliders(
   context: StreamerContext,
   key: ChunkKey,
   heightField: ChunkHeightField,

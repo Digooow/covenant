@@ -82,7 +82,7 @@ export function atlasFractionOf(
   return inside ? fraction : null;
 }
 
-export function coversNearby(
+function coversNearby(
   layout: WorldMapLayout,
   view: AtlasMapView,
   player: WorldPlanarPoint,

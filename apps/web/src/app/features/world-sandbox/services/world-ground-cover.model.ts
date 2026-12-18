@@ -4,14 +4,9 @@ import {
   type PlanarPoint,
   type WorldMapLayout,
   sampleBiomeWeights,
-  sampleSurfaceHeight,
 } from '@covenant/shared';
 import { blendCarpet, carpetSoil, sharpenBiomeWeights } from './world-biome-ecology.model';
-import {
-  type SurfaceGradient,
-  splatWeightsAt,
-  surfaceGradientAt,
-} from './world-terrain-surface.model';
+import { type SurfaceGradient, splatWeightsAt } from './world-terrain-surface.model';
 
 export interface ScatterGrid {
   readonly tileM: number;
@@ -33,7 +28,7 @@ export interface GrassProfile {
 
 export const NEAR_GRID: ScatterGrid = { tileM: 8, sampleM: 2, roadM: 1 };
 export const FAR_GRID: ScatterGrid = { tileM: 24, sampleM: 4, roadM: 2 };
-export const HORIZON_GRID: ScatterGrid = { tileM: 32, sampleM: 4, roadM: 2 };
+const HORIZON_GRID: ScatterGrid = { tileM: 32, sampleM: 4, roadM: 2 };
 
 const nearProfile = (
   [radiusM, clumpsPerM2, blades, lowPerM2]: readonly [number, number, number, number],
@@ -133,13 +128,6 @@ export function groundCoverFromSample(
     bare: Math.max(0, soil - carpet),
     soil,
   };
-}
-
-export function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): GroundCover | null {
-  const biomes = sampleBiomeWeights(layout, point);
-  const height = sampleSurfaceHeight(layout, point, biomes);
-  if (height < layout.waterLevelM + GROUND_COVER_RULES.SHORE_MARGIN_M) return null;
-  return groundCoverFromSample(layout, point, height, surfaceGradientAt(layout, point), biomes);
 }
 
 export function shaftForestAt(layout: WorldMapLayout, point: PlanarPoint): number {

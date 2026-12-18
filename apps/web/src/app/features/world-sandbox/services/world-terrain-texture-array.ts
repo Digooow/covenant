@@ -5,7 +5,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import { TERRAIN_LAYERS, type TerrainLook } from './world-terrain-layers';
 
-export const TERRAIN_TEXTURE_FORMAT = 'webp';
+const TERRAIN_TEXTURE_FORMAT = 'webp';
 const RGBA_CHANNELS = 4;
 export const DEFAULT_TERRAIN_ANISOTROPY = 4;
 const FALLBACK_GREY = 150;

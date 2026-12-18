@@ -6,7 +6,7 @@ import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util'
 
 export const WORLD_STATIC_BODY = { mass: 0, friction: 0.8, restitution: 0 } as const;
 
-export const WATER_MIN_SIZE_M = 420;
+const WATER_MIN_SIZE_M = 420;
 const WATER_STYLE = { SPECULAR_POWER: 48, ALPHA: 0.82 } as const;
 
 const TERRAIN_COLORS = {

@@ -51,7 +51,7 @@ const BLOOM_POOL: readonly FlowerSpecies[] = [
   'espigaRoxa',
 ];
 
-export const FLOWER_RULES = {
+const FLOWER_RULES = {
   WEED_BASELINE: 0.24,
   SCALE_MIN: 0.9,
   SCALE_SPAN: 0.5,

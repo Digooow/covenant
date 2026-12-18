@@ -12,7 +12,7 @@ import {
 
 const FULL_SURVIVAL_METER = 100;
 
-export function toVitalPercent(current: number, max: number): number {
+function toVitalPercent(current: number, max: number): number {
   if (max <= 0) return 0;
   return Math.round((Math.min(Math.max(current, 0), max) / max) * 100);
 }

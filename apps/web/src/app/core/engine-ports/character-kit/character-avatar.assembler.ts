@@ -6,13 +6,11 @@ import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {
-  type AvatarLocomotion,
   CHARACTER_KIT_SLOTS,
   type CharacterKitClip,
   type CharacterKitLoadout,
   characterKitAnimationFile,
   characterKitLoadoutBodyFile,
-  characterKitClipFor,
   characterKitPartFiles,
 } from '@covenant/shared';
 import type { CharacterKitAssets } from './character-kit.assets';
@@ -20,11 +18,6 @@ import { skeletonsShareRig, unprefixedName } from './character-kit.rig';
 
 export interface CharacterAvatar {
   readonly root: TransformNode;
-  readonly animate: (
-    locomotion: AvatarLocomotion,
-    reducedMotion: boolean,
-    playbackScale?: number,
-  ) => void;
   readonly play: (clip: CharacterKitClip, reducedMotion: boolean, playbackScale?: number) => void;
   readonly dispose: () => void;
 }
@@ -194,8 +187,6 @@ export async function createCharacterAvatar(
 
   return {
     root,
-    animate: (locomotion, reducedMotion, playbackScale) =>
-      play(characterKitClipFor(locomotion), reducedMotion, playbackScale),
     play,
     dispose: () => {
       const materials = new Set(root.getChildMeshes(false).flatMap((mesh) => mesh.material ?? []));

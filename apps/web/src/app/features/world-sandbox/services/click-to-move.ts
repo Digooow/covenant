@@ -121,7 +121,7 @@ export function steerTowardsDestination(
   };
 }
 
-export function isDoubleClick(previousMs: number, nowMs: number): boolean {
+function isDoubleClick(previousMs: number, nowMs: number): boolean {
   return nowMs - previousMs <= CLICK_TO_MOVE.DOUBLE_CLICK_WINDOW_MS;
 }
 

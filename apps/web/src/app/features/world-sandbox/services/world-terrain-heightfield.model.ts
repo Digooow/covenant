@@ -123,7 +123,7 @@ export function sampleTerrainGridVertices(
   return { positions, normals, splat, heights, bounds };
 }
 
-export function packChunkHeightField(
+function packChunkHeightField(
   heights: Float32Array,
   spec: SampledTerrainGridSpec,
   samples: number = TERRAIN_GRID.COLLIDER_SAMPLES,
@@ -196,8 +196,4 @@ export function buildTerrainSurfaceWithHeightField(
     surface: { positions, normals, indices, splat, bounds },
     heightField: packChunkHeightField(heights, spec),
   };
-}
-
-export function buildTerrainSurface(layout: WorldMapLayout, key: ChunkKey): TerrainSurface {
-  return buildTerrainSurfaceWithHeightField(layout, key).surface;
 }

@@ -166,18 +166,39 @@ export function validateCiWorkflowSonarGate(repoRoot) {
   ];
 }
 
+const CODEQL_UPLOAD_LINE_RE = /^\s*upload(?:-database)?:/;
+
+// O upload para o GitHub Code Scanning é só por opt-in (`ENABLE_CODEQL_UPLOAD`):
+// atrelado à visibilidade do repositório, um evento com `private == false`
+// tentou subir o SARIF com o Code Scanning desligado e derrubou o job.
+export function findCodeqlUploadVisibilityCoupling(content, workflowName) {
+  return content
+    .split(/\r?\n/)
+    .filter((line) => CODEQL_UPLOAD_LINE_RE.test(line) && line.includes('repository.'))
+    .map(
+      (line) =>
+        `${workflowName} CodeQL upload must depend only on vars.ENABLE_CODEQL_UPLOAD -> ${line.trim()}`,
+    );
+}
+
 export function validateCiWorkflowCodeqlGate(repoRoot) {
   const ciPath = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
-  return validateRequiredTokens(
-    ciPath,
-    'Missing .github/workflows/ci.yml.',
-    [
-      'github/codeql-action/init@',
-      'github/codeql-action/analyze@',
-      'output: codeql-results',
-      'ENABLE_CODEQL_UPLOAD',
-      'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',
-    ],
-    (token) => `ci.yml missing CodeQL SAST gate invariant: ${token}`,
-  );
+  const coupling = fs.existsSync(ciPath)
+    ? findCodeqlUploadVisibilityCoupling(fs.readFileSync(ciPath, 'utf8'), 'ci.yml')
+    : [];
+  return [
+    ...coupling,
+    ...validateRequiredTokens(
+      ciPath,
+      'Missing .github/workflows/ci.yml.',
+      [
+        'github/codeql-action/init@',
+        'github/codeql-action/analyze@',
+        'output: codeql-results',
+        'ENABLE_CODEQL_UPLOAD',
+        'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',
+      ],
+      (token) => `ci.yml missing CodeQL SAST gate invariant: ${token}`,
+    ),
+  ];
 }

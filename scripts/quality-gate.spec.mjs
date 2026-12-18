@@ -13,6 +13,7 @@ import {
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   findUnknownDockerfileInstructions,
+  findCodeqlUploadVisibilityCoupling,
   findUnpinnedActionRefs,
   findUnreapedNamedContainers,
   validateCiWorkflowCodeqlGate,
@@ -878,6 +879,20 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   }
 
   assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
+  assert.equal(
+    findCodeqlUploadVisibilityCoupling(
+      "          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      'ci.yml',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    findCodeqlUploadVisibilityCoupling(
+      "          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}",
+      'ci.yml',
+    ),
+    [],
+  );
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
   assert.deepEqual(validateWorkflowsRunnerHygiene(REPO_ROOT), []);
   assert.equal(findUnreapedNamedContainers('docker run -d --name s3 img', 'ci.yml').length, 1);

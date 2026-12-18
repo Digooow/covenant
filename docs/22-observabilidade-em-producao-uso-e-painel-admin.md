@@ -19,11 +19,11 @@
 
 | Camada | O que já funciona no código / infra | Status Operacional (`MEL-08-INFRA`) |
 | :--- | :--- | :--- |
-| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts) (`GET /api/v1/system/telemetry`), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`), contadores `business_*` (`MEL-08`) e `world.perf.*` (`MEL-27`). | OTLP ativo na Azure desde `2026-12-06` (`OTEL_ENABLED=true`, `OTEL_EXPORTER_OTLP_ENDPOINT` e segredo `otel-otlp-headers`); restam deploy do pré-carregamento [`instrumentation.ts`](../apps/api/src/instrumentation.ts) + confirmar chegada no Grafana Cloud. |
+| **Back-end NestJS** | [`OpenTelemetryService`](../apps/api/src/common/telemetry/opentelemetry.service.ts), [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts) (`/api/v1/admin/*` com `@Roles('ADMIN')`, `@Scopes('ops:admin')`, `AdminMfaGuard`, `AccountThrottlerGuard` e trilha `AuditLog`), contadores `business_*` (`MEL-08`) e `world.perf.*` (`MEL-27`). | OTLP ativo na Azure desde `2026-12-06` (`OTEL_ENABLED=true`, `OTEL_EXPORTER_OTLP_ENDPOINT` e segredo `otel-otlp-headers`); restam deploy do pré-carregamento [`instrumentation.ts`](../apps/api/src/instrumentation.ts) + confirmar chegada no Grafana Cloud. |
 | **Front-end Angular** | [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) (`LCP`/`CLS`/`LONG_TASK`), [`WorldPerfStore`](../apps/web/src/app/core/stores/world-perf.store.ts) (`POST /api/v1/telemetry/world-perf`), [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) (sob opt-in LGPD), [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) e rota lazy **`/admin`** ([`AdminConsolePageComponent`](../apps/web/src/app/features/admin-console/admin-console-page.component.ts) com `adminGuard`). | Cloudflare Web Analytics já ativado no painel e CSP liberada em `_headers`; monitor Better Stack ativo em `/health/ready` (aguardando apenas deploy final). |
 | **PostgreSQL (Neon)** | 12 modelos no [`schema.prisma`](../apps/api/prisma/schema.prisma) (`Account`, `RefreshToken`, `MfaBackupCode`, `AccountOAuthAccount`, `AccountPasskey`, `OutboxEvent`, `AuditLog` append-only, `Character`, `CharacterAttribute`, `Book`, `DevkitAgentThread`, `DevkitKnowledgeChunk`). | Visível tanto no SQL Editor do Neon quanto na aba **Banco de Dados** do `/admin`. |
 | **Redis (Upstash)** | Sessões opacas BFF (`sess:*`), OTP, cota diária de IA (`ai:devkit:budget:*`), presença do mundo (`world:presence:*`) e Throttler em TLS (`rediss://`). | Visível no console Upstash e na aba **Redis** do `/admin` (`SCAN`/`UNLINK` seguro). |
-| **Kafka (Aiven)** | `OutboxRelayService` + `@covenant/shared` definindo `6` tópicos (`covenant.world.events.v1`, `covenant.world.presence.v1`, `covenant.notifications.email.v1`, `covenant.character.events.v1`, `covenant.combat.results.v1`, `covenant.dlq.v1`). | Visível no console Aiven e na aba **Kafka** do `/admin`. |
+| **Kafka (Aiven)** | `OutboxRelayService` + `@covenant/shared` definindo `5` tópicos (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.character.events.v1`, `covenant.combat.results.v1`, `covenant.dlq.v1`). | Visível no console Aiven e na aba **Kafka** do `/admin`. |
 
 ---
 
@@ -141,8 +141,8 @@ SCAN 0 MATCH world:* COUNT 100
      --follow
    ```
 
-3. **Endpoint protegido já existente (`GET /api/v1/system/telemetry`):**
-   - Já implementado em [`TelemetryController`](../apps/api/src/modules/system/telemetry.controller.ts), exigindo `@Roles('MODERATOR', 'ADMIN')` e `@Scopes('ops:audit')`.
+3. **Endpoint protegido já existente (`GET /api/v1/admin/telemetry`):**
+   - Já implementado no [`AdminModule`](../apps/api/src/modules/admin/admin.module.ts), exigindo `@Roles('ADMIN')`, `@Scopes('ops:admin')` e MFA; é o mesmo dado que a aba de telemetria do `/admin` mostra (a rota antiga `/api/v1/system/telemetry` saiu em 2026-12-17).
    - Para consultar com sua própria conta em produção:
      1. Crie sua conta normalmente em `https://covenant-game.pages.dev/`, verifique o e-mail e ative o **MFA (TOTP ou Passkey)**.
      2. Promova apenas a **sua** conta no SQL Editor do Neon (bootstrap administrativo seguro, sem rota HTTP pública):
@@ -151,7 +151,7 @@ SCAN 0 MATCH world:* COUNT 100
         UPDATE "Account" SET role = 'ADMIN' WHERE username = 'seu_username';
         ```
 
-     3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `https://covenant-game.pages.dev/api/v1/system/telemetry` autenticado no navegador.
+     3. Faça **logout e login novamente** (para emitir nova sessão Redis com `role = 'ADMIN'`) e acesse `/admin` (ou `https://covenant-game.pages.dev/api/v1/admin/telemetry`) autenticado no navegador.
 
 ### 2.6. Entregabilidade de E-mails (Resend)
 
@@ -161,7 +161,7 @@ SCAN 0 MATCH world:* COUNT 100
 
 ## 3. Parte 2 — Métricas de Negócio (`MEL-08`) & `world-perf` (`MEL-27`) Implementadas
 
-O endpoint `GET /api/v1/system/telemetry` retorna o snapshot em memória da réplica (HTTP, Redis, Prisma, Kafka, WS, RUM, `worldPerf`, IA e contadores de negócio), enquanto a exportação OTLP mantém histórico persistente na nuvem (Grafana Cloud).
+O endpoint `GET /api/v1/admin/telemetry` retorna o snapshot em memória da réplica (HTTP, Redis, Prisma, Kafka, WS, RUM, `worldPerf`, IA e contadores de negócio), enquanto a exportação OTLP mantém histórico persistente na nuvem (Grafana Cloud).
 
 ### 3.1. Decisões de Infraestrutura Aplicadas (`MEL-08-INFRA`)
 

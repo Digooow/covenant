@@ -13,6 +13,7 @@ import {
   findRunnerBundledNpmError,
   validateApiDockerfileBuildContext,
   findUnknownDockerfileInstructions,
+  findCodeqlUploadVisibilityCoupling,
   findUnpinnedActionRefs,
   findUnreapedNamedContainers,
   validateCiWorkflowCodeqlGate,
@@ -878,6 +879,20 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   }
 
   assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
+  assert.equal(
+    findCodeqlUploadVisibilityCoupling(
+      "          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      'ci.yml',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    findCodeqlUploadVisibilityCoupling(
+      "          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}",
+      'ci.yml',
+    ),
+    [],
+  );
   assert.deepEqual(validateCiWorkflowSonarGate(REPO_ROOT), []);
   assert.deepEqual(validateWorkflowsRunnerHygiene(REPO_ROOT), []);
   assert.equal(findUnreapedNamedContainers('docker run -d --name s3 img', 'ci.yml').length, 1);
@@ -990,6 +1005,15 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
     .split(/\r?\n/)
     .find((line) => line.trim().startsWith('Content-Security-Policy:'));
   assert.ok(cspLine, 'apps/web/public/_headers must define Content-Security-Policy.');
+  const headerLines = new Set(headersFile.split(/\r?\n/).map((line) => line.trim()));
+  assert.ok(
+    headerLines.has('Cross-Origin-Opener-Policy: same-origin'),
+    'MEL-28: COOP same-origin isola a aba; o login Google é redirect, não popup.',
+  );
+  assert.ok(
+    headerLines.has('Cross-Origin-Embedder-Policy: credentialless'),
+    'MEL-28: COEP credentialless libera SharedArrayBuffer sem exigir CORP dos assets externos.',
+  );
   assert.match(cspLine, /script-src[^;]*'wasm-unsafe-eval'/);
   assert.match(
     cspLine,
@@ -1622,6 +1646,7 @@ test('MEL-08-INFRA — observabilidade usa só OTel/Grafana: reporter do Sentry 
   }
   for (const file of [
     path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env.schema.ts'),
+    path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env-refinements.util.ts'),
     path.join(REPO_ROOT, '.env.example'),
     path.join(REPO_ROOT, 'packages', 'shared', 'src', 'schemas', 'health.schemas.ts'),
   ]) {

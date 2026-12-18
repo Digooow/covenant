@@ -96,9 +96,13 @@ test('deploy.yml reuses the CI Docker layer cache when pushing the API image', (
   assert.match(readWorkflow('deploy.yml'), /cache-from: type=gha,scope=api-image/);
 });
 
-test('API image leaves the web music out of the Docker build context', () => {
+test('API image leaves the web public assets (music, 3D models, textures) out of the build', () => {
   const dockerignore = fs.readFileSync(path.join(REPO_ROOT, '.dockerignore'), 'utf8');
-  assert.ok(dockerignore.split(/\r?\n/).includes('apps/web/public/assets/game/audio'));
+  const dockerfile = fs.readFileSync(path.join(REPO_ROOT, 'infra/docker/api.Dockerfile'), 'utf8');
+  const lines = dockerignore.split(/\r?\n/);
+  assert.ok(lines.includes('apps/web/*'));
+  assert.ok(!lines.some((line) => line.startsWith('!apps/web/public')));
+  assert.doesNotMatch(dockerfile, /apps\/web\/public/);
 });
 
 test('every workflow job can move to the self-hosted runner through vars.CI_RUNNER', () => {
@@ -162,7 +166,7 @@ test('workflow expressions never short-circuit falsy values in && ... || branche
   );
   assert.deepEqual(
     findFalsyExpressionBranches(
-      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}",
       'ci.yml',
     ),
     [],

@@ -14,11 +14,6 @@ const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
 const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/', 'assets/krita-imagens/'];
 const API_IMAGE_DOCS = new Set(['AGENTS.md', 'README.md']);
 const API_SHARED_WEB_FILES = new Set(['apps/web/src/styles/_tokens.scss']);
-const API_SHARED_WEB_PREFIXES = [
-  'apps/web/public/assets/models/',
-  'apps/web/public/assets/textures/',
-  'apps/web/public/assets/game/',
-];
 
 const startsWithAny = (file, prefixes) => prefixes.some((prefix) => file.startsWith(prefix));
 
@@ -26,8 +21,7 @@ const isDocsFile = (file) => startsWithAny(file, DOCS_PREFIXES) || file.endsWith
 
 const shipsInsideApiImage = (file) => file.startsWith('docs/') || API_IMAGE_DOCS.has(file);
 
-const isSharedWebAssetForApi = (file) =>
-  API_SHARED_WEB_FILES.has(file) || startsWithAny(file, API_SHARED_WEB_PREFIXES);
+const isSharedWebAssetForApi = (file) => API_SHARED_WEB_FILES.has(file);
 
 function classifyFile(file, mode) {
   if (mode === CHANGE_MODE.DEPLOY && shipsInsideApiImage(file)) {

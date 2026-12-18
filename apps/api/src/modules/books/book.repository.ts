@@ -1,66 +1,22 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import {
-  BOOK_MAX_DRAFTS_PER_ACCOUNT,
-  KAFKA_TOPICS,
-  WorldTickerEventSchema,
-} from '@covenant/shared';
-import { OutboxStatus, type Prisma } from '@prisma/client';
+import { BOOK_MAX_DRAFTS_PER_ACCOUNT } from '@covenant/shared';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
+import {
+  buildBookPublishedOutboxEvent,
+  classifyBookMutationMiss,
+} from './book-mutation.util';
+import {
+  BOOK_RECORD_SELECT,
+  type BookContentSnapshot,
+  type BookMutationResult,
+  type BookOwnership,
+  type BookPage,
+  type BookPagination,
+  type PersistedBook,
+} from './book-record.types';
 
-export const BOOK_RECORD_SELECT = {
-  id: true,
-  authorAccountId: true,
-  authorCharacterName: true,
-  title: true,
-  status: true,
-  revision: true,
-  contentKey: true,
-  contentSha256: true,
-  wordCount: true,
-  excerpt: true,
-  signedAt: true,
-  publishedAt: true,
-  createdAt: true,
-  updatedAt: true,
-} as const satisfies Prisma.BookSelect;
-
-export type PersistedBook = Prisma.BookGetPayload<{
-  select: typeof BOOK_RECORD_SELECT;
-}>;
-
-export interface BookContentSnapshot {
-  readonly title: string;
-  readonly contentKey: string;
-  readonly contentSha256: string;
-  readonly contentLength: number;
-  readonly wordCount: number;
-  readonly excerpt: string;
-}
-
-export interface BookPagination {
-  readonly limit: number;
-  readonly offset: number;
-}
-
-export interface BookPage {
-  readonly items: PersistedBook[];
-  readonly total: number;
-}
-
-export type BookMutationResult =
-  | { readonly status: 'not_found' }
-  | { readonly status: 'character_not_found' }
-  | { readonly status: 'limit_reached' }
-  | { readonly status: 'invalid_state'; readonly currentStatus: string }
-  | { readonly status: 'revision_conflict'; readonly currentRevision: number }
-  | {
-      readonly status: 'applied';
-      readonly book: PersistedBook;
-      readonly replacedContentKey?: string;
-    };
-
-type BookOwnership = { readonly bookId: string; readonly accountId: string };
+export * from './book-record.types';
 
 const PUBLISHED_ORDER = [
   { publishedAt: 'desc' },
@@ -192,32 +148,12 @@ export class BookRepository {
           where: { id: params.accountId },
           select: { username: true },
         });
-        const username = account?.username ?? 'Aventureiro';
-        const authorLabel = result.book.authorCharacterName ?? username;
-        const summary = `${authorLabel} publicou "${result.book.title}".`.slice(
-          0,
-          200,
-        );
-        const eventId = randomUUID();
-        const payload = WorldTickerEventSchema.parse({
-          eventId,
-          eventType: 'book.published',
-          accountId: params.accountId,
-          username,
-          summary,
-          occurredAt: new Date().toISOString(),
-          traceId: null,
-        });
-
         await tx.outboxEvent.create({
-          data: {
-            id: eventId,
-            aggregateType: 'Book',
-            aggregateId: result.book.id,
-            eventType: KAFKA_TOPICS.WORLD_EVENTS,
-            payload,
-            status: OutboxStatus.PENDING,
-          },
+          data: buildBookPublishedOutboxEvent({
+            accountId: params.accountId,
+            username: account?.username ?? null,
+            book: result.book,
+          }),
         });
       }
       return result;
@@ -307,12 +243,6 @@ export class BookRepository {
       where: { id: params.bookId, authorAccountId: params.accountId },
       select: { status: true, revision: true },
     });
-    if (!current) {
-      return { status: 'not_found' };
-    }
-    if (current.status !== expectedStatus) {
-      return { status: 'invalid_state', currentStatus: current.status };
-    }
-    return { status: 'revision_conflict', currentRevision: current.revision };
+    return classifyBookMutationMiss(current, expectedStatus);
   }
 }

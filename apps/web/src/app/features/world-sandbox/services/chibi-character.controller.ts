@@ -5,6 +5,7 @@ import {
   PhysicsCharacterController,
 } from '@babylonjs/core/Physics/v2/characterController';
 import type { Scene } from '@babylonjs/core/scene';
+import type { AvatarLocomotion, WorldVector3 } from '@covenant/shared';
 import type { LocalAvatarFrame } from '../../../core/engine-ports/world-sandbox.port';
 import {
   CHIBI_MOVEMENT,
@@ -29,6 +30,8 @@ const HALF_HEIGHT_OFFSET = new Vector3(0, CHIBI_MOVEMENT.HEIGHT_M / 2, 0);
 const KILL_PLANE_Y = -20;
 const SOLVER_FULL_RESPONSE = 1;
 const SOLVER_MAX_ACCELERATION_MPS2 = 10_000;
+const FLIGHT_FLOOR_Y = KILL_PLANE_Y + CHIBI_MOVEMENT.HEIGHT_M;
+const FLIGHT_MOVING_MPS = 0.5;
 
 type GroundContact = 'grounded' | 'leaving' | 'airborne';
 
@@ -114,6 +117,42 @@ export class ChibiCharacterController {
         verticalSpeed: velocity.y,
         planarSpeed: Math.hypot(velocity.x, velocity.z),
       }),
+    };
+  }
+
+  /**
+   * MEL-34: voo livre sem gravidade. Sem noclip o solver ainda colide com o relevo;
+   * com noclip a cápsula anda direto e só para acima do plano de morte.
+   */
+  fly(dtSec: number, velocity: WorldVector3, noclip: boolean): LocalAvatarFrame {
+    this.scratchCmdVel.set(velocity.x, velocity.y, velocity.z);
+    if (noclip) {
+      const next = this.controller.getPosition().add(this.scratchCmdVel.scale(dtSec));
+      next.y = Math.max(next.y, FLIGHT_FLOOR_Y);
+      this.controller.setPosition(next);
+      this.controller.setVelocity(Vector3.Zero());
+    } else {
+      const support = this.controller.checkSupport(dtSec, DOWN);
+      this.controller.setVelocity(this.scratchCmdVel);
+      this.controller.integrate(dtSec, support, NO_EXTERNAL_GRAVITY);
+    }
+    this.planar = { x: 0, z: 0 };
+    this.jumpWindow = GROUNDED_JUMP_WINDOW;
+    this.dashSec = 0;
+    const planarSpeed = Math.hypot(velocity.x, velocity.z);
+    this.yawRad = dampAngle(
+      this.yawRad,
+      yawFromPlanarVelocity({ x: velocity.x, z: velocity.z }, this.yawRad),
+      CHIBI_MOVEMENT.TURN_RATE_PER_SEC,
+      dtSec,
+    );
+    const feet = this.feetPosition();
+    const locomotion: AvatarLocomotion = planarSpeed > FLIGHT_MOVING_MPS ? 'run' : 'idle';
+    return {
+      position: { x: feet.x, y: feet.y, z: feet.z },
+      velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
+      yawRad: this.yawRad,
+      locomotion,
     };
   }
 

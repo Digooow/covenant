@@ -35,11 +35,13 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
       providerAccountId: 'sub-1',
     });
 
-    await repo.createGoogleLink({
-      accountId,
-      providerAccountId: 'sub-1',
-      email: 'elena@covenant.dev',
-    });
+    expect(
+      await repo.createGoogleLink({
+        accountId,
+        providerAccountId: 'sub-1',
+        email: 'elena@covenant.dev',
+      }),
+    ).toBe('created');
     expect(prisma.accountOAuthAccount.create).toHaveBeenCalledWith({
       data: {
         accountId,
@@ -48,6 +50,20 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
         email: 'elena@covenant.dev',
       },
     });
+
+    prisma.accountOAuthAccount.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.19.3',
+      }),
+    );
+    expect(
+      await repo.createGoogleLink({
+        accountId,
+        providerAccountId: 'sub-2',
+        email: 'elena@covenant.dev',
+      }),
+    ).toBe('conflict');
 
     await repo.deleteGoogleLinks(accountId);
     expect(prisma.accountOAuthAccount.deleteMany).toHaveBeenCalledWith({

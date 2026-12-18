@@ -14,6 +14,7 @@ import { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
 import { buildLastPositionKey } from '../world/world-last-position.store';
 import { AccountRepository } from './account.repository';
 import { SessionService } from './session.service';
+import { refreshGraceKey } from './refresh-grace.util';
 
 @Injectable()
 export class AccountGdprService {
@@ -133,7 +134,7 @@ export class AccountGdprService {
     );
     if (rawRefreshToken) {
       keysToDelete.push(
-        `refresh_grace:${this.crypto.sha256Hex(rawRefreshToken)}`,
+        refreshGraceKey(this.crypto.sha256Hex(rawRefreshToken)),
       );
     }
     await this.redis.delKeys(...keysToDelete);

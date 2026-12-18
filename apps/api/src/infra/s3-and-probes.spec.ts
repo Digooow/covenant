@@ -12,6 +12,8 @@ import {
 } from './app-activity.tracker';
 import {
   InfraProbesService,
+  KAFKA_PROBE_CACHE_DOWN_MS,
+  KAFKA_PROBE_CACHE_UP_MS,
   POSTGRES_IDLE_PROBE_DETAIL,
 } from './infra-probes.service';
 import type { KafkaService } from './kafka.service';
@@ -158,7 +160,7 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
   });
 
   it('probes postgres, redis, kafka, and s3 health independently', async () => {
-    const { probes, redis, kafka, storage } = createProbeHarness();
+    const { probes } = createProbeHarness();
 
     const healthy = await probes.checkAll();
     expect(healthy.postgres.status).toBe('up');
@@ -170,12 +172,15 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
       detail: 'disabled',
     });
 
-    redis.ping.mockResolvedValueOnce('UNEXPECTED');
-    kafka.describeCluster.mockResolvedValueOnce(0);
-    storage.isEnabled.mockReturnValueOnce(true);
-    storage.verifyBucketsReachable.mockRejectedValueOnce(new Error('S3 down'));
+    const fresh = createProbeHarness();
+    fresh.redis.ping.mockResolvedValueOnce('UNEXPECTED');
+    fresh.kafka.describeCluster.mockResolvedValueOnce(0);
+    fresh.storage.isEnabled.mockReturnValueOnce(true);
+    fresh.storage.verifyBucketsReachable.mockRejectedValueOnce(
+      new Error('S3 down'),
+    );
 
-    const degraded = await probes.checkAll();
+    const degraded = await fresh.probes.checkAll();
     expect(degraded.redis.status).toBe('down');
     expect(degraded.kafka.status).toBe('down');
     expect(degraded.s3.status).toBe('down');
@@ -214,5 +219,32 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     tracker.markActivity(Date.now() - DATABASE_WARM_WINDOW_MS);
     expect((await probes.checkPostgres()).status).toBe('up');
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it('reuses the Kafka probe for a few seconds instead of opening an Admin connection per request', async () => {
+    const { probes, kafka } = createProbeHarness();
+    const nowMs = Date.now();
+
+    const [first, concurrent] = await Promise.all([
+      probes.checkKafka(nowMs),
+      probes.checkKafka(nowMs),
+    ]);
+    expect(first.status).toBe('up');
+    expect(concurrent).toBe(first);
+    expect(kafka.describeCluster).toHaveBeenCalledTimes(1);
+
+    await probes.checkKafka(nowMs + KAFKA_PROBE_CACHE_UP_MS - 1_000);
+    expect(kafka.describeCluster).toHaveBeenCalledTimes(1);
+
+    kafka.describeCluster.mockRejectedValueOnce(new Error('broker gone'));
+    const down = await probes.checkKafka(nowMs + KAFKA_PROBE_CACHE_UP_MS + 1);
+    expect(down.status).toBe('down');
+    expect(kafka.describeCluster).toHaveBeenCalledTimes(2);
+
+    const recovered = await probes.checkKafka(
+      Date.now() + KAFKA_PROBE_CACHE_DOWN_MS + 1,
+    );
+    expect(recovered.status).toBe('up');
+    expect(kafka.describeCluster).toHaveBeenCalledTimes(3);
   });
 });

@@ -1,0 +1,341 @@
+{
+  "lote": "vegetacao-v2",
+  "descricao": "Árvores, arbustos, plantas de chão e flores novas do mundo aberto (doc 32). Nada roda sem prévia aprovada e OK escrito do responsável para o lote.",
+  "fonte": "art-source/tripo-vegetacao/v2",
+  "saidaWeb": "apps/web/public/assets/game",
+  "padrao": {
+    "model": "v3.0-20250812",
+    "texture": true,
+    "pbr": false,
+    "textureQuality": "standard",
+    "delight": true,
+    "creditosEstudio": 15,
+    "creditosApiTeto": 30
+  },
+  "estilo": {
+    "bloco": "Stylized hand-painted 3D game asset concept, soft painted shading with broad brush strokes, chunky readable shapes, gentle bevels, painted ambient occlusion in the crevices, colour gradient from a darker cool base to a brighter warm top, warm key light from the upper left. Single isolated object, centered, whole object in frame, plain pure white background, no ground, no soil base, no pot, no cast shadow, no text, no outline.",
+    "negativo": "photorealistic, realistic, photo, 3D scan, PBR materials, noisy micro detail, hundreds of tiny separate leaves, thin floating parts, full scene, several objects, ground plane, grass base, black outline, text, watermark"
+  },
+  "classes": {
+    "arvore": [
+      { "perfil": "ultra", "tris": 14000, "tex": 1024, "webp": 92 },
+      { "perfil": "balanced", "tris": 6500, "tex": 1024, "webp": 88 },
+      { "perfil": "lite", "tris": 2400, "tex": 512, "webp": 84 }
+    ],
+    "arvoreMorta": [
+      { "perfil": "ultra", "tris": 6000, "tex": 1024, "webp": 88 },
+      { "perfil": "balanced", "tris": 2500, "tex": 512, "webp": 84 },
+      { "perfil": "lite", "tris": 1000, "tex": 256, "webp": 80 }
+    ],
+    "arbusto": [
+      { "perfil": "ultra", "tris": 3000, "tex": 1024, "webp": 88 },
+      { "perfil": "balanced", "tris": 1200, "tex": 512, "webp": 84 },
+      { "perfil": "lite", "tris": 400, "tex": 256, "webp": 80 }
+    ],
+    "tufoFlores": [
+      { "perfil": "ultra", "tris": 1500, "tex": 1024, "webp": 88 },
+      { "perfil": "balanced", "tris": 600, "tex": 512, "webp": 84 },
+      { "perfil": "lite", "tris": 200, "tex": 256, "webp": 80 }
+    ],
+    "capim": [
+      { "perfil": "ultra", "tris": 1000, "tex": 1024, "webp": 88 },
+      { "perfil": "balanced", "tris": 400, "tex": 512, "webp": 84 },
+      { "perfil": "lite", "tris": 150, "tex": 256, "webp": 80 }
+    ],
+    "chao": [
+      { "perfil": "ultra", "tris": 1000, "tex": 1024, "webp": 88 },
+      { "perfil": "balanced", "tris": 500, "tex": 512, "webp": 84 },
+      { "perfil": "lite", "tris": 200, "tex": 256, "webp": 80 }
+    ]
+  },
+  "itens": [
+    {
+      "id": "floresta-abeto",
+      "bioma": "floresta",
+      "tipo": "pine",
+      "classe": "arvore",
+      "alturaM": 11,
+      "saida": "models/env/arvores/env_arvore_abeto",
+      "tint": false,
+      "previa": "a tall stylized fir tree, narrow cone silhouette made of 6 stacked chunky needle tiers, deep green needles (dark teal green at the bottom, fresh green at the tips), straight dark brown trunk visible only at the base",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-pinheiro-jovem",
+      "bioma": "floresta",
+      "tipo": "pine",
+      "classe": "arvore",
+      "alturaM": 7,
+      "saida": "models/env/arvores/env_arvore_pinheiro-jovem",
+      "tint": false,
+      "previa": "a young stylized pine tree, short rounded cone made of 4 soft chunky needle clumps, mossy green needles, short slightly curved brown trunk",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-faia",
+      "bioma": "floresta",
+      "tipo": "tree",
+      "classe": "arvore",
+      "alturaM": 9.5,
+      "saida": "models/env/arvores/env_arvore_faia",
+      "tint": false,
+      "previa": "a wide old stylized beech tree, smooth grey-brown trunk with a slight twist and moss at the roots, broad canopy made of 5 large rounded leaf tufts, dark forest green inside the canopy and lighter green on top",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "pantano-arvore-morta-a",
+      "bioma": "pantano",
+      "tipo": "deadTree",
+      "classe": "arvoreMorta",
+      "alturaM": 5,
+      "saida": "models/env/pantano/env_pantano_arvore-morta-a",
+      "tint": false,
+      "previa": "a dead twisted swamp tree without leaves, thick gnarled dark brown trunk splitting into 4 chunky crooked branches, pale olive moss hanging in a few thick strands, desaturated colours",
+      "risco": "médio (galhos finos podem quebrar ao reduzir)",
+      "previaAprovada": false
+    },
+    {
+      "id": "pantano-arvore-morta-b",
+      "bioma": "pantano",
+      "tipo": "deadTree",
+      "classe": "arvoreMorta",
+      "alturaM": 3.5,
+      "saida": "models/env/pantano/env_pantano_arvore-morta-b",
+      "tint": false,
+      "previa": "a broken dead tree snag, short thick hollow trunk snapped at the top with jagged chunky splinters, two stubby branches, dark wet brown wood with green moss patches on the top side",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "vulcanico-arvore-carbonizada",
+      "bioma": "vulcanico",
+      "tipo": "deadTree",
+      "classe": "arvoreMorta",
+      "alturaM": 4,
+      "saida": "models/env/vulcanico/env_vulcanico_arvore-carbonizada",
+      "tint": false,
+      "previa": "a charred burnt tree, black and dark slate grey trunk with three chunky bare branches, thin glowing orange ember cracks only inside a few crevices of the bark",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "campo-arbusto-redondo-a",
+      "bioma": "campo",
+      "tipo": "bush",
+      "classe": "arbusto",
+      "alturaM": 1.1,
+      "saida": "models/env/campo/env_campo_arbusto-redondo-a",
+      "tint": false,
+      "previa": "a rounded stylized bush made of 4 big soft leaf clumps, fresh warm green with lighter yellow-green tops, a few short brown stems visible at the base",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "campo-arbusto-redondo-b",
+      "bioma": "campo",
+      "tipo": "bush",
+      "classe": "arbusto",
+      "alturaM": 0.9,
+      "saida": "models/env/campo/env_campo_arbusto-redondo-b",
+      "tint": false,
+      "previa": "a low wide stylized shrub, flattened dome made of 5 chunky leaf clumps, medium green with sunlit tips, slightly irregular outline",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "bosque-arbusto-frutinhas",
+      "bioma": "bosque",
+      "tipo": "bush",
+      "classe": "arbusto",
+      "alturaM": 1.2,
+      "saida": "models/env/bosque/env_bosque_arbusto-frutinhas",
+      "tint": false,
+      "previa": "a stylized berry bush, rounded green leaf clumps with a few small clusters of round red berries on the outside, berries covering less than a sixth of the bush",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-folhas-largas",
+      "bioma": "floresta",
+      "tipo": "bush",
+      "classe": "arbusto",
+      "alturaM": 1,
+      "saida": "models/env/floresta/env_floresta_folhas-largas",
+      "tint": false,
+      "previa": "a forest understory plant with 7 large broad paddle-shaped leaves spreading from the centre, thick leaves, dark forest green with lighter veins painted on",
+      "risco": "médio (folhas largas podem sair finas demais)",
+      "previaAprovada": false
+    },
+    {
+      "id": "pantano-arbusto",
+      "bioma": "pantano",
+      "tipo": "bush",
+      "classe": "arbusto",
+      "alturaM": 0.9,
+      "saida": "models/env/pantano/env_pantano_arbusto",
+      "tint": false,
+      "previa": "a low scruffy swamp shrub, 4 chunky leaf clumps in muted olive and mossy green, low saturation, short dark stems",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "deserto-arbusto-seco-a",
+      "bioma": "deserto",
+      "tipo": "bush",
+      "classe": "arbusto",
+      "alturaM": 0.7,
+      "saida": "models/env/deserto/env_deserto_arbusto-seco-a",
+      "tint": false,
+      "previa": "a dry desert shrub, round tangle of chunky twisted dry branches with a few tiny pale olive leaf clumps, sandy beige and dusty olive colours",
+      "risco": "médio (galhos finos)",
+      "previaAprovada": false
+    },
+    {
+      "id": "deserto-tufo-seco-b",
+      "bioma": "deserto",
+      "tipo": "bush",
+      "classe": "capim",
+      "alturaM": 0.6,
+      "saida": "models/env/deserto/env_deserto_tufo-seco-b",
+      "tint": false,
+      "previa": "a spiky dry desert grass clump, about 12 thick straw-coloured blades fanning out from a dense base, golden tips and darker tan base",
+      "risco": "médio (lâminas finas)",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-samambaia-a",
+      "bioma": "floresta",
+      "tipo": "fern",
+      "classe": "chao",
+      "alturaM": 0.8,
+      "saida": "models/env/floresta/env_floresta_samambaia-a",
+      "tint": false,
+      "previa": "a stylized fern clump with 7 wide arching fronds, each frond a chunky solid leaf shape with painted serrated edges, deep green with lighter tips",
+      "risco": "médio (frondes finas)",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-samambaia-b",
+      "bioma": "floresta",
+      "tipo": "fern",
+      "classe": "chao",
+      "alturaM": 1,
+      "saida": "models/env/floresta/env_floresta_samambaia-b",
+      "tint": false,
+      "previa": "a tall upright stylized fern with 6 long chunky fronds and two young curled fiddlehead fronds in the middle, mossy green",
+      "risco": "médio (frondes finas)",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-cogumelos",
+      "bioma": "floresta",
+      "tipo": "fern",
+      "classe": "chao",
+      "alturaM": 0.35,
+      "saida": "models/env/floresta/env_floresta_cogumelos",
+      "tint": false,
+      "previa": "a small cluster of 4 stylized mushrooms of different heights, thick pale cream stems, rounded warm brown caps with soft painted highlights, attached together at the base",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-tronco-caido",
+      "bioma": "floresta",
+      "tipo": "novo",
+      "classe": "arbusto",
+      "alturaM": 0.6,
+      "saida": "models/env/floresta/env_floresta_tronco-caido",
+      "tint": false,
+      "previa": "a fallen mossy log lying horizontally, thick chunky bark with bevelled broken ends, bright green moss on the top side only, a small shelf fungus on one side",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "floresta-toco-musgo",
+      "bioma": "floresta",
+      "tipo": "novo",
+      "classe": "chao",
+      "alturaM": 0.6,
+      "saida": "models/env/floresta/env_floresta_toco-musgo",
+      "tint": false,
+      "previa": "an old tree stump with three thick exposed roots, flat cut top with painted growth rings, green moss covering the top edge and roots",
+      "risco": "baixo",
+      "previaAprovada": false
+    },
+    {
+      "id": "campoFlorido-tufo-tulipas",
+      "bioma": "campoFlorido",
+      "tipo": "flowers",
+      "classe": "tufoFlores",
+      "alturaM": 0.45,
+      "saida": "models/env/campo-florido/env_campo-florido_tufo-tulipas",
+      "tint": true,
+      "previa": "a small clump of 5 stylized tulips with thick stems and broad leaves, closed cup-shaped petals in a pale cream white so they can be recoloured, fresh green leaves",
+      "risco": "médio (caules finos)",
+      "previaAprovada": false
+    },
+    {
+      "id": "campoFlorido-tufo-margaridas",
+      "bioma": "campoFlorido",
+      "tipo": "flowers",
+      "classe": "tufoFlores",
+      "alturaM": 0.35,
+      "saida": "models/env/campo-florido/env_campo-florido_tufo-margaridas",
+      "tint": true,
+      "previa": "a small clump of 5 stylized daisies on thick stems with a low leaf rosette, chunky pale white petals and warm yellow domed centres",
+      "risco": "médio (caules finos)",
+      "previaAprovada": false
+    },
+    {
+      "id": "campoFlorido-tufo-lavanda",
+      "bioma": "campoFlorido",
+      "tipo": "flowers",
+      "classe": "tufoFlores",
+      "alturaM": 0.5,
+      "saida": "models/env/campo-florido/env_campo-florido_tufo-lavanda",
+      "tint": true,
+      "previa": "a clump of 6 stylized lavender-like flower spikes, each spike a chunky stack of small round buds in a very pale lilac white so it can be recoloured, grey-green narrow leaves at the base",
+      "risco": "médio (espigas finas)",
+      "previaAprovada": false
+    },
+    {
+      "id": "campoFlorido-tufo-campanulas",
+      "bioma": "campoFlorido",
+      "tipo": "flowers",
+      "classe": "tufoFlores",
+      "alturaM": 0.4,
+      "saida": "models/env/campo-florido/env_campo-florido_tufo-campanulas",
+      "tint": true,
+      "previa": "a small clump of stylized bellflowers, 3 thick curved stems each holding 3 chunky hanging bell-shaped flowers in pale cream white so they can be recoloured, rounded green leaves",
+      "risco": "médio (caules finos)",
+      "previaAprovada": false
+    },
+    {
+      "id": "pantano-taboa",
+      "bioma": "pantano",
+      "tipo": "reed",
+      "classe": "capim",
+      "alturaM": 1.2,
+      "saida": "models/env/pantano/env_pantano_taboa",
+      "tint": false,
+      "previa": "a clump of stylized cattails, 6 thick upright strap leaves in muted green and 3 stems with chunky brown sausage-shaped seed heads",
+      "risco": "alto (folhas finas; se o H3.0 sair ruim, P1.0 de 35 créditos)",
+      "previaAprovada": false
+    },
+    {
+      "id": "pantano-juncos",
+      "bioma": "pantano",
+      "tipo": "reed",
+      "classe": "capim",
+      "alturaM": 0.9,
+      "saida": "models/env/pantano/env_pantano_juncos",
+      "tint": false,
+      "previa": "a dense clump of stylized swamp reeds, about 14 thick slightly bent blades from a wide base, olive green at the base fading to pale yellow-green tips",
+      "risco": "alto (lâminas finas; se o H3.0 sair ruim, P1.0 de 35 créditos)",
+      "previaAprovada": false
+    }
+  ]
+}

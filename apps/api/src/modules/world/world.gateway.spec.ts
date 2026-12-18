@@ -1,5 +1,5 @@
 import type { WorldTickerEvent } from '@covenant/shared';
-import type { Socket } from 'socket.io';
+import type { Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { WorldGateway, isAllowedWebSocketOrigin } from './world.gateway';
 
@@ -148,5 +148,31 @@ describe('WorldGateway (WebSocket CORS & connection quota)', () => {
         process.env['TRUST_PROXY'] = previousTrustProxy;
       }
     }
+  });
+
+  it('announces a ticker event only to the sockets of this replica', () => {
+    const logger = new StructuredLoggerService();
+    jest.spyOn(logger, 'emitEvent').mockImplementation(() => undefined);
+    const gateway = new WorldGateway(logger);
+    const localEmit = jest.fn();
+    const globalEmit = jest.fn();
+    gateway.server = {
+      local: { emit: localEmit },
+      emit: globalEmit,
+    } as unknown as Server;
+    const event: WorldTickerEvent = {
+      eventId: '550e8400-e29b-41d4-a716-446655440002',
+      eventType: 'character.created',
+      accountId: '550e8400-e29b-41d4-a716-446655440001',
+      username: 'Elena_Bastion',
+      summary: 'Elena_Bastion forjou o personagem Kael na cidadela.',
+      occurredAt: '2026-11-22T20:00:00.000Z',
+      traceId: null,
+    };
+
+    gateway.broadcastGlobalEvent(event);
+
+    expect(localEmit).toHaveBeenCalledWith('world:global-event', event);
+    expect(globalEmit).not.toHaveBeenCalled();
   });
 });

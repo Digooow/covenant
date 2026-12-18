@@ -5,7 +5,10 @@ import type { ApiEnvConfig } from '../../config/env.schema';
 import type { KafkaService } from '../../infra/kafka.service';
 import type { RedisService } from '../../infra/redis.service';
 import type { WorldGateway } from '../world/world.gateway';
-import { WorldEventsConsumerService } from './world-events.consumer';
+import {
+  WorldEventsConsumerService,
+  worldTickerConsumerGroupId,
+} from './world-events.consumer';
 
 describe('WorldEventsConsumerService idempotency & DLQ', () => {
   const validEvent = {
@@ -76,5 +79,18 @@ describe('WorldEventsConsumerService idempotency & DLQ', () => {
     ).toBe('dlq');
     expect(invalidSchema.publishDlq).toHaveBeenCalledTimes(1);
     expect(invalidSchema.broadcastGlobalEvent).not.toHaveBeenCalled();
+  });
+
+  it('gives each API replica its own consumer group so every replica gets every ticker event', () => {
+    expect(worldTickerConsumerGroupId('api-7f9c')).toBe(
+      'covenant-world-ticker.api-7f9c',
+    );
+    expect(worldTickerConsumerGroupId('host with/odd:chars')).toBe(
+      'covenant-world-ticker.host-with-odd-chars',
+    );
+    expect(worldTickerConsumerGroupId('')).toBe('covenant-world-ticker');
+    expect(worldTickerConsumerGroupId('x'.repeat(100))).toHaveLength(
+      'covenant-world-ticker.'.length + 64,
+    );
   });
 });

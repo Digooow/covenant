@@ -2,12 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { AccountRole } from '@covenant/shared';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
+import { lockAccountLoginMethods } from './account-login-methods';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
 import {
   ACCOUNT_AUTH_SELECT,
   ACCOUNT_PROFILE_SELECT,
   type AccountAuthRecord,
-  MAX_OAUTH_ACCOUNTS_PER_ACCOUNT,
 } from './account.repository';
 
 // P2002: violou um @@unique. Com @@unique([accountId, provider]), dois vínculos
@@ -39,14 +39,7 @@ export type CreateGoogleAccountResult =
       readonly account: CreatedGoogleAccountRecord;
     };
 
-export interface UnlinkCandidatesRecord {
-  readonly passwordHash: string | null;
-  readonly passkeys: readonly { readonly id: string }[];
-  readonly oauthAccounts: readonly {
-    readonly id: string;
-    readonly provider: string;
-  }[];
-}
+export type UnlinkGoogleOutcome = 'unlinked' | 'not_found' | 'no_other_auth';
 
 @Injectable()
 export class AccountOAuthRepository {
@@ -157,25 +150,20 @@ export class AccountOAuthRepository {
     }
   }
 
-  findUnlinkCandidates(
-    accountId: string,
-  ): Promise<UnlinkCandidatesRecord | null> {
-    return this.prisma.account.findUnique({
-      where: { id: accountId },
-      select: {
-        passwordHash: true,
-        passkeys: { select: { id: true }, take: 1 },
-        oauthAccounts: {
-          select: { id: true, provider: true },
-          take: MAX_OAUTH_ACCOUNTS_PER_ACCOUNT,
-        },
-      },
-    });
-  }
-
-  async deleteGoogleLinks(accountId: string): Promise<void> {
-    await this.prisma.accountOAuthAccount.deleteMany({
-      where: { accountId, provider: 'google' },
+  /** Só desvincula o Google se a conta tiver outro jeito de entrar. */
+  unlinkGoogleIfOtherAuth(accountId: string): Promise<UnlinkGoogleOutcome> {
+    return this.prisma.$transaction(async (tx) => {
+      const methods = await lockAccountLoginMethods(tx, accountId);
+      if (!methods) return 'not_found';
+      const hasOtherAuth =
+        methods.hasPassword ||
+        methods.passkeyIds.length > 0 ||
+        methods.oauthProviders.some((provider) => provider !== 'google');
+      if (!hasOtherAuth) return 'no_other_auth';
+      await tx.accountOAuthAccount.deleteMany({
+        where: { accountId, provider: 'google' },
+      });
+      return 'unlinked';
     });
   }
 }

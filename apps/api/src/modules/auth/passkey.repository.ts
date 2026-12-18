@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma.service';
+import { lockAccountLoginMethods } from './account-login-methods';
 import {
   ACCOUNT_SESSION_SELECT,
   MAX_PASSKEYS_PER_ACCOUNT,
@@ -31,6 +32,9 @@ export interface CreatePasskeyParams {
   readonly label: string;
 }
 
+export type DeletePasskeyOutcome =
+  'deleted' | 'not_found' | 'last_login_method';
+
 export interface PasskeyAssertionRecord {
   readonly id: string;
   readonly accountId: string;
@@ -57,14 +61,22 @@ export class PasskeyRepository {
     });
   }
 
-  async deletePasskeyForAccount(
+  /** Não remove a passkey se ela for o último jeito de entrar na conta. */
+  deletePasskeyForAccount(
     accountId: string,
     passkeyId: string,
-  ): Promise<boolean> {
-    const deleted = await this.prisma.accountPasskey.deleteMany({
-      where: { id: passkeyId, accountId },
+  ): Promise<DeletePasskeyOutcome> {
+    return this.prisma.$transaction(async (tx) => {
+      const methods = await lockAccountLoginMethods(tx, accountId);
+      if (!methods?.passkeyIds.includes(passkeyId)) return 'not_found';
+      const hasOtherMethod =
+        methods.hasPassword ||
+        methods.passkeyIds.length > 1 ||
+        methods.oauthProviders.length > 0;
+      if (!hasOtherMethod) return 'last_login_method';
+      await tx.accountPasskey.delete({ where: { id: passkeyId } });
+      return 'deleted';
     });
-    return deleted.count > 0;
   }
 
   findAccountForRegistration(

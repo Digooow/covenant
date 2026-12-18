@@ -74,13 +74,18 @@ export class PasskeyService {
   }
 
   async deletePasskey(accountId: string, passkeyId: string): Promise<void> {
-    const deleted = await this.passkeyRepository.deletePasskeyForAccount(
+    const outcome = await this.passkeyRepository.deletePasskeyForAccount(
       accountId,
       passkeyId,
     );
 
-    if (!deleted) {
+    if (outcome === 'not_found') {
       throw new NotFoundException('Passkey não encontrada para esta conta.');
+    }
+    if (outcome === 'last_login_method') {
+      throw new BadRequestException(
+        'Defina uma senha ou vincule o Google antes de remover sua última Passkey.',
+      );
     }
   }
 

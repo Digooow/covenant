@@ -62,21 +62,82 @@ describe('PasskeyRepository (Prisma isolation & explicit take limits)', () => {
     });
   });
 
-  it('returns boolean outcome for deletePasskeyForAccount', async () => {
-    const deleteMany = jest
-      .fn()
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 0 });
+  function createLockedTx(
+    account: {
+      readonly passwordHash: string | null;
+      readonly passkeys: readonly { readonly id: string }[];
+      readonly oauthAccounts: readonly { readonly provider: string }[];
+    } | null,
+  ) {
+    const tx = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue(account ? [{ id: accountId }] : []),
+      account: { findUnique: jest.fn().mockResolvedValue(account) },
+      accountPasskey: { delete: jest.fn().mockResolvedValue({}) },
+    };
     const prismaMock = {
-      accountPasskey: { deleteMany },
+      $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
+        fn(tx),
+      ),
     } as unknown as PrismaService;
+    return { tx, repository: new PasskeyRepository(prismaMock) };
+  }
 
-    const repository = new PasskeyRepository(prismaMock);
-    expect(await repository.deletePasskeyForAccount(accountId, passkeyId)).toBe(
-      true,
-    );
-    expect(await repository.deletePasskeyForAccount(accountId, passkeyId)).toBe(
-      false,
-    );
+  it('locks the account and deletes a passkey only when another login method stays', async () => {
+    const withPassword = createLockedTx({
+      passwordHash: 'hash',
+      passkeys: [{ id: passkeyId }],
+      oauthAccounts: [],
+    });
+    expect(
+      await withPassword.repository.deletePasskeyForAccount(
+        accountId,
+        passkeyId,
+      ),
+    ).toBe('deleted');
+    expect(withPassword.tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(withPassword.tx.accountPasskey.delete).toHaveBeenCalledWith({
+      where: { id: passkeyId },
+    });
+
+    const withGoogle = createLockedTx({
+      passwordHash: null,
+      passkeys: [{ id: passkeyId }],
+      oauthAccounts: [{ provider: 'google' }],
+    });
+    expect(
+      await withGoogle.repository.deletePasskeyForAccount(accountId, passkeyId),
+    ).toBe('deleted');
+  });
+
+  it('refuses to delete the last login method and reports absent passkeys', async () => {
+    const lastOne = createLockedTx({
+      passwordHash: null,
+      passkeys: [{ id: passkeyId }],
+      oauthAccounts: [],
+    });
+    expect(
+      await lastOne.repository.deletePasskeyForAccount(accountId, passkeyId),
+    ).toBe('last_login_method');
+    expect(lastOne.tx.accountPasskey.delete).not.toHaveBeenCalled();
+
+    const otherPasskey = createLockedTx({
+      passwordHash: null,
+      passkeys: [{ id: 'other-passkey' }],
+      oauthAccounts: [],
+    });
+    expect(
+      await otherPasskey.repository.deletePasskeyForAccount(
+        accountId,
+        passkeyId,
+      ),
+    ).toBe('not_found');
+
+    const noAccount = createLockedTx(null);
+    expect(
+      await noAccount.repository.deletePasskeyForAccount(accountId, passkeyId),
+    ).toBe('not_found');
+    expect(noAccount.tx.account.findUnique).not.toHaveBeenCalled();
   });
 });

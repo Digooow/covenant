@@ -20,7 +20,7 @@ import {
 } from '@covenant/shared';
 import { environment } from '../../../../environments/environment';
 import { AuthStore } from '../../../core/stores/auth.store';
-import { isTypingTarget } from '../services/chibi-keyboard-input';
+import { isTypingTarget } from '../../../shared/dom/typing-target.util';
 import { WorldSyncStore } from '../services/world-sync.store';
 import {
   findNearestBiome,

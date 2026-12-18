@@ -132,13 +132,15 @@ export function findBabylonGuardViolations(physicsSrc, hologramSrc) {
         'babylon-physics.util.ts must check scene.isDisposed around async Havok initialization.',
       ],
     ]),
-    ...collectPatternErrors(hologramSrc, [
-      [
-        true,
-        /enableStageHavokPhysics\(scene\)\.catch\(/,
-        'character-hologram-babylon.renderer.ts must attach .catch(...) to enableStageHavokPhysics.',
-      ],
-    ]),
+    ...(/enableStageHavokPhysics\(/.test(hologramSrc)
+      ? collectPatternErrors(hologramSrc, [
+          [
+            true,
+            /enableStageHavokPhysics\(scene\)\.catch\(/,
+            'character-hologram-babylon.renderer.ts must attach .catch(...) to enableStageHavokPhysics.',
+          ],
+        ])
+      : []),
   ];
 }
 

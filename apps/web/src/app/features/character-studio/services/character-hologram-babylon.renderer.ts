@@ -3,7 +3,6 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CharacterBodyModel, CharacterKitLook, CharacterOriginKey } from '@covenant/shared';
-import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
 import {
   type StageHologramPalette,
   addBabylonStageLights,
@@ -223,12 +222,6 @@ export function mountCharacterHologramScene(
     options.stageStyle,
   );
   const { engine, scene, camera } = createBabylonStageAndCamera(canvas, options.tier);
-  if (options.enablePhysics) {
-    void enableStageHavokPhysics(scene).catch((error: unknown) => {
-      const reason = error instanceof Error ? error.name : 'UnknownError';
-      console.warn(`[CharacterHologram] Havok physics indisponível (${reason}).`);
-    });
-  }
   const stage = buildStageObjects(scene, options);
   const state = createStageOrbitState({
     autoRotate: options.autoRotate,

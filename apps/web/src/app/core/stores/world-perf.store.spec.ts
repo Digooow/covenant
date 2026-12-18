@@ -154,6 +154,19 @@ describe('WorldPerfStore', () => {
     expect(sampler.read).toHaveBeenCalledTimes(readsAfterDetach);
   });
 
+  it('só mantém o intervalo de 250 ms ligado enquanto o painel está aberto', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { store } = setup();
+    store.attachWorld(createSampler());
+    const otherTimers = vi.getTimerCount();
+
+    store.open();
+    expect(vi.getTimerCount()).toBe(otherTimers + 1);
+
+    store.close();
+    expect(vi.getTimerCount()).toBe(otherTimers);
+  });
+
   it('conta tarefas longas acima de 50 ms no último minuto e zera ao reiniciar', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
     const longTasks = stubLongTaskObserver();

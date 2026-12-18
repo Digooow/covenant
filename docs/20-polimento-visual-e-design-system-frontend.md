@@ -8,7 +8,7 @@
 
 | Arquivo | Escopo | Regras Duras |
 | :--- | :--- | :--- |
-| [`apps/web/src/styles/_tokens.scss`](../apps/web/src/styles/_tokens.scss) | Paleta semântica `--game-*` (superfícies glass, tokens cênicos `--game-studio-*` para `/personagem`, tinta `#ECEAE4`/`#CFD5DE`/`#F0D896`, bordas chanfradas douradas/prata, acentos `--game-crimson` e `--game-gold*`, variáveis de HUD e fontes) | Zero hex/rgb literal avulso fora de `_tokens.scss`. |
+| [`apps/web/src/styles/_tokens.scss`](../apps/web/src/styles/_tokens.scss) | Paleta semântica `--game-*` (superfícies glass, tokens cênicos `--game-studio-*` para `/personagem`, tinta `#ECEAE4`/`#C8CFD8`/`#F0D896`, bordas chanfradas douradas/prata, acentos `--game-crimson` e `--game-gold*`, variáveis de HUD e fontes) | Zero hex/rgb literal avulso fora de `_tokens.scss`. |
 | [`apps/web/src/styles/_fonts.scss`](../apps/web/src/styles/_fonts.scss) | Registro `@font-face` auto-hospedado (`latin` + `latin-ext`) para `Cinzel`, `Plus Jakarta Sans` e `JetBrains Mono` em `apps/web/public/assets/fonts/` | Aderência estrita ao `_headers` CSP (`font-src 'self' data:`) sem CDNs externos. |
 | [`apps/web/src/styles/_primitives.scss`](../apps/web/src/styles/_primitives.scss) | Painéis `.cov-glass-card` / `.cov-panel-secondary` / `.cov-panel-card`, botões `.cov-btn*` (âmbar-dourado primário, ghost, perigo), `.cov-chip` (`tab-active`/`tab-inactive`), `.cov-divider`, `.cov-dialog*` e `.cov-close-btn` em `border-image` 9-slice (`/assets/ui-kit/*.png`) | Chanfros arquiteturais nítidos, estado `:active` e `prefers-reduced-motion`. |
 | [`apps/web/src/styles/_backdrop.scss`](../apps/web/src/styles/_backdrop.scss) | Os 6 cenários WebP responsivos (`covenant-{title,portal,character-creation,hud,account,cidadela-costeira}-{portrait,1280,1920}.webp` gerados por `npm run assets:backdrops` a partir de `art-source/backgrounds/`) | Modo padrão sincronizado por rota/modal (`Travar fundo e música por tela`); respeita perfil `LITE` e seleção manual em `ScenarioStore`. |
@@ -55,7 +55,7 @@ Todas as rotas do Covenant (`/`, `/inicio`, `/personagem` visitante e autenticad
 5. **HUD In-Game (`/mundo/explorar`, [`SandboxHudComponent`](../apps/web/src/app/shared/sandbox-hud/sandbox-hud.component.html) — `mockup-03`):**
    - **Vitais minimalistas (`HudVitalsComponent`):** evoluir para barras finas flutuantes com ícones coloridos (`icon-health.png`, `icon-mana.png`, `icon-stamina.png`) e micro-indicadores de status/efeitos no canto superior esquerdo sem caixa pesada de fundo.
    - **Bússola no mundo real:** integrar a bússola circular translúcida (`compass-ring.png` / `compass-needle.png`, hoje presente apenas nas prévias de `/mundo` e `/combate`) ao canto inferior esquerdo de `/mundo/explorar`, sincronizada com o heading da câmera.
-   - **Hotbar translúcida (`HudHotbarComponent`):** suavizar os 10 slots (`1`–`0`) em vidro fosco uniforme centralizado na base com realce dourado sutil no slot selecionado.
+   - **Hotbar translúcida (`HudHotbarComponent`):** suavizar os 8 slots (`1`–`8`) em vidro fosco uniforme centralizado na base com realce dourado sutil no slot selecionado.
    - **Inventário & Equipamento (`HudLedgerDialogComponent`):** evoluir o modal textual atual para um painel lateral translúcido à direita com silhueta/slots de equipamento no topo e grade `6×4` de mochila usando os ícones oficiais em `apps/web/public/assets/icons/` (preservando acesso por teclado `I`/`J`, `Esc` e `prefers-reduced-motion`).
 
 ### 3.3. Critérios Obrigatórios para Execução do `MEL-25`

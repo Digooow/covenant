@@ -153,7 +153,7 @@ Rochas vindas da IA chegam com UV ruim. Regra: **rocha usa projeção triplanar*
 
 - **Props (baú, móvel, arma, cerca):** Smart UV Project no Blender e bake da textura da IA para uma imagem limpa de 1024² (reduzida para 512² e 256² nos perfis menores, §4.3), ou remapeamento direto na _trim sheet_ quando for madeira/metal.
 - **Máscara de quina/curvatura** gerada por script no Blender: quinas levemente mais claras, frestas mais escuras (oclusão). Vai na cor (custo zero) ou num canal livre lido pelo material de prop. É o que faz o modelo "saltar" com luz simples.
-- **Trim sheets para construções e vilas:** 1 ou 2 imagens 1024² com faixas de madeira, pedra, telhado, metal e reboco (conceito por IA, ajuste no Krita, `_cor` + `_nar`). As UVs das casas, cercas, pontes e muros são mapeadas sobre as faixas, então dezenas de estruturas dividem o mesmo material e podem ser desenhadas juntas.
+- **Trim sheets para construções e vilas:** 1 ou 2 imagens 1024² com faixas de madeira, pedra, telhado, metal e reboco (conceito por IA, ajuste num editor de imagem, `_cor` + `_nar`). As UVs das casas, cercas, pontes e muros são mapeadas sobre as faixas, então dezenas de estruturas dividem o mesmo material e podem ser desenhadas juntas.
 - **Decals** (escorrido, umidade na base, rachadura) só em construções, posicionados por script.
 
 ### 5.5. Destaques que pedem mais (seletivos)
@@ -227,7 +227,7 @@ Exemplos: `env_floresta_arvore-carvalho-a.glb`, `env_pedreira_rochedo-b.glb`, `e
 - Custo de referência do cenário: ~15 créditos por modelo (H3.0); com o saldo de ~3.130 créditos, cerca de 200 modelos base, que viram milhares de variações pelo §8.3. Conferir na tela se "geometria + textura" muda o preço antes de rodar.
 - **Um objeto isolado por geração**, fundo branco, sem base de terra, sem vaso. Nunca uma cena inteira.
 - Os testes grátis do Studio só valem clicando na interface web; chamadas pelo MCP gastam do saldo.
-- O Tripo **não** faz chão: pele do terreno é textura 2D sem emenda (Krita, Blender ou IA de imagem). O Tripo só faz o que fica **sobre** o chão (pedras, arbustos, flores, tufos, folhas, gravetos).
+- O Tripo **não** faz chão: pele do terreno é textura 2D sem emenda (editor de imagem, Blender ou IA de imagem). O Tripo só faz o que fica **sobre** o chão (pedras, arbustos, flores, tufos, folhas, gravetos).
 
 ### 8.3. Milhares de variações sem gerar milhares de modelos
 

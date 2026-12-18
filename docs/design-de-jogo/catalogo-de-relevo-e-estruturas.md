@@ -11,22 +11,22 @@ Lista de referência das formas de relevo, biomas, corpos d'água e estruturas q
 - **Origem:** `Real` existe na natureza; `Fantasia` só existe em mundos mágicos; `Ambos` tem versão real e versão mágica.
 - **Status:** `Feito` já aparece em `/mundo/explorar`; `Próximo` está na fila imediata; `Futuro` depende de outro sistema (água corrente, cavernas, construção, magia).
 - **Como gerar:** técnica sugerida dentro do gerador atual, que é periódico (dá a volta nas bordas) e igual para todos os clientes. Ruído periódico, isolinhas, ruído com cristas (_ridged_), distorção de domínio e escavação por máscara são as ferramentas principais.
-- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo) e, no cliente, em `world-biome-catalog.model.ts` (o que cada bioma pode ter), `world-biome-ecology.model.ts` (onde cada peça pode nascer), `world-scenery.model.ts` (posiciona árvores, pedras e plantas), `world-ground-cover.model.ts` (tapete de grama, flores e samambaias) e `world-biome-ground.model.ts` (chão por bioma).
+- O código vive em `packages/shared/src/domain/world-biome-field.ts` (biomas e trilhas), `world-terrain-surface.ts` (relevo), `world-relief-field.ts` (relevo por bioma: colinas, montanhas, terraços, dunas, cânions, ravinas, vulcões e baixadas) e, no cliente, em `world-biome-catalog.model.ts` (o que cada bioma pode ter), `world-biome-ecology.model.ts` (onde cada peça pode nascer), `world-scenery.model.ts` (posiciona árvores, pedras e plantas), `world-ground-cover.model.ts` (tapete de grama, flores e samambaias) e `world-biome-ground.model.ts` (chão por bioma).
 
 ## 1. Biomas
 
 | Bioma | Origem | Como é | Status |
 | :--- | :--- | :--- | :--- |
 | Campo | Real | Tapete de grama limpo, bosquetes raros de árvores e arbustos, trilhas de terra | Feito |
-| Campo florido | Real | Só grama e flores densas, quase sem árvores | Próximo |
+| Campo florido | Real | Só grama e flores densas, quase sem árvores | Feito |
 | Floresta fechada | Real | Árvores coladas, arbustos, samambaias, cogumelos, flores na sombra, chão de folhas | Feito (densificar) |
-| Bosque espaçado | Real | Árvores com clareiras entre elas, grama e flores no chão | Próximo |
+| Bosque espaçado | Real | Árvores com clareiras entre elas, grama e flores no chão | Feito |
 | Planície | Real | Campo aberto e plano com grama curta e manchas de terra | Feito |
 | Capim alto (savana) | Real | Capim dourado alto e denso, árvores raras | Feito (densificar) |
-| Pântano | Real | Baixadas alagadas, lama, juncos, árvores retorcidas, névoa | Próximo |
-| Pedreira | Real | Chão de pedra e cascalho, rochedos, paredões e degraus | Feito (ganha relevo) |
-| Deserto | Real | Areia, terra rachada, rochas isoladas, dunas | Feito (ganha dunas) |
-| Região vulcânica | Real | Chão de pedra escura, cones, crateras, rachaduras com brilho | Próximo |
+| Pântano | Real | Baixadas alagadas, lama, juncos, árvores retorcidas, névoa | Feito (sem névoa própria) |
+| Pedreira | Real | Chão de pedra e cascalho, rochedos, paredões e degraus | Feito |
+| Deserto | Real | Areia, terra rachada, rochas isoladas, dunas | Feito |
+| Região vulcânica | Real | Chão de pedra escura, cones, crateras, rachaduras com brilho | Feito (sem brilho nas rachaduras) |
 | Tundra | Real | Grama rasteira clara, pedras com musgo, solo frio | Futuro |
 | Neve e geleira | Real | Neve, gelo azul, picos | Futuro |
 | Mangue | Real | Árvores sobre raízes na beira do mar salgado | Futuro |
@@ -45,7 +45,7 @@ Cada bioma tem um conjunto **exclusivo** de cobertura, peças e árvores ([`worl
 | :--- | :--- | :--- | :--- | :--- |
 | Campo | 100% / 8% / 0 / 0 | tufos de grama | bosquetes raros (~12% da área) | grama |
 | Campo florido | 85% / 0 / 100% (~2 flores por m²) / 0 | tufos de flores | nenhuma | grama com flores |
-| Floresta | 30% / 0 / 0 / 100% | samambaias, arbustos | quase tudo (90% da área), com clareiras | folhas e musgo |
+| Floresta | 75% / 10% / 0 / 100% | samambaias, arbustos | quase tudo (90% da área), com clareiras | folhas e musgo |
 | Bosque | 90% / 5% / 6% / 35% | grama, samambaias | bosquetes em 42% da área | folhas e grama |
 | Planície | 75% / 35% / 0 / 0 | tufos de grama | nenhuma | grama seca |
 | Capim alto | 50% / 60% / 0 / 0 | só capim alto | nenhuma | grama seca |
@@ -67,17 +67,17 @@ Regras que valem para todos:
 
 | Estrutura | Origem | Como é | Como gerar | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| Colina | Real | Morro baixo e arredondado | Ruído suave de baixa frequência somado à altura | Próximo |
-| Morro e coxilha | Real | Sequência de ondulações no campo | Duas oitavas de ruído suave | Próximo |
-| Montanha | Real | Elevação alta com encostas íngremes | Ruído com cristas e amplitude alta | Próximo |
+| Colina | Real | Morro baixo e arredondado | Ruído suave de baixa frequência somado à altura | Feito |
+| Morro e coxilha | Real | Sequência de ondulações no campo | Duas oitavas de ruído suave | Feito |
+| Montanha | Real | Elevação alta com encostas íngremes | Ruído com cristas e amplitude alta | Feito |
 | Cordilheira e serra | Real | Linha de montanhas com cristas contínuas | Cristas alongadas por distorção de domínio | Próximo |
 | Pico | Real | Ponto mais alto, pontudo | Cristas ao quadrado nos máximos | Próximo |
 | Planalto e chapada | Real | Topo plano e alto cercado de encostas | Platô por corte suave da altura (`smoothstep`) | Futuro |
 | Mesa e butte | Real | Morro isolado de topo plano e paredes retas | Platô em manchas pequenas com borda dura | Futuro |
 | Escarpa e falésia | Real | Paredão vertical, muitas vezes na costa | Degrau brusco numa isolinha | Futuro |
-| Duna | Real | Ondas de areia alinhadas pelo vento | Ondas senoidais distorcidas, só no deserto | Próximo |
-| Vulcão (cone) | Real | Cone com cratera no topo | Cone radial em pontos sorteados com cratera escavada | Próximo |
-| Terraço | Ambos | Degraus nas encostas (naturais ou de cultivo) | Quantização suave da altura | Futuro |
+| Duna | Real | Ondas de areia alinhadas pelo vento | Ondas senoidais distorcidas, só no deserto | Feito |
+| Vulcão (cone) | Real | Cone com cratera no topo | Cone radial em pontos sorteados com cratera escavada | Feito |
+| Terraço | Ambos | Degraus nas encostas (naturais ou de cultivo) | Quantização suave da altura | Feito (montanhas da pedreira) |
 | Montanha flutuante | Fantasia | Ilha de pedra suspensa no ar | Malha separada do chão, sem colisão com o terreno | Futuro |
 | Espiral de pedra | Fantasia | Torre natural retorcida | Modelo 3D posicionado por bioma | Futuro |
 
@@ -86,13 +86,13 @@ Regras que valem para todos:
 | Estrutura | Origem | Como é | Como gerar | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | Vale | Real | Terreno baixo entre elevações | Inverso das cristas, amplitude média | Próximo |
-| Cânion | Real | Vale muito fundo de paredes verticais | Escavação ao longo de isolinha, com paredes em degraus | Próximo |
-| Barranco e ravina | Real | Corte de erosão estreito no barro | Escavação estreita e rasa ao longo de isolinha | Próximo |
+| Cânion | Real | Vale muito fundo de paredes verticais | Escavação ao longo de isolinha, com paredes em degraus | Feito |
+| Barranco e ravina | Real | Corte de erosão estreito no barro | Escavação estreita e rasa ao longo de isolinha | Feito |
 | Fenda e rachadura | Ambos | Abertura estreita e funda no chão | Isolinha fina com perfil em V | Próximo |
 | Garganta e desfiladeiro | Real | Passagem estreita entre paredões | Cânion curto entre duas montanhas | Futuro |
 | Cratera | Ambos | Buraco circular de impacto ou vulcão | Bacia radial com borda elevada | Próximo |
 | Dolina | Real | Afundamento circular do solo | Bacia radial sem borda | Futuro |
-| Baixada alagada | Real | Terreno abaixo da água em manchas | Escavação rasa por máscara no pântano | Próximo |
+| Baixada alagada | Real | Terreno abaixo da água em manchas | Escavação rasa por máscara no pântano | Feito |
 | Abismo | Fantasia | Fenda sem fundo visível | Corte com névoa e limite de queda | Futuro |
 
 ## 4. Água
@@ -116,8 +116,8 @@ Regras que valem para todos:
 | :--- | :--- | :--- | :--- |
 | Afloramento rochoso | Real | Rocha saindo do chão | Feito (rochedos) |
 | Matacão e campo de blocos | Real | Pedras grandes espalhadas | Feito |
-| Chão de cascalho | Real | Pedrisco solto | Próximo (textura nova) |
-| Terra rachada | Real | Solo seco em placas | Próximo (textura nova) |
+| Chão de cascalho | Real | Pedrisco solto | Feito (textura `cascalho`) |
+| Terra rachada | Real | Solo seco em placas | Feito (textura `terra-rachada`) |
 | Basalto e obsidiana | Real | Pedra escura vulcânica, colunas | Futuro (textura) |
 | Caverna e gruta | Real | Abertura para o subsolo | Futuro |
 | Arco natural | Real | Rocha em forma de ponte | Futuro |

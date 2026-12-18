@@ -133,10 +133,10 @@ sequenceDiagram
   participant Consumer as "World / Email Consumer"
   participant Tempo as "Grafana Tempo"
 
-  User->>Web: "Cria Personagem Kael Vance"
-  Web->>API: "POST /api/v1/characters (traceparent: 00-traceId-spanA-01)"
-  API->>API: "Transaction ACID: Character + CharacterAttribute + OutboxEvent (traceId)"
-  API-->>Web: "200 OK (x-correlation-id + traceparent)"
+  User->>Web: "Cria conta"
+  Web->>API: "POST /api/v1/auth/register (traceparent: 00-traceId-spanA-01)"
+  API->>API: "Transaction ACID: Account + RefreshToken + OutboxEvent (traceId)"
+  API-->>Web: "201 Created (x-correlation-id + traceparent)"
   Outbox->>Kafka: "kafka.publish (headers: eventId, traceparent)"
   Kafka-->>Consumer: "Entrega at-least-once"
   Consumer->>Consumer: "withSpan('kafka.consume') + recordKafkaConsume"
@@ -256,7 +256,7 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
   2. **Coleta de logs de todos os containers Docker** (`DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true`);
   3. **Métricas de host/container** para correlação SaaS Enterprise comparativa lado a lado com o Grafana local.
 
-> Para enviar os sinais OTel simultaneamente ao Grafana local e ao Datadog Agent, adicione um exporter `otlphttp/datadog` apontando para `http://datadog-agent:4318` nos pipelines desejados de `otel-collector-config.yml` (ou aponte `OTEL_EXPORTER_OTLP_ENDPOINT` para `http://localhost:8126` / `http://localhost:4318`).
+> Para enviar os sinais OTel simultaneamente ao Grafana local e ao Datadog Agent, adicione um exporter `otlphttp/datadog` apontando para `http://datadog-agent:4318` nos pipelines desejados de `otel-collector-config.yml` (a porta OTLP `4318` do agente não é publicada no host: no host, `http://localhost:4318` é o `otel-collector`, e `8126` é a API de traces do Datadog, não OTLP).
 
 ---
 
@@ -278,7 +278,7 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
 | Serviço | Porta Padrão | Variável `.env` | Observação |
 | :--- | :---: | :--- | :--- |
 | **Grafana** | `3005` | `GRAFANA_PORT` | Porta `3005` no host para não colidir com a `covenant-api` (`3000`). Login obrigatório. |
-| **OTel Collector (gRPC / HTTP / Prom)** | `4317` / `4318` / `8889` | `OTEL_COLLECTOR_*` | Endpoint `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. |
+| **OTel Collector (gRPC / HTTP / Prom)** | `4317` / `4318` / `8889` | `OTEL_COLLECTOR_GRPC_PORT` / `OTEL_COLLECTOR_HTTP_PORT` / `OTEL_PROM_PORT` | Endpoint `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. |
 | **Prometheus** | `9090` | `PROMETHEUS_PORT` | UI de queries PromQL, `/targets` e `/alerts`. |
 | **PostgreSQL / Redis Exporters** | `9187` / `9121` | `POSTGRES_EXPORTER_PORT` / `REDIS_EXPORTER_PORT` | Métricas de infra consumidas pelo Prometheus. |
 | **Grafana Loki** | `3100` | `LOKI_PORT` | Armazenamento TSDB de logs. |

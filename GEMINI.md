@@ -13,6 +13,6 @@
 - **Apply Transforms Obrigatório:** aplique escala (`1, 1, 1`) e rotação (`0, 0, 0`) com `transform_apply` antes de bevels, modificadores baseados em distância, rigging, baking e exportação.
 - **Saída `.glb` Otimizada para Babylon.js:**
   - Antes de exportar, execute `blender-asset-qa` (`qa_check.py`) + inspeção visual (`look` / `review_shots.py`) e respeite os orçamentos de `blender-game-optimization` (e `character_kit_lod.py` para o kit: `world` ≈ 1.800 tris / `studio` ≈ 4.500 tris, 64 ossos sem `root`).
-  - Exporte em **`.glb` (glTF 2.0)** com compressão **Draco** ou **meshopt**, texturas **WebP** (`<= 1024 px`; `512 px` no LOD `world`) e `gltfpack` quando aplicável.
+  - Exporte em **`.glb` (glTF 2.0)** com compressão **Draco** (único decodificador configurado no Babylon do projeto; `meshopt` não carrega), texturas **WebP** (`<= 1024 px`; `512 px` no LOD `world`) e `gltfpack` quando aplicável.
   - Fontes `.blend` e `art-source/` ficam fora do Git (`.gitignore`). Assets exportados para `apps/web/public/assets/game/` devem ser registrados no manifesto e validados por `npm run assets:gate` e `npm run audit:boundaries`.
 - **Skills & MCP Blender:** use o servidor MCP `blender` (`uvx mcp-for-blender`) com o add-on ativo no Blender 5.3 ou execute scripts headless via `blender-core/scripts/run_in_blender.py`, roteando entre `blender-core`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines` e `blender-asset-qa`.

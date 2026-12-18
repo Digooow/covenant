@@ -39,7 +39,7 @@ npm run test --workspace=@covenant/shared -- soundtrack            # Vitest filt
 npm run test --workspace=covenant-web -- --watch=false --include src/app/core/stores/auth-iam.spec.ts
 npm run test:e2e --workspace=covenant-api -- characters            # test/*.e2e-spec.ts, Supertest with mocked infra
 npm run test:integration:tc --workspace=covenant-api               # Testcontainers: real PG/Redis/Redpanda/S3
-npm run test:e2e --workspace=covenant-web -- e2e/<file>.spec.ts    # Playwright
+npm run test:e2e --workspace=covenant-web -- e2e/<file>.e2e.ts     # Playwright (testMatch **/*.e2e.ts)
 node --test --test-name-pattern="<name>" scripts/quality-gate.spec.mjs
 ```
 
@@ -47,7 +47,7 @@ node --test --test-name-pattern="<name>" scripts/quality-gate.spec.mjs
 
 - `npm test` runs `scripts/run-verify-suite.mjs --mode=test`: all static gates plus unit tests, in parallel waves.
 - `npm run verify:commit` is the pre-commit hook. It checks secrets, plus Sonar parity rules, Prettier and CPD on **staged** files, and runs `audit:prisma` when Prisma files change.
-- `npm run verify:push` is the pre-push hook and gives full CI parity: deps audit, typecheck, lint, duplication, quality-gate tests, unit tests, API E2E, builds, `audit:ui`, web E2E and the Docker build. Results are cached by tree SHA.
+- `npm run verify:push` is the pre-push hook and gives full CI parity: secrets, boundaries, Sonar LOC budget, Prisma and format checks, deps audit, typecheck, lint, duplication, quality-gate tests, unit tests, API E2E, builds, `audit:ui`, web E2E and the Docker build. Results are cached by tree SHA.
 - Before any push, `npm run audit:sonar` checks the remote SonarCloud gate.
 - The other gates are `audit:sonar:local` (lint + CPD), `format:check`, `audit:duplication` (0% Type-1/Type-2 CPD), `audit:boundaries` (anti-IP scanner, must report 0), `assets:gate` (ATLAS-82 palette + asset manifest), `audit:ui` (contrast/overflow/typography at 1440×900 and 375×812) and `audit:secrets`/`audit:prisma`.
 
@@ -63,7 +63,7 @@ All Zod schemas, enums, constants and event payloads (`schemas/`, `constants/`, 
 
 ### API layering (`apps/api/src`)
 
-A request passes through: global session guard (routes are private unless marked `@Public()`), then `CsrfOriginGuard`/throttler, then `ZodValidationPipe`, then a **thin controller**, then a **service** (business rules), then a **repository** (the only layer that uses `PrismaService`).
+A request passes through the global guard chain in `common/guards/global-guard-chain.ts` (`CsrfOriginGuard`, then the IP throttler, then the session guard, where routes are private unless marked `@Public()`, then RBAC, then the per-account throttler), then `ZodValidationPipe`, then a **thin controller**, then a **service** (business rules), then a **repository** (the only layer that uses `PrismaService`).
 
 - `common/` holds the guards, pipes, filters (`GlobalExceptionFilter`), decorators, middleware, security and telemetry.
 - `infra/` holds the Prisma, Redis and Kafka services, plus `object-storage.port.ts` with its S3 adapter. Services depend on ports, not concrete infra.
@@ -80,7 +80,7 @@ A request passes through: global session guard (routes are private unless marked
 - **Transactional Outbox:** each domain mutation and its `OutboxEvent` share one short transaction. `OutboxRelayService` claims batches with an atomic-lease CTE (`FOR UPDATE SKIP LOCKED` inside `UPDATE ... RETURNING`, lease stored in `processedAt`), then publishes to Kafka.
 - Kafka consumers extend `base-idempotent-kafka.consumer.ts`: an `SET NX` idempotency key per `eventId`. The lock is **released in `catch`** before rethrowing a transient failure so retry or DLQ (`covenant.dlq.v1`) works.
 - No external I/O (HTTP, S3, Kafka) inside `prisma.$transaction`. Use `$queryRaw` with tagged templates only, never `$queryRawUnsafe`.
-- Queries use an explicit `select`, avoid N+1 (no queries in loops), and list endpoints are always paginated (`findMany` needs `take`, `MAX_PAGE_LIMIT = 50`, cursor pagination for feeds and rankings). Heavy files go to MinIO/S3 through presigned URLs; Postgres stores metadata only.
+- Queries use an explicit `select`, avoid N+1 (no queries in loops), and list endpoints are always paginated (`findMany` needs `take`, page size capped at 50 or less, e.g. `ADMIN_MAX_PAGE_LIMIT = 50` in `@covenant/shared`, cursor pagination for feeds and rankings). Heavy files go to MinIO/S3 through presigned URLs; Postgres stores metadata only.
 
 ### Devkit AI agent
 
@@ -117,7 +117,7 @@ These never override `AGENTS.md` or `docs/ARCHITECTURE.md`.
 ## Rules that commonly trip up changes
 
 - **UI Rule Zero:** never replace, simplify or redesign an existing screen, 3D scene, material or animation without explicit user approval. A UI change counts as done only after a real browser before/after check at 1440×900 and 375×812, with no console errors and no horizontal overflow.
-- Leave `assets/krita-imagens/`, `art-source/` and `apps/web/public/assets/` alone unless asked. New game assets must pass `npm run assets:gate`. Visual and art work follows `.agents/rules/arte-identidade-visual.md` and the `.agents/skills/arte-*` skills (mirrored for Claude Code in `.claude/rules/` and `.claude/skills/`); 3D Blender workflows also follow `GEMINI.md` and the 7 `blender-*` skills (`blender-core`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines`, `blender-asset-qa`) installed in `.agents/skills/`, `.claude/skills/` and `.gemini/skills/`. Never reference `docs/direcao-de-arte/privado/` in public docs or commits.
+- Leave `art-source/` (git-ignored) and `apps/web/public/assets/` alone unless asked. New game assets must pass `npm run assets:gate`. Visual and art work follows `.agents/rules/arte-identidade-visual.md` and the `.agents/skills/arte-*` skills (mirrored for Claude Code in `.claude/rules/` and `.claude/skills/`); 3D Blender workflows also follow `GEMINI.md` and the 7 `blender-*` skills (`blender-core`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines`, `blender-asset-qa`) installed in `.agents/skills/`, `.claude/skills/` and `.gemini/skills/`. Never reference `docs/direcao-de-arte/privado/` in public docs or commits.
 - **Size limits:** services and stores stay around 300 lines or less, and components around 150–200. Use guard clauses with early returns, no `any`, and no magic strings or numbers (use typed constants or enums). Generic names such as `dataHandler`, `processor`, `manager`, `temp` or `res` are banned. Add new providers or strategies through registration, not growing `if`/`switch` chains.
 - Avoid Type-2 clones. Never write arrays of 5 or more same-shaped object literals; use tuples plus `.map()` or a typed factory.
 - Every new or changed controller, service, repository, guard, pipe, store or component ships with its `.spec.ts`.

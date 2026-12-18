@@ -75,23 +75,9 @@ export class GoogleAccountLinker {
     );
 
     if (accountByEmail) {
-      if (accountByEmail.emailVerifiedAt === null) {
-        return {
-          redirectUrl: buildGoogleRedirectUrl(
-            baseRedirect,
-            resolvePublicOAuthReturnPath(safeReturnPath),
-            { authError: 'verify_email_before_google_link' },
-          ),
-        };
-      }
-
-      await this.accountOAuthRepository.createGoogleLink({
-        accountId: accountByEmail.id,
-        providerAccountId: claims.sub,
-        email: claims.email,
-      });
-      return this.issueAccountSession(
+      return this.linkByVerifiedEmail(
         accountByEmail,
+        claims,
         baseRedirect,
         safeReturnPath,
       );
@@ -166,12 +152,15 @@ export class GoogleAccountLinker {
       };
     }
 
-    if (!existingOAuth) {
-      await this.accountOAuthRepository.createGoogleLink({
-        accountId: linkAccountId,
-        providerAccountId: claims.sub,
-        email: claims.email,
-      });
+    if (
+      !existingOAuth &&
+      !(await this.ensureGoogleLink(linkAccountId, claims))
+    ) {
+      return {
+        redirectUrl: buildGoogleRedirectUrl(baseRedirect, errorPath, {
+          authError: 'google_already_linked',
+        }),
+      };
     }
 
     return {
@@ -179,6 +168,49 @@ export class GoogleAccountLinker {
         googleLinked: '1',
       }),
     };
+  }
+
+  private async linkByVerifiedEmail(
+    account: AccountAuthRecord,
+    claims: VerifiedGoogleClaims,
+    baseRedirect: string,
+    returnPath: string,
+  ): Promise<GoogleAccountResolutionResult> {
+    const errorPath = resolvePublicOAuthReturnPath(returnPath);
+    if (account.emailVerifiedAt === null) {
+      return {
+        redirectUrl: buildGoogleRedirectUrl(baseRedirect, errorPath, {
+          authError: 'verify_email_before_google_link',
+        }),
+      };
+    }
+    if (!(await this.ensureGoogleLink(account.id, claims))) {
+      return {
+        redirectUrl: buildGoogleRedirectUrl(baseRedirect, errorPath, {
+          authError: 'google_already_linked',
+        }),
+      };
+    }
+    return this.issueAccountSession(account, baseRedirect, returnPath);
+  }
+
+  /**
+   * Cria o vínculo Google. Se uma requisição concorrente venceu (P2002), só dá
+   * certo quando o vínculo que ficou na conta é deste mesmo `sub`.
+   */
+  private async ensureGoogleLink(
+    accountId: string,
+    claims: VerifiedGoogleClaims,
+  ): Promise<boolean> {
+    const outcome = await this.accountOAuthRepository.createGoogleLink({
+      accountId,
+      providerAccountId: claims.sub,
+      email: claims.email,
+    });
+    if (outcome === 'created') return true;
+    const link =
+      await this.accountOAuthRepository.findGoogleLinkByAccountId(accountId);
+    return link?.providerAccountId === claims.sub;
   }
 
   private async issueAccountSession(

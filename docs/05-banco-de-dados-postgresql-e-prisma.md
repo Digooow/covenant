@@ -31,14 +31,14 @@ erDiagram
 | Modelo | Responsabilidade | Índices & Invariantes Críticos |
 | :--- | :--- | :--- |
 | **`Account`** | Identidade IAM, perfil de mapa e role (`PLAYER`, `MODERATOR`, `ADMIN`) | `username` e `email` únicos; cookies opacos em Redis (`SESSION_REPOSITORY`) |
-| **`RefreshToken`** | Rotação de refresh token por `familyId` | `tokenHash` único; `@@index([accountId, revokedAt, expiresAt])` |
+| **`RefreshToken`** | Rotação de refresh token por `familyId` | `tokenHash` único; `@@index([accountId, revokedAt, expiresAt])`, `@@index([expiresAt])` e `@@index([revokedAt])` (expurgo diário) |
 | **`MfaBackupCode`** | Códigos reserva HMAC de recuperação TOTP | `@@index([accountId, usedAt])` |
-| **`AccountOAuthAccount`** | Vínculo Google OAuth2 / OIDC | `@@unique([provider, providerAccountId])`, `@@index([accountId])` |
+| **`AccountOAuthAccount`** | Vínculo Google OAuth2 / OIDC | `@@unique([provider, providerAccountId])`, `@@unique([accountId, provider])` (um vínculo por provedor em cada conta) |
 | **`AccountPasskey`** | Credenciais WebAuthn FIDO2 | `credentialId` único, `@@index([accountId])` |
-| **`OutboxEvent`** | Fila transacional outbox para Kafka/Redpanda | Índice parcial `"idx_outbox_pending"` em `("createdAt" ASC) WHERE "status" = 'PENDING'` + *atomic lease* CTE `UPDATE ... RETURNING` |
+| **`OutboxEvent`** | Fila transacional outbox para Kafka/Redpanda | Índice parcial `"idx_outbox_pending"` em `("createdAt" ASC) WHERE "status" = 'PENDING'` + *atomic lease* CTE `UPDATE ... RETURNING`; `@@index([status, createdAt])` (expurgo de `PUBLISHED` e filtro do admin) |
 | **`AuditLog`** | Trilha de auditoria append-only (`REQ-SEC-35`) | Trigger PostgreSQL `prevent_audit_log_mutation()` bloqueia `UPDATE`/`DELETE` |
 | **`Character` & `CharacterAttribute`** | Até 5 personagens por conta, vitais e 7 atributos base | `normalizedName` único; `@@index([accountId, createdAt(sort: Desc), id])`; alocação atômica `availableAttributePoints >= totalPoints` |
-| **`Book`** | Livros/crônicas dos jogadores (metadados; o texto vive no MinIO/S3 em `contentKey` com `contentSha256`) | `@@index([authorAccountId, updatedAt(sort: Desc), id])` (estante do autor), `@@index([status, publishedAt(sort: Desc), id])` (biblioteca pública), `CHECK` de assinatura obrigatória fora de `DRAFT` e `publishedAt` obrigatório em `PUBLISHED`; FK de personagem `ON DELETE SET NULL` preserva a assinatura congelada |
+| **`Book`** | Livros/crônicas dos jogadores (metadados; o texto vive no MinIO/S3 em `contentKey` com `contentSha256`) | `@@index([authorAccountId, updatedAt(sort: Desc), id])` (estante do autor), `@@index([authorCharacterId])` (`SET NULL` ao apagar personagem), `@@index([status, publishedAt(sort: Desc), id])` (biblioteca pública), `CHECK` de assinatura obrigatória fora de `DRAFT` e `publishedAt` obrigatório em `PUBLISHED`; FK de personagem `ON DELETE SET NULL` preserva a assinatura congelada |
 | **`DevkitAgentThread`** | Histórico persistido + estado HITL (`pendingApproval`) do `/devkit` | `@@index([accountId, updatedAt(sort: Desc), id])` + tabelas de checkpoint `PostgresSaver` |
 | **`DevkitKnowledgeChunk`** | Chunks de docs/tokens/MCP Resources para RAG híbrido | `@@unique([sourcePath, chunkIndex])`, índice GIN FTS (`tsvector`) e suporte `pgvector` |
 

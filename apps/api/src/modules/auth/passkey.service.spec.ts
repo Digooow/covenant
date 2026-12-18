@@ -95,6 +95,7 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
         configMock,
       ),
       configMock,
+      crypto,
     );
 
     const list = await service.listPasskeys(accountId);
@@ -167,6 +168,7 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
         configMock,
       ),
       configMock,
+      crypto,
     );
 
     const options = await service.generateRegisterOptions(accountId);
@@ -277,6 +279,7 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
         configMock,
       ),
       configMock,
+      crypto,
     );
 
     try {

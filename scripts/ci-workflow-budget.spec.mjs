@@ -33,10 +33,13 @@ test('ci.yml cancels superseded runs, skips docs-only changes and caches Docker 
   }
 });
 
-test('ci.yml skips heavy jobs on PR merge pushes and runs only changed areas', () => {
+test('ci.yml runs full verify on every push (merges included) and gates only changed areas', () => {
   const ciYml = readWorkflow('ci.yml');
   assert.ok(ciYml.includes('node scripts/ci-changed-areas.mjs --mode=ci'));
-  assert.equal(ciYml.match(/needs\.changes\.outputs\.pr_merge != 'true'/g)?.length, 3);
+  assert.ok(!ciYml.includes('pr_merge'), 'main precisa de verify completo antes do deploy');
+  for (const gate of ['audit:secrets', 'audit:prisma', 'audit:sonar:loc', 'assets:gate']) {
+    assert.ok(ciYml.includes(`npm run ${gate}`), `ci.yml verify missing ${gate}`);
+  }
   assert.equal(ciYml.match(/needs\.changes\.outputs\.web == 'true'/g)?.length, 2);
   assert.ok((ciYml.match(/needs\.changes\.outputs\.api == 'true'/g)?.length ?? 0) >= 4);
 });
@@ -114,6 +117,15 @@ test('every workflow job can move to the self-hosted runner through vars.CI_RUNN
       );
     }
   }
+});
+
+test('self-hosted runner installer declares the Docker Desktop credential helper for buildx pushes', () => {
+  const installer = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'runner-local', 'instalar-runner-wsl.sh'),
+    'utf8',
+  );
+  assert.ok(installer.includes('"credsStore": "desktop.exe"'));
+  assert.ok(installer.includes('docker-credential-desktop.exe'));
 });
 
 test('named CI containers are removed before reuse on the persistent self-hosted runner', () => {

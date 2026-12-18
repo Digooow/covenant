@@ -49,6 +49,9 @@ describe('Characters API (e2e)', () => {
 
   function createInMemoryPrismaStub() {
     const txClient = {
+      // `createCharacterWithAttributes` trava a linha da conta (`FOR UPDATE`)
+      // antes de contar os personagens; o stub em memória só precisa aceitar.
+      $queryRaw: jest.fn().mockResolvedValue([]),
       character: {
         findMany: jest.fn(
           (args: {

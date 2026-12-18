@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-  WORLD_SYNC_LIMITS,
   type WorldAvatarLeft,
   type WorldAvatarState,
   type WorldMapId,
@@ -18,6 +17,13 @@ import {
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { avatarStateOf, planTeleportAnchor } from './world-avatar-state';
+import {
+  claimLastPositionSaveSlot,
+  claimPresencePersistSlot,
+  createWorldSyncConnection,
+  hasAnotherConnectionOnMap,
+  isWorldConnectionRateLimited,
+} from './world-sync-connection.util';
 import { WorldLastPositionStore } from './world-last-position.store';
 import { WorldPresenceStore } from './world-presence.store';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
@@ -31,8 +37,6 @@ export type {
   WorldMoveOutcome,
   WorldTeleportOutcome,
 } from './world-sync.types';
-
-const RATE_WINDOW_MS = 1_000;
 
 @Injectable()
 export class WorldSyncService {
@@ -74,16 +78,10 @@ export class WorldSyncService {
       locomotion: 'idle',
       serverTimeMs: nowMs,
     };
-    this.connections.set(connectionId, {
-      account,
-      mapId,
-      layout,
-      anchor: { seq: 0, position, serverTimeMs: nowMs },
-      lastPersistMs: nowMs,
-      lastPositionSavedMs: nowMs,
-      rateWindowStartMs: nowMs,
-      movesInWindow: 0,
-    });
+    this.connections.set(
+      connectionId,
+      createWorldSyncConnection({ account, mapId, layout, position, nowMs }),
+    );
     await this.presence
       .upsert(initialState, nowMs)
       .catch((error: unknown) => this.logPresenceFailure('upsert', error));
@@ -112,7 +110,7 @@ export class WorldSyncService {
     if (connection?.mapId !== intent.mapId) {
       return { kind: 'ignored' };
     }
-    if (this.isRateLimited(connection, nowMs)) {
+    if (isWorldConnectionRateLimited(connection, nowMs)) {
       return { kind: 'ignored' };
     }
 
@@ -161,7 +159,7 @@ export class WorldSyncService {
     if (!canTeleportInWorld(connection.account.role)) {
       return { kind: 'ignored' };
     }
-    if (this.isRateLimited(connection, nowMs)) {
+    if (isWorldConnectionRateLimited(connection, nowMs)) {
       return { kind: 'ignored' };
     }
 
@@ -198,11 +196,13 @@ export class WorldSyncService {
     this.connections.delete(connectionId);
     const { account, mapId } = connection;
     await this.saveLastPosition(connection, connection.anchor.position);
-    const hasAnotherTabOnMap = Array.from(this.connections.values()).some(
-      (other) =>
-        other.account.accountId === account.accountId && other.mapId === mapId,
-    );
-    if (hasAnotherTabOnMap) {
+    if (
+      hasAnotherConnectionOnMap(
+        this.connections.values(),
+        account.accountId,
+        mapId,
+      )
+    ) {
       return null;
     }
     await this.presence
@@ -211,28 +211,14 @@ export class WorldSyncService {
     return { accountId: account.accountId, mapId };
   }
 
-  private isRateLimited(
-    connection: WorldSyncConnection,
-    nowMs: number,
-  ): boolean {
-    if (nowMs - connection.rateWindowStartMs >= RATE_WINDOW_MS) {
-      connection.rateWindowStartMs = nowMs;
-      connection.movesInWindow = 0;
-    }
-    connection.movesInWindow += 1;
-    return connection.movesInWindow > WORLD_SYNC_LIMITS.MAX_MOVES_PER_SECOND;
-  }
-
   private async persistCoalesced(
     connection: WorldSyncConnection,
     state: WorldAvatarState,
     nowMs: number,
   ): Promise<void> {
-    const elapsed = nowMs - connection.lastPersistMs;
-    if (elapsed < WORLD_SYNC_LIMITS.PRESENCE_PERSIST_INTERVAL_MS) {
+    if (!claimPresencePersistSlot(connection, nowMs)) {
       return;
     }
-    connection.lastPersistMs = nowMs;
     await this.presence
       .upsert(state, nowMs)
       .catch((error: unknown) => this.logPresenceFailure('upsert', error));
@@ -242,11 +228,9 @@ export class WorldSyncService {
     connection: WorldSyncConnection,
     nowMs: number,
   ): Promise<void> {
-    const elapsed = nowMs - connection.lastPositionSavedMs;
-    if (elapsed < WORLD_SYNC_LIMITS.LAST_POSITION_PERSIST_INTERVAL_MS) {
+    if (!claimLastPositionSaveSlot(connection, nowMs)) {
       return;
     }
-    connection.lastPositionSavedMs = nowMs;
     await this.saveLastPosition(connection, connection.anchor.position);
   }
 

@@ -1637,6 +1637,7 @@ test('MEL-08-INFRA — observabilidade usa só OTel/Grafana: reporter do Sentry 
   }
   for (const file of [
     path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env.schema.ts'),
+    path.join(REPO_ROOT, 'apps', 'api', 'src', 'config', 'env-refinements.util.ts'),
     path.join(REPO_ROOT, '.env.example'),
     path.join(REPO_ROOT, 'packages', 'shared', 'src', 'schemas', 'health.schemas.ts'),
   ]) {

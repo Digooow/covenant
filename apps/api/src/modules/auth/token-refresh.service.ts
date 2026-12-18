@@ -13,20 +13,16 @@ import {
 } from './account-session-issuer.service';
 import { AccountRepository } from './account.repository';
 import { AuthTokenRepository } from './auth-token.repository';
+import {
+  REFRESH_GRACE_TTL_SEC,
+  type RefreshGraceEnvelope,
+  isGraceEnvelopeForFamily,
+  isGraceSessionForFamily,
+  looksLikeRefreshToken,
+  pollRefreshGrace,
+  refreshGraceKey,
+} from './refresh-grace.util';
 import { type SessionAccountRecord, SessionService } from './session.service';
-
-const REFRESH_GRACE_TTL_SEC = 10;
-
-interface RefreshGraceEnvelope {
-  readonly accountId: string;
-  readonly familyId: string;
-  readonly sessionSid: string;
-  readonly refreshToken: string;
-}
-
-export const REFRESH_GRACE_POLL_DELAYS_MS: readonly number[] = [
-  40, 80, 160, 320,
-];
 
 @Injectable()
 export class TokenRefreshService {
@@ -49,7 +45,7 @@ export class TokenRefreshService {
     if (!activeSession) {
       return SessionBootstrapResponseSchema.parse({
         authenticated: false,
-        canRefresh: Boolean(rawRefreshToken && rawRefreshToken.length >= 20),
+        canRefresh: looksLikeRefreshToken(rawRefreshToken),
       });
     }
 
@@ -154,7 +150,7 @@ export class TokenRefreshService {
       refreshToken: nextRawRefresh,
     } satisfies RefreshGraceEnvelope);
     await this.redis.setStringEx(
-      this.refreshGraceKey(tokenHash),
+      refreshGraceKey(tokenHash),
       REFRESH_GRACE_TTL_SEC,
       graceToken,
     );
@@ -182,7 +178,7 @@ export class TokenRefreshService {
     }
 
     const tokenHash = this.crypto.sha256Hex(rawRefreshToken);
-    await this.redis.delKeys(this.refreshGraceKey(tokenHash));
+    await this.redis.delKeys(refreshGraceKey(tokenHash));
     const familyId =
       await this.authTokenRepository.findFamilyIdByTokenHash(tokenHash);
 
@@ -238,21 +234,14 @@ export class TokenRefreshService {
     account: SessionAccountRecord,
     familyId: string,
   ): Promise<AuthSessionWithCookies | null> {
-    const rawEncrypted = await this.redis.getString(
-      this.refreshGraceKey(tokenHash),
-    );
+    const rawEncrypted = await this.redis.getString(refreshGraceKey(tokenHash));
     if (!rawEncrypted) {
       return null;
     }
 
     try {
       const grace = this.crypto.decryptJson<RefreshGraceEnvelope>(rawEncrypted);
-      if (
-        grace.accountId !== account.id ||
-        grace.familyId !== familyId ||
-        !grace.sessionSid ||
-        !grace.refreshToken
-      ) {
+      if (!isGraceEnvelopeForFamily(grace, account.id, familyId)) {
         return null;
       }
 
@@ -260,8 +249,8 @@ export class TokenRefreshService {
         grace.sessionSid,
       );
       if (
-        activeGraceSession?.accountId !== account.id ||
-        activeGraceSession.familyId !== familyId
+        !activeGraceSession ||
+        !isGraceSessionForFamily(activeGraceSession, account.id, familyId)
       ) {
         return null;
       }
@@ -302,36 +291,8 @@ export class TokenRefreshService {
     if (first) {
       return first;
     }
-    return this.pollRefreshGrace(tokenHash, account, familyId, 0);
-  }
-
-  /**
-   * A rotação grava no banco antes de criar a sessão e a chave de grace no
-   * Redis. Com Redis remoto isso passa fácil de 40 ms, e a segunda aba caía em
-   * "reuso detectado", revogando a família inteira. Espera até ~600 ms.
-   */
-  private async pollRefreshGrace(
-    tokenHash: string,
-    account: SessionAccountRecord,
-    familyId: string,
-    attempt: number,
-  ): Promise<AuthSessionWithCookies | null> {
-    const delayMs = REFRESH_GRACE_POLL_DELAYS_MS[attempt];
-    if (delayMs === undefined) {
-      return null;
-    }
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-    const grace = await this.tryResolveRefreshGrace(
-      tokenHash,
-      account,
-      familyId,
+    return pollRefreshGrace(() =>
+      this.tryResolveRefreshGrace(tokenHash, account, familyId),
     );
-    return (
-      grace ?? this.pollRefreshGrace(tokenHash, account, familyId, attempt + 1)
-    );
-  }
-
-  private refreshGraceKey(tokenHash: string): string {
-    return `refresh_grace:${tokenHash}`;
   }
 }

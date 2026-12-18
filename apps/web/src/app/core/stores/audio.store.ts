@@ -25,17 +25,17 @@ import {
 } from '@covenant/shared';
 import { PrivacyConsentStore } from './privacy-consent.store';
 
-export const AUDIO_MUTED_STORAGE_KEY = 'covenant_audio_muted';
-export const AUDIO_SFX_STORAGE_KEY = 'covenant_audio_sfx';
-export const AUDIO_MUSIC_STORAGE_KEY = 'covenant_audio_music';
-export const AUDIO_MUSIC_VOLUME_STORAGE_KEY = 'covenant_audio_music_volume';
+const AUDIO_MUTED_STORAGE_KEY = 'covenant_audio_muted';
+const AUDIO_SFX_STORAGE_KEY = 'covenant_audio_sfx';
+const AUDIO_MUSIC_STORAGE_KEY = 'covenant_audio_music';
+const AUDIO_MUSIC_VOLUME_STORAGE_KEY = 'covenant_audio_music_volume';
 export const AUDIO_BACKGROUND_MUSIC_MODE_STORAGE_KEY = 'backgroundMusicMode';
 export const AUDIO_BACKGROUND_SFX_MODE_STORAGE_KEY = 'backgroundSfxMode';
-export const AUDIO_MUSIC_SELECTION_STORAGE_KEY = 'covenant_audio_music_selection';
-export const AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY = 'covenant_audio_music_end_behavior';
-export const AUDIO_PLAYER_PREFERENCES_STORAGE_KEY = 'covenant_audio_player_prefs';
+const AUDIO_MUSIC_SELECTION_STORAGE_KEY = 'covenant_audio_music_selection';
+const AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY = 'covenant_audio_music_end_behavior';
+const AUDIO_PLAYER_PREFERENCES_STORAGE_KEY = 'covenant_audio_player_prefs';
 
-export const DEFAULT_MUSIC_VOLUME = 0.45;
+const DEFAULT_MUSIC_VOLUME = 0.45;
 
 function clampVolume(value: number): number {
   if (!Number.isFinite(value)) {

@@ -80,7 +80,7 @@ export function withLiveStamina(
   return { ...vitals, staminaCurrent: live.current, staminaMax: live.max };
 }
 
-export function activeCharacterJournalEntry(active: CharacterSheet): HudJournalEntry {
+function activeCharacterJournalEntry(active: CharacterSheet): HudJournalEntry {
   return {
     id: 'active-char',
     title: `${active.name} · ${active.originLabel}`,
@@ -89,7 +89,7 @@ export function activeCharacterJournalEntry(active: CharacterSheet): HudJournalE
   };
 }
 
-export function hotbarJournalEntry(
+function hotbarJournalEntry(
   slotIndex: number,
   slotItem: HudInventoryItem | undefined,
 ): HudJournalEntry {

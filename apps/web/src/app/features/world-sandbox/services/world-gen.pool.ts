@@ -82,7 +82,7 @@ export function resolveWorldGenWorkerCount(cores?: number | null): number {
   return Math.max(1, Math.min(Math.floor(available) - 1, MAX_WORKERS));
 }
 
-export const defaultWorldGenWorkerFactory: WorldGenWorkerFactory = () =>
+const defaultWorldGenWorkerFactory: WorldGenWorkerFactory = () =>
   typeof Worker === 'function'
     ? new Worker(new URL('./world-gen.worker', import.meta.url), { type: 'module' })
     : null;

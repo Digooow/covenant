@@ -140,7 +140,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
 };
 
-export const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number, number]>> = {
+const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number, number]>> = {
   grass: [64, 92],
   flowers: [64, 92],
   tallGrass: [74, 106],

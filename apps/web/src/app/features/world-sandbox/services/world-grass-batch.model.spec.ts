@@ -5,7 +5,6 @@ import {
   MATRIX_FLOATS,
   cellCover,
   jitter,
-  tileHeightGrid,
   tileSampleGrid,
 } from './world-grass-batch.model';
 import { FAR_GRID, GRASS_PROFILES, type GroundCover } from './world-ground-cover.model';
@@ -53,7 +52,9 @@ describe('Grass batch model', () => {
 
   it('matches the surface height on the sample points of a far tile', () => {
     const tile = { tx: -13, tz: 0 };
-    const grid = tileHeightGrid(layout, tile, FAR_GRID);
+    const grid = tileSampleGrid(tile, [FAR_GRID.tileM, FAR_GRID.sampleM], (point) =>
+      sampleSurfaceHeight(layout, point),
+    );
     const x = tile.tx * FAR_GRID.tileM + FAR_GRID.sampleM;
     const z = tile.tz * FAR_GRID.tileM + FAR_GRID.sampleM;
     expect(grid.at(x, z)).toBeCloseTo(sampleSurfaceHeight(layout, { x, z }), 5);

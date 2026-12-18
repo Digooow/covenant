@@ -9,7 +9,7 @@ export interface BackgroundModeOption {
   readonly description: string;
 }
 
-export const BACKGROUND_MODE_OPTIONS: readonly BackgroundModeOption[] = (
+const BACKGROUND_MODE_OPTIONS: readonly BackgroundModeOption[] = (
   [
     ['off', 'Parar', 'Para quando o jogo está minimizado ou em segundo plano'],
     [

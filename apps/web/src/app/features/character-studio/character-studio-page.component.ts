@@ -10,7 +10,7 @@ import { CharacterCreatorFormComponent } from './components/character-creator-fo
 import { CharacterSheetViewComponent } from './components/character-sheet-view.component';
 import { CharacterStudioStore } from './services/character-studio.store';
 
-export const CREATE_CHARACTER_QUERY_PARAM = 'criar';
+const CREATE_CHARACTER_QUERY_PARAM = 'criar';
 const WORLD_ROUTE = '/mundo/explorar';
 
 @Component({

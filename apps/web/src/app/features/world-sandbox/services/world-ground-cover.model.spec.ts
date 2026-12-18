@@ -1,11 +1,28 @@
-import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldSpawnPosition } from '@covenant/shared';
+import {
+  DEFAULT_WORLD_MAP_ID,
+  type PlanarPoint,
+  type WorldMapLayout,
+  getWorldMapLayout,
+  sampleBiomeWeights,
+  sampleSurfaceHeight,
+  worldSpawnPosition,
+} from '@covenant/shared';
 import {
   FAR_GRASS_PROFILES,
   GRASS_PROFILES,
+  type GroundCover,
   HORIZON_GRASS_PROFILES,
   coverNoise,
-  groundCoverAt,
+  groundCoverFromSample,
 } from './world-ground-cover.model';
+import { surfaceGradientAt } from './world-terrain-surface.model';
+
+/** Cobertura do chão num ponto, amostrando o terreno como a grama faz em produção. */
+function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): GroundCover | null {
+  const biomes = sampleBiomeWeights(layout, point);
+  const height = sampleSurfaceHeight(layout, point, biomes);
+  return groundCoverFromSample(layout, point, height, surfaceGradientAt(layout, point), biomes);
+}
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const MEADOW_POINT = { x: -60, z: 90 };

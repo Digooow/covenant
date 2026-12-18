@@ -62,7 +62,7 @@ export function blendBareGround(weights: BiomeWeights): BiomeFloor {
 const GREEN_ROCK_LINE_M = 26;
 const STONY_ROCK_LINE_M = 9;
 
-export const BIOME_ROCK_LINE_M: BiomeWeights = {
+const BIOME_ROCK_LINE_M: BiomeWeights = {
   campo: GREEN_ROCK_LINE_M,
   campoFlorido: GREEN_ROCK_LINE_M,
   floresta: GREEN_ROCK_LINE_M,

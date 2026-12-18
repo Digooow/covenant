@@ -107,6 +107,15 @@ export const routes: Routes = [
         (m) => m.AdminConsolePageComponent,
       ),
   },
+  {
+    path: 'combate/arena',
+    title: 'Arena da Cidadela — Covenant',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/combat-arena/combat-arena-page.component').then(
+        (m) => m.CombatArenaPageComponent,
+      ),
+  },
   accountModuleRoute('mundo', 'Mundo Vivo — Covenant', 'world'),
   accountModuleRoute('combate', 'Arena & Guildas — Covenant', 'combat'),
   {

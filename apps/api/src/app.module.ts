@@ -16,6 +16,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BooksModule } from './modules/books/books.module';
 import { CharactersModule } from './modules/characters/characters.module';
+import { CombatModule } from './modules/combat/combat.module';
 import { DevkitAgentModule } from './modules/devkit-agent/devkit-agent.module';
 import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
@@ -60,6 +61,7 @@ import { WorldModule } from './modules/world/world.module';
     EventsModule,
     HealthModule,
     SystemModule,
+    CombatModule,
   ],
   providers: GLOBAL_GUARD_CHAIN.map((useClass) => ({
     provide: APP_GUARD,

@@ -169,12 +169,12 @@
             Explorar Protótipo 3D
           </a>
         }
-        <a
-          routerLink="/personagem"
-          class="cov-btn"
-          [class.cov-btn--primary]="mod.id !== 'world'"
-          [class.cov-btn--secondary]="mod.id === 'world'"
-        >
+        @if (mod.id === 'combat') {
+          <a routerLink="/combate/arena" class="cov-btn cov-btn--primary">
+            Entrar na Arena Tática
+          </a>
+        }
+        <a routerLink="/personagem" class="cov-btn cov-btn--secondary">
           Abrir Forja de Personagem
         </a>
         <a routerLink="/biblioteca" class="cov-btn cov-btn--ghost">Biblioteca de Crônicas</a>

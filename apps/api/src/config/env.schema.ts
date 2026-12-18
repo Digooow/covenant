@@ -168,6 +168,7 @@ const ApiEnvSchema = z
           value.startsWith('redis://') || value.startsWith('rediss://'),
         'REDIS_URL deve iniciar com redis:// ou rediss://.',
       ),
+    WS_REDIS_ADAPTER: BooleanFalseDefaultSchema,
     KAFKA_BROKERS: z.string().min(1),
     KAFKA_SSL: BooleanFalseDefaultSchema,
     KAFKA_SSL_CA_PEM: z.string().optional().default(''),

@@ -162,7 +162,7 @@ test('workflow expressions never short-circuit falsy values in && ... || branche
   );
   assert.deepEqual(
     findFalsyExpressionBranches(
-      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ (github.event.repository.private == false || vars.ENABLE_CODEQL_UPLOAD == 'true') && 'always' || 'never' }}",
+      "          fetch-depth: ${{ vars.SONAR_CI_SCAN == 'true' && '0' || '1' }}\n          upload: ${{ vars.ENABLE_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}",
       'ci.yml',
     ),
     [],

@@ -36,6 +36,33 @@ describe('world-perf-probe', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+  it('reads the GPU name through the engine public info and falls back to the backend', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const info = vi.spyOn(engine, 'getInfo');
+    const build = () =>
+      createWorldPerfProbe({
+        engine: engine as unknown as Engine,
+        scene,
+        readGroundStats: () => undefined,
+        readNetworkMetrics: () => undefined,
+      });
+
+    info.mockReturnValue({ vendor: 'v', renderer: ' ANGLE (Intel UHD 620) ', version: '2' });
+    expect(build().snapshot().gpu.renderer).toBe('ANGLE (Intel UHD 620)');
+
+    info.mockReturnValue({ vendor: 'v', renderer: '', version: '2' });
+    expect(build().snapshot().gpu.renderer).toBe('WebGL2');
+
+    info.mockImplementation(() => {
+      throw new Error('context lost');
+    });
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    expect(build().snapshot().gpu.renderer).toBe('indisponível');
+    scene.dispose();
+    engine.dispose();
+  });
+
   it('samples frame, cpu slices, gpu, world and network counters and disposes cleanly', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);

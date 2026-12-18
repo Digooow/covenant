@@ -27,7 +27,6 @@ const BYTES_PER_MIB = 1024 * 1024;
 
 interface EngineWithGlInfo {
   readonly isWebGPU?: boolean;
-  readonly _gl?: WebGL2RenderingContext | WebGLRenderingContext;
   readonly getCaps?: () => { readonly timerQuery?: unknown };
   readonly captureGPUFrameTime?: (value: boolean) => void;
   readonly getGPUFrameTimeCounter?: () => { readonly current: number };
@@ -41,17 +40,15 @@ export interface WorldPerfProbe {
   readonly dispose: () => void;
 }
 
-function readGpuRenderer(engine: Engine): string {
-  const gl = (engine as unknown as EngineWithGlInfo)._gl;
-  if (!gl) return 'indisponível';
+/** Nome da GPU pela API pública do Babylon (o mesmo valor que ele lê do WebGL ou do WebGPU). */
+function readGpuRenderer(engine: Engine, backend: 'WebGPU' | 'WebGL2'): string {
   try {
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    return typeof raw === 'string' && raw.trim() ? raw.trim() : 'WebGL2';
+    const renderer = engine.getInfo().renderer;
+    return typeof renderer === 'string' && renderer.trim() ? renderer.trim() : backend;
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'UnknownError';
-    console.debug(`[WorldPerf] Renderer WebGL indisponível (${reason}).`);
-    return 'WebGL2';
+    console.debug(`[WorldPerf] Renderer da GPU indisponível (${reason}).`);
+    return 'indisponível';
   }
 }
 
@@ -193,7 +190,7 @@ export function createWorldPerfProbe(params: {
   const ring = new WorldPerfFrameRing();
   const glEngine = engine as unknown as EngineWithGlInfo;
   const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
-  const renderer = readGpuRenderer(engine);
+  const renderer = readGpuRenderer(engine, backend);
   const engineInst = attachEngineGpuTimer(engine, glEngine);
   const sceneInst = new SceneInstrumentation(scene);
   sceneInst.captureFrameTime = true;

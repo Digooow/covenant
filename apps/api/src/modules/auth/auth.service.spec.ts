@@ -563,6 +563,8 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
           ],
         }),
       },
+      book: { findMany: jest.fn().mockResolvedValue([]) },
+      devkitAgentThread: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
 
     const service = createAuthService({

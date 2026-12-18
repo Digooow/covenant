@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
+import { findAccountExportCollections } from './account-export-pages';
 import { buildAccountExportSelect } from './account-export.select';
 import type { SessionAccountRecord } from './session.service';
 
@@ -258,16 +259,22 @@ export class AccountRepository {
     });
   }
 
-  findExportSnapshotById(
+  async findExportSnapshotById(
     accountId: string,
   ): Promise<PersistedAccountExport | null> {
-    return this.prisma.account.findUnique({
+    const account = await this.prisma.account.findUnique({
       where: { id: accountId },
       select: buildAccountExportSelect(
         ACCOUNT_SESSION_SELECT,
         PASSKEY_SUMMARY_SELECT,
       ),
     });
+    if (!account) return null;
+    const collections = await findAccountExportCollections(
+      this.prisma,
+      accountId,
+    );
+    return { ...account, ...collections };
   }
 
   async findBookContentKeysByAccount(accountId: string): Promise<string[]> {

@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import {
   PRIVACY_CONSENT_VERSION,
@@ -19,6 +19,7 @@ const INITIAL_NON_ESSENTIAL_STORAGE_KEYS = [
 @Injectable({ providedIn: 'root' })
 export class PrivacyConsentStore implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly doc = inject(DOCUMENT);
   private readonly nonEssentialStorageKeys = new Set<string>(INITIAL_NON_ESSENTIAL_STORAGE_KEYS);
   private readonly consentSignal = signal<PrivacyConsent | null>(this.readConsentCookie());
   private readonly dialogOpenSignal = signal(false);
@@ -149,7 +150,8 @@ export class PrivacyConsentStore implements OnDestroy {
       return null;
     }
     try {
-      const pairs = document.cookie ? document.cookie.split(';') : [];
+      const cookie = this.doc.cookie;
+      const pairs = cookie ? cookie.split(';') : [];
       for (const pair of pairs) {
         const idx = pair.indexOf('=');
         if (idx <= 0) {
@@ -176,7 +178,7 @@ export class PrivacyConsentStore implements OnDestroy {
     try {
       const encoded = encodeURIComponent(JSON.stringify(record));
       const secureFlag = globalThis.location?.protocol === 'https:' ? '; Secure' : '';
-      document.cookie = `${CONSENT_COOKIE_NAME}=${encoded}; Path=/; Max-Age=${CONSENT_MAX_AGE_SEC}; SameSite=Lax${secureFlag}`;
+      this.doc.cookie = `${CONSENT_COOKIE_NAME}=${encoded}; Path=/; Max-Age=${CONSENT_MAX_AGE_SEC}; SameSite=Lax${secureFlag}`;
     } catch {
       return;
     }

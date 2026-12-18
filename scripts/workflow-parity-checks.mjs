@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FALSY_GHA_BRANCH_RE = /&&\s+(?:-?0|false|null|''|"")\s+\|\|/;
+const ACTION_USES_RE = /^\s*(?:-\s+)?uses:\s*([^\s#]+)/;
+const PINNED_ACTION_REF_RE = /@[0-9a-f]{40}$/;
 
 function validateRequiredTokens(filePath, missingMessage, tokens, formatError) {
   if (!fs.existsSync(filePath)) return [missingMessage];
@@ -35,6 +37,18 @@ export function findUnreapedNamedContainers(content, workflowName) {
   return errors;
 }
 
+// Tag móvel (`@v4`) deixa o dono da Action trocar o código que roda com os
+// segredos de deploy; só o SHA do commit é imutável. Actions locais (`./`) e
+// imagens `docker://` ficam de fora.
+export function findUnpinnedActionRefs(content, workflowName) {
+  return content
+    .split(/\r?\n/)
+    .map((line) => ACTION_USES_RE.exec(line)?.[1])
+    .filter((ref) => ref && !ref.startsWith('./') && !ref.startsWith('docker://'))
+    .filter((ref) => !PINNED_ACTION_REF_RE.test(ref))
+    .map((ref) => `${workflowName} must pin ${ref} to a full commit SHA (owner/repo@<sha> # vX).`);
+}
+
 export function findFalsyExpressionBranches(content, workflowName) {
   return content
     .split(/\r?\n/)
@@ -58,6 +72,7 @@ export function validateWorkflowsRunnerHygiene(repoRoot) {
       return [
         ...findUnreapedNamedContainers(content, name),
         ...findFalsyExpressionBranches(content, name),
+        ...findUnpinnedActionRefs(content, name),
       ];
     });
 }
@@ -157,8 +172,8 @@ export function validateCiWorkflowCodeqlGate(repoRoot) {
     ciPath,
     'Missing .github/workflows/ci.yml.',
     [
-      'github/codeql-action/init@v4',
-      'github/codeql-action/analyze@v4',
+      'github/codeql-action/init@',
+      'github/codeql-action/analyze@',
       'output: codeql-results',
       'ENABLE_CODEQL_UPLOAD',
       'node scripts/ci-parity-checks.mjs --codeql-sarif=codeql-results',

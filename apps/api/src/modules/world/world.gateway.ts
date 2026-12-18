@@ -145,8 +145,11 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.recentEvents.length = MAX_RECENT_TICKER_EVENTS;
     }
 
+    // Cada réplica consome o ticker no próprio consumer group, então só avisa
+    // os sockets dela; com o adaptador Redis ligado, um emit global repetiria
+    // o evento uma vez por réplica.
     if (this.server) {
-      this.server.emit('world:global-event', event);
+      this.server.local.emit('world:global-event', event);
     }
 
     this.telemetry?.recordWsBroadcast(event.eventType, event.traceId ?? null);

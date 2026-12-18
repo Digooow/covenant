@@ -212,12 +212,18 @@ describe('buildWorldSceneController', () => {
 
   it('reads and resets perf through the attached probe', () => {
     const { controller, handles, world } = setup();
-    const probe = { snapshot: vi.fn(() => ({ fps: 60 })), resetSession: vi.fn() };
+    const probe = {
+      snapshot: vi.fn(() => ({ fps: 60 })),
+      resetSession: vi.fn(),
+      setCapturing: vi.fn(),
+    };
     handles.perfProbe = probe as unknown as WorldPerfProbe;
     expect(controller.readPerfSnapshot?.()).toEqual({ fps: 60 });
     controller.resetPerfSession?.();
     expect(probe.resetSession).toHaveBeenCalled();
     expect(world.ground.resetPerf).toHaveBeenCalled();
+    controller.setPerfCapture?.(true);
+    expect(probe.setCapturing).toHaveBeenCalledWith(true);
   });
 
   it('passes suspension to the attached handle', () => {

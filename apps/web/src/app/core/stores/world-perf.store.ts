@@ -17,6 +17,8 @@ import { QualityStore } from './quality.store';
 export interface WorldPerfSamplerHandle {
   readonly read: () => WorldPerfSnapshot;
   readonly reset: () => void;
+  /** Liga os contadores caros do motor (timer de GPU) só enquanto o painel está aberto. */
+  readonly setCapturing?: (active: boolean) => void;
 }
 
 interface GlobalWithPerfBridge {
@@ -65,12 +67,14 @@ export class WorldPerfStore implements OnDestroy {
 
   open(): void {
     this.visible.set(true);
+    this.sampler?.setCapturing?.(true);
     this.refreshNow();
     this.startPolling();
   }
 
   close(): void {
     this.visible.set(false);
+    this.sampler?.setCapturing?.(false);
     this.stopPolling();
   }
 
@@ -86,6 +90,7 @@ export class WorldPerfStore implements OnDestroy {
     if (!this.isBrowser) return;
 
     this.startObservers();
+    sampler.setCapturing?.(this.visible());
     this.refreshNow();
     if (this.visible()) this.startPolling();
     (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf = {
@@ -105,7 +110,10 @@ export class WorldPerfStore implements OnDestroy {
   }
 
   detachWorld(): void {
-    if (this.sampler) this.flushSessionSummary(this.sampler);
+    if (this.sampler) {
+      this.flushSessionSummary(this.sampler);
+      this.sampler.setCapturing?.(false);
+    }
     this.sampler = null;
     this.snapshot.set(null);
     this.longTaskObserver?.disconnect();

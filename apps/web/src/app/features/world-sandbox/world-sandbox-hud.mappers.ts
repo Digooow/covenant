@@ -69,7 +69,12 @@ export function attachSandboxPerf(
   controller: WorldSandboxSceneController,
 ): void {
   const read = controller.readPerfSnapshot;
-  if (read) perf.attachWorld({ read, reset: () => controller.resetPerfSession?.() });
+  if (!read) return;
+  perf.attachWorld({
+    read,
+    reset: () => controller.resetPerfSession?.(),
+    setCapturing: (active) => controller.setPerfCapture?.(active),
+  });
 }
 
 export function withLiveStamina(

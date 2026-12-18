@@ -37,6 +37,8 @@ export interface WorldPerfProbe {
   readonly recordWorldBuildMs: (ms: number) => void;
   readonly snapshot: () => WorldPerfSnapshot;
   readonly resetSession: () => void;
+  /** Liga ou desliga os contadores caros (timer de GPU e tempos da cena); começa desligado. */
+  readonly setCapturing: (active: boolean) => void;
   readonly dispose: () => void;
 }
 
@@ -95,15 +97,16 @@ function readMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'] {
   };
 }
 
-function attachEngineGpuTimer(engine: Engine, gl: EngineWithGlInfo): EngineInstrumentation | null {
-  if (
+function supportsGpuTimer(engine: Engine, gl: EngineWithGlInfo): boolean {
+  return !(
     engine.getRenderingCanvas() === null ||
     (typeof gl.getCaps === 'function' && !gl.getCaps().timerQuery) ||
     typeof gl.captureGPUFrameTime !== 'function' ||
     typeof gl.getGPUFrameTimeCounter !== 'function'
-  ) {
-    return null;
-  }
+  );
+}
+
+function attachEngineGpuTimer(engine: Engine): EngineInstrumentation | null {
   const candidate = new EngineInstrumentation(engine);
   try {
     candidate.captureGPUFrameTime = true;
@@ -191,11 +194,22 @@ export function createWorldPerfProbe(params: {
   const glEngine = engine as unknown as EngineWithGlInfo;
   const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
   const renderer = readGpuRenderer(engine, backend);
-  const engineInst = attachEngineGpuTimer(engine, glEngine);
+  const gpuTimerSupported = supportsGpuTimer(engine, glEngine);
+  let engineInst: EngineInstrumentation | null = null;
   const sceneInst = new SceneInstrumentation(scene);
-  sceneInst.captureFrameTime = true;
-  sceneInst.capturePhysicsTime = true;
-  sceneInst.captureRenderTime = true;
+  const stopGpuTimer = (): void => {
+    if (!engineInst) return;
+    engineInst.captureGPUFrameTime = false;
+    engineInst.dispose();
+    engineInst = null;
+  };
+  const setCapturing = (active: boolean): void => {
+    sceneInst.captureFrameTime = active;
+    sceneInst.capturePhysicsTime = active;
+    sceneInst.captureRenderTime = active;
+    if (!active) stopGpuTimer();
+    else if (gpuTimerSupported && !engineInst) engineInst = attachEngineGpuTimer(engine);
+  };
 
   let logicMs = 0;
   let worldBuildMs = 0;
@@ -217,6 +231,7 @@ export function createWorldPerfProbe(params: {
       ring.reset(performance.now());
       lastRenderEndMs = performance.now();
     },
+    setCapturing,
     snapshot: () =>
       buildSnapshotPayload(scene, sceneInst, engineInst, ring, {
         renderer,
@@ -230,10 +245,7 @@ export function createWorldPerfProbe(params: {
     dispose: () => {
       scene.onAfterRenderObservable.remove(afterRenderObserver);
       sceneInst.dispose();
-      if (engineInst) {
-        engineInst.captureGPUFrameTime = false;
-        engineInst.dispose();
-      }
+      stopGpuTimer();
     },
   };
 }

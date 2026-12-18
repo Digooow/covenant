@@ -154,6 +154,24 @@ describe('WorldPerfStore', () => {
     expect(sampler.read).toHaveBeenCalledTimes(readsAfterDetach);
   });
 
+  it('liga os contadores caros do motor só com o painel aberto', () => {
+    const { store } = setup();
+    const sampler = { ...createSampler(), setCapturing: vi.fn() };
+
+    store.attachWorld(sampler);
+    expect(sampler.setCapturing).toHaveBeenLastCalledWith(false);
+
+    store.open();
+    expect(sampler.setCapturing).toHaveBeenLastCalledWith(true);
+
+    store.close();
+    expect(sampler.setCapturing).toHaveBeenLastCalledWith(false);
+
+    store.open();
+    store.detachWorld();
+    expect(sampler.setCapturing).toHaveBeenLastCalledWith(false);
+  });
+
   it('só mantém o intervalo de 250 ms ligado enquanto o painel está aberto', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { store } = setup();

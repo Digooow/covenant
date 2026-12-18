@@ -83,6 +83,7 @@ export interface WorldSandboxSceneController {
   readonly localFeet?: () => WorldVector3 | null;
   readonly readPerfSnapshot?: () => WorldPerfSnapshot;
   readonly resetPerfSession?: () => void;
+  readonly setPerfCapture?: (active: boolean) => void;
   readonly dispose: () => void;
 }
 

@@ -124,6 +124,10 @@ describe('world-perf-probe', () => {
     expect(typeof proto.getGPUFrameTimeCounter).toBe('function');
 
     const { engine, scene, probe, captureSpy } = createProbeWithMockedTimer({});
+    expect(captureSpy).not.toHaveBeenCalled();
+    expect(probe.snapshot().gpu.frameMs).toBeNull();
+
+    probe.setCapturing(true);
     expect(captureSpy).toHaveBeenCalledWith(true);
     expect(probe.snapshot().gpu.frameMs).toBe(4.25);
 
@@ -135,10 +139,31 @@ describe('world-perf-probe', () => {
 
   it('skips GPU frame time capture and reports null when WebGL timerQuery extension is unavailable', () => {
     const { engine, scene, probe, captureSpy } = createProbeWithMockedTimer(undefined);
+    probe.setCapturing(true);
     expect(captureSpy).not.toHaveBeenCalled();
     expect(probe.snapshot().gpu.frameMs).toBeNull();
 
     probe.dispose();
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('only runs the GPU timer and scene timings while capturing is on', () => {
+    const { engine, scene, probe, captureSpy } = createProbeWithMockedTimer({});
+
+    probe.setCapturing(true);
+    probe.setCapturing(true);
+    expect(captureSpy).toHaveBeenCalledTimes(1);
+
+    probe.setCapturing(false);
+    expect(captureSpy).toHaveBeenLastCalledWith(false);
+    expect(probe.snapshot().gpu.frameMs).toBeNull();
+
+    probe.setCapturing(true);
+    expect(captureSpy).toHaveBeenLastCalledWith(true);
+
+    probe.dispose();
+    expect(captureSpy).toHaveBeenLastCalledWith(false);
     scene.dispose();
     engine.dispose();
   });

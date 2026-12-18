@@ -146,6 +146,7 @@ export function buildWorldSceneController(
       handles.perfProbe?.resetSession();
       world.ground.resetPerf?.();
     },
+    setPerfCapture: (active) => handles.perfProbe?.setCapturing(active),
     dispose: () => disposeWorldMountResources(handles),
   };
 }

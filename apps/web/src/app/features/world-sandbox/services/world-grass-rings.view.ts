@@ -17,6 +17,7 @@ import {
   lowTurfGeometry,
 } from './world-grass-geometry.model';
 import { type TileKey, type TileScatter } from './world-grass-scatter.model';
+import { cloverPatchGeometry, lowWeedGeometry } from './world-ground-weeds.model';
 import {
   type GrassMaterialOptions,
   createGrassMaterial,
@@ -68,6 +69,10 @@ function toVertexData(geometry: PlantGeometry | SpeciesGeometry): VertexData {
 
 type Fade = GrassMaterialOptions['fade'];
 
+/** Os matinhos rasteiros somem antes da grama: longe, viram menos de um pixel e só gastam GPU. */
+const WEEDS_REACH_SHARE = 0.75;
+const WEEDS_FADE_M = 10;
+
 const tinted = (geometry: PlantGeometry | SpeciesGeometry, material: Material): LayerKit => ({
   data: toVertexData(geometry),
   material,
@@ -105,6 +110,14 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
     edgeBlend: false,
     flowerKit: false,
   });
+  const weedsReach = near.radiusM * WEEDS_REACH_SHARE;
+  const groundWeeds = createGrassMaterial(scene, {
+    name: 'world-ground-weeds',
+    fade: [-2, -1, weedsReach - WEEDS_FADE_M, weedsReach],
+    edgeBlend: false,
+    flowerKit: false,
+    stiff: true,
+  });
   const flowers = createGrassMaterial(scene, {
     name: 'world-flower-kit',
     fade,
@@ -120,6 +133,8 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
       grass: tinted(grassClumpGeometry(near.blades, 1, 2), nearGrass),
       turf: tinted(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
       ferns: tinted(fernGeometry(), nearGrass),
+      clover: tinted(cloverPatchGeometry(), groundWeeds),
+      weeds: tinted(lowWeedGeometry(), groundWeeds),
       shafts: {
         data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),
         material: createLightShaftMaterial(scene),

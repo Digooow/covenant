@@ -134,14 +134,41 @@ function soilAt(cell: CellContext, x: number, z: number): number {
   return (west * (1 - u) + east * u) * (1 - v) + (northWest * (1 - u) + northEast * u) * v;
 }
 
+/** Primo grande para embaralhar a ordem das subcélulas sem repetir padrão entre células. */
+const STRATA_STRIDE = 7_919;
+
+/**
+ * Posição dentro da célula. Com `count`, a célula é dividida numa grade de subcélulas e cada
+ * instância cai numa subcélula diferente (amostragem estratificada): a cobertura fica uniforme,
+ * sem os aglomerados e clareiras que o sorteio livre deixa e que mostram o chão por baixo.
+ */
+function spotInCell(
+  cell: CellContext,
+  index: number,
+  salt: number,
+  count: number,
+): readonly [number, number] {
+  const size = cell.profile.grid.sampleM;
+  const u = coverNoise(cell.cx, cell.cz, index * 7 + salt);
+  const v = coverNoise(cell.cx, cell.cz, index * 7 + salt + 1);
+  if (count <= 1) return [cell.cx + (u - 0.5) * size, cell.cz + (v - 0.5) * size];
+  const side = Math.ceil(Math.sqrt(count));
+  const slots = side * side;
+  const shift = Math.floor(coverNoise(cell.cx, cell.cz, salt + 5) * slots);
+  const slot = (index * STRATA_STRIDE + shift) % slots;
+  const step = size / side;
+  const left = cell.cx - size / 2;
+  const top = cell.cz - size / 2;
+  return [left + ((slot % side) + u) * step, top + (Math.floor(slot / side) + v) * step];
+}
+
 export function jitter(
   cell: CellContext,
   index: number,
   salt: number,
+  count = 0,
 ): readonly [number, number] | null {
-  const size = cell.profile.grid.sampleM;
-  const x = cell.cx + (coverNoise(cell.cx, cell.cz, index * 7 + salt) - 0.5) * size;
-  const z = cell.cz + (coverNoise(cell.cx, cell.cz, index * 7 + salt + 1) - 0.5) * size;
+  const [x, z] = spotInCell(cell, index, salt, count);
   const keep = coverNoise(x, z, index * 7 + salt + 3) * cell.cover.soil;
   const [clearAt, roadAt] = ROAD_CLEAR;
   const ground = soilAt(cell, x, z) * (1 - smoothstep(clearAt, roadAt, cell.road.peak(x, z)));

@@ -37,8 +37,12 @@ const CARPET_UNIFORM = 'terrainCarpet';
 export const TERRAIN_CARPET = {
   LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
   DRY_LAYER: 'grama-seca',
-  NEAR_SHARE: 0.34,
-  FAR_SHARE: 0.8,
+  NEAR_SHARE: 0.8,
+  FAR_SHARE: 0.88,
+  /** Perto da câmera o chão sob a grama escurece como a sombra entre as lâminas, não como pintura. */
+  NEAR_SHADE: 0.8,
+  SHADE_START_M: 8,
+  SHADE_END_M: 36,
   GAIN: 0.94,
   DEFAULT_REACH_M: 160,
   REACH_START_SHARE: 0.35,
@@ -122,8 +126,10 @@ float terrainDry = terrainWeights[${DRY_LAYER_INDEX}] * terrainInvRaw;
 float terrainCamDist = distance(vPositionW, vEyePosition.xyz);
 float terrainReach = smoothstep(${CARPET_UNIFORM}.x * ${TERRAIN_CARPET.REACH_START_SHARE.toFixed(2)}, ${CARPET_UNIFORM}.x, terrainCamDist);
 float terrainCarpetMix = terrainCarpetShare * mix(${CARPET_UNIFORM}.y, ${CARPET_UNIFORM}.w, terrainReach);
+float terrainShadeFade = smoothstep(${TERRAIN_CARPET.SHADE_START_M.toFixed(1)}, ${TERRAIN_CARPET.SHADE_END_M.toFixed(1)}, terrainCamDist);
+vec3 terrainCarpetTone = terrainCarpetColor(vPositionW, terrainDry) * mix(${TERRAIN_CARPET.NEAR_SHADE.toFixed(2)}, 1.0, terrainShadeFade);
 if (terrainCarpetMix >= 0.995) {
-  baseColor.rgb = terrainCarpetColor(vPositionW, terrainDry);
+  baseColor.rgb = terrainCarpetTone;
 } else {
   vec3 terrainNormal = vNormalW / max(length(vNormalW), 0.0001);
   terrainCalm = smoothstep(${TERRAIN_CALM.START_M}, ${TERRAIN_CALM.END_M}, terrainCamDist) * ${TERRAIN_CALM.MAX_SHARE};
@@ -163,7 +169,7 @@ if (terrainCarpetMix >= 0.995) {
     terrainColor += layerColor * sharpened;
     terrainTotal += sharpened;
   }
-  baseColor.rgb = mix(terrainColor / max(terrainTotal, 0.0001), terrainCarpetColor(vPositionW, terrainDry), terrainCarpetMix);
+  baseColor.rgb = mix(terrainColor / max(terrainTotal, 0.0001), terrainCarpetTone, terrainCarpetMix);
 }
 #endif
 `;

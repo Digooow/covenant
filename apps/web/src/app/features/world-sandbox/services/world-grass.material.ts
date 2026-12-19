@@ -22,6 +22,8 @@ export interface GrassMaterialOptions {
   readonly fade: readonly [inStart: number, inEnd: number, outStart: number, outEnd: number];
   readonly edgeBlend: boolean;
   readonly flowerKit: boolean;
+  /** Folhagem rasteira: balança bem menos com o vento, para a folha deitada não esticar. */
+  readonly stiff?: boolean;
 }
 
 const GRASS_VERTEX = `
@@ -68,7 +70,12 @@ void main(void) {
   float gust = sin(time * 0.7 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5;
   float phase = time * 2.1 + root.x * 0.35 + root.z * 0.27;
   float sway = h * h * (0.05 + gust * 0.14) * shrink;
-  worldPos.x += sin(phase) * sway + gust * h * h * 0.06;
+  float drift = gust * h * h * 0.06;
+#ifdef STIFF_SWAY
+  sway *= 0.22;
+  drift *= 0.22;
+#endif
+  worldPos.x += sin(phase) * sway + drift;
   worldPos.z += cos(phase * 0.8) * sway * 0.6;
   vHeight = h;
   vRoot = root.xz;
@@ -232,7 +239,10 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   ensureShaderRegistered(GRASS_SHADER_NAME, GRASS_VERTEX, GRASS_FRAGMENT);
   const material = new ShaderMaterial(options.name, scene, GRASS_SHADER_NAME, {
     attributes: ['position', 'normal', 'uv', 'tint', ...(options.flowerKit ? ['uv2'] : [])],
-    defines: options.flowerKit ? ['#define FLOWER_KIT'] : [],
+    defines: [
+      ...(options.flowerKit ? ['#define FLOWER_KIT'] : []),
+      ...(options.stiff ? ['#define STIFF_SWAY'] : []),
+    ],
     uniforms: [
       'world',
       'viewProjection',

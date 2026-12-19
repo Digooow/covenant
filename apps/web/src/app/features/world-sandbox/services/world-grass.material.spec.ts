@@ -65,6 +65,15 @@ describe('Grass material', () => {
     dispose();
   });
 
+  it('calms the wind only on the stiff ground-cover kit', () => {
+    const { scene, dispose } = createTestScene();
+    const stiff = createGrassMaterial(scene, { ...NEAR, name: 'world-ground-weeds', stiff: true });
+    const loose = createGrassMaterial(scene, NEAR);
+    expect(stiff.options.defines).toContain('#define STIFF_SWAY');
+    expect(loose.options.defines).not.toContain('#define STIFF_SWAY');
+    dispose();
+  });
+
   it('draws light shafts additively without writing depth', () => {
     const { scene, dispose } = createTestScene();
     const material = createLightShaftMaterial(scene);

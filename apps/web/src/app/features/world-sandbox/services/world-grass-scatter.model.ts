@@ -14,6 +14,7 @@ import {
 } from './world-grass-batch.model';
 import { roadWeightAt } from './world-terrain-surface.model';
 import { scatterFlowers } from './world-flower-scatter.model';
+import { scatterGroundWeeds } from './world-ground-weeds.model';
 import {
   type GrassProfile,
   NEAR_GRID,
@@ -29,6 +30,8 @@ export interface TileScatter {
   readonly turf: InstanceBatch;
   readonly flowers: InstanceBatch;
   readonly ferns: InstanceBatch;
+  readonly clover: InstanceBatch;
+  readonly weeds: InstanceBatch;
   readonly shafts: InstanceBatch;
 }
 
@@ -121,7 +124,7 @@ function scatterGrass(cell: CellContext, out: BatchWriter): void {
   const dryMix = Math.min(1, cover.dry / Math.max(0.01, cover.lush + cover.dry));
   const height = grassHeightAt(cell.cx, cell.cz, dryMix, Math.min(1, cover.forest));
   for (let i = 0; i < count; i += 1) {
-    const spot = jitter(cell, i, 0);
+    const spot = jitter(cell, i, 0, count);
     if (!spot) continue;
     const [x, z] = spot;
     const scale = SCATTER.GRASS_SCALE_MIN + coverNoise(x, z, 2) * SCATTER.GRASS_SCALE_SPAN;
@@ -152,7 +155,7 @@ function scatterShortLayer(
 ): void {
   const count = cellCount(cell, cell.profile.lowPerM2, spec.share);
   for (let i = 0; i < count; i += 1) {
-    const spot = jitter(cell, i, spec.salt);
+    const spot = jitter(cell, i, spec.salt, count);
     if (!spot) continue;
     const [x, z] = spot;
     const scale = spec.scale[0] + coverNoise(x, z, spec.salt + 1) * spec.scale[1];
@@ -243,6 +246,8 @@ interface GrassBatchWriters {
   readonly turf: BatchWriter;
   readonly flowers: BatchWriter;
   readonly ferns: BatchWriter;
+  readonly clover: BatchWriter;
+  readonly weeds: BatchWriter;
 }
 
 function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: boolean): void {
@@ -251,6 +256,7 @@ function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: bo
   if (!far && cell.profile.lowPerM2 > 0) scatterTurf(cell, writers.turf);
   if (cell.profile.flowersPerM2 > 0) scatterFlowers(cell, writers.flowers, far);
   if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
+  if (!far) scatterGroundWeeds(cell, writers.clover, writers.weeds);
 }
 
 export function scatterGrassTile(
@@ -267,6 +273,8 @@ export function scatterGrassTile(
     turf: new BatchWriter(),
     flowers: new BatchWriter(),
     ferns: new BatchWriter(),
+    clover: new BatchWriter(),
+    weeds: new BatchWriter(),
   };
   const steps = tileM / sampleM;
   const at = (ix: number, iz: number) => covers[iz * (steps + 1) + ix] ?? null;
@@ -284,6 +292,8 @@ export function scatterGrassTile(
     turf: writers.turf.build(),
     flowers: writers.flowers.build(),
     ferns: writers.ferns.build(),
+    clover: writers.clover.build(),
+    weeds: writers.weeds.build(),
     shafts: scatterShaft(layout, tile, profile, grid),
   };
 }

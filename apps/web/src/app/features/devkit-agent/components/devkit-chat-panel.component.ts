@@ -4,7 +4,7 @@ import type {
   DevkitAgentThreadDetail,
   DevkitPreferredTool,
 } from '@covenant/shared';
-import { DEVKIT_STARTER_PROMPTS } from '../services/devkit-agent.store';
+import { DEVKIT_STARTER_PROMPTS } from '../services/devkit-starter-prompts';
 
 @Component({
   selector: 'cov-devkit-chat-panel',

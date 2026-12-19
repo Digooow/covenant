@@ -1,5 +1,6 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { formatUnknownError } from '@covenant/shared';
 import type { Consumer } from 'kafkajs';
 import type { ZodType } from 'zod';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
@@ -10,6 +11,7 @@ import type {
 import type { ApiEnvConfig } from '../../config/env.schema';
 import type { KafkaService } from '../../infra/kafka.service';
 import type { RedisService } from '../../infra/redis.service';
+import { KafkaConsumerBoot } from './kafka-consumer-boot';
 
 /** Falhas de `processEvent` por evento antes de mandá-lo para a DLQ. */
 export const KAFKA_MAX_PROCESS_ATTEMPTS = 5;
@@ -44,6 +46,7 @@ export abstract class BaseIdempotentKafkaConsumer<
   implements OnModuleInit, OnModuleDestroy
 {
   private consumer: Consumer | null = null;
+  private boot: KafkaConsumerBoot | null = null;
 
   protected constructor(
     protected readonly kafka: KafkaService,
@@ -59,20 +62,42 @@ export abstract class BaseIdempotentKafkaConsumer<
       return;
     }
 
-    this.consumer = this.kafka.createConsumer(this.options.consumerGroupId);
-    await this.consumer.connect();
-    await this.consumer.subscribe({
-      topic: this.options.topic,
-      fromBeginning: false,
-    });
-
-    await this.consumer.run({
-      autoCommit: this.options.commitOffsets ?? true,
-      eachMessage: async ({ topic, message }) => {
-        const rawValue = message.value?.toString('utf8') ?? '';
-        await this.handleRawMessage(topic, rawValue);
+    const consumer = this.kafka.createConsumer(this.options.consumerGroupId);
+    this.consumer = consumer;
+    // Broker fora no boot não derruba a API: a primeira tentativa roda aqui e
+    // as seguintes ficam em segundo plano, com espera crescente.
+    this.boot = new KafkaConsumerBoot({
+      start: () => this.startConsumer(consumer),
+      onFailure: (error, attempt, delayMs) => {
+        this.logger.emitEvent(
+          'warn',
+          `Consumer Kafka não iniciou (tentativa ${attempt}); nova tentativa em ${delayMs} ms: ${formatUnknownError(error)}`,
+          { context: this.options.contextName },
+        );
       },
     });
+    await this.boot.begin();
+  }
+
+  private async startConsumer(consumer: Consumer): Promise<void> {
+    try {
+      await consumer.connect();
+      await consumer.subscribe({
+        topic: this.options.topic,
+        fromBeginning: false,
+      });
+      await consumer.run({
+        eachMessage: async ({ topic, message }) => {
+          const rawValue = message.value?.toString('utf8') ?? '';
+          await this.handleRawMessage(topic, rawValue);
+        },
+      });
+    } catch (error) {
+      // Desconecta para a próxima tentativa recomeçar do zero (o KafkaJS
+      // recusa `subscribe` em um consumer que já está rodando).
+      await consumer.disconnect().catch(() => undefined);
+      throw error;
+    }
   }
 
   async handleRawMessage(
@@ -233,6 +258,7 @@ export abstract class BaseIdempotentKafkaConsumer<
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.boot?.stop();
     if (this.consumer) {
       await this.consumer.disconnect().catch(() => undefined);
     }

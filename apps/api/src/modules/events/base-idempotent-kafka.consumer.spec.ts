@@ -269,4 +269,55 @@ describe('BaseIdempotentKafkaConsumer', () => {
       );
     });
   });
+
+  it('keeps boot alive when the broker is down and retries the consumer start in background', async () => {
+    jest.useFakeTimers();
+    try {
+      const connect = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+        .mockResolvedValue(undefined);
+      const subscribe = jest.fn().mockResolvedValue(undefined);
+      const run = jest.fn().mockResolvedValue(undefined);
+      const disconnect = jest.fn().mockResolvedValue(undefined);
+      const logger = new StructuredLoggerService();
+      const emitEvent = jest.spyOn(logger, 'emitEvent').mockImplementation();
+
+      const consumer = new DummyKafkaConsumer(
+        {
+          createConsumer: jest.fn(() => ({
+            connect,
+            subscribe,
+            run,
+            disconnect,
+          })),
+          publishDlq: jest.fn(),
+        } as unknown as KafkaService,
+        {} as RedisService,
+        { get: jest.fn(() => 'production') } as unknown as ConfigService<
+          ApiEnvConfig,
+          true
+        >,
+        logger,
+        () => undefined,
+      );
+
+      await expect(consumer.onModuleInit()).resolves.toBeUndefined();
+      expect(run).not.toHaveBeenCalled();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(emitEvent).toHaveBeenCalledWith(
+        'warn',
+        expect.stringContaining('tentativa 1'),
+        { context: 'DummyKafkaConsumer' },
+      );
+
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(connect).toHaveBeenCalledTimes(2);
+      expect(run).toHaveBeenCalledTimes(1);
+
+      await consumer.onModuleDestroy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

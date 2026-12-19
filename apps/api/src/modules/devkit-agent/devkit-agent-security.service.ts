@@ -38,6 +38,11 @@ const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
 ];
 
 const DAILY_BUDGET_TTL_SECONDS = 86_400;
+
+/** Chave do orçamento diário de tokens do Devkit (dia UTC). */
+export function devkitBudgetKey(accountId: string, day: Date): string {
+  return `ai:devkit:budget:${accountId}:${day.toISOString().slice(0, 10)}`;
+}
 const DEFAULT_TURN_TOKEN_RESERVE = 4_000;
 
 @Injectable()
@@ -148,7 +153,6 @@ export class DevkitAgentSecurityService {
   }
 
   private buildBudgetKey(accountId: string): string {
-    const dayKey = new Date().toISOString().slice(0, 10);
-    return `ai:devkit:budget:${accountId}:${dayKey}`;
+    return devkitBudgetKey(accountId, new Date());
   }
 }

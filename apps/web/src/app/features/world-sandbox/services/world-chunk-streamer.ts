@@ -1,11 +1,7 @@
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, worldSpawnPosition } from '@covenant/shared';
 import {
-  type LoadedChunk,
-  type ReadyChunkPayload,
   type StreamerContext,
-  type StreamerPerfCounters,
   applyReadyChunk,
   assembleChunkOnMainThread,
   chunkPriority,
@@ -17,6 +13,12 @@ import {
   unloadDistantChunks,
   updateHeading,
 } from './world-chunk-assembly';
+import {
+  type StreamerState,
+  WORLD_STREAMING,
+  type WorldChunkStreamer,
+  type WorldChunkStreamerOptions,
+} from './world-chunk-streamer.model';
 import { createWorldFarTerrain } from './world-far-terrain';
 import { WORLD_VIEW_PROFILES, type WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
@@ -26,70 +28,17 @@ import {
   chunkKeyAt,
   createWantedChunksReader,
 } from './world-hex-chunk.model';
-import { type NatureKit, applyTreeFadeRange } from './world-nature-kit.view';
+import { applyTreeFadeRange } from './world-nature-kit.view';
 import {
   type ShadowCaster,
-  type ShadowRemover,
   createSceneryTemplates,
   disposeSceneryTemplates,
 } from './world-scenery.view';
-import { type WorldSceneryBatcher, createWorldSceneryBatcher } from './world-scenery-batcher.view';
-import type { WorldStreamerPerfStats } from './world-perf-probe';
+import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 
 export type { WorldStreamerPerfStats } from './world-perf-probe';
-
-const WORLD_STREAMING = {
-  VIEW_RADIUS_CHUNKS: 2,
-  UNLOAD_MARGIN_CHUNKS: 1,
-  ACTIVE_PHYSICS_RADIUS_CHUNKS: 1,
-  BUILDS_PER_FRAME: 1,
-  WARMUP_CHUNKS: 9,
-  WARMUP_APPLIES_PER_FRAME: 1,
-  FRAME_BUDGET_MS: 2,
-  SCENERY_FLUSHES_PER_FRAME: 1,
-  TREE_FADE_BAND_M: 44,
-  TREE_FADE_WIDE_END_M: 185,
-  TREE_FADE_BASE_END_M: 120,
-} as const;
-
-export interface WorldChunkStreamer {
-  readonly prime: (x: number, z: number) => void;
-  readonly update: (x: number, z: number) => void;
-  readonly loadedCount: () => number;
-  readonly farTileCount: () => number;
-  readonly perfStats: () => WorldStreamerPerfStats;
-  readonly resetPerf: () => void;
-  readonly useNatureKit: (kit: NatureKit) => void;
-  readonly terrainMaterial: StandardMaterial;
-  readonly dispose: () => void;
-}
-
-export interface WorldChunkStreamerOptions {
-  readonly terrainTextureSize?: number;
-  readonly terrainAnisotropy?: number;
-  readonly view?: WorldViewProfile;
-  readonly viewRadiusChunks?: number;
-  readonly pool?: WorldGenPool;
-  readonly removeShadow?: ShadowRemover;
-}
-
-interface StreamerState {
-  readonly context: StreamerContext;
-  readonly pool: WorldGenPool | null;
-  readonly viewRadiusChunks: number;
-  readonly batcher: WorldSceneryBatcher;
-  readonly loaded: Map<string, LoadedChunk>;
-  readonly pending: Map<string, () => void>;
-  readonly readyQueue: ReadyChunkPayload[];
-  readonly far: ReturnType<typeof createWorldFarTerrain>;
-  readonly perf: StreamerPerfCounters;
-  lastX: number;
-  lastZ: number;
-  headingX: number;
-  headingZ: number;
-  readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
-}
+export type { WorldChunkStreamer, WorldChunkStreamerOptions } from './world-chunk-streamer.model';
 
 function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: WorldGenPool): void {
   for (const key of state.wantedAround(center)) {

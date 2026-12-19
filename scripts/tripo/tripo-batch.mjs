@@ -84,7 +84,9 @@ async function main() {
   if (values.run) await spend(plan, rows, ledger, Number(values['max-credits']));
 }
 
-main().catch((error) => {
+try {
+  await main();
+} catch (error) {
   console.error(error.message);
   process.exitCode = 1;
-});
+}

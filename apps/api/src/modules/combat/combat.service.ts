@@ -12,7 +12,13 @@ import {
   createCombatMatch,
   resolveCombatTurn,
 } from '@covenant/shared';
-import { CombatMatchStore } from './combat-match.store';
+import {
+  type CombatMatchSnapshot,
+  CombatMatchStore,
+} from './combat-match.store';
+
+export const COMBAT_TURN_CONFLICT_MESSAGE =
+  'A batalha mudou enquanto sua ação era processada. Recarregue e tente de novo.';
 
 /**
  * Combate tático autoritativo (`MEL-21`): o cliente só envia a intenção do
@@ -30,23 +36,41 @@ export class CombatService {
   }
 
   async getCurrentMatch(accountId: string): Promise<CombatMatchState> {
-    const state = await this.matches.load(accountId);
-    if (!state) {
-      throw new NotFoundException(
-        'Nenhuma batalha em andamento. Comece uma nova.',
-      );
-    }
-    return state;
+    const snapshot = await this.requireSnapshot(accountId);
+    return snapshot.state;
   }
 
+  /**
+   * Resolve o turno e grava com compare-and-set: se outra ação da mesma conta
+   * gravou antes, esta recebe 409 em vez de sobrescrever o turno resolvido.
+   */
   async submitAction(
     accountId: string,
     action: CombatAction,
   ): Promise<CombatMatchState> {
-    const current = await this.getCurrentMatch(accountId);
-    const next = this.resolve(current, action);
-    await this.matches.save(accountId, next);
+    const snapshot = await this.requireSnapshot(accountId);
+    const next = this.resolve(snapshot.state, action);
+    const saved = await this.matches.replaceIfUnchanged(
+      accountId,
+      snapshot.revision,
+      next,
+    );
+    if (!saved) {
+      throw new ConflictException(COMBAT_TURN_CONFLICT_MESSAGE);
+    }
     return next;
+  }
+
+  private async requireSnapshot(
+    accountId: string,
+  ): Promise<CombatMatchSnapshot> {
+    const snapshot = await this.matches.loadSnapshot(accountId);
+    if (!snapshot) {
+      throw new NotFoundException(
+        'Nenhuma batalha em andamento. Comece uma nova.',
+      );
+    }
+    return snapshot;
   }
 
   private resolve(

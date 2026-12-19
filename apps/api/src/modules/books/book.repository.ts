@@ -68,6 +68,9 @@ export class BookRepository {
   ): Promise<BookMutationResult> {
     const { bookId, accountId, ...snapshot } = params;
     return this.prisma.$transaction(async (tx) => {
+      // Trava a linha da conta: sem isso, dois pedidos simultâneos liam a
+      // mesma contagem e passavam do limite de rascunhos.
+      await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR UPDATE`;
       const drafts = await tx.book.count({
         where: { authorAccountId: accountId, status: 'DRAFT' },
       });

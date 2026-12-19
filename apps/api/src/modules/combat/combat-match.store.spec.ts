@@ -1,5 +1,6 @@
 import { createCombatMatch } from '@covenant/shared';
 import type { RedisService } from '../../infra/redis.service';
+import { REPLACE_COMBAT_MATCH_IF_UNCHANGED_LUA_SCRIPT } from './combat-match.lua';
 import {
   COMBAT_MATCH_TTL_SECONDS,
   CombatMatchStore,
@@ -13,6 +14,7 @@ function createRedisMock() {
   return {
     getString: jest.fn(),
     setStringEx: jest.fn().mockResolvedValue(undefined),
+    evalScript: jest.fn(),
   };
 }
 
@@ -35,24 +37,53 @@ describe('CombatMatchStore', () => {
     );
   });
 
-  it('loads a stored match and validates it against the shared schema', async () => {
+  it('loads a stored match with the exact stored JSON as its revision', async () => {
     const state = createCombatMatch(MATCH_ID);
-    redis.getString.mockResolvedValue(JSON.stringify(state));
-    await expect(store.load(ACCOUNT_ID)).resolves.toEqual(state);
+    const raw = JSON.stringify(state);
+    redis.getString.mockResolvedValue(raw);
+    await expect(store.loadSnapshot(ACCOUNT_ID)).resolves.toEqual({
+      state,
+      revision: raw,
+    });
     expect(redis.getString).toHaveBeenCalledWith(combatMatchKey(ACCOUNT_ID));
   });
 
   it('treats a missing, corrupt or tampered entry as no match', async () => {
     redis.getString.mockResolvedValueOnce(null);
-    await expect(store.load(ACCOUNT_ID)).resolves.toBeNull();
+    await expect(store.loadSnapshot(ACCOUNT_ID)).resolves.toBeNull();
     redis.getString.mockResolvedValueOnce('{not json');
-    await expect(store.load(ACCOUNT_ID)).resolves.toBeNull();
+    await expect(store.loadSnapshot(ACCOUNT_ID)).resolves.toBeNull();
     redis.getString.mockResolvedValueOnce(
       JSON.stringify({
         ...createCombatMatch(MATCH_ID),
         status: 'won-by-cheat',
       }),
     );
-    await expect(store.load(ACCOUNT_ID)).resolves.toBeNull();
+    await expect(store.loadSnapshot(ACCOUNT_ID)).resolves.toBeNull();
+  });
+
+  it('replaces the match through the compare-and-set script', async () => {
+    const next = { ...createCombatMatch(MATCH_ID), turn: 2 };
+    redis.evalScript.mockResolvedValueOnce(1);
+    await expect(
+      store.replaceIfUnchanged(ACCOUNT_ID, 'revision-lida', next),
+    ).resolves.toBe(true);
+    expect(redis.evalScript).toHaveBeenCalledWith(
+      'combat_match_cas',
+      REPLACE_COMBAT_MATCH_IF_UNCHANGED_LUA_SCRIPT,
+      [combatMatchKey(ACCOUNT_ID)],
+      ['revision-lida', JSON.stringify(next), String(COMBAT_MATCH_TTL_SECONDS)],
+    );
+  });
+
+  it('reports false when the stored match changed since it was read', async () => {
+    redis.evalScript.mockResolvedValueOnce(0);
+    await expect(
+      store.replaceIfUnchanged(
+        ACCOUNT_ID,
+        'revision-velha',
+        createCombatMatch(MATCH_ID),
+      ),
+    ).resolves.toBe(false);
   });
 });

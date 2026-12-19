@@ -64,4 +64,23 @@ describe('SessionManagementService scheduled purge', () => {
     await expect(service.runPurgeIfDue(nowMs + 1)).resolves.toBe(false);
     expect(purgeExpiredTokensAndPublishedOutbox).toHaveBeenCalledTimes(1);
   });
+
+  it('purges with a 7-day retention cutoff and returns the repository counts', async () => {
+    const { service, purgeExpiredTokensAndPublishedOutbox } = createService(
+      new AppActivityTracker(),
+    );
+    purgeExpiredTokensAndPublishedOutbox.mockResolvedValueOnce({
+      deletedRefreshTokens: 4,
+      deletedOutboxEvents: 7,
+    });
+
+    const purged = await service.purgeExpiredTokensAndEvents(
+      new Date('2026-11-22T00:00:00.000Z'),
+    );
+
+    expect(purged).toEqual({ deletedRefreshTokens: 4, deletedOutboxEvents: 7 });
+    expect(purgeExpiredTokensAndPublishedOutbox).toHaveBeenCalledWith(
+      new Date('2026-11-15T00:00:00.000Z'),
+    );
+  });
 });

@@ -98,7 +98,11 @@ function poseLocalAvatar(
       ? 0.055
       : 0;
   avatar.root.rotation.x += (leanTarget - avatar.root.rotation.x) * 0.18;
-  avatar.play(clip, reducedMotion, locomotionPlaybackScale(frame.locomotion, planarSpeed, clip));
+  avatar.play(
+    clip,
+    reducedMotion,
+    locomotionPlaybackScale(frame.locomotion, planarSpeed, clip, avatar.cadence),
+  );
 }
 
 export function publishRestingPresence(

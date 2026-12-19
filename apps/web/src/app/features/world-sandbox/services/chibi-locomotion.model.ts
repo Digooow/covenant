@@ -4,6 +4,11 @@ import {
   WORLD_SYNC_LIMITS,
   characterKitClipFor,
 } from '@covenant/shared';
+import {
+  type ClipCadenceTable,
+  KIT_CLIP_CADENCE,
+  isLocomotionCycleClip,
+} from '../../../core/engine-ports/character-kit/character-clip-cadence';
 import type { WorldMoveInputState } from '../../../core/engine-ports/world-sandbox.port';
 
 export interface DashAxis {
@@ -52,14 +57,14 @@ export const CHIBI_MOVEMENT = {
   MAX_STEP_HEIGHT_M: 0.35,
   TURN_RATE_PER_SEC: 18,
   MOVING_THRESHOLD_MPS: 0.15,
-  WALK_CLIP_REFERENCE_MPS: 2,
-  RUN_CLIP_REFERENCE_MPS: 4,
-  SPRINT_CLIP_REFERENCE_MPS: 9.5,
   RUN_THRESHOLD_MPS: 3,
   SPRINT_THRESHOLD_MPS: 9.2,
-  PLAYBACK_EXPONENT: 0.55,
-  MIN_PLAYBACK_SCALE: 0.75,
-  MAX_PLAYBACK_SCALE: 1.55,
+  /** Até aqui o clipe é `walk`; acima, a passada curta do andar teria de tocar rápido demais. */
+  WALK_CLIP_MAX_MPS: 1.8,
+  /** Daqui para cima o clipe é `sprint` (correr normal já passa da passada do `run`). */
+  SPRINT_CLIP_MIN_MPS: 6,
+  MIN_PLAYBACK_SCALE: 0.7,
+  MAX_PLAYBACK_SCALE: 2.2,
 } as const;
 
 const TAU = Math.PI * 2;
@@ -231,30 +236,32 @@ export function resolveLocomotion(params: {
   return params.planarSpeed > CHIBI_MOVEMENT.RUN_THRESHOLD_MPS ? 'run' : 'walk';
 }
 
+/** Escolhe o clipe de passos pela velocidade, para a passada do clipe chegar perto do chão. */
 export function resolveLocomotionClip(
   locomotion: AvatarLocomotion,
   planarSpeed: number,
 ): CharacterKitClip {
-  if (locomotion === 'run' && planarSpeed >= CHIBI_MOVEMENT.SPRINT_THRESHOLD_MPS) {
-    return 'sprint';
-  }
-  return characterKitClipFor(locomotion);
+  if (locomotion !== 'walk' && locomotion !== 'run') return characterKitClipFor(locomotion);
+  if (planarSpeed >= CHIBI_MOVEMENT.SPRINT_CLIP_MIN_MPS) return 'sprint';
+  return planarSpeed > CHIBI_MOVEMENT.WALK_CLIP_MAX_MPS ? 'run' : 'walk';
 }
 
+/**
+ * Ritmo do clipe proporcional à velocidade real (pés sem deslizar), dentro de limites para a
+ * cadência não ficar frenética nas velocidades altas do jogo.
+ */
 export function locomotionPlaybackScale(
   locomotion: AvatarLocomotion,
   planarSpeed: number,
   clip?: CharacterKitClip,
+  cadence: ClipCadenceTable = KIT_CLIP_CADENCE,
 ): number {
   if (locomotion !== 'walk' && locomotion !== 'run') return 1;
   const activeClip = clip ?? resolveLocomotionClip(locomotion, planarSpeed);
-  let reference: number = CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS;
-  if (locomotion === 'walk') reference = CHIBI_MOVEMENT.WALK_CLIP_REFERENCE_MPS;
-  else if (activeClip === 'sprint') reference = CHIBI_MOVEMENT.SPRINT_CLIP_REFERENCE_MPS;
-  const ratio = Math.max(0.01, planarSpeed / reference);
-  const scaled = Math.pow(ratio, CHIBI_MOVEMENT.PLAYBACK_EXPONENT);
+  if (!isLocomotionCycleClip(activeClip)) return 1;
+  const ratio = Math.max(0, planarSpeed) / cadence[activeClip].naturalMps;
   return Math.min(
     CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE,
-    Math.max(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE, scaled),
+    Math.max(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE, ratio),
   );
 }

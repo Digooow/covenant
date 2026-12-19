@@ -81,7 +81,8 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
         avatar.root.position.set(view.position.x, view.position.y, view.position.z);
         avatar.root.rotation.y = view.yawRad;
         const clip = resolveLocomotionClip(view.locomotion, speed);
-        avatar.play(clip, reducedMotion, locomotionPlaybackScale(view.locomotion, speed, clip));
+        const scale = locomotionPlaybackScale(view.locomotion, speed, clip, avatar.cadence);
+        avatar.play(clip, reducedMotion, scale);
       }
       for (const [accountId, avatar] of avatars) {
         if (seen.has(accountId)) continue;

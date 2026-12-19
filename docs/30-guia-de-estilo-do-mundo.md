@@ -175,6 +175,8 @@ Texturas de produção devem ir para `.ktx2`: ficam compactadas na própria plac
 
 ## 6. Escala e pivô
 
+> **Revisão proposta (2026-12-19, aguardando decisão do responsável):** as alturas de árvore abaixo deixam o mundo com cara de miniatura. A proposta de alturas reais por espécie e idade (dossel de 16 a 30 m, emergentes até 45 m), densidade e colisão está em [escala-real-da-natureza.md](design-de-jogo/escala-real-da-natureza.md). Até a aprovação, esta tabela continua sendo a referência do código.
+
 | Objeto                | Tamanho no jogo | Classe ATLAS |
 | :-------------------- | :-------------: | :----------: |
 | Humano (referência)     |      1,8 m      |      M       |

@@ -12,11 +12,11 @@ import {
   formatUnknownError,
 } from '@covenant/shared';
 import { collectKafkaAdminSummary } from './kafka-admin.util';
+import { KafkaProducerLink } from './kafka-producer-link';
 import {
   type Consumer,
   Kafka,
   type KafkaConfig,
-  type Producer,
   type SASLOptions,
   logLevel,
 } from 'kafkajs';
@@ -96,11 +96,10 @@ function buildKafkaClientConfig(
 @Injectable()
 export class KafkaService implements OnModuleInit, OnModuleDestroy {
   private readonly kafka: Kafka;
-  private readonly producer: Producer;
+  private readonly producer: KafkaProducerLink;
   private readonly consumers: Consumer[] = [];
   private readonly replicationFactor: number;
   private readonly autoCreateTopics: boolean;
-  private producerConnected = false;
 
   constructor(
     config: ConfigService<ApiEnvConfig, true>,
@@ -116,9 +115,9 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
       infer: true,
     });
     this.kafka = new Kafka(buildKafkaClientConfig(config));
-    this.producer = this.kafka.producer({
-      allowAutoTopicCreation: this.autoCreateTopics,
-    });
+    this.producer = new KafkaProducerLink(
+      this.kafka.producer({ allowAutoTopicCreation: this.autoCreateTopics }),
+    );
   }
 
   async onModuleInit(): Promise<void> {
@@ -135,8 +134,15 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
         );
       });
     }
-    await this.producer.connect();
-    this.producerConnected = true;
+    // Broker fora no boot não derruba a API: o /health/ready mostra o Kafka
+    // indisponível e o próximo `publish` tenta conectar de novo.
+    await this.producer.ensureConnected().catch((error: unknown) => {
+      this.logger.emitEvent(
+        'warn',
+        `Kafka producer indisponível no boot; nova tentativa no próximo envio: ${formatUnknownError(error)}`,
+        { context: KafkaService.name },
+      );
+    });
   }
 
   async ensureTopics(topics: readonly string[]): Promise<void> {
@@ -179,11 +185,6 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     headers?: Record<string, string>,
   ): Promise<void> {
     const execute = async () => {
-      if (!this.producerConnected) {
-        await this.producer.connect();
-        this.producerConnected = true;
-      }
-
       await this.producer.send({
         topic,
         messages: [
@@ -260,8 +261,6 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     await Promise.allSettled(
       this.consumers.map((consumer) => consumer.disconnect()),
     );
-    if (this.producerConnected) {
-      await this.producer.disconnect().catch(() => undefined);
-    }
+    await this.producer.disconnect();
   }
 }

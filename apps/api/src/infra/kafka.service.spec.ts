@@ -12,10 +12,16 @@ const mockAdmin = {
   disconnect: jest.fn(),
 };
 
+const producerListeners = new Map<string, () => void>();
 const mockProducer = {
   connect: jest.fn(),
   send: jest.fn(),
   disconnect: jest.fn(),
+  events: { DISCONNECT: 'producer.disconnect' },
+  on: jest.fn((event: string, listener: () => void) => {
+    producerListeners.set(event, listener);
+    return () => producerListeners.delete(event);
+  }),
 };
 
 jest.mock('kafkajs', () => ({
@@ -46,9 +52,22 @@ function createKafkaConfigMock(): ConfigService<ApiEnvConfig, true> {
   } as unknown as ConfigService<ApiEnvConfig, true>;
 }
 
+function createService(emitEvent = jest.fn()): KafkaService {
+  const logger = { emitEvent } as unknown as StructuredLoggerService;
+  return new KafkaService(createKafkaConfigMock(), logger);
+}
+
 describe('KafkaService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    producerListeners.clear();
+    mockAdmin.connect.mockResolvedValue(undefined);
+    mockAdmin.listTopics.mockResolvedValue([
+      'covenant.world.events.v1',
+      'covenant.notifications.email.v1',
+      'covenant.dlq.v1',
+    ]);
+    mockProducer.send.mockResolvedValue(undefined);
     mockAdmin.disconnect.mockResolvedValue(undefined);
     mockProducer.connect.mockResolvedValue(undefined);
     mockProducer.disconnect.mockResolvedValue(undefined);
@@ -97,5 +116,68 @@ describe('KafkaService', () => {
         traceId: 'a'.repeat(32),
       },
     );
+  });
+
+  it('keeps boot alive when the producer cannot connect and reconnects on the next publish', async () => {
+    const emitEvent = jest.fn();
+    const service = createService(emitEvent);
+    mockProducer.connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+
+    await expect(service.onModuleInit()).resolves.toBeUndefined();
+    expect(emitEvent).toHaveBeenCalledWith(
+      'warn',
+      expect.stringContaining('Kafka producer indisponível no boot'),
+      { context: 'KafkaService' },
+    );
+
+    await service.publish('covenant.world.events.v1', 'k', { ok: true });
+    expect(mockProducer.connect).toHaveBeenCalledTimes(2);
+    expect(mockProducer.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('reconnects after the producer emits DISCONNECT', async () => {
+    const service = createService();
+    await service.onModuleInit();
+    await service.publish('covenant.world.events.v1', 'k', { ok: true });
+    expect(mockProducer.connect).toHaveBeenCalledTimes(1);
+
+    producerListeners.get('producer.disconnect')?.();
+    await service.publish('covenant.world.events.v1', 'k', { ok: true });
+    expect(mockProducer.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconnects on the next publish after a send failure', async () => {
+    const service = createService();
+    await service.onModuleInit();
+    mockProducer.send.mockRejectedValueOnce(new Error('Connection closed'));
+
+    await expect(
+      service.publish('covenant.world.events.v1', 'k', { ok: true }),
+    ).rejects.toThrow('Connection closed');
+    await service.publish('covenant.world.events.v1', 'k', { ok: true });
+
+    expect(mockProducer.connect).toHaveBeenCalledTimes(2);
+    expect(mockProducer.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares one connect attempt between concurrent publishes and skips disconnect when never connected', async () => {
+    const service = createService();
+    mockProducer.connect.mockRejectedValueOnce(new Error('down'));
+    await service.onModuleInit();
+
+    await Promise.all([
+      service.publish('covenant.world.events.v1', 'a', {}),
+      service.publish('covenant.world.events.v1', 'b', {}),
+    ]);
+    expect(mockProducer.connect).toHaveBeenCalledTimes(2);
+
+    await service.onModuleDestroy();
+    expect(mockProducer.disconnect).toHaveBeenCalledTimes(1);
+
+    const idle = createService();
+    mockProducer.connect.mockRejectedValueOnce(new Error('down'));
+    await idle.onModuleInit();
+    await idle.onModuleDestroy();
+    expect(mockProducer.disconnect).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,6 +6,8 @@
 
 Lista de referência das formas de relevo, biomas, corpos d'água e estruturas que existem no mundo real e em mundos de fantasia. Serve de cardápio para o gerador determinístico do mundo: cada item diz onde aparece, como pode ser gerado e em que estado está no jogo.
 
+> **Mundo vivo (2026-12-19, em design):** a lista detalhada de elementos por bioma (camadas, alturas, cores, densidades, fauna e transições) está em [biomas-e-ecologia.md](biomas-e-ecologia.md), a escala das árvores em [escala-real-da-natureza.md](escala-real-da-natureza.md) e o gerador em [gerador-procedural-do-mundo.md](gerador-procedural-do-mundo.md). A regra "nada de um bioma aparece no meio de outro" (§1.1) continua valendo para a textura do chão; para as plantas, o design novo propõe faixas de transição de ~60 m e mata ciliar ao longo de rios.
+
 ## Como ler
 
 - **Origem:** `Real` existe na natureza; `Fantasia` só existe em mundos mágicos; `Ambos` tem versão real e versão mágica.

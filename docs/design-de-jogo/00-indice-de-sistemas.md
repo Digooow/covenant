@@ -5,5 +5,5 @@
 | Sistema | Camada | Prioridade | Depende de | Status | Doc |
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | Loop principal do jogo | Núcleo | P0 | — | Em design | [loop-principal.md](loop-principal.md) |
-| Combate em tempo real no mundo | Gameplay | P1 | Loop principal, Personagem, Mundo sincronizado | Em design | [combate-em-tempo-real.md](combate-em-tempo-real.md) |
+| Combate em tempo real no mundo | Gameplay | P1 | Loop principal, Personagem, Mundo sincronizado | Em design (plano pronto) | [combate-em-tempo-real.md](combate-em-tempo-real.md) |
 | Relevo, biomas e estruturas | Mundo | Alta | — | Em design | [catalogo-de-relevo-e-estruturas.md](catalogo-de-relevo-e-estruturas.md) |

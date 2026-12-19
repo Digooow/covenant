@@ -76,6 +76,22 @@ describe('Grass batch model', () => {
     expect(kept(cellWith([1, 1, 1, 1], road))).toBe(0);
   });
 
+  it('spreads stratified spots over every part of the cell instead of clumping them', () => {
+    const cell = cellWith([1, 1, 1, 1]);
+    const count = 16;
+    const quarters = new Set<string>();
+    const cells = new Set<string>();
+    for (let i = 0; i < count; i += 1) {
+      const [x, z] = jitter(cell, i, 0, count) ?? [Number.NaN, Number.NaN];
+      expect(Math.abs(x - cell.cx)).toBeLessThanOrEqual(1);
+      expect(Math.abs(z - cell.cz)).toBeLessThanOrEqual(1);
+      quarters.add(`${Math.floor(x - cell.cx + 1)},${Math.floor(z - cell.cz + 1)}`);
+      cells.add(`${Math.floor((x - cell.cx + 1) * 2)},${Math.floor((z - cell.cz + 1) * 2)}`);
+    }
+    expect(quarters.size).toBe(4);
+    expect(cells.size).toBe(count);
+  });
+
   it('merges four corners into the richest cover and keeps each corner soil', () => {
     expect(cellCover([null, null, null, null])).toBeNull();
     expect(cellCover([cover(0, 0), cover(0, 0), null, null])).toBeNull();

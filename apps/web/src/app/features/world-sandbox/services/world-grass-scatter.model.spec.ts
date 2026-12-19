@@ -44,6 +44,16 @@ describe('Grass scatter model', () => {
     expect(scatter.flowers.count).toBeGreaterThan(0);
   });
 
+  it('carpets the meadow floor with clover and low weeds only in the near ring', () => {
+    const near = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
+    expect(near.clover.count + near.weeds.count).toBeGreaterThan(40);
+    expect(near.clover.tints).toHaveLength(near.clover.count * TINT_FLOATS);
+    const far = scatterGrassTile(layout, { tx: -13, tz: 0 }, FAR_GRASS_PROFILES.ultra);
+    expect(far.clover.count + far.weeds.count).toBe(0);
+    const lite = scatterGrassTile(layout, meadow, GRASS_PROFILES.lite);
+    expect(lite.clover.count + lite.weeds.count).toBeLessThan(near.clover.count + near.weeds.count);
+  });
+
   it('fills a far tile with fewer, wider clumps per square metre', () => {
     const far = scatterGrassTile(layout, { tx: -13, tz: 0 }, FAR_GRASS_PROFILES.ultra);
     const near = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);

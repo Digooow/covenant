@@ -18,8 +18,9 @@ const BLADE = {
   SPREAD_M: 0.3,
   HEIGHT_MIN_M: 0.17,
   HEIGHT_SPAN_M: 0.21,
-  WIDTH_MIN_M: 0.017,
-  WIDTH_SPAN_M: 0.012,
+  WIDTH_MIN_M: 0.021,
+  WIDTH_SPAN_M: 0.014,
+  LOW_FILLER_WIDEN: 1.45,
   LEAN_MIN_M: 0.08,
   LEAN_SPAN_M: 0.16,
 } as const;
@@ -84,7 +85,7 @@ export function grassClumpGeometry(
         (BLADE.HEIGHT_MIN_M + seededUnit(i + 13) * BLADE.HEIGHT_SPAN_M) * heightMul,
         (BLADE.WIDTH_MIN_M + seededUnit(i + 3) * BLADE.WIDTH_SPAN_M) *
           widen *
-          (isLowFiller ? 1.25 : 1),
+          (isLowFiller ? BLADE.LOW_FILLER_WIDEN : 1),
         (BLADE.LEAN_MIN_M + seededUnit(i + 5) * BLADE.LEAN_SPAN_M + leanBonus) * Math.sqrt(widen),
       ],
       seededUnit(i + 21) * Math.PI,

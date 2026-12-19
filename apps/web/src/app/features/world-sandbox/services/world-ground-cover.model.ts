@@ -24,6 +24,8 @@ export interface GrassProfile {
   readonly lowPerM2: number;
   readonly undergrowthPerM2: number;
   readonly shaftChance: number;
+  /** Matinhos rasteiros (trevo e folhagem baixa) por m², só no anel perto da câmera. */
+  readonly weedsPerM2: number;
 }
 
 export const NEAR_GRID: ScatterGrid = { tileM: 8, sampleM: 2, roadM: 1 };
@@ -34,7 +36,7 @@ const nearProfile = (
   [radiusM, clumpsPerM2, blades, lowPerM2]: readonly [number, number, number, number],
   flowerShare: number,
   undergrowthPerM2: number,
-  shaftChance: number,
+  [shaftChance, weedsPerM2]: readonly [number, number],
 ): GrassProfile => ({
   grid: NEAR_GRID,
   radiusM,
@@ -45,6 +47,7 @@ const nearProfile = (
   lowPerM2,
   undergrowthPerM2,
   shaftChance,
+  weedsPerM2,
 });
 
 const farProfile = (
@@ -61,6 +64,7 @@ const farProfile = (
   lowPerM2,
   undergrowthPerM2: 0,
   shaftChance: 0,
+  weedsPerM2: 0,
 });
 
 export const GROUND_COVER_RULES = {
@@ -73,9 +77,9 @@ export const GROUND_COVER_RULES = {
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([52, 16, 12, 10], 1.15, 0.9, 0.6),
-  balanced: nearProfile([40, 12, 10, 7], 0.85, 0.65, 0.35),
-  lite: nearProfile([24, 8, 8, 4], 0.45, 0.35, 0),
+  ultra: nearProfile([52, 16, 12, 10], 1.15, 0.9, [0.6, 3.2]),
+  balanced: nearProfile([40, 12, 10, 7], 0.85, 0.65, [0.35, 2.4]),
+  lite: nearProfile([24, 8, 8, 4], 0.45, 0.35, [0, 1.2]),
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {

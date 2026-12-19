@@ -127,7 +127,7 @@ export class CharactersService {
 
 ### 2.2. Gestão de Arquivos Isolada (MinIO / S3)
 
-- Imagens de usuário, sprites pesados, ROMs do Arcade (`covenant-assets`) e *cloud save states* (`covenant-saves`) **nunca são armazenados no PostgreSQL** (proibido colunas `BYTEA` ou payloads Base64 pesados em `TEXT`/`JSONB`).
+- Arquivos pesados (hoje, o conteúdo dos livros, no bucket `covenant-saves`; o bucket `covenant-assets` está reservado para assets e por enquanto só é verificado pela sonda de saúde) **nunca são armazenados no PostgreSQL** (proibido colunas `BYTEA` ou payloads Base64 pesados em `TEXT`/`JSONB`).
 - Todo upload ou download de arquivo pesado opera exclusivamente contra **MinIO / S3** utilizando **URLs pré-assinadas (*Presigned URLs*)** de curta duração ou streaming autenticado após verificação de posse (`accountId`) e validação de tamanho/MIME/SHA-256.
 - O PostgreSQL armazena **somente metadados estruturados** (`storageKey` controlada por UUID/slug do servidor, `sha256`, `fileSizeBytes`, `createdAt`). Nunca confie em caminhos ou chaves de objeto enviadas pelo cliente (prevenção contra *Path Traversal* em buckets).
 
@@ -171,7 +171,7 @@ export class CharactersService {
 ### 4.2. Paginação Obrigatória desde a v1
 
 - Todo endpoint REST que retorna coleções/listas **deve exigir paginação desde a primeira versão**:
-  - **Paginação padrão (`limit` / `offset`):** validada na borda via schema Zod compartilhado (ex.: `limit` inteiro entre `1` e `MAX_PAGE_LIMIT = 50`, `offset >= 0`) e traduzida no Repositório para `take` e `skip`, retornando metadados (`items`, `total`, `limit`, `offset`).
+  - **Paginação padrão (`limit` / `offset`):** validada na borda via schema Zod compartilhado (ex.: `limit` inteiro entre `1` e o teto do domínio, `offset >= 0`; os tetos atuais são `ADMIN_MAX_PAGE_LIMIT = 50` no admin, `50` no Devkit, `CHARACTER_LIST_MAX_LIMIT = 20` em personagens e `BOOK_LIST_MAX_LIMIT = 30` em livros, todos no `@covenant/shared`) e traduzida no Repositório para `take` e `skip`, retornando metadados (`items`, `total`, `limit`, `offset`).
   - **Paginação por Cursor (*Keyset Pagination*):** obrigatória para listas potencialmente gigantescas ou feeds ordenados (rankings, histórico de batalhas, logs de auditoria), usando cursor composto determinístico (`(createdAt, id)` ou `(score, id)`) para evitar degradação de `OFFSET` profundo.
 - Consultas `.findMany()` sem `take` explícito são proibidas em endpoints da API.
 
@@ -342,7 +342,7 @@ Todo agente de IA ou contribuidor atuando neste repositório deve seguir um ritm
    - Não gere interfaces espelho sem polimorfismo real, getters/setters triviais, comentários óbvios descrevendo *o quê* o código faz, `// TODO` ou placeholders.
    - Prefira composição simples, funções puras, tabelas declarativas (`Record<Key, Handler>`) e validação explícita por schema Zod.
 3. **Preservação da Regra Zero de UI e Legado da Fase 0 Removido:**
-   - Os arquivos estáticos da Fase 0 (`index.html`, `css/style.css`, `js/app.js`) foram integralmente migrados para `apps/web`/`@covenant/shared` e removidos da raiz por desuso (referências preservadas em `docs/` e no histórico Git). Nunca simplifique os componentes 3D/visuais de `apps/web` nem remova `assets/` da raiz sem solicitação explícita.
+   - Os arquivos estáticos da Fase 0 (`index.html`, `css/style.css`, `js/app.js`) foram integralmente migrados para `apps/web`/`@covenant/shared` e removidos da raiz por desuso (referências preservadas em `docs/` e no histórico Git). Nunca simplifique os componentes 3D/visuais de `apps/web` nem remova seus assets (`apps/web/public/assets/`) sem solicitação explícita.
 4. **Portão Obrigatório Pré-Commit/Pré-Push & Documentação Sincronizada:**
    - Durante a escrita e refatoração de código TypeScript, JavaScript, HTML/Angular e CSS/SCSS, aplique proativamente a skill **`sonarqube-clean-code`** e as regras consolidadas em [`21 — Qualidade de Código, SonarQube e Regras`](21-qualidade-de-codigo-sonarqube-e-regras.md) para aprovação já na primeira passagem.
    - Antes de declarar uma entrega pronta para `git commit` ou `git push` (skill **`sonarqube-quality-gate`**), execute na raiz:

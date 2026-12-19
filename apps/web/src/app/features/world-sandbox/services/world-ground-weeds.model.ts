@@ -11,6 +11,7 @@ import {
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
 import { coverNoise } from './world-ground-cover.model';
 import { PLANT_PAINT } from './world-flower-species.model';
+import { type Rgb, clumpHeightFactor, herbTint } from './world-grass-variety.model';
 
 /**
  * Matinhos rasteiros que forram o chão entre os tufos de grama: uma touceira de trevo e uma
@@ -53,17 +54,24 @@ const WEED_SCATTER = {
   PATCH_SWING: 0.8,
   SCALE_MIN: 0.8,
   SCALE_SPAN: 0.55,
-  TONE_MIN: 0.84,
-  TONE_SPAN: 0.22,
   DRY_FADE: 0.6,
   CLOVER_SALT: 210,
   WEED_SALT: 240,
 } as const;
 
-type Rgb = readonly [number, number, number];
-
-const CLOVER_TINT: Rgb = [0.78, 1.02, 0.86];
-const WEED_TINT: Rgb = [1.04, 1.06, 0.78];
+/** Trevo verde, verde-escuro e, em manchas raras, bronze-avermelhado. */
+const CLOVER_TINTS: readonly Rgb[] = [
+  [0.78, 1.02, 0.86],
+  [0.62, 0.86, 0.7],
+  [0.78, 1.02, 0.86],
+  [0.98, 0.78, 0.68],
+];
+/** Folhagem verde-amarelada, oliva e verde vivo. */
+const WEED_TINTS: readonly Rgb[] = [
+  [1.04, 1.06, 0.78],
+  [0.92, 0.9, 0.6],
+  [0.84, 1.0, 0.72],
+];
 
 export function cloverPatchGeometry(): PlantGeometry {
   const geo = emptyPlantGeometry();
@@ -123,7 +131,7 @@ function greenShare(cell: CellContext): number {
 function scatterWeedLayer(
   cell: CellContext,
   out: BatchWriter,
-  [perM2, salt, tint]: readonly [number, number, Rgb],
+  [perM2, salt, tints]: readonly [number, number, readonly Rgb[]],
 ): void {
   const { cover } = cell;
   const share = Math.min(
@@ -142,10 +150,10 @@ function scatterWeedLayer(
       z,
       coverNoise(x - 0.2, z + 0.6, i + salt + 2) * Math.PI * 2,
       scale,
-      scale,
+      scale * clumpHeightFactor(x, z, salt),
     );
-    const tone = WEED_SCATTER.TONE_MIN + coverNoise(x, z, salt + 3) * WEED_SCATTER.TONE_SPAN;
-    out.tint(tint[0] * tone, tint[1] * tone, tint[2] * tone, 1);
+    const [r, g, b] = herbTint(x, z, tints, salt + 3);
+    out.tint(r, g, b, 1);
   }
 }
 
@@ -169,6 +177,6 @@ export function scatterGroundWeeds(
     1,
     Math.max(0, WEED_SCATTER.CLOVER_SHARE + (patch - 0.5) * WEED_SCATTER.PATCH_SWING),
   );
-  scatterWeedLayer(cell, clover, [perM2 * cloverShare, WEED_SCATTER.CLOVER_SALT, CLOVER_TINT]);
-  scatterWeedLayer(cell, weeds, [perM2 * (1 - cloverShare), WEED_SCATTER.WEED_SALT, WEED_TINT]);
+  scatterWeedLayer(cell, clover, [perM2 * cloverShare, WEED_SCATTER.CLOVER_SALT, CLOVER_TINTS]);
+  scatterWeedLayer(cell, weeds, [perM2 * (1 - cloverShare), WEED_SCATTER.WEED_SALT, WEED_TINTS]);
 }

@@ -73,9 +73,6 @@ export class AuthService implements OnModuleInit {
   revokeOtherSessions = (accountId: string, currentFamilyId: string) =>
     this.sessionManagement.revokeOtherSessions(accountId, currentFamilyId);
 
-  purgeExpiredTokensAndEvents = (now?: Date) =>
-    this.sessionManagement.purgeExpiredTokensAndEvents(now);
-
   exportAccountData = (
     accountId: string,
     actorRole?: AccountRole,

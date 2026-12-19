@@ -25,7 +25,7 @@ flowchart TD
   AuthRoutes --> ExploreRoute["/mundo/explorar (Mundo 3D compartilhado + personagem modular + Havok + Sandbox HUD)"]
   AuthRoutes --> AdminRoute["/admin (Ops Console ADMIN + 2FA via adminGuard)"]
   AuthRoutes --> WorldRoute["/mundo (Explorável 3D — Em Construção)"]
-  AuthRoutes --> CombatRoute["/combate (Combate Tático — Em Construção)"]
+  AuthRoutes --> CombatRoute["/combate (Prévia; combate real vai para o mundo — MEL-43)"]
 
   CharacterRoute -.->|"Salvar / Alocar sem Sessão"| LockedPrompt["Dialog: Acesso de Conta Necessário"]
   LockedPrompt -->|"Autenticar"| LoginModal

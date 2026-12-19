@@ -7,7 +7,6 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {
   CHARACTER_KIT_SLOTS,
-  type CharacterKitClip,
   type CharacterKitLoadout,
   characterKitAnimationFile,
   characterKitLoadoutBodyFile,
@@ -15,35 +14,19 @@ import {
 } from '@covenant/shared';
 import type { CharacterKitAssets } from './character-kit.assets';
 import { skeletonsShareRig, unprefixedName } from './character-kit.rig';
+import {
+  type ClipCadenceTable,
+  KIT_CLIP_CADENCE,
+  TRIPO_OWN_RIG_CLIP_CADENCE,
+} from './character-clip-cadence';
+import { type PlayClip, createClipPlayer } from './character-clip-player';
 
 export interface CharacterAvatar {
   readonly root: TransformNode;
-  readonly play: (clip: CharacterKitClip, reducedMotion: boolean, playbackScale?: number) => void;
+  readonly play: PlayClip;
+  /** Velocidade natural de cada clipe de passos, para o ritmo casar com o deslocamento. */
+  readonly cadence: ClipCadenceTable;
   readonly dispose: () => void;
-}
-
-const CLIP_BLEND_SPEED = 0.16;
-/** Clipe usado quando o herói com animações próprias não tem o pedido (pulo, golpe...). */
-const OWN_RIG_FALLBACK_CLIP: CharacterKitClip = 'idle';
-const REDUCED_MOTION_SPEED = 0.6;
-const CLIP_FALLBACKS: Readonly<Partial<Record<CharacterKitClip, readonly CharacterKitClip[]>>> = {
-  sprint: ['run'],
-  jump_start: ['jump'],
-  roll: ['run'],
-};
-
-function resolveClipGroup(
-  clips: ReadonlyMap<string, AnimationGroup>,
-  clip: CharacterKitClip,
-  allowOwnFallback: boolean,
-): AnimationGroup | undefined {
-  const direct = clips.get(clip);
-  if (direct) return direct;
-  for (const alt of CLIP_FALLBACKS[clip] ?? []) {
-    const found = clips.get(alt);
-    if (found) return found;
-  }
-  return allowOwnFallback ? clips.get(OWN_RIG_FALLBACK_CLIP) : undefined;
 }
 
 export function prepareKitMeshes(
@@ -80,7 +63,6 @@ function attachPart(entries: InstantiatedEntries, body: Skeleton, parent: Transf
 
 function withBlending(group: AnimationGroup): AnimationGroup {
   group.enableBlending = true;
-  group.blendingSpeed = CLIP_BLEND_SPEED;
   return group;
 }
 
@@ -174,20 +156,19 @@ export async function createCharacterAvatar(
   }
   prepareKitMeshes(meshesOf(body), loadout);
   const clips = clipsFor(body, animations, name);
-  let active: AnimationGroup | null = null;
-  const play = (clip: CharacterKitClip, reducedMotion: boolean, playbackScale = 1) => {
-    const group = resolveClipGroup(clips, clip, !animations);
-    if (!group) return;
-    group.speedRatio = (reducedMotion ? REDUCED_MOTION_SPEED : 1) * playbackScale;
-    if (group === active) return;
-    active?.stop();
-    group.start(true, group.speedRatio);
-    active = group;
-  };
+  const cadence = animations ? KIT_CLIP_CADENCE : TRIPO_OWN_RIG_CLIP_CADENCE;
+  const engine = assets.scene.getEngine();
+  const play = createClipPlayer({
+    clips,
+    allowOwnFallback: !animations,
+    cadence,
+    frameMs: () => engine.getDeltaTime(),
+  });
 
   return {
     root,
     play,
+    cadence,
     dispose: () => {
       const materials = new Set(root.getChildMeshes(false).flatMap((mesh) => mesh.material ?? []));
       for (const group of clips.values()) group.dispose();

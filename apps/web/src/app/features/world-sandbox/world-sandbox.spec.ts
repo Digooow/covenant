@@ -38,6 +38,10 @@ import {
   worldCameraInputMap,
 } from './services/chibi-follow-camera';
 import { LOCAL_AVATAR_LOD, REMOTE_AVATAR_LOD } from './services/local-avatar.slot';
+import {
+  KIT_CLIP_CADENCE,
+  TRIPO_OWN_RIG_CLIP_CADENCE,
+} from '../../core/engine-ports/character-kit/character-clip-cadence';
 import { createRemoteAvatarsView, smoothRemoteSpeed } from './services/remote-avatars.view';
 import type { CharacterKitAssets } from '../../core/engine-ports/character-kit/character-kit.assets';
 import { RemoteAvatarBuffer } from './services/remote-avatar-interpolation';
@@ -101,20 +105,20 @@ describe('Chibi locomotion model', () => {
   });
 
   it('plays locomotion clips at the pace of the real speed and selects sprint at high speed', () => {
-    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_CLIP_REFERENCE_MPS)).toBe(1);
-    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_SPEED_MPS)).toBeGreaterThan(1.2);
-    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.RUN_SPEED_MPS)).toBeLessThanOrEqual(
-      CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE,
+    const tripo = TRIPO_OWN_RIG_CLIP_CADENCE;
+    expect(locomotionPlaybackScale('run', tripo.run.naturalMps, 'run', tripo)).toBe(1);
+    expect(locomotionPlaybackScale('run', KIT_CLIP_CADENCE.run.naturalMps, 'run')).toBe(1);
+    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.WALK_SPEED_MPS, 'run', tripo)).toBeCloseTo(
+      CHIBI_MOVEMENT.WALK_SPEED_MPS / tripo.run.naturalMps,
     );
     expect(locomotionPlaybackScale('run', 50)).toBe(CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE);
     expect(locomotionPlaybackScale('walk', 0.1)).toBe(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE);
     expect(locomotionPlaybackScale('idle', 3)).toBe(1);
-    expect(resolveLocomotionClip('run', CHIBI_MOVEMENT.RUN_SPEED_MPS)).toBe('run');
+    expect(resolveLocomotionClip('walk', 1)).toBe('walk');
+    expect(resolveLocomotionClip('run', CHIBI_MOVEMENT.WALK_SPEED_MPS)).toBe('run');
+    expect(resolveLocomotionClip('run', CHIBI_MOVEMENT.RUN_SPEED_MPS)).toBe('sprint');
     expect(resolveLocomotionClip('run', CHIBI_MOVEMENT.SPRINT_SPEED_MPS)).toBe('sprint');
     expect(resolveLocomotionClip('jump', 5)).toBe('jump');
-    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.SPRINT_SPEED_MPS, 'sprint')).toBeLessThan(
-      1.25,
-    );
   });
 
   it('derives camera heading from ArcRotate alpha (alpha = -PI/2 looks to +Z)', () => {

@@ -1,5 +1,7 @@
 import { WORLD_MAP_IDS } from '@covenant/shared';
 import type { CryptoService } from '../../common/security/crypto.service';
+import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
+import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { PrismaService } from '../../infra/prisma.service';
 import type { RedisService } from '../../infra/redis.service';
 import type { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
@@ -64,12 +66,91 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
 
     await service.deleteAccount(ACCOUNT_ID);
 
-    expect(delKeys).toHaveBeenCalledWith(
-      ...WORLD_MAP_IDS.map((mapId) => buildLastPositionKey(mapId, ACCOUNT_ID)),
+    expect(delKeys.mock.calls[0]).toEqual(
+      expect.arrayContaining(
+        WORLD_MAP_IDS.map((mapId) => buildLastPositionKey(mapId, ACCOUNT_ID)),
+      ),
     );
     expect(delKeys.mock.calls[0]).toContain(
       `world:last-position:{porto-alvor}:${ACCOUNT_ID}`,
     );
     expect(deleteObject).toHaveBeenCalledTimes(251);
   });
+  it('deletes the per-account Redis keys outside the sessions', async () => {
+    const harness = buildHarness();
+
+    await harness.service.deleteAccount(ACCOUNT_ID);
+
+    const deletedKeys = harness.delKeys.mock.calls[0] as string[];
+    expect(deletedKeys).toEqual(
+      expect.arrayContaining([
+        `totp_setup:${ACCOUNT_ID}`,
+        `webauthn_reg:${ACCOUNT_ID}`,
+        `mfa_fail:${ACCOUNT_ID}`,
+        `combat:match:${ACCOUNT_ID}`,
+      ]),
+    );
+    expect(
+      deletedKeys.filter((key) =>
+        key.startsWith(`ai:devkit:budget:${ACCOUNT_ID}:`),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('still revokes the sessions and writes the audit row when Redis cleanup fails', async () => {
+    const harness = buildHarness();
+    harness.delKeys.mockRejectedValue(new Error('redis down'));
+
+    const result = await harness.service.deleteAccount(ACCOUNT_ID, 'raw-sid');
+
+    expect(result.message).toContain('LGPD');
+
+    expect(harness.revokeAllForAccount).toHaveBeenCalledWith(ACCOUNT_ID);
+    expect(harness.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'lgpd.account.delete',
+        outcome: 'SUCCESS',
+      }),
+    );
+    expect(harness.emitEvent).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('"redis"'),
+      expect.objectContaining({ errorCode: 'LGPD_CLEANUP_STEP_FAILED' }),
+    );
+  });
+
+  it('still deletes the Redis keys when revoking the sessions fails', async () => {
+    const harness = buildHarness();
+    harness.revokeAllForAccount.mockRejectedValue(new Error('redis timeout'));
+
+    await harness.service.deleteAccount(ACCOUNT_ID);
+
+    expect(harness.delKeys).toHaveBeenCalledTimes(1);
+    expect(harness.record).toHaveBeenCalledTimes(1);
+  });
 });
+
+function buildHarness() {
+  const delKeys = jest.fn().mockResolvedValue(1);
+  const revokeAllForAccount = jest.fn().mockResolvedValue(undefined);
+  const record = jest.fn().mockResolvedValue(undefined);
+  const emitEvent = jest.fn();
+  const service = new AccountGdprService(
+    {
+      findBookContentKeysByAccount: jest.fn().mockResolvedValue([]),
+      deleteAccountById: jest.fn().mockResolvedValue(true),
+    } as unknown as AccountRepository,
+    { delKeys } as unknown as RedisService,
+    {
+      sha256Hex: (value: string) => `sha:${value}`,
+    } as unknown as CryptoService,
+    {
+      revokeByRawSid: jest.fn().mockResolvedValue(undefined),
+      revokeAllForAccount,
+    } as unknown as SessionService,
+    { record } as unknown as AuditTrailService,
+    undefined,
+    { emitEvent } as unknown as StructuredLoggerService,
+  );
+  return { service, delKeys, revokeAllForAccount, record, emitEvent };
+}

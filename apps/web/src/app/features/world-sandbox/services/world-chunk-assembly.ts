@@ -20,7 +20,7 @@ export {
   recordChunkBuild,
   updateHeading,
 } from './world-chunk-schedule.model';
-import { createTerrainMesh } from './world-far-terrain';
+import { createTerrainMesh } from './world-terrain-surface.mesh';
 import { withBorderSkirts } from './world-far-terrain.model';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 import type { NatureKit } from './world-nature-kit.view';

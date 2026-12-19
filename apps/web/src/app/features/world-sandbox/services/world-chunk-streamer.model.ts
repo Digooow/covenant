@@ -1,0 +1,68 @@
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type {
+  LoadedChunk,
+  ReadyChunkPayload,
+  StreamerContext,
+  StreamerPerfCounters,
+} from './world-chunk-assembly';
+import type { WorldFarTerrain } from './world-far-terrain';
+import type { WorldGenPool } from './world-gen.pool';
+import type { ChunkKey } from './world-hex-chunk.model';
+import type { NatureKit } from './world-nature-kit.view';
+import type { WorldStreamerPerfStats } from './world-perf-probe';
+import type { ShadowRemover } from './world-scenery.view';
+import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
+import type { WorldViewProfile } from './world-view-profile.model';
+
+/** Orçamentos e raios do streaming de pedaços do mundo (constantes, tipos e estado). */
+export const WORLD_STREAMING = {
+  VIEW_RADIUS_CHUNKS: 2,
+  UNLOAD_MARGIN_CHUNKS: 1,
+  ACTIVE_PHYSICS_RADIUS_CHUNKS: 1,
+  BUILDS_PER_FRAME: 1,
+  WARMUP_CHUNKS: 9,
+  WARMUP_APPLIES_PER_FRAME: 1,
+  FRAME_BUDGET_MS: 2,
+  SCENERY_FLUSHES_PER_FRAME: 1,
+  TREE_FADE_BAND_M: 44,
+  TREE_FADE_WIDE_END_M: 185,
+  TREE_FADE_BASE_END_M: 120,
+} as const;
+
+export interface WorldChunkStreamer {
+  readonly prime: (x: number, z: number) => void;
+  readonly update: (x: number, z: number) => void;
+  readonly loadedCount: () => number;
+  readonly farTileCount: () => number;
+  readonly perfStats: () => WorldStreamerPerfStats;
+  readonly resetPerf: () => void;
+  readonly useNatureKit: (kit: NatureKit) => void;
+  readonly terrainMaterial: StandardMaterial;
+  readonly dispose: () => void;
+}
+
+export interface WorldChunkStreamerOptions {
+  readonly terrainTextureSize?: number;
+  readonly terrainAnisotropy?: number;
+  readonly view?: WorldViewProfile;
+  readonly viewRadiusChunks?: number;
+  readonly pool?: WorldGenPool;
+  readonly removeShadow?: ShadowRemover;
+}
+
+export interface StreamerState {
+  readonly context: StreamerContext;
+  readonly pool: WorldGenPool | null;
+  readonly viewRadiusChunks: number;
+  readonly batcher: WorldSceneryBatcher;
+  readonly loaded: Map<string, LoadedChunk>;
+  readonly pending: Map<string, () => void>;
+  readonly readyQueue: ReadyChunkPayload[];
+  readonly far: WorldFarTerrain;
+  readonly perf: StreamerPerfCounters;
+  lastX: number;
+  lastZ: number;
+  headingX: number;
+  headingZ: number;
+  readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
+}

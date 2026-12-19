@@ -75,7 +75,13 @@ export function warmNatureKitShaders(scene: Scene, kit: NatureKit): void {
 }
 
 /** Tipos que aparecem na faixa das árvores (altos ou sem faixa própria no catálogo). */
-const TREE_REVEAL_KINDS: readonly SceneryKind[] = ['tree', 'pine', 'deadTree', 'rock', 'boulder'];
+const TREE_REVEAL_KINDS: ReadonlySet<SceneryKind> = new Set([
+  'tree',
+  'pine',
+  'deadTree',
+  'rock',
+  'boulder',
+]);
 
 /**
  * Encaixa toda a natureza no limite seguro do streaming: árvores e pedras se
@@ -87,7 +93,7 @@ export function applyNatureReveal(kit: NatureKit, revealM: number): void {
   const applyGroup = (group: NatureKitTemplates) => {
     for (const kind of SCENERY_KINDS) {
       const catalog = NATURE_FADE_RANGES_M[kind];
-      const [startM, endM] = TREE_REVEAL_KINDS.includes(kind)
+      const [startM, endM] = TREE_REVEAL_KINDS.has(kind)
         ? [treeStartM, treeEndM]
         : clampRevealRange(catalog ?? [treeStartM, treeEndM], revealM);
       for (const mesh of group[kind]) setNatureRevealRange(mesh.material, startM, endM);

@@ -66,6 +66,19 @@ describe('World far terrain', () => {
     dispose();
   });
 
+  it('reports settled only when no tile waits for a rebuild', () => {
+    const { far, dispose } = setup();
+    far.follow({ cx: 1, cz: 1 }, false);
+    expect(far.isSettled()).toBe(false);
+    far.follow({ cx: 1, cz: 1 });
+    expect(far.isSettled()).toBe(true);
+    far.markChunkChanged({ cx: 1, cz: 1 });
+    expect(far.isSettled()).toBe(false);
+    far.follow({ cx: 1, cz: 1 });
+    expect(far.isSettled()).toBe(true);
+    dispose();
+  });
+
   it('moves the rings with the player and releases everything on dispose', () => {
     const { far, farMeshes, dispose } = setup();
     far.follow({ cx: 1, cz: 1 });

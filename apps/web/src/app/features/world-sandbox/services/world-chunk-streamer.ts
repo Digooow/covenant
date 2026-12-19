@@ -107,9 +107,24 @@ function applyChunkStep(state: StreamerState, center: ChunkKey): boolean {
   return false;
 }
 
+function isSameChunk(a: ChunkKey | null, b: ChunkKey): boolean {
+  return a !== null && a.cx === b.cx && a.cz === b.cz;
+}
+
+/** Mesmo pedaço do último quadro ocioso, sem filas e com o terreno distante assentado. */
+function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
+  return (
+    isSameChunk(state.idleCenter, center) &&
+    state.readyQueue.length === 0 &&
+    state.pending.size === 0 &&
+    state.far.isSettled()
+  );
+}
+
 function syncChunksAround(state: StreamerState, x: number, z: number): void {
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
+  if (canSkipFrame(state, center)) return;
   let didHeavyWork = applyChunkStep(state, center);
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
@@ -132,10 +147,13 @@ function syncChunksAround(state: StreamerState, x: number, z: number): void {
     });
   }
   const flushed = didHeavyWork ? 0 : state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME);
-  state.far.follow(center, !didHeavyWork && flushed === 0);
+  const quiet = !didHeavyWork && flushed === 0;
+  state.far.follow(center, quiet);
+  state.idleCenter = quiet ? center : null;
 }
 
 function primeSpawnChunk(state: StreamerState, x: number, z: number): void {
+  state.idleCenter = null;
   state.lastX = x;
   state.lastZ = z;
   const center = chunkKeyAt(state.context.layout, x, z);
@@ -182,6 +200,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       applyTreeFadeRange(kit, treeFadeEndM - WORLD_STREAMING.TREE_FADE_BAND_M, treeFadeEndM);
       context.nature = kit;
       batcher.markAllDirty();
+      state.idleCenter = null;
     },
     terrainMaterial: context.material,
     dispose: () => {
@@ -248,6 +267,7 @@ export function createWorldChunkStreamer(
     lastZ: spawn.z,
     headingX: 0,
     headingZ: 1,
+    idleCenter: null,
     wantedAround: createWantedChunksReader(radius),
   };
   return buildStreamerHandle(state);

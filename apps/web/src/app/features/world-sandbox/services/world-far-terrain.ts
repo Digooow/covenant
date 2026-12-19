@@ -23,6 +23,8 @@ export interface WorldFarTerrain {
   readonly markChunkChanged: (chunk: ChunkKey) => void;
   readonly tileCount: () => number;
   readonly lastRebuildMs: () => number;
+  /** Sem tile sujo, pronto para aplicar ou esperando o worker: nada a fazer até algo mudar. */
+  readonly isSettled: () => boolean;
   readonly dispose: () => void;
 }
 
@@ -78,6 +80,12 @@ class FarTerrainRing {
     let active = 0;
     for (const tile of this.tiles.values()) if (tile.mesh) active += 1;
     return active;
+  }
+
+  isSettled(): boolean {
+    if (this.dirty.size > 0 || this.ready.length > 0) return false;
+    for (const tile of this.tiles.values()) if (tile.cancelPending) return false;
+    return true;
   }
 
   markChunkChanged(chunk: ChunkKey): void {
@@ -260,6 +268,7 @@ export function createWorldFarTerrain(
     markChunkChanged: (chunk) => rings[0]?.markChunkChanged(chunk),
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),
     lastRebuildMs: () => lastRebuildDurationMs,
+    isSettled: () => rings.every((ring) => ring.isSettled()),
     dispose: () => {
       for (const ring of rings) ring.dispose();
     },

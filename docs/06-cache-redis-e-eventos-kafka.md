@@ -14,7 +14,7 @@ O **Redis 7** atua como camada em memória de baixíssima latência (`< 5ms`) co
 | **Idempotência Kafka** | `idemp:{consumerGroup}:{eventId}` | `SET ... NX EX 86400` (com rollback no `catch`) | `24h` |
 | **Presença de Avatares (`WorldPresenceStore`)** | `world:presence:{mapId}` (accountId -> estado JSON) + `world:presence:{mapId}:seen` (heartbeat ms) | Hash + Sorted Set via Lua atômico (upsert, snapshot com poda, remoção); hash tag `{mapId}` mantém o mesmo slot no Upstash/Cluster | `45s` por heartbeat, escrita coalescida a cada `500ms` |
 | **Última Posição no Mundo (`WorldLastPositionStore`)** | `world:last-position:{mapId}:{accountId}` (JSON `{x,y,z}`) | `SET ... EX` com TTL de `30` dias, gravado a cada `5s` de movimento e na saída do mapa; validado por `WorldVector3Schema` na leitura | Faz o jogador voltar ao ponto onde parou; posição fora da área ou abaixo do terreno cai no ponto de spawn |
-| **Combate (Roadmap `MEL-14`)** | `combat:room:{matchId}` | Hash / Sorted Set | `45s` por heartbeat |
+| **Combate em tempo real (Roadmap `MEL-43`)** | Definido no [GDD do combate](design-de-jogo/combate-em-tempo-real.md) (estado de criaturas e vitais por região do mapa) | Hash | Curto, renovado pelo laço de simulação |
 
 ---
 

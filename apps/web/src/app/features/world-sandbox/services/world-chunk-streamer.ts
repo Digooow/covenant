@@ -28,7 +28,8 @@ import {
   chunkKeyAt,
   createWantedChunksReader,
 } from './world-hex-chunk.model';
-import { applyTreeFadeRange } from './world-nature-kit.view';
+import { applyNatureReveal } from './world-nature-kit.view';
+import { worldNatureRevealM } from './world-atmosphere.model';
 import {
   type ShadowCaster,
   createSceneryTemplates,
@@ -175,10 +176,7 @@ function primeSpawnChunk(state: StreamerState, x: number, z: number): void {
 
 function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
   const { loaded, pending, readyQueue, batcher, far, perf, context, viewRadiusChunks } = state;
-  const treeFadeEndM =
-    viewRadiusChunks >= 3
-      ? WORLD_STREAMING.TREE_FADE_WIDE_END_M
-      : WORLD_STREAMING.TREE_FADE_BASE_END_M;
+  const revealM = worldNatureRevealM(context.layout, viewRadiusChunks);
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
     update: (x, z) => syncChunksAround(state, x, z),
@@ -197,7 +195,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       perf.lastColliderMs = 0;
     },
     useNatureKit: (kit) => {
-      applyTreeFadeRange(kit, treeFadeEndM - WORLD_STREAMING.TREE_FADE_BAND_M, treeFadeEndM);
+      applyNatureReveal(kit, revealM);
       context.nature = kit;
       batcher.markAllDirty();
       state.idleCenter = null;

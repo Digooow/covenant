@@ -3,6 +3,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
 import { WORLD_VIEW_PROFILES, worldViewDistances } from './world-view-profile.model';
+import { worldNatureRadiusChunks } from './world-atmosphere.model';
 import type { WorldFrameParts } from './world-frame-step';
 import { createWorldGenPool } from './world-gen.pool';
 import { createGrassField } from './world-grass-field.view';
@@ -101,7 +102,7 @@ export function createWorldGround(
     terrainTextureSize,
     terrainAnisotropy: TERRAIN_ANISOTROPY[tier],
     view,
-    viewRadiusChunks: tier === 'lite' || coarsePointer ? 2 : 3,
+    viewRadiusChunks: worldNatureRadiusChunks(tier, coarsePointer),
     pool,
     removeShadow: shadows.remove,
   });

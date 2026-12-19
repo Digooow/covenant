@@ -24,9 +24,6 @@ export const WORLD_STREAMING = {
   WARMUP_APPLIES_PER_FRAME: 1,
   FRAME_BUDGET_MS: 2,
   SCENERY_FLUSHES_PER_FRAME: 1,
-  TREE_FADE_BAND_M: 44,
-  TREE_FADE_WIDE_END_M: 185,
-  TREE_FADE_BASE_END_M: 120,
 } as const;
 
 export interface WorldChunkStreamer {

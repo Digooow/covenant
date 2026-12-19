@@ -1,7 +1,9 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { setFoliageFadeRange } from './world-foliage.material';
+import { clampRevealRange, treeRevealRange } from './world-atmosphere.model';
+import { NATURE_FADE_RANGES_M } from './world-nature-kit.catalog';
+import { setNatureRevealRange } from './world-nature-reveal.plugin';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 export type NatureKitTemplates = Readonly<Record<SceneryKind, readonly Mesh[]>>;
@@ -72,12 +74,29 @@ export function warmNatureKitShaders(scene: Scene, kit: NatureKit): void {
   }
 }
 
-const TREE_FADE_KINDS: readonly SceneryKind[] = ['tree', 'pine', 'deadTree'];
+/** Tipos que aparecem na faixa das árvores (altos ou sem faixa própria no catálogo). */
+const TREE_REVEAL_KINDS: ReadonlySet<SceneryKind> = new Set([
+  'tree',
+  'pine',
+  'deadTree',
+  'rock',
+  'boulder',
+]);
 
-export function applyTreeFadeRange(kit: NatureKit, startM: number, endM: number): void {
+/**
+ * Encaixa toda a natureza no limite seguro do streaming: árvores e pedras se
+ * dissolvem na faixa que termina em `revealM`, e as faixas menores do catálogo
+ * (arbusto, samambaia, grama) nunca passam desse limite.
+ */
+export function applyNatureReveal(kit: NatureKit, revealM: number): void {
+  const [treeStartM, treeEndM] = treeRevealRange(revealM);
   const applyGroup = (group: NatureKitTemplates) => {
-    for (const kind of TREE_FADE_KINDS) {
-      for (const mesh of group[kind]) setFoliageFadeRange(mesh.material, startM, endM);
+    for (const kind of SCENERY_KINDS) {
+      const catalog = NATURE_FADE_RANGES_M[kind];
+      const [startM, endM] = TREE_REVEAL_KINDS.has(kind)
+        ? [treeStartM, treeEndM]
+        : clampRevealRange(catalog ?? [treeStartM, treeEndM], revealM);
+      for (const mesh of group[kind]) setNatureRevealRange(mesh.material, startM, endM);
     }
   };
   applyGroup(kit);

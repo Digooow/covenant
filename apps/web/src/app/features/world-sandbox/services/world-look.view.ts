@@ -5,7 +5,6 @@ import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 
 export const WORLD_LOOK = {
-  HAZE_DENSITY: 0.0005,
   MSAA_SAMPLES: { ultra: 4, balanced: 2, lite: 1 },
   EXPOSURE: 1.04,
   CONTRAST: 1.1,
@@ -25,10 +24,14 @@ export interface WorldLook {
 
 const NO_LOOK: WorldLook = { dispose: () => undefined };
 
-export function applyWorldHaze(scene: Scene, tier: HardwareTier): void {
-  if (tier === 'lite') return;
+/**
+ * Neblina exponencial em todos os níveis: é a única fórmula que os shaders de
+ * folhagem e grama também aplicam, então árvores, grama e chão somem juntos
+ * no céu (com a linear, o lite deixava as árvores sem neblina nenhuma).
+ */
+export function applyWorldHaze(scene: Scene, density: number): void {
   scene.fogMode = Scene.FOGMODE_EXP;
-  scene.fogDensity = WORLD_LOOK.HAZE_DENSITY;
+  scene.fogDensity = density;
 }
 
 function warmCurves(): ColorCurves {

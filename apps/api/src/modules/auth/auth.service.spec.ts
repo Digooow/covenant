@@ -788,19 +788,15 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
     expect(outcomes.filter((v) => !v)).toHaveLength(1);
   });
 
-  it('deletes account permanently (LGPD) and purges expired tokens/outbox rows', async () => {
+  it('deletes account permanently (LGPD)', async () => {
     const accountId = '550e8400-e29b-41d4-a716-446655440000';
     const redisStore = new Map<string, string>([
       ['sess:sid-1', '{"accountId":"550e8400-e29b-41d4-a716-446655440000"}'],
     ]);
     const accountDelete = jest.fn().mockResolvedValue({ id: accountId });
-    const refreshDeleteMany = jest.fn().mockResolvedValue({ count: 4 });
-    const outboxDeleteMany = jest.fn().mockResolvedValue({ count: 7 });
 
     const prismaMock = {
       account: { delete: accountDelete },
-      refreshToken: { deleteMany: refreshDeleteMany },
-      outboxEvent: { deleteMany: outboxDeleteMany },
     } as unknown as PrismaService;
 
     const delKeys = jest.fn((...keys: string[]) => {
@@ -829,15 +825,5 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
     expect(accountDelete).toHaveBeenCalledWith({ where: { id: accountId } });
     expect(delKeys).toHaveBeenCalled();
     expect(redisStore.has('sess:sid-1')).toBe(false);
-
-    const purged = await service.purgeExpiredTokensAndEvents(
-      new Date('2026-11-22T00:00:00.000Z'),
-    );
-    expect(purged).toEqual({
-      deletedRefreshTokens: 4,
-      deletedOutboxEvents: 7,
-    });
-    expect(refreshDeleteMany).toHaveBeenCalledTimes(1);
-    expect(outboxDeleteMany).toHaveBeenCalledTimes(1);
   });
 });

@@ -97,6 +97,33 @@ describe('BookRepository', () => {
     expect(prisma.book.create).not.toHaveBeenCalled();
   });
 
+  it('locks the account row before counting drafts', async () => {
+    const order: string[] = [];
+    prisma.$queryRaw.mockImplementation((() => {
+      order.push('lock');
+      return Promise.resolve([{ id: ACCOUNT_ID }]);
+    }) as never);
+    prisma.book.count.mockImplementation((() => {
+      order.push('count');
+      return Promise.resolve(0);
+    }) as never);
+    prisma.book.create.mockResolvedValue(createPersistedBookFixture() as never);
+
+    await repository.createDraft({
+      bookId: BOOK_ID,
+      accountId: ACCOUNT_ID,
+      ...SNAPSHOT,
+    });
+
+    const [strings, lockedId] = prisma.$queryRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+    ];
+    expect(strings.join('?')).toContain('FOR UPDATE');
+    expect(lockedId).toBe(ACCOUNT_ID);
+    expect(order).toEqual(['lock', 'count']);
+  });
+
   it('creates drafts inside the limit', async () => {
     prisma.book.count.mockResolvedValue(0);
     prisma.book.create.mockResolvedValue(createPersistedBookFixture() as never);

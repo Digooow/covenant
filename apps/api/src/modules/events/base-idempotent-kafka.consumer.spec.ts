@@ -99,6 +99,9 @@ describe('BaseIdempotentKafkaConsumer', () => {
       topic: 'covenant.test.events.v1',
       fromBeginning: false,
     });
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({ autoCommit: true }),
+    );
 
     const eventId = '550e8400-e29b-41d4-a716-446655440123';
     await messageHandler?.({

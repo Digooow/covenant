@@ -93,4 +93,30 @@ describe('WorldEventsConsumerService idempotency & DLQ', () => {
       'covenant-world-ticker.'.length + 64,
     );
   });
+
+  it('não grava offset do ticker, para o grupo da réplica antiga não ficar órfão', async () => {
+    const run = jest.fn().mockResolvedValue(undefined);
+    const consumer = new WorldEventsConsumerService(
+      {
+        createConsumer: jest.fn(() => ({
+          connect: jest.fn().mockResolvedValue(undefined),
+          subscribe: jest.fn().mockResolvedValue(undefined),
+          run,
+          disconnect: jest.fn().mockResolvedValue(undefined),
+        })),
+      } as unknown as KafkaService,
+      {} as RedisService,
+      {} as WorldGateway,
+      { get: jest.fn(() => 'production') } as unknown as ConfigService<
+        ApiEnvConfig,
+        true
+      >,
+      new StructuredLoggerService(),
+    );
+
+    await consumer.onModuleInit();
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({ autoCommit: false }),
+    );
+  });
 });

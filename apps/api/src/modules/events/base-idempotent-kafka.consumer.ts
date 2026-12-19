@@ -32,6 +32,12 @@ export interface IdempotentKafkaConsumerOptions<
   readonly duplicateLogPrefix: string;
   readonly decodeErrorMessage?: string;
   readonly redactDlqPayload?: boolean;
+  /**
+   * `false` não grava offset no Kafka: o grupo some quando a réplica sai, em
+   * vez de ficar órfão com lag crescente. Só para consumidores que só querem
+   * eventos novos (o ticker do mundo, um grupo por réplica).
+   */
+  readonly commitOffsets?: boolean;
 }
 
 export abstract class BaseIdempotentKafkaConsumer<

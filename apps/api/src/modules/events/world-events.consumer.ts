@@ -57,6 +57,9 @@ export class WorldEventsConsumerService extends BaseIdempotentKafkaConsumer<Worl
         contextName: WorldEventsConsumerService.name,
         schema: WorldTickerEventSchema,
         duplicateLogPrefix: 'Duplicate Kafka event skipped',
+        // O nome do grupo muda a cada deploy (hostname); sem offset gravado o
+        // grupo antigo some em vez de somar lag no painel admin.
+        commitOffsets: false,
       },
       telemetry,
     );

@@ -14,6 +14,7 @@ import {
 } from './redis-admin.util';
 import {
   type ThrottleRecord,
+  assertPipelineSucceeded,
   createLazyRedisClient,
   createThrottledErrorReporter,
   parseRedisJson,
@@ -89,10 +90,7 @@ export class RedisService
   }
 
   async getString(key: string): Promise<string | null> {
-    return this.traceRedis('get', async () => {
-      await this.ensureConnected();
-      return this.client.get(key);
-    });
+    return this.runCommand('get', (client) => client.get(key));
   }
 
   async setStringEx(
@@ -100,10 +98,9 @@ export class RedisService
     ttlSeconds: number,
     value: string,
   ): Promise<void> {
-    await this.traceRedis('setex', async () => {
-      await this.ensureConnected();
-      await this.client.set(key, value, 'EX', ttlSeconds);
-    });
+    await this.runCommand('setex', (client) =>
+      client.set(key, value, 'EX', ttlSeconds),
+    );
   }
 
   async setStringNxEx(
@@ -111,28 +108,21 @@ export class RedisService
     ttlSeconds: number,
     value: string,
   ): Promise<boolean> {
-    return this.traceRedis('setnx', async () => {
-      await this.ensureConnected();
-      const res = await this.client.set(key, value, 'EX', ttlSeconds, 'NX');
-      return res === 'OK';
-    });
+    const res = await this.runCommand('setnx', (client) =>
+      client.set(key, value, 'EX', ttlSeconds, 'NX'),
+    );
+    return res === 'OK';
   }
 
   async delKeys(...keys: string[]): Promise<number> {
     if (keys.length === 0) {
       return 0;
     }
-    return this.traceRedis('del', async () => {
-      await this.ensureConnected();
-      return this.client.del(...keys);
-    });
+    return this.runCommand('del', (client) => client.del(...keys));
   }
 
   async consumeString(key: string): Promise<string | null> {
-    return this.traceRedis('getdel', async () => {
-      await this.ensureConnected();
-      return this.client.getdel(key);
-    });
+    return this.runCommand('getdel', (client) => client.getdel(key));
   }
 
   async consumeJson<T>(key: string): Promise<T | null> {
@@ -145,29 +135,28 @@ export class RedisService
     member: string,
     ttlSeconds: number,
   ): Promise<void> {
-    await this.ensureConnected();
-    const pipeline = this.client.multi();
-    pipeline.sadd(key, member);
-    pipeline.expire(key, ttlSeconds);
-    await pipeline.exec();
+    const results = await this.runCommand('multi.sadd_expire', (client) => {
+      const pipeline = client.multi();
+      pipeline.sadd(key, member);
+      pipeline.expire(key, ttlSeconds);
+      return pipeline.exec();
+    });
+    assertPipelineSucceeded(results, 'sadd_expire');
   }
 
   async getSetMembers(key: string): Promise<string[]> {
-    await this.ensureConnected();
-    return this.client.smembers(key);
+    return this.runCommand('smembers', (client) => client.smembers(key));
   }
 
   async removeSetMembers(key: string, ...members: string[]): Promise<void> {
     if (members.length === 0) {
       return;
     }
-    await this.ensureConnected();
-    await this.client.srem(key, ...members);
+    await this.runCommand('srem', (client) => client.srem(key, ...members));
   }
 
   async getJson<T>(key: string): Promise<T | null> {
-    await this.ensureConnected();
-    const raw = await this.client.get(key);
+    const raw = await this.getString(key);
     return parseRedisJson<T>(raw);
   }
 
@@ -176,8 +165,7 @@ export class RedisService
     ttlSeconds: number,
     value: unknown,
   ): Promise<void> {
-    await this.ensureConnected();
-    await this.client.set(key, JSON.stringify(value), 'EX', ttlSeconds);
+    await this.setStringEx(key, ttlSeconds, JSON.stringify(value));
   }
 
   async acquireIdempotencyLock(
@@ -185,10 +173,11 @@ export class RedisService
     eventId: string,
     ttlSeconds = 86400,
   ): Promise<boolean> {
-    await this.ensureConnected();
-    const key = idempotencyLockKey(consumerGroup, eventId);
-    const result = await this.client.set(key, '1', 'EX', ttlSeconds, 'NX');
-    return result === 'OK';
+    return this.setStringNxEx(
+      idempotencyLockKey(consumerGroup, eventId),
+      ttlSeconds,
+      '1',
+    );
   }
 
   async releaseIdempotencyLock(
@@ -202,10 +191,9 @@ export class RedisService
     key: string,
     ttlSeconds: number,
   ): Promise<number> {
-    return this.traceRedis('eval.incr_ttl', async () => {
-      await this.ensureConnected();
-      return evalIncrementWithTtl(this.client, key, ttlSeconds);
-    });
+    return this.runCommand('eval.incr_ttl', (client) =>
+      evalIncrementWithTtl(client, key, ttlSeconds),
+    );
   }
 
   async incrementByWithTtl(
@@ -218,10 +206,9 @@ export class RedisService
       const current = await this.getString(key);
       return current ? Number(current) || 0 : 0;
     }
-    return this.traceRedis('eval.incrby_ttl', async () => {
-      await this.ensureConnected();
-      return evalIncrementByWithTtl(this.client, key, safeDelta, ttlSeconds);
-    });
+    return this.runCommand('eval.incrby_ttl', (client) =>
+      evalIncrementByWithTtl(client, key, safeDelta, ttlSeconds),
+    );
   }
 
   async evalScript(
@@ -230,14 +217,9 @@ export class RedisService
     keys: readonly string[],
     args: readonly string[],
   ): Promise<unknown> {
-    return this.traceRedis(`eval.${operation}`, async () => {
-      await this.ensureConnected();
-      return this.client.eval(script, keys.length, ...keys, ...args);
-    });
-  }
-
-  private traceRedis<T>(operation: string, fn: () => Promise<T>): Promise<T> {
-    return traceRedisOperation(this.telemetry, operation, fn);
+    return this.runCommand(`eval.${operation}`, (client) =>
+      client.eval(script, keys.length, ...keys, ...args),
+    );
   }
 
   async incrementThrottle(
@@ -246,25 +228,35 @@ export class RedisService
     limit: number,
     blockDurationMs: number,
   ): Promise<ThrottleRecord> {
-    await this.ensureConnected();
-    return evalThrottle(this.client, { key, ttlMs, limit, blockDurationMs });
+    return this.runCommand('eval.throttle', (client) =>
+      evalThrottle(client, { key, ttlMs, limit, blockDurationMs }),
+    );
   }
 
   async inspectAdminSummary(
     prefixes: readonly string[],
     query: AdminRedisQuery,
   ): Promise<AdminRedisSummaryResponse> {
-    await this.ensureConnected();
-    return collectRedisAdminSummary({
-      client: this.client,
-      prefixes,
-      query,
-    });
+    return this.runCommand('scan.admin_summary', (client) =>
+      collectRedisAdminSummary({ client, prefixes, query }),
+    );
   }
 
   async unlinkCachePrefix(prefix: AdminRedisPurgeablePrefix): Promise<number> {
-    await this.ensureConnected();
-    return unlinkRedisKeysByPrefix(this.client, prefix);
+    return this.runCommand('unlink.prefix', (client) =>
+      unlinkRedisKeysByPrefix(client, prefix),
+    );
+  }
+
+  /** Conecta sob demanda e registra o span `redis.<operação>` na telemetria. */
+  private runCommand<T>(
+    operation: string,
+    command: (client: Redis) => Promise<T>,
+  ): Promise<T> {
+    return traceRedisOperation(this.telemetry, operation, async () => {
+      await this.ensureConnected();
+      return command(this.client);
+    });
   }
 
   async onModuleDestroy(): Promise<void> {

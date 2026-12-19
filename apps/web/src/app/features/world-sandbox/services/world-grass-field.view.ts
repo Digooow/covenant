@@ -37,12 +37,13 @@ export interface GrassField {
   readonly dispose: () => void;
 }
 
-function refreshWanted(state: GrassFieldState, x: number, z: number): void {
+/** Devolve true quando recalculou os tiles desejados (o jogador andou o bastante). */
+function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
   if (
     state.cachedWanted.length > 0 &&
     Math.hypot(x - state.lastScanX, z - state.lastScanZ) < GRASS_STREAMING.MIN_MOVE_RECOMPUTE_M
   ) {
-    return;
+    return false;
   }
   state.lastScanX = x;
   state.lastScanZ = z;
@@ -52,6 +53,21 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): void {
   }));
   state.cachedWantedKeys = new Set(
     state.cachedWanted.flatMap(({ entries }) => entries.map((e) => e.key)),
+  );
+  return true;
+}
+
+/**
+ * Tudo assentado: nada na fila, nada no worker, os tiles carregados são exatamente os desejados
+ * e nenhum setor espera remontagem. Nesse estado o update inteiro não faria nada.
+ */
+export function isGrassSettled(state: GrassFieldState): boolean {
+  return (
+    state.ready.length === 0 &&
+    state.pending.size === 0 &&
+    state.tiles.size === state.cachedWantedKeys.size &&
+    state.dirtySectors.size === 0 &&
+    !state.nearFlowersDirty
   );
 }
 
@@ -184,7 +200,8 @@ export function createGrassField(
   return {
     prime: (x, z) => primeGrassField(state, x, z, pool),
     update: (x, z) => {
-      refreshWanted(state, x, z);
+      const rescanned = refreshWanted(state, x, z);
+      if (!rescanned && isGrassSettled(state)) return;
       const asyncMode = Boolean(pool?.isActive());
       if (asyncMode && pool) updateGrassAsync(state, pool);
       else updateGrassSync(state);

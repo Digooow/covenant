@@ -17,6 +17,7 @@ function createTestScene(): { readonly scene: Scene; readonly dispose: () => voi
 }
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+const SETTLE_FRAME_LIMIT = 400;
 
 describe('Grass field view', () => {
   it('orders wanted tiles from the nearest outwards', () => {
@@ -44,6 +45,25 @@ describe('Grass field view', () => {
     field.prime?.(-309, 20);
     expect(field.tileCount()).toBeGreaterThan(GRASS_STREAMING.BUILDS_PER_FRAME * 2);
     expect(scene.meshes.some((mesh) => mesh.name.startsWith('world-grass-'))).toBe(true);
+    dispose();
+  });
+
+  it('keeps the settled field untouched while the player stands still and resumes on a walk', () => {
+    const { scene, dispose } = createTestScene();
+    const field = createGrassField(scene, layout, 'lite');
+    let previous = -1;
+    for (let frame = 0; frame < SETTLE_FRAME_LIMIT && field.tileCount() !== previous; frame += 1) {
+      previous = field.tileCount();
+      field.update(-309, 20);
+    }
+    const grassMeshes = () => scene.meshes.filter((mesh) => mesh.name.startsWith('world-grass-'));
+    const settledMeshes = grassMeshes();
+    field.update(-309, 20);
+    field.update(-309.1, 20);
+    expect(field.tileCount()).toBe(previous);
+    expect(grassMeshes()).toEqual(settledMeshes);
+    field.update(-309 + NEAR_GRID.tileM * 3, 20);
+    expect(grassMeshes()).not.toEqual(settledMeshes);
     dispose();
   });
 

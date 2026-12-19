@@ -23,6 +23,7 @@ import {
 import { CryptoService } from '../../common/security/crypto.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { RedisService } from '../../infra/redis.service';
+import { webauthnRegistrationKey } from './account-redis-keys';
 import { AccountSessionIssuer } from './account-session-issuer.service';
 import {
   type PasskeyAssertionRecord,
@@ -115,7 +116,7 @@ export class PasskeyService {
     });
 
     await this.redis.setStringEx(
-      `webauthn_reg:${accountId}`,
+      webauthnRegistrationKey(accountId),
       CHALLENGE_TTL_SEC,
       options.challenge,
     );
@@ -127,7 +128,7 @@ export class PasskeyService {
     input: PasskeyRegisterVerifyInput,
   ): Promise<PasskeySummary> {
     const expectedChallenge = await this.redis.consumeString(
-      `webauthn_reg:${accountId}`,
+      webauthnRegistrationKey(accountId),
     );
     if (!expectedChallenge) {
       throw new BadRequestException(

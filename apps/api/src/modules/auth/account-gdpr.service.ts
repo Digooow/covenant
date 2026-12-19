@@ -11,10 +11,21 @@ import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { RedisService } from '../../infra/redis.service';
 import { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
+import { combatMatchKey } from '../combat/combat-match.store';
+import { devkitBudgetKey } from '../devkit-agent/devkit-agent-security.service';
 import { buildLastPositionKey } from '../world/world-last-position.store';
+import {
+  mfaFailKey,
+  totpSetupKey,
+  webauthnRegistrationKey,
+} from './account-redis-keys';
 import { AccountRepository } from './account.repository';
 import { SessionService } from './session.service';
 import { refreshGraceKey } from './refresh-grace.util';
+
+const DAY_MS = 86_400_000;
+
+type LgpdCleanupStep = 'sessions' | 'redis' | 's3';
 
 @Injectable()
 export class AccountGdprService {
@@ -105,9 +116,16 @@ export class AccountGdprService {
       throw new UnauthorizedException('Conta não encontrada.');
     }
 
-    await this.purgeAccountExternalState(accountId, bookKeys, rawRefreshToken);
-    await this.sessionService.revokeByRawSid(rawSid);
-    await this.sessionService.revokeAllForAccount(accountId);
+    // A conta já saiu do Postgres: daqui em diante nenhuma falha pode virar 500
+    // e pular os passos seguintes. Sessões primeiro, porque protegem a conta.
+    await this.runCleanupStep('sessions', async () => {
+      await this.sessionService.revokeByRawSid(rawSid);
+      await this.sessionService.revokeAllForAccount(accountId);
+    });
+    await this.runCleanupStep('redis', () =>
+      this.redis.delKeys(...this.accountRedisKeys(accountId, rawRefreshToken)),
+    );
+    await this.runCleanupStep('s3', () => this.deleteBookObjects(bookKeys));
     await this.auditTrail?.record({
       actorAccountId: null,
       actorRole,
@@ -122,23 +140,48 @@ export class AccountGdprService {
     };
   }
 
-  private async purgeAccountExternalState(
-    accountId: string,
-    bookKeys: readonly string[],
-    rawRefreshToken?: string,
+  private async runCleanupStep(
+    step: LgpdCleanupStep,
+    run: () => Promise<unknown>,
   ): Promise<void> {
-    // Mesma chave do WorldLastPositionStore (hash tag `{mapId}`): montada à mão,
-    // a chave sem chaves nunca casava e a posição sobrevivia à exclusão LGPD.
-    const keysToDelete = WORLD_MAP_IDS.map((mapId) =>
-      buildLastPositionKey(mapId, accountId),
-    );
-    if (rawRefreshToken) {
-      keysToDelete.push(
-        refreshGraceKey(this.crypto.sha256Hex(rawRefreshToken)),
+    try {
+      await run();
+    } catch (error) {
+      this.logger?.emitEvent(
+        'error',
+        `LGPD cleanup step "${step}" failed after the account was deleted: ${formatUnknownError(error)}`,
+        {
+          context: AccountGdprService.name,
+          errorCode: 'LGPD_CLEANUP_STEP_FAILED',
+        },
       );
     }
-    await this.redis.delKeys(...keysToDelete);
+  }
 
+  /** Tudo que fica no Redis com o id da conta, fora das sessões. */
+  private accountRedisKeys(
+    accountId: string,
+    rawRefreshToken?: string,
+  ): string[] {
+    const now = Date.now();
+    // Mesma chave do WorldLastPositionStore (hash tag `{mapId}`).
+    const keys = [
+      ...WORLD_MAP_IDS.map((mapId) => buildLastPositionKey(mapId, accountId)),
+      totpSetupKey(accountId),
+      webauthnRegistrationKey(accountId),
+      mfaFailKey(accountId),
+      combatMatchKey(accountId),
+      // O orçamento do Devkit vive 24 h: a chave de ontem ainda pode existir.
+      devkitBudgetKey(accountId, new Date(now)),
+      devkitBudgetKey(accountId, new Date(now - DAY_MS)),
+    ];
+    if (rawRefreshToken) {
+      keys.push(refreshGraceKey(this.crypto.sha256Hex(rawRefreshToken)));
+    }
+    return keys;
+  }
+
+  private async deleteBookObjects(bookKeys: readonly string[]): Promise<void> {
     const s3 = this.s3;
     if (bookKeys.length === 0 || !s3?.isEnabled()) {
       return;

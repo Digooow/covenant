@@ -17,6 +17,7 @@ import { CryptoService } from '../../common/security/crypto.service';
 import { RedisService } from '../../infra/redis.service';
 import { AccountSessionIssuer } from './account-session-issuer.service';
 import { AuthOutboxPublisher } from './auth-outbox-publisher.service';
+import { totpSetupKey } from './account-redis-keys';
 import { assertMfaNotLocked, recordMfaFailure } from './mfa-lockout.util';
 import {
   MfaTotpRepository,
@@ -68,7 +69,7 @@ export class MfaTotpService {
     });
 
     await this.redis.setStringEx(
-      this.setupKey(accountId),
+      totpSetupKey(accountId),
       SETUP_TTL_SEC,
       this.crypto.encryptString(secretBase32),
     );
@@ -86,7 +87,7 @@ export class MfaTotpService {
     traceId: string | null,
   ): Promise<TotpEnableResponse> {
     const encryptedPending = await this.redis.getString(
-      this.setupKey(accountId),
+      totpSetupKey(accountId),
     );
     if (!encryptedPending) {
       throw new BadRequestException(
@@ -130,7 +131,7 @@ export class MfaTotpService {
       outboxEvent,
     });
 
-    await this.redis.delKeys(this.setupKey(accountId));
+    await this.redis.delKeys(totpSetupKey(accountId));
 
     return TotpEnableResponseSchema.parse({
       message:
@@ -276,9 +277,5 @@ export class MfaTotpService {
       `backup:${accountId}`,
       normalizeBackupCode(rawCode),
     );
-  }
-
-  private setupKey(accountId: string): string {
-    return `totp_setup:${accountId}`;
   }
 }

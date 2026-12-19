@@ -227,7 +227,7 @@ Os contratos de query e resposta residem em [`admin.schemas.ts`](../packages/sha
 | :--- | :--- | :--- |
 | `GET /api/v1/admin/overview` | KPIs consolidados: total de contas, novos nas últimas 24h/7d/30d, verificados, MFA ativo, `charactersTotal`, `booksTotal`, `devkitThreadsTotal`, status do Outbox, memória Redis, lag Kafka e uptime da API. | `ADMIN` + `ops:admin` + `AdminMfaGuard` |
 | `GET /api/v1/admin/users?limit=20&offset=0&q=&role=&verified=` | Lista paginada de contas (`id`, `username`, `email` mascarado, `role`, `emailVerified`, `mfaEnabled`, contagem de `passkeys`/`oauthAccounts`/`characters`, `createdAt`). | Sem colunas de hash/segredo; grava `AuditLog`. |
-| `GET /api/v1/admin/database/summary?outboxStatus=&limit=20&offset=0` | Contagem exata das `12` tabelas do schema, lista paginada de `OutboxEvent` (`PENDING`/`PUBLISHED`/`FAILED`) e lista paginada de `AuditLog`. | Consultas tipadas via `AdminRepository` (zero `$queryRawUnsafe`). |
+| `GET /api/v1/admin/database/summary?outboxStatus=&limit=20&offset=0` | Contagem exata das `12` tabelas do schema, lista paginada de `OutboxEvent` (`PENDING`/`PUBLISHED`/`FAILED`; `limit`/`offset` valem só para ela) e os `limit` registros mais recentes de `AuditLog`, sem paginação. | Consultas tipadas via `AdminRepository` (zero `$queryRawUnsafe`). |
 | `POST /api/v1/admin/database/outbox/:eventId/retry` | Reenfileira um `OutboxEvent` com status `FAILED` resetando `status = 'PENDING'`, `processedAt = null` e `retryCount = 0` para o `OutboxRelayService` reprocessar. | Ação auditada + confirmação explícita na UI. |
 | `GET /api/v1/admin/redis/summary?prefix=world:&limit=25` | `DBSIZE`, uso de memória (`used_memory_human`), taxa hit/miss do Redis e contagem por prefixo sem expor valores sensíveis. | Cache curto para proteger cota Upstash. |
 | `DELETE /api/v1/admin/redis/cache` | Invalida chaves públicas em lote controlado (`SCAN` + `UNLINK` restrito a `world:presence:` / `world:last-position:`). | Exige confirmação na UI e grava `AuditLog`. |
@@ -248,7 +248,7 @@ Carregada em chunk lazy para não impactar o orçamento inicial (`750 kB` aviso 
    - `admin-console-page.component.ts` com 6 abas segmentadas usando tokens `--game-*` e primitivos `.cov-*`:
      1. **Visão Geral:** cards de métricas (Contas, Verificados, MFA, Personagens, Livros, Devkit Threads, Outbox, Redis, Kafka, Erros 5xx) + série diária dos últimos `14` dias.
      2. **Usuários & Contas:** busca, filtros (`role` e `verified`) e tabela paginada.
-     3. **Banco de Dados & Auditoria:** saúde das `12` tabelas, fila `OutboxEvent` filtrável por status, com botão **Reprocessar** (`FAILED`), e trilha `AuditLog`.
+     3. **Banco de Dados & Auditoria:** saúde das `12` tabelas, fila `OutboxEvent` filtrável por status, com botão **Reprocessar** (`FAILED`), e trilha `AuditLog` com os eventos mais recentes.
      4. **Redis & Cache:** consumo de memória, hit ratio e limpeza controlada (`world:presence:` / `world:last-position:`).
      5. **Kafka & Mensageria:** tópicos, partições, *high watermark* e contagem estimada da DLQ (`covenant.dlq.v1`), sem payloads (o lag total dos consumidores aparece na Visão Geral).
      6. **Telemetria & Saúde:** leitura viva de `/api/v1/admin/telemetry` (incluindo tabela `world-perf` por perfil), probes (`Postgres`, `Redis`, `Kafka`, `S3`) e métricas de IA/WebSocket.

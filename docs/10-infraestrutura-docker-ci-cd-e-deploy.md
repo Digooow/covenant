@@ -27,10 +27,10 @@ A definição versionada completa vive em [`infra/docker/docker-compose.yml`](..
 
 ## 2. Padrão de Containers em Produção (Dockerfiles)
 
-Todos os serviços empacotados em container (`apps/api`, Workers, Web SSR/Nginx) seguem rigorosamente:
+Hoje só a API (`apps/api`) roda em container; o front-end é estático no Cloudflare Pages. Ela, e qualquer container novo (por exemplo, um worker), segue rigorosamente:
 
 1. **Multi-Stage Build:** etapa `builder` compila os pacotes TypeScript (`@covenant/shared`, `@covenant/mcp` e `covenant-api`); etapa `prod-deps` instala apenas dependências de produção e gera o `.prisma/client`; etapa `runner` copia apenas os artefatos finais sobre base **`node:22-slim`** (`infra/docker/api.Dockerfile`).
-2. **Execução sem privilégios de `root`:** usuário e grupo dedicados (`USER node` / `appuser`) com permissões mínimas de escrita.
+2. **Execução sem privilégios de `root`:** a única imagem própria do projeto, [api.Dockerfile](../infra/docker/api.Dockerfile), roda como o usuário sem privilégios `USER node`. Os serviços do Compose local usam as imagens oficiais de cada fornecedor, com o usuário que elas definem.
 3. **`HEALTHCHECK` nativo no Dockerfile** apontando para `/health/live`.
 4. **12-Factor App:** configuração integral via variáveis de ambiente (`.env` fora do repositório) e processos *stateless*.
 5. **Graceful Shutdown:** tratamento de sinais `SIGTERM` e `SIGINT` para drenar conexões HTTP/WebSocket, concluir mensagens em voo no Kafka com *commit* limpo de offsets e encerrar conexões Prisma/Redis.

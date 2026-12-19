@@ -120,7 +120,7 @@ sequenceDiagram
      - Cookie de Refresh: `__Secure-covenant_refresh` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/v1/auth`).
    - Em desenvolvimento HTTP local (`http://127.0.0.1:4200`), manter nomes sem prefixo `__Host-` quando `COOKIE_SECURE=false` somente fora de produção (`env.schema.ts` bloqueia `COOKIE_SECURE=false` com `NODE_ENV=production`), enquanto [`session-cookies.util.ts`](../apps/api/src/modules/auth/session-cookies.util.ts) sempre declara flags literais `httpOnly: true` e `secure: true` e [`CryptoService.sha256Hex`](../apps/api/src/common/security/crypto.service.ts) usa HMAC-SHA256 chaveado via HKDF.
 4. **Expurgo Automático de Sessões:**
-   - Cron/worker leve diário removendo `RefreshToken` cujo `expiresAt < NOW() - INTERVAL '7 days'` ou revogados há mais de 30 dias.
+   - Expurgo periódico a cada `6h` em `SessionManagementService` removendo `RefreshToken` expirados ou revogados há mais de `7` dias (mesma janela para os dois casos), junto com `OutboxEvent` já publicados (ver §7.1).
 5. **Regra de Segredos e Políticas de Senha:**
    - Mínimo de **8 caracteres** no schema atual (`PasswordSchema` — padrão NIST SP 800-63B, recomendando passphrases de 12+ caracteres ao usuário), máximo até **128** (aceitando espaços sem regras arbitrárias que enfraquecem senhas), nunca truncando antes do Argon2id.
    - Se mantiver JWT (`EdDSA`/`ES256` ou `HS256`): exigir segredo com entropia alta (`>= 256 bits`) no `.env`, validar `algorithms`, `iss: 'covenant-api'` e `aud: 'covenant-web'`, e incluir `jti` + verificação de revogação no Redis.
@@ -183,7 +183,7 @@ O `helmet()` e os cabeçalhos do proxy edge protegem o **Angular + Babylon.js 9 
      - `/api/v1/auth/login` e `/register`: `5–10 req/min` por IP + janela progressiva por e-mail;
      - `/api/v1/auth/refresh`: `20 req/min`;
        - Global fallback: `120 req/min`.
-   - Configurar limites explícitos de corpo no Express (`json({ limit: '64kb' })`, `urlencoded({ limit: '16kb', extended: false })`) em [app.setup.ts](../apps/api/src/app.setup.ts), desabilitar `x-powered-by` e configurar `trust proxy` numérico exato (`1`) apenas quando atrás de proxy reverso confiável (Nginx/Cloudflare) para evitar falsificação de `X-Forwarded-For`.
+   - Limite explícito de corpo no Express (`bodyParser: false` + `json({ limit: '64kb' })`) em [app.setup.ts](../apps/api/src/app.setup.ts). Não há parser `urlencoded`: a API só aceita JSON, e o `CsrfOriginGuard` recusa `application/x-www-form-urlencoded`, `text/plain` e `multipart/form-data` nas rotas mutáveis. O `trust proxy` vem da variável `TRUST_PROXY` (inteiro de `0` a `5`, padrão `0` = desligado), que deve ser o número exato de proxies confiáveis à frente da API (em produção, `1`, atrás do proxy Azure/Cloudflare) para evitar falsificação de `X-Forwarded-For`.
 4. **Sanitização de Erros & Prevenção de Vazamentos:**
    - [global-exception.filter.ts](../apps/api/src/common/filters/global-exception.filter.ts) nunca devolve `stack`, código Prisma (`P2002`, SQL) ou chaves de ambiente; apenas `{ code, message, correlationId }`.
    - Adicionar higienização em logs de requisições/exceções para mascarar automaticamente cabeçalhos `authorization`, `cookie`, `set-cookie` e chaves `password`/`token`/`secret`.

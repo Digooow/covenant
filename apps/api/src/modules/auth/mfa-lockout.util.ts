@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { RedisService } from '../../infra/redis.service';
+import { mfaFailKey } from './account-redis-keys';
 
 export const MFA_MAX_FAILURES = 5;
 export const MFA_LOCK_WINDOW_SEC = 300;
@@ -18,7 +19,7 @@ export async function assertMfaNotLocked(
   store: MfaLockoutStore,
   accountId: string,
 ): Promise<MfaLockoutTicket> {
-  const failKey = `mfa_fail:${accountId}`;
+  const failKey = mfaFailKey(accountId);
   const failCount = Number((await store.getString(failKey)) ?? '0');
   if (failCount >= MFA_MAX_FAILURES) {
     throw new HttpException(

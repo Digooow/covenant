@@ -3,7 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
-import { WORLD_LOOK, applyWorldHaze, applyWorldLook } from './world-look.view';
+import { applyWorldHaze, applyWorldLook } from './world-look.view';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
   const engine = new NullEngine();
@@ -18,14 +18,12 @@ function createTestScene(): { readonly scene: Scene; readonly dispose: () => voi
 }
 
 describe('World look', () => {
-  it('adds an exponential haze on balanced and ultra only', () => {
+  it('switches every tier to the exponential haze the foliage shaders understand', () => {
     const { scene, dispose } = createTestScene();
     scene.fogMode = Scene.FOGMODE_LINEAR;
-    applyWorldHaze(scene, 'lite');
-    expect(scene.fogMode).toBe(Scene.FOGMODE_LINEAR);
-    applyWorldHaze(scene, 'ultra');
+    applyWorldHaze(scene, 0.0014);
     expect(scene.fogMode).toBe(Scene.FOGMODE_EXP);
-    expect(scene.fogDensity).toBe(WORLD_LOOK.HAZE_DENSITY);
+    expect(scene.fogDensity).toBeCloseTo(0.0014, 6);
     dispose();
   });
 

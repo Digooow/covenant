@@ -15,8 +15,8 @@ import {
   type FoliagePalette,
   createFoliageMaterial,
   createPaintedFoliageMaterial,
-  setFoliageFadeRange,
 } from './world-foliage.material';
+import { attachNatureReveal, setNatureRevealRange } from './world-nature-reveal.plugin';
 import {
   FOLIAGE_BY_MATERIAL,
   NATURE_FADE_RANGES_M,
@@ -37,7 +37,7 @@ import {
 export {
   type NatureKit,
   type NatureKitTemplates,
-  applyTreeFadeRange,
+  applyNatureReveal,
   disposeNatureKit,
   warmNatureKitShaders,
 } from './world-nature-kit.util';
@@ -96,6 +96,7 @@ function brighten(material: Material | null): void {
   material.directIntensity = NATURE_LOOK.DIRECT_INTENSITY;
   material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
   material.emissiveTexture = material.albedoTexture;
+  attachNatureReveal(material);
 }
 
 function bakedPrimitives(container: AssetContainer): Mesh[] {
@@ -188,8 +189,8 @@ export async function loadNatureKit(
   }
   for (const [kind, range] of Object.entries(NATURE_FADE_RANGES_M)) {
     const [startM, endM] = range;
-    for (const mesh of kit[kind as SceneryKind]) setFoliageFadeRange(mesh.material, startM, endM);
-    for (const mesh of lod[kind as SceneryKind]) setFoliageFadeRange(mesh.material, startM, endM);
+    for (const mesh of kit[kind as SceneryKind]) setNatureRevealRange(mesh.material, startM, endM);
+    for (const mesh of lod[kind as SceneryKind]) setNatureRevealRange(mesh.material, startM, endM);
   }
   if (paintedModels.length > 0) kit.lod = lod;
   return kit;

@@ -33,6 +33,11 @@ import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { applyWorldSky } from './world-sky.view';
 import {
+  worldHazeDensity,
+  worldNatureRadiusChunks,
+  worldNatureRevealM,
+} from './world-atmosphere.model';
+import {
   WORLD_VIEW_PROFILES,
   type WorldViewDistances,
   worldViewDistances,
@@ -55,6 +60,12 @@ import {
 
 function viewDistancesFor(options: WorldSandboxSceneOptions): WorldViewDistances {
   return worldViewDistances(getWorldMapLayout(options.mapId), WORLD_VIEW_PROFILES[options.tier]);
+}
+
+function hazeDensityFor(options: WorldSandboxSceneOptions, distances: WorldViewDistances): number {
+  const layout = getWorldMapLayout(options.mapId);
+  const radius = worldNatureRadiusChunks(options.tier, options.coarsePointer);
+  return worldHazeDensity(distances.reachM, worldNatureRevealM(layout, radius));
 }
 
 function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
@@ -229,7 +240,7 @@ export async function mountWorldSandboxScene(
       fogEndM: distances.fogEndM,
       domeDiameterM: distances.skyDomeDiameterM,
     });
-    applyWorldHaze(scene, options.tier);
+    applyWorldHaze(scene, hazeDensityFor(options, distances));
     await (deps.enablePhysics ?? enableStageHavokPhysics)(scene);
 
     const world = await assembleWorld(options, engine, scene, deps);

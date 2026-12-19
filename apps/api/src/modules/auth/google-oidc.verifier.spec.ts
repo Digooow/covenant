@@ -31,7 +31,11 @@ function createSigningKey(kid: string): {
   };
 }
 
-function signIdToken(kid: string, privateKeyPem: string): string {
+function signIdToken(
+  kid: string,
+  privateKeyPem: string,
+  nonce = NONCE,
+): string {
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid })).toString(
     'base64url',
   );
@@ -42,7 +46,7 @@ function signIdToken(kid: string, privateKeyPem: string): string {
       sub: 'google-sub-1',
       email: 'elena@example.com',
       email_verified: true,
-      nonce: NONCE,
+      nonce,
       exp: Math.floor(Date.now() / 1000) + 600,
     }),
   ).toString('base64url');
@@ -114,6 +118,39 @@ describe('GoogleOidcVerifier', () => {
     ];
     expect(entry.reason).toContain('Chave pública JWK');
     expect(context).toBe('GoogleOidcVerifier');
+  });
+
+  it('rejects a known-key token with a wrong nonce without fetching the JWKS again', async () => {
+    const { redis, setJsonEx } = createRedis({ keys: [current.jwk] });
+    const fetchJwks = jest.fn().mockResolvedValue([current.jwk]);
+    const verifier = new GoogleOidcVerifier(redis);
+
+    await expect(
+      verifier.verifyTokenWithJwksCache({
+        idToken: signIdToken('key-current', current.privateKeyPem, 'outro'),
+        expectedAudience: AUDIENCE,
+        expectedNonce: NONCE,
+        fetchJwks,
+      }),
+    ).rejects.toThrow('Nonce OIDC divergente.');
+    expect(fetchJwks).not.toHaveBeenCalled();
+    expect(setJsonEx).not.toHaveBeenCalled();
+  });
+
+  it('rejects a bad signature from a known key without fetching the JWKS again', async () => {
+    const { redis } = createRedis({ keys: [current.jwk] });
+    const fetchJwks = jest.fn().mockResolvedValue([current.jwk]);
+    const verifier = new GoogleOidcVerifier(redis);
+
+    await expect(
+      verifier.verifyTokenWithJwksCache({
+        idToken: signIdToken('key-current', rotated.privateKeyPem),
+        expectedAudience: AUDIENCE,
+        expectedNonce: NONCE,
+        fetchJwks,
+      }),
+    ).rejects.toThrow('Assinatura OIDC do Google inválida.');
+    expect(fetchJwks).not.toHaveBeenCalled();
   });
 
   it('keeps the decode error as the cause of a malformed token rejection', () => {

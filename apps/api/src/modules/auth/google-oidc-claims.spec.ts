@@ -252,7 +252,7 @@ describe('GoogleOidcVerifier — cache do JWKS', () => {
     expect(fetchJwks).toHaveBeenCalledTimes(1);
   });
 
-  it('propaga a rejeição quando nem as chaves novas validam o token', async () => {
+  it('recusa nonce errado de chave conhecida sem buscar o JWKS de novo', async () => {
     const { redis, setJsonEx } = createRedis({ keys: [JWK] });
     const fetchJwks = jest.fn().mockResolvedValue([JWK]);
     const verifier = new GoogleOidcVerifier(redis);
@@ -265,10 +265,8 @@ describe('GoogleOidcVerifier — cache do JWKS', () => {
         fetchJwks,
       }),
     ).rejects.toThrow('Nonce OIDC divergente.');
-    // Comportamento atual: qualquer rejeição (até de claims) força nova busca
-    // do JWKS e regrava o cache. Ver a nota no PR.
-    expect(fetchJwks).toHaveBeenCalledTimes(1);
-    expect(setJsonEx).toHaveBeenCalledTimes(1);
+    expect(fetchJwks).not.toHaveBeenCalled();
+    expect(setJsonEx).not.toHaveBeenCalled();
   });
 
   it('propaga a falha da busca do JWKS sem gravar cache', async () => {

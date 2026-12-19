@@ -40,6 +40,17 @@ const GoogleIdTokenClaimsSchema = z.object({
 export type VerifiedGoogleClaims = z.infer<typeof GoogleIdTokenClaimsSchema>;
 export type GoogleJwkEntry = z.infer<typeof GoogleJwkKeySchema>;
 
+/**
+ * Único motivo que justifica buscar o JWKS de novo: o `kid` do token não está
+ * nas chaves conhecidas (rotação do Google). Nonce, audience, expiração ou
+ * assinatura inválida são problemas do token e não mudam com chaves novas.
+ */
+export class GoogleJwkNotFoundError extends UnauthorizedException {
+  constructor() {
+    super('Chave pública JWK do Google não encontrada.');
+  }
+}
+
 function decodeGoogleIdTokenParts(idToken: string): {
   readonly headerB64: string;
   readonly payloadB64: string;
@@ -123,9 +134,7 @@ export function verifyGoogleIdTokenSignature(params: {
     (item) => item.kid === headerParsed.data.kid,
   );
   if (!matchingKey) {
-    throw new UnauthorizedException(
-      'Chave pública JWK do Google não encontrada.',
-    );
+    throw new GoogleJwkNotFoundError();
   }
 
   const publicKey = createPublicKey({
@@ -170,6 +179,9 @@ export class GoogleOidcVerifier {
         expectedNonce: params.expectedNonce,
       });
     } catch (error) {
+      if (!(error instanceof GoogleJwkNotFoundError)) {
+        throw error;
+      }
       this.logger?.debug(
         {
           message:

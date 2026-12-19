@@ -24,6 +24,7 @@ export interface CombatArenaCell {
 const RESULT_TEXT = {
   victory: 'Vitória! A arena é sua.',
   defeat: 'Derrota. A Vanguarda tombou.',
+  timeout: 'O tempo da arena acabou.',
 } as const;
 
 function cellLabel(cell: CombatArenaCell): string {
@@ -74,7 +75,11 @@ export class CombatArenaPageComponent {
 
   readonly result = computed(() => {
     const status = this.store.match()?.status;
-    return status === 'victory' || status === 'defeat' ? RESULT_TEXT[status] : null;
+    if (status === 'victory') return RESULT_TEXT.victory;
+    if (status !== 'defeat') return null;
+    // Derrota com o herói de pé é o limite de turnos, não queda em combate.
+    const heroAlive = (this.store.hero()?.hp ?? 0) > 0;
+    return heroAlive ? RESULT_TEXT.timeout : RESULT_TEXT.defeat;
   });
 
   constructor() {

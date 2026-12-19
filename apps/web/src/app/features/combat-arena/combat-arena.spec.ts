@@ -109,6 +109,21 @@ describe('Combat arena feature (MEL-21)', () => {
     httpMock.expectOne(MATCHES).flush(createCombatMatch(MATCH_ID));
   });
 
+  it('tells a turn-limit defeat apart from the hero falling', () => {
+    const fixture = TestBed.createComponent(CombatArenaPageComponent);
+    fixture.detectChanges();
+    httpMock.expectOne(`${MATCHES}/current`).flush({
+      ...createCombatMatch(MATCH_ID),
+      status: 'defeat',
+    });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.arena-result')?.textContent).toContain(
+      'O tempo da arena acabou.',
+    );
+  });
+
   it('guards, ignores clicks while busy and surfaces server errors', () => {
     const store = TestBed.inject(CombatArenaStore);
     store.resume();

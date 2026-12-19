@@ -132,10 +132,12 @@ function computeGroupLag(
   for (const topicRow of groupOffsets) {
     const watermarks = topicWatermarks.get(topicRow.topic) ?? [];
     for (const part of topicRow.partitions) {
+      // -1: o grupo nunca gravou offset aqui (não consome esse tópico).
+      const committed = Number(part.offset);
+      if (!Number.isFinite(committed) || committed < 0) continue;
       const high = Number(
         watermarks.find((w) => w.partition === part.partition)?.high ?? '0',
       );
-      const committed = Math.max(0, Number(part.offset) || 0);
       lag += Math.max(0, high - committed);
     }
   }

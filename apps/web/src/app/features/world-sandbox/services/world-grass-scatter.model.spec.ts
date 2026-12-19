@@ -52,6 +52,16 @@ describe('Grass scatter model', () => {
     expect(far.clover.count + far.weeds.count).toBe(0);
     const lite = scatterGrassTile(layout, meadow, GRASS_PROFILES.lite);
     expect(lite.clover.count + lite.weeds.count).toBeLessThan(near.clover.count + near.weeds.count);
+    expect(far.seedGrass.count + far.broadleaf.count).toBe(0);
+  });
+
+  it('varies clump heights inside the same tile', () => {
+    const { grass } = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
+    const lifts = Array.from(
+      { length: grass.count },
+      (_, i) => grass.matrices[i * MATRIX_FLOATS + 5] ?? 0,
+    );
+    expect(Math.max(...lifts) / Math.min(...lifts)).toBeGreaterThan(2);
   });
 
   it('fills a far tile with fewer, wider clumps per square metre', () => {

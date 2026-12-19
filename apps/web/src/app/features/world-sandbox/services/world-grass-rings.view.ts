@@ -18,6 +18,7 @@ import {
 } from './world-grass-geometry.model';
 import { type TileKey, type TileScatter } from './world-grass-scatter.model';
 import { cloverPatchGeometry, lowWeedGeometry } from './world-ground-weeds.model';
+import { broadleafGeometry, seedGrassGeometry } from './world-ground-herbs.model';
 import {
   type GrassMaterialOptions,
   createGrassMaterial,
@@ -135,6 +136,8 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
       ferns: tinted(fernGeometry(), nearGrass),
       clover: tinted(cloverPatchGeometry(), groundWeeds),
       weeds: tinted(lowWeedGeometry(), groundWeeds),
+      seedGrass: tinted(seedGrassGeometry(), nearGrass),
+      broadleaf: tinted(broadleafGeometry(), nearGrass),
       shafts: {
         data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),
         material: createLightShaftMaterial(scene),

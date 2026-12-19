@@ -15,6 +15,8 @@ import {
 import { roadWeightAt } from './world-terrain-surface.model';
 import { scatterFlowers } from './world-flower-scatter.model';
 import { scatterGroundWeeds } from './world-ground-weeds.model';
+import { scatterGroundHerbs } from './world-ground-herbs.model';
+import { clumpHeightFactor, meadowHeightAt, meadowTint } from './world-grass-variety.model';
 import {
   type GrassProfile,
   NEAR_GRID,
@@ -32,38 +34,15 @@ export interface TileScatter {
   readonly ferns: InstanceBatch;
   readonly clover: InstanceBatch;
   readonly weeds: InstanceBatch;
+  readonly seedGrass: InstanceBatch;
+  readonly broadleaf: InstanceBatch;
   readonly shafts: InstanceBatch;
 }
-
-type Rgb = readonly [number, number, number];
-
-const ODD_BLADES: readonly (readonly [number, Rgb])[] = [
-  [0.05, [1.32, 0.98, 1.55]],
-  [0.03, [1.15, 0.62, 0.42]],
-  [0.02, [1.3, 0.74, 0.62]],
-];
 
 const SCATTER = {
   SINK_M: 0.02,
   GRASS_SCALE_MIN: 0.72,
   GRASS_SCALE_SPAN: 0.48,
-  HEIGHT_PERIOD_M: 23,
-  HEIGHT_LAWN: 0.6,
-  HEIGHT_SPAN: 0.55,
-  HEIGHT_DRY_BONUS: 0.25,
-  HEIGHT_FOREST_BONUS: 0.25,
-  PATCH_FREQ_X: 0.21,
-  PATCH_FREQ_Z: 0.19,
-  PATCH_WARP: 0.17,
-  PATCH_SKEW: 0.07,
-  YELLOW_PERIOD_M: 17,
-  YELLOW_MAX: 0.45,
-  TONE_BASE: 0.82,
-  TONE_PATCH: 0.14,
-  TONE_JITTER: 0.16,
-  DRY_RED: 0.55,
-  DRY_GREEN: 0.05,
-  DRY_BLUE: 0.45,
   FERN_SCALE_MIN: 0.85,
   FERN_SCALE_SPAN: 0.9,
   FERN_TONE_MIN: 0.72,
@@ -78,56 +57,19 @@ const SCATTER = {
 
 const FULL_TURN = Math.PI * 2;
 
-function wave(x: number, z: number, period: number): number {
-  const k = FULL_TURN / period;
-  return (
-    0.5 +
-    0.25 * Math.sin(x * k + Math.sin(z * k * 0.7) * 1.3) +
-    0.25 * Math.sin(z * k * 1.1 - x * k * 0.4)
-  );
-}
-
-export function grassHeightAt(x: number, z: number, dry: number, forest: number): number {
-  const mood = wave(x, z, SCATTER.HEIGHT_PERIOD_M);
-  return (
-    SCATTER.HEIGHT_LAWN +
-    mood * mood * SCATTER.HEIGHT_SPAN +
-    dry * SCATTER.HEIGHT_DRY_BONUS +
-    forest * SCATTER.HEIGHT_FOREST_BONUS
-  );
-}
-
-function grassTint(x: number, z: number, dryMix: number): Rgb {
-  const roll = coverNoise(x, z, 17);
-  let edge = 0;
-  for (const [chance, tint] of ODD_BLADES) {
-    edge += chance;
-    if (roll < edge) return tint;
-  }
-  const patch =
-    Math.sin(x * SCATTER.PATCH_FREQ_X + Math.sin(z * SCATTER.PATCH_WARP) * 2) *
-    Math.cos(z * SCATTER.PATCH_FREQ_Z - x * SCATTER.PATCH_SKEW);
-  const tone =
-    SCATTER.TONE_BASE + patch * SCATTER.TONE_PATCH + coverNoise(x, z, 9) * SCATTER.TONE_JITTER;
-  const yellowing = Math.max(0, wave(x + 71, z - 43, SCATTER.YELLOW_PERIOD_M) - 0.6) * 2.5;
-  const dry = Math.min(1, dryMix + yellowing * SCATTER.YELLOW_MAX);
-  return [
-    tone * (1 + dry * SCATTER.DRY_RED),
-    tone * (1 - dry * SCATTER.DRY_GREEN),
-    tone * (1 - dry * SCATTER.DRY_BLUE),
-  ];
-}
+export { meadowHeightAt as grassHeightAt } from './world-grass-variety.model';
 
 function scatterGrass(cell: CellContext, out: BatchWriter): void {
   const { cover } = cell;
   const count = cellCount(cell, cell.profile.clumpsPerM2, cover.lush + cover.dry);
   const dryMix = Math.min(1, cover.dry / Math.max(0.01, cover.lush + cover.dry));
-  const height = grassHeightAt(cell.cx, cell.cz, dryMix, Math.min(1, cover.forest));
+  const forest = Math.min(1, cover.forest);
   for (let i = 0; i < count; i += 1) {
     const spot = jitter(cell, i, 0, count);
     if (!spot) continue;
     const [x, z] = spot;
     const scale = SCATTER.GRASS_SCALE_MIN + coverNoise(x, z, 2) * SCATTER.GRASS_SCALE_SPAN;
+    const height = meadowHeightAt(x, z, dryMix, forest) * clumpHeightFactor(x, z, 0);
     out.add(
       x,
       cell.grid.at(x, z) - SCATTER.SINK_M,
@@ -136,7 +78,7 @@ function scatterGrass(cell: CellContext, out: BatchWriter): void {
       scale,
       scale * height,
     );
-    const [r, g, b] = grassTint(x, z, dryMix);
+    const [r, g, b] = meadowTint(x, z, dryMix);
     out.tint(r, g, b, 1);
   }
 }
@@ -159,7 +101,9 @@ function scatterShortLayer(
     if (!spot) continue;
     const [x, z] = spot;
     const scale = spec.scale[0] + coverNoise(x, z, spec.salt + 1) * spec.scale[1];
-    const height = spec.height[0] + coverNoise(x, z, spec.salt + 2) * spec.height[1];
+    const height =
+      (spec.height[0] + coverNoise(x, z, spec.salt + 2) * spec.height[1]) *
+      clumpHeightFactor(x, z, spec.salt);
     out.add(
       x,
       cell.grid.at(x, z) - SCATTER.SINK_M,
@@ -168,7 +112,7 @@ function scatterShortLayer(
       scale,
       height,
     );
-    const [r, g, b] = grassTint(x, z, spec.dryMix);
+    const [r, g, b] = meadowTint(x, z, spec.dryMix);
     out.tint(r * spec.tone[0], g * spec.tone[1], b * spec.tone[2], 1);
   }
 }
@@ -248,6 +192,8 @@ interface GrassBatchWriters {
   readonly ferns: BatchWriter;
   readonly clover: BatchWriter;
   readonly weeds: BatchWriter;
+  readonly seedGrass: BatchWriter;
+  readonly broadleaf: BatchWriter;
 }
 
 function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: boolean): void {
@@ -256,7 +202,9 @@ function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: bo
   if (!far && cell.profile.lowPerM2 > 0) scatterTurf(cell, writers.turf);
   if (cell.profile.flowersPerM2 > 0) scatterFlowers(cell, writers.flowers, far);
   if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
-  if (!far) scatterGroundWeeds(cell, writers.clover, writers.weeds);
+  if (far) return;
+  scatterGroundWeeds(cell, writers.clover, writers.weeds);
+  scatterGroundHerbs(cell, writers.seedGrass, writers.broadleaf);
 }
 
 export function scatterGrassTile(
@@ -275,6 +223,8 @@ export function scatterGrassTile(
     ferns: new BatchWriter(),
     clover: new BatchWriter(),
     weeds: new BatchWriter(),
+    seedGrass: new BatchWriter(),
+    broadleaf: new BatchWriter(),
   };
   const steps = tileM / sampleM;
   const at = (ix: number, iz: number) => covers[iz * (steps + 1) + ix] ?? null;
@@ -294,6 +244,8 @@ export function scatterGrassTile(
     ferns: writers.ferns.build(),
     clover: writers.clover.build(),
     weeds: writers.weeds.build(),
+    seedGrass: writers.seedGrass.build(),
+    broadleaf: writers.broadleaf.build(),
     shafts: scatterShaft(layout, tile, profile, grid),
   };
 }

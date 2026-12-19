@@ -75,6 +75,25 @@ export function parseRedisJson<T>(raw: string | null): T | null {
   }
 }
 
+export type RedisPipelineResults = [error: Error | null, result: unknown][];
+
+/**
+ * `exec()` do ioredis resolve mesmo quando um comando da transação falha:
+ * cada item vem como `[erro, resultado]`. Sem esta checagem a falha some.
+ */
+export function assertPipelineSucceeded(
+  results: RedisPipelineResults | null,
+  operation: string,
+): void {
+  if (!results) {
+    throw new Error(`Transação Redis abortada (${operation}).`);
+  }
+  const failure = results.find(([error]) => error !== null)?.[0];
+  if (failure) {
+    throw failure;
+  }
+}
+
 export function toThrottleRecord(
   rawResult: readonly (number | undefined)[],
   ttlMs: number,

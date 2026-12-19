@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type Redis from 'ioredis';
 import {
   REDIS_ERROR_LOG_INTERVAL_MS,
+  assertPipelineSucceeded,
   createLazyRedisClient,
   createThrottledErrorReporter,
   parseRedisJson,
@@ -89,5 +90,37 @@ describe('waitForRedisReady', () => {
     await expect(
       waitForRedisReady(fakeClient('connecting') as unknown as Redis, 10),
     ).rejects.toThrow('10 ms');
+  });
+
+  it('accepts a pipeline whose commands all succeeded', () => {
+    expect(() =>
+      assertPipelineSucceeded(
+        [
+          [null, 1],
+          [null, 1],
+        ],
+        'op',
+      ),
+    ).not.toThrow();
+  });
+
+  it('rethrows the first command error from a pipeline result', () => {
+    const failure = new Error('WRONGTYPE');
+
+    expect(() =>
+      assertPipelineSucceeded(
+        [
+          [null, 1],
+          [failure, null],
+        ],
+        'op',
+      ),
+    ).toThrow(failure);
+  });
+
+  it('treats an aborted transaction (null) as a failure', () => {
+    expect(() => assertPipelineSucceeded(null, 'op')).toThrow(
+      'Transação Redis abortada (op).',
+    );
   });
 });

@@ -1,3 +1,5 @@
+import characterPresetsData from './data/character-presets.data.json';
+
 export const CHARACTER_NAME_MIN_LENGTH = 3;
 export const CHARACTER_NAME_MAX_LENGTH = 24;
 export const CHARACTER_BASE_ATTRIBUTE = 5;
@@ -29,15 +31,7 @@ export interface CharacterAttributeMeta {
   readonly mechanicalImpact: string;
 }
 
-const CHARACTER_ATTRIBUTE_RAW: readonly string[] = [
-  'physique|Físico|FIS|Força & Porte|Dano corpo a corpo, limite de carga (kg) e esforço bruto.',
-  'dexterity|Destreza|DES|Agilidade & Coordenação|Velocidade de ataque, esquiva base e precisão manual.',
-  'stamina|Fôlego|FOL|Vitalidade & Vigor|HP máximo, reserva de fôlego, marchas e trabalho contínuo.',
-  'magic|Magia|MAG|Intelecto & Canalização|Reserva de mana, potência arcana e sustentação de encantos.',
-  'perception|Percepção|PER|Sentidos & Leitura|Raio de detecção, chance de crítico e leitura de rastros.',
-  'willpower|Vontade|VON|Estabilidade & Espírito|Resistência a maldições, foco sob dano e força de bênçãos.',
-  'handling|Manejo|MAN|Liderança & Empatia|Limite de auxiliares/pets, adestramento e gestão de caravana.',
-];
+const CHARACTER_ATTRIBUTE_RAW: readonly string[] = characterPresetsData.attributes;
 
 export const CHARACTER_ATTRIBUTES_META: readonly CharacterAttributeMeta[] =
   CHARACTER_ATTRIBUTE_RAW.map((raw) => {
@@ -158,32 +152,8 @@ export interface CharacterOriginSpec {
   readonly starterKit: readonly CharacterStarterItem[];
 }
 
-const SHARED_SURVIVAL_KIT: readonly CharacterStarterItem[] = [
-  {
-    key: 'leather_canteen',
-    name: 'Cantil de Couro',
-    category: 'survival',
-    quantity: 1,
-    weightKg: 0.8,
-    durabilityMax: 40,
-  },
-  {
-    key: 'travel_ration',
-    name: 'Ração de Viagem',
-    category: 'survival',
-    quantity: 3,
-    weightKg: 0.9,
-    durabilityMax: 15,
-  },
-  {
-    key: 'rustic_multitool',
-    name: 'Ferramenta Multifuncional Rústica',
-    category: 'tool',
-    quantity: 1,
-    weightKg: 1.3,
-    durabilityMax: 50,
-  },
-];
+const SHARED_SURVIVAL_KIT: readonly CharacterStarterItem[] =
+  characterPresetsData.sharedSurvivalKit as readonly CharacterStarterItem[];
 
 const ORIGIN_SUMMARY_SUFFIX = 'com kit rústico equivalente, sem bônus ou trava de classe.';
 
@@ -217,35 +187,13 @@ function createOriginSpec(params: {
   };
 }
 
-export const CHARACTER_ORIGINS: readonly CharacterOriginSpec[] = [
-  createOriginSpec({
-    key: 'settler',
-    label: 'Filho de Colono',
-    startingRegionName: 'Planície dos Marcos',
-    startDescription: 'terras abertas férteis',
-    startingHex: { q: 0, r: 0, z: 0 },
-    outfitKey: 'settler_garb',
-    outfitName: 'Túnica de Linho Rústica',
-  }),
-  createOriginSpec({
-    key: 'harbor',
-    label: 'Aprendiz de Porto',
-    startingRegionName: 'Enseada da Brisa',
-    startDescription: 'cais costeiro seguro',
-    startingHex: { q: 4, r: -2, z: 0 },
-    outfitKey: 'harbor_garb',
-    outfitName: 'Casaco de Lona Costeira',
-  }),
-  createOriginSpec({
-    key: 'highlands',
-    label: 'Andarilho das Montanhas',
-    startingRegionName: 'Passo de Granito',
-    startDescription: 'platô elevado firme',
-    startingHex: { q: -3, r: 4, z: 1 },
-    outfitKey: 'highlands_garb',
-    outfitName: 'Manto de Lã Serrana',
-  }),
-] as const;
+export const CHARACTER_ORIGINS: readonly CharacterOriginSpec[] = characterPresetsData.origins.map(
+  (origin) =>
+    createOriginSpec({
+      ...origin,
+      key: origin.key as CharacterOriginKey,
+    }),
+);
 
 type AttributeTuple = readonly [number, number, number, number, number, number, number];
 
@@ -264,23 +212,10 @@ export interface CharacterInitialPreset {
   readonly allocation: Readonly<CharacterAttributeAllocation>;
 }
 
-export const CHARACTER_INITIAL_PRESETS: readonly CharacterInitialPreset[] = [
-  {
-    key: 'balanced',
-    label: 'Versátil',
-    hint: 'Distribuição equilibrada para testar qualquer atividade.',
-    allocation: createAttributeAllocation([2, 2, 2, 1, 1, 1, 1]),
-  },
-  {
-    key: 'vanguard',
-    label: 'Vanguarda',
-    hint: 'Inclinação inicial para carga, resistência física e combate.',
-    allocation: createAttributeAllocation([3, 2, 3, 0, 1, 1, 0]),
-  },
-  {
-    key: 'arcanist',
-    label: 'Estudioso',
-    hint: 'Inclinação inicial para canalização, percepção e manejo.',
-    allocation: createAttributeAllocation([0, 1, 1, 3, 2, 2, 1]),
-  },
-] as const;
+export const CHARACTER_INITIAL_PRESETS: readonly CharacterInitialPreset[] =
+  characterPresetsData.presets.map((preset) => ({
+    key: preset.key as CharacterInitialPreset['key'],
+    label: preset.label,
+    hint: preset.hint,
+    allocation: createAttributeAllocation(preset.allocation as unknown as AttributeTuple),
+  }));

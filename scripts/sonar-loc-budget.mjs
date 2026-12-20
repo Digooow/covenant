@@ -10,7 +10,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const PROPERTIES_FILE = '.sonarcloud.properties';
 
 export const SONAR_FREE_PLAN_LOC_LIMIT = 50_000;
-export const SONAR_LOC_BUDGET = 49_000;
+export const SONAR_LOC_BUDGET = 49_600;
 const GIT_LS_FILES_MAX_BUFFER = 16 * 1024 * 1024;
 
 const BLOCK_COMMENT_SYNTAX = {

@@ -1,0 +1,81 @@
+{
+  "regions": [
+    "planicie-dos-marcos|Planície dos Marcos|carpenters-afternoon|meadow-morning|kingdom-silent-vigil|settler",
+    "enseada-da-brisa|Enseada da Brisa|sunlight-loom|midday-veranda|kingdom-silent-vigil|harbor",
+    "passo-de-granito|Passo de Granito|hearth-and-hammer|iron-and-willow|fallen-flute|highlands",
+    "vale-de-aurel|Vale de Aurel|bottled-sunlight|paz-do-campo|fallen-flute|",
+    "subsolo-cavernas|Galerias Subterrâneas|weight-of-ore|weight-of-ore|apothecarys-table|"
+  ],
+  "cities": [
+    "porto-alvor|Porto Alvor|enseada-da-brisa|city-orchard-bells|merchants-midnight-shelf",
+    "cidadela-costeira|Cidadela Costeira|enseada-da-brisa|cobblestone-mornings|kingdom-silent-vigil",
+    "cidadela-do-pacto|Cidadela do Pacto|vale-de-aurel|village-well|fallen-flute",
+    "bastiao-serrano|Bastião Serrano|passo-de-granito|hearth-and-hammer|iron-and-ember"
+  ],
+  "staticRows": [
+    [
+      "title",
+      "Tela Inicial",
+      "scenario",
+      "chilling",
+      "Tema solene ao iniciar o Covenant.",
+      ["title-theme"]
+    ],
+    [
+      "hub-studio",
+      "Portal, Hub & Estúdio 3D",
+      "scenario",
+      "chilling",
+      "Ambientação contemplativa para navegação e criação 3D.",
+      ["hub-ascent"]
+    ],
+    [
+      "event:craft",
+      "craft",
+      "event",
+      "chilling",
+      "Substitui o fundo do mapa durante coleta, costura, forja ou fazenda.",
+      ["sunlight-loom", "carpenters-afternoon", "hearth-and-hammer", "measured-glass-root"]
+    ],
+    [
+      "event:tavern",
+      "tavern",
+      "event",
+      "chilling",
+      "Entra no lugar do mapa ao visitar taverna ou salão festivo.",
+      ["copper-and-clove", "veste-grise", "sabado-de-zoeira"]
+    ],
+    [
+      "event:war-prep",
+      "Evento · Tela de Espera, Aventura & Preparação para Guerra",
+      "event",
+      "chilling",
+      "Crescendo gradual fora do combate ativo para telas de espera, aventura e lobby antes de guerras ou eventos.",
+      ["blade-threshold"]
+    ],
+    [
+      "event:pve",
+      "Evento · Combate PvE & Arena",
+      "event",
+      "battle",
+      "Substitui o cenário pacífico no instante em que o combate inicia.",
+      "pve"
+    ],
+    [
+      "event:pvp",
+      "Evento · Duelo & Emboscada PvP",
+      "event",
+      "battle",
+      "Prioridade alta ao enfrentar outro jogador.",
+      "pvp"
+    ],
+    [
+      "event:war",
+      "Evento · Guerra de Guildas & Cerco",
+      "event",
+      "battle",
+      "Domina toda a trilha sonora durante cercos e guerras declaradas.",
+      "war"
+    ]
+  ]
+}

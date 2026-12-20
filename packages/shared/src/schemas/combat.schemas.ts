@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 /** Dimensões e limites do primeiro protótipo de combate tático (`MEL-21`). */
 export const COMBAT_ARENA = {

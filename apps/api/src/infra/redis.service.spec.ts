@@ -348,6 +348,38 @@ describe('RedisService — conjuntos, locks e contadores', () => {
     );
   });
 
+  it('promove sessão MFA via script Lua atômico (write-before-delete)', async () => {
+    const { service, client } = createService();
+    client.eval.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    const input = {
+      oldKey: 'sess:old',
+      newKey: 'sess:new',
+      indexKey: 'account_sessions:acc-1',
+      oldSidHash: 'old',
+      newSidHash: 'new',
+      expectedAccountId: 'acc-1',
+      expectedState: 'MFA_PENDING',
+      promotedValue: { state: 'AUTHENTICATED', accountId: 'acc-1' },
+      ttlSeconds: 900,
+    };
+
+    await expect(service.promoteSession(input)).resolves.toBe(true);
+    await expect(service.promoteSession(input)).resolves.toBe(false);
+    expect(client.eval).toHaveBeenCalledWith(
+      expect.stringContaining("redis.call('SET', KEYS[2]"),
+      3,
+      'sess:old',
+      'sess:new',
+      'account_sessions:acc-1',
+      'acc-1',
+      'MFA_PENDING',
+      'old',
+      'new',
+      JSON.stringify(input.promotedValue),
+      '900',
+    );
+  });
+
   it('com delta zero ou negativo só lê o valor atual, sem escrever', async () => {
     const { service, client } = createService();
     client.get.mockResolvedValueOnce('7').mockResolvedValueOnce(null);

@@ -80,3 +80,18 @@ if redis.call('TTL', KEYS[1]) < 0 then
 end
 return nextVal
 `;
+
+export const PROMOTE_SESSION_LUA_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local ok, current = pcall(cjson.decode, raw)
+if not ok or type(current) ~= 'table' then return 0 end
+if current.accountId ~= ARGV[1] or current.state ~= ARGV[2] then return 0 end
+local ttlSec = tonumber(ARGV[6])
+redis.call('SET', KEYS[2], ARGV[5], 'EX', ttlSec)
+redis.call('SADD', KEYS[3], ARGV[4])
+redis.call('EXPIRE', KEYS[3], ttlSec + 60)
+redis.call('DEL', KEYS[1])
+redis.call('SREM', KEYS[3], ARGV[3])
+return 1
+`;

@@ -27,9 +27,11 @@ import {
 } from '../common/telemetry/telemetry.port';
 import type { ApiEnvConfig } from '../config/env.schema';
 import type {
+  AtomicSessionPromotionInput,
   OtpStore,
   SessionRepository,
 } from '../modules/auth/auth-storage.ports';
+import { PROMOTE_SESSION_LUA_SCRIPT } from './redis-lua.scripts';
 import {
   evalIncrementByWithTtl,
   evalIncrementWithTtl,
@@ -153,6 +155,23 @@ export class RedisService
       return;
     }
     await this.runCommand('srem', (client) => client.srem(key, ...members));
+  }
+
+  async promoteSession(input: AtomicSessionPromotionInput): Promise<boolean> {
+    const raw = await this.evalScript(
+      'promote_session',
+      PROMOTE_SESSION_LUA_SCRIPT,
+      [input.oldKey, input.newKey, input.indexKey],
+      [
+        input.expectedAccountId,
+        input.expectedState,
+        input.oldSidHash,
+        input.newSidHash,
+        JSON.stringify(input.promotedValue),
+        String(Math.max(1, input.ttlSeconds)),
+      ],
+    );
+    return Number(raw) === 1;
   }
 
   async getJson<T>(key: string): Promise<T | null> {

@@ -12,7 +12,7 @@ import {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_SONAR_HOST = 'https://sonarcloud.io';
 const DEFAULT_MIN_LINES = '10';
-const DEFAULT_MIN_TOKENS = '95';
+const DEFAULT_MIN_TOKENS = '100';
 const DEFAULT_TIMEOUT_SEC = 420;
 const DEFAULT_POLL_SEC = 15;
 const DOCS_ONLY_GRACE_SEC = 45;

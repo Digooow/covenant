@@ -18,8 +18,6 @@ export const CRAFT_STATIONS = [
 ] as const;
 export type CraftStation = (typeof CRAFT_STATIONS)[number];
 
-export const PORTABLE_CRAFT_STATIONS: readonly CraftStation[] = ['fogueira', 'bancadaSimples'];
-
 export const CRAFT_RULES = {
   INPUT_QUALITY_WEIGHT: 0.65,
   SKILL_WEIGHT: 0.3,

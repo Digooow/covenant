@@ -53,6 +53,8 @@
     "audit:ui": "node scripts/ui-quality-gate.mjs",
     "audit:docker": "node scripts/verify-docker-build.mjs",
     "audit:boundaries": "node scripts/audit-game-boundaries.mjs",
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "skills:check": "node scripts/sync-skills.mjs --check",
     "blender:setup": "node scripts/game-assets-gate.mjs setup-blender",
     "assets:quantize": "node scripts/game-assets-gate.mjs quantize",
     "assets:backdrops": "node scripts/generate-backdrop-variants.mjs",

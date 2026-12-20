@@ -78,15 +78,6 @@ export const QUALITY_LIMITS = { MIN: 1, MAX: 100 } as const;
 /** Limite superior (inclusivo) de cada faixa de qualidade, na ordem de `QUALITY_BANDS`. */
 const QUALITY_BAND_CEILINGS = [20, 40, 60, 80, 99, 100] as const;
 
-export const QUALITY_BAND_LABELS: Readonly<Record<QualityBand, string>> = {
-  bruto: 'Bruto',
-  bom: 'Bom',
-  fino: 'Fino',
-  excelente: 'Excelente',
-  primoroso: 'Primoroso',
-  perfeito: 'Perfeito',
-};
-
 export const RARITY_ROLL = {
   DANGER_WEIGHT_PER_RANK: 0.25,
   OLD_GROWTH_WEIGHT_PER_RANK: 0.5,

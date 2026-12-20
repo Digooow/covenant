@@ -30,7 +30,7 @@
 | CI-6 | SBOM e testes unitários de todas as áreas em todo PR | 🟢 | ~0,5–1 min por PR | 📋 |
 | REP-1 | 38 músicas MP3 a 320 kbps (150 MB) | 🔴 | ~100 MB a menos no site e no Git; jogador no celular baixa ~70% menos | ❓ |
 | REP-2 | Histórico do Git com 69 MB de arquivos já apagados | 🟢 | Clone mais rápido | ❓ |
-| REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Menos edição em 3 lugares | 📋 |
+| REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Menos edição em 3 lugares | ✅ `scripts/sync-skills.mjs` (`skills:sync` / `skills:check`) |
 | TOK-1 | `docs/14` com ~95 KB após compactação das tabelas (antes 665 KB; ~106 KB em 2026-12-18); histórico anual ainda extenso | 🟠 | ~140 mil tokens economizados vs. antes; ainda pode ser enxugado para resumo | ✅ Compactado |
 | TOK-2 | Leitura obrigatória de CLAUDE (14,7 KB) + AGENTS (14,0 KB) + ARCHITECTURE (27,6 KB) | 🟠 | ~14 mil tokens por thread | ❓ |
 | TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills `sonarqube-*` (existem no nível global do agente, não no repo) | 🟢 | Documentação esclarecida no doc 21 | ✅ Esclarecido |
@@ -101,7 +101,7 @@
 
 - **REP-1 ❓ Músicas pesadas:** 38 faixas MP3 a 320 kbps (~4 MB cada, 150 MB no total). Convertendo para Opus/OGG a 96–128 kbps ficam ~1,2–1,5 MB cada, sem diferença audível em música de fundo. O jogador no celular baixa ~70% menos e o Git para de crescer 4 MB a cada troca de faixa. Mexe em `apps/web/public/assets/`, então precisa do OK.
 - **REP-2 ❓ Histórico:** `.git` tem 231 MB, 69 MB deles de arquivos já apagados (ex.: `espadachim01.png` com 11 MB). Limpar exige reescrever o histórico (destrutivo); não recomendo agora. Para o futuro, Git LFS para áudio e artes grandes.
-- **REP-3 📋 Skills triplicadas:** as mesmas skills em `.claude/`, `.agents/` e `.gemini/` (~1,5 MB). Um script de sincronização evitaria editar 3 cópias à mão.
+- **REP-3 ✅ Skills sincronizadas por script:** `scripts/sync-skills.mjs` (`npm run skills:sync` / `npm run skills:check`) adota `.agents/skills/` como fonte única e espelha para `.claude/skills/` e `.gemini/skills/` (corrigindo os 17 arquivos ausentes em `.gemini/skills/`, ignorando `__pycache__`/`.pyc`).
 
 ## Tokens e fluxo das threads
 
@@ -112,7 +112,7 @@
 
 ## Qualidade
 
-- **QG-1 ❓ Teto do Sonar:** em 2026-12-10, `npm run audit:sonar:loc` estimava **`44.803` linhas** (`ts=44796, mts=7`), contra `47.500` do teto local (`50.000` do Sonar Free privado). Sobravam **`2.697` linhas** após a exclusão de `**/*.html` (coberta localmente pelo `checkHtmlParity`). Opções quando chegar perto do teto: tornar o repositório público (Sonar sem limite), plano pago ou excluir testes/e2e da análise.
+- **QG-1 ❓ Teto do Sonar:** em 2026-12-20 (`docs/33`/`docs/34`), `npm run audit:sonar:loc` chegou a **`49.598 / 49.600`** antes da remoção dos shims e código morto (`ensureBucketsExist`), muito acima dos `44.803 / 47.500` de 2026-12-10. Opções com prós/contras em [`docs/34-plano-prevencao-defeitos-ia.md`](34-plano-prevencao-defeitos-ia.md#5-decisões-do-responsável).
 - **Desempenho do mundo:** `MEL-27` (laboratório `PerfHUD` + `perf:world`) e `MEL-26` (Fases 1–5 do [doc 29](29-plano-desempenho-do-mundo-3d.md)) concluídos em `2026-12-13` (restam `MEL-28` e `MEL-29`).
 
 ## Auditoria externa de 2026-12 (74 achados)

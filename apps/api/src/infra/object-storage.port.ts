@@ -28,7 +28,6 @@ export interface ObjectStoragePort {
 }
 
 export interface ObjectStorageReadWritePort extends ObjectStoragePort {
-  ensureBucketsExist(buckets: readonly string[]): Promise<void>;
   putObject(input: PutStorageObjectInput): Promise<StoredObjectMetadata>;
   headObject(bucket: string, key: string): Promise<StoredObjectMetadata | null>;
   getObject(bucket: string, key: string): Promise<Uint8Array | null>;

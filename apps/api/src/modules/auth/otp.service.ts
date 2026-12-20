@@ -91,10 +91,7 @@ export class OtpService {
       return false;
     }
 
-    const rawAttemptCount =
-      typeof this.redis.getString === 'function'
-        ? await this.redis.getString(attemptsKey)
-        : null;
+    const rawAttemptCount = await this.redis.getString(attemptsKey);
     const trackedAttempts = Math.max(
       record.attempts,
       Number(rawAttemptCount ?? '0'),
@@ -113,36 +110,20 @@ export class OtpService {
     if (this.crypto.safeEqualHex(record.codeHash, expectedHash)) {
       const deleted = await this.redis.delKeys(key);
       await this.redis.delKeys(attemptsKey);
-      return typeof deleted === 'number' ? deleted > 0 : true;
+      return deleted > 0;
     }
 
     const remainingSec = Math.max(
       1,
       Math.ceil((record.expiresAtMs - Date.now()) / 1000),
     );
-
-    if (typeof this.redis.incrementCounterWithTtl === 'function') {
-      const nextAttempts = await this.redis.incrementCounterWithTtl(
-        attemptsKey,
-        remainingSec,
-      );
-      if (nextAttempts >= maxAttempts) {
-        await this.redis.delKeys(key, attemptsKey);
-      }
-      return false;
-    }
-
-    const nextAttempts = record.attempts + 1;
+    const nextAttempts = await this.redis.incrementCounterWithTtl(
+      attemptsKey,
+      remainingSec,
+    );
     if (nextAttempts >= maxAttempts) {
       await this.redis.delKeys(key, attemptsKey);
-      return false;
     }
-
-    await this.redis.setJsonEx(key, remainingSec, {
-      ...record,
-      attempts: nextAttempts,
-    } satisfies StoredOtpRecord);
-
     return false;
   }
 

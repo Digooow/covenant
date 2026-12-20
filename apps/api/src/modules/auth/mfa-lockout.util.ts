@@ -7,7 +7,7 @@ export const MFA_LOCK_WINDOW_SEC = 300;
 
 export type MfaLockoutStore = Pick<
   RedisService,
-  'getString' | 'setStringEx' | 'incrementCounterWithTtl'
+  'getString' | 'incrementCounterWithTtl'
 >;
 
 export interface MfaLockoutTicket {
@@ -34,13 +34,5 @@ export async function recordMfaFailure(
   store: MfaLockoutStore,
   ticket: MfaLockoutTicket,
 ): Promise<void> {
-  if (typeof store.incrementCounterWithTtl === 'function') {
-    await store.incrementCounterWithTtl(ticket.failKey, MFA_LOCK_WINDOW_SEC);
-    return;
-  }
-  await store.setStringEx(
-    ticket.failKey,
-    MFA_LOCK_WINDOW_SEC,
-    String(ticket.failCount + 1),
-  );
+  await store.incrementCounterWithTtl(ticket.failKey, MFA_LOCK_WINDOW_SEC);
 }

@@ -1,7 +1,10 @@
 import type { ConfigService } from '@nestjs/config';
 import { CryptoService } from '../../common/security/crypto.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
-import type { SessionRepository } from './auth-storage.ports';
+import type {
+  AtomicSessionPromotionInput,
+  SessionRepository,
+} from './auth-storage.ports';
 import {
   type SessionRevocation,
   SessionRevocationNotifier,
@@ -34,6 +37,26 @@ function buildSessions() {
     removeSetMembers: (key, ...members) => {
       indexes[key] = (indexes[key] ?? []).filter((m) => !members.includes(m));
       return Promise.resolve();
+    },
+    promoteSession: (input: AtomicSessionPromotionInput) => {
+      const raw = values[input.oldKey];
+      if (!raw) return Promise.resolve(false);
+      const current = JSON.parse(raw) as { accountId?: string; state?: string };
+      if (
+        current.accountId !== input.expectedAccountId ||
+        current.state !== input.expectedState
+      ) {
+        return Promise.resolve(false);
+      }
+      values[input.newKey] = JSON.stringify(input.promotedValue);
+      indexes[input.indexKey] = [
+        ...(indexes[input.indexKey] ?? []).filter(
+          (m) => m !== input.oldSidHash,
+        ),
+        input.newSidHash,
+      ];
+      delete values[input.oldKey];
+      return Promise.resolve(true);
     },
   };
   const config = {

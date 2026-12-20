@@ -108,10 +108,6 @@ export function isStackableItem(item: ItemDef): boolean {
   return item.maxStack > 1;
 }
 
-export function itemHasTag(item: ItemDef, tag: string): boolean {
-  return item.tags.includes(tag);
-}
-
 /** Índice do nível da ferramenta (0 = pedra); -1 quando o item não é ferramenta. */
 export function toolTierRank(item: ItemDef): number {
   return item.toolTier ? TOOL_TIERS.indexOf(item.toolTier) : -1;

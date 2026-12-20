@@ -121,7 +121,6 @@ export const CHARACTER_OUTFIT_COLORS = [
   'cobalt',
   'linen',
 ] as const;
-export type CharacterOutfitColor = (typeof CHARACTER_OUTFIT_COLORS)[number];
 
 export const CHARACTER_PRESENCE_MODES = [
   'ONLINE',

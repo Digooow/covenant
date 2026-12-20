@@ -1,97 +1,236 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
+import {
+  collectBackendProdTsFiles,
+  findCallableBody,
+  firstNodePos,
+  hasAnyNode,
+  isCallTo,
+  parseTsSource,
+  walkAst,
+} from './invariants-ast-utils.mjs';
 
 function readRepoFile(repoRoot, segments) {
   const fullPath = path.join(repoRoot, ...segments);
   return fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : null;
 }
 
-function extractBalancedBlock(source, openBraceIndex) {
-  let depth = 0;
-  for (let i = openBraceIndex; i < source.length; i += 1) {
-    if (source[i] === '{') depth += 1;
-    else if (source[i] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(openBraceIndex + 1, i);
-    }
+const EQUALITY_OPS = new Set([
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+]);
+
+function isFunctionTypeofComparison(node) {
+  if (!ts.isBinaryExpression(node) || !EQUALITY_OPS.has(node.operatorToken.kind)) {
+    return false;
   }
-  return '';
+  const leftIsTypeofFn =
+    ts.isTypeOfExpression(node.left) &&
+    ts.isStringLiteral(node.right) &&
+    node.right.text === 'function';
+  const rightIsTypeofFn =
+    ts.isTypeOfExpression(node.right) &&
+    ts.isStringLiteral(node.left) &&
+    node.left.text === 'function';
+  return leftIsTypeofFn || rightIsTypeofFn;
+}
+
+export function findBackendFunctionShimViolations(rel, source) {
+  const sf = parseTsSource(rel, source);
+  const violations = [];
+  walkAst(sf, (node) => {
+    if (!isFunctionTypeofComparison(node)) {
+      return;
+    }
+    const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+    violations.push(
+      `${rel}:${line} must not use typeof ... === 'function' shims in backend production code; make the port method required instead.`,
+    );
+  });
+  return violations;
 }
 
 export function findApiProxyInvariantViolations(proxySrc) {
   const errors = [];
-  if (/location\?\.\s*startsWith\(\s*upstreamBase\.origin\s*\)/.test(proxySrc)) {
+  const sf = parseTsSource('api-proxy.ts', proxySrc);
+  const hasPrefixMatch = hasAnyNode(
+    sf,
+    (node) =>
+      ts.isCallExpression(node) &&
+      node.expression.getText(sf).replaceAll(/\s+/g, '') === 'location?.startsWith' &&
+      node.arguments[0]?.getText(sf).replaceAll(/\s+/g, '') === 'upstreamBase.origin',
+  );
+  if (hasPrefixMatch) {
     errors.push(
       'api-proxy.ts must compare parsed URL .origin instead of location?.startsWith(upstreamBase.origin).',
     );
   }
-  if (!/new URL\(\s*location\s*,\s*upstreamBase\s*\)/.test(proxySrc)) {
+  const hasSafeOriginUrl = hasAnyNode(
+    sf,
+    (node) =>
+      ts.isNewExpression(node) &&
+      node.expression.getText(sf) === 'URL' &&
+      node.arguments?.length === 2 &&
+      node.arguments[0].getText(sf) === 'location' &&
+      node.arguments[1].getText(sf) === 'upstreamBase',
+  );
+  if (!hasSafeOriginUrl) {
     errors.push('api-proxy.ts must parse Location redirects with new URL(location, upstreamBase).');
   }
-  if (/isWebSocketUpgrade/.test(proxySrc) && !/AbortSignal\.timeout\(/.test(proxySrc)) {
+  const hasWsHelper = hasAnyNode(sf, (node) => isCallTo(node, 'isWebSocketUpgrade'));
+  if (hasWsHelper && !hasAnyNode(sf, (node) => isCallTo(node, 'timeout'))) {
     errors.push('api-proxy.ts must enforce AbortSignal.timeout on upstream requests.');
   }
-  const proxyFnIdx = proxySrc.indexOf('export async function proxyToApiOrigin');
-  const proxyBody = proxyFnIdx >= 0 ? proxySrc.slice(proxyFnIdx) : proxySrc;
-  const wsIfMatch = /if\s*\(\s*websocket\s*\)\s*\{/.exec(proxyBody);
-  if (wsIfMatch) {
-    const wsBlock = extractBalancedBlock(proxyBody, wsIfMatch.index + wsIfMatch[0].length - 1);
-    if (!/AbortSignal\.timeout\(/.test(wsBlock)) {
+  const proxyBody = findCallableBody(sf, 'proxyToApiOrigin') ?? sf;
+  walkAst(proxyBody, (node) => {
+    if (
+      ts.isIfStatement(node) &&
+      node.expression.getText(sf).trim() === 'websocket' &&
+      !hasAnyNode(node.thenStatement, (child) => isCallTo(child, 'timeout'))
+    ) {
       errors.push('api-proxy.ts WebSocket upgrade fetch must enforce AbortSignal.timeout.');
     }
-  }
+  });
   return errors;
 }
 
 export function findAuthRefreshEpochViolations(authStoreSrc) {
-  const fnIdx = authStoreSrc.indexOf('executeRefresh(');
-  const openBraceIdx = fnIdx >= 0 ? authStoreSrc.indexOf('{', fnIdx) : -1;
-  if (openBraceIdx === -1) {
+  const sf = parseTsSource('auth.store.ts', authStoreSrc);
+  const body = findCallableBody(sf, 'executeRefresh');
+  if (!body) {
     return ['auth.store.ts must define executeRefresh().'];
   }
-  const body = extractBalancedBlock(authStoreSrc, openBraceIdx);
-  const errors = [];
-  if (!/sessionEpoch/.test(body)) {
-    errors.push('auth.store.ts executeRefresh() must guard stale responses using sessionEpoch.');
+  const firstAwait = firstNodePos(body, ts.isAwaitExpression);
+  const epochBefore = firstNodePos(
+    body,
+    (node) =>
+      ts.isIdentifier(node) &&
+      node.text === 'sessionEpoch' &&
+      (firstAwait === -1 || node.getStart() < firstAwait),
+  );
+  const epochAfter = firstNodePos(
+    body,
+    (node) =>
+      ts.isIdentifier(node) &&
+      node.text === 'sessionEpoch' &&
+      firstAwait !== -1 &&
+      node.getStart() > firstAwait,
+  );
+  if (epochBefore === -1 || (firstAwait !== -1 && epochAfter === -1)) {
+    return [
+      'auth.store.ts executeRefresh() must capture sessionEpoch before await and verify it after await.',
+    ];
   }
-  return errors;
+  return [];
 }
 
 export function findFarTerrainRevisionViolations(ringSrc) {
+  const sf = parseTsSource('world-far-terrain.ring.ts', ringSrc);
   const errors = [];
-  if (/revision\s*:\s*0\b/.test(ringSrc)) {
+  const resetsZero = hasAnyNode(
+    sf,
+    (node) =>
+      ts.isPropertyAssignment(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === 'revision' &&
+      ts.isNumericLiteral(node.initializer) &&
+      node.initializer.text === '0',
+  );
+  if (resetsZero) {
     errors.push(
       'world-far-terrain.ring.ts must not reset tile revision to 0 (use a monotonic ring counter).',
     );
   }
-  if (!/nextRevision/.test(ringSrc)) {
+  if (!hasAnyNode(sf, (node) => ts.isIdentifier(node) && node.text === 'nextRevision')) {
     errors.push('world-far-terrain.ring.ts must track a monotonic nextRevision counter.');
   }
   return errors;
 }
 
 export function findWorldSyncSlotReservationViolations(gatewaySrc) {
-  const fnIdx = gatewaySrc.indexOf('handleConnection(');
-  const openBraceIdx = fnIdx >= 0 ? gatewaySrc.indexOf('{', fnIdx) : -1;
-  if (openBraceIdx === -1) {
+  const sf = parseTsSource('world-sync.gateway.ts', gatewaySrc);
+  const body = findCallableBody(sf, 'handleConnection');
+  if (!body) {
     return ['world-sync.gateway.ts must define handleConnection().'];
   }
-  const body = extractBalancedBlock(gatewaySrc, openBraceIdx);
-  const reserveIdx = body.indexOf('reserveConnectionSlot(');
-  const firstAwaitIdx = body.indexOf('await ');
+  const reservePos = firstNodePos(body, (node) => isCallTo(node, 'reserveConnectionSlot'));
+  const firstAwaitPos = firstNodePos(body, ts.isAwaitExpression);
   const errors = [];
-  if (reserveIdx === -1) {
+  if (reservePos === -1) {
     errors.push(
       'world-sync.gateway.ts handleConnection() must call reserveConnectionSlot() before awaiting.',
     );
-  } else if (firstAwaitIdx !== -1 && reserveIdx > firstAwaitIdx) {
+  } else if (firstAwaitPos !== -1 && reservePos > firstAwaitPos) {
     errors.push(
       'world-sync.gateway.ts handleConnection() must reserve the connection slot before the first await.',
     );
   }
-  if (/this\.connectionsByIp\.set\(\s*ip\s*,\s*ipCount\s*\+\s*1\s*\)/.test(body)) {
+  const staleOverwrite = hasAnyNode(
+    body,
+    (node) =>
+      isCallTo(node, 'set') &&
+      node.arguments.length === 2 &&
+      node.arguments[0].getText(sf).trim() === 'ip' &&
+      node.arguments[1].getText(sf).replaceAll(/\s+/g, '') === 'ipCount+1',
+  );
+  if (staleOverwrite) {
     errors.push(
       'world-sync.gateway.ts must not overwrite connectionsByIp using a stale pre-await ipCount.',
+    );
+  }
+  return errors;
+}
+
+export function findSessionPromotionViolations(sessionServiceSrc) {
+  const sf = parseTsSource('session.service.ts', sessionServiceSrc);
+  const body = findCallableBody(sf, 'promoteVerifiedSession');
+  if (!body) {
+    return ['session.service.ts must define promoteVerifiedSession().'];
+  }
+  const errors = [];
+  const delPos = firstNodePos(body, (node) => isCallTo(node, 'delKeys'));
+  const setPos = firstNodePos(body, (node) => isCallTo(node, 'setJsonEx'));
+  if (delPos !== -1 && (setPos === -1 || delPos < setPos)) {
+    errors.push(
+      'session.service.ts promoteVerifiedSession() must never call delKeys before setJsonEx.',
+    );
+  }
+  if (!hasAnyNode(body, (node) => isCallTo(node, 'promoteSession'))) {
+    errors.push(
+      'session.service.ts promoteVerifiedSession() must promote atomically via redis.promoteSession().',
+    );
+  }
+  return errors;
+}
+
+export function findKafkaRetryFallbackViolations(consumerSrc) {
+  const sf = parseTsSource('base-idempotent-kafka.consumer.ts', consumerSrc);
+  const body = findCallableBody(sf, 'countFailedAttempt');
+  if (!body) {
+    return ['base-idempotent-kafka.consumer.ts must define countFailedAttempt().'];
+  }
+  const errors = [];
+  const returnsZero = hasAnyNode(body, (node) => {
+    if (!ts.isArrowFunction(node) && !ts.isReturnStatement(node)) {
+      return false;
+    }
+    const text = node
+      .getText(sf)
+      .replaceAll(/^return\s+|;$/g, '')
+      .trim();
+    return /^(?:0|\(\)\s*=>\s*0)$/.test(text);
+  });
+  if (returnsZero) {
+    errors.push(
+      'base-idempotent-kafka.consumer.ts countFailedAttempt() must not return 0 on Redis error (poison pill loop).',
+    );
+  }
+  if (!hasAnyNode(body, (node) => isCallTo(node, 'incrementLocalAttempt'))) {
+    errors.push(
+      'base-idempotent-kafka.consumer.ts countFailedAttempt() must use bounded incrementLocalAttempt() fallback.',
     );
   }
   return errors;
@@ -126,6 +265,8 @@ const INVARIANT_FILES = {
     'world-far-terrain.ring.ts',
   ],
   worldSyncGateway: ['apps', 'api', 'src', 'modules', 'world', 'world-sync.gateway.ts'],
+  sessionService: ['apps', 'api', 'src', 'modules', 'auth', 'session.service.ts'],
+  kafkaConsumer: ['apps', 'api', 'src', 'modules', 'events', 'base-idempotent-kafka.consumer.ts'],
   changedAreas: ['scripts', 'ci-changed-areas.mjs'],
 };
 
@@ -139,11 +280,18 @@ export function validateProductionInvariants(repoRoot) {
   }
   if (missing.length > 0) return missing;
 
+  const shimViolations = collectBackendProdTsFiles(repoRoot).flatMap(({ fullPath, rel }) =>
+    findBackendFunctionShimViolations(rel, fs.readFileSync(fullPath, 'utf8')),
+  );
+
   return [
     ...findApiProxyInvariantViolations(contents.apiProxy),
     ...findAuthRefreshEpochViolations(contents.authStore),
     ...findFarTerrainRevisionViolations(contents.farTerrainRing),
     ...findWorldSyncSlotReservationViolations(contents.worldSyncGateway),
+    ...findSessionPromotionViolations(contents.sessionService),
+    ...findKafkaRetryFallbackViolations(contents.kafkaConsumer),
     ...findChangedAreasWorkflowRunViolations(contents.changedAreas),
+    ...shimViolations,
   ];
 }

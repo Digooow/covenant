@@ -102,7 +102,7 @@ covenant/
 │   └── shared/              # @covenant/shared (Zod v4 + domínio puro)
 ├── .agents/                 # Regras e skills públicas: entrega contínua (`entrega-push-automatico.md`, `covenant-entrega-continua`), blindagem técnica (`covenant-blindagem-tecnica`), direção visual (`arte-*`), design de jogo (`jogo-*`), `arquitetura-adr`, terreno (`terreno-3d-pbr`) e Blender (`blender-*`)
 ├── .claude/                 # Espelho para Claude Code (`rules/`, `skills/` e `agents/` com 4 especialistas de jogo)
-├── .gemini/                 # Espelho de skills Blender para Gemini CLI (`skills/blender-*`)
+├── .gemini/                 # Espelho sincronizado das skills de `.agents/skills/` (`npm run skills:sync` / `skills:check`)
 ├── art-source/              # Fontes-mestre 3D/2D e mockups de UI de referência (ui-mockups/) fora do runtime web e do Git (`.gitignore`)
 ├── docs/                    # Documentação arquitetural e guias técnicos
 ├── infra/                   # Docker Compose, api.Dockerfile e stack Grafana/OTel/Prometheus/Loki/Tempo
@@ -139,3 +139,4 @@ covenant/
 - [Growth, SEO & Analytics](docs/growth-e-marketing/README.md)
 - [Auditoria do Projeto (custos, gargalos, tokens e infra)](docs/31-auditoria-do-projeto.md)
 - [Auditoria Técnica Sênior e Prevenção de Defeitos (`MEL-49` a `MEL-56`)](docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md)
+- [Plano de Prevenção de Defeitos em Código Gerado por IA](docs/34-plano-prevencao-defeitos-ia.md)

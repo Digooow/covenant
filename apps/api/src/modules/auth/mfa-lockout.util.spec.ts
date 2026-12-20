@@ -12,7 +12,6 @@ const ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
 function createStore(failCount: string | null): jest.Mocked<MfaLockoutStore> {
   return {
     getString: jest.fn().mockResolvedValue(failCount),
-    setStringEx: jest.fn().mockResolvedValue(undefined),
     incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
   };
 }
@@ -48,6 +47,5 @@ describe('mfa-lockout.util', () => {
       `mfa_fail:${ACCOUNT_ID}`,
       MFA_LOCK_WINDOW_SEC,
     );
-    expect(store.setStringEx).not.toHaveBeenCalled();
   });
 });

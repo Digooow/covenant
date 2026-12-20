@@ -51,7 +51,12 @@ export function describeBatch(plan, items, ledger, root = REPO_ROOT) {
   });
 }
 
-async function waitForTask(client, taskId, options, deadline = Date.now() + options.timeoutMs) {
+export async function waitForTask(
+  client,
+  taskId,
+  options,
+  deadline = Date.now() + options.timeoutMs,
+) {
   if (Date.now() >= deadline) {
     throw new Error(`tarefa ${taskId} passou do tempo; rode de novo para continuar esperando`);
   }

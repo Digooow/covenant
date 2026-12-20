@@ -9,6 +9,8 @@ export const TRIPO_API = Object.freeze({
   BALANCE: '/account/balance',
   FILES: '/files',
   IMAGE_TO_MODEL: '/generation/image-to-model',
+  RIG: '/animations/rig',
+  RETARGET: '/animations/retarget',
   TASKS: '/tasks',
 });
 
@@ -18,11 +20,13 @@ export const TASK_STATUS = Object.freeze({
 });
 
 const OK_CODE = 0;
-const IMAGE_MIME = Object.freeze({
+const UPLOAD_MIME = Object.freeze({
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary',
+  '.fbx': 'application/octet-stream',
 });
 
 export function readApiKey(env = process.env) {
@@ -48,32 +52,36 @@ export function createTripoClient({ apiKey, fetchImpl = fetch, baseUrl = TRIPO_A
   const getJson = async (route, label) =>
     parseEnvelope(await fetchImpl(`${baseUrl}${route}`, { headers: authHeaders }), label);
 
+  const uploadFile = async (filePath) => {
+    const mime = UPLOAD_MIME[path.extname(filePath).toLowerCase()];
+    if (!mime) throw new Error(`Arquivo com formato não aceito: ${filePath}`);
+    const form = new FormData();
+    const blob = new Blob([fs.readFileSync(filePath)], { type: mime });
+    form.append('file', blob, path.basename(filePath));
+    const response = await fetchImpl(`${baseUrl}${TRIPO_API.FILES}`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: form,
+    });
+    return (await parseEnvelope(response, 'envio do arquivo')).file_token;
+  };
+
+  const createTask = async (route, taskBody) => {
+    const response = await fetchImpl(`${baseUrl}${route}`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify(taskBody),
+    });
+    return (await parseEnvelope(response, 'criação da tarefa')).task_id;
+  };
+
   return {
     balance: () => getJson(TRIPO_API.BALANCE, 'saldo'),
 
-    async uploadImage(imagePath) {
-      const mime = IMAGE_MIME[path.extname(imagePath).toLowerCase()];
-      if (!mime) throw new Error(`Prévia com formato não aceito: ${imagePath}`);
-      const form = new FormData();
-      const blob = new Blob([fs.readFileSync(imagePath)], { type: mime });
-      form.append('file', blob, path.basename(imagePath));
-      const response = await fetchImpl(`${baseUrl}${TRIPO_API.FILES}`, {
-        method: 'POST',
-        headers: authHeaders,
-        body: form,
-      });
-      return (await parseEnvelope(response, 'envio da prévia')).file_token;
-    },
-
-    async createImageToModel(taskBody) {
-      const response = await fetchImpl(`${baseUrl}${TRIPO_API.IMAGE_TO_MODEL}`, {
-        method: 'POST',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify(taskBody),
-      });
-      return (await parseEnvelope(response, 'criação da tarefa')).task_id;
-    },
-
+    uploadFile,
+    createTask,
+    uploadImage: uploadFile,
+    createImageToModel: (taskBody) => createTask(TRIPO_API.IMAGE_TO_MODEL, taskBody),
     getTask: (taskId) => getJson(`${TRIPO_API.TASKS}/${encodeURIComponent(taskId)}`, 'consulta'),
 
     async download(url, destPath) {

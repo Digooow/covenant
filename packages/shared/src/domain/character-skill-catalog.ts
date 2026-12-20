@@ -77,6 +77,7 @@ const SKILL_RAW_ENTRIES: readonly string[] = [
   'farming|extraction|Cultivo & Agricultura|professions|1|stamina|perception|0.24|30|Plantio sazonal e produção de rações.',
   'fishing|extraction|Pesca|professions|1|perception|dexterity|0.22|30|Pesca costeira e oceânica de alto valor.',
   'hunting|extraction|Caça & Esfola|professions|1|perception|dexterity|0.24|30|Rastreamento, abate limpo e couros.',
+  'foraging|extraction|Coleta & Herbalismo|professions|1|perception|stamina|0.22|30|Ervas, flores, frutos, cogumelos, fibras, seiva e resina.',
   'crafting||Transformação & Criação|professions|0|dexterity|magic|0.15|25|Beneficiamento de matéria-prima em bens.',
   'smithing|crafting|Ferraria & Armamento|professions|1|physique|dexterity|0.28|35|Forja assinada de lâminas, elmos e ferramentas.',
   'refining|crafting|Produção & Refino|professions|1|dexterity|stamina|0.22|30|Lingotes, tábuas, couro curtido e tecidos.',
@@ -134,7 +135,7 @@ export const CHARACTER_SKILL_NODES: readonly CharacterSkillNode[] = SKILL_RAW_EN
 );
 
 const PROFESSION_GROUP_RAW: readonly string[] = [
-  'extraction|Extração & Campo|mining,woodcutting,farming,fishing,hunting|Produzem toda a matéria-prima do mundo sem NPC fornecedor.',
+  'extraction|Extração & Campo|mining,woodcutting,farming,fishing,hunting,foraging|Produzem toda a matéria-prima do mundo sem NPC fornecedor.',
   'crafting|Transformação & Criação|smithing,refining,alchemy,cooking,engineering|Transformam matéria bruta em itens assinados com durabilidade real.',
   'logistics|Logística, Ciência & Sociedade|cartography,commerce,navigation,taming,consecration|Sustentam caravanas, mapas negociáveis, contratos e templos.',
 ];

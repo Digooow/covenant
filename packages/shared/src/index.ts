@@ -19,6 +19,7 @@ export * from './domain/soundtrack-player';
 export * from './domain/soundtrack-scenarios';
 export * from './domain/soundtrack-selection';
 export * from './schemas/character.schemas';
+export * from './schemas/inventory.schemas';
 export * from './schemas/devkit-agent.schemas';
 export * from './domain/book-rules';
 export * from './schemas/book.schemas';

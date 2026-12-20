@@ -69,10 +69,10 @@ describe('character-progression & bazaar domain', () => {
     expect(modifier).toBeLessThanOrEqual(2.3);
   });
 
-  it('exposes all 7 emergent archetypes, 15 professions, and calculates Bazaar 8% commission cleanly', () => {
+  it('exposes all 7 emergent archetypes, 16 professions, and calculates Bazaar 8% commission cleanly', () => {
     expect(CHARACTER_EMERGENT_ARCHETYPES).toHaveLength(7);
     const professionIds = CHARACTER_PROFESSION_GROUPS.flatMap((group) => group.skillIds);
-    expect(professionIds).toHaveLength(15);
+    expect(professionIds).toHaveLength(16);
     expect(CHARACTER_SKILL_NODES.length).toBeGreaterThanOrEqual(30);
 
     const fee = computeBazaarCommission(10_000);

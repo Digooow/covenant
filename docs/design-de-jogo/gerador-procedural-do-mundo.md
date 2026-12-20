@@ -1,6 +1,6 @@
 # Gerador Procedural do Mundo
 
-> Status: Em design · Atualizado: 2026-12-19 · Camada: Mundo · Prioridade: Alta
+> Status: Aprovado (código pendente, `MEL-45`) · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: Alta
 
 ## Resumo
 
@@ -84,7 +84,7 @@ Ruído puro não garante rios que descem até o mar nem número certo de lagos, 
 3. **Direção de escoamento** (para a vizinha mais baixa) e **acúmulo** (quantas células drenam por ela).
 4. **Rios** onde o acúmulo passa de um limite; a largura cresce com a raiz do acúmulo (de 2 m no riacho a 30 m no rio grande). **Nascentes** no começo de cada rio.
 5. **Escavar** o leito na altura fina (vale em V no alto, em U na planície) e marcar umidade do solo alta perto da água.
-6. **Saída:** um arquivo pequeno gerado pelo script e versionado (`world-hydrology.<mapa>.bin`, poucas centenas de KB) ou calculado no _worker_ ao carregar (milissegundos para 97 mil células). Cliente e servidor leem o mesmo resultado.
+6. **Saída (decidido em 2026-12-19):** um arquivo pequeno gerado pelo script e versionado (`world-hydrology.<mapa>.bin`, poucas centenas de KB). Cliente e servidor leem o mesmo arquivo.
 
 Isso abre rio, lago, cachoeira (degrau no leito), delta e mata ciliar, que hoje estão como "Futuro" no catálogo.
 
@@ -243,6 +243,6 @@ Constantes em `@covenant/shared` (proposta: `WORLD_GENERATOR`).
 
 ## Questões em Aberto
 
-- **Provisório:** hidrologia como arquivo versionado gerado por script (recomendado: simples e igual em todo lugar) ou calculada no _worker_ ao carregar.
-- O mundo continua um mapa periódico de ~10 × 10 km (código atual) ou vira a esfera que cresce com os jogadores (texto da skill `jogo-design-sistema` e do agente `designer-de-jogo`)? Ver [mundo-vivo-impacto-e-backend.md](mundo-vivo-impacto-e-backend.md) §1.
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** hidrologia como arquivo versionado gerado por script (simples e igual em todo lugar).
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** o mundo continua o mapa periódico de ~10 × 10 km do código. A esfera que cresce com os jogadores fica como ideia futura, sem data; a skill `jogo-design-sistema` e o agente `designer-de-jogo` foram corrigidos.
 - Altitude máxima do mapa atual é baixa para neve e campos de altitude; subir o relevo das serras é decisão de arte e de jogo.

@@ -43,7 +43,7 @@ Contexto → perguntas → 2–4 opções com prós e contras e uma recomendaç�
 
 - Multiplayer é servidor-autoritativo: toda regra que muda estado compartilhado roda na API e é validada com Zod `.strict()`.
 - Valores tunáveis viram constantes tipadas em `@covenant/shared`, nunca números mágicos.
-- Mundo: esfera sem borda de hexágonos que cresce com os jogadores (detalhes nas specs privadas `docs/*/privado/`, quando existirem).
+- Mundo: mapa periódico de hexágonos de ~10 × 10 km que dá a volta nas bordas (`ATLAS_LAYOUT` em `world-map-layout.ts`), gerado por semente sem escultura manual ([gerador procedural](../../../docs/design-de-jogo/gerador-procedural-do-mundo.md)). A esfera que cresce com os jogadores é só ideia futura (decisão de 2026-12-19). Specs privadas em `docs/*/privado/` prevalecem, quando existirem.
 - Personagens humanos low-poly, não chibi.
 
 ## Depois

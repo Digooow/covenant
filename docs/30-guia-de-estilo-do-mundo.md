@@ -175,17 +175,21 @@ Texturas de produção devem ir para `.ktx2`: ficam compactadas na própria plac
 
 ## 6. Escala e pivô
 
-> **Revisão proposta (2026-12-19, aguardando decisão do responsável):** as alturas de árvore abaixo deixam o mundo com cara de miniatura. A proposta de alturas reais por espécie e idade (dossel de 16 a 30 m, emergentes até 45 m), densidade e colisão está em [escala-real-da-natureza.md](design-de-jogo/escala-real-da-natureza.md). Até a aprovação, esta tabela continua sendo a referência do código.
+> **Escala real aprovada (2026-12-19):** o responsável aprovou alturas reais por espécie e idade, com densidade e colisão novas, em [escala-real-da-natureza.md](design-de-jogo/escala-real-da-natureza.md). A coluna "Meta aprovada" vale para assets e código novos; a coluna "Hoje no código" mostra o que o jogo usa até o `MEL-44`.
 
-| Objeto                | Tamanho no jogo | Classe ATLAS |
-| :-------------------- | :-------------: | :----------: |
-| Humano (referência)     |      1,8 m      |      M       |
-| Tufo de grama / flor  |   0,3–0,6 m     |      XS      |
-| Arbusto               |   0,8–1,5 m     |     S–M      |
-| Rocha pequena / média |  0,4 m / 1,2 m  |    XS / M    |
-| Rochedo               |     3–5 m       |    XL–XXL    |
-| Árvore (copa larga)   |    6–10 m       |   Colossal   |
-| Pinheiro              |    8–12 m       |   Colossal   |
+| Objeto                | Hoje no código | Meta aprovada | Classe ATLAS |
+| :-------------------- | :------------: | :-----------: | :----------: |
+| Humano (referência)   |     1,8 m      |     1,8 m     |      M       |
+| Tufo de grama / flor  |   0,3–0,6 m    |   0,1–0,9 m   |      XS      |
+| Arbusto               |   0,8–1,5 m    |   0,5–4 m     |    S–XL      |
+| Rocha pequena / média | 0,4 m / 1,2 m  | 0,4 m / 1,2 m |    XS / M    |
+| Rochedo               |     3–5 m      |     3–5 m     |    XL–XXL    |
+| Árvore de sub-bosque  |       —        |    4–14 m     |   Colossal–Titânica |
+| Árvore de dossel      |   5,6–13,7 m   |   16–30 m     |   Titânica (nova) |
+| Pinheiro              |   9,2–13,8 m   |   18–30 m     |   Titânica (nova) |
+| Emergente (rara)      |       —        |   32–45 m     |   Titânica (nova) |
+
+A classe Titânica (até 45 m) ainda precisa entrar em `scripts/blender/atlas-palette.json` e no addon do Blender; hoje a maior é Colossal (7,75 m).
 
 - Pivô no centro da base, apoiado em Y = 0; frente em −Z depois da importação no Babylon; escala aplicada no Blender (1,0).
 - Variação no jogo: escala aleatória de ±15% e giro em Y livre. Nunca escalar uma rocha média para virar rochedo (a textura estica e a silhueta denuncia).

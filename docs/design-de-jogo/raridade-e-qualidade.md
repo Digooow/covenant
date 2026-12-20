@@ -1,6 +1,6 @@
 # Raridade e Qualidade
 
-> Status: Em design · Atualizado: 2026-12-19 · Camada: Economia e Mundo · Prioridade: Alta
+> Status: Aprovado (código pendente, `MEL-48`) · Atualizado: 2026-12-20 · Camada: Economia e Mundo · Prioridade: Alta
 
 ## Resumo
 
@@ -55,7 +55,7 @@ Os nomes são exemplos de papel e podem mudar; a lista de cada bioma fica nas ta
 ### 4. Qualidade do material
 
 - Todo material coletado sai com **qualidade de 1 a 100**, sorteada dentro da faixa do nível da fonte e empurrada pela habilidade e pela ferramenta.
-- A qualidade passa adiante nas receitas (refino, forja, alquimia, culinária): itens feitos com material melhor têm atributos melhores e mais durabilidade. A regra de criação fica no GDD de criação (a escrever).
+- A qualidade passa adiante nas receitas (refino, forja, alquimia, culinária): itens feitos com material melhor têm atributos melhores e mais durabilidade. A regra está em [criacao-e-receitas.md](criacao-e-receitas.md).
 - Na interface, a qualidade aparece como número e como faixa: **Bruto** (1 a 20), **Bom** (21 a 40), **Fino** (41 a 60), **Excelente** (61 a 80), **Primoroso** (81 a 99), **Perfeito** (100).
 
 ### 5. Quantidade e volta
@@ -113,7 +113,7 @@ Os nomes são exemplos de papel e podem mudar; a lista de cada bioma fica nas ta
 ## Dependências
 
 - **Consome:** pontos de coleta do [gerador procedural](gerador-procedural-do-mundo.md), raridade base das espécies em [biomas-e-ecologia.md](biomas-e-ecologia.md), perigo da região do [loop principal](loop-principal.md), escala por perigo do [combate em tempo real](combate-em-tempo-real.md).
-- **É consumido por:** [lifeskills-e-coleta.md](lifeskills-e-coleta.md), itens e inventário (a escrever), criação e receitas (a escrever), economia e comércio (a escrever).
+- **É consumido por:** [lifeskills-e-coleta.md](lifeskills-e-coleta.md), [itens e inventário](itens-e-inventario.md), [criação e receitas](criacao-e-receitas.md), economia e comércio (a escrever).
 
 ## Ajustes
 
@@ -147,6 +147,6 @@ Constantes em `@covenant/shared` (proposta: `RARITY_TIERS`, `RARITY_ROLL`, `MATE
 
 ## Questões em Aberto
 
-- **Decisão do responsável:** níveis. Recomendação: comum, incomum, raro, ultra raro, lendário e único (fixo). Alternativa: trocar "ultra raro" por "épico", que é o termo mais comum em jogos.
-- **Decisão do responsável:** a raridade se re-sorteia a cada volta do ponto (recomendado, mantém o mundo vivo) ou é fixa por ponto (jogadores decoram os lugares)?
-- **Provisório:** qualidade de 1 a 100 com seis faixas de nome.
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** níveis comum, incomum, raro, ultra raro, lendário e único (fixo).
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** a raridade se re-sorteia a cada volta do ponto (nova época).
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** qualidade de 1 a 100 com seis faixas de nome.

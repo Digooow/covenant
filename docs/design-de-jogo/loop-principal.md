@@ -59,7 +59,7 @@ O loop em si não define números. Os números de combate estão em [combate-em-
 ## Dependências
 
 - **Consome:** Personagem e progressão (`@covenant/shared/domain/character-*`), Mundo sincronizado (`/ws/world-sync`), Áudio adaptativo (trilhas de exploração e batalha).
-- **É consumido por:** Combate em tempo real, Itens e inventário (a definir), Construção e vilas (`MEL-35`), Missões e primeira sessão guiada (a definir).
+- **É consumido por:** Combate em tempo real, [Itens e inventário](itens-e-inventario.md), [Criação e receitas](criacao-e-receitas.md), [Lifeskills e coleta](lifeskills-e-coleta.md), Construção e vilas (`MEL-35`), Missões e primeira sessão guiada (a definir).
 
 ## Ajustes
 

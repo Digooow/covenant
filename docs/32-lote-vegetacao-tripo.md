@@ -2,7 +2,7 @@
 
 > **Status:** proposta, nenhum crédito gasto. **Fase atual: 1, só biomas verdes** (floresta, bosque, campo, campo florido e capins), pedido do responsável em 18/12. Os outros biomas ficam para a fase 2, depois que a fase 1 estiver boa no jogo. Segue o [doc 30](30-guia-de-estilo-do-mundo.md) ("Pintado com Relevo") e a regra [`pipeline-assets-mundo.md`](../.claude/rules/pipeline-assets-mundo.md): nada é gerado sem prévia 2D aprovada e OK escrito do responsável para o lote (o que, ferramenta, quantidade e custo).
 >
-> **Atualização (2026-12-19):** o responsável decidiu começar pela idealização e gerar os modelos só no fim. As alturas da tabela do §2 seguem a escala antiga e devem ser revistas pela [escala real da natureza](design-de-jogo/escala-real-da-natureza.md); a lista de itens deve sair das tabelas de [biomas e ecologia](design-de-jogo/biomas-e-ecologia.md) antes de qualquer geração.
+> **Atualização (2026-12-19):** o responsável decidiu começar pela idealização e gerar os modelos só no fim, e aprovou a [escala real da natureza](design-de-jogo/escala-real-da-natureza.md) e os biomas de [biomas e ecologia](design-de-jogo/biomas-e-ecologia.md) (incluindo arbustos e cactos no deserto). As alturas da tabela do §2 seguem a escala antiga e a lista de itens deve sair daquelas tabelas antes de qualquer geração.
 >
 > Plano em JSON (fonte de verdade dos itens, prompts e orçamentos): [`scripts/tripo/lote-vegetacao-v2.json`](../scripts/tripo/lote-vegetacao-v2.json).
 

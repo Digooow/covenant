@@ -1,6 +1,6 @@
 # Biomas e Ecologia do Mundo
 
-> Status: Em design · Atualizado: 2026-12-19 · Camada: Mundo · Prioridade: Alta
+> Status: Aprovado (código pendente, `MEL-45`) · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: Alta
 
 ## Resumo
 
@@ -55,7 +55,7 @@ Na natureza nenhum mato tem a mesma altura nem a mesma cor. Cada instância rece
 
 #### 3.1. Estações (proposta)
 
-Se o responsável aprovar um ciclo de estações do mundo (por exemplo, uma estação a cada 7 dias reais, igual para todos), a cor muda assim. Sem ciclo, o jogo usa a coluna "verão" e varia só por umidade e mancha.
+Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. A cor muda assim:
 
 | Grupo | Primavera | Verão | Outono | Inverno |
 | :--- | :--- | :--- | :--- | :--- |
@@ -192,7 +192,7 @@ Referência: deserto de Mojave, com arbustos espaçados e um círculo de chão n
 | Rochas | rochas isoladas, mesas, arcos | 1 a 30 m | esparsas | pedra 3, ambar 3 | comum |
 | Fauna | escorpião, cobra, lagarto, coiote, abutre, camelo | — | — | — | comum a raro |
 
-Nota: o deserto do código hoje não tem planta (decisão anterior do responsável, doc 32 §4). Esta tabela propõe arbustos e cactos esparsos (ver Questões em Aberto).
+Nota: o deserto do código hoje não tem planta. Em 2026-12-19 o responsável aprovou arbustos espaçados e cactos como nesta tabela; a mudança no código entra com o gerador (`MEL-45`).
 
 #### 4.10. `vulcanico` · Campo de lava e sucessão primária
 
@@ -308,7 +308,7 @@ Cada tabela acima vira dado tipado em `@covenant/shared` (proposta: `BIOME_FLORA
 
 ## Questões em Aberto
 
-- **Decisão do responsável:** lista final da fase 1. Recomendação: os 10 biomas atuais com as referências acima, mais a mata ciliar como faixa (não como bioma). Fase 2: araucária, costa (praia, restinga, mangue), selva, frio.
-- **Decisão do responsável:** o mundo terá estações? Recomendação: sim, uma estação a cada 7 dias reais, igual para todos. Sem estações, o jogo fica no "verão" com variação por umidade.
-- **Decisão do responsável:** o deserto passa a ter arbustos e cactos esparsos? Recomendação: sim, como no deserto real.
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** fase 1 com os 10 biomas atuais e as referências acima, mais a mata ciliar como faixa (não como bioma). Fase 2: araucária, costa (praia, restinga, mangue), selva, frio.
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** o mundo terá estações, uma a cada 7 dias reais, iguais para todos (§3.1).
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** o deserto passa a ter arbustos espaçados e cactos, como no deserto real (§4.9). O código ainda não tem planta no deserto.
 - Nomes das espécies no jogo: reais (carvalho, ipê) ou inventados com base real? Hoje o código usa nomes reais.

@@ -1,6 +1,6 @@
 # Mundo Vivo: Incoerências, Impacto e Backend
 
-> Status: Em design · Atualizado: 2026-12-19 · Camada: Mundo, Economia · Prioridade: Alta
+> Status: Aprovado · Atualizado: 2026-12-20 · Camada: Mundo, Economia · Prioridade: Alta
 
 ## Resumo
 
@@ -22,6 +22,23 @@ Fecha o pacote de design do mundo vivo ([escala](escala-real-da-natureza.md), [b
 | 10 | [loop principal](loop-principal.md) | itens, inventário e loot "a definir" | raridade, qualidade e coleta dependem deles | escrever o GDD de itens e inventário logo depois deste pacote |
 | 11 | `docs/00-fila-prioritaria-melhorias.md` | não há item para mundo vivo, coleta ou raridade | este pacote cria esse trabalho | abrir itens novos na fila (sugestão na seção 3) |
 
+### 1.1. Situação em 2026-12-20
+
+| # | Situação |
+| :---: | :--- |
+| 1 | Resolvida: `combate-em-tempo-real.md` entrou na `main` pelo PR #127 |
+| 2 | Resolvida: mapa periódico mantido; skill `jogo-design-sistema` (`.agents` e `.claude`) e agente `designer-de-jogo` corrigidos |
+| 3 | Resolvida nos docs: doc 30 §6 mostra "hoje no código" e "meta aprovada"; código pendente (`MEL-44`) |
+| 4 | Pendente (código): classe Titânica no `atlas-palette.json` e no addon, junto com o `MEL-44` |
+| 5 | Resolvida nos docs: nota no doc 32; o lote continua para o fim |
+| 6 | Pendente (código): `MEL-44` |
+| 7 | Pendente (código): skill `foraging`, junto com os dados no shared |
+| 8 | Resolvida nos docs: nota no catálogo |
+| 9 | Resolvida nos docs: deserto com arbustos e cactos aprovado; código pendente (`MEL-45`) |
+| 10 | Resolvida: [itens-e-inventario.md](itens-e-inventario.md) e [criacao-e-receitas.md](criacao-e-receitas.md) escritos |
+| 11 | Resolvida: `MEL-44` a `MEL-48` na fila |
+| 12 | **Nova:** o progresso de skills (`applySkillTrainingAction`, `CharacterTrainingState`) só existe no cliente (Estúdio); a API não salva posto nem XP por skill, mas o combate e a coleta pedem XP aplicado no servidor. Proposta: tabela `CharacterSkill` (§4.3) no `MEL-46` |
+
 ## 2. O que o design muda no que existe
 
 | Área | Hoje | Depois |
@@ -40,8 +57,8 @@ Fecha o pacote de design do mundo vivo ([escala](escala-real-da-natureza.md), [b
 
 Cada passo é um PR pequeno. Os passos 1 a 3 são só documentação e dados; os de código seguem a regra da nuvem (só código e checagem rápida) com a validação visual e de desempenho na versão local.
 
-1. **Decisões do responsável** (seção 5) e revisão deste pacote com a skill `jogo-revisao-design` numa sessão nova.
-2. **GDD de itens e inventário** e **GDD de criação** (faltam para a coleta fazer sentido).
+1. **Feito (2026-12-19):** decisões do responsável (seção 5). Falta a revisão do pacote com a skill `jogo-revisao-design` numa sessão nova.
+2. **Feito (2026-12-20):** [itens e inventário](itens-e-inventario.md) e [criação e receitas](criacao-e-receitas.md).
 3. **Dados no shared:** `FLORA_SPECIES`, `BIOME_FLORA`, `BIOME_FAUNA`, `RARITY_TIERS`, `MATERIALS`, `TOOL_TIERS`, skill `foraging`, com testes Vitest dos exemplos de fórmula.
 4. **Escala (código, cliente):** altura por espécie e idade, densidade nova, colisão pelo DAP, modelo reserva com altura real, impostores. Antes e depois no `PerfHUD` na versão local.
 5. **Gerador (shared):** campos explícitos, hidrologia, ladrilhos de Poisson, camadas e dependências, restos de madeira. Conflita com quem mexe em `world-chunk-streamer.ts` e `world-scenery.model.ts`: fazer depois das frentes de neblina e grama.
@@ -49,7 +66,7 @@ Cada passo é um PR pequeno. Os passos 1 a 3 são só documentação e dados; os
 7. **Cliente de coleta:** interação, barra de ação, sinais de raridade, HUD de material.
 8. **Lote de modelos no fim:** prévias 2D, OK de créditos, Tripo, LODs (doc 30 §9).
 
-Itens sugeridos para a fila (`docs/00-fila-prioritaria-melhorias.md`): `MEL-44` escala real da natureza; `MEL-45` gerador procedural v2 (hidrologia e camadas); `MEL-46` itens, inventário e materiais; `MEL-47` coleta e lifeskills de extração; `MEL-48` raridade e qualidade. Os números são sugestão; quem edita a fila confirma.
+Itens na fila (`docs/00-fila-prioritaria-melhorias.md`): `MEL-44` escala real da natureza; `MEL-45` gerador procedural v2 (hidrologia e camadas); `MEL-46` itens, inventário, materiais e skills salvas; `MEL-47` coleta e lifeskills de extração; `MEL-48` raridade e qualidade; criação entra no `MEL-46` (estações e receitas) logo depois do inventário.
 
 ## 4. Entidades e regras de negócio para o backend
 
@@ -106,9 +123,9 @@ Gravações no Postgres agrupadas (ao sair da região, a cada N minutos ou ao fe
 - Eventos do servidor: `gather:progress`, `gather:done` (`materialId`, `quantity`, `quality`, `skillGains`), `gather:cancelled` (`reason`), `resource:state` (lista de pontos da região com estado e raridade visível), `resource:sync-error`.
 - REST (BFF): `GET /characters/:id/inventory`, `GET /characters/:id/skills` (lifeskills), ambos com a sessão atual e RBAC do dono.
 
-## 5. Decisões que precisam do responsável
+## 5. Decisões do responsável (aprovadas em 2026-12-19)
 
-| Decisão | Recomendação |
+| Decisão | Decidido |
 | :--- | :--- |
 | Lista final de biomas da fase 1 | os 10 atuais + mata ciliar como faixa; fase 2: araucária, costa, selva, frio |
 | Alturas reais ou reduzidas | reais; multiplicador global só se o desempenho não segurar |
@@ -118,6 +135,7 @@ Gravações no Postgres agrupadas (ao sair da região, a cada N minutos ou ao fe
 | Estações do mundo | sim, uma a cada 7 dias reais |
 | Deserto com plantas | sim, arbustos espaçados e cactos |
 | Mundo periódico ou esfera | manter o mapa periódico agora |
+| Questões menores dos GDDs (hidrologia em arquivo, só a pesca com minijogo, seiva na coleta, qualidade de 1 a 100) | seguem as recomendações |
 
 ## Fórmulas
 
@@ -130,4 +148,5 @@ Este documento não define números próprios. As fórmulas estão nos GDDs do p
 
 ## Questões em Aberto
 
-- Ver seção 5.
+- Revisão do pacote com `jogo-revisao-design` numa sessão nova.
+- Economia e comércio entre jogadores: GDD a escrever.

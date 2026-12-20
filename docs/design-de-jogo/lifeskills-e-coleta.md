@@ -1,6 +1,6 @@
 # Lifeskills e Coleta
 
-> Status: Em design · Atualizado: 2026-12-19 · Camada: Gameplay · Prioridade: P1
+> Status: Aprovado (código pendente, `MEL-47`) · Atualizado: 2026-12-20 · Camada: Gameplay · Prioridade: P1
 
 ## Resumo
 
@@ -107,7 +107,7 @@ Isso segue o mesmo modelo do combate: cliente manda intenção, servidor decide 
 ## Dependências
 
 - **Consome:** árvore de skills e progressão (`character-skill-catalog.ts`, `character-progression.ts`), pontos de coleta do [gerador](gerador-procedural-do-mundo.md), raridade e qualidade ([raridade-e-qualidade.md](raridade-e-qualidade.md)), estado "ocupado" e regiões do [combate em tempo real](combate-em-tempo-real.md), presença em `/ws/world-sync`.
-- **É consumido por:** itens e inventário, criação e receitas, construção (`MEL-35`), comércio, fome e sede do personagem (`hungerCurrent`, `thirstCurrent` já existem no banco).
+- **É consumido por:** [itens e inventário](itens-e-inventario.md), [criação e receitas](criacao-e-receitas.md), construção (`MEL-35`), comércio, fome e sede do personagem (`hungerCurrent`, `thirstCurrent` já existem no banco).
 
 ## Ajustes
 
@@ -139,6 +139,6 @@ Constantes em `@covenant/shared` (proposta: `GATHER_RULES`, `TOOL_TIERS`, `HARVE
 
 ## Questões em Aberto
 
-- **Decisão do responsável:** lista final de lifeskills da primeira versão. Recomendação: lenhador, mineração, coleta e herbalismo, pesca e caça agora; cultivo junto com o `MEL-35`; transformação no GDD de criação.
-- **Decisão do responsável:** a coleta tem minijogo (como a pesca) ou é só segurar a ação? Recomendação: só a pesca tem tempo de puxar; o resto é segurar, para ficar leve no celular.
-- Seiva e resina ficam na coleta (recomendado, porque não derruba a árvore) ou no lenhador?
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** primeira versão com lenhador, mineração, coleta e herbalismo, pesca e caça; cultivo junto com o `MEL-35`; transformação em [criacao-e-receitas.md](criacao-e-receitas.md).
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** só a pesca tem tempo de puxar; o resto é segurar a ação, para ficar leve no celular.
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** seiva e resina ficam na coleta (`foraging`), porque não derrubam a árvore.

@@ -1,6 +1,6 @@
 # Escala Real da Natureza
 
-> Status: Em design · Atualizado: 2026-12-19 · Camada: Mundo · Prioridade: Alta
+> Status: Aprovado (código pendente, `MEL-44`) · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: Alta
 
 ## Resumo
 
@@ -173,6 +173,6 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_FLORA_SCALE`).
 
 ## Questões em Aberto
 
-- **Provisório:** usar alturas reais (não reduzidas). Se o desempenho não segurar, o multiplicador global desce até 0,7 antes de cortar densidade.
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** alturas reais, não reduzidas. Se o desempenho não segurar, o multiplicador global desce até 0,7 antes de cortar densidade.
 - Quanto a câmera pode inclinar para cima? Define se a copa vira paisagem ou fica sempre fora do quadro na mata fechada.
 - Árvore ancestral (60 a 90 m): entra já na fase 1 como marco, ou fica para o catálogo de fantasia?

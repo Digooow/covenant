@@ -138,3 +138,4 @@ covenant/
 - [Catálogo de Relevo e Estruturas](docs/design-de-jogo/catalogo-de-relevo-e-estruturas.md)
 - [Growth, SEO & Analytics](docs/growth-e-marketing/README.md)
 - [Auditoria do Projeto (custos, gargalos, tokens e infra)](docs/31-auditoria-do-projeto.md)
+- [Níveis de Detalhe por Distância (LOD)](docs/33-niveis-de-detalhe-por-distancia.md)

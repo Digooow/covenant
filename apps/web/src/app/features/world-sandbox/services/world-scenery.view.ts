@@ -6,7 +6,9 @@ import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilde
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
+import type { SceneryDetail } from './world-scenery-detail.model';
 import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 
 const TREE_SHAPE = {
@@ -229,15 +231,20 @@ function bucketFor(
   return created;
 }
 
+export interface PlacementLevel {
+  readonly detail: SceneryDetail;
+  readonly near: boolean;
+}
+
 export function accumulatePlacement(
   buckets: Map<Mesh, TemplateAccumulator>,
   context: PlacementContext,
   placement: SceneryPlacement,
-  useLod: boolean,
+  level: PlacementLevel,
 ): void {
-  if (useLod && FAR_SKIP_KINDS.has(placement.kind)) return;
+  if (!level.near && FAR_SKIP_KINDS.has(placement.kind)) return;
   if (context.nature) {
-    const catalog = useLod && context.nature.lod ? context.nature.lod : context.nature;
+    const catalog = natureCatalogFor(context.nature, level.detail);
     const template = pick(catalog[placement.kind], placement.variant);
     const bucket = bucketFor(buckets, template, NATURE_SHADOW_KINDS.has(placement.kind));
     pushInstance(

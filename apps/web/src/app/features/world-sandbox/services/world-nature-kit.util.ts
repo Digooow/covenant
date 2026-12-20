@@ -4,12 +4,26 @@ import type { Scene } from '@babylonjs/core/scene';
 import { clampRevealRange, treeRevealRange } from './world-atmosphere.model';
 import { NATURE_FADE_RANGES_M } from './world-nature-kit.catalog';
 import { setNatureRevealRange } from './world-nature-reveal.plugin';
+import type { SceneryDetail } from './world-scenery-detail.model';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 export type NatureKitTemplates = Readonly<Record<SceneryKind, readonly Mesh[]>>;
 
+/** Os modelos do próprio kit são o nível "meio"; `close` é o perto e `lod` o longe. */
 export interface NatureKit extends NatureKitTemplates {
+  readonly close?: NatureKitTemplates;
   readonly lod?: NatureKitTemplates;
+  readonly meioMaxRing?: number;
+}
+
+export function natureKitGroups(kit: NatureKit): NatureKitTemplates[] {
+  return [kit, kit.close, kit.lod].filter((group): group is NatureKitTemplates => Boolean(group));
+}
+
+export function natureCatalogFor(kit: NatureKit, detail: SceneryDetail): NatureKitTemplates {
+  if (detail === 'perto') return kit.close ?? kit;
+  if (detail === 'longe') return kit.lod ?? kit;
+  return kit;
 }
 
 export function disposeUniqueMeshes(meshes: Iterable<Mesh>): void {
@@ -46,9 +60,8 @@ export function firstRejection(
 
 export function disposeNatureKit(kit: NatureKit): void {
   const all: Mesh[] = [];
-  for (const kind of SCENERY_KINDS) {
-    all.push(...kit[kind]);
-    if (kit.lod) all.push(...kit.lod[kind]);
+  for (const group of natureKitGroups(kit)) {
+    for (const kind of SCENERY_KINDS) all.push(...group[kind]);
   }
   disposeUniqueMeshes(all);
 }
@@ -58,11 +71,8 @@ const WARMUP_IDENTITY_MATRIX = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1
 export function warmNatureKitShaders(scene: Scene, kit: NatureKit): void {
   if (scene.isDisposed || scene.getEngine().name === 'NullEngine') return;
   const templates = new Set<Mesh>();
-  for (const kind of SCENERY_KINDS) {
-    for (const mesh of kit[kind]) templates.add(mesh);
-    if (kit.lod) {
-      for (const mesh of kit.lod[kind]) templates.add(mesh);
-    }
+  for (const group of natureKitGroups(kit)) {
+    for (const kind of SCENERY_KINDS) for (const mesh of group[kind]) templates.add(mesh);
   }
   for (const template of templates) {
     if (template.isDisposed() || !template.material) continue;
@@ -99,6 +109,5 @@ export function applyNatureReveal(kit: NatureKit, revealM: number): void {
       for (const mesh of group[kind]) setNatureRevealRange(mesh.material, startM, endM);
     }
   };
-  applyGroup(kit);
-  if (kit.lod) applyGroup(kit.lod);
+  for (const group of natureKitGroups(kit)) applyGroup(group);
 }

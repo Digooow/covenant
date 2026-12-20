@@ -5,6 +5,7 @@ import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { ChunkKey } from './world-hex-chunk.model';
+import { type SceneryDetail, chunkRing, sceneryDetailFor } from './world-scenery-detail.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import {
   type PlacementContext,
@@ -21,6 +22,7 @@ const MAX_RECYCLED_PER_TEMPLATE = 4;
 interface StoredChunkScenery {
   readonly key: ChunkKey;
   readonly placements: readonly SceneryPlacement[];
+  near: boolean;
   regionKey: string;
 }
 
@@ -41,6 +43,7 @@ export interface WorldSceneryBatcher {
     near: boolean,
   ) => void;
   readonly setChunkNear: (id: string, near: boolean) => void;
+  readonly setFocus: (center: ChunkKey) => void;
   readonly removeChunk: (id: string) => void;
   readonly markAllDirty: () => void;
   readonly flush: (maxRegions: number) => number;
@@ -54,6 +57,7 @@ interface BatcherState {
   readonly regions: Map<string, RegionMeshes>;
   readonly recycled: Map<Mesh, Mesh[]>;
   readonly dirty: Set<string>;
+  focus: ChunkKey | null;
   totalObjects: number;
 }
 
@@ -104,11 +108,39 @@ function createBatchMesh(template: Mesh, name: string): Mesh | null {
   return mesh;
 }
 
-function regionKeyFor(key: ChunkKey, near: boolean): string {
-  if (near) {
-    return `near:${Math.floor(key.cx / NEAR_REGION_SPAN_CHUNKS)}:${Math.floor(key.cz / NEAR_REGION_SPAN_CHUNKS)}`;
-  }
-  return `far:${Math.floor(key.cx / FAR_REGION_SPAN_CHUNKS)}:${Math.floor(key.cz / FAR_REGION_SPAN_CHUNKS)}`;
+const DEFAULT_MEIO_MAX_RING = 1;
+
+function detailFor(state: BatcherState, key: ChunkKey, near: boolean): SceneryDetail {
+  if (!state.focus) return near ? 'meio' : 'longe';
+  const meioMaxRing = state.context.nature?.meioMaxRing ?? DEFAULT_MEIO_MAX_RING;
+  return sceneryDetailFor(chunkRing(state.focus, key), meioMaxRing);
+}
+
+/** Região = nível de detalhe + perto/longe da física + bloco de pedaços. */
+function regionKeyFor(state: BatcherState, key: ChunkKey, near: boolean): string {
+  const span = near ? NEAR_REGION_SPAN_CHUNKS : FAR_REGION_SPAN_CHUNKS;
+  const cell = `${Math.floor(key.cx / span)}:${Math.floor(key.cz / span)}`;
+  return `${detailFor(state, key, near)}:${near ? 'n' : 'f'}:${cell}`;
+}
+
+function refocus(state: BatcherState, center: ChunkKey): void {
+  if (state.focus?.cx === center.cx && state.focus.cz === center.cz) return;
+  state.focus = { cx: center.cx, cz: center.cz };
+  for (const chunk of state.chunks.values()) moveChunkRegion(state, chunk);
+}
+
+function parseRegionKey(regionKey: string): { readonly detail: SceneryDetail; near: boolean } {
+  const [detail, nearFlag] = regionKey.split(':');
+  return { detail: detail as SceneryDetail, near: nearFlag === 'n' };
+}
+
+function moveChunkRegion(state: BatcherState, chunk: StoredChunkScenery): void {
+  const nextRegion = regionKeyFor(state, chunk.key, chunk.near);
+  if (nextRegion === chunk.regionKey) return;
+  // A região de destino vem antes no flush: melhor 1 quadro em dobro do que um buraco.
+  state.dirty.add(nextRegion);
+  state.dirty.add(chunk.regionKey);
+  chunk.regionKey = nextRegion;
 }
 
 function releaseRegionMesh(state: BatcherState, template: Mesh, entry: RegionMeshEntry): void {
@@ -140,13 +172,13 @@ function acquireBatchMesh(state: BatcherState, template: Mesh, name: string): Me
 function collectRegionBuckets(
   state: BatcherState,
   regionKey: string,
-  isNear: boolean,
 ): Map<Mesh, TemplateAccumulator> {
   const buckets = new Map<Mesh, TemplateAccumulator>();
+  const level = parseRegionKey(regionKey);
   for (const chunk of state.chunks.values()) {
     if (chunk.regionKey !== regionKey) continue;
     for (const placement of chunk.placements) {
-      accumulatePlacement(buckets, state.context, placement, !isNear);
+      accumulatePlacement(buckets, state.context, placement, level);
     }
   }
   return buckets;
@@ -175,8 +207,8 @@ function syncRegionBuckets(
 }
 
 function rebuildRegion(state: BatcherState, regionKey: string): void {
-  const isNear = regionKey.startsWith('near:');
-  const buckets = collectRegionBuckets(state, regionKey, isNear);
+  const isNear = parseRegionKey(regionKey).near;
+  const buckets = collectRegionBuckets(state, regionKey);
   const existing = state.regions.get(regionKey) ?? { meshes: new Map() };
   for (const [template, entry] of existing.meshes) {
     if (!buckets.has(template)) {
@@ -214,6 +246,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     regions: new Map(),
     recycled: new Map(),
     dirty: new Set(),
+    focus: null,
     totalObjects: 0,
   };
   return {
@@ -223,20 +256,18 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
         state.totalObjects -= prev.placements.length;
         state.dirty.add(prev.regionKey);
       }
-      const nextRegion = regionKeyFor(key, near);
-      state.chunks.set(id, { key, placements, regionKey: nextRegion });
+      const nextRegion = regionKeyFor(state, key, near);
+      state.chunks.set(id, { key, placements, near, regionKey: nextRegion });
       state.totalObjects += placements.length;
       state.dirty.add(nextRegion);
     },
     setChunkNear: (id, near) => {
       const entry = state.chunks.get(id);
       if (!entry) return;
-      const nextRegion = regionKeyFor(entry.key, near);
-      if (nextRegion === entry.regionKey) return;
-      state.dirty.add(entry.regionKey);
-      entry.regionKey = nextRegion;
-      state.dirty.add(nextRegion);
+      entry.near = near;
+      moveChunkRegion(state, entry);
     },
+    setFocus: (center) => refocus(state, center),
     removeChunk: (id) => {
       const prev = state.chunks.get(id);
       if (!prev) return;
@@ -245,6 +276,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       state.chunks.delete(id);
     },
     markAllDirty: () => {
+      for (const chunk of state.chunks.values()) moveChunkRegion(state, chunk);
       for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
       for (const chunk of state.chunks.values()) state.dirty.add(chunk.regionKey);
     },
@@ -252,7 +284,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       let flushed = 0;
       for (const regionKey of state.dirty) {
         if (flushed >= maxRegions) break;
-        if (!regionKey.startsWith('near:')) continue;
+        if (!parseRegionKey(regionKey).near) continue;
         state.dirty.delete(regionKey);
         rebuildRegion(state, regionKey);
         flushed += 1;

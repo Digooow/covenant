@@ -26,12 +26,13 @@ import {
   natureModelUrl,
 } from './world-nature-kit.catalog';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
+import { MEIO_MAX_RING, TREE_FILE_TIER_BY_DETAIL } from './world-scenery-detail.model';
 import {
   type NatureKit,
-  type NatureKitTemplates,
   disposeReplacedMaterials,
   disposeUniqueMeshes,
   firstRejection,
+  natureKitGroups,
 } from './world-nature-kit.util';
 
 export {
@@ -152,46 +153,50 @@ async function loadTemplate(
   return merged;
 }
 
+function catalogFrom(pick: (model: NatureModel) => Mesh): Record<SceneryKind, readonly Mesh[]> {
+  const group = {} as Record<SceneryKind, readonly Mesh[]>;
+  for (const kind of SCENERY_KINDS) group[kind] = NATURE_KIT_CATALOG[kind].map(pick);
+  return group;
+}
+
+/** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */
 export async function loadNatureKit(
   scene: Scene,
   tier: HardwareTier,
   loadContainer: NatureContainerLoader = loadNatureContainer,
 ): Promise<NatureKit> {
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
-  const templates = new Map<NatureModel, Mesh>();
-  const lodTemplates = new Map<NatureModel, Mesh>();
-  const paintedModels = tier === 'lite' ? [] : models.filter((model) => Boolean(model.painted));
-  const lodTier: HardwareTier = tier === 'ultra' ? 'balanced' : 'lite';
-
-  const failure = firstRejection(
-    await Promise.allSettled([
-      ...models.map(async (model) =>
-        templates.set(model, await loadTemplate(scene, model, [tier, loadContainer])),
+  const byDetail = TREE_FILE_TIER_BY_DETAIL[tier];
+  const fileTiers = [...new Set([tier, byDetail.perto, byDetail.longe])];
+  const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
+  const jobs = [...loaded].flatMap(([fileTier, meshes]) =>
+    models
+      .filter((model) => fileTier === tier || model.painted)
+      .map(async (model) =>
+        meshes.set(model, await loadTemplate(scene, model, [fileTier, loadContainer])),
       ),
-      ...paintedModels.map(async (model) =>
-        lodTemplates.set(model, await loadTemplate(scene, model, [lodTier, loadContainer])),
-      ),
-    ]),
   );
+  const failure = firstRejection(await Promise.allSettled(jobs));
   if (failure) {
-    disposeUniqueMeshes(templates.values());
-    disposeUniqueMeshes(lodTemplates.values());
+    for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
   }
-
-  const kit = {} as Record<SceneryKind, readonly Mesh[]> & { lod?: NatureKitTemplates };
-  const lod = {} as Record<SceneryKind, readonly Mesh[]>;
-  for (const kind of SCENERY_KINDS) {
-    kit[kind] = NATURE_KIT_CATALOG[kind].map((model) => templates.get(model) as Mesh);
-    lod[kind] = NATURE_KIT_CATALOG[kind].map(
-      (model) => (lodTemplates.get(model) ?? templates.get(model)) as Mesh,
-    );
+  const base = loaded.get(tier) as Map<NatureModel, Mesh>;
+  const groupFor = (fileTier: HardwareTier) => {
+    const meshes = fileTier === tier ? undefined : loaded.get(fileTier);
+    return meshes && catalogFrom((model) => (meshes.get(model) ?? base.get(model)) as Mesh);
+  };
+  const kit: NatureKit = {
+    ...catalogFrom((model) => base.get(model) as Mesh),
+    close: groupFor(byDetail.perto),
+    lod: groupFor(byDetail.longe),
+    meioMaxRing: MEIO_MAX_RING[tier],
+  };
+  for (const [kind, [startM, endM]] of Object.entries(NATURE_FADE_RANGES_M)) {
+    for (const group of natureKitGroups(kit)) {
+      for (const mesh of group[kind as SceneryKind])
+        setNatureRevealRange(mesh.material, startM, endM);
+    }
   }
-  for (const [kind, range] of Object.entries(NATURE_FADE_RANGES_M)) {
-    const [startM, endM] = range;
-    for (const mesh of kit[kind as SceneryKind]) setNatureRevealRange(mesh.material, startM, endM);
-    for (const mesh of lod[kind as SceneryKind]) setNatureRevealRange(mesh.material, startM, endM);
-  }
-  if (paintedModels.length > 0) kit.lod = lod;
   return kit;
 }

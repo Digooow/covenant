@@ -1,4 +1,4 @@
-// Regera os 42 GLBs das 14 árvores originais do Tripo AI em art-source/tripo-arvores/v1/
+// Regera os 56 GLBs (4 níveis de detalhe, doc 33) das 14 árvores originais do Tripo AI em art-source/tripo-arvores/v1/
 // usando pipeline híbrido fiel (Decimate com UV preservado quando topologia permite, ou
 // gltfpack -sa + bake Cycles EMIT sem sombra + transferência de normais do original).
 // Uso: node scripts/blender/rebuild-tripo-trees.mjs [filtro-especie]
@@ -26,6 +26,8 @@ const TIERS = [
   { name: 'ultra', directTris: 14000, packTris: 14000, texSize: 1024, webpQuality: 92 },
   { name: 'balanced', directTris: 6500, packTris: 6500, texSize: 1024, webpQuality: 88 },
   { name: 'lite', directTris: 2400, packTris: 2400, texSize: 512, webpQuality: 84 },
+  // Nível "longe" do doc 33: árvore de fundo, vista a centenas de metros.
+  { name: 'far', directTris: 600, packTris: 600, texSize: 256, webpQuality: 80 },
 ];
 
 const SPECIES = [

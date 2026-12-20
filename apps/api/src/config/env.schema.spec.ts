@@ -120,4 +120,22 @@ describe('validateApiEnv', () => {
       }),
     ).toThrow(/COOKIE_SECURE/);
   });
+
+  it('rejects malformed or non-origin CORS_ORIGINS entries', () => {
+    for (const invalidCors of [
+      '   ,  ',
+      '*',
+      'https://covenant.pages.dev/path',
+      'javascript:alert(1)',
+    ]) {
+      expect(() =>
+        validateApiEnv({ ...validEnv, CORS_ORIGINS: invalidCors }),
+      ).toThrow(/CORS_ORIGINS/);
+    }
+    const trailing = validateApiEnv({
+      ...validEnv,
+      CORS_ORIGINS: 'https://covenant.pages.dev/',
+    });
+    expect(trailing.CORS_ORIGINS).toBe('https://covenant.pages.dev/');
+  });
 });

@@ -10,6 +10,10 @@ import type { WorldTickerEvent } from '@covenant/shared';
 import type { Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
+  normalizeOrigin,
+  parseOriginList,
+} from '../../config/env-refinements.util';
+import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
 } from '../../common/telemetry/telemetry.port';
@@ -17,15 +21,6 @@ import {
 const MAX_RECENT_TICKER_EVENTS = 12;
 const MAX_CONNECTIONS_PER_IP = 10;
 const MAX_TOTAL_CONNECTIONS = 1000;
-
-function normalizeOrigin(raw: string): string {
-  const trimmed = raw.trim();
-  let end = trimmed.length;
-  while (end > 0 && trimmed[end - 1] === '/') {
-    end -= 1;
-  }
-  return trimmed.slice(0, end);
-}
 
 export function resolveSocketClientIp(client: Socket): string {
   const trustProxy = Number(process.env['TRUST_PROXY'] ?? '0');
@@ -53,12 +48,9 @@ export function isAllowedWebSocketOrigin(
     return env['NODE_ENV'] !== 'production';
   }
 
-  const rawAllowed =
-    env['CORS_ORIGINS'] ?? 'http://localhost:4200,http://127.0.0.1:4200';
-  const allowed = rawAllowed
-    .split(',')
-    .map((entry) => normalizeOrigin(entry))
-    .filter(Boolean);
+  const allowed = parseOriginList(
+    env['CORS_ORIGINS'] ?? 'http://localhost:4200,http://127.0.0.1:4200',
+  );
 
   return allowed.includes(normalizeOrigin(origin));
 }

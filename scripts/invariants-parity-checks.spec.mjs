@@ -6,10 +6,13 @@ import {
   findAuthRefreshEpochViolations,
   findBackendFunctionShimViolations,
   findChangedAreasWorkflowRunViolations,
+  findCryptoEnvelopeValidationViolations,
   findDevkitClaimViolations,
   findFarTerrainRevisionViolations,
   findInventoryVersionViolations,
   findKafkaRetryFallbackViolations,
+  findMfaPreIncrementViolations,
+  findOtpPreIncrementViolations,
   findPasskeyAndOAuthViolations,
   findSessionPromotionViolations,
   findWorldSyncSlotReservationViolations,
@@ -94,6 +97,25 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
   );
   assert.equal(
     findInventoryVersionViolations('class I { grantStarterKitOnce() { return true; } }').length,
+    1,
+  );
+  assert.equal(
+    findOtpPreIncrementViolations(
+      'class O { async verifyAndConsumeOtp() { this.crypto.safeEqualHex(a, b); await this.redis.incrementCounterWithTtl(k, 1); } }',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findMfaPreIncrementViolations(
+      'export async function assertMfaNotLocked() {}',
+      'class M { confirmEnable() { this.verifyTotpWithReplayGuard(); } verifyChallengeAndPromote() {} disableTotp() {} }',
+    ).length,
+    5,
+  );
+  assert.equal(
+    findCryptoEnvelopeValidationViolations(
+      'class C { decryptString() { return createDecipheriv(a, k, iv); } }',
+    ).length,
     1,
   );
 });

@@ -12,16 +12,23 @@ import {
 } from './invariants-ast-utils.mjs';
 
 import {
+  INVARIANT_FILES,
   findChangedAreasWorkflowRunViolations,
+  findCryptoEnvelopeValidationViolations,
   findDevkitClaimViolations,
   findInventoryVersionViolations,
+  findMfaPreIncrementViolations,
+  findOtpPreIncrementViolations,
   findPasskeyAndOAuthViolations,
 } from './invariants-domain-checks.mjs';
 
 export {
   findChangedAreasWorkflowRunViolations,
+  findCryptoEnvelopeValidationViolations,
   findDevkitClaimViolations,
   findInventoryVersionViolations,
+  findMfaPreIncrementViolations,
+  findOtpPreIncrementViolations,
   findPasskeyAndOAuthViolations,
 } from './invariants-domain-checks.mjs';
 
@@ -250,37 +257,6 @@ export function findKafkaRetryFallbackViolations(consumerSrc) {
   return errors;
 }
 
-const INVARIANT_FILES = {
-  apiProxy: ['apps', 'web', 'cloudflare', 'api-proxy.ts'],
-  authStore: ['apps', 'web', 'src', 'app', 'core', 'stores', 'auth.store.ts'],
-  farTerrainRing: [
-    'apps',
-    'web',
-    'src',
-    'app',
-    'features',
-    'world-sandbox',
-    'services',
-    'world-far-terrain.ring.ts',
-  ],
-  worldSyncGateway: ['apps', 'api', 'src', 'modules', 'world', 'world-sync.gateway.ts'],
-  sessionService: ['apps', 'api', 'src', 'modules', 'auth', 'session.service.ts'],
-  kafkaConsumer: ['apps', 'api', 'src', 'modules', 'events', 'base-idempotent-kafka.consumer.ts'],
-  devkitThreadRepo: [
-    'apps',
-    'api',
-    'src',
-    'modules',
-    'devkit-agent',
-    'devkit-thread.repository.ts',
-  ],
-  devkitTurnClaim: ['apps', 'api', 'src', 'modules', 'devkit-agent', 'devkit-turn-claim.util.ts'],
-  passkeyRepo: ['apps', 'api', 'src', 'modules', 'auth', 'passkey.repository.ts'],
-  accountOAuthRepo: ['apps', 'api', 'src', 'modules', 'auth', 'account-oauth.repository.ts'],
-  inventoryRepo: ['apps', 'api', 'src', 'modules', 'inventory', 'inventory.repository.ts'],
-  changedAreas: ['scripts', 'ci-changed-areas.mjs'],
-};
-
 export function validateProductionInvariants(repoRoot) {
   const contents = {};
   const missing = [];
@@ -305,6 +281,9 @@ export function validateProductionInvariants(repoRoot) {
     ...findDevkitClaimViolations(contents.devkitThreadRepo, contents.devkitTurnClaim),
     ...findPasskeyAndOAuthViolations(contents.passkeyRepo, contents.accountOAuthRepo),
     ...findInventoryVersionViolations(contents.inventoryRepo),
+    ...findOtpPreIncrementViolations(contents.otpService),
+    ...findMfaPreIncrementViolations(contents.mfaLockout, contents.mfaTotp),
+    ...findCryptoEnvelopeValidationViolations(contents.cryptoService),
     ...findChangedAreasWorkflowRunViolations(contents.changedAreas),
     ...shimViolations,
   ];

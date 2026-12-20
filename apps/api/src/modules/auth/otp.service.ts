@@ -91,13 +91,15 @@ export class OtpService {
       return false;
     }
 
-    const rawAttemptCount = await this.redis.getString(attemptsKey);
-    const trackedAttempts = Math.max(
-      record.attempts,
-      Number(rawAttemptCount ?? '0'),
+    const remainingSec = Math.max(
+      1,
+      Math.ceil((record.expiresAtMs - Date.now()) / 1000),
     );
-
-    if (trackedAttempts >= maxAttempts) {
+    const attemptNumber = await this.redis.incrementCounterWithTtl(
+      attemptsKey,
+      remainingSec,
+    );
+    if (attemptNumber > maxAttempts || record.attempts >= maxAttempts) {
       await this.redis.delKeys(key, attemptsKey);
       return false;
     }
@@ -113,15 +115,7 @@ export class OtpService {
       return deleted > 0;
     }
 
-    const remainingSec = Math.max(
-      1,
-      Math.ceil((record.expiresAtMs - Date.now()) / 1000),
-    );
-    const nextAttempts = await this.redis.incrementCounterWithTtl(
-      attemptsKey,
-      remainingSec,
-    );
-    if (nextAttempts >= maxAttempts) {
+    if (attemptNumber >= maxAttempts) {
       await this.redis.delKeys(key, attemptsKey);
     }
     return false;

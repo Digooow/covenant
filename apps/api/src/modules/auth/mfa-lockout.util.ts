@@ -5,34 +5,22 @@ import { mfaFailKey } from './account-redis-keys';
 export const MFA_MAX_FAILURES = 5;
 export const MFA_LOCK_WINDOW_SEC = 300;
 
-export type MfaLockoutStore = Pick<
-  RedisService,
-  'getString' | 'incrementCounterWithTtl'
->;
+export type MfaLockoutStore = Pick<RedisService, 'incrementCounterWithTtl'>;
 
-export interface MfaLockoutTicket {
-  readonly failKey: string;
-  readonly failCount: number;
-}
-
-export async function assertMfaNotLocked(
+export async function reserveMfaAttempt(
   store: MfaLockoutStore,
   accountId: string,
-): Promise<MfaLockoutTicket> {
+): Promise<string> {
   const failKey = mfaFailKey(accountId);
-  const failCount = Number((await store.getString(failKey)) ?? '0');
-  if (failCount >= MFA_MAX_FAILURES) {
+  const attempt = await store.incrementCounterWithTtl(
+    failKey,
+    MFA_LOCK_WINDOW_SEC,
+  );
+  if (attempt > MFA_MAX_FAILURES) {
     throw new HttpException(
       'Muitas tentativas de 2FA falharam. Aguarde 5 minutos antes de tentar novamente.',
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
-  return { failKey, failCount };
-}
-
-export async function recordMfaFailure(
-  store: MfaLockoutStore,
-  ticket: MfaLockoutTicket,
-): Promise<void> {
-  await store.incrementCounterWithTtl(ticket.failKey, MFA_LOCK_WINDOW_SEC);
+  return failKey;
 }

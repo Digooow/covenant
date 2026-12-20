@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
+import {
+  normalizeOrigin,
+  parseOriginList,
+} from '../../config/env-refinements.util';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
 
@@ -42,11 +46,7 @@ export class CsrfOriginGuard implements CanActivate {
     private readonly logger: StructuredLoggerService,
   ) {
     this.allowedOrigins = new Set(
-      config
-        .get('CORS_ORIGINS', { infer: true })
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean),
+      parseOriginList(config.get('CORS_ORIGINS', { infer: true })),
     );
   }
 
@@ -121,9 +121,10 @@ export class CsrfOriginGuard implements CanActivate {
     | { readonly matched: false } {
     const originHeader = req.header('origin')?.trim();
     if (originHeader) {
+      const normalized = normalizeOrigin(originHeader);
       return {
         matched: true,
-        denialReason: this.allowedOrigins.has(originHeader)
+        denialReason: this.allowedOrigins.has(normalized)
           ? null
           : `Blocked cross-origin header Origin=${originHeader}`,
       };

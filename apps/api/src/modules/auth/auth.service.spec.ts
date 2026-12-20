@@ -739,10 +739,11 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
+      otpService.verifyAndConsumeOtp('verify', 'race@example.com', issued.code),
     ]);
 
-    expect(concurrentResults).toEqual([false, false, false]);
-    expect(incrementCounterWithTtl).toHaveBeenCalledTimes(3);
+    expect(concurrentResults).toEqual([false, false, false, false]);
+    expect(incrementCounterWithTtl).toHaveBeenCalledTimes(4);
     expect(delKeys).toHaveBeenCalled();
     expect(
       await otpService.verifyAndConsumeOtp(

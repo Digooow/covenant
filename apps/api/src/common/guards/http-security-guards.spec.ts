@@ -110,7 +110,7 @@ describe('HTTP Security Guards (SessionAuthGuard, CsrfOriginGuard, AccountThrott
 
   it('blocks unsafe content types, cross-site fetch metadata, bad origins/referers, and cookie mutations without origin', () => {
     const config = {
-      get: jest.fn(() => 'http://localhost:4200, https://covenant.pages.dev'),
+      get: jest.fn(() => 'http://localhost:4200, https://covenant.pages.dev/'),
     } as unknown as ConfigService<ApiEnvConfig, true>;
     const guard = new CsrfOriginGuard(config, new StructuredLoggerService());
 

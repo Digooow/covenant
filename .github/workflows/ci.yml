@@ -134,8 +134,10 @@ jobs:
           S3_ENABLED: 'false'
         run: npm run test:e2e --workspace=covenant-api
 
-      - name: Build all workspaces
-        run: npm run build
+      - name: Build API and Web workspaces
+        run: |
+          npm run build:api
+          npm run build:web
 
       - name: Run UI Quality Gate (Contrast, Text Fit & Typography)
         if: needs.changes.outputs.web == 'true'

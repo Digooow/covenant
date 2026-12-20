@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { SystemController } from './system.controller';
 
@@ -5,6 +6,7 @@ describe('SystemController', () => {
   it('returns phase-2 platform modules catalog', async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [SystemController],
+      providers: [{ provide: ConfigService, useValue: { get: () => '' } }],
     }).compile();
 
     const controller = moduleRef.get(SystemController);

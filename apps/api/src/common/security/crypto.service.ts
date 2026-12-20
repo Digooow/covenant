@@ -11,6 +11,8 @@ import { ConfigService } from '@nestjs/config';
 import type { ApiEnvConfig } from '../../config/env.schema';
 
 const ENVELOPE_PREFIX = 'v1:';
+const GCM_IV_LENGTH_BYTES = 12;
+const GCM_AUTH_TAG_LENGTH_BYTES = 16;
 
 @Injectable()
 export class CryptoService {
@@ -44,7 +46,7 @@ export class CryptoService {
   }
 
   encryptString(plaintext: string): string {
-    const iv = randomBytes(12);
+    const iv = randomBytes(GCM_IV_LENGTH_BYTES);
     const cipher = createCipheriv('aes-256-gcm', this.aesKey, iv);
     const encrypted = Buffer.concat([
       cipher.update(plaintext, 'utf8'),
@@ -74,7 +76,16 @@ export class CryptoService {
     const tag = Buffer.from(tagB64, 'base64url');
     const ciphertext = Buffer.from(ctB64, 'base64url');
 
-    const decipher = createDecipheriv('aes-256-gcm', this.aesKey, iv);
+    if (
+      iv.length !== GCM_IV_LENGTH_BYTES ||
+      tag.length !== GCM_AUTH_TAG_LENGTH_BYTES
+    ) {
+      throw new Error('Invalid encrypted envelope dimensions');
+    }
+
+    const decipher = createDecipheriv('aes-256-gcm', this.aesKey, iv, {
+      authTagLength: GCM_AUTH_TAG_LENGTH_BYTES,
+    });
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([
       decipher.update(ciphertext),

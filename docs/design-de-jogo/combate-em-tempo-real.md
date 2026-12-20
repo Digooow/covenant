@@ -137,3 +137,4 @@ Todos viram constantes tipadas em `@covenant/shared` (`COMBAT_REALTIME` e um cat
 - Modelos das criaturas: formas simples, pack CC0 ou lote no Tripo (precisa de prévia e OK de créditos)?
 - Frequência de gravação da vida no Postgres: só ao sair de combate, ou também a cada N segundos?
 - PvP: existe? Se sim, opt-in por duelo ou por zona?
+- Linha de visão: flechas e magias param em troncos, rochas e construções? Proposta em [colisao-e-fisica.md](colisao-e-fisica.md) §6.

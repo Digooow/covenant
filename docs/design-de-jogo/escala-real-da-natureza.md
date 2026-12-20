@@ -94,7 +94,7 @@ Os modelos atuais têm forma de árvore isolada. Para a mata fechada, o gerador 
 
 ### 7. Colisão e câmera
 
-- **Colisão pelo tronco real:** cilindro com raio = metade do diâmetro do tronco a 1,3 m de altura (DAP) e altura de 3 m (o herói não precisa colidir com a copa). O DAP sai da altura pela fórmula abaixo.
+- **Colisão pelo tronco real:** cilindro com raio = metade do diâmetro do tronco a 1,3 m de altura (DAP) e altura de 3 m (o herói não precisa colidir com a copa). O DAP sai da altura pela fórmula abaixo. Camadas, vegetação macia e conferência no servidor estão em [colisao-e-fisica.md](colisao-e-fisica.md).
 - **Câmera entre troncos:** o raio de 9 m continua; a câmera já abre a folhagem entre ela e o herói (doc 30 §8.5). Com árvores altas, a abertura precisa valer também para troncos (encurtar a órbita quando um tronco fica entre a câmera e o herói).
 - **Olhar para cima:** o limite de inclinação da câmera deve permitir ver a copa de perto (a definir com a frente de câmera).
 

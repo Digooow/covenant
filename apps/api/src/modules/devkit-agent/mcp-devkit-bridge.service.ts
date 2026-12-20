@@ -45,7 +45,7 @@ export function isSensitiveDevkitToolCall(toolName: string): boolean {
 @Injectable()
 export class McpDevkitBridgeService implements OnModuleDestroy {
   private readonly logger = new Logger(McpDevkitBridgeService.name);
-  private readonly transportMode: 'in-memory' | 'stdio';
+  private readonly configuredMode: 'in-memory' | 'stdio';
   private activeMode: 'in-memory' | 'stdio';
   private readonly isProduction: boolean;
   private readonly toolTimeoutMs: number;
@@ -58,8 +58,8 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
-    this.transportMode = config.get('MCP_TRANSPORT_MODE', { infer: true });
-    this.activeMode = this.transportMode;
+    this.configuredMode = config.get('MCP_TRANSPORT_MODE', { infer: true });
+    this.activeMode = this.configuredMode;
     this.isProduction =
       config.get('NODE_ENV', { infer: true }) === 'production';
     this.toolTimeoutMs = config.get('MCP_TOOL_TIMEOUT_MS', { infer: true });
@@ -133,7 +133,7 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
       callFn: () => Promise<string>,
     ) => this.invokeToolWithTelemetry(toolName, callFn);
 
-    if (this.transportMode === 'stdio') {
+    if (this.configuredMode === 'stdio') {
       const cliEntry = path.join(
         this.repoRoot,
         'apps',

@@ -18,6 +18,7 @@ import {
   findWorldSyncSlotReservationViolations,
   validateProductionInvariants,
 } from './invariants-parity-checks.mjs';
+import { checkTypeScriptParity } from './sonar-ts-parity.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -117,5 +118,19 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
       'class C { decryptString() { return createDecipheriv(a, k, iv); } }',
     ).length,
     1,
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/api/src/a.ts',
+      'class Bridge { private readonly transportMode = "stdio"; private activeMode = "in-memory"; getTransportMode() { return this.activeMode; } }',
+    ).some((f) => f.rule === 'typescript:S4275'),
+    true,
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/api/src/a.ts',
+      'class Bridge { private readonly configuredMode = "stdio"; private activeMode = "in-memory"; getTransportMode() { return this.activeMode; } }',
+    ).length,
+    0,
   );
 });

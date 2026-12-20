@@ -294,9 +294,14 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
 
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();
+    // Sob WebGL por software (SwiftShader no CI), o watchdog reduz o buffer interno
+    // (ex.: 1440 / 1.15 = 1252 px), mas o layout do canvas segue ocupando a tela toda.
+    await expect
+      .poll(async () => (await canvas.boundingBox())?.width ?? 0)
+      .toBeGreaterThanOrEqual(1440);
     await expect
       .poll(async () => Number((await canvas.getAttribute('width')) ?? '0'))
-      .toBeGreaterThanOrEqual(1440);
+      .toBeGreaterThan(0);
     await expect(page.locator('.world-sandbox__hint')).toContainText('1× para, 2× recentra');
     await expect(page.locator('.world-sandbox__controls button[aria-pressed]')).toHaveCount(0);
     await expect(page.locator('.world-sandbox__reset')).toContainText('Recentrar câmera');

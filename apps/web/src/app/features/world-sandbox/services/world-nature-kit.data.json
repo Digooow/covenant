@@ -1,0 +1,39 @@
+{
+  "trees": {
+    "carvalho": ["carvalho", 8.4],
+    "jovem": ["jovem-fino", 6.4],
+    "retorcido": ["retorcido", 7.2],
+    "raizes": ["raizes", 8.6],
+    "bordo": ["bordo-misto", 7.8],
+    "ipeAmarelo": ["ipe-amarelo", 7.8],
+    "ipeRoxo": ["ipe-roxo", 7.6],
+    "cerejeira": ["cerejeira", 6.8],
+    "betula": ["betula", 9],
+    "pinheiro": ["pinheiro", 10.2],
+    "salgueiro": ["salgueiro", 8.4],
+    "acacia": ["acacia", 8],
+    "gigante": ["gigante", 10.4]
+  },
+  "treeWeights": [
+    ["carvalho", 4],
+    ["jovem", 2],
+    ["retorcido", 2],
+    ["raizes", 3],
+    ["gigante", 2],
+    ["betula", 3],
+    ["salgueiro", 2],
+    ["acacia", 2],
+    ["bordo", 1],
+    ["ipeAmarelo", 1],
+    ["ipeRoxo", 1],
+    ["cerejeira", 1]
+  ],
+  "fadeRangesM": {
+    "grass": [64, 92],
+    "flowers": [64, 92],
+    "tallGrass": [74, 106],
+    "reed": [74, 106],
+    "fern": [78, 110],
+    "bush": [110, 148]
+  }
+}

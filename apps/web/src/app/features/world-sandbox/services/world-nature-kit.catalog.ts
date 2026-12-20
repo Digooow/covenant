@@ -1,5 +1,6 @@
 import type { HardwareTier } from '@covenant/shared';
 import { type FoliagePalette, FOLIAGE_PALETTES } from './world-foliage.material';
+import natureData from './world-nature-kit.data.json';
 import type { SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
@@ -31,21 +32,14 @@ const treeModel = (species: string, heightM: number): NatureModel => ({
   painted: true,
 });
 
-const TREES = {
-  carvalho: treeModel('carvalho', 8.4),
-  jovem: treeModel('jovem-fino', 6.4),
-  retorcido: treeModel('retorcido', 7.2),
-  raizes: treeModel('raizes', 8.6),
-  bordo: treeModel('bordo-misto', 7.8),
-  ipeAmarelo: treeModel('ipe-amarelo', 7.8),
-  ipeRoxo: treeModel('ipe-roxo', 7.6),
-  cerejeira: treeModel('cerejeira', 6.8),
-  betula: treeModel('betula', 9),
-  pinheiro: treeModel('pinheiro', 10.2),
-  salgueiro: treeModel('salgueiro', 8.4),
-  acacia: treeModel('acacia', 8),
-  gigante: treeModel('gigante', 10.4),
-} as const;
+type TreeKey = keyof typeof natureData.trees;
+
+const TREES = Object.fromEntries(
+  Object.entries(natureData.trees).map(([key, [species, heightM]]) => [
+    key,
+    treeModel(String(species), Number(heightM)),
+  ]),
+) as Record<TreeKey, NatureModel>;
 
 const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
   entries.flatMap(([model, weight]) => Array.from({ length: weight }, () => model));
@@ -69,20 +63,9 @@ const ROCKS = [
 ];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
-  tree: weighted([
-    [TREES.carvalho, 4],
-    [TREES.jovem, 2],
-    [TREES.retorcido, 2],
-    [TREES.raizes, 3],
-    [TREES.gigante, 2],
-    [TREES.betula, 3],
-    [TREES.salgueiro, 2],
-    [TREES.acacia, 2],
-    [TREES.bordo, 1],
-    [TREES.ipeAmarelo, 1],
-    [TREES.ipeRoxo, 1],
-    [TREES.cerejeira, 1],
-  ]),
+  tree: weighted(
+    natureData.treeWeights.map(([key, weight]) => [TREES[key as TreeKey], Number(weight)]),
+  ),
   pine: [TREES.pinheiro],
   rock: ROCKS,
   boulder: ROCKS,
@@ -107,14 +90,9 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
 };
 
-export const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number, number]>> = {
-  grass: [64, 92],
-  flowers: [64, 92],
-  tallGrass: [74, 106],
-  reed: [74, 106],
-  fern: [78, 110],
-  bush: [110, 148],
-};
+export const NATURE_FADE_RANGES_M = natureData.fadeRangesM as unknown as Partial<
+  Record<SceneryKind, readonly [number, number]>
+>;
 
 export function natureModelUrl(model: NatureModel, tier: HardwareTier): string {
   const suffix = model.painted ? `-${tier}` : '';

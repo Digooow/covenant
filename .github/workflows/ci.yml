@@ -142,12 +142,12 @@ jobs:
         if: needs.changes.outputs.web == 'true'
         run: npm run test:e2e:web
 
-      - name: Set up Docker Buildx (layer cache)
-        if: needs.changes.outputs.api == 'true'
+      - name: Set up Docker Buildx (hosted runner layer cache)
+        if: needs.changes.outputs.api == 'true' && vars.CI_RUNNER == ''
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Validate production API Docker image build
-        if: needs.changes.outputs.api == 'true'
+      - name: Validate production API Docker image build (hosted runner)
+        if: needs.changes.outputs.api == 'true' && vars.CI_RUNNER == ''
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
@@ -157,6 +157,12 @@ jobs:
           push: false
           cache-from: type=gha,scope=api-image
           cache-to: type=gha,scope=api-image,mode=max
+
+      - name: Validate production API Docker image build (self-hosted local cache)
+        if: needs.changes.outputs.api == 'true' && vars.CI_RUNNER != ''
+        env:
+          DOCKER_BUILDKIT: '1'
+        run: docker build -f infra/docker/api.Dockerfile -t covenant-api:ci .
 
       - name: Scan production API Docker image (Trivy)
         if: needs.changes.outputs.api == 'true'
@@ -296,6 +302,9 @@ jobs:
     name: Real Backing Services Integration E2E (Postgres + Redis + Kafka + S3)
     needs: [changes]
     if: needs.changes.outputs.api == 'true'
+    concurrency:
+      group: ci-integration-ports
+      cancel-in-progress: false
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 

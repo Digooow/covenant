@@ -8,7 +8,6 @@ import {
   parseGithubSlug,
   runGitSafe,
 } from './remote-env.mjs';
-import { formatParityFinding, scanRepositoryParity } from './sonar-parity-rules.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_SONAR_HOST = 'https://sonarcloud.io';
@@ -277,7 +276,8 @@ async function runLocalDuplicationGate(props) {
   );
 }
 
-function runLocalSonarParityGate(props) {
+async function runLocalSonarParityGate(props) {
+  const { formatParityFinding, scanRepositoryParity } = await import('./sonar-parity-rules.mjs');
   const paritySources = Array.from(
     new Set([
       ...props.sources,
@@ -729,7 +729,7 @@ async function main() {
   if (options.mode === 'local') {
     await runLocalDuplicationGate(props);
     if (process.exitCode !== 1) {
-      runLocalSonarParityGate(props);
+      await runLocalSonarParityGate(props);
     }
     return;
   }

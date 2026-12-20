@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import {
   findFalsyExpressionBranches,
   findUnreapedNamedContainers,
@@ -280,6 +283,34 @@ test('pipeline speed guards: parallel CI static checks, zero-npm-ci Sonar job, s
       .split(/\r?\n/)
       .some((line) => line.startsWith('import ') && line.includes("'jscpd'")),
   );
+  assert.ok(
+    !sonarScript
+      .split(/\r?\n/)
+      .some((line) => line.startsWith('import ') && line.includes('sonar-parity-rules')),
+  );
+  assert.ok(ciYml.includes('group: ci-integration-ports'));
+  assert.ok(ciYml.includes('docker build -f infra/docker/api.Dockerfile -t covenant-api:ci .'));
+  assert.ok(deployYml.includes('docker push "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"'));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-sonar-nodeps-'));
+  try {
+    for (const scriptName of [
+      'sonar-quality-gate.mjs',
+      'remote-env.mjs',
+      'resolve-executable.mjs',
+    ]) {
+      fs.copyFileSync(path.join(REPO_ROOT, 'scripts', scriptName), path.join(tmpDir, scriptName));
+    }
+    const moduleUrl = pathToFileURL(path.join(tmpDir, 'sonar-quality-gate.mjs')).href;
+    const out = execFileSync(
+      process.execPath,
+      ['-e', `import(${JSON.stringify(moduleUrl)}).then(() => console.log('ZERO_DEPS_OK'))`],
+      { cwd: tmpDir, encoding: 'utf8' },
+    );
+    assert.ok(out.includes('ZERO_DEPS_OK'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 
   assert.ok(deployYml.includes('target:'));
   assert.ok(deployYml.includes('--target="$DEPLOY_TARGET"'));

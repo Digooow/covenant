@@ -21,7 +21,7 @@ erDiagram
 
 ## 2. Schema Oficial ([`schema.prisma`](../apps/api/prisma/schema.prisma))
 
-- **Versão instalada:** Prisma `6.19.3` (`12` modelos e `5` enums: `OutboxStatus`, `AccountRole`, `CharacterPresenceMode`, `BookStatus`, `DevkitThreadStatus`).
+- **Versão instalada:** Prisma `6.19.3` (`14` modelos e `6` enums: `OutboxStatus`, `AccountRole`, `CharacterPresenceMode`, `BookStatus`, `DevkitThreadStatus`, `InventoryContainer`). A migração [`20261220000000_inventory_and_character_skills`](../apps/api/prisma/migrations/20261220000000_inventory_and_character_skills/migration.sql) (`MEL-46`) cria `CharacterSkill` (posto e XP por skill, chave `characterId + skillId`) e `InventoryItem` (item, quantidade, qualidade, durabilidade, espaço e contêiner `BACKPACK`/`PLAZA_CHEST`, único por `characterId + container + slotIndex`) e acrescenta em `Character` a marca `starterKitGrantedAt` e o contador `inventoryVersion`. O kit inicial vira inventário real na primeira leitura, com a marca gravada por `updateMany ... where starterKitGrantedAt is null` na mesma transação dos itens, para duas leituras simultâneas não duplicarem nada.
 - **Migrações versionadas (`3`):**
   1. [`20261201000000_init_covenant_schema/migration.sql`](../apps/api/prisma/migrations/20261201000000_init_covenant_schema/migration.sql) (schema inicial + `AuditLog` append-only + índice parcial Outbox + `pgvector` HNSW e GIN FTS).
   2. [`20261205120000_add_player_books/migration.sql`](../apps/api/prisma/migrations/20261205120000_add_player_books/migration.sql) (tabela `Book`, enum `BookStatus` e constraints `CHECK` de assinatura/publicação).

@@ -16,6 +16,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BooksModule } from './modules/books/books.module';
 import { CharactersModule } from './modules/characters/characters.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
 import { CombatModule } from './modules/combat/combat.module';
 import { DevkitAgentModule } from './modules/devkit-agent/devkit-agent.module';
 import { EventsModule } from './modules/events/events.module';
@@ -55,6 +56,7 @@ import { WorldModule } from './modules/world/world.module';
     AdminModule,
     AuthModule,
     CharactersModule,
+    InventoryModule,
     BooksModule,
     ConditionalModule.registerWhen(DevkitAgentModule, isDevkitAgentEnabled),
     WorldModule,

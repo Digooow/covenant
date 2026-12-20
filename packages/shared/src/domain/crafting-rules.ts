@@ -1,5 +1,6 @@
 import { type ItemDef, getItemDef } from './item-catalog';
 import { RARITY_TIERS, type RarityTier, clampQuality } from './item-rarity';
+import recipeCatalogData from './data/recipe-catalog.data.json';
 
 /** Criação e receitas. Fonte: docs/design-de-jogo/criacao-e-receitas.md. */
 
@@ -62,43 +63,7 @@ export interface RecipeDef {
 }
 
 /** `id|estação|skill|posto|segundos|entradas|saída:quantidade` */
-const RECIPE_RAW: readonly string[] = [
-  'tabua|serraria|refining|0|4|#tora:1|tabua:4',
-  'carvao|fornalha|refining|0|6|#tora:1|carvao:3',
-  'lingote_bronze|fornalha|refining|5|8|minerio_cobre:2,minerio_estanho:1,carvao:1|lingote_bronze:1',
-  'lingote_ferro|fornalha|refining|15|10|minerio_ferro:2,carvao:2|lingote_ferro:1',
-  'lingote_aco|fornalha|refining|40|14|lingote_ferro:1,carvao:3|lingote_aco:1',
-  'couro_curtido|curtume|refining|5|8|couro_cru:1|couro_curtido:1',
-  'corda|tear|refining|0|3|#fibra:3|corda:1',
-  'tecido|tear|refining|10|6|#fibra:5|tecido:1',
-  'reagente_herbal|bancadaAlquimia|alchemy|0|4|#erva:2|reagente_herbal:1',
-  'machado_pedra|bancadaSimples|smithing|0|6|pedra:2,galho:2,corda:1|machado_pedra:1',
-  'picareta_pedra|bancadaSimples|smithing|0|6|pedra:3,galho:2,corda:1|picareta_pedra:1',
-  'faca_coleta_pedra|bancadaSimples|smithing|0|4|pedra:1,galho:1,corda:1|faca_coleta_pedra:1',
-  'vara_pesca|bancadaSimples|refining|0|5|galho:2,corda:2|vara_pesca:1',
-  'balde_seiva|bancadaSimples|refining|5|6|tabua:3,corda:1|balde_seiva:1',
-  'arco_salgueiro|bancadaSimples|smithing|10|10|tora_salgueiro:1,corda:2|arco_salgueiro:1',
-  'machado_bronze|forja|smithing|10|12|lingote_bronze:2,tabua:1|machado_bronze:1',
-  'picareta_bronze|forja|smithing|10|12|lingote_bronze:3,tabua:1|picareta_bronze:1',
-  'faca_esfola|forja|smithing|10|8|lingote_bronze:1,tabua:1|faca_esfola:1',
-  'espada_bronze|forja|smithing|10|14|lingote_bronze:3,couro_curtido:1|espada_bronze:1',
-  'machado_ferro|forja|smithing|25|14|lingote_ferro:3,tabua:1|machado_ferro:1',
-  'picareta_ferro|forja|smithing|25|14|lingote_ferro:4,tabua:1|picareta_ferro:1',
-  'faca_coleta_ferro|forja|smithing|20|8|lingote_ferro:1,tabua:1|faca_coleta_ferro:1',
-  'adaga_ferro|forja|smithing|20|10|lingote_ferro:2,couro_curtido:1|adaga_ferro:1',
-  'espada_ferro|forja|smithing|25|16|lingote_ferro:4,couro_curtido:1|espada_ferro:1',
-  'machado_aco|forja|smithing|45|18|lingote_aco:3,#madeira-dura:1|machado_aco:1',
-  'picareta_aco|forja|smithing|45|18|lingote_aco:4,#madeira-dura:1|picareta_aco:1',
-  'elmo_couro|curtume|smithing|5|8|couro_curtido:2,corda:1|elmo_couro:1',
-  'peitoral_couro|curtume|smithing|10|12|couro_curtido:4,corda:2|peitoral_couro:1',
-  'botas_couro|curtume|smithing|5|8|couro_curtido:2,corda:1|botas_couro:1',
-  'luvas_couro|curtume|smithing|5|6|couro_curtido:1,corda:1|luvas_couro:1',
-  'carne_assada|fogueira|cooking|0|5|carne_crua:1|carne_assada:1',
-  'peixe_assado|fogueira|cooking|0|4|peixe_cru:1|peixe_assado:1',
-  'ensopado_cogumelo|cozinha|cooking|10|8|cogumelo_pardo:3,erva_medicinal:1|ensopado_cogumelo:1',
-  'pocao_vida|bancadaAlquimia|alchemy|10|8|reagente_herbal:2,erva_medicinal:1|pocao_vida:1',
-  'pocao_folego|bancadaAlquimia|alchemy|15|8|reagente_herbal:2,seiva_bordo:1|pocao_folego:1',
-];
+const RECIPE_RAW: readonly string[] = recipeCatalogData.entries;
 
 function parseAmount(raw: string): { readonly key: string; readonly quantity: number } {
   const [key, quantity] = raw.split(':') as [string, string];

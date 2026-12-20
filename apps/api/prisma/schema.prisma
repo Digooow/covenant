@@ -182,12 +182,16 @@ model Character {
   hexR                     Int                   @default(0)
   hexZ                     Int                   @default(0)
   presenceMode             CharacterPresenceMode @default(ONLINE)
+  starterKitGrantedAt      DateTime?             @db.Timestamptz(6)
+  inventoryVersion         Int                   @default(0)
   createdAt                DateTime              @default(now()) @db.Timestamptz(6)
   updatedAt                DateTime              @updatedAt @db.Timestamptz(6)
 
-  account     Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  attributes  CharacterAttribute?
-  signedBooks Book[]
+  account        Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  attributes     CharacterAttribute?
+  signedBooks    Book[]
+  skills         CharacterSkill[]
+  inventoryItems InventoryItem[]
 
   @@index([accountId, createdAt(sort: Desc), id])
 }
@@ -204,6 +208,42 @@ model CharacterAttribute {
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 
   character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+}
+
+enum InventoryContainer {
+  BACKPACK
+  PLAZA_CHEST
+}
+
+model CharacterSkill {
+  characterId String   @db.Uuid
+  skillId     String   @db.VarChar(48)
+  rank        Int      @default(0) @db.SmallInt
+  xp          Int      @default(0)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@id([characterId, skillId])
+}
+
+model InventoryItem {
+  id                 String             @id @default(uuid()) @db.Uuid
+  characterId        String             @db.Uuid
+  container          InventoryContainer @default(BACKPACK)
+  itemKey            String             @db.VarChar(48)
+  quantity           Int
+  quality            Int                @db.SmallInt
+  durability         Int?               @db.SmallInt
+  slotIndex          Int?               @db.SmallInt
+  equippedSlot       String?            @db.VarChar(16)
+  creatorCharacterId String?            @db.Uuid
+  createdAt          DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(6)
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@unique([characterId, container, slotIndex])
 }
 
 model DevkitAgentThread {

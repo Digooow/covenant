@@ -4,7 +4,12 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { createGrassMaterial, createLightShaftMaterial } from './world-grass.material';
+import { Effect } from '@babylonjs/core/Materials/effect';
+import {
+  createGrassMaterial,
+  createLightShaftMaterial,
+  setGrassWindBend,
+} from './world-grass.material';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
   const engine = new NullEngine();
@@ -71,6 +76,22 @@ describe('Grass material', () => {
     const loose = createGrassMaterial(scene, NEAR);
     expect(stiff.options.defines).toContain('#define STIFF_SWAY');
     expect(loose.options.defines).not.toContain('#define STIFF_SWAY');
+    dispose();
+  });
+
+  it('keeps the grass still and bends it only through the wind hook', () => {
+    const { scene, dispose } = createTestScene();
+    const material = createGrassMaterial(scene, NEAR);
+    const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
+    expect(vertex).toContain('windBend');
+    expect(vertex).not.toMatch(/sin\(time/);
+    expect(material.options.uniforms).toContain('windBend');
+    const setVector2 = vi.spyOn(material, 'setVector2');
+    setGrassWindBend(material, 0.2, -0.1);
+    expect(setVector2).toHaveBeenCalledWith(
+      'windBend',
+      expect.objectContaining({ x: 0.2, y: -0.1 }),
+    );
     dispose();
   });
 

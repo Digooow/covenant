@@ -47,6 +47,9 @@ const WEED = {
   SEED: 540,
 } as const;
 
+/** Grama rasteira bem baixa e larga que forra o chão por baixo dos tufos. */
+const LAWN_MAT = { PER_LOW_M2: 2.4, SALT: 270 } as const;
+
 const WEED_SCATTER = {
   SINK_M: 0.015,
   PATCH_M: 3,
@@ -65,6 +68,12 @@ const CLOVER_TINTS: readonly Rgb[] = [
   [0.62, 0.86, 0.7],
   [0.78, 1.02, 0.86],
   [0.98, 0.78, 0.68],
+];
+/** Tons um pouco mais escuros que os tufos: a camada de baixo lê como sombra do gramado. */
+const LAWN_MAT_TINTS: readonly Rgb[] = [
+  [0.62, 0.8, 0.6],
+  [0.72, 0.88, 0.62],
+  [0.86, 0.88, 0.56],
 ];
 /** Folhagem verde-amarelada, oliva e verde vivo. */
 const WEED_TINTS: readonly Rgb[] = [
@@ -179,4 +188,11 @@ export function scatterGroundWeeds(
   );
   scatterWeedLayer(cell, clover, [perM2 * cloverShare, WEED_SCATTER.CLOVER_SALT, CLOVER_TINTS]);
   scatterWeedLayer(cell, weeds, [perM2 * (1 - cloverShare), WEED_SCATTER.WEED_SALT, WEED_TINTS]);
+}
+
+/** Forra o chão com a grama rasteira, mais densa que os tufos, para fechar os buracos entre eles. */
+export function scatterLawnMat(cell: CellContext, mat: BatchWriter): void {
+  const perM2 = cell.profile.lowPerM2 * LAWN_MAT.PER_LOW_M2;
+  if (perM2 <= 0) return;
+  scatterWeedLayer(cell, mat, [perM2, LAWN_MAT.SALT, LAWN_MAT_TINTS]);
 }

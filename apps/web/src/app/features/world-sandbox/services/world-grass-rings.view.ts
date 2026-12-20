@@ -134,6 +134,7 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
       grass: tinted(grassClumpGeometry(near.blades, 1, 2), nearGrass),
       turf: tinted(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
       ferns: tinted(fernGeometry(), nearGrass),
+      lawnMat: tinted(lowTurfGeometry(12, 1.3), groundWeeds),
       clover: tinted(cloverPatchGeometry(), groundWeeds),
       weeds: tinted(lowWeedGeometry(), groundWeeds),
       seedGrass: tinted(seedGrassGeometry(), nearGrass),

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateAuditSecurityInvariants } from './audit-parity-checks.mjs';
 import { validateApiDockerfileBuildContext } from './docker-parity-checks.mjs';
+import { validateProductionInvariants } from './invariants-parity-checks.mjs';
 import { scanRepositorySecrets } from './secrets-parity-checks.mjs';
 import {
   validateCodeqlSecurityInvariants,
@@ -190,6 +191,7 @@ function runSecretChecks(failures) {
     ...findings.map((f) => `[secrets:${f.rule}] ${f.file}:${f.line}`),
     ...validateCodeqlSecurityInvariants(REPO_ROOT),
     ...validateAuditSecurityInvariants(REPO_ROOT),
+    ...validateProductionInvariants(REPO_ROOT),
   ];
   if (errors.length > 0) failures.push(...errors);
   else

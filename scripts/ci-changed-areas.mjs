@@ -132,7 +132,24 @@ async function listPushFiles(repo, event, token) {
   return files.length >= COMPARE_FILE_CAP ? [] : files;
 }
 
-async function collectChangedFiles({ eventName, event, repo, token }) {
+async function listWorkflowRunFiles(repo, headSha, token) {
+  const runsUrl = `/repos/${repo}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1`;
+  const runs = await githubGet(runsUrl, token).catch(() => null);
+  const baseSha = runs?.workflow_runs?.[0]?.head_sha;
+  if (!baseSha || NULL_SHA.test(baseSha) || baseSha === headSha) {
+    return [];
+  }
+  const comparison = await githubGet(`/repos/${repo}/compare/${baseSha}...${headSha}`, token).catch(
+    () => null,
+  );
+  if (!comparison || !Array.isArray(comparison.files)) {
+    return [];
+  }
+  const files = comparison.files.map((entry) => entry.filename);
+  return files.length >= COMPARE_FILE_CAP ? [] : files;
+}
+
+export async function collectChangedFiles({ eventName, event, repo, token }) {
   if (eventName === 'pull_request') {
     const files = await listPullRequestFiles(repo, event.pull_request.number, token);
     return files ?? [];
@@ -141,9 +158,7 @@ async function collectChangedFiles({ eventName, event, repo, token }) {
     return listPushFiles(repo, event, token);
   }
   if (eventName === 'workflow_run' && event.workflow_run?.head_sha) {
-    const commit = await githubGet(`/repos/${repo}/commits/${event.workflow_run.head_sha}`, token);
-    const files = (commit.files ?? []).map((entry) => entry.filename);
-    return files.length >= COMPARE_FILE_CAP ? [] : files;
+    return listWorkflowRunFiles(repo, event.workflow_run.head_sha, token);
   }
   return [];
 }

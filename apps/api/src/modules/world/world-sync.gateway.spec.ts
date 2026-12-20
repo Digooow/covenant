@@ -328,4 +328,44 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     expect(sync.join).toHaveBeenCalledTimes(2);
     expect(socket.leave).toHaveBeenCalledWith(buildMapRoom('porto-alvor'));
   });
+
+  it('reserves connection slots before await and releases them when auth fails', async () => {
+    const { gateway, resolver } = createGateway(ACCOUNT);
+    const pendingResolvers: Array<(value: typeof ACCOUNT | null) => void> = [];
+    resolver.resolve.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pendingResolvers.push(resolve);
+        }),
+    );
+    const sockets = Array.from({ length: 13 }, (_, idx) => {
+      const created = createSocket({ cookie: `c=${idx}` });
+      created.socket.id = `sock-${idx}`;
+      return created;
+    });
+
+    const attempts = sockets.map((entry) =>
+      gateway.handleConnection(entry.typed),
+    );
+    const overflow = sockets.at(-1);
+    if (!overflow) {
+      throw new Error('expected overflow socket');
+    }
+    expect(overflow.socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR,
+      {
+        code: 'CONNECTION_LIMIT',
+      },
+    );
+    expect(overflow.socket.disconnect).toHaveBeenCalledWith(true);
+
+    for (const resolve of pendingResolvers) resolve(null);
+    await Promise.all(attempts);
+
+    const retry = createSocket({ cookie: 'c=retry' });
+    retry.socket.id = 'sock-retry';
+    resolver.resolve.mockResolvedValueOnce(ACCOUNT);
+    await gateway.handleConnection(retry.typed);
+    expect(retry.socket.disconnect).not.toHaveBeenCalled();
+  });
 });

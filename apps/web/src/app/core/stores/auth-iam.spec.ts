@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { routes } from '../../app.routes';
 import { createAccountFixture } from '../../testing/test-fixtures.spec-helper';
 import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
@@ -246,6 +247,41 @@ describe('AuthStore & SecurityIamStore', () => {
     await deletePromise;
 
     expect(iam.dialogOpen()).toBe(false);
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(auth.account()).toBeNull();
+  });
+
+  it('drops an in-flight refresh response that resolves after logout', async () => {
+    const auth = TestBed.inject(AuthStore);
+    const httpMock = TestBed.inject(HttpTestingController);
+    const account = createAccountFixture({ emailVerifiedAt: new Date().toISOString() });
+
+    auth.login({ email: 'kael@covenant.dev', password: 'Password1234!' });
+    httpMock.expectOne('/api/v1/auth/login').flush({
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: [],
+      expiresInSec: 900,
+      account,
+    });
+
+    const refreshPromise = firstValueFrom(auth.refreshSession());
+    const refreshReq = httpMock.expectOne('/api/v1/auth/refresh');
+
+    auth.logout();
+    httpMock
+      .expectOne('/api/v1/auth/logout')
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    refreshReq.flush({
+      authenticated: true,
+      sessionState: 'AUTHENTICATED',
+      mfaMethods: [],
+      expiresInSec: 900,
+      account,
+    });
+
+    await expect(refreshPromise).resolves.toBe(false);
     expect(auth.isAuthenticated()).toBe(false);
     expect(auth.account()).toBeNull();
   });

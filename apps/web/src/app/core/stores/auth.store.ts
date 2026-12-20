@@ -280,7 +280,11 @@ export class AuthStore implements OnDestroy {
   }
 
   private async executeRefresh(): Promise<boolean> {
+    const epoch = this.sessionEpoch;
     const parsed = await this.recovery.postRefreshToken();
+    if (this.sessionEpoch !== epoch) {
+      return false;
+    }
     if (!parsed?.success) {
       this.sessionSignal.set(null);
       this.crossTabSync.broadcast({ type: 'logout' });

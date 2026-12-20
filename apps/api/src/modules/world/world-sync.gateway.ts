@@ -107,32 +107,33 @@ export class WorldSyncGateway
 
   async handleConnection(client: WorldSyncSocket): Promise<void> {
     const ip = resolveSocketClientIp(client);
-    const ipCount = this.connectionsByIp.get(ip) ?? 0;
-    if (this.totalConnections >= MAX_SYNC_TOTAL || ipCount >= MAX_SYNC_PER_IP) {
+    if (!this.reserveConnectionSlot(client.id, ip)) {
       client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
         code: 'CONNECTION_LIMIT',
       });
       client.disconnect(true);
       return;
     }
-
-    const account =
-      client.data.account ?? (await this.authenticateHandshake(client));
-    if (!account) {
-      client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
-        code: 'UNAUTHENTICATED',
-      });
-      client.disconnect(true);
-      return;
+    try {
+      const account =
+        client.data.account ?? (await this.authenticateHandshake(client));
+      if (!account) {
+        this.releaseConnectionSlot(client.id);
+        client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
+          code: 'UNAUTHENTICATED',
+        });
+        client.disconnect(true);
+        return;
+      }
+      client.data.account = account;
+      await client.join([
+        buildAccountRoom(account.accountId),
+        buildFamilyRoom(account.familyId),
+      ]);
+    } catch (error) {
+      this.releaseConnectionSlot(client.id);
+      throw error;
     }
-    client.data.account = account;
-    await client.join([
-      buildAccountRoom(account.accountId),
-      buildFamilyRoom(account.familyId),
-    ]);
-    this.socketIpMap.set(client.id, ip);
-    this.connectionsByIp.set(ip, ipCount + 1);
-    this.totalConnections += 1;
   }
 
   onModuleDestroy(): void {
@@ -254,6 +255,20 @@ export class WorldSyncGateway
       return Promise.resolve(null);
     }
     return this.sessionResolver.resolve(cookie).catch(() => null);
+  }
+
+  private reserveConnectionSlot(clientId: string, ip: string): boolean {
+    if (this.socketIpMap.has(clientId)) {
+      return true;
+    }
+    const ipCount = this.connectionsByIp.get(ip) ?? 0;
+    if (this.totalConnections >= MAX_SYNC_TOTAL || ipCount >= MAX_SYNC_PER_IP) {
+      return false;
+    }
+    this.socketIpMap.set(clientId, ip);
+    this.connectionsByIp.set(ip, ipCount + 1);
+    this.totalConnections += 1;
+    return true;
   }
 
   private releaseConnectionSlot(clientId: string): void {

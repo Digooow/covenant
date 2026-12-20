@@ -5,6 +5,8 @@
 > **Severidade:** 🔴 Alta (custo real ou risco de queda) · 🟠 Média · 🟢 Baixa.
 > **Situação:** ✅ Corrigido neste PR · ✔️ Já corrigido antes · ❓ Decisão do Rodrigo · 📋 Pendente (dá para fazer depois, sem decisão).
 >
+> **Atualização de 2026-12-20:** para a auditoria técnica completa de código, concorrência, leaks WebGL, CI/deploy, código morto e plano de prevenção (`MEL-49` a `MEL-56`), consulte [`docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md`](33-auditoria-tecnica-e-prevencao-de-defeitos.md). Os itens da tabela abaixo referentes aos PRs `#70`, `#74–#77`, `disconnectSockets`, `FOR UPDATE` e `assets/krita-imagens/` já foram incorporados ou superados na `main` (reconciliação listada em `MEL-56`).
+>
 > **Atualização de 2026-12-18:** CI-3 e o tamanho do `docs/14` (TOK-1) foram revistos contra a `main`, e a seção [Auditoria externa de 2026-12](#auditoria-externa-de-2026-12-74-achados) traz o status dos 74 achados da auditoria de código feita com o Antigravity.
 
 ## Resumo

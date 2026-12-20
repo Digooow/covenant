@@ -11,6 +11,20 @@ import {
   walkAst,
 } from './invariants-ast-utils.mjs';
 
+import {
+  findChangedAreasWorkflowRunViolations,
+  findDevkitClaimViolations,
+  findInventoryVersionViolations,
+  findPasskeyAndOAuthViolations,
+} from './invariants-domain-checks.mjs';
+
+export {
+  findChangedAreasWorkflowRunViolations,
+  findDevkitClaimViolations,
+  findInventoryVersionViolations,
+  findPasskeyAndOAuthViolations,
+} from './invariants-domain-checks.mjs';
+
 function readRepoFile(repoRoot, segments) {
   const fullPath = path.join(repoRoot, ...segments);
   return fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : null;
@@ -236,21 +250,6 @@ export function findKafkaRetryFallbackViolations(consumerSrc) {
   return errors;
 }
 
-export function findChangedAreasWorkflowRunViolations(changedAreasSrc) {
-  const errors = [];
-  if (/\/repos\/\$\{repo\}\/commits\/\$\{event\.workflow_run\.head_sha\}/.test(changedAreasSrc)) {
-    errors.push(
-      'ci-changed-areas.mjs must not diff workflow_run using only a single commit endpoint.',
-    );
-  }
-  if (!/compare\/\$\{/.test(changedAreasSrc)) {
-    errors.push(
-      'ci-changed-areas.mjs must use GitHub compare API for multi-commit workflow_run diffs.',
-    );
-  }
-  return errors;
-}
-
 const INVARIANT_FILES = {
   apiProxy: ['apps', 'web', 'cloudflare', 'api-proxy.ts'],
   authStore: ['apps', 'web', 'src', 'app', 'core', 'stores', 'auth.store.ts'],
@@ -267,6 +266,18 @@ const INVARIANT_FILES = {
   worldSyncGateway: ['apps', 'api', 'src', 'modules', 'world', 'world-sync.gateway.ts'],
   sessionService: ['apps', 'api', 'src', 'modules', 'auth', 'session.service.ts'],
   kafkaConsumer: ['apps', 'api', 'src', 'modules', 'events', 'base-idempotent-kafka.consumer.ts'],
+  devkitThreadRepo: [
+    'apps',
+    'api',
+    'src',
+    'modules',
+    'devkit-agent',
+    'devkit-thread.repository.ts',
+  ],
+  devkitTurnClaim: ['apps', 'api', 'src', 'modules', 'devkit-agent', 'devkit-turn-claim.util.ts'],
+  passkeyRepo: ['apps', 'api', 'src', 'modules', 'auth', 'passkey.repository.ts'],
+  accountOAuthRepo: ['apps', 'api', 'src', 'modules', 'auth', 'account-oauth.repository.ts'],
+  inventoryRepo: ['apps', 'api', 'src', 'modules', 'inventory', 'inventory.repository.ts'],
   changedAreas: ['scripts', 'ci-changed-areas.mjs'],
 };
 
@@ -291,6 +302,9 @@ export function validateProductionInvariants(repoRoot) {
     ...findWorldSyncSlotReservationViolations(contents.worldSyncGateway),
     ...findSessionPromotionViolations(contents.sessionService),
     ...findKafkaRetryFallbackViolations(contents.kafkaConsumer),
+    ...findDevkitClaimViolations(contents.devkitThreadRepo, contents.devkitTurnClaim),
+    ...findPasskeyAndOAuthViolations(contents.passkeyRepo, contents.accountOAuthRepo),
+    ...findInventoryVersionViolations(contents.inventoryRepo),
     ...findChangedAreasWorkflowRunViolations(contents.changedAreas),
     ...shimViolations,
   ];

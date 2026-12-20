@@ -143,7 +143,7 @@ function buildHarness() {
         transports: ['internal'],
         account: accountRow(ATTACKER_ID, 'Atacante'),
       }),
-      update: jest.fn().mockResolvedValue({ id: 'pk-attacker' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     refreshToken: { create: jest.fn().mockResolvedValue({ id: 'rt-1' }) },
   } as unknown as PrismaService;

@@ -22,7 +22,11 @@ import {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
 const DOCS_ONLY_PATHS = ["'docs/**'", "'**/*.md'", "'.claude/**'", "'.agents/**'", "'.gemini/**'"];
-const DOCS_GATE_STEPS = ['gitleaks', 'npm run audit:boundaries', 'npm run audit:secrets'];
+const DOCS_GATE_STEPS = [
+  'gitleaks',
+  'npm run audit:boundaries',
+  'node scripts/ci-parity-checks.mjs --secrets --skip-ts-invariants',
+];
 
 const readWorkflow = (name) => fs.readFileSync(path.join(WORKFLOWS_DIR, name), 'utf8');
 
@@ -77,6 +81,48 @@ test('docs-gate.yml keeps secret and boundary checks on docs-only changes', () =
   }
   for (const step of DOCS_GATE_STEPS) {
     assert.ok(docsGateYml.includes(step), `docs-gate.yml missing ${step}`);
+  }
+  assert.ok(
+    docsGateYml.includes('github.event.pull_request.head.repo.full_name == github.repository'),
+  );
+  assert.ok(!docsGateYml.includes('${{ github.workspace }}:/repo'));
+  assert.ok(!readWorkflow('ci.yml').includes('--skip-ts-invariants'));
+  assert.ok(!readWorkflow('deploy.yml').includes("if: env.API_FQDN != ''"));
+  assert.ok(
+    readWorkflow('ci.yml').includes('env:\n          WORKSPACE_DIR: ${{ github.workspace }}'),
+  );
+  assert.ok(
+    readWorkflow('ci.yml').includes(
+      'SONAR_SHA: ${{ github.event.pull_request.head.sha || github.sha }}',
+    ),
+  );
+  const tmpCiDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-ci-nodeps-'));
+  try {
+    for (const fileName of [
+      'ci-parity-checks.mjs',
+      'audit-parity-checks.mjs',
+      'docker-parity-checks.mjs',
+      'secrets-parity-checks.mjs',
+      'security-parity-checks.mjs',
+      'workflow-parity-checks.mjs',
+      'resolve-executable.mjs',
+    ]) {
+      fs.copyFileSync(path.join(REPO_ROOT, 'scripts', fileName), path.join(tmpCiDir, fileName));
+    }
+    const sarifDir = path.join(tmpCiDir, 'sarif');
+    fs.mkdirSync(sarifDir);
+    fs.writeFileSync(
+      path.join(sarifDir, 'empty.sarif'),
+      JSON.stringify({ runs: [{ results: [] }] }),
+    );
+    const out = execFileSync(
+      process.execPath,
+      [path.join(tmpCiDir, 'ci-parity-checks.mjs'), `--codeql-sarif=${sarifDir}`],
+      { cwd: tmpCiDir, encoding: 'utf8' },
+    );
+    assert.ok(out.includes('PASSED: 0 CodeQL error/warning findings'));
+  } finally {
+    fs.rmSync(tmpCiDir, { recursive: true, force: true });
   }
 });
 

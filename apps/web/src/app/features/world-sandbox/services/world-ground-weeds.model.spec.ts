@@ -4,6 +4,7 @@ import {
   cloverPatchGeometry,
   lowWeedGeometry,
   scatterGroundWeeds,
+  scatterLawnMat,
 } from './world-ground-weeds.model';
 import type { PlantGeometry } from './world-botanical-primitives.model';
 import { PLANT_PAINT } from './world-flower-species.model';
@@ -49,6 +50,17 @@ describe('Ground weeds model', () => {
       const spread = geometry.positions.filter((_, index) => index % 3 === 0);
       expect(Math.max(...spread) - Math.min(...spread)).toBeGreaterThan(0.2);
     }
+  });
+
+  it('lays a dense lawn mat under the clumps on green soil only', () => {
+    const mat = (cell: CellContext) => {
+      const out = new BatchWriter();
+      scatterLawnMat(cell, out);
+      return out.build().count;
+    };
+    expect(mat(cellWith(MEADOW))).toBeGreaterThan(weedCount(cellWith(MEADOW)));
+    expect(mat(cellWith({ lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1 }))).toBe(0);
+    expect(mat(cellWith(MEADOW, GRASS_PROFILES.lite))).toBeLessThan(mat(cellWith(MEADOW)));
   });
 
   it('paints a small yellow floret on the low weed', () => {

@@ -14,7 +14,7 @@ import {
 } from './world-grass-batch.model';
 import { roadWeightAt } from './world-terrain-surface.model';
 import { scatterFlowers } from './world-flower-scatter.model';
-import { scatterGroundWeeds } from './world-ground-weeds.model';
+import { scatterGroundWeeds, scatterLawnMat } from './world-ground-weeds.model';
 import { scatterGroundHerbs } from './world-ground-herbs.model';
 import { clumpHeightFactor, meadowHeightAt, meadowTint } from './world-grass-variety.model';
 import {
@@ -32,6 +32,7 @@ export interface TileScatter {
   readonly turf: InstanceBatch;
   readonly flowers: InstanceBatch;
   readonly ferns: InstanceBatch;
+  readonly lawnMat: InstanceBatch;
   readonly clover: InstanceBatch;
   readonly weeds: InstanceBatch;
   readonly seedGrass: InstanceBatch;
@@ -190,6 +191,7 @@ interface GrassBatchWriters {
   readonly turf: BatchWriter;
   readonly flowers: BatchWriter;
   readonly ferns: BatchWriter;
+  readonly lawnMat: BatchWriter;
   readonly clover: BatchWriter;
   readonly weeds: BatchWriter;
   readonly seedGrass: BatchWriter;
@@ -203,6 +205,7 @@ function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: bo
   if (cell.profile.flowersPerM2 > 0) scatterFlowers(cell, writers.flowers, far);
   if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
   if (far) return;
+  scatterLawnMat(cell, writers.lawnMat);
   scatterGroundWeeds(cell, writers.clover, writers.weeds);
   scatterGroundHerbs(cell, writers.seedGrass, writers.broadleaf);
 }
@@ -221,6 +224,7 @@ export function scatterGrassTile(
     turf: new BatchWriter(),
     flowers: new BatchWriter(),
     ferns: new BatchWriter(),
+    lawnMat: new BatchWriter(),
     clover: new BatchWriter(),
     weeds: new BatchWriter(),
     seedGrass: new BatchWriter(),
@@ -242,6 +246,7 @@ export function scatterGrassTile(
     turf: writers.turf.build(),
     flowers: writers.flowers.build(),
     ferns: writers.ferns.build(),
+    lawnMat: writers.lawnMat.build(),
     clover: writers.clover.build(),
     weeds: writers.weeds.build(),
     seedGrass: writers.seedGrass.build(),

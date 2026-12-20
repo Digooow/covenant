@@ -52,7 +52,8 @@ describe('Grass scatter model', () => {
     expect(far.clover.count + far.weeds.count).toBe(0);
     const lite = scatterGrassTile(layout, meadow, GRASS_PROFILES.lite);
     expect(lite.clover.count + lite.weeds.count).toBeLessThan(near.clover.count + near.weeds.count);
-    expect(far.seedGrass.count + far.broadleaf.count).toBe(0);
+    expect(far.seedGrass.count + far.broadleaf.count + far.lawnMat.count).toBe(0);
+    expect(near.lawnMat.count).toBeGreaterThan(near.grass.count);
   });
 
   it('varies clump heights inside the same tile', () => {

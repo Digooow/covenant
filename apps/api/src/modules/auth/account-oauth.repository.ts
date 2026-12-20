@@ -10,13 +10,28 @@ import {
   type AccountAuthRecord,
 } from './account.repository';
 
-// P2002: violou um @@unique. Com @@unique([accountId, provider]), dois vínculos
-// Google simultâneos na mesma conta também caem aqui em vez de virar 500.
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002'
-  );
+// P2002: distingue colisão de username (retentável) de email/providerAccountId.
+function classifyUniqueViolation(
+  error: unknown,
+): 'username_conflict' | 'account_conflict' | null {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return null;
+  }
+  const target = error.meta?.['target'];
+  let fields: string[] = [];
+  if (Array.isArray(target)) {
+    fields = target.filter(
+      (entry): entry is string => typeof entry === 'string',
+    );
+  } else if (typeof target === 'string') {
+    fields = [target];
+  }
+  return fields.some((field) => field.includes('username'))
+    ? 'username_conflict'
+    : 'account_conflict';
 }
 
 export interface CreatedGoogleAccountRecord {
@@ -33,7 +48,7 @@ export interface CreatedGoogleAccountRecord {
 }
 
 export type CreateGoogleAccountResult =
-  | { readonly status: 'conflict' }
+  | { readonly status: 'username_conflict' | 'account_conflict' }
   | {
       readonly status: 'created';
       readonly account: CreatedGoogleAccountRecord;
@@ -104,7 +119,7 @@ export class AccountOAuthRepository {
       });
       return 'created';
     } catch (error) {
-      if (isUniqueViolation(error)) return 'conflict';
+      if (classifyUniqueViolation(error) !== null) return 'conflict';
       throw error;
     }
   }
@@ -145,7 +160,8 @@ export class AccountOAuthRepository {
 
       return { status: 'created', account };
     } catch (error) {
-      if (isUniqueViolation(error)) return { status: 'conflict' };
+      const conflict = classifyUniqueViolation(error);
+      if (conflict !== null) return { status: conflict };
       throw error;
     }
   }

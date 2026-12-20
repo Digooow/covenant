@@ -1,5 +1,6 @@
 import { AIMessage } from '@langchain/core/messages';
 import { ConfigService } from '@nestjs/config';
+import { listDevkitPromptMetadata } from '@covenant/mcp/server';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { buildPendingApprovalPayload } from './devkit-graph-nodes.util';
@@ -106,5 +107,27 @@ describe('Devkit RAG Hybrid, MCP Sandbox & Multi-Call HITL', () => {
     } finally {
       await mcpBridge.onModuleDestroy();
     }
+  });
+
+  it('expõe metadados dos 3 prompts MCP para modo stdio e falha fechado em produção sem dist', async () => {
+    expect(listDevkitPromptMetadata().map((p) => p.name)).toEqual([
+      'create-game-hud-from-figma',
+      'design-babylon-character-and-physics',
+      'create-pbr-texture-pack',
+    ]);
+
+    const prodEnv: Record<string, unknown> = {
+      NODE_ENV: 'production',
+      MCP_TRANSPORT_MODE: 'stdio',
+      MCP_TOOL_TIMEOUT_MS: 5000,
+    };
+    const prodConfig = {
+      get: jest.fn((key: string) => prodEnv[key]),
+    } as unknown as ConfigService<ApiEnvConfig, true>;
+    const bridge = new McpDevkitBridgeService(prodConfig);
+    Reflect.set(bridge, 'repoRoot', '/nonexistent-covenant-root');
+    await expect(bridge.listToolDescriptors()).rejects.toThrow(
+      'MCP_STDIO_ENTRY_MISSING',
+    );
   });
 });

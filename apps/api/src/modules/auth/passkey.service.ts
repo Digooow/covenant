@@ -248,11 +248,16 @@ export class PasskeyService {
       passkey,
       this.relyingParty,
     );
-    await this.passkeyRepository.updateUsage(
+    const updated = await this.passkeyRepository.updateUsage(
       passkey.id,
       newCounter,
       new Date(),
     );
+    if (!updated) {
+      throw new UnauthorizedException(
+        'Assinatura da Passkey fora de sequência.',
+      );
+    }
 
     return this.issuePasskeyLoginSession(
       passkey.account,

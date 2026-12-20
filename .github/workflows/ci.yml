@@ -29,6 +29,7 @@ concurrency:
 jobs:
   changes:
     name: Detect Changed Areas (API/Web)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -61,8 +62,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Secret scanning with Gitleaks
+        env:
+          WORKSPACE_DIR: ${{ github.workspace }}
         run: |
-          docker run --rm -v "${{ github.workspace }}:/repo:ro" \
+          docker run --rm -v "${WORKSPACE_DIR}:/repo:ro" \
             ghcr.io/gitleaks/gitleaks:v8.21.2 detect \
             --source=/repo --no-git --redact --verbose
 
@@ -250,12 +253,15 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SONAR_PR: ${{ github.event.pull_request.number || '' }}
+          SONAR_CI_SCAN: ${{ vars.SONAR_CI_SCAN || '' }}
         run: |
-          ARGS="--mode=remote --sha=${{ github.event.pull_request.head.sha || github.sha }}"
-          if [ -n "${{ github.event.pull_request.number }}" ]; then
-            ARGS="$ARGS --pr=${{ github.event.pull_request.number }}"
+          ARGS="--mode=remote --sha=${SONAR_SHA}"
+          if [ -n "${SONAR_PR}" ]; then
+            ARGS="$ARGS --pr=${SONAR_PR}"
           fi
-          if [ "${{ vars.SONAR_CI_SCAN }}" != "true" ]; then
+          if [ "${SONAR_CI_SCAN}" != "true" ]; then
             ARGS="$ARGS --wait --timeout-sec=420 --poll-sec=15"
           fi
           node scripts/sonar-quality-gate.mjs $ARGS
@@ -263,6 +269,7 @@ jobs:
   sast:
     name: SAST Security Scan (CodeQL)
     needs: [changes]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:

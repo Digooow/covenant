@@ -1,4 +1,8 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { AccountOAuthRepository } from './account-oauth.repository';
 import type { AccountSessionIssuer } from './account-session-issuer.service';
 import type { AccountRepository } from './account.repository';
@@ -33,6 +37,7 @@ function createLinker(options: {
       conflicted = true;
       return Promise.resolve('conflict');
     }),
+    createGoogleAccountWithOutbox: jest.fn(),
     unlinkGoogleIfOtherAuth: jest.fn().mockResolvedValue('unlinked'),
   };
   const accounts = {
@@ -48,11 +53,14 @@ function createLinker(options: {
       session: {},
     }),
   };
+  const outbox = {
+    buildAccountRegisteredWorldEvent: jest.fn(() => ({})),
+  };
   const linker = new GoogleAccountLinker(
     accounts as unknown as AccountRepository,
     oauth as unknown as AccountOAuthRepository,
     issuer as unknown as AccountSessionIssuer,
-    {} as AuthOutboxPublisher,
+    outbox as unknown as AuthOutboxPublisher,
   );
   return { linker, oauth, issuer };
 }
@@ -133,5 +141,17 @@ describe('GoogleAccountLinker (vínculo Google concorrente, P2002)', () => {
     await expect(linker.unlinkGoogle(accountId)).rejects.toThrow(
       UnauthorizedException,
     );
+  });
+
+  it('não retenta username quando P2002 indica conflito de email ou providerAccountId', async () => {
+    const { linker, oauth } = createLinker({ linkAfterConflict: null });
+    oauth.createGoogleAccountWithOutbox.mockResolvedValueOnce({
+      status: 'account_conflict',
+    });
+
+    await expect(
+      linker.resolveAccount(claims, null, null, baseRedirect),
+    ).rejects.toThrow(ConflictException);
+    expect(oauth.createGoogleAccountWithOutbox).toHaveBeenCalledTimes(1);
   });
 });

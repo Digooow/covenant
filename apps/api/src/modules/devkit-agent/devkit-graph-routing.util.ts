@@ -44,7 +44,7 @@ export function routeDevkitAfterPlanner(
   const calls = lastAi?.tool_calls ?? [];
   if (calls.length === 0 || state.stepsRemaining <= 0) return END;
   const requiresApproval = calls.some((call) =>
-    isSensitiveDevkitToolCall(call.name, call.args as Record<string, unknown>),
+    isSensitiveDevkitToolCall(call.name),
   );
   return requiresApproval ? 'approval_gate' : 'execute_mcp_tools';
 }

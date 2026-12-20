@@ -274,7 +274,10 @@ export class GoogleAccountLinker {
         outboxEvent,
       });
 
-    if (result.status === 'conflict') {
+    if (result.status === 'created') {
+      return result.account;
+    }
+    if (result.status === 'username_conflict') {
       return this.createAccountWithUniqueUsername(
         claims,
         prefix,
@@ -282,7 +285,8 @@ export class GoogleAccountLinker {
         attempt + 1,
       );
     }
-
-    return result.account;
+    throw new ConflictException(
+      'Esta conta Google ou e-mail já está cadastrada.',
+    );
   }
 }

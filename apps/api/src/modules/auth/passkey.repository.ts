@@ -156,10 +156,16 @@ export class PasskeyRepository {
     passkeyId: string,
     counter: number,
     lastUsedAt: Date,
-  ): Promise<void> {
-    await this.prisma.accountPasskey.update({
-      where: { id: passkeyId },
+  ): Promise<boolean> {
+    // WebAuthn: autenticadores sincronizados permanecem em counter=0; acima disso, deve crescer.
+    const where =
+      counter === 0
+        ? { id: passkeyId, counter: 0 }
+        : { id: passkeyId, counter: { lt: counter } };
+    const updated = await this.prisma.accountPasskey.updateMany({
+      where,
       data: { counter, lastUsedAt },
     });
+    return updated.count === 1;
   }
 }

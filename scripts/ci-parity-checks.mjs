@@ -4,7 +4,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateAuditSecurityInvariants } from './audit-parity-checks.mjs';
 import { validateApiDockerfileBuildContext } from './docker-parity-checks.mjs';
-import { validateProductionInvariants } from './invariants-parity-checks.mjs';
 import { scanRepositorySecrets } from './secrets-parity-checks.mjs';
 import {
   validateCodeqlSecurityInvariants,
@@ -185,13 +184,16 @@ function recordCheckResult(failures, prefix, errors, okMessage) {
   console.log(okMessage);
 }
 
-function runSecretChecks(failures) {
+async function runSecretChecks(failures, options = {}) {
   const { filesCount, findings } = scanRepositorySecrets(REPO_ROOT);
+  const invariantErrors = options.skipTsInvariants
+    ? []
+    : (await import('./invariants-parity-checks.mjs')).validateProductionInvariants(REPO_ROOT);
   const errors = [
     ...findings.map((f) => `[secrets:${f.rule}] ${f.file}:${f.line}`),
     ...validateCodeqlSecurityInvariants(REPO_ROOT),
     ...validateAuditSecurityInvariants(REPO_ROOT),
-    ...validateProductionInvariants(REPO_ROOT),
+    ...invariantErrors,
   ];
   if (errors.length > 0) failures.push(...errors);
   else
@@ -226,14 +228,18 @@ const CLI_CHECKS = [
   ],
 ];
 
-function runCli() {
+async function runCli() {
   const rawArgs = process.argv.slice(2);
   const args = new Set(rawArgs);
   const sarifArg = rawArgs.find((arg) => arg.startsWith('--codeql-sarif='));
   const runAll = args.size === 0 || args.has('--all');
   const failures = [];
 
-  if (runAll || args.has('--secrets')) runSecretChecks(failures);
+  if (runAll || args.has('--secrets')) {
+    await runSecretChecks(failures, {
+      skipTsInvariants: args.has('--skip-ts-invariants'),
+    });
+  }
   for (const [flag, prefix, runCheck, okDetail] of CLI_CHECKS) {
     if (runAll || args.has(flag)) {
       recordCheckResult(
@@ -261,5 +267,5 @@ function runCli() {
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  runCli();
+  await runCli();
 }

@@ -13,6 +13,7 @@ export {
   tokenizeSearchTerms,
   type KnowledgeDocSection,
 } from './services/knowledge-reader.service.js';
+export { listDevkitPromptMetadata } from './prompts/register-devkit-prompts.js';
 export {
   listDevkitResourceMetadata,
   readDevkitResourcePayload,

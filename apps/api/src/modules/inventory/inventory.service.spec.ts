@@ -73,12 +73,17 @@ describe('InventoryService', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('dá o kit inicial na primeira leitura e sobe a versão', async () => {
+  it('dá o kit inicial na primeira leitura e devolve a versão real em leituras concorrentes', async () => {
     repository.findOwnedCharacter.mockResolvedValue(ownerFixture(null));
-    repository.grantStarterKitOnce.mockResolvedValue(true);
+    repository.grantStarterKitOnce
+      .mockResolvedValueOnce({ granted: true, version: 1 })
+      .mockResolvedValueOnce({ granted: false, version: 1 });
     repository.findBackpackItems.mockResolvedValue([rowFixture()]);
 
-    const result = await service.getInventory(ACCOUNT_ID, CHARACTER_ID);
+    const [first, second] = await Promise.all([
+      service.getInventory(ACCOUNT_ID, CHARACTER_ID),
+      service.getInventory(ACCOUNT_ID, CHARACTER_ID),
+    ]);
 
     expect(repository.grantStarterKitOnce).toHaveBeenCalledWith(
       CHARACTER_ID,
@@ -86,10 +91,11 @@ describe('InventoryService', () => {
         expect.objectContaining({ itemKey: 'settler_garb' }),
       ]),
     );
-    expect(result.version).toBe(1);
-    expect(result.slotCount).toBe(INVENTORY_RULES.BACKPACK_SLOTS);
-    expect(result.capacityKg).toBeCloseTo(43.5, 6);
-    expect(result.loadKg).toBeCloseTo(0.9, 6);
+    expect(first.version).toBe(1);
+    expect(second.version).toBe(1);
+    expect(first.slotCount).toBe(INVENTORY_RULES.BACKPACK_SLOTS);
+    expect(first.capacityKg).toBeCloseTo(43.5, 6);
+    expect(first.loadKg).toBeCloseTo(0.9, 6);
   });
 
   it('não tenta dar o kit de novo quando já foi dado', async () => {

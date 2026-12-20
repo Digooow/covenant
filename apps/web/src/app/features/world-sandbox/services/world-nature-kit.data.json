@@ -1,0 +1,29 @@
+{
+  "trees": [
+    ["carvalho", 8.4, 4],
+    ["jovem-fino", 6.4, 2],
+    ["retorcido", 7.2, 2],
+    ["raizes", 8.6, 3],
+    ["gigante", 10.4, 2],
+    ["betula", 9, 3],
+    ["salgueiro", 8.4, 2],
+    ["acacia", 8, 2],
+    ["bordo-misto", 7.8, 1],
+    ["ipe-amarelo", 7.8, 1],
+    ["ipe-roxo", 7.6, 1],
+    ["cerejeira", 6.8, 1]
+  ],
+  "rocks": [
+    ["env_nature_rock-medium-1", 1.1],
+    ["env_nature_rock-medium-2", 1.3],
+    ["env_nature_rock-medium-3", 0.9]
+  ],
+  "fadeRanges": {
+    "grass": [64, 92],
+    "flowers": [64, 92],
+    "tallGrass": [74, 106],
+    "reed": [74, 106],
+    "fern": [78, 110],
+    "bush": [110, 148]
+  }
+}

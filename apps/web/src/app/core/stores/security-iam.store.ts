@@ -16,7 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../http/api-error.util';
 import { downloadAccountExport } from './account-export-download.util';
 import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
-import { resetOnAccountChange } from './account-scope.util';
+import { createAccountEpoch, resetOnAccountChange } from './account-scope.util';
 import { AuthStore } from './auth.store';
 import {
   type ActiveSessionsState,
@@ -33,6 +33,7 @@ export type { ActiveSessionsState, SecurityOverviewState, TotpSetupUiState };
 export class SecurityIamStore {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthStore);
+  private readonly epoch = createAccountEpoch();
 
   private readonly dialogOpenSignal = signal(false);
   private readonly overviewSignal = signal<SecurityOverviewState>({ status: 'idle' });
@@ -70,17 +71,19 @@ export class SecurityIamStore {
   }
 
   async loadOverview(): Promise<void> {
+    const epoch = this.epoch.current();
     this.overviewSignal.set({ status: 'loading' });
     try {
-      const parsed = SecurityOverviewResponseSchema.safeParse(
-        await firstValueFrom(this.http.get<unknown>('/api/v1/auth/security/overview')),
-      );
+      const res = await firstValueFrom(this.http.get<unknown>('/api/v1/auth/security/overview'));
+      if (!this.epoch.isCurrent(epoch)) return;
+      const parsed = SecurityOverviewResponseSchema.safeParse(res);
       this.overviewSignal.set(
         parsed.success
           ? { status: 'ready', data: parsed.data }
           : { status: 'error', message: 'Resposta de segurança inválida.' },
       );
     } catch (err) {
+      if (!this.epoch.isCurrent(epoch)) return;
       this.overviewSignal.set({
         status: 'error',
         message: extractApiErrorMessage(err, DEFAULT_SEC_ERROR),
@@ -90,32 +93,36 @@ export class SecurityIamStore {
 
   async startTotpSetup(): Promise<void> {
     if (this.busyActionSignal()) return;
+    const epoch = this.epoch.current();
     this.busyActionSignal.set('totp-setup');
     this.totpStateSignal.set({ status: 'loading' });
     try {
-      const parsed = TotpSetupResponseSchema.safeParse(
-        await firstValueFrom(this.http.post<unknown>('/api/v1/auth/mfa/totp/setup', {})),
-      );
+      const res = await firstValueFrom(this.http.post<unknown>('/api/v1/auth/mfa/totp/setup', {}));
+      if (!this.epoch.isCurrent(epoch)) return;
+      const parsed = TotpSetupResponseSchema.safeParse(res);
       this.totpStateSignal.set(
         parsed.success
           ? { status: 'qr-ready', data: parsed.data }
           : { status: 'error', message: 'Não foi possível gerar QR Code TOTP.' },
       );
     } catch (err) {
+      if (!this.epoch.isCurrent(epoch)) return;
       this.totpStateSignal.set({
         status: 'error',
         message: extractApiErrorMessage(err, DEFAULT_SEC_ERROR),
       });
     } finally {
-      this.busyActionSignal.set(null);
+      if (this.epoch.isCurrent(epoch)) this.busyActionSignal.set(null);
     }
   }
 
   async confirmTotpEnable(code: string): Promise<void> {
-    await this.runBusyAction('totp-enable', async () => {
-      const parsed = TotpEnableResponseSchema.safeParse(
-        await firstValueFrom(this.http.post<unknown>('/api/v1/auth/mfa/totp/enable', { code })),
+    await this.runBusyAction('totp-enable', async (isCurrent) => {
+      const res = await firstValueFrom(
+        this.http.post<unknown>('/api/v1/auth/mfa/totp/enable', { code }),
       );
+      if (!isCurrent()) return;
+      const parsed = TotpEnableResponseSchema.safeParse(res);
       if (!parsed.success) {
         this.feedbackSignal.set({ tone: 'error', text: 'Resposta TOTP inesperada.' });
         return;
@@ -128,10 +135,12 @@ export class SecurityIamStore {
   }
 
   async disableTotp(input: DisableTotpInput): Promise<void> {
-    await this.runBusyAction('totp-disable', async () => {
-      const parsed = GenericMessageResponseSchema.safeParse(
-        await firstValueFrom(this.http.post<unknown>('/api/v1/auth/mfa/totp/disable', input)),
+    await this.runBusyAction('totp-disable', async (isCurrent) => {
+      const res = await firstValueFrom(
+        this.http.post<unknown>('/api/v1/auth/mfa/totp/disable', input),
       );
+      if (!isCurrent()) return;
+      const parsed = GenericMessageResponseSchema.safeParse(res);
       this.feedbackSignal.set({
         tone: 'ok',
         text: parsed.success ? parsed.data.message : '2FA TOTP desativado.',
@@ -144,12 +153,14 @@ export class SecurityIamStore {
 
   async registerPasskey(label?: string): Promise<void> {
     if (this.busyActionSignal()) return;
+    const epoch = this.epoch.current();
     this.busyActionSignal.set('passkey-add');
     this.feedbackSignal.set(null);
     try {
       const rawOptions = await firstValueFrom(
         this.http.post<unknown>('/api/v1/auth/passkeys/register/options', {}),
       );
+      if (!this.epoch.isCurrent(epoch)) return;
       const parsedOptions = PasskeyChallengeObjectSchema.safeParse(rawOptions);
       if (!parsedOptions.success || !isPasskeyCreationOptions(parsedOptions.data)) {
         this.feedbackSignal.set({ tone: 'error', text: 'Opções WebAuthn inválidas.' });
@@ -157,6 +168,7 @@ export class SecurityIamStore {
       }
       const { startRegistration } = await import('@simplewebauthn/browser');
       const attestation = await startRegistration({ optionsJSON: parsedOptions.data });
+      if (!this.epoch.isCurrent(epoch)) return;
       const saved = PasskeySummarySchema.safeParse(
         await firstValueFrom(
           this.http.post<unknown>('/api/v1/auth/passkeys/register/verify', {
@@ -165,25 +177,28 @@ export class SecurityIamStore {
           }),
         ),
       );
+      if (!this.epoch.isCurrent(epoch)) return;
       this.feedbackSignal.set({
         tone: 'ok',
         text: saved.success ? `Passkey "${saved.data.label}" cadastrada.` : 'Passkey cadastrada.',
       });
       await this.loadOverview();
     } catch (err) {
+      if (!this.epoch.isCurrent(epoch)) return;
       const text =
         err instanceof Error && err.name === 'NotAllowedError'
           ? 'Cadastro de Passkey cancelado no dispositivo.'
           : extractApiErrorMessage(err, DEFAULT_SEC_ERROR);
       this.feedbackSignal.set({ tone: 'error', text });
     } finally {
-      this.busyActionSignal.set(null);
+      if (this.epoch.isCurrent(epoch)) this.busyActionSignal.set(null);
     }
   }
 
   async removePasskey(id: string): Promise<void> {
-    await this.runBusyAction(`passkey-del-${id}`, async () => {
+    await this.runBusyAction(`passkey-del-${id}`, async (isCurrent) => {
       await firstValueFrom(this.http.delete(`/api/v1/auth/passkeys/${encodeURIComponent(id)}`));
+      if (!isCurrent()) return;
       this.feedbackSignal.set({ tone: 'ok', text: 'Passkey removida.' });
       await this.loadOverview();
     });
@@ -194,25 +209,28 @@ export class SecurityIamStore {
   }
 
   async unlinkGoogle(): Promise<void> {
-    await this.runBusyAction('google-unlink', async () => {
+    await this.runBusyAction('google-unlink', async (isCurrent) => {
       await firstValueFrom(this.http.delete('/api/v1/auth/google'));
+      if (!isCurrent()) return;
       this.feedbackSignal.set({ tone: 'ok', text: 'Conta Google desvinculada.' });
       await this.loadOverview();
     });
   }
 
   async loadSessions(): Promise<void> {
+    const epoch = this.epoch.current();
     this.sessionsSignal.set({ status: 'loading' });
     try {
-      const parsed = ActiveSessionsResponseSchema.safeParse(
-        await firstValueFrom(this.http.get<unknown>('/api/v1/auth/sessions')),
-      );
+      const res = await firstValueFrom(this.http.get<unknown>('/api/v1/auth/sessions'));
+      if (!this.epoch.isCurrent(epoch)) return;
+      const parsed = ActiveSessionsResponseSchema.safeParse(res);
       this.sessionsSignal.set(
         parsed.success
           ? { status: 'ready', sessions: parsed.data.sessions }
           : { status: 'error', message: 'Resposta de sessões inválida.' },
       );
     } catch (err) {
+      if (!this.epoch.isCurrent(epoch)) return;
       this.sessionsSignal.set({
         status: 'error',
         message: extractApiErrorMessage(err, DEFAULT_SEC_ERROR),
@@ -221,10 +239,12 @@ export class SecurityIamStore {
   }
 
   async revokeOtherSessions(): Promise<void> {
-    await this.runBusyAction('sessions-revoke-others', async () => {
-      const parsed = RevokeOtherSessionsResponseSchema.safeParse(
-        await firstValueFrom(this.http.post<unknown>('/api/v1/auth/sessions/revoke-others', {})),
+    await this.runBusyAction('sessions-revoke-others', async (isCurrent) => {
+      const res = await firstValueFrom(
+        this.http.post<unknown>('/api/v1/auth/sessions/revoke-others', {}),
       );
+      if (!isCurrent()) return;
+      const parsed = RevokeOtherSessionsResponseSchema.safeParse(res);
       this.feedbackSignal.set({
         tone: 'ok',
         text: parsed.success ? parsed.data.message : 'Outras sessões encerradas.',
@@ -234,10 +254,10 @@ export class SecurityIamStore {
   }
 
   async exportAccountData(): Promise<void> {
-    await this.runBusyAction('lgpd-export', async () => {
-      const parsed = AccountDataExportSchema.safeParse(
-        await firstValueFrom(this.http.get<unknown>('/api/v1/auth/me/export')),
-      );
+    await this.runBusyAction('lgpd-export', async (isCurrent) => {
+      const res = await firstValueFrom(this.http.get<unknown>('/api/v1/auth/me/export'));
+      if (!isCurrent()) return;
+      const parsed = AccountDataExportSchema.safeParse(res);
       if (!parsed.success) {
         this.feedbackSignal.set({
           tone: 'error',
@@ -254,31 +274,39 @@ export class SecurityIamStore {
   }
 
   async deleteAccount(): Promise<void> {
-    await this.runBusyAction('lgpd-delete', async () => {
+    await this.runBusyAction('lgpd-delete', async (isCurrent) => {
       await firstValueFrom(this.http.delete<unknown>('/api/v1/auth/me'));
+      if (!isCurrent()) return;
       this.closeDialog();
       this.auth.logout();
     });
   }
 
-  private async runBusyAction(actionKey: string, work: () => Promise<void>): Promise<void> {
+  private async runBusyAction(
+    actionKey: string,
+    work: (isCurrent: () => boolean) => Promise<void>,
+  ): Promise<void> {
     if (this.busyActionSignal()) return;
+    const epoch = this.epoch.current();
+    const isCurrent = () => this.epoch.isCurrent(epoch);
     this.busyActionSignal.set(actionKey);
     this.feedbackSignal.set(null);
     try {
-      await work();
+      await work(isCurrent);
     } catch (err) {
-      this.feedbackSignal.set({
-        tone: 'error',
-        text: extractApiErrorMessage(err, DEFAULT_SEC_ERROR),
-      });
+      if (isCurrent())
+        this.feedbackSignal.set({
+          tone: 'error',
+          text: extractApiErrorMessage(err, DEFAULT_SEC_ERROR),
+        });
     } finally {
-      this.busyActionSignal.set(null);
+      if (isCurrent()) this.busyActionSignal.set(null);
     }
   }
 
   /** Descarta tudo que pertence à conta que saiu (segredo TOTP, códigos, sessões). */
   private resetAccountState(): void {
+    this.epoch.bump();
     this.dialogOpenSignal.set(false);
     this.overviewSignal.set({ status: 'idle' });
     this.sessionsSignal.set({ status: 'idle' });

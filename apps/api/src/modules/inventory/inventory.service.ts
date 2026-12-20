@@ -109,10 +109,10 @@ export class InventoryService {
     if (owner.starterKitGrantedAt || !isOriginKey(owner.originKey)) {
       return owner.inventoryVersion;
     }
-    const granted = await this.inventoryRepository.grantStarterKitOnce(
+    const result = await this.inventoryRepository.grantStarterKitOnce(
       owner.id,
       buildStarterInventory(owner.originKey),
     );
-    return granted ? owner.inventoryVersion + 1 : owner.inventoryVersion;
+    return result.version;
   }
 }

@@ -5,7 +5,7 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
@@ -22,7 +22,7 @@ export interface GrassMaterialOptions {
   readonly fade: readonly [inStart: number, inEnd: number, outStart: number, outEnd: number];
   readonly edgeBlend: boolean;
   readonly flowerKit: boolean;
-  /** Folhagem rasteira: balança bem menos com o vento, para a folha deitada não esticar. */
+  /** Folhagem rasteira: dobra bem menos com o vento, para a folha deitada não esticar. */
   readonly stiff?: boolean;
 }
 
@@ -42,6 +42,7 @@ uniform vec3 cameraPos;
 uniform vec3 focusPos;
 uniform vec4 fade;
 uniform float edgeBlend;
+uniform vec2 windBend;
 varying float vHeight;
 varying float vHead;
 varying vec4 vTint;
@@ -67,16 +68,11 @@ void main(void) {
 #endif
   vec4 worldPos = finalWorld * vec4(local, 1.0);
   float h = uv.y;
-  float gust = sin(time * 0.7 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5;
-  float phase = time * 2.1 + root.x * 0.35 + root.z * 0.27;
-  float sway = h * h * (0.05 + gust * 0.14) * shrink;
-  float drift = gust * h * h * 0.06;
+  float bend = h * h * shrink;
 #ifdef STIFF_SWAY
-  sway *= 0.22;
-  drift *= 0.22;
+  bend *= 0.22;
 #endif
-  worldPos.x += sin(phase) * sway + drift;
-  worldPos.z += cos(phase * 0.8) * sway * 0.6;
+  worldPos.xz += windBend * bend;
   vHeight = h;
   vRoot = root.xz;
   vHead = uv.x;
@@ -235,6 +231,14 @@ function ensureShaderRegistered(name: string, vertex: string, fragment: string):
   }
 }
 
+/**
+ * Gancho para o sistema de vento: desloca a ponta das lâminas em metros (x, z), mais na ponta
+ * que na raiz. Sem vento a grama fica parada; não há animação própria no shader.
+ */
+export function setGrassWindBend(material: ShaderMaterial, x: number, z: number): void {
+  material.setVector2('windBend', new Vector2(x, z));
+}
+
 export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions): ShaderMaterial {
   ensureShaderRegistered(GRASS_SHADER_NAME, GRASS_VERTEX, GRASS_FRAGMENT);
   const material = new ShaderMaterial(options.name, scene, GRASS_SHADER_NAME, {
@@ -251,6 +255,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'focusPos',
       'fade',
       'edgeBlend',
+      'windBend',
       'baseColor',
       'tipColor',
       'sunDirection',
@@ -267,6 +272,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setVector4('fade', new Vector4(...options.fade));
   material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
+  setGrassWindBend(material, 0, 0);
   material.backFaceCulling = false;
   trackFrame(scene, material, true);
   return material;

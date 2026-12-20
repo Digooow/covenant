@@ -6,8 +6,11 @@ import {
   findAuthRefreshEpochViolations,
   findBackendFunctionShimViolations,
   findChangedAreasWorkflowRunViolations,
+  findDevkitClaimViolations,
   findFarTerrainRevisionViolations,
+  findInventoryVersionViolations,
   findKafkaRetryFallbackViolations,
+  findPasskeyAndOAuthViolations,
   findSessionPromotionViolations,
   findWorldSyncSlotReservationViolations,
   validateProductionInvariants,
@@ -74,5 +77,23 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
       'githubGet(`/repos/${repo}/commits/${event.workflow_run.head_sha}`, token);',
     ).length,
     2,
+  );
+  assert.equal(
+    findDevkitClaimViolations(
+      "class R { updateThreadState() {} releaseThreadClaim() { const x = '__in_flight__'; } }",
+      'settleDailyBudget().catch(() => undefined);',
+    ).length,
+    4,
+  );
+  assert.equal(
+    findPasskeyAndOAuthViolations(
+      'class P { updateUsage() { return prisma.accountPasskey.update({}); } }',
+      "function f() { return 'conflict'; }",
+    ).length,
+    2,
+  );
+  assert.equal(
+    findInventoryVersionViolations('class I { grantStarterKitOnce() { return true; } }').length,
+    1,
   );
 });

@@ -72,7 +72,7 @@ export class InventoryRepository {
   grantStarterKitOnce(
     characterId: string,
     entries: readonly InventoryEntry[],
-  ): Promise<boolean> {
+  ): Promise<{ readonly granted: boolean; readonly version: number }> {
     return this.prisma.$transaction(async (tx) => {
       const claimed = await tx.character.updateMany({
         where: { id: characterId, starterKitGrantedAt: null },
@@ -81,8 +81,7 @@ export class InventoryRepository {
           inventoryVersion: { increment: 1 },
         },
       });
-      if (claimed.count !== 1) return false;
-      if (entries.length > 0) {
+      if (claimed.count === 1 && entries.length > 0) {
         await tx.inventoryItem.createMany({
           data: entries.map((entry) => ({
             characterId,
@@ -94,7 +93,14 @@ export class InventoryRepository {
           })),
         });
       }
-      return true;
+      const current = await tx.character.findUnique({
+        where: { id: characterId },
+        select: { inventoryVersion: true },
+      });
+      return {
+        granted: claimed.count === 1,
+        version: current?.inventoryVersion ?? 0,
+      };
     });
   }
 }

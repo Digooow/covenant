@@ -39,6 +39,7 @@ export interface DevkitOutcomePersistenceParams {
   readonly accountId: string;
   readonly actorRole: AccountRole;
   readonly existing: PersistedDevkitThreadDetail;
+  readonly claimToken: string;
   readonly leadingMessage: DevkitAgentMessage;
   readonly outcome: DevkitOrchestratorOutcome;
   readonly action: string;
@@ -61,6 +62,7 @@ export async function persistAndAuditDevkitOutcome(
   const updated = await deps.threadRepository.updateThreadState({
     accountId: params.accountId,
     threadId: params.existing.id,
+    claimToken: params.claimToken,
     status: params.outcome.status,
     provider: params.outcome.provider,
     modelName: params.outcome.modelName,

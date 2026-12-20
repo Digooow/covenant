@@ -35,9 +35,17 @@ describe('devkit-graph-routing.util', () => {
     expect(routeDevkitAfterPlanner(state)).toBe(END);
   });
 
-  it('exige aprovação humana para ferramenta sensível', () => {
-    const state = stateWith([{ name: 'run_workspace_check', args: {} }]);
-    expect(routeDevkitAfterPlanner(state)).toBe('approval_gate');
+  it('exige aprovação humana para ferramenta sensível conforme o catálogo', () => {
+    expect(
+      routeDevkitAfterPlanner(
+        stateWith([{ name: 'run_workspace_check', args: {} }]),
+      ),
+    ).toBe('approval_gate');
+    expect(
+      routeDevkitAfterPlanner(
+        stateWith([{ name: 'generate_procedural_texture', args: {} }]),
+      ),
+    ).toBe('approval_gate');
   });
 
   it('executa direto ferramentas não sensíveis', () => {

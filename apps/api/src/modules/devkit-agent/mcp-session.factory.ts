@@ -8,6 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   createCovenantMcpServer,
+  listDevkitPromptMetadata,
   listDevkitResourceMetadata,
 } from '@covenant/mcp/server';
 import {
@@ -252,7 +253,10 @@ export async function createStdioMcpSession(params: {
     descriptors,
     resourceUris,
     resourceDescriptors,
-    promptDescriptors: [],
+    promptDescriptors: listDevkitPromptMetadata().map((p) => ({
+      ...p,
+      argumentNames: [...p.argumentNames],
+    })),
     readResource: async (uri: string) => {
       const contents = await mcpClient.readResource('covenant-devkit', uri);
       return contents

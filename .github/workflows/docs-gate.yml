@@ -28,6 +28,7 @@ concurrency:
 jobs:
   docs-gate:
     name: Docs Gate (Gitleaks, Anti-IP Boundaries & Secrets)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -35,8 +36,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Secret scanning with Gitleaks
+        env:
+          WORKSPACE_DIR: ${{ github.workspace }}
         run: |
-          docker run --rm -v '${{ github.workspace }}:/repo:ro' \
+          docker run --rm -v "${WORKSPACE_DIR}:/repo:ro" \
             ghcr.io/gitleaks/gitleaks:v8.21.2 detect \
             --source=/repo --no-git --redact --verbose
 
@@ -49,4 +52,4 @@ jobs:
         run: npm run audit:boundaries
 
       - name: Enforce secret and CodeQL invariant parity
-        run: npm run audit:secrets
+        run: node scripts/ci-parity-checks.mjs --secrets --skip-ts-invariants

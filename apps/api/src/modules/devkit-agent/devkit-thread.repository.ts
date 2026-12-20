@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   DEVKIT_AGENT_PROMPT_VERSION,
   type DevkitAgentMessage,
@@ -49,6 +50,7 @@ export interface PersistedDevkitThreadDetail extends PersistedDevkitThreadSummar
 export interface UpdateDevkitThreadStateParams {
   readonly accountId: string;
   readonly threadId: string;
+  readonly claimToken: string;
   readonly status: DevkitAgentThreadStatus;
   readonly provider: DevkitAgentProvider;
   readonly modelName: string;
@@ -57,6 +59,16 @@ export interface UpdateDevkitThreadStateParams {
   readonly pendingApproval: DevkitPendingApproval | null;
   readonly messages: readonly DevkitAgentMessage[];
 }
+
+export interface ClaimedDevkitThread {
+  readonly thread: PersistedDevkitThreadDetail;
+  readonly claimToken: string;
+}
+
+/** Piso > AI_TIMEOUT_MS (120s) + MCP_TOOL_TIMEOUT_MS (120s) + margem de persistência. */
+export const DEVKIT_DEFAULT_CLAIM_LEASE_MS = 300_000;
+const STALE_CLAIM_CONFLICT_MSG =
+  'A reserva desta thread expirou ou foi assumida por outra execução.';
 
 @Injectable()
 export class DevkitThreadRepository {
@@ -117,7 +129,7 @@ export class DevkitThreadRepository {
     return { items, total };
   }
 
-  updateThreadState(
+  async updateThreadState(
     params: UpdateDevkitThreadStateParams,
   ): Promise<PersistedDevkitThreadDetail> {
     const approvalValue =
@@ -126,8 +138,12 @@ export class DevkitThreadRepository {
         : (params.pendingApproval as unknown as Prisma.InputJsonValue);
     const messagesJson = params.messages as unknown as Prisma.InputJsonValue;
 
-    return this.prisma.devkitAgentThread.update({
-      where: { id: params.threadId, accountId: params.accountId },
+    const updated = await this.prisma.devkitAgentThread.updateMany({
+      where: {
+        id: params.threadId,
+        accountId: params.accountId,
+        claimToken: params.claimToken,
+      },
       data: {
         status: params.status,
         provider: params.provider,
@@ -136,9 +152,21 @@ export class DevkitThreadRepository {
         totalTokensUsed: params.totalTokensUsed,
         pendingApproval: approvalValue,
         messages: messagesJson,
+        claimToken: null,
+        claimExpiresAt: null,
       },
-      select: DEVKIT_THREAD_DETAIL_SELECT,
     });
+    if (updated.count !== 1) {
+      throw new ConflictException(STALE_CLAIM_CONFLICT_MSG);
+    }
+    const detail = await this.findOwnedThread(
+      params.accountId,
+      params.threadId,
+    );
+    if (!detail) {
+      throw new ConflictException(STALE_CLAIM_CONFLICT_MSG);
+    }
+    return detail;
   }
 
   async claimThreadForTurn(params: {
@@ -146,44 +174,49 @@ export class DevkitThreadRepository {
     readonly threadId: string;
     readonly expectedStatuses: readonly DevkitThreadStatus[];
     readonly expectedUpdatedAt: Date;
-  }): Promise<PersistedDevkitThreadDetail | null> {
-    const staleClaimBefore = new Date(Date.now() - 90_000);
+    readonly leaseMs?: number;
+  }): Promise<ClaimedDevkitThread | null> {
+    const now = new Date();
+    const claimToken = randomUUID();
+    const claimExpiresAt = new Date(
+      now.getTime() +
+        Math.max(
+          params.leaseMs ?? DEVKIT_DEFAULT_CLAIM_LEASE_MS,
+          DEVKIT_DEFAULT_CLAIM_LEASE_MS,
+        ),
+    );
     const claimed = await this.prisma.devkitAgentThread.updateMany({
       where: {
         id: params.threadId,
         accountId: params.accountId,
         status: { in: [...params.expectedStatuses] },
         updatedAt: params.expectedUpdatedAt,
-        OR: [
-          { lastNode: null },
-          { lastNode: { not: '__in_flight__' } },
-          { lastNode: '__in_flight__', updatedAt: { lt: staleClaimBefore } },
-        ],
+        OR: [{ claimExpiresAt: null }, { claimExpiresAt: { lt: now } }],
       },
-      data: {
-        lastNode: '__in_flight__',
-      },
+      data: { claimToken, claimExpiresAt },
     });
     if (claimed.count === 0) {
       return null;
     }
-    return this.findOwnedThread(params.accountId, params.threadId);
+    const thread = await this.findOwnedThread(
+      params.accountId,
+      params.threadId,
+    );
+    return thread ? { thread, claimToken } : null;
   }
 
   async releaseThreadClaim(params: {
     readonly accountId: string;
     readonly threadId: string;
-    readonly restoreLastNode: string | null;
+    readonly claimToken: string;
   }): Promise<void> {
     await this.prisma.devkitAgentThread.updateMany({
       where: {
         id: params.threadId,
         accountId: params.accountId,
-        lastNode: '__in_flight__',
+        claimToken: params.claimToken,
       },
-      data: {
-        lastNode: params.restoreLastNode,
-      },
+      data: { claimToken: null, claimExpiresAt: null },
     });
   }
 

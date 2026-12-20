@@ -101,17 +101,8 @@ jobs:
           npm run build:mcp
           npx --workspace=covenant-api prisma generate
 
-      - name: Typecheck all workspaces
-        run: npm run typecheck
-
-      - name: Lint & enforce complexity/size guardrails across all workspaces
-        run: npm run lint
-
-      - name: Verify Prettier formatting across all workspaces
-        run: npm run format:check
-
-      - name: Check code duplication gate (0% CPD tolerance)
-        run: npm run audit:duplication
+      - name: Run typecheck, lint, Prettier & CPD duplication in parallel
+        run: node scripts/run-verify-suite.mjs --mode=ci-static
 
       - name: Run unit tests across all workspaces
         run: npm run test
@@ -222,10 +213,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-          cache: 'npm'
-
-      - name: Install dependencies (for Sonar gate CLI)
-        run: npm ci
 
       - name: Check Sonar CI scan configuration
         id: sonar-scan-cfg

@@ -87,6 +87,7 @@ export abstract class BaseIdempotentKafkaConsumer<
         fromBeginning: false,
       });
       await consumer.run({
+        autoCommit: this.options.commitOffsets ?? true,
         eachMessage: async ({ topic, message }) => {
           const rawValue = message.value?.toString('utf8') ?? '';
           await this.handleRawMessage(topic, rawValue);

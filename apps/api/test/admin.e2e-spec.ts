@@ -39,7 +39,29 @@ describe('Admin Ops Console API (e2e)', () => {
     const prismaStub = {
       $connect: jest.fn(),
       $disconnect: jest.fn(),
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: jest.fn((strings: TemplateStringsArray) => {
+        const sql = strings.join(' ');
+        if (sql.includes('FILTER')) {
+          return Promise.resolve([
+            {
+              total: 3n,
+              verified: 3n,
+              mfa: 1n,
+              privileged: 2n,
+              new24h: 1n,
+              new7d: 2n,
+              new30d: 3n,
+              characters: 2n,
+              books: 1n,
+              devkit_threads: 1n,
+              pending: 0n,
+              published: 2n,
+              failed: 1n,
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      }),
       account: {
         findUnique: jest.fn(({ where }: { where: { id: string } }) =>
           Promise.resolve(

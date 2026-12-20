@@ -115,7 +115,13 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
   const outboxEvent = {
     create: jest.fn(() => Promise.resolve({})),
   };
-  const client = { book, character, account, outboxEvent };
+  const client = {
+    book,
+    character,
+    account,
+    outboxEvent,
+    $queryRaw: jest.fn(() => Promise.resolve([])),
+  };
   return {
     ...client,
     $connect: jest.fn(),

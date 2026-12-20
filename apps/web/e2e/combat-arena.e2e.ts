@@ -40,6 +40,19 @@ test.describe('Arena tática (MEL-21)', () => {
     page,
     bff,
   }) => {
+    const unexpectedResponses: string[] = [];
+    page.on('response', (response) => {
+      const isInitialEmptyMatch =
+        response.status() === 404 &&
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/v1/combat/matches/current';
+      if (response.status() >= 400 && !isInitialEmptyMatch) {
+        unexpectedResponses.push(
+          `${response.request().method()} ${response.url()} -> ${response.status()}`,
+        );
+      }
+    });
+
     await page
       .context()
       .addCookies([
@@ -63,6 +76,10 @@ test.describe('Arena tática (MEL-21)', () => {
     await expect(page.locator('.arena-result')).toContainText('Vitória');
     await page.getByRole('button', { name: 'Lutar de novo' }).click();
     await expect(page.locator('.arena-panel__turn')).toContainText('Turno 1');
-    expect(bff.consoleErrors).toEqual([]);
+    // O Chromium registra no console o 404 esperado do primeiro GET /current sem partida ativa.
+    expect(unexpectedResponses).toEqual([]);
+    expect(bff.consoleErrors).toEqual([
+      'Failed to load resource: the server responded with a status of 404 (Not Found)',
+    ]);
   });
 });

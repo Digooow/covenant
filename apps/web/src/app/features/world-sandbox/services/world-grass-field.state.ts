@@ -12,6 +12,7 @@ import { syncNearSpeciesFlowers, syncSectorMeshes } from './world-grass-sectors.
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
 
 const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
+  close: 2,
   near: 4,
   far: 2,
   horizon: 2,

@@ -99,6 +99,16 @@ describe('Grass material', () => {
     dispose();
   });
 
+  it('fades the fine close grass by camera distance and hides coarse grass near the camera', () => {
+    const { scene, dispose } = createTestScene();
+    const close = createGrassMaterial(scene, { ...NEAR, fadeByCamera: true });
+    const coarse = createGrassMaterial(scene, { ...NEAR, cameraFade: [7, 12] });
+    expect(close.options.defines).toContain('#define CAMERA_FADE');
+    expect(coarse.options.defines).not.toContain('#define CAMERA_FADE');
+    expect(coarse.options.uniforms).toContain('cameraFade');
+    dispose();
+  });
+
   it('draws light shafts additively without writing depth', () => {
     const { scene, dispose } = createTestScene();
     const material = createLightShaftMaterial(scene);

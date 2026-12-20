@@ -1,4 +1,5 @@
 import { coverNoise } from './world-ground-cover.model';
+import paletteData from './world-grass-palettes.data.json';
 
 /**
  * Variedade natural do gramado: altura e cor mudam em manchas de ruído (várias escalas),
@@ -9,18 +10,32 @@ import { coverNoise } from './world-ground-cover.model';
 
 export type Rgb = readonly [number, number, number];
 
+/** Paletas de cor (multiplicadores RGB) em dados: verde do pasto, oliva, palha, lâminas soltas e ervas. */
+export const GRASS_PALETTES = paletteData as unknown as {
+  readonly meadowHues: readonly Rgb[];
+  readonly olive: Rgb;
+  readonly straw: Rgb;
+  readonly oddBlades: readonly (readonly [number, Rgb])[];
+} & Readonly<Record<'clover' | 'lawnMat' | 'weeds' | 'seedGrass' | 'broadleaf', readonly Rgb[]>>;
+const {
+  meadowHues: MEADOW_HUES,
+  olive: OLIVE,
+  straw: STRAW,
+  oddBlades: ODD_BLADES,
+} = GRASS_PALETTES;
+
 const HEIGHT = {
   BROAD_CELL_M: 21,
   FINE_CELL_M: 6,
   LAWN: 0.46,
-  SPAN: 0.86,
+  SPAN: 0.62,
   FINE_SWING: 0.3,
   DRY_BONUS: 0.25,
   FOREST_BONUS: 0.25,
   CLUMP_MIN: 0.72,
   CLUMP_SPAN: 0.56,
   TALL_CHANCE: 0.06,
-  TALL_BOOST: 1.55,
+  TALL_BOOST: 1.35,
   SALT: 401,
 } as const;
 
@@ -34,23 +49,6 @@ const TONE = {
   JITTER: 0.16,
   SALT: 411,
 } as const;
-
-/** Verde-escuro azulado, verde vivo e verde-amarelado: o eixo principal de cor do pasto. */
-const MEADOW_HUES: readonly Rgb[] = [
-  [0.6, 0.8, 0.66],
-  [0.84, 0.98, 0.76],
-  [1.06, 1.02, 0.6],
-];
-const OLIVE: Rgb = [0.92, 0.86, 0.54];
-const STRAW: Rgb = [1.32, 1.0, 0.5];
-
-/** Lâminas soltas fora do padrão: palha, folha queimada, avermelhada e ponta arroxeada. */
-const ODD_BLADES: readonly (readonly [number, Rgb])[] = [
-  [0.05, [1.32, 0.98, 1.55]],
-  [0.03, [1.15, 0.62, 0.42]],
-  [0.03, [1.3, 0.74, 0.62]],
-  [0.02, [1.0, 0.72, 0.9]],
-];
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 

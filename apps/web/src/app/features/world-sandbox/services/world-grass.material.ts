@@ -25,6 +25,10 @@ export interface GrassMaterialOptions {
   readonly flowerKit: boolean;
   /** Folhagem rasteira: dobra bem menos com o vento, para a folha deitada não esticar. */
   readonly stiff?: boolean;
+  /** `fade` medido da câmera (3D), não do herói: a grama fina só existe com o zoom perto. */
+  readonly fadeByCamera?: boolean;
+  /** Some a menos de [início, fim] m da câmera, onde a grama fina assume. */
+  readonly cameraFade?: readonly [number, number];
 }
 
 const GRASS_VERTEX = `
@@ -44,6 +48,7 @@ uniform vec3 focusPos;
 uniform vec4 fade;
 uniform float edgeBlend;
 uniform vec2 windBend;
+uniform vec2 cameraFade;
 varying float vHeight;
 varying float vHead;
 varying vec4 vTint;
@@ -56,8 +61,14 @@ void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
   float radialJitter = (fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 18.0;
+  float camDist = max(0.0, distance(root, cameraPos) + radialJitter * 0.2);
+#ifdef CAMERA_FADE
+  float dist = camDist;
+#else
   float dist = max(0.0, distance(root.xz, focusPos.xz) + radialJitter);
-  float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist));
+#endif
+  float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist))
+    * smoothstep(cameraFade.x, cameraFade.y, camDist);
   if (shrink <= 0.001) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -251,6 +262,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
     defines: [
       ...(options.flowerKit ? ['#define FLOWER_KIT'] : []),
       ...(options.stiff ? ['#define STIFF_SWAY'] : []),
+      ...(options.fadeByCamera ? ['#define CAMERA_FADE'] : []),
     ],
     uniforms: [
       'world',
@@ -280,6 +292,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
   setGrassWindBend(material, 0, 0);
+  material.setVector2('cameraFade', new Vector2(...(options.cameraFade ?? [-2, -1])));
   material.backFaceCulling = false;
   trackFrame(scene, material, true);
   return material;

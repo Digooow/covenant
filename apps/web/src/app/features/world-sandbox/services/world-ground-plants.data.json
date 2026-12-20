@@ -1,0 +1,83 @@
+{
+  "CLOVER": {
+    "HUBS": 7,
+    "LEAFLETS": 3,
+    "REACH_MIN_M": 0.05,
+    "REACH_SPAN_M": 0.17,
+    "LIFT_MIN_M": 0.025,
+    "LIFT_SPAN_M": 0.045,
+    "LEAF_LENGTH_M": 0.068,
+    "LEAF_WIDTH_M": 0.042,
+    "LEAF_ARCH_M": 0.014,
+    "LEAF_DROOP_M": 0.018,
+    "SEED": 500
+  },
+  "WEED": {
+    "ROSETTE_LEAVES": 5,
+    "ROSETTE": [0.17, 0.05, 0.035, 0.03],
+    "SPRIGS": 3,
+    "SPRIG_HEIGHT_MIN_M": 0.09,
+    "SPRIG_HEIGHT_SPAN_M": 0.07,
+    "SPRIG_WIDTH_M": 0.011,
+    "SPRIG_BASE_M": 0.03,
+    "SPRIG_LEAN_M": 0.05,
+    "FLORET_RADIUS_M": 0.014,
+    "FLORET_HEIGHT_M": 0.008,
+    "SEED": 540
+  },
+  "LAWN_MAT": {
+    "PER_LOW_M2": 2.4,
+    "SALT": 270
+  },
+  "WEED_SCATTER": {
+    "SINK_M": 0.015,
+    "PATCH_M": 3,
+    "CLOVER_SHARE": 0.6,
+    "PATCH_SWING": 0.8,
+    "SCALE_MIN": 0.8,
+    "SCALE_SPAN": 0.55,
+    "DRY_FADE": 0.6,
+    "CLOVER_SALT": 210,
+    "WEED_SALT": 240
+  },
+  "SEED_GRASS": {
+    "BLADES": 5,
+    "BLADE_HEIGHT_MIN_M": 0.36,
+    "BLADE_HEIGHT_SPAN_M": 0.24,
+    "BLADE_WIDTH_M": 0.013,
+    "BLADE_LEAN_M": 0.13,
+    "STEMS": 3,
+    "STEM_HEIGHT_MIN_M": 0.56,
+    "STEM_HEIGHT_SPAN_M": 0.26,
+    "STEM_WIDTH_M": 0.006,
+    "STEM_LEAN_M": 0.09,
+    "HEAD_GRAINS": 4,
+    "HEAD_START": 0.8,
+    "GRAIN_LENGTH_M": 0.034,
+    "GRAIN_WIDTH_M": 0.011,
+    "GRAIN_PITCH": 1.15,
+    "SEED": 600
+  },
+  "BROADLEAF": {
+    "LOW_LEAVES": 4,
+    "LOW_LEAF": [0.15, 0.05, 0.05, 0.03],
+    "UPRIGHT_LEAVES": 4,
+    "UPRIGHT_LENGTH_M": 0.24,
+    "UPRIGHT_WIDTH_M": 0.07,
+    "UPRIGHT_ARCH_M": 0.2,
+    "UPRIGHT_DROOP_M": 0.07,
+    "SEED": 640
+  },
+  "HERB_SCATTER": {
+    "SINK_M": 0.015,
+    "SEED_GRASS_SHARE": 0.16,
+    "BROADLEAF_SHARE": 0.18,
+    "COLONY_CELL_M": 9,
+    "COLONY_START": 0.3,
+    "COLONY_GAIN": 2.4,
+    "SCALE_MIN": 0.8,
+    "SCALE_SPAN": 0.5,
+    "SEED_GRASS_SALT": 610,
+    "BROADLEAF_SALT": 650
+  }
+}

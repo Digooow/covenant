@@ -82,6 +82,13 @@ export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
   lite: nearProfile([24, 8, 8, 4], 0.45, 0.35, [0, 1.2]),
 };
 
+/** Grama fina, baixa e densa que só aparece com o zoom perto, a até `radiusM - 6` m da câmera. */
+export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
+  ultra: nearProfile([18, 34, 10, 0], 0, 0, [0, 0]),
+  balanced: nearProfile([15, 26, 8, 0], 0, 0, [0, 0]),
+  lite: nearProfile([12, 18, 6, 0], 0, 0, [0, 0]),
+};
+
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
   ultra: farProfile([145, 1.8, 6, 0], 0.28),
   balanced: farProfile([105, 1.3, 5, 0], 0.2, [FAR_GRID, 2]),

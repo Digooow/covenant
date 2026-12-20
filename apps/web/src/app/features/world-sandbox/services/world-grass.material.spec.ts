@@ -84,8 +84,12 @@ describe('Grass material', () => {
     const material = createGrassMaterial(scene, NEAR);
     const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
     expect(vertex).toContain('windBend');
-    expect(vertex).not.toMatch(/sin\(time/);
-    expect(material.options.uniforms).toContain('windBend');
+    // O único termo com tempo é o tremor, multiplicado pelo vento: sem vento nada se move.
+    expect(vertex.match(/sin\(time/g)).toHaveLength(1);
+    expect(vertex).toMatch(/windBend \* \(1\.0 \+ [^;]*sin\(time/);
+    expect(material.options.uniforms).toEqual(
+      expect.arrayContaining(['windBend', 'windGust', 'grassActors']),
+    );
     const setVector2 = vi.spyOn(material, 'setVector2');
     setGrassWindBend(material, 0.2, -0.1);
     expect(setVector2).toHaveBeenCalledWith(

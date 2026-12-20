@@ -1,6 +1,6 @@
 # Colisão e Física do Mundo
 
-> Status: Em design · Atualizado: 2026-12-20 · Camada: Mundo e Gameplay · Prioridade: P1 · Backlog: `MEL-50`
+> Status: Em implementação (dobra da grama feita em 2026-12-20; o resto depende do `MEL-44`, `MEL-45` e `MEL-43`) · Atualizado: 2026-12-20 · Camada: Mundo e Gameplay · Prioridade: P1 · Backlog: `MEL-50`
 
 ## Resumo
 
@@ -180,6 +180,13 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_COLLISION`).
 4. **Servidor contra obstáculos.** Depois que o gerador v2 (`MEL-45`) puser as posições no shared: cache de círculos por hexágono, correção no `resolveAuthoritativeMove`, conferência de altura, testes Jest do gateway.
 5. **Combate e mundo que muda.** Linha de visão da flecha, criaturas contornando troncos, colisor refeito quando o `resource:state` muda (`MEL-47`) e caixas das construções (`MEL-35`).
 
+### Estado em 2026-12-20
+
+Decisões do responsável (2026-12-20): jogadores não se bloqueiam, flechas e magias param em troncos, rochas e construções, e criatura e herói se empurram de leve com separação mínima de 0,8 m no servidor.
+
+- **Feito (fase 3, parte):** a grama se dobra para longe do herói e dos outros jogadores próximos (até 8 atores, raio 0,7 m), no mesmo shader do vento ([`world-wind.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-wind.model.ts), alimentado por `world-frame-step.ts`). Jogadores já não se bloqueiam (avatares remotos não têm corpo).
+- **Pendente e por quê:** colisor do tronco pelo DAP (fase 2) entra junto com a escala real (`MEL-44`), porque hoje a escala do modelo fica perto de 1 e o cilindro atual não está errado; conferência de obstáculos no servidor (fase 4) espera as posições do cenário irem para o shared (`MEL-45`); linha de visão das flechas e empurrão das criaturas esperam o servidor do combate (`MEL-43` fase 2); arbusto deixando o passo lento e trilha persistente no `ultra` ficam para depois.
+
 ## Incoerências encontradas (2026-12-20)
 
 | # | Onde | O problema | Como fica |
@@ -192,7 +199,4 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_COLLISION`).
 
 ## Questões em Aberto
 
-- Jogadores se bloqueiam? Sugestão: não (evita bloquear passagens e empurrar outros).
-- Flechas e magias param em troncos e rochas? Sugestão: sim; deixa o combate mais justo e dá uso ao cenário.
-- Criatura e herói: empurrão leve ou parede dura? Sugestão: empurrão leve no cliente e separação mínima no servidor.
 - Trilha que fica na grama: só no `ultra`, ou também no `balanced`? Sugestão: só no `ultra` no começo, depois medir.

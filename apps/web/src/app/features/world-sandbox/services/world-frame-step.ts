@@ -33,6 +33,7 @@ export { attachWorldFpsWatchdog } from './world-fps-watchdog';
 import type { WorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
 import { restingFrame } from './world-session-suspension';
+import { setGrassActors } from './world-wind.model';
 
 const MAX_FRAME_DT_SEC = 1 / 20;
 const CAMERA_SNAP_DISTANCE_M = 6;
@@ -196,6 +197,7 @@ export function bindWorldFrameStep(
     const flying = parts.freeFlight?.read().active === true;
     const nearby = exchangeWithPeers(sync, layout, frame, performance.now(), !flying);
     parts.remotes.render(nearby, reducedMotion());
+    setGrassActors(scene, [frame.position, ...nearby.map((view) => view.position)]);
     perfProbe?.recordWorldBuildMs(groundMs);
     perfProbe?.recordLogicMs(Math.max(0, performance.now() - logicStart - groundMs));
   });

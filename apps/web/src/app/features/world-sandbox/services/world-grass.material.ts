@@ -9,6 +9,7 @@ import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
+import { GRASS_WIND_GLSL, applyGrassWind, stepGrassWind } from './world-wind.model';
 
 export const GRASS_LOOK = {
   BASE: '#2a5f1f',
@@ -50,6 +51,7 @@ varying vec3 vNormal;
 varying float vDist;
 varying float vEdge;
 varying vec2 vRoot;
+${GRASS_WIND_GLSL}
 void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
@@ -72,7 +74,8 @@ void main(void) {
 #ifdef STIFF_SWAY
   bend *= 0.22;
 #endif
-  worldPos.xz += windBend * bend;
+  vec3 shove = grassDisplacement(root.xz, h, max(0.05, worldPos.y - root.y));
+  worldPos.xyz += shove * bend;
   vHeight = h;
   vRoot = root.xz;
   vHead = uv.x;
@@ -193,10 +196,12 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
       const focus =
         camera instanceof TargetCamera ? camera.getTarget() : (camera?.globalPosition ?? null);
       const fogDensity = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
+      stepGrassWind(scene, Date.now());
       for (const entry of entries) {
         entry.material.setFloat('time', elapsedSec);
         if (camera) entry.material.setVector3('cameraPos', camera.globalPosition);
         if (entry.withFog) {
+          applyGrassWind(scene, entry.material);
           if (focus) entry.material.setVector3('focusPos', focus);
           entry.material.setColor3('fogColor', scene.fogColor);
           entry.material.setFloat('fogDensity', fogDensity);
@@ -256,6 +261,8 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'fade',
       'edgeBlend',
       'windBend',
+      'windGust',
+      'grassActors',
       'baseColor',
       'tipColor',
       'sunDirection',

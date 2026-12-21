@@ -96,7 +96,10 @@ function outerRing(
     profile,
     innerM: inner.radiusM - cross,
     kits: {
-      grass: tinted(grassClumpGeometry(profile.blades, profile.widen, 1), material('grass', false)),
+      grass: tinted(
+        grassClumpGeometry(profile.blades, profile.widen, 1, FAR_BLADE_THICK),
+        material('grass', false),
+      ),
       ...(ringIndex === 1
         ? { flowers: tinted(farFlowerGeometry(), material('flower', true)) }
         : {}),
@@ -104,9 +107,12 @@ function outerRing(
   };
 }
 
-/** Lâminas finas (metade da largura) e mais baixas para a grama vista de perto. */
+/** Os anéis distantes mantêm a lâmina larga de antes: de longe ela já fica fina na tela. */
+const FAR_BLADE_THICK = 1.85;
+
+/** Lâminas ainda mais finas e mais baixas para a grama vista de perto. */
 const CLOSE_LOOK = {
-  WIDEN: 0.55,
+  WIDEN: 0.7,
   HEIGHT: 0.72,
   FADE_IN_M: 6,
   FADE_OUT_M: 2,
@@ -174,7 +180,7 @@ function nearRing(scene: Scene, near: GrassProfile, close: GrassProfile): GrassR
       grass: tinted(grassClumpGeometry(near.blades, 1, 2), coarseGrass),
       turf: tinted(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
       ferns: tinted(fernGeometry(), nearGrass),
-      lawnMat: tinted(lowTurfGeometry(12, 1.3), groundWeeds),
+      lawnMat: tinted(lowTurfGeometry(14, 1), groundWeeds),
       clover: tinted(cloverPatchGeometry(), groundWeeds),
       weeds: tinted(lowWeedGeometry(), groundWeeds),
       seedGrass: tinted(seedGrassGeometry(), nearGrass),

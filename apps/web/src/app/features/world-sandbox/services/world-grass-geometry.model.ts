@@ -9,32 +9,12 @@ import {
   pushSculptedPetal,
   seededUnit,
 } from './world-botanical-primitives.model';
+import plantData from './world-ground-plants.data.json';
+
+const { BLADE, TURF } = plantData;
 
 export type { PlantGeometry } from './world-botanical-primitives.model';
 export { seededUnit } from './world-botanical-primitives.model';
-
-const BLADE = {
-  SEGMENTS: 3,
-  SPREAD_M: 0.3,
-  HEIGHT_MIN_M: 0.17,
-  HEIGHT_SPAN_M: 0.21,
-  WIDTH_MIN_M: 0.021,
-  WIDTH_SPAN_M: 0.014,
-  LOW_FILLER_WIDEN: 1.45,
-  LEAN_MIN_M: 0.08,
-  LEAN_SPAN_M: 0.16,
-} as const;
-
-const TURF = {
-  SPREAD_M: 0.34,
-  HEIGHT_MIN_M: 0.08,
-  HEIGHT_SPAN_M: 0.08,
-  WIDTH_MIN_M: 0.026,
-  WIDTH_SPAN_M: 0.016,
-  LEAN_MIN_M: 0.14,
-  LEAN_SPAN_M: 0.12,
-  BROAD_LEAVES: 3,
-} as const;
 
 const FLOWER = {
   STEMS: 3,
@@ -70,6 +50,7 @@ export function grassClumpGeometry(
   blades: number,
   widen = 1,
   segments: number = BLADE.SEGMENTS,
+  thick = 1,
 ): PlantGeometry {
   const geo = emptyPlantGeometry();
   for (let i = 0; i < blades; i += 1) {
@@ -85,6 +66,7 @@ export function grassClumpGeometry(
         (BLADE.HEIGHT_MIN_M + seededUnit(i + 13) * BLADE.HEIGHT_SPAN_M) * heightMul,
         (BLADE.WIDTH_MIN_M + seededUnit(i + 3) * BLADE.WIDTH_SPAN_M) *
           widen *
+          thick *
           (isLowFiller ? BLADE.LOW_FILLER_WIDEN : 1),
         (BLADE.LEAN_MIN_M + seededUnit(i + 5) * BLADE.LEAN_SPAN_M + leanBonus) * Math.sqrt(widen),
       ],
@@ -117,8 +99,8 @@ export function lowTurfGeometry(blades: number, widen = 1): PlantGeometry {
     const reach = 0.06 + seededUnit(i + 150) * 0.14;
     pushCurvedLeaf(geo, [Math.cos(yaw) * reach, 0.01, Math.sin(yaw) * reach], {
       yaw: yaw + (seededUnit(i + 160) - 0.5) * 0.8,
-      length: 0.16 * widen,
-      width: 0.042 * widen,
+      length: 0.11 * widen,
+      width: 0.022 * widen,
       arch: 0.055,
       droop: 0.03,
       paint: 0,

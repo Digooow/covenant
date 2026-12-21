@@ -2,15 +2,15 @@ import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
 import { worldChunkSize } from './world-view-profile.model';
 
 /**
- * Atmosfera do mundo (MEL-59): com a macro-malha cobrindo o planeta (~10 km) e
- * impostores calibrados até a borda, não há mais corte artificial para esconder
- * com neblina branca pesada. Resta apenas uma perspectiva aérea leve.
+ * Atmosfera do mundo (MEL-59): visão planetária totalmente limpa sem neblina
+ * artificial (`HORIZON_FOG_SHARE = 0`, `REVEAL_FOG_SHARE = 0`). Névoa
+ * atmosférica opcional por altitude/bioma/clima fica para o `MEL-60`.
  */
 export const WORLD_ATMOSPHERE = {
-  /** Fração sutil de perspectiva aérea na borda da visão planetária. */
-  HORIZON_FOG_SHARE: 0.28,
-  /** Mantida leve/zerada na faixa dos impostores: árvores distantes não viram muro branco. */
-  REVEAL_FOG_SHARE: 0.04,
+  /** Sem neblina artificial no horizonte planetário. */
+  HORIZON_FOG_SHARE: 0,
+  /** Sem neblina artificial na faixa de transição dos impostores. */
+  REVEAL_FOG_SHARE: 0,
   REVEAL_HAZE_SPAN: 3,
   /** Folga para o pedaço chegar do worker antes de entrar na vista (andando). */
   REVEAL_SAFETY_M: 14,
@@ -36,6 +36,7 @@ export function worldNatureRevealM(layout: WorldMapLayout, radiusChunks: number)
 }
 
 function densityFor(share: number, distanceM: number): number {
+  if (share <= 0) return 0;
   return -Math.log(1 - share) / Math.max(distanceM, 1);
 }
 

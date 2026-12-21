@@ -45,8 +45,8 @@ const CARPET_UNIFORM = 'terrainCarpet';
 export const TERRAIN_CARPET = {
   LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
   DRY_LAYER: 'grama-seca',
-  NEAR_SHARE: 0.8,
-  FAR_SHARE: 0.88,
+  NEAR_SHARE: 0.76,
+  FAR_SHARE: 0.84,
   /** Perto da câmera o chão sob a grama escurece como a sombra entre as lâminas, não como pintura. */
   NEAR_SHADE: 0.62,
   SHADE_START_M: 8,

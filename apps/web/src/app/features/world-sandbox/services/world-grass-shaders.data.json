@@ -108,9 +108,9 @@
     "  color *= mix(light * ao + tipSun, 1.0, petal);",
     "  float meadow = sin(vRoot.x * 0.045 + sin(vRoot.y * 0.031) * 1.7) * 0.5 + sin(vRoot.y * 0.052 + vRoot.x * 0.013) * 0.5;",
     "  vec3 field = mix(baseColor, tipColor, 0.62) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);",
-    "  float calm = smoothstep(28.0, 96.0, vDist) * 0.42 * (1.0 - petal);",
+    "  float calm = smoothstep(80.0, 240.0, vDist) * 0.16 * (1.0 - petal);",
     "  color = mix(color, field * light, calm);",
-    "  color = mix(color, mix(field * light, groundColor, 0.35), vEdge * (1.0 - petal) * 0.85);",
+    "  color = mix(color, mix(field * light, groundColor, 0.25), vEdge * (1.0 - petal) * 0.45);",
     "  float fogAmount = 1.0 - exp(-vDist * fogDensity);",
     "  gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);",
     "}"

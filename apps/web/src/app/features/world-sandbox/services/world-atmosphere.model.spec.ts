@@ -36,16 +36,15 @@ describe('World atmosphere', () => {
     }
   });
 
-  it('keeps the horizon clear with gentle aerial perspective instead of white-out fog', () => {
+  it('disables artificial horizon fog so the entire 10 km planet renders crystal clear', () => {
     for (const tier of ['lite', 'balanced', 'ultra'] as const) {
       const { reachM } = worldViewDistances(layout, WORLD_VIEW_PROFILES[tier]);
       const revealM = worldNatureRevealM(layout, worldNatureRadiusChunks(tier));
       const density = worldHazeDensity(reachM, revealM);
-      expect(fogAt(density, reachM)).toBeGreaterThanOrEqual(WORLD_ATMOSPHERE.HORIZON_FOG_SHARE);
-      expect(fogAt(density, 10)).toBeLessThan(0.01);
-      expect(fogAt(density, 500)).toBeLessThan(0.08);
-      expect(fogAt(density, 1000)).toBeLessThan(0.15);
-      expect(fogAt(density, reachM)).toBeLessThan(0.6);
+      expect(density).toBe(0);
+      expect(fogAt(density, 10)).toBe(0);
+      expect(fogAt(density, 500)).toBe(0);
+      expect(fogAt(density, reachM)).toBe(0);
     }
   });
 

@@ -30,6 +30,11 @@ const NO_LOOK: WorldLook = { dispose: () => undefined };
  * no céu (com a linear, o lite deixava as árvores sem neblina nenhuma).
  */
 export function applyWorldHaze(scene: Scene, density: number): void {
+  if (density <= 0) {
+    scene.fogMode = Scene.FOGMODE_NONE;
+    scene.fogDensity = 0;
+    return;
+  }
   scene.fogMode = Scene.FOGMODE_EXP;
   scene.fogDensity = density;
 }

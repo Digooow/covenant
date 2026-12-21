@@ -90,17 +90,17 @@ export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> 
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([145, 1.8, 6, 0], 0.28),
-  balanced: farProfile([105, 1.3, 5, 0], 0.2, [FAR_GRID, 2]),
-  lite: farProfile([52, 0.75, 4, 0], 0.12, [FAR_GRID, 1.8]),
+  ultra: farProfile([185, 1.6, 6, 0], 0.28),
+  balanced: farProfile([140, 1.2, 5, 0], 0.2, [FAR_GRID, 2]),
+  lite: farProfile([70, 0.7, 4, 0], 0.12, [FAR_GRID, 1.8]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([245, 0.55, 4, 0], 0, horizon),
-  balanced: farProfile([175, 0.4, 4, 0], 0, [HORIZON_GRID, 2.6]),
-  lite: farProfile([85, 0.25, 3, 0], 0, [HORIZON_GRID, 2.3]),
+  ultra: farProfile([360, 0.4, 4, 0], 0, horizon),
+  balanced: farProfile([260, 0.3, 4, 0], 0, [HORIZON_GRID, 2.6]),
+  lite: farProfile([120, 0.22, 3, 0], 0, [HORIZON_GRID, 2.3]),
 };
 
 export interface GroundCover {

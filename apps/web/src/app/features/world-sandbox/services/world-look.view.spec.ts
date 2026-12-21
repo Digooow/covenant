@@ -18,12 +18,15 @@ function createTestScene(): { readonly scene: Scene; readonly dispose: () => voi
 }
 
 describe('World look', () => {
-  it('switches every tier to the exponential haze the foliage shaders understand', () => {
+  it('switches to exponential haze when positive and disables fog completely when zero', () => {
     const { scene, dispose } = createTestScene();
     scene.fogMode = Scene.FOGMODE_LINEAR;
     applyWorldHaze(scene, 0.0014);
     expect(scene.fogMode).toBe(Scene.FOGMODE_EXP);
     expect(scene.fogDensity).toBeCloseTo(0.0014, 6);
+    applyWorldHaze(scene, 0);
+    expect(scene.fogMode).toBe(Scene.FOGMODE_NONE);
+    expect(scene.fogDensity).toBe(0);
     dispose();
   });
 

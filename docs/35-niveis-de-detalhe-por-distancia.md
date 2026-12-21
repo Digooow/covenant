@@ -1,4 +1,4 @@
-# 33 — Níveis de detalhe por distância (LOD)
+# 35 — Níveis de detalhe por distância (LOD)
 
 > **Pedido do responsável (2026-12-20):** "Zoom perto, melhor qualidade e mais detalhes, zoom distante, visão ampla e distante e menos detalhes em vegetação, árvores, monstros, players, equipamentos etc, focando mais na quantidade dos objetos na cena do que na qualidade de cada um."
 > **Complementa:** [doc 29](29-plano-desempenho-do-mundo-3d.md) (desempenho e tiers de hardware), [doc 30](30-guia-de-estilo-do-mundo.md) (estilo e pipeline do Tripo) e [escala real da natureza](design-de-jogo/escala-real-da-natureza.md).
@@ -10,7 +10,7 @@
 
 - **Sim, a mesma árvore pode ser bonita de perto e leve de longe.** O jogo guarda várias versões do mesmo modelo, com mais ou menos triângulos, e escolhe a versão pela distância até a câmera. De longe ninguém vê a diferença entre 14 mil e 600 triângulos, mas a placa de vídeo sente: com a versão leve cabem dezenas de vezes mais árvores na tela.
 - **A regra vale para tudo:** árvores, pedras, arbustos, monstros, outros jogadores e equipamentos. Perto = versão completa; meio = versão média; longe = versão leve; horizonte = só um "cartaz" (imagem da árvore num plano), quando chegar essa fase.
-- **O que já está no jogo (2026-12-20):** as árvores usam três versões pela distância (§4). As próximas fases (§6) dependem de arquivos novos feitos no Blender, na máquina local.
+- **O que já está no jogo (2026-12-21):** as árvores usam quatro versões pela distância (§4), com a árvore de fundo `-far` e cartazes até o horizonte feitos pela versão local (§6). Faltam jogadores pela distância e o nível por árvore.
 
 ## 2. Como era antes
 
@@ -77,8 +77,8 @@ Orçamento de triângulos por objeto (alvo para assets novos):
 
 ## 6. Próximas fases
 
-1. **Árvore de fundo com 600 triângulos — Concluído em 2026-12-21** (`scripts/blender/build-far-trees.py`, 14 `-far.glb` em `asset-manifest.json`, `longe: "far"` nos 3 tiers).
-2. **Cartazes no horizonte — Concluído em 2026-12-21** (atlas `tex_env_arvores_impostor.webp` gerado por `scripts/blender/build-tree-impostor-atlas.py`, 4 triângulos por árvore em `world-horizon-forest.{model,view,data}.*` acoplado a `farTile` nos workers até ~2,8 km).
+1. **Árvore de fundo (feito em 2026-12-21, versão local, commit `da7c924`).** Os 14 arquivos `-far.glb` estão no jogo e a tabela de [`world-scenery-detail.data.json`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.data.json) usa `far` no nível longe.
+2. **Cartazes no horizonte (feito em 2026-12-21, versão local, commits `da7c924` e `5663e78`).** Atlas assado no Blender (`scripts/blender/build-tree-impostor-atlas.py`) e cartazes sobre o terreno distante até ~2,8 km ([`world-horizon-forest.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.view.ts)), com neblina clara e horizonte de 10 km.
 3. **Jogadores pela distância.** Outros jogadores trocam para o kit `studio` quando chegam perto do herói e voltam ao `world` quando se afastam, com folga para não ficar trocando na borda.
 4. **Nível por árvore em vez de por pedaço.** Hoje o nível muda quando o herói troca de pedaço. Uma etapa futura separa as árvores de cada região pela distância real até a câmera.
 

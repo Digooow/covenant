@@ -3,12 +3,12 @@ import type { ChunkKey } from './world-hex-chunk.model';
 import detailData from './world-scenery-detail.data.json';
 
 /**
- * Nível de detalhe da natureza pela distância até a câmera (doc 33): perto
+ * Nível de detalhe da natureza pela distância até a câmera (doc 35): perto
  * usa o modelo mais caprichado, longe o mais leve, para caber mais coisa na cena.
  */
 export type SceneryDetail = 'perto' | 'meio' | 'longe';
 
-/** Tier do arquivo de árvore: os três do aparelho e `far`, a árvore de fundo (doc 33 §6). */
+/** Tier do arquivo de árvore: os três do aparelho e `far`, a árvore de fundo (doc 35 §6). */
 export type TreeFileTier = HardwareTier | 'far';
 
 /** Arquivo de árvore do Tripo (tier do `.glb`) por nível e o último anel "meio", por hardware. */

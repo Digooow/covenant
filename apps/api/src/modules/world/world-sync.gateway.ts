@@ -11,6 +11,7 @@ import {
 } from '@nestjs/websockets';
 import {
   WORLD_SYNC_SOCKET_EVENTS,
+  WorldAppearanceUpdateSchema,
   type WorldAvatarLeft,
   WorldJoinRequestSchema,
   type WorldMapId,
@@ -33,6 +34,7 @@ import {
   buildFamilyRoom,
   dropRevokedWorldSockets,
 } from './world-sync-revocation.util';
+import { WorldConnectionSlotTracker } from './world-sync-connection.util';
 import { WorldSyncService } from './world-sync.service';
 
 const MAX_SYNC_PER_IP = 10;
@@ -76,10 +78,11 @@ export class WorldSyncGateway
   @WebSocketServer()
   server?: Server;
 
-  private readonly connectionsByIp = new Map<string, number>();
-  private readonly socketIpMap = new Map<string, string>();
+  private readonly slots = new WorldConnectionSlotTracker(
+    MAX_SYNC_TOTAL,
+    MAX_SYNC_PER_IP,
+  );
   private readonly joinChains = new Map<string, Promise<void>>();
-  private totalConnections = 0;
   private unsubscribeRevocations?: () => void;
 
   constructor(
@@ -119,7 +122,7 @@ export class WorldSyncGateway
       const account =
         client.data.account ?? (await this.authenticateHandshake(client));
       if (!account) {
-        this.releaseConnectionSlot(client.id);
+        this.slots.release(client.id);
         client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
           code: 'UNAUTHENTICATED',
         });
@@ -132,7 +135,7 @@ export class WorldSyncGateway
         buildFamilyRoom(account.familyId),
       ]);
     } catch (error) {
-      this.releaseConnectionSlot(client.id);
+      this.slots.release(client.id);
       throw error;
     }
   }
@@ -142,7 +145,7 @@ export class WorldSyncGateway
   }
 
   async handleDisconnect(client: WorldSyncSocket): Promise<void> {
-    this.releaseConnectionSlot(client.id);
+    this.slots.release(client.id);
     const left = await this.worldSync.leave(client.id);
     this.announceLeft(left);
   }
@@ -217,6 +220,28 @@ export class WorldSyncGateway
     client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
   }
 
+  @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.APPEARANCE_UPDATE)
+  async handleAppearance(
+    @ConnectedSocket() client: WorldSyncSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const parsed = WorldAppearanceUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return;
+    }
+    const update = await this.worldSync.updateAppearance(
+      client.id,
+      parsed.data,
+      Date.now(),
+    );
+    if (!update) {
+      return;
+    }
+    client
+      .to(buildMapRoom(update.mapId))
+      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_APPEARANCE, update);
+  }
+
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.PING)
   handlePing(
     @ConnectedSocket() client: WorldSyncSocket,
@@ -242,6 +267,7 @@ export class WorldSyncGateway
       account,
       mapId,
       Date.now(),
+      parsed.data.characterId,
     );
     if (client.connected === false) {
       const cleanupLeft = await this.worldSync.leave(client.id);
@@ -272,32 +298,7 @@ export class WorldSyncGateway
   }
 
   private reserveConnectionSlot(clientId: string, ip: string): boolean {
-    if (this.socketIpMap.has(clientId)) {
-      return true;
-    }
-    const ipCount = this.connectionsByIp.get(ip) ?? 0;
-    if (this.totalConnections >= MAX_SYNC_TOTAL || ipCount >= MAX_SYNC_PER_IP) {
-      return false;
-    }
-    this.socketIpMap.set(clientId, ip);
-    this.connectionsByIp.set(ip, ipCount + 1);
-    this.totalConnections += 1;
-    return true;
-  }
-
-  private releaseConnectionSlot(clientId: string): void {
-    const ip = this.socketIpMap.get(clientId);
-    if (!ip) {
-      return;
-    }
-    this.socketIpMap.delete(clientId);
-    this.totalConnections = Math.max(0, this.totalConnections - 1);
-    const next = (this.connectionsByIp.get(ip) ?? 0) - 1;
-    if (next <= 0) {
-      this.connectionsByIp.delete(ip);
-      return;
-    }
-    this.connectionsByIp.set(ip, next);
+    return this.slots.reserve(clientId, ip);
   }
 
   private announceLeft(left: WorldAvatarLeft | null): void {

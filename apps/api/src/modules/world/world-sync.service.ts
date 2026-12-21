@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  type WorldAppearanceUpdate,
+  type WorldAvatarAppearance,
   type WorldAvatarLeft,
   type WorldAvatarState,
   type WorldMapId,
@@ -18,15 +20,21 @@ import {
 } from '@covenant/shared';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
+import { CharacterRepository } from '../characters/character.repository';
 import { avatarStateOf, planTeleportAnchor } from './world-avatar-state';
 import {
-  claimLastPositionSaveSlot,
-  claimPresencePersistSlot,
+  applyWorldAppearanceUpdate,
+  readSafePresenceSnapshot,
+  readWorldJoinInputs,
+} from './world-sync-appearance.util';
+import {
   createWorldSyncConnection,
+  flushMovePersistence,
   hasAnotherConnectionOnMap,
   isWorldConnectionRateLimited,
   leaveWorldPresence,
   persistWorldPresence,
+  saveLastPositionSafe,
 } from './world-sync-connection.util';
 import { WorldLastPositionStore } from './world-last-position.store';
 import { WorldPresenceStore } from './world-presence.store';
@@ -50,6 +58,7 @@ export class WorldSyncService {
   constructor(
     private readonly presence: WorldPresenceStore,
     private readonly lastPositions: WorldLastPositionStore,
+    private readonly characters: CharacterRepository,
     private readonly logger: StructuredLoggerService,
     config: ConfigService<ApiEnvConfig, true>,
   ) {
@@ -61,6 +70,7 @@ export class WorldSyncService {
     account: WorldSocketAccount,
     mapId: WorldMapId,
     nowMs: number,
+    characterId?: string,
   ): Promise<{
     readonly snapshot: WorldPresenceSnapshot;
     readonly left: WorldAvatarLeft | null;
@@ -69,30 +79,45 @@ export class WorldSyncService {
   }> {
     const left = await this.leave(connectionId);
     const layout = getWorldMapLayout(mapId);
-    const lastKnown = await this.safeLastPosition(mapId, account.accountId);
+    const { lastKnown, appearance } = await readWorldJoinInputs({
+      lastPositions: this.lastPositions,
+      characters: this.characters,
+      mapId,
+      accountId: account.accountId,
+      characterId,
+      onError: this.onPresenceError,
+    });
     const { position, restored } = resolveSpawnPosition(
       layout,
       lastKnown,
       account.accountId,
       sampleSurfaceGround,
     );
-    const initialState: WorldAvatarState = {
-      accountId: account.accountId,
-      username: account.username,
-      mapId,
-      seq: 0,
-      position,
-      yawRad: 0,
-      locomotion: 'idle',
-      serverTimeMs: nowMs,
-    };
+    const initialState = avatarStateOf(
+      account,
+      { mapId, seq: 0, position, yawRad: 0, locomotion: 'idle' },
+      nowMs,
+      appearance,
+    );
     this.connections.set(
       connectionId,
-      createWorldSyncConnection({ account, mapId, layout, position, nowMs }),
+      createWorldSyncConnection({
+        account,
+        mapId,
+        layout,
+        position,
+        appearance,
+        nowMs,
+      }),
     );
     await this.persistPresence(connectionId, initialState, nowMs);
 
-    const avatars = await this.safeSnapshot(mapId, nowMs);
+    const avatars = await readSafePresenceSnapshot(
+      this.presence,
+      mapId,
+      nowMs,
+      this.onPresenceError,
+    );
     return {
       left,
       spawn: { mapId, position, restored },
@@ -113,12 +138,9 @@ export class WorldSyncService {
     nowMs: number,
   ): Promise<WorldMoveOutcome> {
     const connection = this.connections.get(connectionId);
-    if (connection?.mapId !== intent.mapId) {
+    if (connection?.mapId !== intent.mapId) return { kind: 'ignored' };
+    if (isWorldConnectionRateLimited(connection, nowMs))
       return { kind: 'ignored' };
-    }
-    if (isWorldConnectionRateLimited(connection, nowMs)) {
-      return { kind: 'ignored' };
-    }
 
     const verdict = resolveAuthoritativeMove(
       connection.anchor,
@@ -135,13 +157,24 @@ export class WorldSyncService {
       position: verdict.position,
       serverTimeMs: nowMs,
     };
+    connection.lastYawRad = intent.yawRad;
+    connection.lastLocomotion = intent.locomotion;
     const state = avatarStateOf(
       connection.account,
       { ...intent, position: verdict.position },
       nowMs,
+      connection.appearance,
     );
-    await this.persistCoalesced(connectionId, connection, state, nowMs);
-    await this.saveLastPositionCoalesced(connection, nowMs);
+    await flushMovePersistence({
+      presence: this.presence,
+      multiReplicaEnabled: this.multiReplicaEnabled,
+      save: this.persistLastPosition,
+      connectionId,
+      connection,
+      state,
+      nowMs,
+      onError: this.onPresenceError,
+    });
 
     return {
       kind: 'broadcast',
@@ -159,15 +192,11 @@ export class WorldSyncService {
     nowMs: number,
   ): Promise<WorldTeleportOutcome> {
     const connection = this.connections.get(connectionId);
-    if (connection?.mapId !== request.mapId) {
+    if (connection?.mapId !== request.mapId) return { kind: 'ignored' };
+    if (!canTeleportInWorld(connection.account.role))
       return { kind: 'ignored' };
-    }
-    if (!canTeleportInWorld(connection.account.role)) {
+    if (isWorldConnectionRateLimited(connection, nowMs))
       return { kind: 'ignored' };
-    }
-    if (isWorldConnectionRateLimited(connection, nowMs)) {
-      return { kind: 'ignored' };
-    }
 
     connection.anchor = planTeleportAnchor(
       connection.anchor,
@@ -176,15 +205,23 @@ export class WorldSyncService {
       nowMs,
     );
     const { seq, position } = connection.anchor;
+    connection.lastYawRad = 0;
+    connection.lastLocomotion = 'idle';
     const state = avatarStateOf(
       connection.account,
       { mapId: request.mapId, seq, position, yawRad: 0, locomotion: 'idle' },
       nowMs,
+      connection.appearance,
     );
     connection.lastPersistMs = nowMs;
     connection.lastPositionSavedMs = nowMs;
     await this.persistPresence(connectionId, state, nowMs);
-    await this.saveLastPosition(connection, position);
+    await saveLastPositionSafe({
+      save: this.persistLastPosition,
+      connection,
+      position,
+      onError: this.onPresenceError,
+    });
     return {
       kind: 'teleported',
       state,
@@ -202,7 +239,12 @@ export class WorldSyncService {
     }
     this.connections.delete(connectionId);
     const { account, mapId } = connection;
-    await this.saveLastPosition(connection, connection.anchor.position);
+    await saveLastPositionSafe({
+      save: this.persistLastPosition,
+      connection,
+      position: connection.anchor.position,
+      onError: this.onPresenceError,
+    });
     const hasLocalOther = hasAnotherConnectionOnMap(
       this.connections.values(),
       account.accountId,
@@ -220,6 +262,30 @@ export class WorldSyncService {
     });
   }
 
+  updateAppearance(
+    connectionId: string,
+    request: WorldAppearanceUpdate,
+    nowMs: number,
+  ): Promise<WorldAvatarAppearance | null> {
+    return applyWorldAppearanceUpdate({
+      connections: this.connections,
+      characters: this.characters,
+      connectionId,
+      request,
+      nowMs,
+      persistPresence: (id, state, ts) => this.persistPresence(id, state, ts),
+      onError: this.onPresenceError,
+    });
+  }
+
+  private readonly onPresenceError = (operation: string, error: unknown) =>
+    this.logPresenceFailure(operation, error);
+  private readonly persistLastPosition = (
+    mapId: WorldMapId,
+    accountId: string,
+    position: WorldVector3,
+  ) => this.lastPositions.save(mapId, accountId, position);
+
   private persistPresence(
     connectionId: string,
     state: WorldAvatarState,
@@ -231,65 +297,8 @@ export class WorldSyncService {
       connectionId,
       state,
       nowMs,
-      onError: (operation, error) => this.logPresenceFailure(operation, error),
+      onError: this.onPresenceError,
     });
-  }
-
-  private async persistCoalesced(
-    connectionId: string,
-    connection: WorldSyncConnection,
-    state: WorldAvatarState,
-    nowMs: number,
-  ): Promise<void> {
-    if (!claimPresencePersistSlot(connection, nowMs)) {
-      return;
-    }
-    await this.persistPresence(connectionId, state, nowMs);
-  }
-
-  private async saveLastPositionCoalesced(
-    connection: WorldSyncConnection,
-    nowMs: number,
-  ): Promise<void> {
-    if (!claimLastPositionSaveSlot(connection, nowMs)) {
-      return;
-    }
-    await this.saveLastPosition(connection, connection.anchor.position);
-  }
-
-  private async saveLastPosition(
-    connection: WorldSyncConnection,
-    position: WorldVector3,
-  ): Promise<void> {
-    await this.lastPositions
-      .save(connection.mapId, connection.account.accountId, position)
-      .catch((error: unknown) =>
-        this.logPresenceFailure('last-position save', error),
-      );
-  }
-
-  private async safeLastPosition(
-    mapId: WorldMapId,
-    accountId: string,
-  ): Promise<WorldVector3 | null> {
-    try {
-      return await this.lastPositions.read(mapId, accountId);
-    } catch (error) {
-      this.logPresenceFailure('last-position read', error);
-      return null;
-    }
-  }
-
-  private async safeSnapshot(
-    mapId: WorldMapId,
-    nowMs: number,
-  ): Promise<WorldAvatarState[]> {
-    try {
-      return await this.presence.snapshot(mapId, nowMs);
-    } catch (error) {
-      this.logPresenceFailure('snapshot', error);
-      return [];
-    }
   }
 
   private logPresenceFailure(operation: string, error: unknown): void {

@@ -277,4 +277,33 @@ describe('CharacterRepository', () => {
       ),
     ).resolves.toBeNull();
   });
+
+  it('finds selected appearance for the owning account and falls back to the latest character', async () => {
+    const selectedAppearance = { bodyModel: 'female', outfitStyle: 'cloak' };
+    const latestAppearance = { bodyModel: 'male', outfitStyle: 'tunic' };
+    prisma.character.findFirst.mockResolvedValueOnce({
+      appearance: selectedAppearance,
+    } as never);
+
+    await expect(
+      repository.findAppearanceForAccount('acc-1', 'char-1'),
+    ).resolves.toEqual(selectedAppearance);
+    expect(prisma.character.findFirst).toHaveBeenCalledWith({
+      where: { id: 'char-1', accountId: 'acc-1' },
+      select: { appearance: true },
+    });
+
+    prisma.character.findFirst.mockResolvedValueOnce(null);
+    prisma.character.findFirst.mockResolvedValueOnce({
+      appearance: latestAppearance,
+    } as never);
+    await expect(
+      repository.findAppearanceForAccount('acc-1', 'char-of-other-account'),
+    ).resolves.toEqual(latestAppearance);
+
+    prisma.character.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      repository.findAppearanceForAccount('acc-2'),
+    ).resolves.toBeNull();
+  });
 });

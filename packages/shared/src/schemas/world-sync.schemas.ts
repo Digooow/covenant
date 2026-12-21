@@ -1,11 +1,14 @@
 import * as z from 'zod';
+import { CharacterAppearanceSchema } from './character.schemas';
 import type { AccountRole } from './rbac.schemas';
 
 export const WORLD_SYNC_SOCKET_EVENTS = {
   JOIN: 'world:join',
   MOVE: 'world:move',
+  APPEARANCE_UPDATE: 'world:appearance',
   SNAPSHOT: 'world:snapshot',
   AVATAR_STATE: 'world:avatar-state',
+  AVATAR_APPEARANCE: 'world:avatar-appearance',
   AVATAR_LEFT: 'world:avatar-left',
   MOVE_CORRECTED: 'world:move-corrected',
   SYNC_ERROR: 'world:sync-error',
@@ -76,9 +79,17 @@ const yawRad = z
 
 export const WorldJoinRequestSchema = z.object({
   mapId: WorldMapIdSchema,
+  characterId: z.uuid().optional(),
 });
 
 export type WorldJoinRequest = z.infer<typeof WorldJoinRequestSchema>;
+
+export const WorldAppearanceUpdateSchema = z.strictObject({
+  mapId: WorldMapIdSchema,
+  characterId: z.uuid().optional(),
+});
+
+export type WorldAppearanceUpdate = z.infer<typeof WorldAppearanceUpdateSchema>;
 
 export const WorldMoveIntentSchema = z.object({
   mapId: WorldMapIdSchema,
@@ -100,9 +111,18 @@ export const WorldAvatarStateSchema = z.object({
   yawRad,
   locomotion: AvatarLocomotionSchema,
   serverTimeMs: z.number().nonnegative(),
+  appearance: CharacterAppearanceSchema.optional(),
 });
 
 export type WorldAvatarState = z.infer<typeof WorldAvatarStateSchema>;
+
+export const WorldAvatarAppearanceSchema = z.object({
+  accountId: z.uuid(),
+  mapId: WorldMapIdSchema,
+  appearance: CharacterAppearanceSchema,
+});
+
+export type WorldAvatarAppearance = z.infer<typeof WorldAvatarAppearanceSchema>;
 
 export const WorldPresenceSnapshotSchema = z.object({
   mapId: WorldMapIdSchema,

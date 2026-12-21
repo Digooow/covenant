@@ -1,4 +1,5 @@
 import {
+  type CharacterAppearance,
   WORLD_SYNC_LIMITS,
   type WorldAvatarLeft,
   type WorldAvatarState,
@@ -11,12 +12,14 @@ import type { WorldSocketAccount } from './world-socket-session.resolver';
 import type { WorldSyncConnection } from './world-sync.types';
 
 export const WORLD_RATE_WINDOW_MS = 1_000;
+export const APPEARANCE_SYNC_COOLDOWN_MS = 1_500;
 
 export function createWorldSyncConnection(params: {
   readonly account: WorldSocketAccount;
   readonly mapId: WorldMapId;
   readonly layout: WorldMapLayout;
   readonly position: WorldVector3;
+  readonly appearance?: CharacterAppearance;
   readonly nowMs: number;
 }): WorldSyncConnection {
   return {
@@ -24,11 +27,67 @@ export function createWorldSyncConnection(params: {
     mapId: params.mapId,
     layout: params.layout,
     anchor: { seq: 0, position: params.position, serverTimeMs: params.nowMs },
+    lastYawRad: 0,
+    lastLocomotion: 'idle',
+    appearance: params.appearance,
+    appearanceVersion: 0,
+    lastAppearanceSyncMs: params.nowMs - APPEARANCE_SYNC_COOLDOWN_MS,
     lastPersistMs: params.nowMs,
     lastPositionSavedMs: params.nowMs,
     rateWindowStartMs: params.nowMs,
     movesInWindow: 0,
   };
+}
+
+export function claimAppearanceSyncSlot(
+  connection: WorldSyncConnection,
+  nowMs: number,
+): boolean {
+  if (nowMs - connection.lastAppearanceSyncMs < APPEARANCE_SYNC_COOLDOWN_MS) {
+    return false;
+  }
+  connection.lastAppearanceSyncMs = nowMs;
+  return true;
+}
+
+export class WorldConnectionSlotTracker {
+  private readonly connectionsByIp = new Map<string, number>();
+  private readonly socketIpMap = new Map<string, string>();
+  private totalConnections = 0;
+
+  constructor(
+    private readonly maxTotal: number,
+    private readonly maxPerIp: number,
+  ) {}
+
+  reserve(clientId: string, ip: string): boolean {
+    if (this.socketIpMap.has(clientId)) {
+      return true;
+    }
+    const ipCount = this.connectionsByIp.get(ip) ?? 0;
+    if (this.totalConnections >= this.maxTotal || ipCount >= this.maxPerIp) {
+      return false;
+    }
+    this.socketIpMap.set(clientId, ip);
+    this.connectionsByIp.set(ip, ipCount + 1);
+    this.totalConnections += 1;
+    return true;
+  }
+
+  release(clientId: string): void {
+    const ip = this.socketIpMap.get(clientId);
+    if (!ip) {
+      return;
+    }
+    this.socketIpMap.delete(clientId);
+    this.totalConnections = Math.max(0, this.totalConnections - 1);
+    const next = (this.connectionsByIp.get(ip) ?? 0) - 1;
+    if (next <= 0) {
+      this.connectionsByIp.delete(ip);
+      return;
+    }
+    this.connectionsByIp.set(ip, next);
+  }
 }
 
 export function isWorldConnectionRateLimited(
@@ -65,6 +124,77 @@ export function claimLastPositionSaveSlot(
   }
   connection.lastPositionSavedMs = nowMs;
   return true;
+}
+
+export async function persistWorldPresenceCoalesced(params: {
+  readonly presence: WorldPresenceStore;
+  readonly multiReplicaEnabled: boolean;
+  readonly connectionId: string;
+  readonly connection: WorldSyncConnection;
+  readonly state: WorldAvatarState;
+  readonly nowMs: number;
+  readonly onError: (operation: string, error: unknown) => void;
+}): Promise<void> {
+  if (!claimPresencePersistSlot(params.connection, params.nowMs)) {
+    return;
+  }
+  await persistWorldPresence(params);
+}
+
+export async function saveLastPositionSafe(params: {
+  readonly save: (
+    mapId: WorldMapId,
+    accountId: string,
+    position: WorldVector3,
+  ) => Promise<void>;
+  readonly connection: WorldSyncConnection;
+  readonly position: WorldVector3;
+  readonly onError: (operation: string, error: unknown) => void;
+}): Promise<void> {
+  await params
+    .save(
+      params.connection.mapId,
+      params.connection.account.accountId,
+      params.position,
+    )
+    .catch((error: unknown) => params.onError('last-position save', error));
+}
+
+export async function saveLastPositionCoalesced(params: {
+  readonly save: (
+    mapId: WorldMapId,
+    accountId: string,
+    position: WorldVector3,
+  ) => Promise<void>;
+  readonly connection: WorldSyncConnection;
+  readonly nowMs: number;
+  readonly onError: (operation: string, error: unknown) => void;
+}): Promise<void> {
+  if (!claimLastPositionSaveSlot(params.connection, params.nowMs)) {
+    return;
+  }
+  await saveLastPositionSafe({
+    ...params,
+    position: params.connection.anchor.position,
+  });
+}
+
+export async function flushMovePersistence(params: {
+  readonly presence: WorldPresenceStore;
+  readonly multiReplicaEnabled: boolean;
+  readonly save: (
+    mapId: WorldMapId,
+    accountId: string,
+    position: WorldVector3,
+  ) => Promise<void>;
+  readonly connectionId: string;
+  readonly connection: WorldSyncConnection;
+  readonly state: WorldAvatarState;
+  readonly nowMs: number;
+  readonly onError: (operation: string, error: unknown) => void;
+}): Promise<void> {
+  await persistWorldPresenceCoalesced(params);
+  await saveLastPositionCoalesced(params);
 }
 
 export function hasAnotherConnectionOnMap(

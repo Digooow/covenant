@@ -1,5 +1,7 @@
 import type {
   AuthoritativeAnchor,
+  AvatarLocomotion,
+  CharacterAppearance,
   WorldAvatarState,
   WorldMapId,
   WorldMapLayout,
@@ -13,6 +15,11 @@ export interface WorldSyncConnection {
   readonly mapId: WorldMapId;
   readonly layout: WorldMapLayout;
   anchor: AuthoritativeAnchor;
+  lastYawRad: number;
+  lastLocomotion: AvatarLocomotion;
+  appearance?: CharacterAppearance;
+  appearanceVersion: number;
+  lastAppearanceSyncMs: number;
   lastPersistMs: number;
   lastPositionSavedMs: number;
   rateWindowStartMs: number;

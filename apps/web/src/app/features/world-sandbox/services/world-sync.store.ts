@@ -3,7 +3,7 @@ import { Injectable, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/cor
 import {
   WORLD_SYNC_LIMITS,
   WORLD_SYNC_SOCKET_EVENTS,
-  type WorldAvatarState,
+  WorldAvatarAppearanceSchema,
   WorldAvatarLeftSchema,
   WorldAvatarStateSchema,
   type WorldMapId,
@@ -15,7 +15,6 @@ import {
   type WorldPlanarPoint,
   type WorldVector3,
   getWorldMapLayout,
-  nearestImage,
   resolveTeleportLanding,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
@@ -25,24 +24,25 @@ import type {
   RemoteAvatarView,
   WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
-import { RemoteAvatarBuffer } from './remote-avatar-interpolation';
+import {
+  NetworkMessageRateWindow,
+  type RemoteAvatarEntry,
+  attachWorldSyncSocketHandlers,
+  upsertRemoteAvatarEntry,
+} from './world-sync-socket.util';
 
 export type WorldSyncStatus = 'idle' | 'connecting' | 'online' | 'offline' | 'unauthenticated';
 
 const SEND_INTERVAL_MS = 1000 / WORLD_SYNC_LIMITS.CLIENT_SEND_RATE_HZ;
 const TELEPORT_REPLY_TIMEOUT_MS = 2_000;
 
-interface RemoteAvatarEntry {
-  readonly username: string;
-  readonly buffer: RemoteAvatarBuffer;
-  readonly view: RemoteAvatarView;
-}
-
 @Injectable()
 export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private socket: Socket | null = null;
   private mapId: WorldMapId | null = null;
+  private characterId: string | null = null;
+  private syncedLookKey: string | null = null;
   private seq = 0;
   private lastSentMs = Number.NEGATIVE_INFINITY;
   private pendingCorrection: WorldVector3 | null = null;
@@ -53,8 +53,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
   private readonly remoteViews: RemoteAvatarView[] = [];
-  private readonly messageTimestampsMs: number[] = [];
-  private messageHead = 0;
+  private readonly messageWindow = new NetworkMessageRateWindow();
   private latencyMs: number | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -65,11 +64,25 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   readonly remoteCount = this.remoteCountSignal.asReadonly();
   readonly restoredPosition = this.restoredSignal.asReadonly();
 
-  connect(mapId: WorldMapId): void {
+  connect(mapId: WorldMapId, characterId?: string | null, lookKey?: string | null): void {
     if (!this.isBrowser || this.socket || this.connecting || this.destroyed) return;
     this.mapId = mapId;
+    this.characterId = characterId ?? null;
+    this.syncedLookKey = this.characterId ? (lookKey ?? null) : null;
     this.statusSignal.set('connecting');
     void this.openSocket(mapId);
+  }
+
+  syncAppearance(characterId: string | null | undefined, lookKey: string): void {
+    if (!this.isBrowser || this.destroyed || !characterId) return;
+    const sameSelection = this.characterId === characterId && this.syncedLookKey === lookKey;
+    this.characterId = characterId;
+    this.syncedLookKey = lookKey;
+    if (sameSelection || !this.socket?.connected || !this.spawned || !this.mapId) return;
+    this.socket.emit(WORLD_SYNC_SOCKET_EVENTS.APPEARANCE_UPDATE, {
+      mapId: this.mapId,
+      characterId,
+    });
   }
 
   publishLocalFrame(frame: LocalAvatarFrame, nowMs: number): void {
@@ -78,7 +91,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     if (nowMs - this.lastSentMs < SEND_INTERVAL_MS) return;
     this.lastSentMs = nowMs;
     this.seq += 1;
-    this.recordNetworkMessage(nowMs);
+    this.messageWindow.record(nowMs);
     this.socket.emit(WORLD_SYNC_SOCKET_EVENTS.MOVE, {
       mapId: this.mapId,
       seq: this.seq,
@@ -99,6 +112,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
             position: sample.position,
             yawRad: sample.yawRad,
             locomotion: sample.locomotion,
+            appearance: entry.appearance,
           }),
         );
       }
@@ -107,11 +121,9 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   }
 
   readNetworkMetrics(): WorldPerfNetworkMetrics {
-    const nowMs = performance.now();
-    this.pruneNetworkMessages(nowMs);
     return {
       remotePlayers: this.remotes.size,
-      messagesPerSec: this.messageTimestampsMs.length - this.messageHead,
+      messagesPerSec: this.messageWindow.count(performance.now()),
       latencyMs: this.latencyMs,
     };
   }
@@ -155,18 +167,27 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   handleSnapshot(raw: unknown, nowMs = performance.now()): void {
     const parsed = WorldPresenceSnapshotSchema.safeParse(raw);
     if (!parsed.success || parsed.data.mapId !== this.mapId) return;
-    this.recordNetworkMessage(nowMs);
+    this.messageWindow.record(nowMs);
     this.remotes.clear();
-    for (const avatar of parsed.data.avatars) this.upsertRemote(avatar, nowMs);
+    for (const avatar of parsed.data.avatars) upsertRemoteAvatarEntry(this.remotes, avatar, nowMs);
     this.remoteCountSignal.set(this.remotes.size);
   }
 
   handleAvatarState(raw: unknown, nowMs = performance.now()): void {
     const parsed = WorldAvatarStateSchema.safeParse(raw);
     if (!parsed.success || parsed.data.mapId !== this.mapId) return;
-    this.recordNetworkMessage(nowMs);
-    this.upsertRemote(parsed.data, nowMs);
+    this.messageWindow.record(nowMs);
+    upsertRemoteAvatarEntry(this.remotes, parsed.data, nowMs);
     this.remoteCountSignal.set(this.remotes.size);
+  }
+
+  handleAvatarAppearance(raw: unknown, nowMs = performance.now()): void {
+    const parsed = WorldAvatarAppearanceSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.mapId !== this.mapId) return;
+    const entry = this.remotes.get(parsed.data.accountId);
+    if (!entry) return;
+    this.messageWindow.record(nowMs);
+    entry.appearance = parsed.data.appearance;
   }
 
   handleAvatarLeft(raw: unknown): void {
@@ -226,42 +247,6 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     this.latencyMs = null;
   }
 
-  private recordNetworkMessage(nowMs: number): void {
-    this.messageTimestampsMs.push(nowMs);
-    this.pruneNetworkMessages(nowMs);
-  }
-
-  private pruneNetworkMessages(nowMs: number): void {
-    const cutoff = nowMs - 1_000;
-    const list = this.messageTimestampsMs;
-    while (this.messageHead < list.length && (list[this.messageHead] ?? nowMs) < cutoff) {
-      this.messageHead += 1;
-    }
-    if (this.messageHead > 64 && this.messageHead * 2 >= list.length) {
-      list.splice(0, this.messageHead);
-      this.messageHead = 0;
-    }
-  }
-
-  private upsertRemote(state: WorldAvatarState, nowMs: number): void {
-    const entry: RemoteAvatarEntry = this.remotes.get(state.accountId) ?? {
-      username: state.username,
-      buffer: new RemoteAvatarBuffer(
-        WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS,
-        (previous, next) => nearestImage(getWorldMapLayout(state.mapId), previous, next),
-      ),
-      view: {
-        accountId: state.accountId,
-        username: state.username,
-        position: state.position,
-        yawRad: state.yawRad,
-        locomotion: state.locomotion,
-      },
-    };
-    entry.buffer.push(state, nowMs);
-    this.remotes.set(state.accountId, entry);
-  }
-
   private async openSocket(mapId: WorldMapId): Promise<void> {
     if (this.connecting || this.socket || this.destroyed) return;
     this.connecting = true;
@@ -272,44 +257,44 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
         withCredentials: true,
         transports: ['websocket', 'polling'],
       });
-      socket.on('connect', () => {
-        this.statusSignal.set('online');
-        this.lastSentMs = Number.NEGATIVE_INFINITY;
-        socket.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId });
-        this.startPingLoop();
-      });
-      socket.on('disconnect', () => {
-        this.spawned = false;
-        this.stopPingLoop();
-        if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
-        this.remotes.clear();
-        this.remoteCountSignal.set(0);
-      });
-      socket.on('connect_error', (err: Error) => {
-        if (err?.message === 'UNAUTHENTICATED') {
+      attachWorldSyncSocketHandlers(socket, {
+        mapId,
+        getCharacterId: () => this.characterId,
+        onOnline: () => {
+          this.statusSignal.set('online');
+          this.lastSentMs = Number.NEGATIVE_INFINITY;
+          this.startPingLoop();
+        },
+        onDisconnect: () => {
+          this.spawned = false;
+          this.stopPingLoop();
+          if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
+          this.remotes.clear();
+          this.remoteCountSignal.set(0);
+        },
+        onConnectError: (err, activeSocket) => {
+          if (err?.message === 'UNAUTHENTICATED') {
+            this.stopPingLoop();
+            this.statusSignal.set('unauthenticated');
+            activeSocket.disconnect();
+            return;
+          }
+          if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
+        },
+        onSyncError: (activeSocket) => {
           this.stopPingLoop();
           this.statusSignal.set('unauthenticated');
-          socket.disconnect();
-          return;
-        }
-        if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
+          activeSocket.disconnect();
+        },
+        onSpawn: (raw) => this.handleSpawn(raw),
+        onSnapshot: (raw) => this.handleSnapshot(raw),
+        onAvatarState: (raw) => this.handleAvatarState(raw),
+        onAvatarAppearance: (raw) => this.handleAvatarAppearance(raw),
+        onAvatarLeft: (raw) => this.handleAvatarLeft(raw),
+        onCorrection: (raw) => this.handleCorrection(raw),
+        onTeleported: (raw) => this.handleTeleported(raw),
+        onPong: (raw) => this.handlePong(raw),
       });
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () => {
-        this.stopPingLoop();
-        this.statusSignal.set('unauthenticated');
-        socket.disconnect();
-      });
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.SPAWN, (raw: unknown) => this.handleSpawn(raw));
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, (raw: unknown) => this.handleSnapshot(raw));
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, (raw: unknown) =>
-        this.handleAvatarState(raw),
-      );
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT, (raw: unknown) => this.handleAvatarLeft(raw));
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED, (raw: unknown) =>
-        this.handleCorrection(raw),
-      );
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, (raw: unknown) => this.handleTeleported(raw));
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.PONG, (raw: unknown) => this.handlePong(raw));
       this.socket = socket;
     } catch (error) {
       const reason = error instanceof Error ? error.name : 'UnknownError';

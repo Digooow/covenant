@@ -2,9 +2,11 @@ import type { Server } from 'node:http';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  type CharacterAppearance,
   DEFAULT_WORLD_MAP_ID,
   WORLD_SYNC_LIMITS,
   WORLD_SYNC_SOCKET_EVENTS,
+  type WorldAvatarAppearance,
   type WorldAvatarLeft,
   type WorldAvatarState,
   type WorldMoveCorrection,
@@ -116,13 +118,63 @@ describe('WorldSyncGateway WebSocket Multiplayer (e2e)', () => {
     ],
   ]);
 
+  const P1_CHAR_ID = '550e8400-e29b-41d4-a716-446655440301';
+  const P2_CHAR_ID = '550e8400-e29b-41d4-a716-446655440302';
+  const P1_APPEARANCE: CharacterAppearance = {
+    bodyModel: 'male',
+    skinTone: 'ochre',
+    hairStyle: 'short',
+    hairColor: 'obsidian',
+    outfitStyle: 'vest',
+    outfitColor: 'forest',
+  };
+  const P2_APPEARANCE: CharacterAppearance = {
+    bodyModel: 'female',
+    skinTone: 'sand',
+    hairStyle: 'long',
+    hairColor: 'copper',
+    outfitStyle: 'cloak',
+    outfitColor: 'slate',
+  };
+  const storedCharacters = [
+    {
+      id: P1_CHAR_ID,
+      accountId: '550e8400-e29b-41d4-a716-446655440201',
+      appearance: P1_APPEARANCE,
+    },
+    {
+      id: P2_CHAR_ID,
+      accountId: '550e8400-e29b-41d4-a716-446655440202',
+      appearance: P2_APPEARANCE,
+    },
+  ];
+
   beforeAll(async () => {
     const redisMock = createWorldRedisMock();
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(PrismaService)
-      .useValue({ $connect: jest.fn(), $disconnect: jest.fn() })
+      .useValue({
+        $connect: jest.fn(),
+        $disconnect: jest.fn(),
+        character: {
+          findFirst: jest.fn(
+            (args: { where?: { id?: string; accountId?: string } }) => {
+              const found = storedCharacters.find((row) => {
+                if (args.where?.id && row.id !== args.where.id) return false;
+                return (
+                  !args.where?.accountId ||
+                  row.accountId === args.where.accountId
+                );
+              });
+              return Promise.resolve(
+                found ? { appearance: found.appearance } : null,
+              );
+            },
+          ),
+        },
+      })
       .overrideProvider(RedisService)
       .useValue(redisMock)
       .overrideProvider(KafkaService)
@@ -200,7 +252,10 @@ describe('WorldSyncGateway WebSocket Multiplayer (e2e)', () => {
       p1,
       WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT,
     );
-    p1.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId: DEFAULT_WORLD_MAP_ID });
+    p1.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, {
+      mapId: DEFAULT_WORLD_MAP_ID,
+      characterId: P1_CHAR_ID,
+    });
     const [p1Spawn, p1Snap] = await Promise.all([
       p1SpawnPromise,
       p1SnapPromise,
@@ -224,7 +279,11 @@ describe('WorldSyncGateway WebSocket Multiplayer (e2e)', () => {
       p2,
       WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT,
     );
-    p2.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId: DEFAULT_WORLD_MAP_ID });
+    // Mesmo tentando referenciar o characterId de P1, o servidor devolve só a aparência de P2.
+    p2.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, {
+      mapId: DEFAULT_WORLD_MAP_ID,
+      characterId: P1_CHAR_ID,
+    });
 
     const [p1SeesP2, p2Spawn, p2Snap] = await Promise.all([
       p1SeesP2Promise,
@@ -233,7 +292,24 @@ describe('WorldSyncGateway WebSocket Multiplayer (e2e)', () => {
     ]);
     expect(p2Spawn.mapId).toBe(DEFAULT_WORLD_MAP_ID);
     expect(p2Snap.avatars.map((a) => a.username)).toEqual(['Kael_Alvor']);
+    expect(p2Snap.avatars[0]?.appearance).toEqual(P1_APPEARANCE);
     expect(p1SeesP2.username).toBe('Elena_Porto');
+    expect(p1SeesP2.appearance).toEqual(P2_APPEARANCE);
+
+    const p1SeesAppearanceUpdate = waitForEvent<WorldAvatarAppearance>(
+      p1,
+      WORLD_SYNC_SOCKET_EVENTS.AVATAR_APPEARANCE,
+    );
+    p2.emit(WORLD_SYNC_SOCKET_EVENTS.APPEARANCE_UPDATE, {
+      mapId: DEFAULT_WORLD_MAP_ID,
+      characterId: P2_CHAR_ID,
+    });
+    const appearanceUpdate = await p1SeesAppearanceUpdate;
+    expect(appearanceUpdate).toEqual({
+      accountId: '550e8400-e29b-41d4-a716-446655440202',
+      mapId: DEFAULT_WORLD_MAP_ID,
+      appearance: P2_APPEARANCE,
+    });
 
     const p2ReceivesMove = waitForEvent<WorldAvatarState>(
       p2,

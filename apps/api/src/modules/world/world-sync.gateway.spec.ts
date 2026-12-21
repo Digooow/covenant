@@ -60,6 +60,7 @@ function createGateway(account: typeof ACCOUNT | null) {
     }),
     move: jest.fn(),
     teleport: jest.fn(),
+    updateAppearance: jest.fn(),
     leave: jest.fn().mockResolvedValue({
       accountId: ACCOUNT.accountId,
       mapId: 'porto-alvor',
@@ -383,5 +384,61 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     gateway.handlePing(typed, { clientSentMs: -1 });
     gateway.handlePing(typed, { clientSentMs: 10, extra: true });
     expect(socket.emit).not.toHaveBeenCalled();
+  });
+
+  it('forwards characterId on world:join and broadcasts validated world:avatar-appearance updates', async () => {
+    const { gateway, sync } = createGateway(ACCOUNT);
+    const { socket, roomEmit, typed } = createSocket({ cookie: 'c=1' });
+    const characterId = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
+    const appearance = {
+      bodyModel: 'female' as const,
+      skinTone: 'sand' as const,
+      hairStyle: 'long' as const,
+      hairColor: 'copper' as const,
+      outfitStyle: 'cloak' as const,
+      outfitColor: 'slate' as const,
+    };
+    socket.data['account'] = ACCOUNT;
+
+    await gateway.handleJoin(typed, { mapId: 'porto-alvor', characterId });
+    expect(sync.join).toHaveBeenCalledWith(
+      socket.id,
+      ACCOUNT,
+      'porto-alvor',
+      expect.any(Number),
+      characterId,
+    );
+
+    sync.updateAppearance.mockResolvedValueOnce({
+      accountId: ACCOUNT.accountId,
+      mapId: 'porto-alvor',
+      appearance,
+    });
+    await gateway.handleAppearance(typed, {
+      mapId: 'porto-alvor',
+      characterId,
+    });
+    expect(sync.updateAppearance).toHaveBeenCalledWith(
+      socket.id,
+      { mapId: 'porto-alvor', characterId },
+      expect.any(Number),
+    );
+    expect(roomEmit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.AVATAR_APPEARANCE,
+      { accountId: ACCOUNT.accountId, mapId: 'porto-alvor', appearance },
+    );
+
+    roomEmit.mockClear();
+    sync.updateAppearance.mockClear();
+    await gateway.handleAppearance(typed, {
+      mapId: 'porto-alvor',
+      characterId: 'not-a-uuid',
+    });
+    await gateway.handleAppearance(typed, {
+      mapId: 'porto-alvor',
+      extra: true,
+    });
+    expect(sync.updateAppearance).not.toHaveBeenCalled();
+    expect(roomEmit).not.toHaveBeenCalled();
   });
 });

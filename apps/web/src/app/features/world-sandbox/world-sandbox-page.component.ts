@@ -32,12 +32,13 @@ import { SandboxHudComponent } from '../../shared/sandbox-hud/sandbox-hud.compon
 import {
   type LiveStamina,
   SYNC_STATUS_LABELS,
-  attachSandboxPerf,
+  toActiveCharacterSync,
   toHudInventoryItems,
   toHudVitals,
   withLiveStamina,
   worldJournalEntries,
 } from './world-sandbox-hud.mappers';
+import { mountWorldSandboxController } from './world-sandbox-mount.util';
 import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
 import { WorldCreatorToolsComponent } from './free-flight/world-creator-tools.component';
 import { WorldSyncStore } from './services/world-sync.store';
@@ -110,13 +111,10 @@ export class WorldSandboxPageComponent implements OnDestroy {
     }),
   );
 
-  private readonly suspension = effect(
-    () => {
-      const suspended = this.session.phase() !== 'playing';
-      if (this.sceneState() === 'ready') this.controller?.setSuspended(suspended);
-    },
-    { injector: inject(EnvironmentInjector), manualCleanup: true },
-  );
+  private readonly suspension = effect(() => this.applySuspension(), {
+    injector: inject(EnvironmentInjector),
+    manualCleanup: true,
+  });
 
   constructor() {
     effect(() => {
@@ -124,16 +122,18 @@ export class WorldSandboxPageComponent implements OnDestroy {
     });
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;
-      if (!canvas || !this.canUseWebGl() || this.controller || this.mounting()) return;
-      untracked(() => void this.mountScene(canvas));
+      if (canvas && this.canUseWebGl() && !this.controller && !this.mounting()) {
+        untracked(() => void this.mountScene(canvas));
+      }
     });
     effect(() => this.controller?.setReducedMotion(this.quality.reducedMotion()));
-    effect(() => this.controller?.setLook(this.look()));
+    effect(() => this.syncLook());
     effect(() => this.controller?.setStaminaMax(this.baseVitals().staminaMax));
     effect(() => {
       const nextTier = this.quality.tier();
-      if (this.mounting() || !this.controller || this.disposed || nextTier === this.mountedTier)
+      if (this.mounting() || !this.controller || this.disposed || nextTier === this.mountedTier) {
         return;
+      }
       const canvas = untracked(() => this.canvasRef()?.nativeElement);
       untracked(() => {
         this.resetSceneController();
@@ -153,6 +153,16 @@ export class WorldSandboxPageComponent implements OnDestroy {
     this.resetSceneController();
   }
 
+  private syncLook(): void {
+    const charSync = toActiveCharacterSync(this.roster.activeCharacter());
+    this.controller?.setLook(this.look());
+    if (charSync) this.sync.syncAppearance(charSync.id, charSync.lookKey);
+  }
+  private applySuspension(): void {
+    if (this.sceneState() === 'ready')
+      this.controller?.setSuspended(this.session.phase() !== 'playing');
+  }
+
   private resetSceneController(): void {
     this.perf.detachWorld();
     this.controller?.dispose();
@@ -165,44 +175,36 @@ export class WorldSandboxPageComponent implements OnDestroy {
     this.sceneState.set('failed');
   }
 
+  private readonly onMounted = (controller: WorldSandboxSceneController, tier: HardwareTier) => {
+    this.controller = controller;
+    this.mountedTier = tier;
+  };
+
   private async mountScene(canvas: HTMLCanvasElement): Promise<void> {
     this.mounting.set(true);
     try {
-      const mount = await this.loadMounter();
-      if (this.disposed) return;
-      const tier = this.quality.tier();
-      const controller = await mount({
+      await mountWorldSandboxController({
         canvas,
+        loadMounter: this.loadMounter,
         mapId: this.mapLayout.mapId,
         touchInput: this.touchInput,
         freeFlight: this.creatorTools()?.flight,
-        tier,
+        tier: this.quality.tier(),
         coarsePointer: this.quality.coarsePointer(),
         reducedMotion: this.quality.reducedMotion(),
         look: this.look(),
+        staminaMax: this.baseVitals().staminaMax,
+        suspended: this.session.phase() !== 'playing',
+        charSync: toActiveCharacterSync(this.roster.activeCharacter()),
         sync: this.sync,
+        perf: this.perf,
+        isDisposed: () => this.disposed,
         onContextLost: () => this.handleContextLost(),
         onAutoDowngrade: () => this.quality.downgradeAutoTier(),
-        staminaMax: this.baseVitals().staminaMax,
         onStaminaChange: (current, max) => this.liveStamina.set({ current, max }),
+        onMounted: this.onMounted,
+        onState: (state) => this.sceneState.set(state),
       });
-      if (this.disposed) {
-        controller.dispose();
-        return;
-      }
-      this.controller = controller;
-      this.mountedTier = tier;
-      controller.setReducedMotion(this.quality.reducedMotion());
-      controller.setLook(this.look());
-      controller.setStaminaMax(this.baseVitals().staminaMax);
-      attachSandboxPerf(this.perf, controller);
-      this.sceneState.set('ready');
-      controller.setSuspended(this.session.phase() !== 'playing');
-      this.sync.connect(this.mapLayout.mapId);
-    } catch (error) {
-      const reason = error instanceof Error ? error.name : 'UnknownError';
-      console.warn(`[WorldSandbox] Falha ao montar cena 3D (${reason}).`);
-      this.sceneState.set('failed');
     } finally {
       this.mounting.set(false);
     }

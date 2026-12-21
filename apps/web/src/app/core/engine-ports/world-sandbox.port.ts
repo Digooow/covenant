@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import type {
   AvatarLocomotion,
+  CharacterAppearance,
   CharacterKitLook,
   HardwareTier,
   WorldMapId,
@@ -22,6 +23,7 @@ export interface RemoteAvatarView {
   readonly position: WorldVector3;
   readonly yawRad: number;
   readonly locomotion: AvatarLocomotion;
+  readonly appearance?: CharacterAppearance;
 }
 
 export interface WorldSyncPort {

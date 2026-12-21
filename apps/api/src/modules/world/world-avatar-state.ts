@@ -1,5 +1,7 @@
 import {
   type AuthoritativeAnchor,
+  type CharacterAppearance,
+  CharacterAppearanceSchema,
   type WorldAvatarState,
   type WorldMapLayout,
   type WorldTeleportRequest,
@@ -14,10 +16,19 @@ export type WorldAvatarPose = Pick<
   'mapId' | 'seq' | 'position' | 'yawRad' | 'locomotion'
 >;
 
+export function parseSafeAppearance(
+  raw: unknown,
+): CharacterAppearance | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  const parsed = CharacterAppearanceSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export function avatarStateOf(
   account: WorldSocketAccount,
   pose: WorldAvatarPose,
   nowMs: number,
+  appearance?: CharacterAppearance,
 ): WorldAvatarState {
   return {
     accountId: account.accountId,
@@ -28,6 +39,7 @@ export function avatarStateOf(
     yawRad: pose.yawRad,
     locomotion: pose.locomotion,
     serverTimeMs: nowMs,
+    ...(appearance ? { appearance } : {}),
   };
 }
 

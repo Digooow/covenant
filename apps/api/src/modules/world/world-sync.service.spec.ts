@@ -11,6 +11,7 @@ import {
 } from '@covenant/shared';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
+import type { CharacterRepository } from '../characters/character.repository';
 import type { WorldLastPositionStore } from './world-last-position.store';
 import type { WorldPresenceStore } from './world-presence.store';
 import { WorldSyncService } from './world-sync.service';
@@ -89,16 +90,20 @@ function createService(multiReplicaEnabled = false) {
     read: jest.fn().mockResolvedValue(null),
     save: jest.fn().mockResolvedValue(undefined),
   };
+  const characters = {
+    findAppearanceForAccount: jest.fn().mockResolvedValue(null),
+  };
   const config = {
     get: jest.fn(() => multiReplicaEnabled),
   } as unknown as ConfigService<ApiEnvConfig, true>;
   const service = new WorldSyncService(
     presence as unknown as WorldPresenceStore,
     lastPositions as unknown as WorldLastPositionStore,
+    characters as unknown as CharacterRepository,
     logger as unknown as StructuredLoggerService,
     config,
   );
-  return { service, presence, logger, lastPositions, config };
+  return { service, presence, logger, lastPositions, characters, config };
 }
 
 describe('WorldSyncService (sincronização autoritativa)', () => {
@@ -342,6 +347,7 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     const replicaB = new WorldSyncService(
       shared.presence as unknown as WorldPresenceStore,
       shared.lastPositions as unknown as WorldLastPositionStore,
+      shared.characters as unknown as CharacterRepository,
       shared.logger as unknown as StructuredLoggerService,
       shared.config,
     );

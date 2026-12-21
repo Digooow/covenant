@@ -1,4 +1,9 @@
-import type { CharacterSheet, CharacterVitalsState } from '@covenant/shared';
+import {
+  type CharacterKitLook,
+  type CharacterSheet,
+  type CharacterVitalsState,
+  characterKitLookKey,
+} from '@covenant/shared';
 import type { WorldSandboxSceneController } from '../../core/engine-ports/world-sandbox.port';
 import type { WorldPerfStore } from '../../core/stores/world-perf.store';
 import type { WorldSyncStatus } from './services/world-sync.store';
@@ -62,6 +67,32 @@ export function toHudInventoryItems(
     quantity: i.quantity,
     weightKg: i.weightKg,
   }));
+}
+
+export interface ActiveCharacterSync {
+  readonly id: string;
+  readonly lookKey: string;
+}
+
+export function toActiveCharacterSync(active: CharacterSheet | null): ActiveCharacterSync | null {
+  return active ? { id: active.id, lookKey: characterKitLookKey(active.appearance) } : null;
+}
+
+export function applyPostMountState(
+  controller: WorldSandboxSceneController,
+  perf: Pick<WorldPerfStore, 'attachWorld'>,
+  state: {
+    readonly reducedMotion: boolean;
+    readonly look: CharacterKitLook;
+    readonly staminaMax: number;
+    readonly suspended: boolean;
+  },
+): void {
+  controller.setReducedMotion(state.reducedMotion);
+  controller.setLook(state.look);
+  controller.setStaminaMax(state.staminaMax);
+  attachSandboxPerf(perf, controller);
+  controller.setSuspended(state.suspended);
 }
 
 export function attachSandboxPerf(

@@ -6,5 +6,6 @@ import { CharactersService } from './characters.service';
 @Module({
   controllers: [CharactersController],
   providers: [CharacterRepository, CharactersService],
+  exports: [CharacterRepository],
 })
 export class CharactersModule {}

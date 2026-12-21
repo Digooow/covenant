@@ -135,6 +135,26 @@ export class CharacterRepository {
     });
   }
 
+  /** Projeção mínima para sincronizar a aparência autoritativa no mundo. */
+  async findAppearanceForAccount(
+    accountId: string,
+    characterId?: string,
+  ): Promise<Prisma.JsonValue | null> {
+    if (characterId) {
+      const selected = await this.prisma.character.findFirst({
+        where: { id: characterId, accountId },
+        select: { appearance: true },
+      });
+      if (selected) return selected.appearance;
+    }
+    const latest = await this.prisma.character.findFirst({
+      where: { accountId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: { appearance: true },
+    });
+    return latest?.appearance ?? null;
+  }
+
   /** Grava a nova aparência só se o personagem for desta conta; `null` quando não é. */
   async updateAppearanceForAccount(
     characterId: string,

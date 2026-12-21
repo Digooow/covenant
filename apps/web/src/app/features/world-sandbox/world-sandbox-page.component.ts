@@ -192,7 +192,9 @@ export class WorldSandboxPageComponent implements OnDestroy {
       }
       this.controller = controller;
       this.mountedTier = tier;
+      controller.setReducedMotion(this.quality.reducedMotion());
       controller.setLook(this.look());
+      controller.setStaminaMax(this.baseVitals().staminaMax);
       attachSandboxPerf(this.perf, controller);
       this.sceneState.set('ready');
       controller.setSuspended(this.session.phase() !== 'playing');

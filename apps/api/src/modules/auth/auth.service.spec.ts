@@ -200,6 +200,7 @@ function createAuthService(params: {
       params.configMock,
       logger,
       new AppActivityTracker(),
+      params.redisMock,
     ),
     new AccountGdprService(
       accountRepo,

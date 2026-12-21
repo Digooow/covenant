@@ -12,35 +12,26 @@ import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 import { S3ObjectStorageAdapter } from './s3-object-storage.adapter';
 
+const INFRA_SERVICES = [
+  StructuredLoggerService,
+  OpenTelemetryService,
+  AuditTrailService,
+  CryptoService,
+  PrismaService,
+  RedisService,
+  KafkaService,
+  S3ObjectStorageAdapter,
+  AppActivityTracker,
+  InfraProbesService,
+];
+
 @Global()
 @Module({
   providers: [
-    StructuredLoggerService,
-    OpenTelemetryService,
+    ...INFRA_SERVICES,
     { provide: TELEMETRY_METRICS_PORT, useExisting: OpenTelemetryService },
-    AuditTrailService,
-    CryptoService,
-    PrismaService,
-    RedisService,
-    KafkaService,
-    S3ObjectStorageAdapter,
     { provide: OBJECT_STORAGE_PORT, useExisting: S3ObjectStorageAdapter },
-    AppActivityTracker,
-    InfraProbesService,
   ],
-  exports: [
-    StructuredLoggerService,
-    OpenTelemetryService,
-    TELEMETRY_METRICS_PORT,
-    AuditTrailService,
-    CryptoService,
-    PrismaService,
-    RedisService,
-    KafkaService,
-    S3ObjectStorageAdapter,
-    OBJECT_STORAGE_PORT,
-    AppActivityTracker,
-    InfraProbesService,
-  ],
+  exports: [...INFRA_SERVICES, TELEMETRY_METRICS_PORT, OBJECT_STORAGE_PORT],
 })
 export class InfraModule {}

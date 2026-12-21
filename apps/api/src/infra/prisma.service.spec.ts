@@ -1,5 +1,7 @@
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import type { TelemetryMetricsPort } from '../common/telemetry/telemetry.port';
+import type { ApiEnvConfig } from '../config/env.schema';
 import { PrismaService } from './prisma.service';
 
 type QueryListener = (event: { target?: string; duration: number }) => void;
@@ -18,24 +20,36 @@ function captureQueryListener(): {
   return { listeners, restore: () => spy.mockRestore() };
 }
 
-function createService(telemetry?: TelemetryMetricsPort): PrismaService {
-  return new PrismaService(telemetry);
+function createConfig(
+  nodeEnv: ApiEnvConfig['NODE_ENV'],
+  queryTelemetry = false,
+): ConfigService<ApiEnvConfig, true> {
+  return {
+    get: (key: keyof ApiEnvConfig) =>
+      key === 'NODE_ENV' ? nodeEnv : queryTelemetry,
+  } as ConfigService<ApiEnvConfig, true>;
+}
+
+function createService(
+  config: ConfigService<ApiEnvConfig, true>,
+  telemetry?: TelemetryMetricsPort,
+): PrismaService {
+  return new PrismaService(config, telemetry);
 }
 
 describe('PrismaService', () => {
-  const originalEnv = { ...process.env };
-
   afterEach(() => {
-    process.env = { ...originalEnv };
     jest.restoreAllMocks();
   });
 
   it('records every query duration in telemetry outside production', () => {
-    process.env['NODE_ENV'] = 'test';
     const { listeners } = captureQueryListener();
     const telemetry = { recordDatabaseQuery: jest.fn() };
 
-    createService(telemetry as unknown as TelemetryMetricsPort);
+    createService(
+      createConfig('test'),
+      telemetry as unknown as TelemetryMetricsPort,
+    );
     listeners[0]?.({ target: 'quaint::connector', duration: 12 });
     listeners[0]?.({ duration: 3 });
 
@@ -53,28 +67,24 @@ describe('PrismaService', () => {
   });
 
   it('does not listen to queries in production unless the flag asks for it', () => {
-    process.env['NODE_ENV'] = 'production';
-    delete process.env['PRISMA_QUERY_TELEMETRY'];
     const quiet = captureQueryListener();
-    createService();
+    createService(createConfig('production', false));
     expect(quiet.listeners).toHaveLength(0);
     quiet.restore();
 
-    process.env['PRISMA_QUERY_TELEMETRY'] = 'true';
     const flagged = captureQueryListener();
-    createService();
+    createService(createConfig('production', true));
     expect(flagged.listeners).toHaveLength(1);
   });
 
   it('connects on module init and disconnects on module destroy', async () => {
-    process.env['NODE_ENV'] = 'production';
     const connect = jest
       .spyOn(PrismaClient.prototype, '$connect')
       .mockResolvedValue(undefined);
     const disconnect = jest
       .spyOn(PrismaClient.prototype, '$disconnect')
       .mockResolvedValue(undefined);
-    const service = new PrismaService();
+    const service = new PrismaService(createConfig('production'));
 
     await service.onModuleInit();
     await service.onModuleDestroy();

@@ -46,14 +46,17 @@ const CONCRETE_SCENARIOS: readonly ScenarioDefinition[] = CONCRETE_SCENARIO_TUPL
   }),
 );
 
+function cleanScenarioPath(url: string): string {
+  return url.split(/[?#]/)[0] ?? '/';
+}
+
 /** Rotas com cenário fixo, que ignoram a escolha manual de Configurações. */
 function resolveLockedRouteScenarioId(url: string): 'criacao' | null {
-  const cleanUrl = url.split('?')[0] ?? '/';
-  return cleanUrl.startsWith('/personagem') ? 'criacao' : null;
+  return cleanScenarioPath(url).startsWith('/personagem') ? 'criacao' : null;
 }
 
 function resolveRouteScenarioId(url: string): ConcreteScenarioId {
-  const cleanUrl = url.split('?')[0] ?? '/';
+  const cleanUrl = cleanScenarioPath(url);
   if (cleanUrl === '' || cleanUrl === '/') {
     return 'titulo';
   }

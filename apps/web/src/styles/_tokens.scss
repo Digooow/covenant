@@ -12,13 +12,11 @@
   --game-ink-primary: #eceae4;
   --game-ink-muted: #c8cfd8;
   --game-ink-gold: #f0d896;
-  --game-ink-on-light: #161a22;
   --game-ink-on-accent: #f8f7f4;
 
   --game-gold: #d4af37;
   --game-gold-light: #f0d896;
   --game-gold-btn-bg: #d4af5a;
-  --game-gold-btn-hover: #e5c678;
   --game-gold-btn-pressed: #b28d38;
   --game-gold-btn-ink: #22190a;
   --game-silver: #9aa6b2;
@@ -44,12 +42,10 @@
   --game-space-3: 0.75rem;
   --game-space-4: 1rem;
   --game-space-5: 1.5rem;
-  --game-space-6: 2rem;
 
   --game-radius-xs: 0.25rem;
   --game-radius-sm: 0.375rem;
   --game-radius-md: 0.5rem;
-  --game-radius-lg: 0.625rem;
   --game-radius-pill: 999px;
 
   --game-font-serif: 'Cinzel', Georgia, serif;
@@ -71,7 +67,6 @@
   --game-backdrop-scrim: rgba(8, 11, 17, 0.76);
   --game-shadow-md: 0 14px 32px rgba(0, 0, 0, 0.48);
   --game-shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.72);
-  --game-shadow-dialog-strong: 0 28px 68px rgba(0, 0, 0, 0.78);
   --game-shadow-hero: 0 24px 64px rgba(0, 0, 0, 0.58);
 
   --game-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -89,17 +84,9 @@
   --game-hud-brand-bg: rgba(18, 22, 30, 0.65);
   --game-hud-brand-bg-hover: rgba(30, 36, 48, 0.85);
   --game-hud-brand-border: rgba(212, 175, 55, 0.25);
-  --game-hud-crest-bg: #12161e;
-  --game-hud-crest-ring: #4fd2e8;
-  --game-hud-crest-facet: #1f5c87;
-  --game-hud-crest-edge: #d4af37;
-  --game-hud-crest-core: #4fd2e8;
-  --game-hud-crest-spark: #f7f3e8;
   --game-hud-pill-bg: rgba(18, 22, 30, 0.86);
   --game-hud-pill-bg-hover: rgba(32, 38, 50, 0.95);
   --game-hud-pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
-  --game-hud-pill-shadow-hover: 0 4px 14px rgba(212, 175, 55, 0.16);
-  --game-hud-pill-shadow-active: inset 0 2px 5px rgba(0, 0, 0, 0.65);
   --game-hud-item-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   --game-hud-item-shadow-active: inset 0 2px 4px rgba(0, 0, 0, 0.58);
   --game-hud-dock-active-border: rgba(212, 175, 55, 0.78);
@@ -142,62 +129,20 @@
   --game-filter-btn-active-bg: rgba(38, 34, 22, 0.88);
   --game-filter-btn-active-ink: #f0d896;
 
-  --game-uc-card-bg: var(--game-glass-bg);
-  --game-uc-card-bg-blur: var(--game-glass-bg-blur);
-  --game-uc-card-bg-lite: var(--game-glass-bg-lite);
-  --game-uc-card-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
   --game-uc-pill-bg: rgba(14, 17, 24, 0.88);
-  --game-uc-progress-bg: rgba(14, 17, 24, 0.82);
-  --game-uc-track-bg: rgba(26, 31, 42, 0.9);
   --game-uc-spec-bg: rgba(18, 22, 30, 0.84);
-  --game-uc-tab-bg: rgba(18, 22, 30, 0.82);
-  --game-uc-tab-current-bg: rgba(34, 40, 52, 0.94);
-  --game-uc-cta-border: rgba(212, 175, 55, 0.45);
-  --game-uc-cta-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
-  --game-uc-cta-sec-bg: rgba(20, 24, 34, 0.86);
-  --game-uc-diorama-bg: radial-gradient(
-    circle at 50% 42%,
-    rgba(212, 175, 55, 0.14),
-    rgba(12, 15, 22, 0.88) 72%
-  );
-  --game-uc-diorama-inset: inset 0 1px 0 rgba(212, 175, 55, 0.16);
-  --game-uc-ring-outer: rgba(79, 210, 232, 0.36);
-  --game-uc-ring-inner: rgba(212, 175, 55, 0.34);
-  --game-uc-drop-lg: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.68));
-  --game-uc-drop-md: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.68));
-  --game-uc-fallback-bg: rgba(14, 17, 24, 0.9);
-  --game-uc-pedestal-bg: radial-gradient(
-    ellipse at center,
-    rgba(79, 210, 232, 0.34),
-    rgba(212, 175, 55, 0.08) 65%,
-    transparent 75%
-  );
-  --game-uc-plaque-bg: rgba(14, 17, 24, 0.9);
 
   --game-stage-bg: radial-gradient(
     circle at 50% 58%,
     rgba(212, 175, 55, 0.08),
     rgba(11, 13, 17, 0.24) 76%
   );
-  --game-stage-pedestal-glow: rgba(79, 210, 232, 0.35);
   --game-stage-ring: rgba(212, 175, 55, 0.32);
   --game-stage-badge-bg: rgba(14, 17, 24, 0.88);
   --game-stage-control-bg: rgba(18, 22, 30, 0.88);
 
-  --game-holo-surface: rgba(18, 22, 30, 0.8);
-  --game-holo-surface-deep: rgba(12, 15, 22, 0.9);
   --game-holo-border: rgba(212, 175, 55, 0.34);
-  --game-holo-glow: rgba(0, 0, 0, 0.45);
-  --game-holo-beam-core: rgba(79, 210, 232, 0.22);
-  --game-holo-beam-edge: rgba(79, 210, 232, 0);
-  --game-holo-scanline: rgba(212, 175, 55, 0.02);
 
-  --game-char-portrait-bg: radial-gradient(
-    circle at 50% 34%,
-    rgba(30, 36, 48, 0.84),
-    rgba(12, 15, 22, 0.94) 76%
-  );
-  --game-char-portrait-ring: rgba(212, 175, 55, 0.46);
   --game-char-ink-outline: #0b0d11;
   --game-vital-track-bg: #0b0d11;
   --game-vital-hp: #d24a4e;
@@ -224,9 +169,6 @@
   --game-studio-hover-tint: rgba(212, 175, 55, 0.1);
   --game-studio-active-tint: rgba(212, 175, 55, 0.18);
   --game-studio-tooltip-bg: rgba(12, 15, 22, 0.94);
-  --game-studio-cta-bg: rgba(212, 175, 55, 0.24);
-  --game-studio-cta-bg-hover: rgba(212, 175, 55, 0.36);
-  --game-studio-cta-border: rgba(240, 216, 150, 0.62);
   --game-studio-cta-glow: 0 0 24px rgba(212, 175, 55, 0.24);
   --game-studio-text-shadow: 0 2px 10px rgba(8, 10, 14, 0.88);
   --game-studio-track-bg: rgba(255, 255, 255, 0.12);
@@ -269,18 +211,11 @@
 @media (forced-colors: active) {
   :root {
     --game-stage-bg: Canvas;
-    --game-stage-pedestal-glow: Highlight;
     --game-stage-ring: CanvasText;
     --game-stage-badge-bg: Canvas;
     --game-stage-control-bg: ButtonFace;
 
-    --game-holo-surface: Canvas;
-    --game-holo-surface-deep: Canvas;
     --game-holo-border: Highlight;
-    --game-holo-glow: Highlight;
-    --game-holo-beam-core: Highlight;
-    --game-holo-beam-edge: transparent;
-    --game-holo-scanline: transparent;
     --game-hud-vital-pattern: transparent;
     --game-hud-slot-active-glow: none;
 
@@ -295,8 +230,6 @@
     --game-filter-btn-active-bg: Highlight;
     --game-filter-btn-active-ink: HighlightText;
 
-    --game-char-portrait-bg: Canvas;
-    --game-char-portrait-ring: CanvasText;
     --game-char-ink-outline: CanvasText;
     --game-vital-track-bg: Canvas;
     --game-vital-hp: Highlight;
@@ -323,9 +256,6 @@
     --game-studio-hover-tint: ButtonFace;
     --game-studio-active-tint: Highlight;
     --game-studio-tooltip-bg: Canvas;
-    --game-studio-cta-bg: ButtonFace;
-    --game-studio-cta-bg-hover: Highlight;
-    --game-studio-cta-border: Highlight;
     --game-studio-cta-glow: none;
     --game-studio-text-shadow: none;
     --game-studio-track-bg: CanvasText;

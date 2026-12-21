@@ -5,14 +5,16 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
-  BOOK_MAX_DRAFTS_PER_ACCOUNT,
+  type AccountRole,
   type BookDetail,
   type BookListResponse,
   BookListResponseSchema,
   type CreateBookDraftInput,
   type ListBooksQuery,
+  type ReportBookInput,
   type SignBookInput,
   type UpdateBookDraftInput,
   buildBookContentStorageKey,
@@ -22,11 +24,13 @@ import {
   normalizeBookContent,
   sanitizeBookTitle,
 } from '@covenant/shared';
+import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
   BOOK_CONTENT_STORAGE_PORT,
   type BookContentStoragePort,
 } from './book-content.storage';
+import { BookModerationRepository } from './book-moderation.repository';
 import { toBookDetail, toBookSummary } from './book.mapper';
 import { classifyBookMutationMiss } from './book-mutation.util';
 import {
@@ -50,10 +54,6 @@ function assertApplied(result: BookMutationResult): AppliedMutation {
       throw new NotFoundException(BOOK_NOT_FOUND_MESSAGE);
     case 'character_not_found':
       throw new NotFoundException('Personagem não encontrado para esta conta.');
-    case 'limit_reached':
-      throw new ConflictException(
-        `Limite de ${BOOK_MAX_DRAFTS_PER_ACCOUNT} rascunhos atingido. Publique ou descarte um rascunho.`,
-      );
     case 'invalid_state':
       throw new ConflictException(
         `Operação indisponível para um livro com status ${result.currentStatus}.`,
@@ -72,6 +72,9 @@ export class BooksService {
     @Inject(BOOK_CONTENT_STORAGE_PORT)
     private readonly contentStorage: BookContentStoragePort,
     private readonly logger: StructuredLoggerService,
+    @Optional()
+    private readonly moderationRepository?: BookModerationRepository,
+    @Optional() private readonly auditTrail?: AuditTrailService,
   ) {}
 
   async listLibrary(
@@ -90,8 +93,17 @@ export class BooksService {
     return this.toListResponse(page, accountId, query);
   }
 
-  async getBook(accountId: string, bookId: string): Promise<BookDetail> {
-    const record = await this.bookRepository.findReadable(bookId, accountId);
+  async getBook(
+    accountId: string,
+    bookId: string,
+    actorRole: AccountRole = 'PLAYER',
+  ): Promise<BookDetail> {
+    const isModerator = actorRole === 'MODERATOR' || actorRole === 'ADMIN';
+    const record = await this.bookRepository.findReadable(
+      bookId,
+      accountId,
+      isModerator,
+    );
     if (!record) {
       throw new NotFoundException(BOOK_NOT_FOUND_MESSAGE);
     }
@@ -102,10 +114,6 @@ export class BooksService {
     accountId: string,
     input: CreateBookDraftInput,
   ): Promise<BookDetail> {
-    const drafts = await this.bookRepository.countDrafts(accountId);
-    if (drafts >= BOOK_MAX_DRAFTS_PER_ACCOUNT) {
-      assertApplied({ status: 'limit_reached' });
-    }
     const bookId = randomUUID();
     const content = normalizeBookContent(input.content);
     const snapshot = await this.storeRevision(bookId, 1, input.title, content);
@@ -173,6 +181,35 @@ export class BooksService {
       await this.bookRepository.deleteDraft({ bookId, accountId }),
     );
     await this.discardContent(result.replacedContentKey);
+  }
+
+  async reportBook(
+    accountId: string,
+    bookId: string,
+    input: ReportBookInput,
+    actorRole: AccountRole = 'PLAYER',
+    traceId: string | null = null,
+  ): Promise<{ readonly message: string }> {
+    const repo = this.moderationRepository;
+    if (!repo) {
+      throw new InternalServerErrorException('Moderação indisponível.');
+    }
+    const result = await repo.incrementReportCount(bookId);
+    if (result.status !== 'applied') {
+      throw new NotFoundException(BOOK_NOT_FOUND_MESSAGE);
+    }
+    await this.auditTrail?.record({
+      actorAccountId: accountId,
+      actorRole,
+      action: 'book.reported',
+      resource: `book:${bookId}`,
+      outcome: 'SUCCESS',
+      traceId,
+      metadata: { reasonLength: input.reason.length },
+    });
+    return {
+      message: 'Denúncia registrada para análise da moderação.',
+    };
   }
 
   private async storeRevision(

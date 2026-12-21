@@ -601,9 +601,20 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
 
   it('deletes account permanently (LGPD)', async () => {
     const accountDelete = jest.fn().mockResolvedValue({ id: TEST_ACCOUNT_ID });
-    const prismaMock = {
+    const bookDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+    const tx = {
       account: { delete: accountDelete },
-      book: { findMany: jest.fn().mockResolvedValue([]) },
+      book: { deleteMany: bookDeleteMany },
+    };
+    const prismaMock = {
+      ...tx,
+      book: {
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: bookDeleteMany,
+      },
+      $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
+        fn(tx),
+      ),
     } as unknown as PrismaService;
     const { redis, store, delKeys } = createInMemoryRedis(
       [['sess:sid-1', JSON.stringify({ accountId: TEST_ACCOUNT_ID })]],

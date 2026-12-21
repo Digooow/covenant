@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { BOOK_MAX_DRAFTS_PER_ACCOUNT } from '@covenant/shared';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
-import {
-  buildBookPublishedOutboxEvent,
-  classifyBookMutationMiss,
-} from './book-mutation.util';
+import { classifyBookMutationMiss } from './book-mutation.util';
 import {
   BOOK_RECORD_SELECT,
   type BookContentSnapshot,
@@ -33,7 +29,11 @@ export class BookRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findPublishedPage(pagination: BookPagination): Promise<BookPage> {
-    return this.findPage({ status: 'PUBLISHED' }, PUBLISHED_ORDER, pagination);
+    return this.findPage(
+      { status: 'PUBLISHED', moderationStatus: 'APPROVED' },
+      PUBLISHED_ORDER,
+      pagination,
+    );
   }
 
   findAuthorPage(
@@ -50,19 +50,21 @@ export class BookRepository {
   findReadable(
     bookId: string,
     accountId: string,
+    isModerator = false,
   ): Promise<PersistedBook | null> {
+    const orClauses: Prisma.BookWhereInput[] = [
+      { status: 'PUBLISHED', moderationStatus: 'APPROVED' },
+      { authorAccountId: accountId },
+    ];
+    if (isModerator) {
+      orClauses.push({ status: 'PUBLISHED' });
+    }
     return this.prisma.book.findFirst({
       where: {
         id: bookId,
-        OR: [{ status: 'PUBLISHED' }, { authorAccountId: accountId }],
+        OR: orClauses,
       },
       select: BOOK_RECORD_SELECT,
-    });
-  }
-
-  countDrafts(accountId: string): Promise<number> {
-    return this.prisma.book.count({
-      where: { authorAccountId: accountId, status: 'DRAFT' },
     });
   }
 
@@ -76,29 +78,18 @@ export class BookRepository {
     });
   }
 
-  createDraft(
+  async createDraft(
     params: {
       readonly bookId: string;
       readonly accountId: string;
     } & BookContentSnapshot,
   ): Promise<BookMutationResult> {
     const { bookId, accountId, ...snapshot } = params;
-    return this.prisma.$transaction(async (tx) => {
-      // Trava a linha da conta: sem isso, dois pedidos simultâneos liam a
-      // mesma contagem e passavam do limite de rascunhos.
-      await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR UPDATE`;
-      const drafts = await tx.book.count({
-        where: { authorAccountId: accountId, status: 'DRAFT' },
-      });
-      if (drafts >= BOOK_MAX_DRAFTS_PER_ACCOUNT) {
-        return { status: 'limit_reached' };
-      }
-      const book = await tx.book.create({
-        data: { id: bookId, authorAccountId: accountId, ...snapshot },
-        select: BOOK_RECORD_SELECT,
-      });
-      return { status: 'applied', book };
+    const book = await this.prisma.book.create({
+      data: { id: bookId, authorAccountId: accountId, ...snapshot },
+      select: BOOK_RECORD_SELECT,
     });
+    return { status: 'applied', book };
   }
 
   updateDraft(
@@ -157,26 +148,13 @@ export class BookRepository {
   }
 
   publishSigned(params: BookOwnership): Promise<BookMutationResult> {
-    return this.prisma.$transaction(async (tx) => {
-      const result = await this.transition(tx, params, 'SIGNED', {
+    return this.prisma.$transaction((tx) =>
+      this.transition(tx, params, 'SIGNED', {
         status: 'PUBLISHED',
-        publishedAt: new Date(),
-      });
-      if (result.status === 'applied') {
-        const account = await tx.account.findUnique({
-          where: { id: params.accountId },
-          select: { username: true },
-        });
-        await tx.outboxEvent.create({
-          data: buildBookPublishedOutboxEvent({
-            accountId: params.accountId,
-            username: account?.username ?? null,
-            book: result.book,
-          }),
-        });
-      }
-      return result;
-    });
+        moderationStatus: 'PENDING_REVIEW',
+        publishedAt: null,
+      }),
+    );
   }
 
   deleteDraft(params: BookOwnership): Promise<BookMutationResult> {

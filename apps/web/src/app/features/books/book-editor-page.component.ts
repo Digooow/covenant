@@ -8,12 +8,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import {
-  BOOK_CONTENT_MAX_LENGTH,
-  BOOK_TITLE_MAX_LENGTH,
-  CreateBookDraftSchema,
-  countBookWords,
-} from '@covenant/shared';
+import { BOOK_TITLE_MAX_LENGTH, CreateBookDraftSchema, countBookWords } from '@covenant/shared';
 import { AuthStore } from '../../core/stores/auth.store';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { BookSignPanelComponent } from './components/book-sign-panel.component';
@@ -33,7 +28,6 @@ export class BookEditorPageComponent {
   private readonly router = inject(Router);
 
   readonly titleMax = BOOK_TITLE_MAX_LENGTH;
-  readonly contentMax = BOOK_CONTENT_MAX_LENGTH;
 
   readonly title = linkedSignal(() => this.store.activeBook()?.title ?? '');
   readonly content = linkedSignal(() => this.store.activeBook()?.content ?? '');

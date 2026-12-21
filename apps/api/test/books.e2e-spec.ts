@@ -14,13 +14,17 @@ import { InMemoryBookContentStorage } from '../src/testing/book-fixtures.helper'
 
 type BookRow = Record<string, unknown> & {
   id: string;
-  authorAccountId: string;
+  authorAccountId: string | null;
   status: string;
+  moderationStatus: string;
+  moderationNote: string | null;
+  reportCount: number;
   revision: number;
 };
 
 const AUTHOR_ID = '550e8400-e29b-41d4-a716-446655440101';
 const READER_ID = '550e8400-e29b-41d4-a716-446655440102';
+const MODERATOR_ID = '550e8400-e29b-41d4-a716-446655440103';
 const AUTHOR_CHARACTER_ID = '660e8400-e29b-41d4-a716-446655440101';
 const ORIGIN = 'http://localhost:4200';
 
@@ -30,6 +34,14 @@ function matchesWhere(row: BookRow, where: Record<string, unknown>): boolean {
       return (expected as Record<string, unknown>[]).some((clause) =>
         matchesWhere(row, clause),
       );
+    }
+    if (
+      expected !== null &&
+      typeof expected === 'object' &&
+      'gt' in expected &&
+      typeof expected.gt === 'number'
+    ) {
+      return typeof row[key] === 'number' && row[key] > expected.gt;
     }
     return row[key] === expected;
   });
@@ -54,6 +66,9 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
     findFirst: jest.fn((args: { where: Record<string, unknown> }) =>
       Promise.resolve(snapshot(args.where)[0] ?? null),
     ),
+    findUnique: jest.fn((args: { where: { id: string } }) =>
+      Promise.resolve(books.get(args.where.id) ?? null),
+    ),
     findUniqueOrThrow: jest.fn((args: { where: { id: string } }) =>
       Promise.resolve(books.get(args.where.id)),
     ),
@@ -66,12 +81,15 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
           authorCharacterName: null,
           signedAt: null,
           publishedAt: null,
+          moderationNote: null,
+          reportCount: 0,
           createdAt: now,
           updatedAt: now,
           ...args.data,
           id: args.data.id,
           authorAccountId: args.data.authorAccountId,
           status: 'DRAFT',
+          moderationStatus: 'NOT_SUBMITTED',
           revision: 1,
         };
         books.set(row.id, row);
@@ -85,10 +103,13 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
       }) => {
         const matched = select(args.where);
         for (const row of matched) {
-          const { revision, ...rest } = args.data;
+          const { revision, reportCount, ...rest } = args.data;
           Object.assign(row, rest, { updatedAt: new Date() });
           if (revision) {
             row.revision += 1;
+          }
+          if (reportCount) {
+            row.reportCount += 1;
           }
         }
         return Promise.resolve({ count: matched.length });
@@ -174,6 +195,7 @@ describe('Books API (e2e)', () => {
   let app: INestApplication<App>;
   let authorCookie: string;
   let readerCookie: string;
+  let moderatorCookie: string;
   const storage = new InMemoryBookContentStorage();
   const books = new Map<string, BookRow>();
 
@@ -216,8 +238,17 @@ describe('Books API (e2e)', () => {
       state: 'AUTHENTICATED',
       mfaMethods: [],
     });
+    const moderator = await sessions.createSession({
+      accountId: MODERATOR_ID,
+      username: 'Moderadora',
+      role: 'MODERATOR',
+      familyId: '550e8400-e29b-41d4-a716-446655440203',
+      state: 'AUTHENTICATED',
+      mfaMethods: [],
+    });
     authorCookie = `covenant_session=${author.rawSid}`;
     readerCookie = `covenant_session=${reader.rawSid}`;
+    moderatorCookie = `covenant_session=${moderator.rawSid}`;
   });
 
   afterAll(async () => {
@@ -297,7 +328,36 @@ describe('Books API (e2e)', () => {
       authorCharacterName: 'Lyra Norte',
     });
 
-    await as(authorCookie).post(`/api/v1/books/${bookId}/publish`).expect(200);
+    const submitted = await as(authorCookie)
+      .post(`/api/v1/books/${bookId}/publish`)
+      .expect(200);
+    expect(submitted.body).toMatchObject({
+      status: 'PUBLISHED',
+      moderationStatus: 'PENDING_REVIEW',
+    });
+
+    // Não aparece na biblioteca nem para outros leitores antes da aprovação da moderação.
+    await as(readerCookie)
+      .get('/api/v1/books')
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({ total: 0 });
+      });
+    await as(readerCookie).get(`/api/v1/books/${bookId}`).expect(404);
+    await as(readerCookie).get('/api/v1/books/moderation/queue').expect(403);
+
+    const queue = await as(moderatorCookie)
+      .get('/api/v1/books/moderation/queue')
+      .expect(200);
+    expect(queue.body).toMatchObject({ total: 1 });
+
+    await as(moderatorCookie)
+      .post(`/api/v1/books/moderation/${bookId}`)
+      .send({ action: 'approve', note: 'Conteúdo adequado.' })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({ moderationStatus: 'APPROVED' });
+      });
 
     const library = await as(readerCookie).get('/api/v1/books').expect(200);
     expect(library.body).toMatchObject({ total: 1, limit: 12, offset: 0 });
@@ -307,8 +367,32 @@ describe('Books API (e2e)', () => {
       .expect(200);
     expect(read.body).toMatchObject({
       isOwner: false,
+      moderationStatus: 'APPROVED',
       content: 'Era uma vez um vale silencioso e antigo.',
     });
+
+    // Após publicado, o autor não pode editar nem excluir sem autorização da moderação.
+    await as(authorCookie)
+      .put(`/api/v1/books/${bookId}`)
+      .send({
+        title: 'Crônica do Vale',
+        content: 'Tentativa de alteração após publicação.',
+        expectedRevision: 2,
+      })
+      .expect(409);
+
+    await as(readerCookie)
+      .post(`/api/v1/books/${bookId}/report`)
+      .send({ reason: 'Revisar possível conteúdo inapropriado.' })
+      .expect(200);
+
+    await as(authorCookie)
+      .post('/api/v1/books')
+      .send({
+        title: 'Livro com script',
+        content: 'Conteúdo malicioso <script>alert(1)</script> aqui.',
+      })
+      .expect(400);
 
     const shelf = await as(readerCookie).get('/api/v1/books/mine').expect(200);
     expect(shelf.body).toMatchObject({ total: 0 });

@@ -28,7 +28,7 @@
 | CI-4 | Pushes diretos na `main` | 🟠 | 48 de 57 pushes na `main` falharam no CI | ❓ |
 | CI-5 | `npm ci` repetido em 3–4 jobs (~50 s cada) | 🟢 | ~2–3 min por PR | 📋 |
 | CI-6 | SBOM e testes unitários de todas as áreas em todo PR | 🟢 | ~0,5–1 min por PR | 📋 |
-| REP-1 | 38 músicas MP3 a 320 kbps (150 MB) | 🔴 | ~100 MB a menos no site e no Git; jogador no celular baixa ~70% menos | ❓ |
+| REP-1 | 38 músicas MP3 (`37× ~192 kbps`, `1× 320 kbps` = `149,75 MB`) | 🔴 | Tirar do Git/Pages via Cloudflare R2 (10 GB grátis, egress `$0`; exige cartão) | ➡️ R2 (`MEL-20`) |
 | REP-2 | Histórico do Git com 69 MB de arquivos já apagados | 🟢 | Clone mais rápido | ❓ |
 | REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Menos edição em 3 lugares | ✅ `scripts/sync-skills.mjs` (`skills:sync` / `skills:check`) |
 | TOK-1 | `docs/14` com ~95 KB após compactação das tabelas (antes 665 KB; ~106 KB em 2026-12-18); histórico anual ainda extenso | 🟠 | ~140 mil tokens economizados vs. antes; ainda pode ser enxugado para resumo | ✅ Compactado |
@@ -99,7 +99,7 @@
 
 ## Repositório e assets
 
-- **REP-1 ❓ Músicas pesadas:** 38 faixas MP3 a 320 kbps (~4 MB cada, 150 MB no total). Convertendo para Opus/OGG a 96–128 kbps ficam ~1,2–1,5 MB cada, sem diferença audível em música de fundo. O jogador no celular baixa ~70% menos e o Git para de crescer 4 MB a cada troca de faixa. Mexe em `apps/web/public/assets/`, então precisa do OK.
+- **REP-1 ➡️ Cloudflare R2 (`MEL-20`):** medição real via `ffprobe` (`2026-12-21`) mostra **38 faixas = `149,75 MB` / `107,5 min`** (`37× ~192 kbps` e `1× 320 kbps`, `mus_screen_title-theme.mp3`). Em vez de Git LFS (não reduz download do jogador), a direção aprovada é servir via **Cloudflare R2** (10 GB grátis, `1M` Class A, `10M` Class B, egress `$0`; exige cartão cadastrado) com domínio customizado + cache CDN, mantendo os MP3s locais até a criação do bucket e upload.
 - **REP-2 ❓ Histórico:** `.git` tem 231 MB, 69 MB deles de arquivos já apagados (ex.: `espadachim01.png` com 11 MB). Limpar exige reescrever o histórico (destrutivo); não recomendo agora. Para o futuro, Git LFS para áudio e artes grandes.
 - **REP-3 ✅ Skills sincronizadas por script:** `scripts/sync-skills.mjs` (`npm run skills:sync` / `npm run skills:check`) adota `.agents/skills/` como fonte única e espelha para `.claude/skills/` e `.gemini/skills/` (corrigindo os 17 arquivos ausentes em `.gemini/skills/`, ignorando `__pycache__`/`.pyc`).
 

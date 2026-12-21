@@ -6,6 +6,9 @@ export const BOOK_RECORD_SELECT = {
   authorCharacterName: true,
   title: true,
   status: true,
+  moderationStatus: true,
+  moderationNote: true,
+  reportCount: true,
   revision: true,
   contentKey: true,
   contentSha256: true,
@@ -43,7 +46,6 @@ export interface BookPage {
 export type BookMutationResult =
   | { readonly status: 'not_found' }
   | { readonly status: 'character_not_found' }
-  | { readonly status: 'limit_reached' }
   | { readonly status: 'invalid_state'; readonly currentStatus: string }
   | { readonly status: 'revision_conflict'; readonly currentRevision: number }
   | {

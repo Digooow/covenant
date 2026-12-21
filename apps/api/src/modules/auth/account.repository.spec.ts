@@ -153,10 +153,18 @@ describe('AccountRepository (Prisma isolation, P2002/P2025, OutboxStatus & take 
     );
   });
 
-  it('returns true on deleteAccountById and false when P2025 occurs', async () => {
+  it('deletes only unpublished books before deleting the account (preserving PUBLISHED books via SET NULL)', async () => {
+    const order: string[] = [];
+    const bookDeleteMany = jest.fn(() => {
+      order.push('deleteUnpublishedBooks');
+      return Promise.resolve({ count: 2 });
+    });
     const del = jest
       .fn()
-      .mockResolvedValueOnce({ id: accountId })
+      .mockImplementationOnce(() => {
+        order.push('deleteAccount');
+        return Promise.resolve({ id: accountId });
+      })
       .mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError('Record not found', {
           code: 'P2025',
@@ -164,11 +172,20 @@ describe('AccountRepository (Prisma isolation, P2002/P2025, OutboxStatus & take 
         }),
       );
     const prismaMock = {
-      account: { delete: del },
+      $transaction: jest.fn((fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          book: { deleteMany: bookDeleteMany },
+          account: { delete: del },
+        }),
+      ),
     } as unknown as PrismaService;
 
     const repository = new AccountRepository(prismaMock);
     expect(await repository.deleteAccountById(accountId)).toBe(true);
+    expect(order).toEqual(['deleteUnpublishedBooks', 'deleteAccount']);
+    expect(bookDeleteMany).toHaveBeenCalledWith({
+      where: { authorAccountId: accountId, status: { not: 'PUBLISHED' } },
+    });
     expect(await repository.deleteAccountById(accountId)).toBe(false);
   });
 });

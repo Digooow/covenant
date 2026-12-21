@@ -63,3 +63,26 @@
   margin-inline: auto;
   padding: var(--game-space-4);
 }
+
+.book-report__summary {
+  cursor: pointer;
+  color: var(--game-ink-muted);
+  font-size: 0.875rem;
+}
+
+.book-report__form {
+  display: grid;
+  gap: var(--game-space-2);
+  inline-size: 100%;
+  margin-block-start: var(--game-space-2);
+}
+
+.book-report__textarea {
+  inline-size: 100%;
+  padding: var(--game-space-2);
+  color: var(--game-ink-primary);
+  background: var(--game-panel-inset-bg);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-sm);
+  font: inherit;
+}

@@ -408,6 +408,37 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function formatSonarCeFailureHint(failedTask, visibility) {
+  const errorMessage = String(failedTask?.errorMessage ?? '').trim();
+  if (!errorMessage) {
+    return '';
+  }
+  const locCapHit = /maximum allowed lines limit/i.test(errorMessage) && visibility !== 'public';
+  const visibilityHint = locCapHit
+    ? ` Project visibility on SonarCloud is "${visibility ?? 'unknown'}": switch it to "public" in SonarCloud Administration -> Permissions if the GitHub repo is public.`
+    : '';
+  return ` Compute Engine error: ${errorMessage.replaceAll(/\s+/g, ' ')}${visibilityHint}`;
+}
+
+async function readCeFailureHint(hostUrl, projectKey, headers) {
+  try {
+    const [actPayload, compPayload] = await Promise.all([
+      fetchJson(
+        `${hostUrl}/api/ce/activity?component=${encodeURIComponent(projectKey)}&status=FAILED,CANCELED&ps=1`,
+        headers,
+      ),
+      fetchJson(
+        `${hostUrl}/api/components/show?component=${encodeURIComponent(projectKey)}`,
+        headers,
+      ),
+    ]);
+    const latestTask = asArray(actPayload?.tasks)[0];
+    return formatSonarCeFailureHint(latestTask, compPayload?.component?.visibility);
+  } catch {
+    return '';
+  }
+}
+
 async function pollRemoteAnalysis({
   hostUrl,
   projectKey,
@@ -430,8 +461,9 @@ async function pollRemoteAnalysis({
       checkRun.conclusion === 'cancelled' ||
       checkRun.conclusion === 'timed_out'
     ) {
+      const ceHint = await readCeFailureHint(hostUrl, projectKey, headers);
       throw new Error(
-        `GitHub Check Run "SonarCloud Code Analysis" finished with conclusion=${checkRun.conclusion}.`,
+        `GitHub Check Run "SonarCloud Code Analysis" finished with conclusion=${checkRun.conclusion}.${ceHint}`,
       );
     }
     if (checkRun.conclusion === 'skipped' || checkRun.conclusion === 'neutral') {

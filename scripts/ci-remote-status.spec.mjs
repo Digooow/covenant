@@ -18,7 +18,7 @@ import {
   parseGithubSlug,
 } from './remote-env.mjs';
 import { checkTypeScriptParity } from './sonar-parity-rules.mjs';
-import { resolveHostUrl } from './sonar-quality-gate.mjs';
+import { formatSonarCeFailureHint, resolveHostUrl } from './sonar-quality-gate.mjs';
 
 test('remote-env — parses .env lines and loads unset keys without overwriting shell env', () => {
   assert.equal(parseDotEnvLine('   # comment'), null);
@@ -174,4 +174,22 @@ test('CI Web stability invariants — no deep @babylonjs/core vi.mock and safe h
     read('apps/web/src/app/features/world-sandbox/services/world-sandbox.renderer.ts'),
     /ResizeObserver/,
   );
+});
+
+test('sonar-quality-gate — surfaces CE LOC limit error and public visibility hint', () => {
+  const ceLocHint = formatSonarCeFailureHint(
+    {
+      errorMessage:
+        "This analysis will make your organization 'digooow' reach the maximum allowed lines limit of 50000.",
+    },
+    'private',
+  );
+  assert.match(ceLocHint, /maximum allowed lines limit/);
+  assert.match(ceLocHint, /switch it to "public"/);
+  const ceOtherHint = formatSonarCeFailureHint(
+    { errorMessage: 'Transient error\nline 2' },
+    'public',
+  );
+  assert.equal(ceOtherHint, ' Compute Engine error: Transient error line 2');
+  assert.equal(formatSonarCeFailureHint({}, 'private'), '');
 });

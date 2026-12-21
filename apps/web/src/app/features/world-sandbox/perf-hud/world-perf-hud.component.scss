@@ -1,15 +1,15 @@
 .perf-hud {
   position: absolute;
-  inset-block-start: 9.75rem;
-  inset-inline-start: var(--game-space-4);
+  inset-block-start: 10.5rem;
+  inset-inline-end: var(--game-space-4);
   z-index: calc(var(--game-z-hud) + 4);
   inline-size: min(26rem, calc(100% - 2rem));
-  max-block-size: calc(100dvh - 15rem);
+  max-block-size: calc(100dvh - 15.5rem);
   overflow-y: auto;
   padding: var(--game-space-3);
   border: 1px solid var(--game-border-strong);
   border-radius: var(--game-radius-md);
-  background: var(--game-hud-popover-bg);
+  background: var(--game-surface-solid);
   color: var(--game-ink-primary);
   box-shadow: var(--game-shadow-md);
   font-family: var(--game-font-sans);

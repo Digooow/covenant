@@ -1,0 +1,74 @@
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Scene } from '@babylonjs/core/scene';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WORLD_SHADOW_RULES, createWorldShadows } from './world-shadows.view';
+
+describe('createWorldShadows', () => {
+  const disposables: (() => void)[] = [];
+
+  afterEach(() => {
+    while (disposables.length > 0) disposables.pop()?.();
+  });
+
+  function setup(tier: 'lite' | 'balanced' | 'ultra') {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const [dx, dy, dz] = [0.55, -1, 0.45];
+    const sun = new DirectionalLight('sun', new Vector3(dx, dy, dz), scene);
+    const shadows = createWorldShadows(sun, tier);
+    disposables.push(() => {
+      shadows.dispose();
+      scene.dispose();
+      engine.dispose();
+    });
+    return { scene, sun, shadows };
+  }
+
+  it('renders shadows on demand instead of every alternate frame when idle', () => {
+    const { sun, shadows } = setup('ultra');
+    const shadowMap = sun.getShadowGenerator()?.getShadowMap();
+    expect(shadowMap?.refreshRate).toBe(RenderTargetTexture.REFRESHRATE_RENDER_ONCE);
+    if (!shadowMap) throw new Error('Shadow map missing');
+
+    const resetSpy = vi.spyOn(shadowMap, 'resetRefreshCounter');
+    shadows.follow(0, 0, 0);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+
+    for (let frame = 0; frame < 10; frame += 1) {
+      shadows.follow(0, 0, 0);
+    }
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+
+    shadows.follow(0.3, 0, 0);
+    expect(resetSpy).toHaveBeenCalledTimes(2);
+    for (let frame = 1; frame < WORLD_SHADOW_RULES.REFRESH_RATE.ultra; frame += 1) {
+      shadows.follow(0.6 + frame * 0.3, 0, 0);
+      expect(resetSpy).toHaveBeenCalledTimes(2);
+    }
+    shadows.follow(2, 0, 0);
+    expect(resetSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('invalidates the shadow map when casters are added or removed', () => {
+    const { scene, sun, shadows } = setup('balanced');
+    const shadowMap = sun.getShadowGenerator()?.getShadowMap();
+    if (!shadowMap) throw new Error('Shadow map missing');
+    const resetSpy = vi.spyOn(shadowMap, 'resetRefreshCounter');
+    const mesh = new Mesh('tree-batch', scene);
+
+    shadows.cast(mesh);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+
+    shadows.remove(mesh);
+    expect(resetSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('disables shadow generation on lite tier', () => {
+    const { sun } = setup('lite');
+    expect(sun.getShadowGenerator()).toBeNull();
+  });
+});

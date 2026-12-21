@@ -89,7 +89,13 @@ function outerRing(
   const cross = GROUND_COVER_RULES.CROSSFADE_M;
   const fade: Fade = [inner.radiusM - cross, inner.radiusM, profile.radiusM * 0.7, profile.radiusM];
   const material = (kind: string, flowerKit: boolean) =>
-    createGrassMaterial(scene, { name: `world-${kind}-${name}`, fade, edgeBlend: true, flowerKit });
+    createGrassMaterial(scene, {
+      name: `world-${kind}-${name}`,
+      fade,
+      edgeBlend: true,
+      flowerKit,
+      withActors: false,
+    });
   return {
     name,
     ringIndex,

@@ -1,10 +1,16 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { WorldPerfStore } from '../../../core/stores/world-perf.store';
 import { WorldSessionStore } from '../../../core/stores/world-session.store';
 
 const FULLSCREEN_LABELS = {
   enter: 'Tela cheia',
   exit: 'Sair da tela cheia',
+} as const;
+
+const PERF_LABELS = {
+  show: 'Mostrar diagnóstico de FPS e desempenho (Ctrl+Shift+P)',
+  hide: 'Ocultar diagnóstico de FPS e desempenho (Ctrl+Shift+P)',
 } as const;
 
 @Component({
@@ -19,12 +25,14 @@ const FULLSCREEN_LABELS = {
 export class WorldSessionControlsComponent {
   private readonly page = inject(DOCUMENT);
   private readonly session = inject(WorldSessionStore);
+  readonly perf = inject(WorldPerfStore);
 
   readonly fullscreenSupported = this.page.fullscreenEnabled === true;
   readonly fullscreenActive = signal(this.page.fullscreenElement !== null);
   readonly fullscreenLabel = computed(() =>
     this.fullscreenActive() ? FULLSCREEN_LABELS.exit : FULLSCREEN_LABELS.enter,
   );
+  readonly perfLabel = computed(() => (this.perf.visible() ? PERF_LABELS.hide : PERF_LABELS.show));
 
   syncFullscreen(): void {
     this.fullscreenActive.set(this.page.fullscreenElement !== null);

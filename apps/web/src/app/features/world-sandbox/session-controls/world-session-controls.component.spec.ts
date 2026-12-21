@@ -1,5 +1,7 @@
 import { DOCUMENT } from '@angular/common';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { WorldPerfStore } from '../../../core/stores/world-perf.store';
 import { WorldSessionStore } from '../../../core/stores/world-session.store';
 import { WorldSessionControlsComponent } from './world-session-controls.component';
 
@@ -34,15 +36,21 @@ function setup(fullscreenEnabled = true) {
     minimize: vi.fn(() => Promise.resolve(true)),
     leave: vi.fn(() => Promise.resolve()),
   };
+  const visible = signal(false);
+  const perf = {
+    visible: visible.asReadonly(),
+    toggle: vi.fn(() => visible.update((open) => !open)),
+  };
   TestBed.configureTestingModule({
     imports: [WorldSessionControlsComponent],
     providers: [
       { provide: WorldSessionStore, useValue: session },
+      { provide: WorldPerfStore, useValue: perf },
       { provide: DOCUMENT, useValue: page },
     ],
   });
   const component = TestBed.runInInjectionContext(() => new WorldSessionControlsComponent());
-  return { component, page, session };
+  return { component, page, session, perf };
 }
 
 describe('WorldSessionControlsComponent', () => {
@@ -78,5 +86,17 @@ describe('WorldSessionControlsComponent', () => {
   it('hides the fullscreen option where the browser does not allow it', () => {
     const { component } = setup(false);
     expect(component.fullscreenSupported).toBe(false);
+  });
+
+  it('toggles the PerfHUD directly from the world session bar', () => {
+    const { component, perf } = setup();
+    expect(component.perfLabel()).toContain('Mostrar');
+    expect(component.perfLabel()).toContain('FPS');
+
+    component.perf.toggle();
+    expect(perf.toggle).toHaveBeenCalledTimes(1);
+    expect(component.perf.visible()).toBe(true);
+    expect(component.perfLabel()).toContain('Ocultar');
+    expect(component.perfLabel()).toContain('FPS');
   });
 });

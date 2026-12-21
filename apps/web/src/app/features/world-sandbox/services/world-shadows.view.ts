@@ -1,5 +1,6 @@
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { HardwareTier } from '@covenant/shared';
@@ -14,6 +15,8 @@ export interface WorldShadows {
 }
 
 export const WORLD_SHADOW_RULES = skyData.shadows;
+
+const ACTOR_MOVE_DIRTY_M = 0.25;
 
 const NO_SHADOWS: WorldShadows = {
   cast: () => undefined,
@@ -44,6 +47,66 @@ function snapCoord(value: number): number {
   return Math.round(value / step) * step;
 }
 
+interface ShadowRefreshTracker {
+  readonly markDirty: (force?: boolean) => void;
+  readonly follow: (x: number, y: number, z: number) => void;
+}
+
+function createShadowRefreshTracker(
+  sun: DirectionalLight,
+  shadowMap: ReturnType<ShadowGenerator['getShadowMap']>,
+  minFramesBetweenRefresh: number,
+): ShadowRefreshTracker {
+  let lastSnapX = Number.NaN;
+  let lastSnapY = Number.NaN;
+  let lastSnapZ = Number.NaN;
+  let lastActorX = Number.NaN;
+  let lastActorY = Number.NaN;
+  let lastActorZ = Number.NaN;
+  let framesSinceRefresh = minFramesBetweenRefresh;
+  let dirty = true;
+  const refreshIfDue = (force: boolean): void => {
+    if (!shadowMap || !dirty) return;
+    if (!force && framesSinceRefresh < minFramesBetweenRefresh) return;
+    dirty = false;
+    framesSinceRefresh = 0;
+    shadowMap.resetRefreshCounter();
+  };
+  return {
+    markDirty: (force = false) => {
+      dirty = true;
+      refreshIfDue(force);
+    },
+    follow: (x, y, z) => {
+      framesSinceRefresh += 1;
+      const sx = snapCoord(x);
+      const sy = Math.round(y * 2) / 2;
+      const sz = snapCoord(z);
+      const sunMoved = sx !== lastSnapX || sy !== lastSnapY || sz !== lastSnapZ;
+      if (sunMoved) {
+        lastSnapX = sx;
+        lastSnapY = sy;
+        lastSnapZ = sz;
+        const back = sun.direction.scale(WORLD_SHADOW_RULES.LIGHT_DISTANCE_M);
+        sun.position.set(sx - back.x, sy - back.y, sz - back.z);
+        dirty = true;
+      } else if (
+        Number.isNaN(lastActorX) ||
+        Math.hypot(x - lastActorX, z - lastActorZ) >= ACTOR_MOVE_DIRTY_M ||
+        Math.abs(y - lastActorY) >= ACTOR_MOVE_DIRTY_M
+      ) {
+        dirty = true;
+      }
+      if (dirty && (sunMoved || framesSinceRefresh >= minFramesBetweenRefresh)) {
+        lastActorX = x;
+        lastActorY = y;
+        lastActorZ = z;
+        refreshIfDue(sunMoved);
+      }
+    },
+  };
+}
+
 export function createWorldShadows(sun: DirectionalLight, tier: HardwareTier): WorldShadows {
   if (tier === 'lite') return NO_SHADOWS;
   frameSun(sun);
@@ -54,29 +117,26 @@ export function createWorldShadows(sun: DirectionalLight, tier: HardwareTier): W
   generator.bias = WORLD_SHADOW_RULES.BIAS;
   generator.normalBias = WORLD_SHADOW_RULES.NORMAL_BIAS;
   const shadowMap = generator.getShadowMap();
-  if (shadowMap) shadowMap.refreshRate = WORLD_SHADOW_RULES.REFRESH_RATE[tier];
-  let lastSnapX = Number.NaN;
-  let lastSnapY = Number.NaN;
-  let lastSnapZ = Number.NaN;
+  if (shadowMap) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+  const tracker = createShadowRefreshTracker(sun, shadowMap, WORLD_SHADOW_RULES.REFRESH_RATE[tier]);
   return {
-    cast: (mesh) => generator.addShadowCaster(mesh, false),
-    remove: (mesh) => generator.removeShadowCaster(mesh, false),
+    cast: (mesh) => {
+      generator.addShadowCaster(mesh, false);
+      tracker.markDirty(true);
+    },
+    remove: (mesh) => {
+      generator.removeShadowCaster(mesh, false);
+      tracker.markDirty(true);
+    },
     castTree: (root) => {
+      let added = false;
       for (const mesh of root.getChildMeshes(false).filter((mesh) => isOpaque(mesh))) {
         generator.addShadowCaster(mesh, false);
+        added = true;
       }
+      if (added) tracker.markDirty(true);
     },
-    follow: (x, y, z) => {
-      const sx = snapCoord(x);
-      const sy = Math.round(y * 2) / 2;
-      const sz = snapCoord(z);
-      if (sx === lastSnapX && sy === lastSnapY && sz === lastSnapZ) return;
-      lastSnapX = sx;
-      lastSnapY = sy;
-      lastSnapZ = sz;
-      const back = sun.direction.scale(WORLD_SHADOW_RULES.LIGHT_DISTANCE_M);
-      sun.position.set(sx - back.x, sy - back.y, sz - back.z);
-    },
+    follow: tracker.follow,
     dispose: () => generator.dispose(),
   };
 }

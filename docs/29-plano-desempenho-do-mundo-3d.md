@@ -203,6 +203,23 @@ Após a correção do buffer por região (`44858a6`) somada à expansão de `mei
 | Depois — parado sobre o dossel                | **75,1** (`79,4` atual) | **6,95** | **14,75 M** | **282** | **16,4** | **0** | **0 ms** |
 | Depois — voo rápido ×4 (`56 m/s`)             | **66,9** | **5,50** | **13,40 M** | **281** | **29,7** | **0** | **0,6 ms** |
 
+### 7.5. Fim da variação de FPS ao girar a câmera e botão `FPS` no mundo (2026-12-21)
+
+Mesmo com a CPU sobrando (`4–10 ms`), o `ultra` em `1920×1080` variava de `38,1` a `75,3 FPS` conforme o ângulo da câmera (`gpuMs` de `11,8` a `36,8 ms`, `p99` até `54,8 ms`), e o `balanced` caía até `52 FPS`. Causas corrigidas:
+
+1. **Pós-processamento (`world-look.view.ts`):** `DefaultRenderingPipeline` trocado de `MSAA 4×`/`2×` (`fxaaEnabled: false`) para `samples: 1` com **`fxaaEnabled: true`** (elimina o resolve pesado e ainda suaviza bordas de `discard` das folhas e grama).
+2. **Sombras sob demanda (`world-shadows.view.ts`):** `shadowMap.refreshRate` trocado de `2` (que gerava dente-de-serra mesmo com a câmera só girando) para `RenderTargetTexture.REFRESHRATE_RENDER_ONCE`, re-renderizando via `resetRefreshCounter()` apenas quando o sol/atores se movem (`>= 0,25 m`, com intervalo mínimo de `REFRESH_RATE[tier]` quadros em movimento) ou quando casters mudam (`cast`/`remove`/`castTree`).
+3. **Shaders de grama, folhagem e terreno:** `WITH_ACTORS` removido dos anéis `far`/`horizon` e *early break* em `r <= 0.0` no loop de `grassActors`; `pow(h, 0.9)` → `h` em `grassFragment`; `if (wind.y > 0.0001)` e fast-path de distância antes de `sightKeep()` em `world-foliage-shaders.data.json`; leitura única com mip bias (`terrainCalm * __CALM_MIP__`) e `terrainCarpetColor(...)` condicionado a `terrainCarpetMix > 0.004` em `world-terrain-splat-shaders.data.json`.
+4. **Acesso ao `PerfHUD` no mundo aberto (`world-session-controls.component.*`):** botão **`FPS`** (com estado ativo dourado e `aria-pressed`) adicionado ao lado de *Minimizar*, *Tela cheia* e *Sair* em `/mundo/explorar`, dispensando depender só do menu `Configurações` ou de `Ctrl+Shift+P` (inclusive em celular).
+
+| Tier (`1920×1080`, 11 ângulos · Intel Arc B580) | FPS (antes → depois) | `gpuMs` faixa (antes → depois) | `p99` máx (antes → depois) | Quadros `>33 ms` / `>50 ms` |
+| :---------------------------------------------- | :------------------: | :----------------------------: | :------------------------: | :-------------------------: |
+| **`ultra`**                                     | 38,1–75,3 → **74,9–75,2** | 11,8–36,8 → **7,84–9,43 ms** | 54,8 → **17,3 ms** | 74/6 → **0/0** |
+| **`balanced`**                                  | 52,0–75,3 → **75,0–75,4** | 2,3–13,3 → **7,04–8,93 ms** | 46,7 → **15,8 ms** | 16/0 → **0/0** |
+| **`lite`**                                      | 74,9–75,3 → **74,9–75,3** | 3,7–5,5 → **3,02–5,27 ms** | 16,2 → **15,7 ms** | 0/0 → **0/0** |
+
+> **Observação para o próximo ciclo:** o `balanced` ainda estima `301,1 MB` de texturas (praticamente igual aos `299,8 MB` do `ultra`) porque `world-scenery-detail.data.json` carrega `-ultra.glb`, `-lite.glb` e `-far.glb` ao mesmo tempo (`perto: "ultra"`). Reduzir `perto` no `balanced` depende de validação visual (`Regra Zero`). Além disso, no `P1`/`P2` (CPU `4×`/`2×`) o `perf:world --mode=quick` reflete o aumento de objetos desde o baseline de `2026-12-13` (`3.952 → 8.036` no `lite`, `7.068 → 21.634` no `balanced`), então vale recalibrar `world-perf-baseline.json` em uma corrida dedicada (`--mode=standard --update-baseline`) sem carga de fundo.
+
 ---
 
 ## 8. Orçamentos para crescer: gráficos melhores, mais jogadores, magias e monstros

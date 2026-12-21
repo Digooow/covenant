@@ -108,6 +108,15 @@ describe('Grass material', () => {
     dispose();
   });
 
+  it('disables the actor-bend loop on outer grass rings while keeping it on near rings', () => {
+    const { scene, dispose } = createTestScene();
+    const near = createGrassMaterial(scene, NEAR);
+    const far = createGrassMaterial(scene, { ...NEAR, name: 'world-grass-far', withActors: false });
+    expect(near.options.defines).toContain('#define WITH_ACTORS');
+    expect(far.options.defines).not.toContain('#define WITH_ACTORS');
+    dispose();
+  });
+
   it('draws light shafts additively without writing depth', () => {
     const { scene, dispose } = createTestScene();
     const material = createLightShaftMaterial(scene);

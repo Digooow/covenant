@@ -2,6 +2,20 @@
   <button
     type="button"
     class="cov-btn world-session-controls__btn"
+    [class.is-active]="perf.visible()"
+    [attr.aria-label]="perfLabel()"
+    [attr.aria-pressed]="perf.visible()"
+    title="Diagnóstico de FPS e desempenho (Ctrl+Shift+P)"
+    (click)="perf.toggle()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 13h4l2.5-6 4 10 2.5-4H21" />
+    </svg>
+    <span class="world-session-controls__text">FPS</span>
+  </button>
+  <button
+    type="button"
+    class="cov-btn world-session-controls__btn"
     aria-label="Minimizar o jogo e voltar ao site sem desconectar"
     title="Minimizar (o mundo continua conectado)"
     (click)="onMinimize()"

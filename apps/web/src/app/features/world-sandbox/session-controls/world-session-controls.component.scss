@@ -15,6 +15,12 @@
   gap: 0.4rem;
   white-space: nowrap;
 
+  &.is-active {
+    background: var(--game-filter-chip-active-bg);
+    border-color: var(--game-filter-chip-active-border);
+    color: var(--game-filter-chip-active-ink);
+  }
+
   svg {
     flex: 0 0 auto;
     inline-size: 1.1rem;

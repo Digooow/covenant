@@ -43,7 +43,8 @@ describe('World look', () => {
     expect(pipeline).toBeInstanceOf(DefaultRenderingPipeline);
     const defaults = pipeline as DefaultRenderingPipeline;
     expect(defaults.bloomEnabled).toBe(false);
-    expect(defaults.fxaaEnabled).toBe(false);
+    expect(defaults.fxaaEnabled).toBe(true);
+    expect(defaults.samples).toBe(1);
     expect(defaults.imageProcessing.toneMappingEnabled).toBe(false);
     look.dispose();
     expect(scene.postProcessRenderPipelineManager.supportedPipelines).toHaveLength(0);

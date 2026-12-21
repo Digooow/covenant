@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 
 export const WORLD_LOOK = {
-  MSAA_SAMPLES: { ultra: 4, balanced: 2, lite: 1 },
+  MSAA_SAMPLES: { ultra: 1, balanced: 1, lite: 1 },
   EXPOSURE: 1.04,
   CONTRAST: 1.1,
   VIGNETTE_WEIGHT: 0.7,
@@ -50,7 +50,7 @@ export function applyWorldLook(scene: Scene, camera: Camera, tier: HardwareTier)
   if (tier === 'lite') return NO_LOOK;
   const look = new DefaultRenderingPipeline('world-look', false, scene, [camera]);
   look.samples = WORLD_LOOK.MSAA_SAMPLES[tier];
-  look.fxaaEnabled = false;
+  look.fxaaEnabled = true;
   look.bloomEnabled = false;
   look.imageProcessingEnabled = true;
   const processing = look.imageProcessing;

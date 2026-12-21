@@ -36,6 +36,8 @@ export interface GrassMaterialOptions {
   readonly fadeByCamera?: boolean;
   /** Some a menos de [início, fim] m da câmera, onde a grama fina assume. */
   readonly cameraFade?: readonly [number, number];
+  /** Dobra a grama quando jogadores passam por cima (desligado nos anéis far/horizon). */
+  readonly withActors?: boolean;
 }
 
 const GRASS_VERTEX = grassShaders.grassVertex
@@ -129,6 +131,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       ...(options.flowerKit ? ['#define FLOWER_KIT'] : []),
       ...(options.stiff ? ['#define STIFF_SWAY'] : []),
       ...(options.fadeByCamera ? ['#define CAMERA_FADE'] : []),
+      ...(options.withActors === false ? [] : ['#define WITH_ACTORS']),
     ],
     uniforms: [
       'world',

@@ -1,7 +1,10 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { formatUnknownError } from '@covenant/shared';
-import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
+import {
+  sanitizeLogValue,
+  StructuredLoggerService,
+} from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { AppActivityTracker } from '../../infra/app-activity.tracker';
 import { KafkaService } from '../../infra/kafka.service';
@@ -178,7 +181,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
       await this.kafka
         .publishDlq(
           row.eventType,
-          JSON.stringify(row.payload),
+          JSON.stringify(sanitizeLogValue(row.payload)),
           `Outbox retries exhausted (${MAX_OUTBOX_RETRIES}): ${reason}`,
           traceId,
         )

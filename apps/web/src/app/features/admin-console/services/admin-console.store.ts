@@ -40,6 +40,7 @@ export class AdminConsoleStore implements OnDestroy {
 
   readonly outboxStatusFilter = signal<AdminOutboxStatusFilter>('ALL');
   readonly outboxOffset = signal(0);
+  readonly auditOffset = signal(0);
   readonly pendingOutboxRetryId = signal<string | null>(null);
   readonly retryingOutboxId = signal<string | null>(null);
 
@@ -110,6 +111,11 @@ export class AdminConsoleStore implements OnDestroy {
 
   paginateOutbox(delta: -1 | 1): void {
     this.outboxOffset.update((prev) => Math.max(0, prev + delta * PAGE_LIMIT));
+    this.loadDatabase();
+  }
+
+  paginateAudit(delta: -1 | 1): void {
+    this.auditOffset.update((prev) => Math.max(0, prev + delta * PAGE_LIMIT));
     this.loadDatabase();
   }
 
@@ -216,6 +222,7 @@ export class AdminConsoleStore implements OnDestroy {
         outboxStatus: this.outboxStatusFilter(),
         limit: PAGE_LIMIT,
         offset: this.outboxOffset(),
+        auditOffset: this.auditOffset(),
       }),
     );
   }

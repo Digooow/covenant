@@ -138,14 +138,12 @@ export class WebTelemetryService implements OnDestroy {
 
     const errName = error instanceof Error ? error.name.slice(0, 120) : 'Error';
     const rawMsg = formatUnknownError(error, 'Unknown UI error');
-    const rawStack = error instanceof Error ? error.stack?.slice(0, 4000) : undefined;
     const trace = createTraceparentHeader();
 
     const parsed = ClientErrorReportSchema.safeParse({
       name: errName || 'Error',
       message: (rawMsg || 'Unknown UI error').slice(0, 500),
       route: normalizeRoutePath(this.doc.location?.pathname),
-      stack: rawStack,
       tier: toTierLabel(this.quality.tier()),
       traceId: this.lastTraceIdSignal() ?? trace.traceId,
     });

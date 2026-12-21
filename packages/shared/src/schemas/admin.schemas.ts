@@ -75,6 +75,7 @@ export const AdminDatabaseQuerySchema = z
       .max(ADMIN_MAX_PAGE_LIMIT)
       .default(ADMIN_DEFAULT_PAGE_LIMIT),
     offset: z.coerce.number().int().min(0).max(ADMIN_MAX_OFFSET).default(0),
+    auditOffset: z.coerce.number().int().min(0).max(ADMIN_MAX_OFFSET).default(0),
   })
   .strict();
 
@@ -117,6 +118,8 @@ export const AdminDatabaseSummaryResponseSchema = z.object({
   outboxItems: z.array(AdminOutboxItemSchema),
   outboxTotal: z.number().int().nonnegative(),
   auditLogs: z.array(AdminAuditLogItemSchema),
+  auditTotal: z.number().int().nonnegative().default(0),
+  auditOffset: z.number().int().nonnegative().default(0),
   limit: z.number().int().positive(),
   offset: z.number().int().nonnegative(),
 });

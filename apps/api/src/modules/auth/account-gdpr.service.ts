@@ -73,6 +73,9 @@ export class AccountGdprService {
         originKey: ch.originKey,
         level: ch.level,
         createdAt: ch.createdAt.toISOString(),
+        attributes: ch.attributes ?? null,
+        skills: ch.skills ?? [],
+        inventoryItems: ch.inventoryItems ?? [],
       })),
       books: (account.books ?? []).map((book) => ({
         id: book.id,
@@ -85,6 +88,7 @@ export class AccountGdprService {
         title: thread.title,
         status: thread.status,
         createdAt: thread.createdAt.toISOString(),
+        messages: thread.messages,
       })),
     });
 

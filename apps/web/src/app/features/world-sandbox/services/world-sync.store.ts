@@ -51,7 +51,6 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
   private readonly messageTimestampsMs: number[] = [];
-  private lastLatencyMs: number | null = null;
 
   private readonly statusSignal = signal<WorldSyncStatus>('idle');
   private readonly remoteCountSignal = signal(0);
@@ -101,7 +100,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     return {
       remotePlayers: this.remotes.size,
       messagesPerSec: this.messageTimestampsMs.length,
-      latencyMs: this.statusSignal() === 'online' ? this.lastLatencyMs : null,
+      latencyMs: null,
     };
   }
 
@@ -143,9 +142,8 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
 
   handleSnapshot(raw: unknown, nowMs = performance.now()): void {
     const parsed = WorldPresenceSnapshotSchema.safeParse(raw);
-    if (!parsed.success) return;
+    if (!parsed.success || parsed.data.mapId !== this.mapId) return;
     this.recordNetworkMessage(nowMs);
-    this.recordServerLatency(parsed.data.serverTimeMs);
     this.remotes.clear();
     for (const avatar of parsed.data.avatars) this.upsertRemote(avatar, nowMs);
     this.remoteCountSignal.set(this.remotes.size);
@@ -155,14 +153,13 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     const parsed = WorldAvatarStateSchema.safeParse(raw);
     if (!parsed.success || parsed.data.mapId !== this.mapId) return;
     this.recordNetworkMessage(nowMs);
-    this.recordServerLatency(parsed.data.serverTimeMs);
     this.upsertRemote(parsed.data, nowMs);
     this.remoteCountSignal.set(this.remotes.size);
   }
 
   handleAvatarLeft(raw: unknown): void {
     const parsed = WorldAvatarLeftSchema.safeParse(raw);
-    if (!parsed.success) return;
+    if (!parsed.success || parsed.data.mapId !== this.mapId) return;
     this.remotes.delete(parsed.data.accountId);
     this.remoteCountSignal.set(this.remotes.size);
   }
@@ -202,13 +199,6 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     }
   }
 
-  private recordServerLatency(serverTimeMs: number): void {
-    const delta = Date.now() - serverTimeMs;
-    if (Number.isFinite(delta) && delta >= 0 && delta < 30_000) {
-      this.lastLatencyMs = Math.round(delta);
-    }
-  }
-
   private upsertRemote(state: WorldAvatarState, nowMs: number): void {
     const entry = this.remotes.get(state.accountId) ?? {
       username: state.username,
@@ -245,13 +235,15 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
       socket.on('connect_error', (err: Error) => {
         if (err?.message === 'UNAUTHENTICATED') {
           this.statusSignal.set('unauthenticated');
+          socket.disconnect();
           return;
         }
         if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
       });
-      socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () =>
-        this.statusSignal.set('unauthenticated'),
-      );
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () => {
+        this.statusSignal.set('unauthenticated');
+        socket.disconnect();
+      });
       socket.on(WORLD_SYNC_SOCKET_EVENTS.SPAWN, (raw: unknown) => this.handleSpawn(raw));
       socket.on(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, (raw: unknown) => this.handleSnapshot(raw));
       socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, (raw: unknown) =>

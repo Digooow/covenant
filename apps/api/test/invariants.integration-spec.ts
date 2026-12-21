@@ -470,6 +470,7 @@ describe('MEL-55 / MEL-54 Real Backing Services Invariants', () => {
       outboxStatus: 'ALL',
       limit: 10,
       offset: 0,
+      auditOffset: 0,
     });
     const names = summary.tables.map((entry) => entry.table);
     expect(names).toHaveLength(14);

@@ -10,7 +10,7 @@ export default createWorkspaceEslintConfig({
     parserOptions: {
       projectService: {
         allowDefaultProject: ['cloudflare/*.ts', 'functions/*/*.ts', 'e2e/*.ts', 'playwright.config.ts'],
-        maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 12,
+        maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
       },
       tsconfigRootDir: import.meta.dirname,
     },

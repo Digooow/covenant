@@ -62,6 +62,8 @@ export interface WorldGenPool {
 
 const MAX_WORKERS = 4;
 const BUSY_WINDOW_MS = 1_000;
+const MAX_RECENT_WORK_SAMPLES = 64;
+const MAX_JOB_RETRIES = 2;
 
 interface QueuedJob {
   readonly id: number;
@@ -69,6 +71,7 @@ interface QueuedJob {
   readonly priority: number;
   readonly onResponse: (response: WorldGenResponse) => void;
   cancelled: boolean;
+  retries: number;
 }
 
 interface WorkerSlot {
@@ -149,7 +152,14 @@ function enqueuePoolJob(
   priority: number,
   onResponse: (response: WorldGenResponse) => void,
 ): () => void {
-  const job: QueuedJob = { id: request.id, request, priority, onResponse, cancelled: false };
+  const job: QueuedJob = {
+    id: request.id,
+    request,
+    priority,
+    onResponse,
+    cancelled: false,
+    retries: 0,
+  };
   insertByPriority(state.queue, job);
   state.dispatch();
   return () => {
@@ -244,7 +254,9 @@ export function createWorldGenPool(
         while (next?.cancelled) next = state.queue.shift();
         if (!next) return;
         slot.activeJob = next;
-        slot.worker.postMessage(next.request);
+        const transfer =
+          next.request.kind === 'farTile' ? [next.request.openMask.buffer] : undefined;
+        slot.worker.postMessage(next.request, transfer ? { transfer } : undefined);
       }
     },
   };
@@ -255,6 +267,7 @@ export function createWorldGenPool(
       (slot, event) => {
         const job = slot.activeJob;
         slot.activeJob = null;
+        if (slot.recentWork.length >= MAX_RECENT_WORK_SAMPLES) slot.recentWork.shift();
         slot.recentWork.push({ atMs: performance.now(), durationMs: event.data.durationMs });
         if (!state.disposed && job && !job.cancelled && job.id === event.data.id) {
           job.onResponse(event.data);
@@ -268,7 +281,13 @@ export function createWorldGenPool(
         const slotIdx = state.slots.indexOf(slot);
         if (slotIdx >= 0) state.slots.splice(slotIdx, 1);
         slot.worker.terminate();
-        if (failedJob && !failedJob.cancelled && state.slots.length > 0) {
+        if (
+          failedJob &&
+          !failedJob.cancelled &&
+          state.slots.length > 0 &&
+          failedJob.retries < MAX_JOB_RETRIES
+        ) {
+          failedJob.retries += 1;
           insertByPriority(state.queue, failedJob);
           state.dispatch();
         }

@@ -3,12 +3,14 @@ import http from 'node:http';
 import path from 'node:path';
 import { test as base } from '@playwright/test';
 import type {
+  BookDetail,
   CharacterSheet,
   CombatMatchState,
   DevkitAgentThreadDetail,
   WorldMoveIntent,
   WorldTeleportRequest,
 } from '@covenant/shared';
+import { handleE2eAdminAndBooksRoute } from './bff-e2e-admin-books.data';
 import { handleE2eCharacterRoute } from './bff-e2e-character.data';
 import { handleE2eCombatRoute } from './bff-e2e-combat.data';
 import { handleE2eDevkitRoute } from './bff-e2e-devkit.data';
@@ -162,9 +164,11 @@ async function handleApiRoute(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
+  searchParams: URLSearchParams,
   characters: Map<string, CharacterSheet>,
   devkitThreads: Map<string, DevkitAgentThreadDetail>,
   combatMatches: Map<string, CombatMatchState>,
+  books: Map<string, BookDetail>,
 ): Promise<boolean> {
   if (pathname === '/health/ready') {
     writeJson(res, 200, {
@@ -190,6 +194,19 @@ async function handleApiRoute(
     return true;
   }
   if (await handleAuthRoute(req, res, pathname)) {
+    return true;
+  }
+  if (
+    await handleE2eAdminAndBooksRoute({
+      req,
+      res,
+      pathname,
+      searchParams,
+      books,
+      readRequestBody,
+      writeJson,
+    })
+  ) {
     return true;
   }
   if (
@@ -275,15 +292,23 @@ export const test = base.extend<{ bff: BffE2eHarness }>({
     const characters = new Map<string, CharacterSheet>();
     const devkitThreads = new Map<string, DevkitAgentThreadDetail>();
     const combatMatches = new Map<string, CombatMatchState>();
+    const books = new Map<string, BookDetail>();
     const server = http.createServer((req, res) => {
-      const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
-      void handleApiRoute(req, res, pathname, characters, devkitThreads, combatMatches).then(
-        (handled) => {
-          if (!handled) {
-            serveStaticAsset(pathname, res);
-          }
-        },
-      );
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      void handleApiRoute(
+        req,
+        res,
+        url.pathname,
+        url.searchParams,
+        characters,
+        devkitThreads,
+        combatMatches,
+        books,
+      ).then((handled) => {
+        if (!handled) {
+          serveStaticAsset(url.pathname, res);
+        }
+      });
     });
 
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

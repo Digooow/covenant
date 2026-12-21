@@ -95,6 +95,43 @@ export function toDailySignup(row: {
   return { day, count: Number(row.total) };
 }
 
+export interface OverviewCountRow {
+  readonly total: bigint;
+  readonly verified: bigint;
+  readonly mfa: bigint;
+  readonly privileged: bigint;
+  readonly new24h: bigint;
+  readonly new7d: bigint;
+  readonly new30d: bigint;
+  readonly characters: bigint;
+  readonly books: bigint;
+  readonly devkit_threads: bigint;
+  readonly pending: bigint;
+  readonly published: bigint;
+  readonly failed: bigint;
+}
+
+export function toOverviewCounts(
+  row: OverviewCountRow | undefined,
+): Omit<AdminOverviewStats, 'dailySignups'> {
+  const n = (value: bigint | undefined) => Number(value ?? 0);
+  return {
+    accountsTotal: n(row?.total),
+    accountsVerified: n(row?.verified),
+    accountsMfa: n(row?.mfa),
+    accountsPrivileged: n(row?.privileged),
+    new24h: n(row?.new24h),
+    new7d: n(row?.new7d),
+    new30d: n(row?.new30d),
+    charactersTotal: n(row?.characters),
+    booksTotal: n(row?.books),
+    devkitThreadsTotal: n(row?.devkit_threads),
+    outboxPending: n(row?.pending),
+    outboxPublished: n(row?.published),
+    outboxFailed: n(row?.failed),
+  };
+}
+
 export function buildAdminOverviewPayload(params: {
   readonly stats: AdminOverviewStats;
   readonly redisSummary: AdminRedisSummaryResponse;

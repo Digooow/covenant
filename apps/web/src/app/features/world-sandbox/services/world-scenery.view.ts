@@ -13,18 +13,10 @@ import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 import shapesData from './world-scenery-shapes.data.json';
 
 /** Árvore e pedra de primitivas, usadas enquanto o kit de natureza carrega. */
-const { treeShape: TREE_SHAPE, rockShape: ROCK_SHAPE } = shapesData;
-const SPECULAR_MATTE = 0x0d0d0d;
+const { treeShape: TREE_SHAPE, rockShape: ROCK_SHAPE, colors: SCENERY_COLORS } = shapesData;
+const SPECULAR_MATTE = SCENERY_COLORS.SPECULAR_MATTE;
 /** Plantas miúdas que só aparecem nos pedaços perto. */
 const FAR_SKIP_KINDS = new Set(shapesData.farSkipKinds as readonly SceneryKind[]);
-
-const SCENERY_COLORS = {
-  TRUNK: 0x6b4a33,
-  CROWN_DEEP: 0x456f36,
-  CROWN_FRESH: 0x6b8f3e,
-  ROCK_GREY: 0x8c8f96,
-  ROCK_WARM: 0xa8977e,
-} as const;
 
 export function flatMaterial(scene: Scene, name: string, hex: number): StandardMaterial {
   const material = new StandardMaterial(name, scene);

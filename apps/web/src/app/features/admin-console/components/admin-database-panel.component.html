@@ -34,7 +34,7 @@
     @case ('success') {
       @let db = store.databaseState();
       @if (db.status === 'success') {
-        <h2 class="admin-section-title">Tabelas PostgreSQL (12 modelos)</h2>
+        <h2 class="admin-section-title">Tabelas PostgreSQL ({{ db.data.tables.length }} modelos)</h2>
         <div class="admin-kpi-grid tabular-nums">
           @for (item of db.data.tables; track item.table) {
             <div class="admin-kpi">
@@ -110,7 +110,7 @@
           </div>
         }
 
-        <h2 class="admin-section-title">Trilha AuditLog</h2>
+        <h2 class="admin-section-title">Trilha AuditLog ({{ db.data.auditTotal }})</h2>
         @if (db.data.auditLogs.length === 0) {
           <p class="admin-state-box">Sem eventos recentes de auditoria.</p>
         } @else {
@@ -135,6 +135,24 @@
                 }
               </tbody>
             </table>
+          </div>
+          <div class="admin-toolbar">
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost"
+              [disabled]="db.data.auditOffset === 0"
+              (click)="store.paginateAudit(-1)"
+            >
+              Anteriores
+            </button>
+            <button
+              type="button"
+              class="cov-btn cov-btn--ghost"
+              [disabled]="db.data.auditOffset + db.data.limit >= db.data.auditTotal"
+              (click)="store.paginateAudit(1)"
+            >
+              Próximos
+            </button>
           </div>
         }
       }

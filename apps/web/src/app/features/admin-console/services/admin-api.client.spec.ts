@@ -60,10 +60,10 @@ describe('AdminApiClient', () => {
     await usersP;
 
     const dbP = firstValueFrom(
-      client.getDatabaseSummary({ outboxStatus: 'FAILED', limit: 5, offset: 0 }),
+      client.getDatabaseSummary({ outboxStatus: 'FAILED', limit: 5, offset: 0, auditOffset: 10 }),
     );
     const dbReq = httpMock.expectOne(
-      '/api/v1/admin/database/summary?outboxStatus=FAILED&limit=5&offset=0',
+      '/api/v1/admin/database/summary?outboxStatus=FAILED&limit=5&offset=0&auditOffset=10',
     );
     expect(dbReq.request.withCredentials).toBe(true);
     dbReq.flush({
@@ -71,6 +71,8 @@ describe('AdminApiClient', () => {
       outboxItems: [],
       outboxTotal: 0,
       auditLogs: [],
+      auditTotal: 0,
+      auditOffset: 10,
       limit: 5,
       offset: 0,
     });

@@ -389,4 +389,13 @@ test('pipeline speed guards: parallel CI static checks, zero-npm-ci Sonar job, s
   assert.ok(apiStages.includes('audit:docker'));
   assert.ok(!apiStages.includes('build:web'));
   assert.ok(!apiStages.includes('test:e2e:web'));
+
+  const realBffRunner = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'run-real-bff-e2e.mjs'),
+    'utf8',
+  );
+  assert.ok(realBffRunner.includes('STATIC_FILES.get('));
+  assert.ok(!realBffRunner.includes('path.resolve(WEB_DIST_DIR, relPath)'));
+  assert.ok(realBffRunner.includes("pathname.startsWith('/socket.io/')"));
+  assert.ok(realBffRunner.includes("server.on('upgrade', proxyWebSocketUpgrade)"));
 });

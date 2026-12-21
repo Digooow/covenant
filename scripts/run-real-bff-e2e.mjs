@@ -237,7 +237,7 @@ async function main() {
         NODE_ENV: 'test',
         API_PORT: String(API_PORT),
         CORS_ORIGINS: `http://127.0.0.1:${WEB_PORT},http://localhost:${WEB_PORT}`,
-        COOKIE_SECURE: 'false',
+        COOKIE_SECURE: 'true',
       },
     },
   );

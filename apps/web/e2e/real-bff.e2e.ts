@@ -27,7 +27,10 @@ test.describe('Covenant Web E2E against real BFF (NestJS + PostgreSQL + Redis)',
 
       await expect(page.locator('.hud-pill--account')).toBeVisible({ timeout: 15_000 });
       const cookies = await page.context().cookies();
-      expect(cookies.some((c) => c.name === 'covenant_session' && c.httpOnly)).toBe(true);
+      const hasSessionCookie = cookies.some(
+        (c) => c.name === '__Host-covenant_session' && c.httpOnly && c.secure,
+      );
+      expect(hasSessionCookie).toBe(true);
 
       const dbSummaryRes = await page.request.get(
         `${REAL_BFF_URL}/api/v1/admin/database/summary?limit=5&offset=0&auditOffset=0`,

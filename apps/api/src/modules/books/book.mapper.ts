@@ -15,11 +15,16 @@ function buildSummaryFields(record: PersistedBook, viewerAccountId: string) {
     bookId: record.id,
     title: record.title,
     status: record.status,
+    moderationStatus: record.moderationStatus,
+    moderationNote: record.moderationNote,
+    reportCount: record.reportCount,
     excerpt: record.excerpt,
     wordCount: record.wordCount,
     revision: record.revision,
     authorCharacterName: record.authorCharacterName,
-    isOwner: record.authorAccountId === viewerAccountId,
+    isOwner:
+      record.authorAccountId !== null &&
+      record.authorAccountId === viewerAccountId,
     signedAt: toIsoOrNull(record.signedAt),
     publishedAt: toIsoOrNull(record.publishedAt),
     createdAt: record.createdAt.toISOString(),

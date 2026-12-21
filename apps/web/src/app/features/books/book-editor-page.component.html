@@ -7,7 +7,8 @@
         {{ bookId() ? 'Editar rascunho' : 'Novo livro' }}
       </h1>
       <p class="books-hero__subtitle">
-        O rascunho fica só com você. Ao assinar, o texto é selado com o nome do seu personagem.
+        O rascunho fica só com você. Ao assinar e publicar, o livro passa a pertencer à biblioteca
+        do servidor, passa por moderação e não pode ser alterado ou excluído sem autorização.
       </p>
     </div>
   </header>
@@ -43,7 +44,6 @@
           class="book-editor__content"
           name="content"
           rows="16"
-          [maxLength]="contentMax"
           [value]="content()"
           (input)="updateContent($event)"
           placeholder="Comece a escrever sua história aqui."
@@ -52,7 +52,7 @@
 
       <div class="book-editor__footer">
         <p class="book-editor__counter" aria-live="polite">
-          {{ wordCount() }} palavras · {{ content().length }}/{{ contentMax }} caracteres
+          {{ wordCount() }} palavras · {{ content().length }} caracteres
         </p>
         <div class="book-editor__actions">
           @if (savedDraft()) {

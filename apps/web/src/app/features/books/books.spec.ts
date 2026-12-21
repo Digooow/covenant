@@ -23,6 +23,9 @@ function makeBook(overrides?: Partial<BookDetail>): BookDetail {
     bookId: BOOK_ID,
     title: 'Crônica do Vale',
     status: 'DRAFT',
+    moderationStatus: 'NOT_SUBMITTED',
+    moderationNote: null,
+    reportCount: 0,
     excerpt: 'Era uma vez um vale silencioso.',
     wordCount: 6,
     revision: 1,
@@ -81,7 +84,9 @@ describe('Books feature', () => {
 
     httpMock
       .expectOne((req) => req.url === '/api/v1/books')
-      .flush(makePage([makeBook({ status: 'PUBLISHED', isOwner: false })]));
+      .flush(
+        makePage([makeBook({ status: 'PUBLISHED', moderationStatus: 'APPROVED', isOwner: false })]),
+      );
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Crônica do Vale');
 
@@ -108,9 +113,43 @@ describe('Books feature', () => {
     fixture.componentInstance.publish();
     const publishReq = httpMock.expectOne(`/api/v1/books/${BOOK_ID}/publish`);
     expect(publishReq.request.method).toBe('POST');
-    publishReq.flush(makeBook({ status: 'PUBLISHED', signedAt: NOW, publishedAt: NOW }));
+    publishReq.flush(
+      makeBook({
+        status: 'PUBLISHED',
+        moderationStatus: 'PENDING_REVIEW',
+        signedAt: NOW,
+        publishedAt: null,
+      }),
+    );
     await fixture.whenStable();
     expect(TestBed.inject(BooksStore).activeBook()?.status).toBe('PUBLISHED');
+    expect(TestBed.inject(BooksStore).activeBook()?.moderationStatus).toBe('PENDING_REVIEW');
+  });
+
+  it('allows readers to report approved published books owned by another account', async () => {
+    const fixture = TestBed.createComponent(BookReaderPageComponent);
+    fixture.componentRef.setInput('bookId', BOOK_ID);
+    fixture.detectChanges();
+
+    httpMock.expectOne(`/api/v1/books/${BOOK_ID}`).flush(
+      makeBook({
+        status: 'PUBLISHED',
+        moderationStatus: 'APPROVED',
+        isOwner: false,
+        authorCharacterName: 'Lyra Norte',
+        publishedAt: NOW,
+      }),
+    );
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canReport()).toBe(true);
+
+    fixture.componentInstance.reportReason.set('Possível spam externo encontrado.');
+    const submitting = fixture.componentInstance.submitReport();
+    const reportReq = httpMock.expectOne(`/api/v1/books/${BOOK_ID}/report`);
+    expect(reportReq.request.method).toBe('POST');
+    reportReq.flush({ message: 'Denúncia registrada para análise da moderação.' });
+    await submitting;
+    expect(fixture.componentInstance.reportFeedback()).toContain('Denúncia');
   });
 
   it('creates a draft, then saves a new revision with optimistic locking', async () => {

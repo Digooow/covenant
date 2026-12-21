@@ -1,9 +1,14 @@
 import * as z from 'zod';
+import { screenTextForSafety } from '../domain/book-moderation';
 import {
-  BOOK_CONTENT_MAX_LENGTH,
   BOOK_CONTENT_MIN_LENGTH,
   BOOK_LIST_DEFAULT_LIMIT,
   BOOK_LIST_MAX_LIMIT,
+  BOOK_MODERATION_ACTIONS,
+  BOOK_MODERATION_NOTE_MAX_LENGTH,
+  BOOK_MODERATION_STATUSES,
+  BOOK_REPORT_REASON_MAX_LENGTH,
+  BOOK_REPORT_REASON_MIN_LENGTH,
   BOOK_STATUSES,
   BOOK_TITLE_MAX_LENGTH,
   BOOK_TITLE_MIN_LENGTH,
@@ -11,18 +16,28 @@ import {
 
 export const BookIdParamSchema = z.uuid('Identificador de livro inválido.');
 export const BookStatusSchema = z.enum(BOOK_STATUSES);
+export const BookModerationStatusSchema = z.enum(BOOK_MODERATION_STATUSES);
+export const BookModerationActionSchema = z.enum(BOOK_MODERATION_ACTIONS);
+
+function refineSafeText(value: string, ctx: z.RefinementCtx): void {
+  const result = screenTextForSafety(value);
+  if (!result.ok) {
+    ctx.addIssue({ code: 'custom', message: result.message });
+  }
+}
 
 export const BookTitleSchema = z
   .string()
   .trim()
   .min(BOOK_TITLE_MIN_LENGTH, `O título precisa de ao menos ${BOOK_TITLE_MIN_LENGTH} caracteres.`)
-  .max(BOOK_TITLE_MAX_LENGTH, `O título aceita no máximo ${BOOK_TITLE_MAX_LENGTH} caracteres.`);
+  .max(BOOK_TITLE_MAX_LENGTH, `O título aceita no máximo ${BOOK_TITLE_MAX_LENGTH} caracteres.`)
+  .superRefine(refineSafeText);
 
 export const BookContentSchema = z
   .string()
   .trim()
   .min(BOOK_CONTENT_MIN_LENGTH, `Escreva ao menos ${BOOK_CONTENT_MIN_LENGTH} caracteres.`)
-  .max(BOOK_CONTENT_MAX_LENGTH, `O livro aceita no máximo ${BOOK_CONTENT_MAX_LENGTH} caracteres.`);
+  .superRefine(refineSafeText);
 
 export const CreateBookDraftSchema = z
   .object({
@@ -48,6 +63,28 @@ export const SignBookSchema = z
   .strict();
 export type SignBookInput = z.infer<typeof SignBookSchema>;
 
+export const ModerateBookSchema = z
+  .object({
+    action: BookModerationActionSchema,
+    note: z.string().trim().max(BOOK_MODERATION_NOTE_MAX_LENGTH).optional(),
+  })
+  .strict();
+export type ModerateBookInput = z.infer<typeof ModerateBookSchema>;
+
+export const ReportBookSchema = z
+  .object({
+    reason: z
+      .string()
+      .trim()
+      .min(
+        BOOK_REPORT_REASON_MIN_LENGTH,
+        `Descreva o motivo com ao menos ${BOOK_REPORT_REASON_MIN_LENGTH} caracteres.`,
+      )
+      .max(BOOK_REPORT_REASON_MAX_LENGTH),
+  })
+  .strict();
+export type ReportBookInput = z.infer<typeof ReportBookSchema>;
+
 export const ListBooksQuerySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(BOOK_LIST_MAX_LIMIT).default(BOOK_LIST_DEFAULT_LIMIT),
@@ -60,6 +97,9 @@ export const BookSummarySchema = z.object({
   bookId: z.uuid(),
   title: z.string().min(1),
   status: BookStatusSchema,
+  moderationStatus: BookModerationStatusSchema.default('NOT_SUBMITTED'),
+  moderationNote: z.string().nullable().default(null),
+  reportCount: z.number().int().nonnegative().default(0),
   excerpt: z.string(),
   wordCount: z.number().int().nonnegative(),
   revision: z.number().int().min(1),

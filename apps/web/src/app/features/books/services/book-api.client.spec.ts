@@ -12,6 +12,9 @@ function sampleBookDetail() {
     bookId: BOOK_ID,
     title: 'Crônica do Norte',
     status: 'DRAFT' as const,
+    moderationStatus: 'NOT_SUBMITTED' as const,
+    moderationNote: null,
+    reportCount: 0,
     excerpt: 'Era uma vez...',
     wordCount: 3,
     revision: 1,
@@ -48,6 +51,9 @@ describe('BookApiClient', () => {
       bookId: detail.bookId,
       title: detail.title,
       status: detail.status,
+      moderationStatus: detail.moderationStatus,
+      moderationNote: detail.moderationNote,
+      reportCount: detail.reportCount,
       excerpt: detail.excerpt,
       wordCount: detail.wordCount,
       revision: detail.revision,
@@ -111,6 +117,16 @@ describe('BookApiClient', () => {
     expect(delReq.request.method).toBe('DELETE');
     delReq.flush(null);
     await delP;
+
+    const reportP = firstValueFrom(
+      client.reportBook(BOOK_ID, { reason: 'Conteúdo impróprio reportado.' }),
+    );
+    const reportReq = httpMock.expectOne(`/api/v1/books/${BOOK_ID}/report`);
+    expect(reportReq.request.method).toBe('POST');
+    reportReq.flush({ message: 'Denúncia registrada para análise da moderação.' });
+    await expect(reportP).resolves.toMatchObject({
+      message: 'Denúncia registrada para análise da moderação.',
+    });
   });
 
   it('rejects invalid book detail payloads via Zod', async () => {

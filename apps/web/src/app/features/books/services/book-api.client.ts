@@ -6,6 +6,9 @@ import {
   type BookListResponse,
   BookListResponseSchema,
   type CreateBookDraftInput,
+  type GenericMessageResponse,
+  GenericMessageResponseSchema,
+  type ReportBookInput,
   type SignBookInput,
   type UpdateBookDraftInput,
 } from '@covenant/shared';
@@ -56,5 +59,11 @@ export class BookApiClient {
 
   discardDraft(bookId: string): Observable<void> {
     return this.http.delete<void>(bookUrl(bookId));
+  }
+
+  reportBook(bookId: string, input: ReportBookInput): Observable<GenericMessageResponse> {
+    return this.http
+      .post<unknown>(bookUrl(bookId, '/report'), input)
+      .pipe(map((raw) => GenericMessageResponseSchema.parse(raw)));
   }
 }

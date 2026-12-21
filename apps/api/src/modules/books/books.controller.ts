@@ -9,6 +9,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -17,8 +18,12 @@ import {
   type BookListResponse,
   type CreateBookDraftInput,
   CreateBookDraftSchema,
+  type GenericMessageResponse,
+  GenericMessageResponseSchema,
   type ListBooksQuery,
   ListBooksQuerySchema,
+  type ReportBookInput,
+  ReportBookSchema,
   type SignBookInput,
   SignBookSchema,
   type UpdateBookDraftInput,
@@ -29,6 +34,7 @@ import {
   CurrentAccount,
 } from '../../common/decorators/current-account.decorator';
 import { Roles, Scopes } from '../../common/decorators/rbac.decorator';
+import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BooksService } from './books.service';
 
@@ -65,7 +71,27 @@ export class BooksController {
     @CurrentAccount() account: AuthenticatedAccount,
     @Param('id', BOOK_ID_PIPE) id: string,
   ): Promise<BookDetail> {
-    return this.booksService.getBook(account.accountId, id);
+    return this.booksService.getBook(account.accountId, id, account.role);
+  }
+
+  @Scopes('character:read')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post(':id/report')
+  @HttpCode(HttpStatus.OK)
+  async reportBook(
+    @CurrentAccount() account: AuthenticatedAccount,
+    @Param('id', BOOK_ID_PIPE) id: string,
+    @Body(new ZodValidationPipe(ReportBookSchema)) body: ReportBookInput,
+    @Req() req: RequestWithTrace,
+  ): Promise<GenericMessageResponse> {
+    const result = await this.booksService.reportBook(
+      account.accountId,
+      id,
+      body,
+      account.role,
+      req.traceId ?? null,
+    );
+    return GenericMessageResponseSchema.parse(result);
   }
 
   @Scopes('character:write')

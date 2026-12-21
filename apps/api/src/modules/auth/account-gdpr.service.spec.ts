@@ -29,23 +29,30 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
       book: { findMany },
     } as unknown as PrismaService);
 
-    const keys = await repository.findBookContentKeysByAccount(ACCOUNT_ID);
+    const keys =
+      await repository.findUnpublishedBookContentKeysByAccount(ACCOUNT_ID);
 
     expect(keys).toHaveLength(251);
     expect(findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: { authorAccountId: ACCOUNT_ID, id: { gt: 'book-0199' } },
+        where: {
+          authorAccountId: ACCOUNT_ID,
+          status: { not: 'PUBLISHED' },
+          id: { gt: 'book-0199' },
+        },
       }),
     );
   });
 
-  it('deletes the world positions under the same key the world store writes, and every S3 object', async () => {
+  it('deletes the world positions under the same key the world store writes, and every unpublished S3 object', async () => {
     const delKeys = jest.fn().mockResolvedValue(1);
     const deleteObject = jest.fn().mockResolvedValue(undefined);
     const bookKeys = bookRows(251, 0).map((row) => row.contentKey);
     const service = new AccountGdprService(
       {
-        findBookContentKeysByAccount: jest.fn().mockResolvedValue(bookKeys),
+        findUnpublishedBookContentKeysByAccount: jest
+          .fn()
+          .mockResolvedValue(bookKeys),
         deleteAccountById: jest.fn().mockResolvedValue(true),
       } as unknown as AccountRepository,
       { delKeys } as unknown as RedisService,
@@ -137,7 +144,7 @@ function buildHarness() {
   const emitEvent = jest.fn();
   const service = new AccountGdprService(
     {
-      findBookContentKeysByAccount: jest.fn().mockResolvedValue([]),
+      findUnpublishedBookContentKeysByAccount: jest.fn().mockResolvedValue([]),
       deleteAccountById: jest.fn().mockResolvedValue(true),
     } as unknown as AccountRepository,
     { delKeys } as unknown as RedisService,

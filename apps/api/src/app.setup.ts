@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { BOOK_JSON_BODY_LIMIT } from '@covenant/shared';
 import cookieParser from 'cookie-parser';
 import express, {
   type NextFunction,
@@ -57,6 +58,7 @@ export function configureApiApp(app: INestApplication): {
     next();
   });
 
+  app.use('/api/v1/books', express.json({ limit: BOOK_JSON_BODY_LIMIT }));
   app.use(express.json({ limit: '64kb' }));
   app.use(cookieParser());
   app.enableCors({

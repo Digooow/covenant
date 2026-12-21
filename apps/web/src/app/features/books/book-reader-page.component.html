@@ -53,7 +53,9 @@
             }
             @if (canPublish()) {
               <p class="books-state__msg">
-                Assinado e pronto. Ao publicar, qualquer jogador poderá ler este livro.
+                Assinado e pronto. Após publicar, o livro passa a pertencer à biblioteca do
+                servidor, entra na fila de moderação e não pode ser alterado ou excluído sem
+                autorização.
               </p>
               <button
                 type="button"
@@ -61,13 +63,52 @@
                 [disabled]="store.isSubmitting()"
                 (click)="publish()"
               >
-                Publicar no mundo
+                Enviar para moderação e publicar
               </button>
             }
             @if (store.mutationError(); as message) {
               <p class="books-error" role="alert">{{ message }}</p>
             }
           </div>
+        }
+
+        @if (book.status === 'PUBLISHED' && book.moderationNote; as note) {
+          <aside class="cov-glass-card book-actions" aria-label="Nota da moderação">
+            <p class="books-state__msg">Nota da moderação: {{ note }}</p>
+          </aside>
+        }
+
+        @if (canReport()) {
+          <details class="cov-glass-card book-actions">
+            <summary class="book-report__summary">Denunciar conteúdo impróprio</summary>
+            <form class="book-report__form" (submit)="$event.preventDefault(); submitReport()">
+              <label for="book-report-reason" class="book-sheet__meta">
+                Descreva o problema encontrado
+              </label>
+              <textarea
+                id="book-report-reason"
+                class="book-report__textarea"
+                rows="3"
+                maxlength="300"
+                [value]="reportReason()"
+                (input)="updateReportReason($event)"
+                placeholder="Ex.: spam, discurso de ódio ou conteúdo impróprio."
+              ></textarea>
+              <button
+                type="submit"
+                class="cov-btn cov-btn--secondary"
+                [disabled]="store.isSubmitting() || !reportValid()"
+              >
+                Enviar denúncia
+              </button>
+              @if (reportFeedback(); as feedback) {
+                <output class="books-state__msg">{{ feedback }}</output>
+              }
+              @if (store.mutationError(); as message) {
+                <p class="books-error" role="alert">{{ message }}</p>
+              }
+            </form>
+          </details>
         }
       }
     }

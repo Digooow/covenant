@@ -33,6 +33,14 @@ enum BookStatus {
   PUBLISHED
 }
 
+enum BookModerationStatus {
+  NOT_SUBMITTED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
 enum DevkitThreadStatus {
   IDLE
   AWAITING_APPROVAL
@@ -287,27 +295,32 @@ model DevkitKnowledgeChunk {
 }
 
 model Book {
-  id                  String     @id @default(uuid()) @db.Uuid
-  authorAccountId     String     @db.Uuid
-  authorCharacterId   String?    @db.Uuid
-  authorCharacterName String?    @db.VarChar(24)
-  title               String     @db.VarChar(80)
-  status              BookStatus @default(DRAFT)
-  revision            Int        @default(1)
-  contentKey          String     @db.VarChar(256)
-  contentSha256       String     @db.Char(64)
-  contentLength       Int
-  wordCount           Int
-  excerpt             String     @db.VarChar(180)
-  signedAt            DateTime?  @db.Timestamptz(6)
-  publishedAt         DateTime?  @db.Timestamptz(6)
-  createdAt           DateTime   @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime   @updatedAt @db.Timestamptz(6)
+  id                   String               @id @default(uuid()) @db.Uuid
+  authorAccountId      String?              @db.Uuid
+  authorCharacterId    String?              @db.Uuid
+  authorCharacterName  String?              @db.VarChar(24)
+  title                String               @db.VarChar(80)
+  status               BookStatus           @default(DRAFT)
+  moderationStatus     BookModerationStatus @default(NOT_SUBMITTED)
+  moderationNote       String?              @db.VarChar(400)
+  moderatedAt          DateTime?            @db.Timestamptz(6)
+  moderatedByAccountId String?              @db.Uuid
+  reportCount          Int                  @default(0)
+  revision             Int                  @default(1)
+  contentKey           String               @db.VarChar(256)
+  contentSha256        String               @db.Char(64)
+  contentLength        Int
+  wordCount            Int
+  excerpt              String               @db.VarChar(180)
+  signedAt             DateTime?            @db.Timestamptz(6)
+  publishedAt          DateTime?            @db.Timestamptz(6)
+  createdAt            DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime             @updatedAt @db.Timestamptz(6)
 
-  authorAccount   Account    @relation(fields: [authorAccountId], references: [id], onDelete: Cascade)
+  authorAccount   Account?   @relation(fields: [authorAccountId], references: [id], onDelete: SetNull)
   authorCharacter Character? @relation(fields: [authorCharacterId], references: [id], onDelete: SetNull)
 
   @@index([authorAccountId, updatedAt(sort: Desc), id])
-  @@index([status, publishedAt(sort: Desc), id])
+  @@index([status, moderationStatus, publishedAt(sort: Desc), id])
   @@index([authorCharacterId])
 }

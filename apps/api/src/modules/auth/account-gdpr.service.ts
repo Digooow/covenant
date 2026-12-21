@@ -112,7 +112,9 @@ export class AccountGdprService {
     traceId: string | null = null,
   ): Promise<{ readonly message: string }> {
     const bookKeys =
-      await this.accountRepository.findBookContentKeysByAccount(accountId);
+      await this.accountRepository.findUnpublishedBookContentKeysByAccount(
+        accountId,
+      );
     const deleted = await this.accountRepository.deleteAccountById(accountId);
     if (!deleted) {
       throw new UnauthorizedException('Conta não encontrada.');

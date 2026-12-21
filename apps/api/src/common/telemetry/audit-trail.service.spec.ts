@@ -101,7 +101,7 @@ describe('AuditTrailService', () => {
     };
     const repoMock = {
       findExportSnapshotById: jest.fn().mockResolvedValue(accountSnapshot),
-      findBookContentKeysByAccount: jest.fn().mockResolvedValue([]),
+      findUnpublishedBookContentKeysByAccount: jest.fn().mockResolvedValue([]),
       deleteAccountById: jest.fn().mockResolvedValue(true),
     } as unknown as AccountRepository;
 

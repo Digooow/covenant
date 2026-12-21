@@ -1,4 +1,3 @@
-import { BOOK_MAX_DRAFTS_PER_ACCOUNT } from '@covenant/shared';
 import {
   BOOK_FIXTURE_ACCOUNT_ID as ACCOUNT_ID,
   BOOK_FIXTURE_BOOK_ID as BOOK_ID,
@@ -40,7 +39,7 @@ describe('BookRepository', () => {
     repository = new BookRepository(prisma);
   });
 
-  it('pages only published books, newest first', async () => {
+  it('pages only published and moderator-approved books, newest first', async () => {
     prisma.book.findMany.mockResolvedValue([]);
     prisma.book.count.mockResolvedValue(0);
 
@@ -48,7 +47,7 @@ describe('BookRepository', () => {
 
     expect(prisma.book.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: 'PUBLISHED' },
+        where: { status: 'PUBLISHED', moderationStatus: 'APPROVED' },
         take: 5,
         skip: 10,
         orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
@@ -73,59 +72,37 @@ describe('BookRepository', () => {
     });
   });
 
-  it('only reads published books or books owned by the viewer', async () => {
+  it('only reads approved published books, own books, or submitted books for moderators', async () => {
     prisma.book.findFirst.mockResolvedValue(null);
     await repository.findReadable(BOOK_ID, ACCOUNT_ID);
     expect(prisma.book.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           id: BOOK_ID,
-          OR: [{ status: 'PUBLISHED' }, { authorAccountId: ACCOUNT_ID }],
+          OR: [
+            { status: 'PUBLISHED', moderationStatus: 'APPROVED' },
+            { authorAccountId: ACCOUNT_ID },
+          ],
+        },
+      }),
+    );
+
+    await repository.findReadable(BOOK_ID, ACCOUNT_ID, true);
+    expect(prisma.book.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          id: BOOK_ID,
+          OR: [
+            { status: 'PUBLISHED', moderationStatus: 'APPROVED' },
+            { authorAccountId: ACCOUNT_ID },
+            { status: 'PUBLISHED' },
+          ],
         },
       }),
     );
   });
 
-  it('refuses new drafts above the per-account limit', async () => {
-    prisma.book.count.mockResolvedValue(BOOK_MAX_DRAFTS_PER_ACCOUNT);
-    const result = await repository.createDraft({
-      bookId: BOOK_ID,
-      accountId: ACCOUNT_ID,
-      ...SNAPSHOT,
-    });
-    expect(result).toEqual({ status: 'limit_reached' });
-    expect(prisma.book.create).not.toHaveBeenCalled();
-  });
-
-  it('locks the account row before counting drafts', async () => {
-    const order: string[] = [];
-    prisma.$queryRaw.mockImplementation((() => {
-      order.push('lock');
-      return Promise.resolve([{ id: ACCOUNT_ID }]);
-    }) as never);
-    prisma.book.count.mockImplementation((() => {
-      order.push('count');
-      return Promise.resolve(0);
-    }) as never);
-    prisma.book.create.mockResolvedValue(createPersistedBookFixture() as never);
-
-    await repository.createDraft({
-      bookId: BOOK_ID,
-      accountId: ACCOUNT_ID,
-      ...SNAPSHOT,
-    });
-
-    const [strings, lockedId] = prisma.$queryRaw.mock.calls[0] as [
-      TemplateStringsArray,
-      string,
-    ];
-    expect(strings.join('?')).toContain('FOR UPDATE');
-    expect(lockedId).toBe(ACCOUNT_ID);
-    expect(order).toEqual(['lock', 'count']);
-  });
-
-  it('creates drafts inside the limit', async () => {
-    prisma.book.count.mockResolvedValue(0);
+  it('creates drafts without an artificial per-account limit or row lock', async () => {
     prisma.book.create.mockResolvedValue(createPersistedBookFixture() as never);
     const result = await repository.createDraft({
       bookId: BOOK_ID,
@@ -133,6 +110,8 @@ describe('BookRepository', () => {
       ...SNAPSHOT,
     });
     expect(result.status).toBe('applied');
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(prisma.book.count).not.toHaveBeenCalled();
   });
 
   it('updates drafts with an optimistic revision guard', async () => {
@@ -243,19 +222,16 @@ describe('BookRepository', () => {
     expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
   });
 
-  it('publishes signed books and enqueues book.published Outbox event', async () => {
+  it('submits signed books into PENDING_REVIEW without broadcasting before moderation approval', async () => {
     prisma.book.updateMany.mockResolvedValue({ count: 1 });
     prisma.book.findUniqueOrThrow.mockResolvedValue(
       createPersistedBookFixture({
         status: 'PUBLISHED',
+        moderationStatus: 'PENDING_REVIEW',
         authorCharacterName: 'Lyra Norte',
         title: 'Crônicas do Alvor',
       }) as never,
     );
-    prisma.account.findUnique.mockResolvedValue({
-      username: 'kaelnorte',
-    } as never);
-    prisma.outboxEvent.create.mockResolvedValue({} as never);
 
     const result = await repository.publishSigned({
       bookId: BOOK_ID,
@@ -263,17 +239,15 @@ describe('BookRepository', () => {
     });
 
     expect(result.status).toBe('applied');
-    expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        aggregateType: 'Book',
-        aggregateId: BOOK_ID,
-        eventType: 'covenant.world.events.v1',
-        payload: expect.objectContaining({
-          eventType: 'book.published',
-          username: 'kaelnorte',
-        }) as unknown,
-      }) as unknown,
+    expect(prisma.book.updateMany).toHaveBeenCalledWith({
+      where: { id: BOOK_ID, authorAccountId: ACCOUNT_ID, status: 'SIGNED' },
+      data: {
+        status: 'PUBLISHED',
+        moderationStatus: 'PENDING_REVIEW',
+        publishedAt: null,
+      },
     });
+    expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
   });
 
   it('deletes drafts and returns the content key to clean up', async () => {

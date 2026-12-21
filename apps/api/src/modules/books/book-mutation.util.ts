@@ -40,7 +40,7 @@ export function buildBookPublishedOutboxEvent(params: {
 
 export function classifyBookMutationMiss(
   current: { readonly status: string; readonly revision: number } | null,
-  expectedStatus: 'DRAFT' | 'SIGNED',
+  expectedStatus: 'DRAFT' | 'SIGNED' | 'PUBLISHED',
 ): Exclude<BookMutationResult, { readonly status: 'applied' }> {
   if (!current) {
     return { status: 'not_found' };

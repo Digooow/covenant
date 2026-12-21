@@ -3,6 +3,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
   BOOK_FIXTURE_ACCOUNT_ID as ACCOUNT_ID,
@@ -12,6 +13,7 @@ import {
   createPersistedBookFixture,
   sha256Of,
 } from '../../testing/book-fixtures.helper';
+import type { BookModerationRepository } from './book-moderation.repository';
 import type { BookRepository } from './book.repository';
 import { BooksService } from './books.service';
 
@@ -22,7 +24,6 @@ function createRepositoryMock() {
     findPublishedPage: jest.fn(),
     findAuthorPage: jest.fn(),
     findReadable: jest.fn(),
-    countDrafts: jest.fn().mockResolvedValue(0),
     findDraftState: jest
       .fn()
       .mockResolvedValue({ status: 'DRAFT', revision: 1 }),
@@ -36,18 +37,24 @@ function createRepositoryMock() {
 
 describe('BooksService', () => {
   let repository: ReturnType<typeof createRepositoryMock>;
+  let moderationRepository: { incrementReportCount: jest.Mock };
+  let auditTrail: { record: jest.Mock };
   let storage: InMemoryBookContentStorage;
   let logger: { warn: jest.Mock };
   let service: BooksService;
 
   beforeEach(() => {
     repository = createRepositoryMock();
+    moderationRepository = { incrementReportCount: jest.fn() };
+    auditTrail = { record: jest.fn().mockResolvedValue(undefined) };
     storage = new InMemoryBookContentStorage();
     logger = { warn: jest.fn() };
     service = new BooksService(
       repository as unknown as BookRepository,
       storage,
       logger as unknown as StructuredLoggerService,
+      moderationRepository as unknown as BookModerationRepository,
+      auditTrail as unknown as AuditTrailService,
     );
   });
 
@@ -79,22 +86,17 @@ describe('BooksService', () => {
     expect(detail.isOwner).toBe(true);
   });
 
-  it('removes the uploaded object when the draft limit is reached concurrently', async () => {
-    repository.createDraft.mockResolvedValue({ status: 'limit_reached' });
+  it('removes the uploaded object when draft persistence fails', async () => {
+    repository.createDraft.mockRejectedValue(new Error('DB offline'));
 
     await expect(
       service.createDraft(ACCOUNT_ID, { title: 'Título', content: DRAFT_TEXT }),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow('DB offline');
     expect(storage.objects.size).toBe(0);
   });
 
-  it('rejects createDraft and updateDraft before uploading to S3 when pre-validation fails', async () => {
+  it('rejects updateDraft before uploading to S3 when pre-validation fails', async () => {
     const writeSpy = jest.spyOn(storage, 'writeContent');
-    repository.countDrafts.mockResolvedValueOnce(20);
-    await expect(
-      service.createDraft(ACCOUNT_ID, { title: 'Título', content: DRAFT_TEXT }),
-    ).rejects.toThrow(ConflictException);
-
     repository.findDraftState
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ status: 'PUBLISHED', revision: 1 })
@@ -215,10 +217,54 @@ describe('BooksService', () => {
     );
   });
 
-  it('returns 404 for books the viewer cannot read', async () => {
+  it('returns 404 for books the viewer cannot read and passes moderator role', async () => {
     repository.findReadable.mockResolvedValue(null);
     await expect(service.getBook(ACCOUNT_ID, BOOK_ID)).rejects.toThrow(
       NotFoundException,
+    );
+    expect(repository.findReadable).toHaveBeenLastCalledWith(
+      BOOK_ID,
+      ACCOUNT_ID,
+      false,
+    );
+
+    await expect(
+      service.getBook(ACCOUNT_ID, BOOK_ID, 'MODERATOR'),
+    ).rejects.toThrow(NotFoundException);
+    expect(repository.findReadable).toHaveBeenLastCalledWith(
+      BOOK_ID,
+      ACCOUNT_ID,
+      true,
+    );
+  });
+
+  it('records player reports and audits them', async () => {
+    moderationRepository.incrementReportCount.mockResolvedValueOnce({
+      status: 'not_found',
+    });
+    await expect(
+      service.reportBook(ACCOUNT_ID, BOOK_ID, {
+        reason: 'Conteúdo impróprio na página.',
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    moderationRepository.incrementReportCount.mockResolvedValueOnce({
+      status: 'applied',
+      book: createPersistedBookFixture({
+        status: 'PUBLISHED',
+        moderationStatus: 'APPROVED',
+        reportCount: 1,
+      }),
+    });
+    const response = await service.reportBook(ACCOUNT_ID, BOOK_ID, {
+      reason: 'Conteúdo impróprio na página.',
+    });
+    expect(response.message).toContain('Denúncia');
+    expect(auditTrail.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'book.reported',
+        resource: `book:${BOOK_ID}`,
+      }),
     );
   });
 

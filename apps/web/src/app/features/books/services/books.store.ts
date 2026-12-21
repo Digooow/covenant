@@ -151,6 +151,22 @@ export class BooksStore implements OnDestroy {
     }
   }
 
+  async reportActiveBook(reason: string): Promise<string | null> {
+    const current = this.activeBook();
+    if (!current || this.isSubmitting()) {
+      return null;
+    }
+    this.mutationSignal.set({ status: 'submitting' });
+    try {
+      const response = await firstValueFrom(this.api.reportBook(current.bookId, { reason }));
+      this.mutationSignal.set({ status: 'idle' });
+      return response.message;
+    } catch (err) {
+      this.failMutation(err, 'Não foi possível enviar a denúncia.');
+      return null;
+    }
+  }
+
   private async runMutation(
     request$: Observable<BookDetail>,
     fallback: string,

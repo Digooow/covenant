@@ -177,14 +177,17 @@ export class AccountRepository {
     return { ...account, ...collections };
   }
 
-  async findBookContentKeysByAccount(accountId: string): Promise<string[]> {
-    // Paginado: com `take: 200` fixo, os objetos S3 dos livros além do 200º
-    // ficavam órfãos depois da exclusão LGPD.
+  async findUnpublishedBookContentKeysByAccount(
+    accountId: string,
+  ): Promise<string[]> {
+    // Livros PUBLISHED pertencem à biblioteca do servidor e são anonimizados (ON DELETE SET NULL).
+    // Apenas rascunhos/assinados não publicados têm seus objetos S3 removidos na exclusão LGPD.
     const acc: string[] = [];
     const collect = async (after?: string): Promise<void> => {
       const rows = await this.prisma.book.findMany({
         where: {
           authorAccountId: accountId,
+          status: { not: 'PUBLISHED' },
           ...(after && { id: { gt: after } }),
         },
         select: { id: true, contentKey: true },
@@ -201,7 +204,12 @@ export class AccountRepository {
 
   async deleteAccountById(accountId: string): Promise<boolean> {
     try {
-      await this.prisma.account.delete({ where: { id: accountId } });
+      await this.prisma.$transaction(async (tx) => {
+        await tx.book.deleteMany({
+          where: { authorAccountId: accountId, status: { not: 'PUBLISHED' } },
+        });
+        await tx.account.delete({ where: { id: accountId } });
+      });
       return true;
     } catch (error) {
       if (

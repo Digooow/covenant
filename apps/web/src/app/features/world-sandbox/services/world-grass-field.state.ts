@@ -15,7 +15,7 @@ const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
   close: 2,
   near: 4,
   far: 2,
-  horizon: 2,
+  horizon: 4,
 };
 
 export interface ReadyGrassTile {

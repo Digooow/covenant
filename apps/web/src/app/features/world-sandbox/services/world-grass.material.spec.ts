@@ -5,6 +5,7 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { HORIZON_GRASS_PROFILES } from './world-ground-cover.model';
 import {
   createGrassMaterial,
   createLightShaftMaterial,
@@ -114,6 +115,15 @@ describe('Grass material', () => {
     const far = createGrassMaterial(scene, { ...NEAR, name: 'world-grass-far', withActors: false });
     expect(near.options.defines).toContain('#define WITH_ACTORS');
     expect(far.options.defines).not.toContain('#define WITH_ACTORS');
+    dispose();
+  });
+
+  it('widens distant tufts so grass still covers the ground from high up', () => {
+    const { scene, dispose } = createTestScene();
+    createGrassMaterial(scene, NEAR);
+    const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
+    expect(vertex).toContain('farSpread');
+    expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(500);
     dispose();
   });
 

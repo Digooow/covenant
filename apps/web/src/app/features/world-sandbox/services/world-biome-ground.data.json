@@ -1,0 +1,46 @@
+{
+  "floor": {
+    "campo": [],
+    "campoFlorido": [["grama-flores", 0.85]],
+    "floresta": [
+      ["folhas", 0.7],
+      ["musgo", 0.3]
+    ],
+    "bosque": [
+      ["folhas", 0.35],
+      ["grama-flores", 0.15]
+    ],
+    "planicie": [["grama-seca", 0.25]],
+    "capimAlto": [["grama-seca", 0.8]],
+    "pantano": [
+      ["lama", 0.65],
+      ["musgo", 0.45]
+    ],
+    "pedreira": [
+      ["cascalho", 0.45],
+      ["rocha", 0.35],
+      ["chao-pedras", 0.3]
+    ],
+    "deserto": [
+      ["areia", 0.7],
+      ["terra-rachada", 0.6]
+    ],
+    "vulcanico": [
+      ["rocha", 0.7],
+      ["chao-pedras", 0.5],
+      ["cascalho", 0.15]
+    ]
+  },
+  "rockLineM": {
+    "campo": 26,
+    "campoFlorido": 26,
+    "floresta": 26,
+    "bosque": 26,
+    "planicie": 26,
+    "capimAlto": 26,
+    "pantano": 26,
+    "pedreira": 9,
+    "deserto": 9,
+    "vulcanico": 9
+  }
+}

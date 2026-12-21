@@ -66,11 +66,12 @@ describe('Grass scatter model', () => {
     expect(Math.max(...lifts) / Math.min(...lifts)).toBeGreaterThan(2);
   });
 
-  it('packs the close ring with more grass and nothing else', () => {
+  it('packs the close ring with more fine grass and a low mat, and no flowers or herbs', () => {
     const close = scatterGrassTile(layout, meadow, CLOSE_GRASS_PROFILES.ultra);
     const near = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     expect(close.grass.count).toBeGreaterThan(near.grass.count * 1.5);
-    const extras = close.turf.count + close.flowers.count + close.lawnMat.count + close.weeds.count;
+    expect(close.lawnMat.count).toBeGreaterThan(near.lawnMat.count);
+    const extras = close.flowers.count + close.weeds.count + close.clover.count;
     expect(extras + close.seedGrass.count + close.shafts.count).toBe(0);
   });
 

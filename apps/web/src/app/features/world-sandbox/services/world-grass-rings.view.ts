@@ -119,12 +119,19 @@ const CLOSE_LOOK = {
   HIDE_SPAN_M: 5,
 } as const;
 
+/** Achata a malha no eixo vertical: a mesma touceira serve para grama mais baixa. */
+/** Forro bem baixinho (4 a 11 cm) e fino que tampa o chão entre as lâminas, só com o zoom perto. */
+const CLOSE_MAT = { BLADES: 8, WIDEN: 0.6, HEIGHT: 0.3 } as const;
+
+function lowered(geometry: PlantGeometry, share: number): PlantGeometry {
+  geometry.positions.forEach((value, index) => {
+    if (index % 3 === 1) geometry.positions[index] = value * share;
+  });
+  return geometry;
+}
+
 function closeRing(scene: Scene, close: GrassProfile): GrassRing {
   const edge = close.radiusM - CLOSE_LOOK.FADE_IN_M;
-  const geometry = grassClumpGeometry(close.blades, CLOSE_LOOK.WIDEN, 2);
-  geometry.positions.forEach((value, index) => {
-    if (index % 3 === 1) geometry.positions[index] = value * CLOSE_LOOK.HEIGHT;
-  });
   const material = createGrassMaterial(scene, {
     name: 'world-grass-close',
     fade: [-2, -1, edge, close.radiusM - CLOSE_LOOK.FADE_OUT_M],
@@ -132,12 +139,17 @@ function closeRing(scene: Scene, close: GrassProfile): GrassRing {
     flowerKit: false,
     fadeByCamera: true,
   });
+  const fine = grassClumpGeometry(close.blades, CLOSE_LOOK.WIDEN, 2);
+  const mat = grassClumpGeometry(CLOSE_MAT.BLADES, CLOSE_MAT.WIDEN, 1);
   return {
     name: 'close',
     ringIndex: 0,
     profile: close,
     innerM: 0,
-    kits: { grass: tinted(geometry, material) },
+    kits: {
+      grass: tinted(lowered(fine, CLOSE_LOOK.HEIGHT), material),
+      lawnMat: tinted(lowered(mat, CLOSE_MAT.HEIGHT), material),
+    },
   };
 }
 

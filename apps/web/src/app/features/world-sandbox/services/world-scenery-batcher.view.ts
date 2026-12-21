@@ -3,8 +3,8 @@ import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { ChunkKey } from './world-hex-chunk.model';
+import { createBatchMesh } from './world-scenery-batch-mesh';
 import { type SceneryDetail, chunkRing, sceneryDetailFor } from './world-scenery-detail.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import {
@@ -82,32 +82,6 @@ function applyBucketToMesh(
   mesh.freezeWorldMatrix();
   mesh.doNotSyncBoundingInfo = true;
   if (castShadows && bucket.castsShadow) cast(mesh);
-}
-
-function createBatchMesh(template: Mesh, name: string): Mesh | null {
-  const geometry = template.geometry;
-  if (!geometry) return template.clone(name, null, true);
-  const mesh = new Mesh(name, template.getScene());
-  mesh.material = template.material;
-  mesh.sideOrientation = template.sideOrientation;
-  geometry.applyToMesh(mesh);
-  if (template.subMeshes.length > 1 || (template.subMeshes[0]?.materialIndex ?? 0) !== 0) {
-    mesh.subMeshes = [];
-    for (const sub of template.subMeshes) {
-      SubMesh.AddToMesh(
-        sub.materialIndex,
-        sub.verticesStart,
-        sub.verticesCount,
-        sub.indexStart,
-        sub.indexCount,
-        mesh,
-      );
-    }
-  }
-  for (const lod of template.getLODLevels()) {
-    mesh.addLODLevel(lod.distanceOrScreenCoverage, lod.mesh);
-  }
-  return mesh;
 }
 
 function detailFor(state: BatcherState, key: ChunkKey, near: boolean): SceneryDetail {

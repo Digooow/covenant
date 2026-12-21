@@ -7,6 +7,8 @@ export interface PagesFunctionContext {
   readonly env: PagesProxyEnv;
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 function resolveUpstreamOrigin(rawOrigin: string | undefined): URL | null {
   const trimmed = rawOrigin?.trim();
   if (!trimmed) {
@@ -15,7 +17,8 @@ function resolveUpstreamOrigin(rawOrigin: string | undefined): URL | null {
 
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    const isAllowedHttp = parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname);
+    if (parsed.protocol !== 'https:' && !isAllowedHttp) {
       return null;
     }
     return parsed;

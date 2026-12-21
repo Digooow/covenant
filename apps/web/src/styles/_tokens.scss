@@ -137,25 +137,12 @@
     rgba(212, 175, 55, 0.08),
     rgba(11, 13, 17, 0.24) 76%
   );
-  --game-stage-pedestal-glow: rgba(79, 210, 232, 0.35);
   --game-stage-ring: rgba(212, 175, 55, 0.32);
   --game-stage-badge-bg: rgba(14, 17, 24, 0.88);
   --game-stage-control-bg: rgba(18, 22, 30, 0.88);
 
-  --game-holo-surface: rgba(18, 22, 30, 0.8);
-  --game-holo-surface-deep: rgba(12, 15, 22, 0.9);
   --game-holo-border: rgba(212, 175, 55, 0.34);
-  --game-holo-glow: rgba(0, 0, 0, 0.45);
-  --game-holo-beam-core: rgba(79, 210, 232, 0.22);
-  --game-holo-beam-edge: rgba(79, 210, 232, 0);
-  --game-holo-scanline: rgba(212, 175, 55, 0.02);
 
-  --game-char-portrait-bg: radial-gradient(
-    circle at 50% 34%,
-    rgba(30, 36, 48, 0.84),
-    rgba(12, 15, 22, 0.94) 76%
-  );
-  --game-char-portrait-ring: rgba(212, 175, 55, 0.46);
   --game-char-ink-outline: #0b0d11;
   --game-vital-track-bg: #0b0d11;
   --game-vital-hp: #d24a4e;
@@ -182,9 +169,6 @@
   --game-studio-hover-tint: rgba(212, 175, 55, 0.1);
   --game-studio-active-tint: rgba(212, 175, 55, 0.18);
   --game-studio-tooltip-bg: rgba(12, 15, 22, 0.94);
-  --game-studio-cta-bg: rgba(212, 175, 55, 0.24);
-  --game-studio-cta-bg-hover: rgba(212, 175, 55, 0.36);
-  --game-studio-cta-border: rgba(240, 216, 150, 0.62);
   --game-studio-cta-glow: 0 0 24px rgba(212, 175, 55, 0.24);
   --game-studio-text-shadow: 0 2px 10px rgba(8, 10, 14, 0.88);
   --game-studio-track-bg: rgba(255, 255, 255, 0.12);
@@ -227,18 +211,11 @@
 @media (forced-colors: active) {
   :root {
     --game-stage-bg: Canvas;
-    --game-stage-pedestal-glow: Highlight;
     --game-stage-ring: CanvasText;
     --game-stage-badge-bg: Canvas;
     --game-stage-control-bg: ButtonFace;
 
-    --game-holo-surface: Canvas;
-    --game-holo-surface-deep: Canvas;
     --game-holo-border: Highlight;
-    --game-holo-glow: Highlight;
-    --game-holo-beam-core: Highlight;
-    --game-holo-beam-edge: transparent;
-    --game-holo-scanline: transparent;
     --game-hud-vital-pattern: transparent;
     --game-hud-slot-active-glow: none;
 
@@ -253,8 +230,6 @@
     --game-filter-btn-active-bg: Highlight;
     --game-filter-btn-active-ink: HighlightText;
 
-    --game-char-portrait-bg: Canvas;
-    --game-char-portrait-ring: CanvasText;
     --game-char-ink-outline: CanvasText;
     --game-vital-track-bg: Canvas;
     --game-vital-hp: Highlight;
@@ -281,9 +256,6 @@
     --game-studio-hover-tint: ButtonFace;
     --game-studio-active-tint: Highlight;
     --game-studio-tooltip-bg: Canvas;
-    --game-studio-cta-bg: ButtonFace;
-    --game-studio-cta-bg-hover: Highlight;
-    --game-studio-cta-border: Highlight;
     --game-studio-cta-glow: none;
     --game-studio-text-shadow: none;
     --game-studio-track-bg: CanvasText;

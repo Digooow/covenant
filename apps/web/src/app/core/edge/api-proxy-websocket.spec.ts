@@ -93,4 +93,20 @@ describe('Cloudflare Pages proxy (handshake WebSocket)', () => {
     });
     expect(upstream.sent()?.signal).toBeDefined();
   });
+
+  it('rejects non-loopback http upstream origins and allows loopback http for local dev', async () => {
+    const upstream = captureUpstream();
+    const insecure = await proxyToApiOrigin({
+      env: { API_ORIGIN: 'http://api.covenant.test' },
+      request: new Request('https://covenant.test/api/v1/health'),
+    });
+    expect(insecure.status).toBe(503);
+    expect(upstream.sent()).toBeUndefined();
+
+    await proxyToApiOrigin({
+      env: { API_ORIGIN: 'http://127.0.0.1:3000' },
+      request: new Request('http://127.0.0.1:4200/api/v1/health'),
+    });
+    expect(upstream.sent()?.url).toBe('http://127.0.0.1:3000/api/v1/health');
+  });
 });

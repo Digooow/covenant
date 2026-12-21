@@ -17,6 +17,7 @@ import {
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { AppActivityTracker } from '../../infra/app-activity.tracker';
+import { RedisService } from '../../infra/redis.service';
 import { resolveProvidersAvailability } from './account-session-issuer.service';
 import { AccountRepository } from './account.repository';
 import { AuthTokenRepository } from './auth-token.repository';
@@ -26,6 +27,8 @@ const RETENTION_WINDOW_MS = 7 * 86_400_000;
 const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** Checagem barata em memória; a limpeza só roda vencida e com o banco já acordado. */
 const PURGE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+const PURGE_LOCK_KEY = 'maintenance:session_purge:lock';
+const PURGE_LOCK_TTL_SEC = 5 * 60 * 60;
 
 @Injectable()
 export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
@@ -39,6 +42,7 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService<ApiEnvConfig, true>,
     private readonly logger: StructuredLoggerService,
     private readonly activity: AppActivityTracker,
+    private readonly redis: RedisService,
   ) {}
 
   onModuleInit(): void {
@@ -147,6 +151,10 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
     if (!isDue || !this.activity.isWarm(nowMs)) {
       return false;
     }
+    const acquired = await this.acquirePurgeLock();
+    if (!acquired) {
+      return false;
+    }
     this.lastPurgeMs = nowMs;
     await this.runScheduledPurge();
     return true;
@@ -163,14 +171,50 @@ export class SessionManagementService implements OnModuleInit, OnModuleDestroy {
         );
       }
     } catch (error) {
-      this.logger.emitEvent(
-        'warn',
-        `Scheduled purge cycle failed: ${formatUnknownError(error)}`,
-        {
-          context: SessionManagementService.name,
-          errorCode: 'PURGE_EXPIRED_WARN',
-        },
+      await this.releasePurgeLock();
+      this.logPurgeWarn(
+        'Scheduled purge cycle failed',
+        'PURGE_EXPIRED_WARN',
+        error,
       );
     }
+  }
+
+  private async acquirePurgeLock(): Promise<boolean> {
+    try {
+      return await this.redis.setStringNxEx(
+        PURGE_LOCK_KEY,
+        PURGE_LOCK_TTL_SEC,
+        '1',
+      );
+    } catch (error) {
+      this.logPurgeWarn(
+        'Scheduled purge lock unavailable',
+        'PURGE_LOCK_ERROR',
+        error,
+      );
+      return false;
+    }
+  }
+
+  private async releasePurgeLock(): Promise<void> {
+    await this.redis.delKeys(PURGE_LOCK_KEY).catch((error: unknown) => {
+      this.logPurgeWarn(
+        'Scheduled purge lock release failed',
+        'PURGE_LOCK_RELEASE_WARN',
+        error,
+      );
+    });
+  }
+
+  private logPurgeWarn(
+    message: string,
+    errorCode: string,
+    error: unknown,
+  ): void {
+    this.logger.emitEvent('warn', `${message}: ${formatUnknownError(error)}`, {
+      context: SessionManagementService.name,
+      errorCode,
+    });
   }
 }

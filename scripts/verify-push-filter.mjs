@@ -4,11 +4,17 @@ import path from 'node:path';
 import { CHANGE_MODE, resolveChangedAreas } from './ci-changed-areas.mjs';
 import { findExecutable } from './resolve-executable.mjs';
 
-const DOCS_ONLY_STAGES = new Set(['audit:secrets', 'audit:boundaries', 'audit:sonar:loc']);
+const DOCS_ONLY_STAGES = new Set([
+  'audit:secrets',
+  'audit:boundaries',
+  'audit:sonar:loc',
+  'skills:check',
+]);
 const ALWAYS_NON_DOCS_STAGES = new Set([
   'audit:secrets',
   'audit:boundaries',
   'audit:sonar:loc',
+  'skills:check',
   'format:check',
   'audit:duplication',
   'test:quality-gates',

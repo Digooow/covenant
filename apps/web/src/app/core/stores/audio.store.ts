@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import {
   type BackgroundAudioMode,
   BackgroundAudioModeSchema,
@@ -60,7 +60,6 @@ export class AudioStore {
     DEFAULT_BACKGROUND_SFX_MODE,
   );
   private readonly musicSelectionSignal = signal<MusicSelection>(MUSIC_SELECTION_ADAPTIVE);
-  private readonly musicEndBehaviorSignal = signal<MusicEndBehavior>(DEFAULT_MUSIC_END_BEHAVIOR);
   private readonly playerPreferencesSignal = signal<PlayerMusicPreferences>(
     DEFAULT_PLAYER_MUSIC_PREFERENCES,
   );
@@ -73,8 +72,10 @@ export class AudioStore {
   readonly backgroundSfxMode = this.backgroundSfxModeSignal.asReadonly();
   /** `adaptive` segue o diretor musical; um id de faixa fixa a música escolhida pelo jogador. */
   readonly musicSelection = this.musicSelectionSignal.asReadonly();
-  /** `repeat` repete a faixa atual; `advance` avança para a próxima faixa ao terminar. */
-  readonly musicEndBehavior = this.musicEndBehaviorSignal.asReadonly();
+  /** Derivado de `playerPreferences.chilling.playMode` (fonte única de verdade). */
+  readonly musicEndBehavior = computed<MusicEndBehavior>(() =>
+    this.playerPreferencesSignal().chilling.playMode === 'repeat' ? 'repeat' : 'advance',
+  );
   /** Configurações do Player Personalizado (Modo Mapa vs Player, filtros Chilling vs Batalha e bloqueios). */
   readonly playerPreferences = this.playerPreferencesSignal.asReadonly();
 
@@ -108,11 +109,11 @@ export class AudioStore {
     this.musicSelectionSignal.set(
       parseMusicSelection(this.readStorageItem(AUDIO_MUSIC_SELECTION_STORAGE_KEY)),
     );
-    this.musicEndBehaviorSignal.set(
-      parseMusicEndBehavior(this.readStorageItem(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY)),
+    const legacyEndBehavior = parseMusicEndBehavior(
+      this.readStorageItem(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY),
     );
     this.playerPreferencesSignal.set(
-      this.readPlayerPreferences(AUDIO_PLAYER_PREFERENCES_STORAGE_KEY),
+      this.readPlayerPreferences(AUDIO_PLAYER_PREFERENCES_STORAGE_KEY, legacyEndBehavior),
     );
   }
 
@@ -124,12 +125,15 @@ export class AudioStore {
 
   setMusicEndBehavior(behavior: MusicEndBehavior): void {
     const normalized = parseMusicEndBehavior(behavior);
-    this.musicEndBehaviorSignal.set(normalized);
+    const current = this.playerPreferencesSignal();
+    let playMode: MusicPoolPlayMode = 'repeat';
+    if (normalized !== 'repeat') {
+      playMode = current.chilling.playMode === 'shuffle' ? 'shuffle' : 'sequential';
+    }
     this.persistValue(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY, normalized);
-    const playMode: MusicPoolPlayMode = normalized === 'repeat' ? 'repeat' : 'sequential';
     this.updatePlayerPreferences({
-      ...this.playerPreferencesSignal(),
-      chilling: { ...this.playerPreferencesSignal().chilling, playMode },
+      ...current,
+      chilling: { ...current.chilling, playMode },
     });
   }
 
@@ -150,9 +154,10 @@ export class AudioStore {
     };
     this.updatePlayerPreferences(next);
     if (pool === 'chilling') {
-      const syncedBehavior: MusicEndBehavior = playMode === 'repeat' ? 'repeat' : 'advance';
-      this.musicEndBehaviorSignal.set(syncedBehavior);
-      this.persistValue(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY, syncedBehavior);
+      this.persistValue(
+        AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY,
+        playMode === 'repeat' ? 'repeat' : 'advance',
+      );
     }
   }
 
@@ -179,14 +184,12 @@ export class AudioStore {
   resetPlayerPreferences(): void {
     this.musicSelectionSignal.set(MUSIC_SELECTION_ADAPTIVE);
     this.persistValue(AUDIO_MUSIC_SELECTION_STORAGE_KEY, MUSIC_SELECTION_ADAPTIVE);
-    this.setMusicEndBehavior('repeat');
+    this.persistValue(AUDIO_MUSIC_END_BEHAVIOR_STORAGE_KEY, DEFAULT_MUSIC_END_BEHAVIOR);
     this.updatePlayerPreferences(DEFAULT_PLAYER_MUSIC_PREFERENCES);
   }
 
   toggleMusicEndBehavior(): void {
-    const next: MusicEndBehavior =
-      this.musicEndBehaviorSignal() === 'repeat' ? 'advance' : 'repeat';
-    this.setMusicEndBehavior(next);
+    this.setMusicEndBehavior(this.musicEndBehavior() === 'repeat' ? 'advance' : 'repeat');
   }
 
   setBackgroundMusicMode(mode: BackgroundAudioMode): void {
@@ -268,9 +271,18 @@ export class AudioStore {
     this.persistValue(AUDIO_PLAYER_PREFERENCES_STORAGE_KEY, JSON.stringify(sanitized));
   }
 
-  private readPlayerPreferences(key: string): PlayerMusicPreferences {
+  private readPlayerPreferences(
+    key: string,
+    legacyEndBehavior: MusicEndBehavior,
+  ): PlayerMusicPreferences {
     const raw = this.readStorageItem(key);
     if (!raw) {
+      if (legacyEndBehavior === 'advance') {
+        return {
+          ...DEFAULT_PLAYER_MUSIC_PREFERENCES,
+          chilling: { ...DEFAULT_PLAYER_MUSIC_PREFERENCES.chilling, playMode: 'sequential' },
+        };
+      }
       return DEFAULT_PLAYER_MUSIC_PREFERENCES;
     }
     try {

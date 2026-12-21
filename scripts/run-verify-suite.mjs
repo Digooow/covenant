@@ -65,6 +65,7 @@ export const PUSH_WAVES = [
     'audit:secrets',
     'audit:boundaries',
     'audit:sonar:loc',
+    'skills:check',
     'audit:prisma',
     'format:check',
     'audit:deps',
@@ -301,8 +302,9 @@ function selectVerifyWaves(mode, isCi, full, repoRoot) {
   }
   const filtered = filterPushWavesForFiles(waves, changedFiles);
   const totalSelected = filtered.reduce((sum, wave) => sum + wave.length, 0);
+  const totalAll = waves.reduce((sum, wave) => sum + wave.length, 0);
   console.log(
-    `[verify:push] Changed-area filter: ${changedFiles.length} file(s) -> ${totalSelected} stage(s) (pass --full for all 29).`,
+    `[verify:push] Changed-area filter: ${changedFiles.length} file(s) -> ${totalSelected} stage(s) (pass --full for all ${totalAll}).`,
   );
   return filtered;
 }

@@ -164,7 +164,6 @@ export class GameAudioDirectorStore {
         this.audioStore.setPoolPlayMode(pool, 'sequential');
       }
       this.dispatch({ type: 'track.ended' });
-      this.syncPlayerWithCurrentResolution();
       this.unlockFromUserGesture();
       return;
     }
@@ -254,7 +253,6 @@ export class GameAudioDirectorStore {
       this.audioStore.musicSelection() === MUSIC_SELECTION_ADAPTIVE
     ) {
       this.dispatch({ type: 'track.ended' });
-      this.syncPlayerWithCurrentResolution();
       return;
     }
     this.skipToNextTrack();

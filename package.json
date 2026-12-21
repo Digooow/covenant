@@ -69,7 +69,8 @@
   },
   "devDependencies": {
     "eslint-plugin-sonarjs": "^4.2.2",
-    "jscpd": "^5.4.3"
+    "jscpd": "^5.4.3",
+    "prettier": "^3.10.1"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",

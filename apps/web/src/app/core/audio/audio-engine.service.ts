@@ -82,21 +82,31 @@ export class AudioEngineService implements OnDestroy {
 
     const profile = UI_TONE_PROFILES[kind];
     const peakGain = Math.max(0.0002, profile.peakGain * volumeFactor);
+    let osc: OscillatorNode | null = null;
+    let gain: GainNode | null = null;
     try {
       const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = profile.wave;
-      osc.frequency.setValueAtTime(profile.startHz, now);
-      osc.frequency.exponentialRampToValueAtTime(profile.endHz, now + profile.durationSec);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + profile.durationSec);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + profile.durationSec + 0.01);
+      osc = ctx.createOscillator();
+      gain = ctx.createGain();
+      const createdOsc = osc;
+      const createdGain = gain;
+      createdOsc.type = profile.wave;
+      createdOsc.frequency.setValueAtTime(profile.startHz, now);
+      createdOsc.frequency.exponentialRampToValueAtTime(profile.endHz, now + profile.durationSec);
+      createdGain.gain.setValueAtTime(0.0001, now);
+      createdGain.gain.exponentialRampToValueAtTime(peakGain, now + 0.015);
+      createdGain.gain.exponentialRampToValueAtTime(0.0001, now + profile.durationSec);
+      createdOsc.onended = () => {
+        createdOsc.disconnect();
+        createdGain.disconnect();
+      };
+      createdOsc.connect(createdGain);
+      createdGain.connect(ctx.destination);
+      createdOsc.start(now);
+      createdOsc.stop(now + profile.durationSec + 0.01);
     } catch {
+      osc?.disconnect();
+      gain?.disconnect();
       return;
     }
   }

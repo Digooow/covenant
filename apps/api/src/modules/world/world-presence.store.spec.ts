@@ -1,5 +1,9 @@
 import type { RedisService } from '../../infra/redis.service';
-import { WorldPresenceStore, buildPresenceKeys } from './world-presence.store';
+import {
+  WorldPresenceStore,
+  buildPresenceConnectionKey,
+  buildPresenceKeys,
+} from './world-presence.store';
 
 const STATE = {
   accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
@@ -58,6 +62,52 @@ describe('WorldPresenceStore (Redis/Upstash)', () => {
       expect.any(String),
       buildPresenceKeys('porto-alvor'),
       [STATE.accountId],
+    );
+  });
+
+  it('tracks per-connection keys with the map hash tag for multi-replica leave', async () => {
+    const { store, redis } = createStore(1);
+    const connKey = buildPresenceConnectionKey('porto-alvor', STATE.accountId);
+    expect(connKey).toBe(
+      `world:presence:{porto-alvor}:conns:${STATE.accountId}`,
+    );
+
+    await store.registerConnection(
+      'porto-alvor',
+      STATE.accountId,
+      'sock-a',
+      5_000,
+    );
+    expect(redis.evalScript).toHaveBeenLastCalledWith(
+      'world_presence_register_conn',
+      expect.stringContaining('ZREMRANGEBYSCORE'),
+      [connKey],
+      ['sock-a', '5000', '45000'],
+    );
+
+    await expect(
+      store.unregisterConnectionAndRemoveIfLast(
+        'porto-alvor',
+        STATE.accountId,
+        'sock-a',
+        6_000,
+      ),
+    ).resolves.toBe(false);
+
+    redis.evalScript.mockResolvedValueOnce(0);
+    await expect(
+      store.unregisterConnectionAndRemoveIfLast(
+        'porto-alvor',
+        STATE.accountId,
+        'sock-b',
+        6_100,
+      ),
+    ).resolves.toBe(true);
+    expect(redis.evalScript).toHaveBeenLastCalledWith(
+      'world_presence_leave_conn',
+      expect.stringContaining('ZCARD'),
+      [...buildPresenceKeys('porto-alvor'), connKey],
+      ['sock-b', STATE.accountId, '6100', '45000'],
     );
   });
 });

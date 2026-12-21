@@ -46,7 +46,24 @@ describe('AdminService', () => {
       retryFailedOutboxEvent: jest.fn(),
     } as unknown as jest.Mocked<AdminRepository>;
 
+    const store = new Map<string, string>();
     const redis = {
+      getString: jest.fn((key: string) =>
+        Promise.resolve(store.get(key) ?? null),
+      ),
+      getJson: jest.fn((key: string) => {
+        const raw = store.get(key);
+        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
+      }),
+      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
+        store.set(key, JSON.stringify(value));
+        return Promise.resolve();
+      }),
+      incrementCounterWithTtl: jest.fn((key: string) => {
+        const next = Number(store.get(key) ?? '0') + 1;
+        store.set(key, String(next));
+        return Promise.resolve(next);
+      }),
       inspectAdminSummary: jest.fn().mockResolvedValue({
         available: true,
         usedMemoryHuman: '1.2M',
@@ -198,5 +215,41 @@ describe('AdminService', () => {
     expect(auditTrail.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'admin.redis.cache.purged' }),
     );
+  });
+
+  it('shares and invalidates the Redis summary cache across replicas', async () => {
+    const deps = buildDeps();
+    const replicaB = new AdminService(
+      deps.repo,
+      deps.redis,
+      deps.kafka,
+      deps.probes,
+      deps.telemetry,
+      deps.auditTrail,
+    );
+
+    await deps.service.getRedisSummary(
+      ACTOR,
+      { prefix: 'world:', limit: 10 },
+      'trace-a1',
+    );
+    await replicaB.getRedisSummary(
+      ACTOR,
+      { prefix: 'world:', limit: 10 },
+      'trace-b1',
+    );
+    expect(deps.redis.inspectAdminSummary).toHaveBeenCalledTimes(1);
+
+    await deps.service.purgeRedisCache(
+      ACTOR,
+      { confirm: true, prefix: 'world:presence:' },
+      'trace-purge',
+    );
+    await replicaB.getRedisSummary(
+      ACTOR,
+      { prefix: 'world:', limit: 10 },
+      'trace-b2',
+    );
+    expect(deps.redis.inspectAdminSummary).toHaveBeenCalledTimes(2);
   });
 });

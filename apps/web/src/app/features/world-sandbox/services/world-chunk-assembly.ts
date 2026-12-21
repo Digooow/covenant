@@ -56,6 +56,7 @@ export interface LoadedChunk {
   readonly placements: readonly SceneryPlacement[];
   colliders: readonly IDisposable[];
   nearActive: boolean;
+  hasSceneryColliders?: boolean;
 }
 
 export interface ReadyChunkPayload {
@@ -107,10 +108,13 @@ function attachChunkColliders(
   key: ChunkKey,
   heightField: ChunkHeightField,
   placements: readonly SceneryPlacement[],
+  skipScenery = false,
 ): { readonly colliders: IDisposable[]; readonly colliderMs: number } {
   const span = measureWorldPerfSpan('world:chunk-collider', () => [
     ...createHeightFieldCollider(context.scene, heightField),
-    ...buildSceneryColliders(context.scene, placements, `world-${chunkId(key)}-colliders`),
+    ...(skipScenery
+      ? []
+      : buildSceneryColliders(context.scene, placements, `world-${chunkId(key)}-colliders`)),
   ]);
   return { colliders: span.result, colliderMs: span.durationMs };
 }
@@ -153,6 +157,7 @@ export function assembleChunkOnMainThread(
       placements: payload.scenery,
       colliders,
       nearActive: options.near && options.attachNow,
+      hasSceneryColliders: options.near && options.attachNow,
     };
   });
   return { chunk, totalMs, colliderMs };
@@ -171,6 +176,38 @@ export function releaseChunk(batcher: WorldSceneryBatcher, id: string, chunk: Lo
   for (const part of chunk.ground) part.dispose();
 }
 
+function updateChunkNear(
+  opts: {
+    readonly context: StreamerContext;
+    readonly batcher: WorldSceneryBatcher;
+    readonly perf: StreamerPerfCounters;
+    readonly skipSceneryColliders?: boolean;
+  },
+  id: string,
+  chunk: LoadedChunk,
+  shouldBeNear: boolean,
+): void {
+  if (shouldBeNear !== chunk.nearActive) opts.batcher.setChunkNear(id, shouldBeNear);
+  for (const part of chunk.colliders) part.dispose();
+  if (!shouldBeNear) {
+    chunk.colliders = [];
+    chunk.nearActive = false;
+    chunk.hasSceneryColliders = false;
+    return;
+  }
+  const attached = attachChunkColliders(
+    opts.context,
+    chunk.key,
+    chunk.heightField,
+    chunk.placements,
+    opts.skipSceneryColliders,
+  );
+  chunk.colliders = attached.colliders;
+  if (attached.colliderMs > 0) opts.perf.lastColliderMs = attached.colliderMs;
+  chunk.nearActive = true;
+  chunk.hasSceneryColliders = !opts.skipSceneryColliders;
+}
+
 export function syncOneChunkNearState(opts: {
   readonly context: StreamerContext;
   readonly batcher: WorldSceneryBatcher;
@@ -178,27 +215,14 @@ export function syncOneChunkNearState(opts: {
   readonly perf: StreamerPerfCounters;
   readonly center: ChunkKey;
   readonly activeRadiusChunks: number;
+  readonly skipSceneryColliders?: boolean;
 }): boolean {
-  const { context, batcher, loaded, perf, center, activeRadiusChunks } = opts;
-  for (const [id, chunk] of loaded) {
-    const shouldBeNear = isNearActive(center, chunk.key, activeRadiusChunks);
-    if (shouldBeNear === chunk.nearActive) continue;
-    batcher.setChunkNear(id, shouldBeNear);
-    if (shouldBeNear) {
-      const attached = attachChunkColliders(
-        context,
-        chunk.key,
-        chunk.heightField,
-        chunk.placements,
-      );
-      chunk.colliders = attached.colliders;
-      if (attached.colliderMs > 0) perf.lastColliderMs = attached.colliderMs;
-      chunk.nearActive = true;
-      return true;
-    }
-    for (const part of chunk.colliders) part.dispose();
-    chunk.colliders = [];
-    chunk.nearActive = false;
+  for (const [id, chunk] of opts.loaded) {
+    const shouldBeNear = isNearActive(opts.center, chunk.key, opts.activeRadiusChunks);
+    const needsScenery = shouldBeNear && !opts.skipSceneryColliders && !chunk.hasSceneryColliders;
+    if (shouldBeNear === chunk.nearActive && !needsScenery) continue;
+    updateChunkNear(opts, id, chunk, shouldBeNear);
+    if (shouldBeNear) return true;
   }
   return false;
 }

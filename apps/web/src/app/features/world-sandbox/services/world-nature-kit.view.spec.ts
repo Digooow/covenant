@@ -96,7 +96,7 @@ describe('Nature kit', () => {
     dispose();
   });
 
-  it('loads one tree file per detail level: best close, device tier mid, lite far', async () => {
+  it('loads one tree file per detail level: best close, lighter mid, far beyond', async () => {
     const { scene, dispose } = createTestScene();
     const tree = (tier: string) =>
       `/assets/game/models/env/arvores/env_arvore_carvalho-${tier}.glb`;
@@ -105,11 +105,17 @@ describe('Nature kit', () => {
       ultraUrls.push(url);
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
-    expect(ultraUrls).toContain(tree('ultra'));
-    expect(ultraUrls).toContain(tree(TREE_FILE_TIER_BY_DETAIL.ultra.longe));
+    expect(ultraUrls).toEqual(
+      expect.arrayContaining([
+        tree('ultra'),
+        tree(TREE_FILE_TIER_BY_DETAIL.ultra.meio),
+        tree(TREE_FILE_TIER_BY_DETAIL.ultra.longe),
+      ]),
+    );
     expect(ultraUrls).not.toContain(tree('balanced'));
-    expect(ultraKit.close).toBeUndefined();
-    expect(ultraKit.meioMaxRing).toBe(2);
+    expect(ultraKit.close?.tree[0]).not.toBe(ultraKit.tree[0]);
+    expect(ultraKit.lod?.tree[0]).not.toBe(ultraKit.tree[0]);
+    expect(ultraKit.meioMaxRing).toBe(1);
 
     const balancedUrls: string[] = [];
     const balancedKit = await loadNatureKit(scene, 'balanced', (url) => {
@@ -119,7 +125,7 @@ describe('Nature kit', () => {
     expect(balancedUrls).toEqual(
       expect.arrayContaining([
         tree('ultra'),
-        tree('balanced'),
+        tree(TREE_FILE_TIER_BY_DETAIL.balanced.meio),
         tree(TREE_FILE_TIER_BY_DETAIL.balanced.longe),
       ]),
     );

@@ -1,0 +1,54 @@
+{
+  "palettes": {
+    "denteDeLeao": [
+      [1, 0.8, 0.12],
+      [1, 0.88, 0.25]
+    ],
+    "denteDeLeaoSemente": [[1, 1, 1]],
+    "margarida": [[1, 1, 1]],
+    "papoula": [
+      [0.92, 0.16, 0.1],
+      [0.98, 0.42, 0.1]
+    ],
+    "espigaRoxa": [
+      [0.6, 0.32, 0.86],
+      [0.88, 0.42, 0.72],
+      [0.42, 0.48, 0.96]
+    ],
+    "florSilvestre": [
+      [0.95, 0.32, 0.22],
+      [0.98, 0.95, 0.88],
+      [1, 0.82, 0.25],
+      [0.55, 0.65, 1],
+      [0.95, 0.55, 0.75]
+    ],
+    "trevo": [[1, 1, 1]],
+    "tanchagem": [[1, 1, 1]]
+  },
+  "weedPool": [
+    "denteDeLeao",
+    "denteDeLeaoSemente",
+    "margarida",
+    "trevo",
+    "tanchagem",
+    "trevo"
+  ],
+  "bloomPool": [
+    "denteDeLeao",
+    "margarida",
+    "papoula",
+    "espigaRoxa",
+    "florSilvestre",
+    "florSilvestre",
+    "espigaRoxa"
+  ],
+  "rules": {
+    "WEED_BASELINE": 0.24,
+    "SCALE_MIN": 0.9,
+    "SCALE_SPAN": 0.5,
+    "FAR_SCALE": 1.25,
+    "PATCH_M": 6,
+    "PATCH_LOYALTY": 0.7,
+    "SINK_M": 0.02
+  }
+}

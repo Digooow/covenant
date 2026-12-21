@@ -136,6 +136,11 @@ describe('Admin Ops Console API (e2e)', () => {
         delKeys: jest.fn().mockResolvedValue(1),
         addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
         getSetMembers: jest.fn().mockResolvedValue([]),
+        incrementCounterWithTtl: jest.fn((key: string) => {
+          const next = Number(sessionStore.get(key) ?? '0') + 1;
+          sessionStore.set(key, String(next));
+          return Promise.resolve(next);
+        }),
         getJson: jest.fn((key: string) => {
           const raw = sessionStore.get(key);
           return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);

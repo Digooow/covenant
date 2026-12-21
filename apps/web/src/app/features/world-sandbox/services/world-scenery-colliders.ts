@@ -59,15 +59,14 @@ export function buildSceneryColliders(
   const solids = solidPlacements(placements);
   if (solids.length === 0) return [];
   const container = new PhysicsShapeContainer(scene);
+  const pos = new Vector3();
+  const scale = new Vector3();
   for (const placement of solids) {
     const unitShape = sharedUnitCylinder(scene, placement.kind);
     const s = placement.scale;
-    container.addChild(
-      unitShape,
-      new Vector3(placement.x, placement.y, placement.z),
-      undefined,
-      new Vector3(s, s, s),
-    );
+    pos.set(placement.x, placement.y, placement.z);
+    scale.set(s, s, s);
+    container.addChild(unitShape, pos, undefined, scale);
   }
   container.material = {
     friction: WORLD_STATIC_BODY.friction,

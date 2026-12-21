@@ -54,22 +54,39 @@ function readGpuRenderer(engine: Engine, backend: 'WebGPU' | 'WebGL2'): string {
   }
 }
 
+function bufferKey(buffer: unknown): object | null {
+  return buffer && typeof buffer === 'object' ? buffer : null;
+}
+
 function estimateMeshGeometryBytes(scene: Scene): number {
   let geoBytes = 0;
-  const countedGeometries = new Set<number>();
+  const counted = new Set<object>();
   for (const mesh of scene.meshes) {
     const thinCount =
       'thinInstanceCount' in mesh && typeof mesh.thinInstanceCount === 'number'
         ? mesh.thinInstanceCount
         : 0;
     if (thinCount > 0) geoBytes += thinCount * 80;
-    const geomId =
+    const geom =
       'geometry' in mesh
-        ? (mesh as { geometry?: { uniqueId: number } }).geometry?.uniqueId
+        ? (
+            mesh as {
+              geometry?: {
+                getVertexBuffers?: () => Record<
+                  string,
+                  { getIsInstanced?: () => boolean; getWrapperBuffer?: () => unknown }
+                >;
+                getIndexBuffer?: () => unknown;
+              };
+            }
+          ).geometry
         : undefined;
-    if (geomId !== undefined) {
-      if (countedGeometries.has(geomId)) continue;
-      countedGeometries.add(geomId);
+    const posBuf = bufferKey(geom?.getVertexBuffers?.()['position']?.getWrapperBuffer?.());
+    const idxBuf = bufferKey(geom?.getIndexBuffer?.());
+    const key = posBuf ?? idxBuf;
+    if (key) {
+      if (counted.has(key)) continue;
+      counted.add(key);
     }
     geoBytes += mesh.getTotalVertices() * 48 + mesh.getTotalIndices() * 4;
   }

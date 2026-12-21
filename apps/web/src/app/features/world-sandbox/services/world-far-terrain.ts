@@ -4,6 +4,7 @@ import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
 import type { ChunkCoverage } from './world-far-terrain.model';
 import { type FarTerrainContext, FarTerrainRing } from './world-far-terrain.ring';
+import { createHorizonImpostorSystem } from './world-horizon-forest.view';
 import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
 
@@ -22,6 +23,7 @@ export interface WorldFarTerrain {
 export interface WorldFarTerrainOptions {
   readonly pool?: WorldGenPool;
   readonly maxAppliesPerFrame?: number;
+  readonly impostorRevealM?: number;
 }
 
 export function createWorldFarTerrain(
@@ -33,7 +35,11 @@ export function createWorldFarTerrain(
   options: WorldFarTerrainOptions = {},
 ): WorldFarTerrain {
   const pool = options.pool ?? null;
-  const context: FarTerrainContext = { scene, layout, material, pool };
+  const impostors =
+    options.impostorRevealM === undefined
+      ? null
+      : createHorizonImpostorSystem(scene, options.impostorRevealM);
+  const context: FarTerrainContext = { scene, layout, material, pool, impostors };
   const maxAppliesPerFrame =
     options.maxAppliesPerFrame ?? (pool ? FAR_TILE_APPLIES_PER_FRAME : Number.POSITIVE_INFINITY);
   const rings: FarTerrainRing[] = [];
@@ -67,6 +73,7 @@ export function createWorldFarTerrain(
     isSettled: () => rings.every((ring) => ring.isSettled()),
     dispose: () => {
       for (const ring of rings) ring.dispose();
+      impostors?.dispose();
     },
   };
 }

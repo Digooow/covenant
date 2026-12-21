@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-slim AS base
+ARG INCLUDE_DEVKIT_DOCS=false
+
+FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
@@ -60,6 +62,18 @@ RUN ./node_modules/.bin/prisma generate --schema=apps/api/prisma/schema.prisma \
     /app/node_modules/typescript \
     /app/node_modules/@types
 
+FROM base AS devkit-assets-false
+RUN mkdir -p /devkit-assets
+
+FROM base AS devkit-assets-true
+WORKDIR /devkit-assets
+COPY --chown=node:node AGENTS.md README.md ./
+COPY --chown=node:node docs ./docs
+COPY --chown=node:node apps/mcp/README.md ./apps/mcp/README.md
+COPY --chown=node:node apps/web/src/styles/_tokens.scss ./apps/web/src/styles/_tokens.scss
+
+FROM devkit-assets-${INCLUDE_DEVKIT_DOCS} AS devkit-assets
+
 FROM base AS runner
 
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
@@ -79,10 +93,7 @@ COPY --chown=node:node --from=builder /app/apps/mcp/package.json ./apps/mcp/pack
 COPY --chown=node:node --from=builder /app/apps/mcp/dist ./apps/mcp/dist
 COPY --chown=node:node --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --chown=node:node --from=builder /app/apps/api/dist ./apps/api/dist
-COPY --chown=node:node AGENTS.md README.md ./
-COPY --chown=node:node docs ./docs
-COPY --chown=node:node apps/mcp/README.md ./apps/mcp/README.md
-COPY --chown=node:node apps/web/src/styles/_tokens.scss ./apps/web/src/styles/_tokens.scss
+COPY --chown=node:node --from=devkit-assets /devkit-assets/ ./
 
 USER node
 

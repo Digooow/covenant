@@ -17,7 +17,7 @@ import {
 const MATRIX_STRIDE = 16;
 const NEAR_REGION_SPAN_CHUNKS = 2;
 const FAR_REGION_SPAN_CHUNKS = 3;
-const MAX_RECYCLED_PER_TEMPLATE = 4;
+const MAX_RECYCLED_PER_TEMPLATE = 2;
 
 interface StoredChunkScenery {
   readonly key: ChunkKey;

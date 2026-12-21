@@ -25,13 +25,10 @@ import {
 } from './ci-parity-checks.mjs';
 import { enrichRemoteSonarError } from './sonar-quality-gate.mjs';
 import {
-  findAuthHardeningViolations,
-  findBabylonGuardViolations,
-  findDevkitRbacViolations,
   findInfraHardeningViolations,
-  findMcpSandboxViolations,
   validateAuditSecurityInvariants,
 } from './audit-parity-checks.mjs';
+import { validateAuditAstInvariants } from './invariants-audit-checks.mjs';
 import {
   findCodeqlSensitiveAuthMethodNames,
   findInsecureCookieCalls,
@@ -1713,42 +1710,12 @@ test('MEL-16 — CodeQL SAST security invariants (anti-ReDoS logger, literal sec
   );
 });
 
-test('MEL-36..40 — auditoria de segurança (Devkit RBAC+MFA, MCP sandbox, Passkey UV, TOTP 2FA, Compose/Dockerignore, Babylon/deploy)', () => {
+test('MEL-36..40 — auditoria de segurança (Compose/Dockerignore e deploy)', () => {
   assert.deepEqual(validateAuditSecurityInvariants(REPO_ROOT), []);
+  assert.deepEqual(validateAuditAstInvariants(REPO_ROOT), []);
   assert.deepEqual(validateDeployWorkflowAndEdgeConfig(REPO_ROOT), []);
-
-  assert.equal(
-    findDevkitRbacViolations(
-      "@Controller('devkit-agent')",
-      "const PLAYER_BASE_SCOPES = ['world:read', 'devkit:run'];",
-    ).length,
-    3,
-  );
-  assert.equal(
-    findMcpSandboxViolations(
-      'execFile(bin, args, { env: process.env })',
-      'path.join(repoRoot, file)',
-      'fs.writeFileSync(out, svg)',
-    ).length,
-    6,
-  );
-  assert.equal(
-    findAuthHardeningViolations(
-      "userVerification: 'preferred', requireUserVerification: false",
-      "import argon2 from 'argon2'; if (input.currentPassword) return true;",
-      'requireUserVerification: false',
-    ).length,
-    5,
-  );
   assert.equal(
     findInfraHardeningViolations('environment:\n  PORT: 3000', 'node_modules\n').length,
     5,
-  );
-  assert.equal(
-    findBabylonGuardViolations(
-      'scene.enablePhysics(g, plugin);',
-      'void enableStageHavokPhysics(scene);',
-    ).length,
-    2,
   );
 });

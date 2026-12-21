@@ -4,20 +4,21 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, worldSpawnPosition } from '@covenant/shared';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import skyData from './world-sky.data.json';
 
 export function spawnVectorFor(layout: WorldMapLayout): Vector3 {
   const spawn = worldSpawnPosition(layout);
   return new Vector3(spawn.x, spawn.y, spawn.z);
 }
 
-export const WORLD_LIGHTING = {
-  SKY_FILL: 0xe6ecf2,
-  COOL_BOUNCE: 0x9aa3b8,
-  FILL_INTENSITY: 0.8,
-  WARM_KEY: 0xffe5b4,
-  KEY_INTENSITY: 0.8,
-  KEY_DIRECTION: [0.55, -1, 0.45],
-} as const;
+export const WORLD_LIGHTING = skyData.lighting as unknown as {
+  readonly SKY_FILL: number;
+  readonly COOL_BOUNCE: number;
+  readonly FILL_INTENSITY: number;
+  readonly WARM_KEY: number;
+  readonly KEY_INTENSITY: number;
+  readonly KEY_DIRECTION: readonly [number, number, number];
+};
 
 export function addWorldSandboxLights(scene: Scene): DirectionalLight {
   const hemi = new HemisphericLight('world-hemi', new Vector3(0, 1, 0), scene);

@@ -7,6 +7,7 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import foliageData from './world-foliage-shaders.data.json';
 import {
   FOLIAGE_SHADER_NAME,
   PAINTED_TREE_LOOK,
@@ -21,31 +22,16 @@ export interface FoliagePalette {
   readonly light: number;
 }
 
-export const FOLIAGE_PALETTES = {
-  leaf: { shadow: 0x2c5b31, mid: 0x5c9a3c, light: 0xb5d36a },
-  autumn: { shadow: 0x8b4a1c, mid: 0xd9822f, light: 0xf2c55c },
-  pine: { shadow: 0x1f4a2e, mid: 0x3f7a3a, light: 0x8ab35a },
-  grass: { shadow: 0x3f6b2a, mid: 0x6fa13f, light: 0xbcd879 },
-} as const satisfies Record<string, FoliagePalette>;
-
-/** Árvores paradas até o vento global chegar nelas: ele passa a amplitude pelo uniform `wind.y`. */
-export const FOLIAGE_WIND = {
-  SPEED: 1.6,
-  AMPLITUDE_M: 0,
-  SPATIAL_FREQUENCY: 0.35,
-  ALPHA_CUTOFF: 0.28,
-} as const;
-
+export const FOLIAGE_PALETTES = foliageData.palettes as Readonly<
+  Record<
+    'leaf' | 'autumn' | 'pine' | 'grass' | 'straw' | 'reed' | 'withered' | 'neutral',
+    FoliagePalette
+  >
+>;
+export const FOLIAGE_WIND = foliageData.wind;
 const NO_DISTANCE_FADE = new Vector2(1_000_000, 1_000_010);
-
-const NEUTRAL_PALETTE: FoliagePalette = { shadow: 0xffffff, mid: 0xffffff, light: 0xffffff };
-
-export const FOLIAGE_SIGHT = {
-  CLEAR_INNER_M: 2,
-  CLEAR_OUTER_M: 2.8,
-  CAMERA_INNER_M: 1.5,
-  CAMERA_OUTER_M: 2.5,
-} as const;
+const NEUTRAL_PALETTE: FoliagePalette = FOLIAGE_PALETTES.neutral;
+export const FOLIAGE_SIGHT = foliageData.sight;
 
 export function createFoliageMaterial(
   scene: Scene,
@@ -58,27 +44,7 @@ export function createFoliageMaterial(
   ensureFoliageShaderRegistered();
   const material = new ShaderMaterial(name, scene, FOLIAGE_SHADER_NAME, {
     attributes: ['position', 'normal', 'uv'],
-    uniforms: [
-      'world',
-      'viewProjection',
-      'time',
-      'heightM',
-      'wind',
-      'shadowColor',
-      'midColor',
-      'lightColor',
-      'sunDirection',
-      'alphaCutoff',
-      'detail',
-      'cameraPos',
-      'focusPos',
-      'sight',
-      'fadeRange',
-      'fogColor',
-      'fogDensity',
-      'painted',
-      'tintSpread',
-    ],
+    uniforms: foliageData.uniforms,
     samplers: ['leafTexture'],
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;

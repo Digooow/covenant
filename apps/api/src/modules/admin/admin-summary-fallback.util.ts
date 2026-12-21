@@ -25,22 +25,6 @@ export function buildRedisSummaryFallback(): AdminRedisSummaryResponse {
   };
 }
 
-export function putBoundedRedisSummaryCache(
-  cache: Map<string, { expiresAt: number; payload: AdminRedisSummaryResponse }>,
-  cacheKey: string,
-  payload: AdminRedisSummaryResponse,
-  ttlMs: number,
-  maxEntries: number,
-): void {
-  if (cache.size >= maxEntries) {
-    const oldestKey = cache.keys().next().value;
-    if (oldestKey !== undefined) {
-      cache.delete(oldestKey);
-    }
-  }
-  cache.set(cacheKey, { expiresAt: Date.now() + ttlMs, payload });
-}
-
 export function buildReadinessResponse(
   dependencies: Awaited<ReturnType<InfraProbesService['checkAll']>>,
 ): ReadinessResponse {

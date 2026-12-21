@@ -39,7 +39,7 @@ function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: World
   }
 }
 
-function applyChunkStep(state: StreamerState, center: ChunkKey): boolean {
+function applyChunkStep(state: StreamerState, center: ChunkKey, startedAt: number): boolean {
   if (state.pool?.isActive()) {
     enqueueWantedChunks(state, center, state.pool);
     const applyLimit =
@@ -49,6 +49,7 @@ function applyChunkStep(state: StreamerState, center: ChunkKey): boolean {
     const unloadLimit = state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS;
     let appliedAny = false;
     for (let i = 0; i < applyLimit; i += 1) {
+      if (i > 0 && performance.now() - startedAt >= WORLD_STREAMING.FRAME_BUDGET_MS) break;
       const applied = applyReadyChunk({
         context: state.context,
         batcher: state.batcher,
@@ -96,12 +97,18 @@ function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
   );
 }
 
-export function syncChunksAround(state: StreamerState, x: number, z: number): void {
+export function syncChunksAround(
+  state: StreamerState,
+  x: number,
+  z: number,
+  skipSceneryColliders = false,
+): void {
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
   if (canSkipFrame(state, center)) return;
+  const startedAt = performance.now();
   state.batcher.setFocus(center);
-  let didHeavyWork = applyChunkStep(state, center);
+  let didHeavyWork = applyChunkStep(state, center, startedAt);
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
     pending: state.pending,
@@ -109,7 +116,9 @@ export function syncChunksAround(state: StreamerState, x: number, z: number): vo
     onFarChanged: (key) => state.far.markChunkChanged(key),
     center,
     limitChunks: state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS,
-    maxUnloads: state.pool?.isActive() ? 1 : Number.POSITIVE_INFINITY,
+    maxUnloads: state.pool?.isActive()
+      ? WORLD_STREAMING.UNLOADS_PER_FRAME
+      : Number.POSITIVE_INFINITY,
   });
   if (didUnload) didHeavyWork = true;
   if (!didHeavyWork) {
@@ -120,11 +129,16 @@ export function syncChunksAround(state: StreamerState, x: number, z: number): vo
       perf: state.perf,
       center,
       activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
+      skipSceneryColliders,
     });
   }
-  const flushed = didHeavyWork ? 0 : state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME);
+  const hasBudget = () => performance.now() - startedAt < WORLD_STREAMING.FRAME_BUDGET_MS;
+  const flushed =
+    !didHeavyWork || hasBudget()
+      ? state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME)
+      : 0;
   const quiet = !didHeavyWork && flushed === 0;
-  state.far.follow(center, quiet);
+  state.far.follow(center, quiet || hasBudget());
   state.idleCenter = quiet ? center : null;
 }
 

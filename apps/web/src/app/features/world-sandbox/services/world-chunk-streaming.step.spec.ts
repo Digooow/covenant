@@ -21,6 +21,7 @@ function loadedAt(key: ChunkKey): LoadedChunk {
     placements: [],
     colliders: [],
     nearActive: true,
+    hasSceneryColliders: true,
   };
 }
 
@@ -77,7 +78,7 @@ describe('world chunk streaming step', () => {
     expect(state.readyQueue[0]?.id).toBe(chunkId(entry.key));
   });
 
-  it('lets the far rings rebuild only on a quiet frame', () => {
+  it('lets the far rings keep streaming when the frame budget has room', () => {
     const quiet = setup();
     const center = chunkKeyAt(layout, 0, 0);
     quiet.state.loaded.set(chunkId(center), loadedAt(center));
@@ -87,7 +88,7 @@ describe('world chunk streaming step', () => {
     const busy = setup({ flushed: 1 });
     busy.state.loaded.set(chunkId(center), loadedAt(center));
     syncChunksAround(busy.state, 0, 0);
-    expect(busy.far.follow).toHaveBeenCalledWith(center, false);
+    expect(busy.far.follow).toHaveBeenCalledWith(center, true);
   });
 
   it('primes the spawn chunk and starts the far rings around it', () => {

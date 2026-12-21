@@ -1,0 +1,33 @@
+{
+  "colors": {
+    "HORIZON": [0.78, 0.86, 0.88],
+    "ZENITH": [0.36, 0.6, 0.86],
+    "NADIR": [0.62, 0.7, 0.72]
+  },
+  "rules": {
+    "DOME_DIAMETER_M": 2600,
+    "SEGMENTS": 24,
+    "FOG_START_M": 750,
+    "FOG_END_M": 1200,
+    "ZENITH_CURVE": 0.6
+  },
+  "lighting": {
+    "SKY_FILL": 15133938,
+    "COOL_BOUNCE": 10134456,
+    "FILL_INTENSITY": 0.8,
+    "WARM_KEY": 16770484,
+    "KEY_INTENSITY": 0.8,
+    "KEY_DIRECTION": [0.55, -1, 0.45]
+  },
+  "shadows": {
+    "MAP_SIZE": { "ultra": 2048, "balanced": 1024 },
+    "HALF_EXTENT_M": 36,
+    "LIGHT_DISTANCE_M": 60,
+    "DEPTH_RANGE_M": 140,
+    "DARKNESS": 0.35,
+    "BIAS": 0.004,
+    "NORMAL_BIAS": 0.02,
+    "SNAP_STEP_M": 2,
+    "REFRESH_RATE": { "ultra": 2, "balanced": 2 }
+  }
+}

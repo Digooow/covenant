@@ -11,7 +11,8 @@ describe('world-scenery-detail.model', () => {
     expect(sceneryDetailFor(0, 1)).toBe('perto');
     expect(sceneryDetailFor(1, 1)).toBe('meio');
     expect(sceneryDetailFor(2, 1)).toBe('longe');
-    expect(sceneryDetailFor(2, MEIO_MAX_RING.ultra)).toBe('meio');
+    expect(sceneryDetailFor(1, MEIO_MAX_RING.ultra)).toBe('meio');
+    expect(sceneryDetailFor(2, MEIO_MAX_RING.ultra)).toBe('longe');
   });
 
   it('measures rings as the larger chunk offset on either axis', () => {
@@ -19,10 +20,12 @@ describe('world-scenery-detail.model', () => {
     expect(chunkRing({ cx: 0, cz: 0 }, { cx: 0, cz: 0 })).toBe(0);
   });
 
-  it('keeps the device tier as the mid level and never loads heavier trees far away', () => {
-    for (const [tier, byDetail] of Object.entries(TREE_FILE_TIER_BY_DETAIL)) {
-      expect(byDetail.meio).toBe(tier);
-      expect(['lite', 'far']).toContain(byDetail.longe);
+  it('uses ultra close, lighter mid, and far trees across outer rings', () => {
+    const rank = { far: 0, lite: 1, balanced: 2, ultra: 3 } as const;
+    for (const byDetail of Object.values(TREE_FILE_TIER_BY_DETAIL)) {
+      expect(rank[byDetail.meio]).toBeLessThanOrEqual(rank[byDetail.perto]);
+      expect(rank[byDetail.longe]).toBeLessThanOrEqual(rank[byDetail.meio]);
+      expect(byDetail.longe).toBe('far');
     }
   });
 });

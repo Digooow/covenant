@@ -44,7 +44,7 @@ export interface WorldGround {
   readonly warmShaders?: () => void;
   /** Monta já o pedaço (malha + colisor) sob um ponto, para um pouso longe não cair no vazio. */
   readonly primeAt?: (x: number, z: number) => void;
-  readonly follow: (x: number, z: number) => void;
+  readonly follow: (x: number, z: number, skipSceneryColliders?: boolean) => void;
   readonly perfStats?: () => WorldStreamerPerfStats;
   readonly resetPerf?: () => void;
   readonly workerStats?: () => readonly WorldGenWorkerStat[];
@@ -238,8 +238,9 @@ export function bindWorldFrameStep(
     const avatar = local.current();
     poseLocalAvatar(avatar, frame, reducedMotion());
     followCamera.follow(avatar.root.position, dtSec);
+    const skipColliders = flight?.active === true && (flight.noclip || flight.speedMultiplier > 2);
     const groundStart = performance.now();
-    ground.follow(frame.position.x, frame.position.z);
+    ground.follow(frame.position.x, frame.position.z, skipColliders);
     const groundMs = performance.now() - groundStart;
     shadows.follow(frame.position.x, frame.position.y, frame.position.z);
     const nearby = exchangeWithPeers(

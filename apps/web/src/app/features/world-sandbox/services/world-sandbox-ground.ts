@@ -68,8 +68,8 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
     warmShaders: () => {
       if (state.kit && !state.disposed && !scene.isDisposed) warmNatureKitShaders(scene, state.kit);
     },
-    follow: (x, z) => {
-      streamer.update(x, z);
+    follow: (x, z, skipSceneryColliders) => {
+      streamer.update(x, z, skipSceneryColliders);
       grass.update(x, z);
       water.follow(x, z);
     },

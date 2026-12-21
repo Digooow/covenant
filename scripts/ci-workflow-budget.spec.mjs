@@ -363,9 +363,32 @@ test('pipeline speed guards: parallel CI static checks, zero-npm-ci Sonar job, s
   assert.ok(deployYml.includes('cache-to: type=gha,scope=api-image,mode=max'));
   assert.ok(!deployYml.includes('npm ci --workspace=covenant-api'));
   assert.ok(deployYml.includes('az extension show --name containerapp'));
+  assert.ok(deployYml.includes('npm pack prisma@6.19.3'));
+  assert.ok(deployYml.includes('Prisma tarball integrity mismatch'));
+  assert.ok(deployYml.includes('az extension add --name containerapp --version 1.3.0b6 --yes'));
+  assert.ok(deployYml.includes('az config set extension.use_dynamic_install=no'));
   assert.ok(deployYml.includes("if: github.event_name == 'workflow_dispatch'"));
 
-  assert.ok(dockerfile.includes('FROM node:22-slim AS base'));
+  const composeYml = fs.readFileSync(
+    path.join(REPO_ROOT, 'infra', 'docker', 'docker-compose.yml'),
+    'utf8',
+  );
+  const unpinnedComposeImages = composeYml
+    .split(/\r?\n/)
+    .map((line) => /^\s*image:\s*(\S+)/.exec(line)?.[1])
+    .filter((img) => img && img !== 'covenant-api:local' && !/@sha256:[0-9a-f]{64}$/.test(img));
+  assert.deepEqual(unpinnedComposeImages, []);
+  for (const service of ['redpanda-console:', 'promtail:', 'datadog-agent:']) {
+    assert.ok(composeYml.includes(service), `docker-compose.yml missing ${service}`);
+  }
+  assert.ok(composeYml.includes('http://127.0.0.1:8080/admin/health'));
+  assert.ok(composeYml.includes('http://127.0.0.1:9080/metrics'));
+  assert.ok(composeYml.includes('"agent", "health", "-t", "5"'));
+  assert.ok(composeYml.includes('INCLUDE_DEVKIT_DOCS: ${DEVKIT_AGENT_ENABLED:-false}'));
+
+  assert.match(dockerfile, /FROM node:22-slim@sha256:[0-9a-f]{64} AS base/);
+  assert.ok(dockerfile.includes('ARG INCLUDE_DEVKIT_DOCS=false'));
+  assert.ok(dockerfile.includes('FROM devkit-assets-${INCLUDE_DEVKIT_DOCS} AS devkit-assets'));
   assert.ok(dockerfile.includes('/app/node_modules/prisma'));
   const prodInstallIdx = dockerfile.indexOf('npm ci --omit=dev');
   const prismaCopyIdx = dockerfile.indexOf('COPY apps/api/prisma/ apps/api/prisma/');

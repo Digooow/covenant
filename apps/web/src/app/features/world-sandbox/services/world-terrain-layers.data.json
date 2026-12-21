@@ -1,0 +1,45 @@
+{
+  "layers": [
+    "grama",
+    "terra",
+    "rocha",
+    "areia",
+    "caminho",
+    "chao-pedras",
+    "cascalho",
+    "folhas",
+    "musgo",
+    "grama-seca",
+    "terra-rachada",
+    "lama",
+    "grama-flores"
+  ],
+  "splatAttributes": [
+    { "name": "splat", "varying": "vSplat", "layers": ["terra", "rocha", "areia", "caminho"] },
+    {
+      "name": "splatB",
+      "varying": "vSplatB",
+      "layers": ["chao-pedras", "cascalho", "folhas", "musgo"]
+    },
+    {
+      "name": "splatC",
+      "varying": "vSplatC",
+      "layers": ["grama-seca", "terra-rachada", "lama", "grama-flores"]
+    }
+  ],
+  "tileMetres": {
+    "grama": 4,
+    "terra": 4,
+    "rocha": 6,
+    "areia": 5,
+    "caminho": 3.5,
+    "chao-pedras": 3.5,
+    "cascalho": 3,
+    "folhas": 4,
+    "musgo": 4,
+    "grama-seca": 4,
+    "terra-rachada": 5,
+    "lama": 4,
+    "grama-flores": 4
+  }
+}

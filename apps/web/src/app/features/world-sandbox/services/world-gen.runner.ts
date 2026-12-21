@@ -1,5 +1,9 @@
 import { getWorldMapLayout } from '@covenant/shared';
-import { buildFarTerrainTileFromMask, withBorderSkirts } from './world-far-terrain.model';
+import {
+  buildFarImpostors,
+  buildFarTerrainTileFromMask,
+  withBorderSkirts,
+} from './world-far-terrain.model';
 import { scatterGrassTile } from './world-grass-scatter.model';
 import {
   CLOSE_GRASS_PROFILES,
@@ -43,11 +47,15 @@ export function executeWorldGenRequest(request: WorldGenRequest): WorldGenRespon
       request.openMask,
       request.openCount,
     );
+    const impostors = surface
+      ? buildFarImpostors(layout, request.level, request.tile, request.openMask, surface.positions)
+      : null;
     return {
       id: request.id,
       kind: 'farTile',
       durationMs: performance.now() - startedAt,
       surface,
+      impostors,
     };
   }
   const profile = RING_PROFILES[request.ring][request.tier];

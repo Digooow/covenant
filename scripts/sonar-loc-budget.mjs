@@ -11,6 +11,7 @@ const PROPERTIES_FILE = '.sonarcloud.properties';
 
 export const SONAR_FREE_PLAN_LOC_LIMIT = 50_000;
 export const SONAR_LOC_BUDGET = 49_600;
+export const SONAR_PRIVATE_PLAN_ENV = 'SONAR_ENFORCE_LOC_BUDGET';
 const GIT_LS_FILES_MAX_BUFFER = 16 * 1024 * 1024;
 
 const BLOCK_COMMENT_SYNTAX = {
@@ -119,16 +120,36 @@ export function estimateSonarLinesOfCode(repoRoot = REPO_ROOT) {
   return { total, totalsByLanguage };
 }
 
+export function evaluateSonarLocBudget(total, options = {}) {
+  const enforce = options.enforce ?? false;
+  const budget = options.budget ?? SONAR_LOC_BUDGET;
+  const exceeded = total > budget;
+  return {
+    total,
+    budget,
+    enforce,
+    ok: !enforce || !exceeded,
+    exceeded,
+  };
+}
+
 function runCli() {
   const { total, totalsByLanguage } = estimateSonarLinesOfCode();
+  const enforce = process.env[SONAR_PRIVATE_PLAN_ENV] === 'true';
+  const result = evaluateSonarLocBudget(total, { enforce });
   const breakdown = [...totalsByLanguage.entries()]
     .sort((left, right) => right[1] - left[1])
     .map(([extension, lines]) => `${extension}=${lines}`)
     .join(' ');
-  console.log(`[sonar-loc] Estimativa de linhas de código analisadas: ${total} (${breakdown})`);
-  if (total > SONAR_LOC_BUDGET) {
+  const modeLabel = enforce
+    ? `orçamento privado=${result.budget}`
+    : `repositório público — sem teto de ${SONAR_FREE_PLAN_LOC_LIMIT} LOC no SonarCloud Free`;
+  console.log(
+    `[sonar-loc] Estimativa de linhas de código analisadas: ${total} (${breakdown}; ${modeLabel})`,
+  );
+  if (!result.ok) {
     console.error(
-      `[sonar-loc] Acima do orçamento de ${SONAR_LOC_BUDGET} linhas (limite do plano Free: ${SONAR_FREE_PLAN_LOC_LIMIT}). Exclua só código gerado, dados ou assets em ${PROPERTIES_FILE}.`,
+      `[sonar-loc] Acima do orçamento privado de ${result.budget} linhas (limite Free privado: ${SONAR_FREE_PLAN_LOC_LIMIT}).`,
     );
     process.exitCode = 1;
   }

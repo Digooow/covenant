@@ -175,7 +175,7 @@ export async function loadNatureKit(
 ): Promise<NatureKit> {
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
   const byDetail = TREE_FILE_TIER_BY_DETAIL[tier];
-  const fileTiers = [...new Set([tier, byDetail.perto, byDetail.longe])];
+  const fileTiers = [...new Set([tier, byDetail.perto, byDetail.meio, byDetail.longe])];
   const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
   const jobs = [...loaded].flatMap(([fileTier, meshes]) =>
     models
@@ -189,15 +189,15 @@ export async function loadNatureKit(
     for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
   }
-  const base = loaded.get(tier) as Map<NatureModel, Mesh>;
+  const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;
   const groupFor = (fileTier: TreeFileTier) => {
-    const meshes = fileTier === tier ? undefined : loaded.get(fileTier);
-    return meshes && catalogFrom((model) => (meshes.get(model) ?? base.get(model)) as Mesh);
+    const meshes = loaded.get(fileTier);
+    return catalogFrom((model) => (meshes?.get(model) ?? tierBase.get(model)) as Mesh);
   };
   const kit: NatureKit = {
-    ...catalogFrom((model) => base.get(model) as Mesh),
-    close: groupFor(byDetail.perto),
-    lod: groupFor(byDetail.longe),
+    ...groupFor(byDetail.meio),
+    close: byDetail.perto === byDetail.meio ? undefined : groupFor(byDetail.perto),
+    lod: byDetail.longe === byDetail.meio ? undefined : groupFor(byDetail.longe),
     meioMaxRing: MEIO_MAX_RING[tier],
   };
   for (const [kind, [startM, endM]] of Object.entries(NATURE_FADE_RANGES_M)) {

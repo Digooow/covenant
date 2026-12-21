@@ -18,6 +18,13 @@ import {
   findWorldSyncSlotReservationViolations,
   validateProductionInvariants,
 } from './invariants-parity-checks.mjs';
+import {
+  findAuthHardeningViolations,
+  findBabylonGuardViolations,
+  findDevkitRbacViolations,
+  findMcpSandboxViolations,
+  validateAuditAstInvariants,
+} from './invariants-audit-checks.mjs';
 import { checkTypeScriptParity } from './sonar-ts-parity.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -132,5 +139,30 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
       'class Bridge { private readonly configuredMode = "stdio"; private activeMode = "in-memory"; getTransportMode() { return this.activeMode; } }',
     ).length,
     0,
+  );
+  assert.deepEqual(validateAuditAstInvariants(REPO_ROOT), []);
+  assert.equal(
+    findAuthHardeningViolations(
+      "const o = { userVerification: 'required', requireUserVerification: true };",
+      '// nota: não usar argon2 nem currentPassword aqui',
+      'const opts = { requireUserVerification: true };',
+    ).length,
+    0,
+  );
+  assert.equal(
+    findDevkitRbacViolations(
+      "@Controller('x')",
+      "const PLAYER_BASE_SCOPES = ['devkit:run'] as const;",
+    ).length,
+    3,
+  );
+  assert.equal(
+    findMcpSandboxViolations('exec(x, { env: process.env })', 'ok', 'write()').length,
+    6,
+  );
+  assert.equal(
+    findBabylonGuardViolations('scene.enablePhysics();', 'void enableStageHavokPhysics(scene);')
+      .length,
+    2,
   );
 });

@@ -4,22 +4,14 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Scene } from '@babylonjs/core/scene';
+import skyData from './world-sky.data.json';
 
 type Rgb = readonly [number, number, number];
-
-export const WORLD_SKY_COLORS = {
-  HORIZON: [0.78, 0.86, 0.88],
-  ZENITH: [0.36, 0.6, 0.86],
-  NADIR: [0.62, 0.7, 0.72],
-} as const satisfies Record<string, Rgb>;
-
-export const WORLD_SKY_RULES = {
-  DOME_DIAMETER_M: 2600,
-  SEGMENTS: 24,
-  FOG_START_M: 750,
-  FOG_END_M: 1200,
-  ZENITH_CURVE: 0.6,
-} as const;
+export const WORLD_SKY_COLORS = skyData.colors as unknown as Record<
+  'HORIZON' | 'ZENITH' | 'NADIR',
+  Rgb
+>;
+export const WORLD_SKY_RULES = skyData.rules;
 
 function blend(a: Rgb, b: Rgb, t: number): Rgb {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

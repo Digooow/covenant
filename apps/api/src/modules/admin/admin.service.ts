@@ -44,22 +44,16 @@ import {
   buildKafkaSummaryFallback,
   buildReadinessResponse,
   buildRedisSummaryFallback,
-  putBoundedRedisSummaryCache,
 } from './admin-summary-fallback.util';
 
-const REDIS_SUMMARY_CACHE_TTL_MS = 30_000;
-const MAX_REDIS_SUMMARY_CACHE_ENTRIES = 32;
+const REDIS_SUMMARY_CACHE_TTL_SEC = 30;
+const REDIS_SUMMARY_VERSION_TTL_SEC = 60 * 60 * 24 * 30;
+const REDIS_SUMMARY_VERSION_KEY = 'admin:cache:redis_summary:ver';
+const REDIS_SUMMARY_CACHE_PREFIX = 'admin:cache:redis_summary:';
 const KAFKA_SUMMARY_TIMEOUT_MS = 3_000;
-
-interface CachedRedisEntry {
-  readonly expiresAt: number;
-  readonly payload: AdminRedisSummaryResponse;
-}
 
 @Injectable()
 export class AdminService {
-  private readonly redisSummaryCache = new Map<string, CachedRedisEntry>();
-
   constructor(
     private readonly adminRepository: AdminRepository,
     private readonly redis: RedisService,
@@ -157,7 +151,18 @@ export class AdminService {
     traceId: string | null,
   ): Promise<AdminRedisPurgeResponse> {
     const unlinkedCount = await this.redis.unlinkCachePrefix(input.prefix);
-    this.redisSummaryCache.clear();
+    await this.redis
+      .incrementCounterWithTtl(
+        REDIS_SUMMARY_VERSION_KEY,
+        REDIS_SUMMARY_VERSION_TTL_SEC,
+      )
+      .catch((error: unknown) => {
+        this.logger?.emitEvent(
+          'warn',
+          `Admin Redis cache invalidation failed: ${formatUnknownError(error)}`,
+          { context: AdminService.name, errorCode: 'ADMIN_REDIS_CACHE_WARN' },
+        );
+      });
     await this.recordAudit(
       actor,
       'admin.redis.cache.purged',
@@ -217,25 +222,30 @@ export class AdminService {
   private async readRedisSummarySafe(
     query: AdminRedisQuery,
   ): Promise<AdminRedisSummaryResponse> {
-    const cacheKey = `${query.prefix}:${query.limit}`;
-    const cached = this.redisSummaryCache.get(cacheKey);
-    const isFresh = (cached?.expiresAt ?? 0) > Date.now();
-    if (cached && isFresh) {
-      return cached.payload;
-    }
-
     try {
+      const version =
+        (await this.redis.getString(REDIS_SUMMARY_VERSION_KEY)) ?? '0';
+      const cacheKey = `${REDIS_SUMMARY_CACHE_PREFIX}v${version}:${query.prefix}:${query.limit}`;
+      const cached =
+        await this.redis.getJson<AdminRedisSummaryResponse>(cacheKey);
+      const parsedCache = AdminRedisSummaryResponseSchema.safeParse(cached);
+      if (parsedCache.success) {
+        return parsedCache.data;
+      }
+
       const payload = await this.redis.inspectAdminSummary(
         ADMIN_REDIS_ALLOWED_PREFIXES,
         query,
       );
-      putBoundedRedisSummaryCache(
-        this.redisSummaryCache,
-        cacheKey,
-        payload,
-        REDIS_SUMMARY_CACHE_TTL_MS,
-        MAX_REDIS_SUMMARY_CACHE_ENTRIES,
-      );
+      await this.redis
+        .setJsonEx(cacheKey, REDIS_SUMMARY_CACHE_TTL_SEC, payload)
+        .catch((error: unknown) => {
+          this.logger?.emitEvent(
+            'warn',
+            `Admin Redis cache write failed: ${formatUnknownError(error)}`,
+            { context: AdminService.name, errorCode: 'ADMIN_REDIS_CACHE_WARN' },
+          );
+        });
       return payload;
     } catch (error) {
       this.logger?.emitEvent(

@@ -21,6 +21,7 @@ import {
   findOtpPreIncrementViolations,
   findPasskeyAndOAuthViolations,
 } from './invariants-domain-checks.mjs';
+import { validateAuditAstInvariants } from './invariants-audit-checks.mjs';
 
 export {
   findChangedAreasWorkflowRunViolations,
@@ -285,6 +286,7 @@ export function validateProductionInvariants(repoRoot) {
     ...findMfaPreIncrementViolations(contents.mfaLockout, contents.mfaTotp),
     ...findCryptoEnvelopeValidationViolations(contents.cryptoService),
     ...findChangedAreasWorkflowRunViolations(contents.changedAreas),
+    ...validateAuditAstInvariants(repoRoot),
     ...shimViolations,
   ];
 }

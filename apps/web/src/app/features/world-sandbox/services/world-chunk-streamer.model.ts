@@ -19,16 +19,17 @@ export const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
   UNLOAD_MARGIN_CHUNKS: 1,
   ACTIVE_PHYSICS_RADIUS_CHUNKS: 1,
-  BUILDS_PER_FRAME: 1,
+  BUILDS_PER_FRAME: 2,
   WARMUP_CHUNKS: 9,
-  WARMUP_APPLIES_PER_FRAME: 1,
-  FRAME_BUDGET_MS: 2,
-  SCENERY_FLUSHES_PER_FRAME: 1,
+  WARMUP_APPLIES_PER_FRAME: 2,
+  FRAME_BUDGET_MS: 2.5,
+  SCENERY_FLUSHES_PER_FRAME: 2,
+  UNLOADS_PER_FRAME: 2,
 } as const;
 
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
-  readonly update: (x: number, z: number) => void;
+  readonly update: (x: number, z: number, skipSceneryColliders?: boolean) => void;
   readonly loadedCount: () => number;
   readonly farTileCount: () => number;
   readonly perfStats: () => WorldStreamerPerfStats;

@@ -10,6 +10,7 @@ import {
   isLocomotionCycleClip,
 } from '../../../core/engine-ports/character-kit/character-clip-cadence';
 import type { WorldMoveInputState } from '../../../core/engine-ports/world-sandbox.port';
+import movementData from './chibi-locomotion.data.json';
 
 export interface DashAxis {
   readonly forward: number;
@@ -36,35 +37,11 @@ export const IDLE_CHIBI_INPUT: ChibiInputState = {
 };
 
 export const CHIBI_MOVEMENT = {
-  HEIGHT_M: 1.75,
-  CAPSULE_RADIUS_M: 0.3,
+  ...movementData,
   WALK_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_WALK_SPEED_MPS * 0.9,
   RUN_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_RUN_SPEED_MPS * 0.9,
   SPRINT_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_SPRINT_SPEED_MPS * 0.9,
-  DASH_SPEED_MPS: 15,
-  DASH_DURATION_SEC: 0.16,
-  DASH_COOLDOWN_SEC: 0.5,
-  GROUND_ACCEL_MPS2: 28,
-  GROUND_DECEL_MPS2: 40,
-  AIR_CONTROL_FACTOR: 0.45,
-  JUMP_SPEED_MPS: 5.2,
-  RISE_GRAVITY_MPS2: 13.5,
-  FALL_GRAVITY_MPS2: 22,
   MAX_FALL_SPEED_MPS: WORLD_SYNC_LIMITS.MAX_VERTICAL_SPEED_MPS * 0.9,
-  COYOTE_SEC: 0.1,
-  JUMP_BUFFER_SEC: 0.12,
-  GROUND_STICK_SPEED_MPS: 3,
-  MAX_STEP_HEIGHT_M: 0.35,
-  TURN_RATE_PER_SEC: 18,
-  MOVING_THRESHOLD_MPS: 0.15,
-  RUN_THRESHOLD_MPS: 3,
-  SPRINT_THRESHOLD_MPS: 9.2,
-  /** Até aqui o clipe é `walk`; acima, a passada curta do andar teria de tocar rápido demais. */
-  WALK_CLIP_MAX_MPS: 1.8,
-  /** Daqui para cima o clipe é `sprint` (correr normal já passa da passada do `run`). */
-  SPRINT_CLIP_MIN_MPS: 6,
-  MIN_PLAYBACK_SCALE: 0.7,
-  MAX_PLAYBACK_SCALE: 2.2,
 } as const;
 
 const TAU = Math.PI * 2;

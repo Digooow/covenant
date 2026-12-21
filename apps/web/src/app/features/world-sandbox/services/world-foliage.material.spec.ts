@@ -41,7 +41,7 @@ describe('Foliage material', () => {
   it('keeps the alpha cutoff and the sway amplitude in a sane range', () => {
     expect(FOLIAGE_WIND.ALPHA_CUTOFF).toBeGreaterThan(0);
     expect(FOLIAGE_WIND.ALPHA_CUTOFF).toBeLessThan(1);
-    expect(FOLIAGE_WIND.AMPLITUDE_M).toBeLessThan(0.2);
+    expect(FOLIAGE_WIND.AMPLITUDE_M).toBe(0);
   });
 
   it('ticks the wind clock before each render and stops when disposed', async () => {

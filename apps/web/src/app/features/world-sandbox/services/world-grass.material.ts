@@ -9,6 +9,7 @@ import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
+import { GRASS_WIND_GLSL, applyGrassWind, stepGrassWind } from './world-wind.model';
 
 export const GRASS_LOOK = {
   BASE: '#2a5f1f',
@@ -24,6 +25,10 @@ export interface GrassMaterialOptions {
   readonly flowerKit: boolean;
   /** Folhagem rasteira: dobra bem menos com o vento, para a folha deitada não esticar. */
   readonly stiff?: boolean;
+  /** `fade` medido da câmera (3D), não do herói: a grama fina só existe com o zoom perto. */
+  readonly fadeByCamera?: boolean;
+  /** Some a menos de [início, fim] m da câmera, onde a grama fina assume. */
+  readonly cameraFade?: readonly [number, number];
 }
 
 const GRASS_VERTEX = `
@@ -43,6 +48,7 @@ uniform vec3 focusPos;
 uniform vec4 fade;
 uniform float edgeBlend;
 uniform vec2 windBend;
+uniform vec2 cameraFade;
 varying float vHeight;
 varying float vHead;
 varying vec4 vTint;
@@ -50,12 +56,19 @@ varying vec3 vNormal;
 varying float vDist;
 varying float vEdge;
 varying vec2 vRoot;
+${GRASS_WIND_GLSL}
 void main(void) {
   #include<instancesVertex>
   vec3 root = finalWorld[3].xyz;
   float radialJitter = (fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 18.0;
+  float camDist = max(0.0, distance(root, cameraPos) + radialJitter * 0.2);
+#ifdef CAMERA_FADE
+  float dist = camDist;
+#else
   float dist = max(0.0, distance(root.xz, focusPos.xz) + radialJitter);
-  float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist));
+#endif
+  float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist))
+    * smoothstep(cameraFade.x, cameraFade.y, camDist);
   if (shrink <= 0.001) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -72,7 +85,8 @@ void main(void) {
 #ifdef STIFF_SWAY
   bend *= 0.22;
 #endif
-  worldPos.xz += windBend * bend;
+  vec3 shove = grassDisplacement(root.xz, h, max(0.05, worldPos.y - root.y));
+  worldPos.xyz += shove * bend;
   vHeight = h;
   vRoot = root.xz;
   vHead = uv.x;
@@ -193,10 +207,12 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
       const focus =
         camera instanceof TargetCamera ? camera.getTarget() : (camera?.globalPosition ?? null);
       const fogDensity = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
+      stepGrassWind(scene, Date.now());
       for (const entry of entries) {
         entry.material.setFloat('time', elapsedSec);
         if (camera) entry.material.setVector3('cameraPos', camera.globalPosition);
         if (entry.withFog) {
+          applyGrassWind(scene, entry.material);
           if (focus) entry.material.setVector3('focusPos', focus);
           entry.material.setColor3('fogColor', scene.fogColor);
           entry.material.setFloat('fogDensity', fogDensity);
@@ -246,6 +262,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
     defines: [
       ...(options.flowerKit ? ['#define FLOWER_KIT'] : []),
       ...(options.stiff ? ['#define STIFF_SWAY'] : []),
+      ...(options.fadeByCamera ? ['#define CAMERA_FADE'] : []),
     ],
     uniforms: [
       'world',
@@ -256,6 +273,8 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'fade',
       'edgeBlend',
       'windBend',
+      'windGust',
+      'grassActors',
       'baseColor',
       'tipColor',
       'sunDirection',
@@ -273,6 +292,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
   setGrassWindBend(material, 0, 0);
+  material.setVector2('cameraFade', new Vector2(...(options.cameraFade ?? [-2, -1])));
   material.backFaceCulling = false;
   trackFrame(scene, material, true);
   return material;

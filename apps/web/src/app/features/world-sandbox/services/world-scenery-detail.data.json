@@ -1,0 +1,8 @@
+{
+  "treeFileTierByDetail": {
+    "lite": { "perto": "lite", "meio": "lite", "longe": "lite" },
+    "balanced": { "perto": "ultra", "meio": "balanced", "longe": "lite" },
+    "ultra": { "perto": "ultra", "meio": "ultra", "longe": "lite" }
+  },
+  "meioMaxRing": { "lite": 2, "balanced": 1, "ultra": 2 }
+}

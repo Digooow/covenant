@@ -6,32 +6,17 @@ import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilde
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
+import type { SceneryDetail } from './world-scenery-detail.model';
 import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
+import shapesData from './world-scenery-shapes.data.json';
 
-const TREE_SHAPE = {
-  TRUNK_HEIGHT_M: 1.4,
-  TRUNK_TOP_DIAMETER_M: 0.26,
-  TRUNK_BOTTOM_DIAMETER_M: 0.38,
-  TRUNK_SINK_M: 0.05,
-  CROWN_HEIGHT_M: 2.4,
-  CROWN_RADIUS_M: 1.25,
-  CROWN_STRETCH: 1.1,
-  CROWN_OVERLAP_FACTOR: 0.8,
-} as const;
-const ROCK_SHAPE = {
-  RADIUS_M: 0.7,
-  SQUASH: 0.62,
-  LIFT_FACTOR: 0.12,
-} as const;
+/** Árvore e pedra de primitivas, usadas enquanto o kit de natureza carrega. */
+const { treeShape: TREE_SHAPE, rockShape: ROCK_SHAPE } = shapesData;
 const SPECULAR_MATTE = 0x0d0d0d;
-const FAR_SKIP_KINDS: ReadonlySet<SceneryKind> = new Set([
-  'grass',
-  'tallGrass',
-  'reed',
-  'flowers',
-  'fern',
-]);
+/** Plantas miúdas que só aparecem nos pedaços perto. */
+const FAR_SKIP_KINDS = new Set(shapesData.farSkipKinds as readonly SceneryKind[]);
 
 const SCENERY_COLORS = {
   TRUNK: 0x6b4a33,
@@ -229,15 +214,20 @@ function bucketFor(
   return created;
 }
 
+export interface PlacementLevel {
+  readonly detail: SceneryDetail;
+  readonly near: boolean;
+}
+
 export function accumulatePlacement(
   buckets: Map<Mesh, TemplateAccumulator>,
   context: PlacementContext,
   placement: SceneryPlacement,
-  useLod: boolean,
+  level: PlacementLevel,
 ): void {
-  if (useLod && FAR_SKIP_KINDS.has(placement.kind)) return;
+  if (!level.near && FAR_SKIP_KINDS.has(placement.kind)) return;
   if (context.nature) {
-    const catalog = useLod && context.nature.lod ? context.nature.lod : context.nature;
+    const catalog = natureCatalogFor(context.nature, level.detail);
     const template = pick(catalog[placement.kind], placement.variant);
     const bucket = bucketFor(buckets, template, NATURE_SHADOW_KINDS.has(placement.kind));
     pushInstance(

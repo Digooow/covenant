@@ -27,6 +27,7 @@ import {
 } from './world-biome-catalog.model';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
 import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
+import rulesData from './world-scenery-rules.data.json';
 
 export { SCENERY_KINDS, type SceneryKind } from './world-biome-catalog.model';
 
@@ -48,33 +49,13 @@ export const WORLD_SCENERY_RULES = {
   VARIANT_COUNT: 24,
 } as const;
 
-const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = {
-  tree: [0.88, 1.32],
-  pine: [0.9, 1.35],
-  rock: [0.55, 1.35],
-  boulder: [1.6, 2.8],
-  bush: [0.85, 1.45],
-  fern: [0.9, 1.45],
-  grass: [0.9, 1.6],
-  tallGrass: [1.8, 2.8],
-  reed: [1.6, 2.6],
-  deadTree: [0.7, 1.1],
-  flowers: [1, 1.65],
-};
+const SCALE_RANGES = rulesData.scaleRanges as unknown as Readonly<
+  Record<SceneryKind, readonly [number, number]>
+>;
 
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);
 
-const SCENERY_SALTS = {
-  FITNESS: 5,
-  PICK: 11,
-  JITTER_X: 23,
-  JITTER_Z: 37,
-  SCALE: 41,
-  YAW: 53,
-  VARIANT: 67,
-  COVER_STRIDE: 101,
-  PROP_STRIDE: 211,
-} as const;
+const SCENERY_SALTS = rulesData.salts;
 const TAU = Math.PI * 2;
 
 type HexRandom = (salt: number) => number;

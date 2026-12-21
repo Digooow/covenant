@@ -1,5 +1,6 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import {
+  CLOSE_GRASS_PROFILES,
   FAR_GRASS_PROFILES,
   GRASS_PROFILES,
   type GrassProfile,
@@ -63,6 +64,14 @@ describe('Grass scatter model', () => {
       (_, i) => grass.matrices[i * MATRIX_FLOATS + 5] ?? 0,
     );
     expect(Math.max(...lifts) / Math.min(...lifts)).toBeGreaterThan(2);
+  });
+
+  it('packs the close ring with more grass and nothing else', () => {
+    const close = scatterGrassTile(layout, meadow, CLOSE_GRASS_PROFILES.ultra);
+    const near = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
+    expect(close.grass.count).toBeGreaterThan(near.grass.count * 1.5);
+    const extras = close.turf.count + close.flowers.count + close.lawnMat.count + close.weeds.count;
+    expect(extras + close.seedGrass.count + close.shafts.count).toBe(0);
   });
 
   it('fills a far tile with fewer, wider clumps per square metre', () => {

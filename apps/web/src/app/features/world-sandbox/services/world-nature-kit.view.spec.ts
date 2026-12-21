@@ -13,6 +13,7 @@ import {
   natureModelUrl,
 } from './world-nature-kit.view';
 import { WORLD_SCENERY_RULES } from './world-scenery.model';
+import { TREE_FILE_TIER_BY_DETAIL } from './world-scenery-detail.model';
 import type { NatureRevealPlugin } from './world-nature-reveal.plugin';
 
 function first<T>(items: readonly T[]): T {
@@ -95,26 +96,35 @@ describe('Nature kit', () => {
     dispose();
   });
 
-  it('uses balanced Tripo trees as the far LOD for ultra and lite for balanced', async () => {
+  it('loads one tree file per detail level: best close, device tier mid, lite far', async () => {
     const { scene, dispose } = createTestScene();
+    const tree = (tier: string) =>
+      `/assets/game/models/env/arvores/env_arvore_carvalho-${tier}.glb`;
     const ultraUrls: string[] = [];
-    await loadNatureKit(scene, 'ultra', (url) => {
+    const ultraKit = await loadNatureKit(scene, 'ultra', (url) => {
       ultraUrls.push(url);
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
-    expect(ultraUrls).toContain('/assets/game/models/env/arvores/env_arvore_carvalho-ultra.glb');
-    expect(ultraUrls).toContain('/assets/game/models/env/arvores/env_arvore_carvalho-balanced.glb');
-    expect(ultraUrls).not.toContain('/assets/game/models/env/arvores/env_arvore_carvalho-lite.glb');
+    expect(ultraUrls).toContain(tree('ultra'));
+    expect(ultraUrls).toContain(tree(TREE_FILE_TIER_BY_DETAIL.ultra.longe));
+    expect(ultraUrls).not.toContain(tree('balanced'));
+    expect(ultraKit.close).toBeUndefined();
+    expect(ultraKit.meioMaxRing).toBe(2);
 
     const balancedUrls: string[] = [];
-    await loadNatureKit(scene, 'balanced', (url) => {
+    const balancedKit = await loadNatureKit(scene, 'balanced', (url) => {
       balancedUrls.push(url);
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
-    expect(balancedUrls).toContain(
-      '/assets/game/models/env/arvores/env_arvore_carvalho-balanced.glb',
+    expect(balancedUrls).toEqual(
+      expect.arrayContaining([
+        tree('ultra'),
+        tree('balanced'),
+        tree(TREE_FILE_TIER_BY_DETAIL.balanced.longe),
+      ]),
     );
-    expect(balancedUrls).toContain('/assets/game/models/env/arvores/env_arvore_carvalho-lite.glb');
+    expect(balancedKit.close?.tree[0]).not.toBe(balancedKit.tree[0]);
+    expect(balancedKit.lod?.rock[0]).toBe(balancedKit.rock[0]);
     dispose();
   });
 
@@ -133,6 +143,7 @@ describe('Nature kit', () => {
     expect(trees.size).toBeGreaterThanOrEqual(13);
     for (const model of trees) {
       expect(natureModelUrl(model, 'ultra')).toMatch(/\/env_arvore_[a-z-]+-ultra\.glb$/);
+      expect(natureModelUrl(model, 'far')).toMatch(/\/env_arvore_[a-z-]+-far\.glb$/);
     }
   });
 

@@ -1,6 +1,6 @@
 # Vento
 
-> Status: Em design · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-49`
+> Status: Em implementação (grama ligada em 2026-12-20; árvores, partículas e som pendentes) · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-49`
 
 ## Resumo
 
@@ -155,8 +155,15 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_WIND`).
 4. **Partículas e som.** Emissores por bioma perto da câmera, bandeiras da praça, loop de vento e farfalhar ligados à força no ponto da câmera.
 5. **Clima (GDD próprio, depois).** Calmaria, ventania e tempestade por bioma e hora, mudando `s0`; chuva e neve usam o mesmo vento.
 
+### Estado em 2026-12-20
+
+Decisões do responsável (2026-12-20): vento só visual no MVP e calmaria em cerca de 20% do tempo.
+
+- **Feito no shared:** [`world-wind.ts`](../../packages/shared/src/domain/world-wind.ts) com `WORLD_WIND`, `windBaseAt` (direção e força), `windCalmFactor` (trechos de 5 min, 20% calmos, transição de 20 s) e `windResponse`.
+- **Feito na grama:** [`world-wind.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-wind.model.ts) calcula o vento uma vez por quadro e o aplica em todos os materiais de grama pelo gancho `windBend`, com rajadas por ruído de valor no shader e tremor de 2,5 Hz multiplicado pelo vento (sem vento, nada se move).
+- **Diferenças do desenho acima:** o relógio é o do navegador (`Date.now()`), não o do servidor, até o cliente guardar a diferença para o `serverTimeMs`; a base (direção e força) já é igual para todos, mas a posição das rajadas é acumulada por quadro em cada cliente, então dois jogadores podem ver a rajada em lugares um pouco diferentes. O fator por bioma (§3) ainda não entrou: o vento é o mesmo em todo o mapa.
+- **Pendente:** copas e troncos (o `FOLIAGE_WIND` continua; não mexer até o responsável decidir sobre o balanço das árvores), pesos de galho no Blender, partículas, bandeiras e som.
+
 ## Questões em Aberto
 
-- O vento vai mexer em regras um dia (flecha, barco, fogo, faro das criaturas)? Sugestão: não no MVP; o design já deixa a porta aberta.
 - Clima com tempestades entra junto ou depois? Sugestão: depois, num GDD de clima.
-- Força base padrão: brisa leve (4 m/s) o tempo todo, ou alternar períodos de calmaria total? Sugestão: alternar, com calmaria em ~20% do tempo, para o mundo também ter momentos parados.

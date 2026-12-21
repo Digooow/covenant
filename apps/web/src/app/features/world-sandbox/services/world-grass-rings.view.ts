@@ -25,6 +25,7 @@ import {
   createLightShaftMaterial,
 } from './world-grass.material';
 import {
+  CLOSE_GRASS_PROFILES,
   FAR_GRASS_PROFILES,
   GRASS_PROFILES,
   GROUND_COVER_RULES,
@@ -95,7 +96,10 @@ function outerRing(
     profile,
     innerM: inner.radiusM - cross,
     kits: {
-      grass: tinted(grassClumpGeometry(profile.blades, profile.widen, 1), material('grass', false)),
+      grass: tinted(
+        grassClumpGeometry(profile.blades, profile.widen, 1, FAR_BLADE_THICK),
+        material('grass', false),
+      ),
       ...(ringIndex === 1
         ? { flowers: tinted(farFlowerGeometry(), material('flower', true)) }
         : {}),
@@ -103,13 +107,55 @@ function outerRing(
   };
 }
 
-function nearRing(scene: Scene, near: GrassProfile): GrassRing {
+/** Os anéis distantes mantêm a lâmina larga de antes: de longe ela já fica fina na tela. */
+const FAR_BLADE_THICK = 1.85;
+
+/** Lâminas ainda mais finas e mais baixas para a grama vista de perto. */
+const CLOSE_LOOK = {
+  WIDEN: 0.7,
+  HEIGHT: 0.72,
+  FADE_IN_M: 6,
+  FADE_OUT_M: 2,
+  HIDE_SPAN_M: 5,
+} as const;
+
+function closeRing(scene: Scene, close: GrassProfile): GrassRing {
+  const edge = close.radiusM - CLOSE_LOOK.FADE_IN_M;
+  const geometry = grassClumpGeometry(close.blades, CLOSE_LOOK.WIDEN, 2);
+  geometry.positions.forEach((value, index) => {
+    if (index % 3 === 1) geometry.positions[index] = value * CLOSE_LOOK.HEIGHT;
+  });
+  const material = createGrassMaterial(scene, {
+    name: 'world-grass-close',
+    fade: [-2, -1, edge, close.radiusM - CLOSE_LOOK.FADE_OUT_M],
+    edgeBlend: false,
+    flowerKit: false,
+    fadeByCamera: true,
+  });
+  return {
+    name: 'close',
+    ringIndex: 0,
+    profile: close,
+    innerM: 0,
+    kits: { grass: tinted(geometry, material) },
+  };
+}
+
+function nearRing(scene: Scene, near: GrassProfile, close: GrassProfile): GrassRing {
   const fade: Fade = [-2, -1, near.radiusM - GROUND_COVER_RULES.CROSSFADE_M, near.radiusM];
   const nearGrass = createGrassMaterial(scene, {
     name: 'world-grass-field',
     fade,
     edgeBlend: false,
     flowerKit: false,
+  });
+  const hideAt = close.radiusM - CLOSE_LOOK.FADE_IN_M - CLOSE_LOOK.HIDE_SPAN_M;
+  const coarseGrass = createGrassMaterial(scene, {
+    name: 'world-grass-coarse',
+    fade,
+    edgeBlend: false,
+    flowerKit: false,
+    cameraFade: [hideAt, hideAt + CLOSE_LOOK.HIDE_SPAN_M],
   });
   const weedsReach = near.radiusM * WEEDS_REACH_SHARE;
   const groundWeeds = createGrassMaterial(scene, {
@@ -131,10 +177,10 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
     profile: near,
     innerM: 0,
     kits: {
-      grass: tinted(grassClumpGeometry(near.blades, 1, 2), nearGrass),
+      grass: tinted(grassClumpGeometry(near.blades, 1, 2), coarseGrass),
       turf: tinted(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
       ferns: tinted(fernGeometry(), nearGrass),
-      lawnMat: tinted(lowTurfGeometry(12, 1.3), groundWeeds),
+      lawnMat: tinted(lowTurfGeometry(14, 1), groundWeeds),
       clover: tinted(cloverPatchGeometry(), groundWeeds),
       weeds: tinted(lowWeedGeometry(), groundWeeds),
       seedGrass: tinted(seedGrassGeometry(), nearGrass),
@@ -153,10 +199,12 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
 export function createGrassRings(scene: Scene, tier: HardwareTier): readonly GrassRing[] {
   const near = GRASS_PROFILES[tier];
   const far = FAR_GRASS_PROFILES[tier];
+  const close = CLOSE_GRASS_PROFILES[tier];
   return [
-    nearRing(scene, near),
+    nearRing(scene, near, close),
     outerRing(scene, ['far', 1, far, near]),
     outerRing(scene, ['horizon', 2, HORIZON_GRASS_PROFILES[tier], far]),
+    closeRing(scene, close),
   ];
 }
 

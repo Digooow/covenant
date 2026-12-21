@@ -84,14 +84,28 @@ describe('Grass material', () => {
     const material = createGrassMaterial(scene, NEAR);
     const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
     expect(vertex).toContain('windBend');
-    expect(vertex).not.toMatch(/sin\(time/);
-    expect(material.options.uniforms).toContain('windBend');
+    // O único termo com tempo é o tremor, multiplicado pelo vento: sem vento nada se move.
+    expect(vertex.match(/sin\(time/g)).toHaveLength(1);
+    expect(vertex).toMatch(/windBend \* \(1\.0 \+ [^;]*sin\(time/);
+    expect(material.options.uniforms).toEqual(
+      expect.arrayContaining(['windBend', 'windGust', 'grassActors']),
+    );
     const setVector2 = vi.spyOn(material, 'setVector2');
     setGrassWindBend(material, 0.2, -0.1);
     expect(setVector2).toHaveBeenCalledWith(
       'windBend',
       expect.objectContaining({ x: 0.2, y: -0.1 }),
     );
+    dispose();
+  });
+
+  it('fades the fine close grass by camera distance and hides coarse grass near the camera', () => {
+    const { scene, dispose } = createTestScene();
+    const close = createGrassMaterial(scene, { ...NEAR, fadeByCamera: true });
+    const coarse = createGrassMaterial(scene, { ...NEAR, cameraFade: [7, 12] });
+    expect(close.options.defines).toContain('#define CAMERA_FADE');
+    expect(coarse.options.defines).not.toContain('#define CAMERA_FADE');
+    expect(coarse.options.uniforms).toContain('cameraFade');
     dispose();
   });
 

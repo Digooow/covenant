@@ -1,7 +1,7 @@
-import type { HardwareTier } from '@covenant/shared';
 import { type FoliagePalette, FOLIAGE_PALETTES } from './world-foliage.material';
-import type { SceneryKind } from './world-scenery.model';
 import natureData from './world-nature-kit.data.json';
+import type { TreeFileTier } from './world-scenery-detail.model';
+import type { SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 const TREE_MODELS_DIR = '/assets/game/models/env/arvores';
@@ -32,6 +32,18 @@ const treeModel = (species: string, heightM: number): NatureModel => ({
   painted: true,
 });
 
+type TreeKey = keyof typeof natureData.trees;
+
+const TREES = Object.fromEntries(
+  Object.entries(natureData.trees).map(([key, [species, heightM]]) => [
+    key,
+    treeModel(String(species), Number(heightM)),
+  ]),
+) as Record<TreeKey, NatureModel>;
+
+const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
+  entries.flatMap(([model, weight]) => Array.from({ length: weight }, () => model));
+
 export const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
   ['Leaves_Pine', FOLIAGE_PALETTES.pine],
   ['Leaves_TwistedTree', FOLIAGE_PALETTES.autumn],
@@ -43,13 +55,18 @@ const STRAW_PALETTE: FoliagePalette = { shadow: 0x7a6a2a, mid: 0xc9a94a, light: 
 const REED_PALETTE: FoliagePalette = { shadow: 0x2f4a2a, mid: 0x5a7a3a, light: 0x9fb46a };
 const WITHERED_PALETTE: FoliagePalette = { shadow: 0x4a3f33, mid: 0x7a6a55, light: 0xa8977e };
 const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
-const ROCKS = natureData.rocks.map(([file, h]) => natureModel(String(file), Number(h)));
+
+const ROCKS = [
+  natureModel('env_nature_rock-medium-1', 1.1),
+  natureModel('env_nature_rock-medium-2', 1.3),
+  natureModel('env_nature_rock-medium-3', 0.9),
+];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
-  tree: natureData.trees.flatMap(([species, h, weight]) =>
-    Array.from({ length: Number(weight) }, () => treeModel(String(species), Number(h))),
+  tree: weighted(
+    natureData.treeWeights.map(([key, weight]) => [TREES[key as TreeKey], Number(weight)]),
   ),
-  pine: [treeModel('pinheiro', 10.2)],
+  pine: [TREES.pinheiro],
   rock: ROCKS,
   boulder: ROCKS,
   bush: [
@@ -73,15 +90,11 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
 };
 
-export const NATURE_FADE_RANGES_M: Partial<Record<SceneryKind, readonly [number, number]>> =
-  Object.fromEntries(
-    Object.entries(natureData.fadeRanges).map(([kind, range]) => [
-      kind,
-      [range[0] ?? 0, range[1] ?? 0] as const,
-    ]),
-  );
+export const NATURE_FADE_RANGES_M = natureData.fadeRangesM as unknown as Partial<
+  Record<SceneryKind, readonly [number, number]>
+>;
 
-export function natureModelUrl(model: NatureModel, tier: HardwareTier): string {
+export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {
   const suffix = model.painted ? `-${tier}` : '';
   return `${model.dir}/${model.file}${suffix}.glb`;
 }

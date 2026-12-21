@@ -11,71 +11,23 @@ import {
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
 import { coverNoise } from './world-ground-cover.model';
 import { PLANT_PAINT } from './world-flower-species.model';
-import { type Rgb, clumpHeightFactor, herbTint, valueNoise } from './world-grass-variety.model';
+import plantData from './world-ground-plants.data.json';
+import {
+  GRASS_PALETTES,
+  type Rgb,
+  clumpHeightFactor,
+  herbTint,
+  valueNoise,
+} from './world-grass-variety.model';
+
+type Rosette = readonly [number, number, number, number];
+const { SEED_GRASS, BROADLEAF, HERB_SCATTER } = plantData;
 
 /**
  * Ervas que quebram a altura uniforme do gramado: capim com espiga (mais alto, fino, com
  * cabeça de sementes dourada) e erva de folha larga (média, folhas largas arqueadas, às vezes
  * avermelhada). Crescem em colônias, não espalhadas por igual.
  */
-
-const SEED_GRASS = {
-  BLADES: 5,
-  BLADE_HEIGHT_MIN_M: 0.36,
-  BLADE_HEIGHT_SPAN_M: 0.24,
-  BLADE_WIDTH_M: 0.013,
-  BLADE_LEAN_M: 0.13,
-  STEMS: 3,
-  STEM_HEIGHT_MIN_M: 0.56,
-  STEM_HEIGHT_SPAN_M: 0.26,
-  STEM_WIDTH_M: 0.006,
-  STEM_LEAN_M: 0.09,
-  HEAD_GRAINS: 4,
-  HEAD_START: 0.8,
-  GRAIN_LENGTH_M: 0.034,
-  GRAIN_WIDTH_M: 0.011,
-  GRAIN_PITCH: 1.15,
-  SEED: 600,
-} as const;
-
-const BROADLEAF = {
-  LOW_LEAVES: 4,
-  LOW_LEAF: [0.15, 0.05, 0.05, 0.03] as const,
-  UPRIGHT_LEAVES: 4,
-  UPRIGHT_LENGTH_M: 0.24,
-  UPRIGHT_WIDTH_M: 0.07,
-  UPRIGHT_ARCH_M: 0.2,
-  UPRIGHT_DROOP_M: 0.07,
-  SEED: 640,
-} as const;
-
-const HERB_SCATTER = {
-  SINK_M: 0.015,
-  SEED_GRASS_SHARE: 0.16,
-  BROADLEAF_SHARE: 0.18,
-  COLONY_CELL_M: 9,
-  COLONY_START: 0.3,
-  COLONY_GAIN: 2.4,
-  SCALE_MIN: 0.8,
-  SCALE_SPAN: 0.5,
-  SEED_GRASS_SALT: 610,
-  BROADLEAF_SALT: 650,
-} as const;
-
-/** Verde-dourado, palha, oliva e bronze (capim-vermelho), puxados pela tinta da espiga. */
-const SEED_GRASS_TINTS: readonly Rgb[] = [
-  [1.12, 1.04, 0.62],
-  [1.3, 0.98, 0.52],
-  [0.95, 0.92, 0.6],
-  [1.15, 0.8, 0.62],
-];
-/** Verde-escuro, verde vivo, verde-amarelado e avermelhado (como a azedinha). */
-const BROADLEAF_TINTS: readonly Rgb[] = [
-  [0.62, 0.86, 0.6],
-  [0.82, 1.0, 0.7],
-  [1.0, 1.02, 0.62],
-  [1.05, 0.7, 0.55],
-];
 
 function pushSeedHead(geo: PlantGeometry, base: Vec3, stem: readonly [number, number]): void {
   const [height, yaw] = stem;
@@ -132,7 +84,7 @@ export function seedGrassGeometry(): PlantGeometry {
 
 export function broadleafGeometry(): PlantGeometry {
   const geo = emptyPlantGeometry();
-  pushRosette(geo, BROADLEAF.LOW_LEAVES, BROADLEAF.LOW_LEAF, BROADLEAF.SEED);
+  pushRosette(geo, BROADLEAF.LOW_LEAVES, BROADLEAF.LOW_LEAF as unknown as Rosette, BROADLEAF.SEED);
   for (let i = 0; i < BROADLEAF.UPRIGHT_LEAVES; i += 1) {
     const yaw =
       (i / BROADLEAF.UPRIGHT_LEAVES) * Math.PI * 2 +
@@ -197,13 +149,13 @@ export function scatterGroundHerbs(
   scatterHerbLayer(
     cell,
     seedGrass,
-    [perM2 * HERB_SCATTER.SEED_GRASS_SHARE, HERB_SCATTER.SEED_GRASS_SALT, SEED_GRASS_TINTS],
+    [perM2 * HERB_SCATTER.SEED_GRASS_SHARE, HERB_SCATTER.SEED_GRASS_SALT, GRASS_PALETTES.seedGrass],
     drySide,
   );
   scatterHerbLayer(
     cell,
     broadleaf,
-    [perM2 * HERB_SCATTER.BROADLEAF_SHARE, HERB_SCATTER.BROADLEAF_SALT, BROADLEAF_TINTS],
+    [perM2 * HERB_SCATTER.BROADLEAF_SHARE, HERB_SCATTER.BROADLEAF_SALT, GRASS_PALETTES.broadleaf],
     wetSide,
   );
 }

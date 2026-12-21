@@ -6,6 +6,7 @@ import {
   type WorldMapLayout,
   type WorldVector3,
   nearestImage,
+  sampleSurfaceHeight,
   wrapPosition,
 } from '@covenant/shared';
 import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
@@ -33,6 +34,7 @@ export { attachWorldFpsWatchdog } from './world-fps-watchdog';
 import type { WorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
 import { restingFrame } from './world-session-suspension';
+import { setGrassActors } from './world-wind.model';
 
 const MAX_FRAME_DT_SEC = 1 / 20;
 const CAMERA_SNAP_DISTANCE_M = 6;
@@ -40,6 +42,8 @@ const CAMERA_SNAP_DISTANCE_M = 6;
 export interface WorldGround {
   readonly ready?: () => Promise<void>;
   readonly warmShaders?: () => void;
+  /** Monta já o pedaço (malha + colisor) sob um ponto, para um pouso longe não cair no vazio. */
+  readonly primeAt?: (x: number, z: number) => void;
   readonly follow: (x: number, z: number) => void;
   readonly perfStats?: () => WorldStreamerPerfStats;
   readonly resetPerf?: () => void;
@@ -47,22 +51,31 @@ export interface WorldGround {
   readonly dispose: () => void;
 }
 
-function applyServerCorrection(
-  layout: WorldMapLayout,
-  correction: WorldVector3,
-  character: ChibiCharacterController,
-  followCamera: ChibiFollowCamera,
-): void {
+/** Pés de um pouso longe: nunca abaixo do relevo atual (posição salva pode ser de outro terreno). */
+function landingFeet(layout: WorldMapLayout, point: WorldVector3): Vector3 {
+  const surface = sampleSurfaceHeight(layout, { x: point.x, z: point.z });
+  const y = Math.max(point.y, surface + WORLD_SYNC_LIMITS.TELEPORT_LIFT_M);
+  return new Vector3(point.x, y, point.z);
+}
+
+function applyServerCorrection(parts: WorldFrameParts, correction: WorldVector3): void {
+  const { layout, character, followCamera, ground } = parts;
   const local = nearestImage(layout, character.feetPosition(), correction);
-  const feet = new Vector3(local.x, local.y, local.z);
-  const jumped = Vector3.Distance(feet, character.feetPosition()) > CAMERA_SNAP_DISTANCE_M;
+  const near = new Vector3(local.x, local.y, local.z);
+  if (Vector3.Distance(near, character.feetPosition()) <= CAMERA_SNAP_DISTANCE_M) {
+    character.teleportFeet(near);
+    return;
+  }
+  // Ao recarregar, o spawn restaurado cai num pedaço ainda sem colisor: monta antes de pousar.
+  const feet = landingFeet(layout, local);
+  ground.primeAt?.(feet.x, feet.z);
   character.teleportFeet(feet);
-  if (jumped) followCamera.snapTo(feet);
+  followCamera.snapTo(feet);
 }
 
 function arriveAtTeleport(parts: WorldFrameParts, arrival: WorldVector3): void {
   const feet = new Vector3(arrival.x, arrival.y + WORLD_SYNC_LIMITS.TELEPORT_LIFT_M, arrival.z);
-  parts.ground.follow(feet.x, feet.z);
+  (parts.ground.primeAt ?? parts.ground.follow)(feet.x, feet.z);
   parts.character.teleportFeet(feet);
   parts.followCamera.snapTo(feet);
 }
@@ -169,7 +182,7 @@ export function bindWorldFrameStep(
   reducedMotion: () => boolean,
   perfProbe?: WorldPerfProbe,
 ): () => LocalAvatarFrame | null {
-  const { engine, scene, sync, layout, character, followCamera, local, ground, shadows } = parts;
+  const { engine, scene, sync, layout, followCamera, local, ground, shadows } = parts;
   let lastFrame: LocalAvatarFrame | null = null;
   scene.onAfterPhysicsObservable.add(() => {
     const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
@@ -177,7 +190,7 @@ export function bindWorldFrameStep(
 
     const logicStart = performance.now();
     const correction = sync.consumeCorrection();
-    if (correction) applyServerCorrection(layout, correction, character, followCamera);
+    if (correction) applyServerCorrection(parts, correction);
     const arrival = sync.consumeTeleport();
     if (arrival) {
       arriveAtTeleport(parts, arrival);
@@ -196,6 +209,7 @@ export function bindWorldFrameStep(
     const flying = parts.freeFlight?.read().active === true;
     const nearby = exchangeWithPeers(sync, layout, frame, performance.now(), !flying);
     parts.remotes.render(nearby, reducedMotion());
+    setGrassActors(scene, [frame.position, ...nearby.map((view) => view.position)]);
     perfProbe?.recordWorldBuildMs(groundMs);
     perfProbe?.recordLogicMs(Math.max(0, performance.now() - logicStart - groundMs));
   });

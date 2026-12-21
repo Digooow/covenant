@@ -1,0 +1,131 @@
+{
+  "CLOVER": {
+    "HUBS": 7,
+    "LEAFLETS": 3,
+    "REACH_MIN_M": 0.05,
+    "REACH_SPAN_M": 0.17,
+    "LIFT_MIN_M": 0.025,
+    "LIFT_SPAN_M": 0.045,
+    "LEAF_LENGTH_M": 0.045,
+    "LEAF_WIDTH_M": 0.026,
+    "LEAF_ARCH_M": 0.014,
+    "LEAF_DROOP_M": 0.018,
+    "SEED": 500
+  },
+  "WEED": {
+    "ROSETTE_LEAVES": 5,
+    "ROSETTE": [0.13, 0.032, 0.03, 0.025],
+    "SPRIGS": 3,
+    "SPRIG_HEIGHT_MIN_M": 0.09,
+    "SPRIG_HEIGHT_SPAN_M": 0.07,
+    "SPRIG_WIDTH_M": 0.011,
+    "SPRIG_BASE_M": 0.03,
+    "SPRIG_LEAN_M": 0.05,
+    "FLORET_RADIUS_M": 0.014,
+    "FLORET_HEIGHT_M": 0.008,
+    "SEED": 540
+  },
+  "LAWN_MAT": {
+    "PER_LOW_M2": 2.4,
+    "SALT": 270
+  },
+  "WEED_SCATTER": {
+    "SINK_M": 0.015,
+    "PATCH_M": 3,
+    "CLOVER_SHARE": 0.6,
+    "PATCH_SWING": 0.8,
+    "SCALE_MIN": 0.8,
+    "SCALE_SPAN": 0.55,
+    "DRY_FADE": 0.6,
+    "CLOVER_SALT": 210,
+    "WEED_SALT": 240
+  },
+  "SEED_GRASS": {
+    "BLADES": 5,
+    "BLADE_HEIGHT_MIN_M": 0.36,
+    "BLADE_HEIGHT_SPAN_M": 0.24,
+    "BLADE_WIDTH_M": 0.013,
+    "BLADE_LEAN_M": 0.13,
+    "STEMS": 3,
+    "STEM_HEIGHT_MIN_M": 0.56,
+    "STEM_HEIGHT_SPAN_M": 0.26,
+    "STEM_WIDTH_M": 0.006,
+    "STEM_LEAN_M": 0.09,
+    "HEAD_GRAINS": 4,
+    "HEAD_START": 0.8,
+    "GRAIN_LENGTH_M": 0.034,
+    "GRAIN_WIDTH_M": 0.011,
+    "GRAIN_PITCH": 1.15,
+    "SEED": 600
+  },
+  "BROADLEAF": {
+    "LOW_LEAVES": 4,
+    "LOW_LEAF": [0.12, 0.034, 0.04, 0.025],
+    "UPRIGHT_LEAVES": 4,
+    "UPRIGHT_LENGTH_M": 0.17,
+    "UPRIGHT_WIDTH_M": 0.042,
+    "UPRIGHT_ARCH_M": 0.2,
+    "UPRIGHT_DROOP_M": 0.07,
+    "SEED": 640
+  },
+  "HERB_SCATTER": {
+    "SINK_M": 0.015,
+    "SEED_GRASS_SHARE": 0.16,
+    "BROADLEAF_SHARE": 0.18,
+    "COLONY_CELL_M": 9,
+    "COLONY_START": 0.3,
+    "COLONY_GAIN": 2.4,
+    "SCALE_MIN": 0.8,
+    "SCALE_SPAN": 0.5,
+    "SEED_GRASS_SALT": 610,
+    "BROADLEAF_SALT": 650
+  },
+  "BLADE": {
+    "SEGMENTS": 3,
+    "SPREAD_M": 0.3,
+    "HEIGHT_MIN_M": 0.17,
+    "HEIGHT_SPAN_M": 0.21,
+    "WIDTH_MIN_M": 0.011,
+    "WIDTH_SPAN_M": 0.008,
+    "LOW_FILLER_WIDEN": 1.2,
+    "LEAN_MIN_M": 0.08,
+    "LEAN_SPAN_M": 0.16
+  },
+  "TURF": {
+    "SPREAD_M": 0.34,
+    "HEIGHT_MIN_M": 0.08,
+    "HEIGHT_SPAN_M": 0.08,
+    "WIDTH_MIN_M": 0.014,
+    "WIDTH_SPAN_M": 0.01,
+    "LEAN_MIN_M": 0.14,
+    "LEAN_SPAN_M": 0.12,
+    "BROAD_LEAVES": 3
+  },
+  "FLOWER": {
+    "STEMS": 3,
+    "PETAL_PAINT": 1,
+    "CENTER_PAINT": 2
+  },
+  "FERN": {
+    "FRONDS": 6,
+    "SEGMENTS": 5,
+    "LENGTH_MIN_M": 0.58,
+    "LENGTH_SPAN_M": 0.32,
+    "RISE_MIN_M": 0.36,
+    "RISE_SPAN_M": 0.26,
+    "DROOP": 0.9,
+    "ARCH": 0.9,
+    "LEAFLET_SHARE": 0.17,
+    "LEAFLET_FORWARD": 0.35,
+    "LEAFLET_SAG": 0.25,
+    "UV_BASE": 0.25,
+    "UV_TIP_BONUS": 0.12,
+    "YAW_JITTER": 0.5,
+    "LIFT_M": 0.02
+  },
+  "SHAFT": {
+    "LENGTH_M": 9,
+    "HALF_WIDTH_M": 1.1,
+    "TOP_FLARE": 1.6
+  }
+}

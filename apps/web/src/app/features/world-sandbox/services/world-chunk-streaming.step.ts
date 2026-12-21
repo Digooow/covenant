@@ -99,6 +99,7 @@ export function syncChunksAround(state: StreamerState, x: number, z: number): vo
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
   if (canSkipFrame(state, center)) return;
+  state.batcher.setFocus(center);
   let didHeavyWork = applyChunkStep(state, center);
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
@@ -131,6 +132,7 @@ export function primeSpawnChunk(state: StreamerState, x: number, z: number): voi
   state.lastX = x;
   state.lastZ = z;
   const center = chunkKeyAt(state.context.layout, x, z);
+  state.batcher.setFocus(center);
   const id = chunkId(center);
   if (!state.loaded.has(id)) {
     const payload = generateChunkSyncPayload(state.context.layout, center);

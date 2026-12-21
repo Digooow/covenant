@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Meta, Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
+import seoData from './seo-meta.data.json';
 
 const CANONICAL_ORIGIN = 'https://covenant-game.pages.dev';
 
@@ -14,72 +15,16 @@ interface RouteSeoSpec {
   readonly indexable: boolean;
 }
 
-type RouteSeoTuple = readonly [
-  prefix: string,
-  title: string,
-  description: string,
-  indexable: boolean,
-];
+const DEFAULT_SEO_SPEC: RouteSeoSpec = seoData.defaultSpec;
 
-const DEFAULT_SEO_SPEC: RouteSeoSpec = {
-  prefix: '/',
-  title: 'Covenant — RPG Autoral Estilizado',
-  description:
-    'Covenant: RPG sandbox estilizado sem classes com forja 3D, evolução pela prática e mundo vivo compartilhado.',
-  indexable: true,
-};
-
-const ROUTE_SEO_SPECS: readonly RouteSeoSpec[] = (
-  [
-    [
-      '/inicio',
-      'Portal do Aventureiro — Covenant',
-      'Central do aventureiro no Covenant: forje seu herói sem classes, acompanhe crônicas e entre no mundo vivo.',
-      true,
-    ],
-    [
-      '/personagem',
-      'Estúdio de Personagem 3D — Covenant',
-      'Crie seu personagem sem classes com 7 atributos, radar heptagonal e forja 3D interativa.',
-      true,
-    ],
-    [
-      '/devkit',
-      'Assistente Devkit IA — Covenant',
-      'Orquestração LangGraph + Gemini com ferramentas MCP e aprovação humana.',
-      false,
-    ],
-    [
-      '/biblioteca',
-      'Biblioteca de Crônicas — Covenant',
-      'Acervo de crônicas e livros escritos pelos jogadores do Covenant.',
-      false,
-    ],
-    [
-      '/mundo',
-      'Mundo Vivo — Covenant',
-      'Exploração 3D e presença em tempo real pelas terras vivas de Covenant.',
-      false,
-    ],
-    [
-      '/combate',
-      'Arena & Guildas — Covenant',
-      'Combate tático sem classes e contratos de guilda em Covenant.',
-      false,
-    ],
-    [
-      '/admin',
-      'Ops Console Admin — Covenant',
-      'Console administrativo restrito de saúde, banco, Redis, Kafka e telemetria.',
-      false,
-    ],
-  ] as const satisfies readonly RouteSeoTuple[]
-).map(([prefix, title, description, indexable]) => ({
-  prefix,
-  title,
-  description,
-  indexable,
-}));
+const ROUTE_SEO_SPECS: readonly RouteSeoSpec[] = seoData.routes.map(
+  ([prefix, title, description, indexable]) => ({
+    prefix: String(prefix),
+    title: String(title),
+    description: String(description),
+    indexable: Boolean(indexable),
+  }),
+);
 
 export function resolveRouteSeoSpec(url: string): RouteSeoSpec {
   const cleanPath = (url.split('?')[0] ?? '/').split('#')[0] ?? '/';

@@ -11,16 +11,10 @@ import {
   pushSculptedPetal,
   seededUnit,
 } from './world-botanical-primitives.model';
+import flowerData from './world-flower-species.data.json';
 import { flowerGeometry, grassClumpGeometry } from './world-grass-geometry.model';
 
-export const PLANT_PAINT = {
-  LEAF: 0,
-  TINT: 1,
-  YELLOW: 2,
-  WHITE: 3,
-  DARK: 4,
-} as const;
-
+export const PLANT_PAINT = { LEAF: 0, TINT: 1, YELLOW: 2, WHITE: 3, DARK: 4 } as const;
 export const FLOWER_SPECIES = [
   'denteDeLeao',
   'denteDeLeaoSemente',
@@ -33,167 +27,105 @@ export const FLOWER_SPECIES = [
 ] as const;
 export type FlowerSpecies = (typeof FLOWER_SPECIES)[number];
 
-const STEM_WIDTH_M = 0.007;
-
-function dandelion(): PlantGeometry {
-  const geo = emptyPlantGeometry();
-  pushRosette(geo, 5, [0.16, 0.032, 0.048, 0.028], 300);
-  const topA = pushCrossedStem(geo, [0.01, 0, 0.01], [0.24, STEM_WIDTH_M, 0.03, 0.35]);
-  pushBlossomHead(geo, topA, {
-    petals: 8,
-    radius: 0.038,
-    pitch: 0.22,
-    cup: 0.009,
-    petalPaint: PLANT_PAINT.TINT,
-    centerPaint: PLANT_PAINT.TINT,
-  });
-  for (let i = 0; i < 5; i += 1) {
-    pushSculptedPetal(geo, [topA[0], topA[1] + 0.004, topA[2]], {
-      yaw: (i / 5) * Math.PI * 2 + 0.3,
-      pitch: 0.52,
-      length: 0.025,
-      width: 0.011,
-      cup: 0.006,
-      paint: PLANT_PAINT.TINT,
-    });
-  }
-  const topB = pushCrossedStem(geo, [-0.03, 0, -0.02], [0.17, STEM_WIDTH_M * 0.85, 0.04, 2.7]);
-  pushBlossomHead(geo, topB, {
-    petals: 6,
-    radius: 0.028,
-    pitch: 0.28,
-    cup: 0.007,
-    petalPaint: PLANT_PAINT.TINT,
-    centerPaint: PLANT_PAINT.TINT,
-  });
-  return geo;
+type Quad = readonly [number, number, number, number];
+type HeadTuple = readonly [number, number, number, number, number, number];
+type RingTuple = readonly [number, number, number, number, number, number, number, number];
+type DomeTuple = readonly [number, number, number, number, number];
+interface StemRecipe {
+  readonly base: Vec3;
+  readonly stem: Quad;
+  readonly exactWidth?: boolean;
+  readonly head?: HeadTuple;
+  readonly ring?: RingTuple;
+  readonly dome?: DomeTuple;
+  readonly side?: boolean;
+  readonly spire?: boolean;
+}
+interface SpeciesRecipe {
+  readonly clump?: boolean;
+  readonly rosette: readonly [number, Quad, number];
+  readonly stems: readonly StemRecipe[];
 }
 
-function meadowSpray(): PlantGeometry {
-  const geo = emptyPlantGeometry();
-  pushRosette(geo, 4, [0.14, 0.024, 0.045, 0.024], 320);
-  const branches: readonly [Vec3, number, number, number][] = [
-    [[0.01, 0, 0], 0.28, 0.03, 0.4],
-    [[-0.025, 0, 0.02], 0.24, 0.05, 2.3],
-    [[0.02, 0, -0.025], 0.22, 0.045, 4.4],
-  ];
-  for (const [base, h, lean, yaw] of branches) {
-    const top = pushCrossedStem(geo, base, [h, STEM_WIDTH_M * 0.8, lean, yaw]);
-    pushBlossomHead(geo, top, {
-      petals: 5,
-      radius: 0.022,
-      pitch: 0.24,
-      cup: 0.006,
-      petalPaint: PLANT_PAINT.WHITE,
-      centerPaint: PLANT_PAINT.YELLOW,
-    });
+const STEM_WIDTH_M = 0.007;
+const RECIPES = flowerData.recipes as unknown as Record<string, SpeciesRecipe>;
+
+const applyHead = (geo: PlantGeometry, at: Vec3, h: HeadTuple): void =>
+  pushBlossomHead(geo, at, {
+    petals: h[0],
+    radius: h[1],
+    pitch: h[2],
+    cup: h[3],
+    petalPaint: h[4],
+    centerPaint: h[5],
+  });
+
+function applySpire(geo: PlantGeometry, base: Vec3, top: Vec3, height: number): void {
+  for (let r = 0; r < 5; r += 1) {
+    const t = 0.52 + r * 0.095;
+    const at: Vec3 = [
+      base[0] + (top[0] - base[0]) * t * t,
+      height * t,
+      base[2] + (top[2] - base[2]) * t * t,
+    ];
+    const len = 0.028 - r * 0.0028;
+    for (let p = 0; p < 3; p += 1) {
+      pushSculptedPetal(geo, at, {
+        yaw: (p / 3) * Math.PI * 2 + r * 0.95,
+        pitch: 0.32,
+        length: len,
+        width: len * 0.55,
+        cup: 0.006,
+        paint: PLANT_PAINT.TINT,
+      });
+    }
+  }
+}
+
+function applyStem(geo: PlantGeometry, entry: StemRecipe): void {
+  const [height, width, lean, yaw] = entry.stem;
+  const stemWidth = entry.exactWidth ? width : STEM_WIDTH_M * width;
+  const top = pushCrossedStem(geo, entry.base, [height, stemWidth, lean, yaw]);
+  if (entry.head) {
+    applyHead(geo, top, entry.head);
+  }
+  if (entry.ring) {
+    const [count, yOff, yawOff, pitch, length, petalW, cup, paint] = entry.ring;
+    const at: Vec3 = [top[0], top[1] + yOff, top[2]];
+    for (let i = 0; i < count; i += 1) {
+      pushSculptedPetal(geo, at, {
+        yaw: (i / count) * Math.PI * 2 + yawOff,
+        pitch,
+        length,
+        width: petalW,
+        cup,
+        paint,
+      });
+    }
+  }
+  if (entry.dome) {
+    const [yOff, radius, domeH, segments, paint] = entry.dome;
+    pushDomedDisk(geo, [top[0], top[1] + yOff, top[2]], { radius, height: domeH, segments, paint });
+  }
+  if (entry.side) {
+    const sideYaw = yaw + 1.2;
     const sideTop: Vec3 = [
-      top[0] + Math.cos(yaw + 1.2) * 0.035,
+      top[0] + Math.cos(sideYaw) * 0.035,
       top[1] - 0.03,
-      top[2] + Math.sin(yaw + 1.2) * 0.035,
+      top[2] + Math.sin(sideYaw) * 0.035,
     ];
     pushArchedBlade(
       geo,
-      [top[0] * 0.65, h * 0.65, top[2] * 0.65],
+      [top[0] * 0.65, height * 0.65, top[2] * 0.65],
       [0.07, 0.005, 0.02],
-      yaw + 1.2,
+      sideYaw,
       1,
     );
-    pushBlossomHead(geo, sideTop, {
-      petals: 4,
-      radius: 0.017,
-      pitch: 0.28,
-      cup: 0.005,
-      petalPaint: PLANT_PAINT.WHITE,
-      centerPaint: PLANT_PAINT.YELLOW,
-    });
+    applyHead(geo, sideTop, [4, 0.017, 0.28, 0.005, PLANT_PAINT.WHITE, PLANT_PAINT.YELLOW]);
   }
-  return geo;
-}
-
-function daisy(): PlantGeometry {
-  const geo = grassClumpGeometry(2, 1, 1);
-  pushRosette(geo, 4, [0.12, 0.022, 0.04, 0.02], 335);
-  const stems: readonly [Vec3, number, number, number, number][] = [
-    [[0, 0, 0], 0.3, 0.035, 1.9, 0.044],
-    [[-0.03, 0, 0.02], 0.24, 0.045, 4.1, 0.036],
-    [[0.03, 0, -0.015], 0.21, 0.04, 0.4, 0.032],
-  ];
-  for (const [base, h, lean, yaw, radius] of stems) {
-    const top = pushCrossedStem(geo, base, [h, STEM_WIDTH_M, lean, yaw]);
-    pushBlossomHead(geo, top, {
-      petals: 7,
-      radius,
-      pitch: 0.16,
-      cup: 0.009,
-      petalPaint: PLANT_PAINT.WHITE,
-      centerPaint: PLANT_PAINT.YELLOW,
-    });
+  if (entry.spire) {
+    applySpire(geo, entry.base, top, height);
   }
-  return geo;
-}
-
-function poppy(): PlantGeometry {
-  const geo = grassClumpGeometry(2, 1, 1);
-  pushRosette(geo, 4, [0.14, 0.025, 0.045, 0.02], 350);
-  const topA = pushCrossedStem(geo, [0, 0, 0], [0.38, STEM_WIDTH_M, 0.05, 0.8]);
-  for (let i = 0; i < 4; i += 1) {
-    pushSculptedPetal(geo, topA, {
-      yaw: (i / 4) * Math.PI * 2 + 0.35,
-      pitch: 0.56,
-      length: 0.056,
-      width: 0.042,
-      cup: 0.022,
-      paint: PLANT_PAINT.TINT,
-    });
-  }
-  pushDomedDisk(geo, [topA[0], topA[1] + 0.008, topA[2]], {
-    radius: 0.017,
-    height: 0.015,
-    segments: 5,
-    paint: PLANT_PAINT.DARK,
-  });
-  const topB = pushCrossedStem(geo, [-0.03, 0, 0.02], [0.28, STEM_WIDTH_M * 0.85, 0.06, 3.2]);
-  pushDomedDisk(geo, topB, {
-    radius: 0.014,
-    height: 0.02,
-    segments: 5,
-    paint: PLANT_PAINT.TINT,
-  });
-  return geo;
-}
-
-function spike(): PlantGeometry {
-  const geo = grassClumpGeometry(2, 1, 1);
-  pushRosette(geo, 4, [0.15, 0.026, 0.05, 0.022], 365);
-  const spires: readonly [Vec3, number, number, number][] = [
-    [[0, 0, 0], 0.46, 0.025, 2.6],
-    [[0.03, 0, 0.02], 0.38, 0.04, 0.5],
-    [[-0.03, 0, -0.02], 0.34, 0.045, 4.7],
-  ];
-  for (const [base, h, lean, yaw] of spires) {
-    const top = pushCrossedStem(geo, base, [h, STEM_WIDTH_M, lean, yaw]);
-    for (let ringIdx = 0; ringIdx < 5; ringIdx += 1) {
-      const t = 0.52 + ringIdx * 0.095;
-      const centre: Vec3 = [
-        base[0] + (top[0] - base[0]) * t * t,
-        h * t,
-        base[2] + (top[2] - base[2]) * t * t,
-      ];
-      const petalRadius = 0.028 - ringIdx * 0.0028;
-      for (let p = 0; p < 3; p += 1) {
-        pushSculptedPetal(geo, centre, {
-          yaw: (p / 3) * Math.PI * 2 + ringIdx * 0.95,
-          pitch: 0.32,
-          length: petalRadius,
-          width: petalRadius * 0.55,
-          cup: 0.006,
-          paint: PLANT_PAINT.TINT,
-        });
-      }
-    }
-  }
-  return geo;
 }
 
 function clover(): PlantGeometry {
@@ -218,41 +150,31 @@ function clover(): PlantGeometry {
       });
     }
   }
-  for (const centre of [
+  const heads: readonly Vec3[] = [
     [0.02, 0.1, 0.01],
     [-0.05, 0.085, 0.04],
-  ] as const) {
-    pushBlossomHead(geo, centre, {
-      petals: 5,
-      radius: 0.016,
-      pitch: 0.35,
-      cup: 0.005,
-      petalPaint: PLANT_PAINT.WHITE,
-      centerPaint: PLANT_PAINT.WHITE,
-    });
+  ];
+  for (const at of heads) {
+    applyHead(geo, at, [5, 0.016, 0.35, 0.005, PLANT_PAINT.WHITE, PLANT_PAINT.WHITE]);
   }
   return geo;
 }
 
-function plantain(): PlantGeometry {
-  const geo = emptyPlantGeometry();
-  pushRosette(geo, 6, [0.18, 0.048, 0.06, 0.032], 380);
-  pushCrossedStem(geo, [0, 0, 0], [0.3, 0.009, 0.04, 0.9]);
-  pushCrossedStem(geo, [-0.02, 0, 0.02], [0.24, 0.008, 0.05, 3.1]);
-  return geo;
-}
-
-const SPECIES_BUILDERS: Readonly<Record<FlowerSpecies, () => PlantGeometry>> = {
-  denteDeLeao: dandelion,
-  denteDeLeaoSemente: meadowSpray,
-  margarida: daisy,
-  papoula: poppy,
-  espigaRoxa: spike,
-  florSilvestre: flowerGeometry,
-  trevo: clover,
-  tanchagem: plantain,
-};
-
 export function speciesGeometry(species: FlowerSpecies): PlantGeometry {
-  return SPECIES_BUILDERS[species]();
+  if (species === 'florSilvestre') {
+    return flowerGeometry();
+  }
+  if (species === 'trevo') {
+    return clover();
+  }
+  const recipe = RECIPES[species];
+  if (!recipe) {
+    return emptyPlantGeometry();
+  }
+  const geo = recipe.clump ? grassClumpGeometry(2, 1, 1) : emptyPlantGeometry();
+  pushRosette(geo, recipe.rosette[0], recipe.rosette[1], recipe.rosette[2]);
+  for (const stem of recipe.stems) {
+    applyStem(geo, stem);
+  }
+  return geo;
 }

@@ -5,7 +5,7 @@ import type { ChunkKey } from './world-hex-chunk.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import type { ChunkHeightField, TerrainSurface } from './world-terrain-surface.model';
 
-export type GrassRingName = 'near' | 'far' | 'horizon';
+export type GrassRingName = 'close' | 'near' | 'far' | 'horizon';
 
 export type WorldGenRequest =
   | {

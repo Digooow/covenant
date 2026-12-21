@@ -1,0 +1,52 @@
+{
+  "defaultSpec": {
+    "prefix": "/",
+    "title": "Covenant — RPG Autoral Estilizado",
+    "description": "Covenant: RPG sandbox estilizado sem classes com forja 3D, evolução pela prática e mundo vivo compartilhado.",
+    "indexable": true
+  },
+  "routes": [
+    [
+      "/inicio",
+      "Portal do Aventureiro — Covenant",
+      "Central do aventureiro no Covenant: forje seu herói sem classes, acompanhe crônicas e entre no mundo vivo.",
+      true
+    ],
+    [
+      "/personagem",
+      "Estúdio de Personagem 3D — Covenant",
+      "Crie seu personagem sem classes com 7 atributos, radar heptagonal e forja 3D interativa.",
+      true
+    ],
+    [
+      "/devkit",
+      "Assistente Devkit IA — Covenant",
+      "Orquestração LangGraph + Gemini com ferramentas MCP e aprovação humana.",
+      false
+    ],
+    [
+      "/biblioteca",
+      "Biblioteca de Crônicas — Covenant",
+      "Acervo de crônicas e livros escritos pelos jogadores do Covenant.",
+      false
+    ],
+    [
+      "/mundo",
+      "Mundo Vivo — Covenant",
+      "Exploração 3D e presença em tempo real pelas terras vivas de Covenant.",
+      false
+    ],
+    [
+      "/combate",
+      "Arena & Guildas — Covenant",
+      "Combate tático sem classes e contratos de guilda em Covenant.",
+      false
+    ],
+    [
+      "/admin",
+      "Ops Console Admin — Covenant",
+      "Console administrativo restrito de saúde, banco, Redis, Kafka e telemetria.",
+      false
+    ]
+  ]
+}

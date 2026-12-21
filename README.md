@@ -139,4 +139,5 @@ covenant/
 - [Growth, SEO & Analytics](docs/growth-e-marketing/README.md)
 - [Auditoria do Projeto (custos, gargalos, tokens e infra)](docs/31-auditoria-do-projeto.md)
 - [Auditoria Técnica Sênior e Prevenção de Defeitos (`MEL-49` a `MEL-56`)](docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md)
+- [Níveis de Detalhe por Distância (LOD)](docs/33-niveis-de-detalhe-por-distancia.md)
 - [Plano de Prevenção de Defeitos em Código Gerado por IA](docs/34-plano-prevencao-defeitos-ia.md)

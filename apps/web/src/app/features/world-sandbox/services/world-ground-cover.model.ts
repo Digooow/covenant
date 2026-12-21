@@ -77,9 +77,16 @@ export const GROUND_COVER_RULES = {
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([52, 16, 12, 10], 1.15, 0.9, [0.6, 3.2]),
-  balanced: nearProfile([40, 12, 10, 7], 0.85, 0.65, [0.35, 2.4]),
-  lite: nearProfile([24, 8, 8, 4], 0.45, 0.35, [0, 1.2]),
+  ultra: nearProfile([52, 16, 15, 10], 1.15, 0.9, [0.6, 3.2]),
+  balanced: nearProfile([40, 12, 12, 7], 0.85, 0.65, [0.35, 2.4]),
+  lite: nearProfile([24, 8, 10, 4], 0.45, 0.35, [0, 1.2]),
+};
+
+/** Grama fina, baixa e densa que só aparece com o zoom perto, a até `radiusM - 6` m da câmera. */
+export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
+  ultra: nearProfile([18, 34, 10, 0], 0, 0, [0, 0]),
+  balanced: nearProfile([15, 26, 8, 0], 0, 0, [0, 0]),
+  lite: nearProfile([12, 18, 6, 0], 0, 0, [0, 0]),
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {

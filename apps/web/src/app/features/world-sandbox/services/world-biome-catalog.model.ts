@@ -1,6 +1,6 @@
 import type { WorldBiome } from '@covenant/shared';
+import ecologyData from './world-biome-catalog.data.json';
 import type { TerrainBlendLayer } from './world-terrain-layers';
-import biomeEcologyData from './world-biome-catalog.data.json';
 
 export const SCENERY_KINDS = [
   'tree',
@@ -31,6 +31,4 @@ export interface BiomeEcology {
   readonly propRolls: number;
 }
 
-export const BIOME_ECOLOGY = biomeEcologyData as unknown as Readonly<
-  Record<WorldBiome, BiomeEcology>
->;
+export const BIOME_ECOLOGY = ecologyData as unknown as Readonly<Record<WorldBiome, BiomeEcology>>;

@@ -93,5 +93,6 @@ flowchart TB
 - [29 — Plano de Desempenho do Mundo 3D](29-plano-desempenho-do-mundo-3d.md)
 - [30 — Guia de Estilo do Mundo ("Pintado com Relevo")](30-guia-de-estilo-do-mundo.md)
 - [31 — Auditoria do Projeto (Custos, Gargalos e Quotas)](31-auditoria-do-projeto.md)
+- [33 — Níveis de Detalhe por Distância (LOD)](33-niveis-de-detalhe-por-distancia.md)
 - [Design de Jogo — Catálogo de Relevo e Estruturas](design-de-jogo/catalogo-de-relevo-e-estruturas.md)
 - [Growth — SEO Técnico, Comunidades e Métricas](growth-e-marketing/README.md)

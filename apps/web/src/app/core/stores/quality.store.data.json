@@ -1,0 +1,24 @@
+{
+  "softwareWebGlTokens": [
+    "swiftshader",
+    "llvmpipe",
+    "softpipe",
+    "software rasterizer",
+    "mesa offscreen",
+    "microsoft basic render driver"
+  ],
+  "discreteGpuTokens": ["geforce", "rtx", "gtx", "quadro", "rx ", "intel(r) arc", "intel arc"],
+  "integratedGpuTokens": [
+    "intel(r) uhd",
+    "intel uhd",
+    "intel(r) hd",
+    "intel hd graphics",
+    "intel(r) iris",
+    "intel iris",
+    "radeon(tm) graphics",
+    "radeon vega",
+    "adreno",
+    "mali-g",
+    "powervr"
+  ]
+}

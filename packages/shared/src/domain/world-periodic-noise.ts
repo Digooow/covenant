@@ -3,7 +3,7 @@ import { type WorldMapLayout, worldPeriod } from './world-map-layout';
 
 const NOISE_HASH = { I: 374_761_393, J: 668_265_263, MIX: 1_274_126_177, RANGE: 4_294_967_296 };
 
-function latticeValue(i: number, j: number, salt: number): number {
+export function latticeValue(i: number, j: number, salt: number): number {
   let state = (Math.imul(i, NOISE_HASH.I) ^ Math.imul(j, NOISE_HASH.J) ^ salt) >>> 0;
   state = Math.imul(state ^ (state >>> 13), NOISE_HASH.MIX) >>> 0;
   return ((state ^ (state >>> 16)) >>> 0) / NOISE_HASH.RANGE;

@@ -27,9 +27,10 @@ export const FOLIAGE_PALETTES = {
   grass: { shadow: 0x3f6b2a, mid: 0x6fa13f, light: 0xbcd879 },
 } as const satisfies Record<string, FoliagePalette>;
 
+/** Árvores paradas até o vento global chegar nelas: ele passa a amplitude pelo uniform `wind.y`. */
 export const FOLIAGE_WIND = {
   SPEED: 1.6,
-  AMPLITUDE_M: 0.06,
+  AMPLITUDE_M: 0,
   SPATIAL_FREQUENCY: 0.35,
   ALPHA_CUTOFF: 0.28,
 } as const;

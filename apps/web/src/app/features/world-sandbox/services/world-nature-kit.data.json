@@ -1,24 +1,34 @@
 {
-  "trees": [
-    ["carvalho", 8.4, 4],
-    ["jovem-fino", 6.4, 2],
-    ["retorcido", 7.2, 2],
-    ["raizes", 8.6, 3],
-    ["gigante", 10.4, 2],
-    ["betula", 9, 3],
-    ["salgueiro", 8.4, 2],
-    ["acacia", 8, 2],
-    ["bordo-misto", 7.8, 1],
-    ["ipe-amarelo", 7.8, 1],
-    ["ipe-roxo", 7.6, 1],
-    ["cerejeira", 6.8, 1]
+  "trees": {
+    "carvalho": ["carvalho", 8.4],
+    "jovem": ["jovem-fino", 6.4],
+    "retorcido": ["retorcido", 7.2],
+    "raizes": ["raizes", 8.6],
+    "bordo": ["bordo-misto", 7.8],
+    "ipeAmarelo": ["ipe-amarelo", 7.8],
+    "ipeRoxo": ["ipe-roxo", 7.6],
+    "cerejeira": ["cerejeira", 6.8],
+    "betula": ["betula", 9],
+    "pinheiro": ["pinheiro", 10.2],
+    "salgueiro": ["salgueiro", 8.4],
+    "acacia": ["acacia", 8],
+    "gigante": ["gigante", 10.4]
+  },
+  "treeWeights": [
+    ["carvalho", 4],
+    ["jovem", 2],
+    ["retorcido", 2],
+    ["raizes", 3],
+    ["gigante", 2],
+    ["betula", 3],
+    ["salgueiro", 2],
+    ["acacia", 2],
+    ["bordo", 1],
+    ["ipeAmarelo", 1],
+    ["ipeRoxo", 1],
+    ["cerejeira", 1]
   ],
-  "rocks": [
-    ["env_nature_rock-medium-1", 1.1],
-    ["env_nature_rock-medium-2", 1.3],
-    ["env_nature_rock-medium-3", 0.9]
-  ],
-  "fadeRanges": {
+  "fadeRangesM": {
     "grass": [64, 92],
     "flowers": [64, 92],
     "tallGrass": [74, 106],

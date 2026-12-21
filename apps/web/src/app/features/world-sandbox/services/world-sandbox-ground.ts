@@ -60,6 +60,11 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
       streamer.prime(spawn.x, spawn.z);
       grass.prime?.(spawn.x, spawn.z);
     },
+    primeAt: (x, z) => {
+      if (state.disposed || scene.isDisposed) return;
+      streamer.prime(x, z);
+      grass.prime?.(x, z);
+    },
     warmShaders: () => {
       if (state.kit && !state.disposed && !scene.isDisposed) warmNatureKitShaders(scene, state.kit);
     },

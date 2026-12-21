@@ -2,6 +2,7 @@ import { getWorldMapLayout } from '@covenant/shared';
 import { buildFarTerrainTileFromMask, withBorderSkirts } from './world-far-terrain.model';
 import { scatterGrassTile } from './world-grass-scatter.model';
 import {
+  CLOSE_GRASS_PROFILES,
   FAR_GRASS_PROFILES,
   GRASS_PROFILES,
   HORIZON_GRASS_PROFILES,
@@ -12,6 +13,7 @@ import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.
 import type { GrassRingName, WorldGenRequest, WorldGenResponse } from './world-gen.protocol';
 
 const RING_PROFILES: Readonly<Record<GrassRingName, typeof GRASS_PROFILES>> = {
+  close: CLOSE_GRASS_PROFILES,
   near: GRASS_PROFILES,
   far: FAR_GRASS_PROFILES,
   horizon: HORIZON_GRASS_PROFILES,

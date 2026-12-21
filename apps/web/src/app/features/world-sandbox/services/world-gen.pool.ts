@@ -1,4 +1,5 @@
 import type { HardwareTier, WorldMapId } from '@covenant/shared';
+import type { FarImpostorBatch } from './world-far-terrain.model';
 import type { FarTerrainLevel } from './world-view-profile.model';
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
 import type { ChunkKey } from './world-hex-chunk.model';
@@ -15,6 +16,7 @@ export interface WorldGenChunkResult {
 
 export interface WorldGenFarTileResult {
   readonly surface: TerrainSurface | null;
+  readonly impostors?: FarImpostorBatch | null;
   readonly durationMs: number;
 }
 
@@ -218,7 +220,7 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
         priority,
         (res) => {
           if (res.kind === 'farTile') {
-            onDone({ surface: res.surface, durationMs: res.durationMs });
+            onDone({ surface: res.surface, impostors: res.impostors, durationMs: res.durationMs });
           }
         },
       ),

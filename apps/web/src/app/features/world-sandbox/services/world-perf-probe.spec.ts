@@ -167,4 +167,35 @@ describe('world-perf-probe', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('deduplicates shared GPU wrapper buffers across distinct mesh geometries', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const sharedWrapper = { id: 'shared-vbo' };
+    const mkMesh = (id: number) => ({
+      thinInstanceCount: 0,
+      getTotalVertices: () => 10_000,
+      getTotalIndices: () => 30_000,
+      geometry: {
+        uniqueId: id,
+        getVertexBuffers: () => ({ position: { getWrapperBuffer: () => sharedWrapper } }),
+        getIndexBuffer: () => null,
+      },
+    });
+    const probe = createWorldPerfProbe({
+      engine: engine as unknown as Engine,
+      scene,
+      readGroundStats: () => undefined,
+      readNetworkMetrics: () => undefined,
+    });
+    const oneMesh = scene as unknown as { meshes: unknown[] };
+    oneMesh.meshes = [mkMesh(1)];
+    const single = probe.snapshot().memory.estGeometryMb;
+    oneMesh.meshes = [mkMesh(1), mkMesh(2), mkMesh(3)];
+    expect(probe.snapshot().memory.estGeometryMb).toBe(single);
+    probe.dispose();
+    oneMesh.meshes = [];
+    scene.dispose();
+    engine.dispose();
+  });
 });

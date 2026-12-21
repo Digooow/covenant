@@ -6,10 +6,13 @@ import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port
 import { type ChunkKey, chunkId, chunksAround } from './world-hex-chunk.model';
 import {
   type ChunkCoverage,
+  type FarImpostorBatch,
+  buildFarImpostors,
   buildFarTerrainTile,
   collectFarTileOpenCells,
   farTileKeyAt,
 } from './world-far-terrain.model';
+import type { HorizonImpostorSystem } from './world-horizon-forest.view';
 import type { FarTerrainLevel } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
 import type { TerrainSurface } from './world-terrain-surface.model';
@@ -23,11 +26,13 @@ export interface FarTerrainContext {
   readonly layout: WorldMapLayout;
   readonly material: Material;
   readonly pool: WorldGenPool | null;
+  readonly impostors?: HorizonImpostorSystem | null;
 }
 
 interface FarTileEntry {
   readonly key: ChunkKey;
   mesh: Mesh | null;
+  impostorMesh: Mesh | null;
   cancelPending: (() => void) | null;
   revision: number;
 }
@@ -36,6 +41,7 @@ interface ReadyFarTile {
   readonly id: string;
   readonly revision: number;
   readonly surface: TerrainSurface | null;
+  readonly impostors?: FarImpostorBatch | null;
 }
 
 export class FarTerrainRing {
@@ -90,6 +96,7 @@ export class FarTerrainRing {
       if (wanted.has(id)) continue;
       tile.cancelPending?.();
       tile.mesh?.dispose();
+      tile.impostorMesh?.dispose();
       this.tiles.delete(id);
       this.dirty.delete(id);
       this.notify(tile.key);
@@ -97,7 +104,13 @@ export class FarTerrainRing {
     for (const [id, key] of wanted) {
       if (this.tiles.has(id)) continue;
       this.nextRevision += 1;
-      this.tiles.set(id, { key, mesh: null, cancelPending: null, revision: this.nextRevision });
+      this.tiles.set(id, {
+        key,
+        mesh: null,
+        impostorMesh: null,
+        cancelPending: null,
+        revision: this.nextRevision,
+      });
       this.dirty.add(id);
       this.notify(key);
     }
@@ -115,6 +128,7 @@ export class FarTerrainRing {
     for (const tile of this.tiles.values()) {
       tile.cancelPending?.();
       tile.mesh?.dispose();
+      tile.impostorMesh?.dispose();
     }
     this.tiles.clear();
     this.dirty.clear();
@@ -149,7 +163,12 @@ export class FarTerrainRing {
           const current = this.tiles.get(id);
           if (current?.revision !== rev) return;
           current.cancelPending = null;
-          this.ready.push({ id, revision: rev, surface: result.surface });
+          this.ready.push({
+            id,
+            revision: rev,
+            surface: result.surface,
+            impostors: result.impostors,
+          });
         },
       );
     }
@@ -165,7 +184,7 @@ export class FarTerrainRing {
         if (!next) break;
         const tile = this.tiles.get(next.id);
         if (tile?.revision !== next.revision) continue;
-        this.swapTileMesh(tile, next.id, next.surface);
+        this.swapTileMesh(tile, next.id, next.surface, next.impostors);
         applied += 1;
       }
     });
@@ -184,20 +203,35 @@ export class FarTerrainRing {
         this.dirty.delete(id);
         const tile = this.tiles.get(id);
         if (!tile) continue;
+        const mask = collectFarTileOpenCells(this.level, tile.key, this.covered);
         const surface = buildFarTerrainTile(
           this.context.layout,
           this.level,
           tile.key,
           this.covered,
         );
-        this.swapTileMesh(tile, id, surface);
+        const impostors = surface
+          ? buildFarImpostors(
+              this.context.layout,
+              this.level,
+              tile.key,
+              mask.openMask,
+              surface.positions,
+            )
+          : null;
+        this.swapTileMesh(tile, id, surface, impostors);
         applied += 1;
       }
     });
     return { applied, durationMs };
   }
 
-  private swapTileMesh(tile: FarTileEntry, id: string, surface: TerrainSurface | null): void {
+  private swapTileMesh(
+    tile: FarTileEntry,
+    id: string,
+    surface: TerrainSurface | null,
+    impostors?: FarImpostorBatch | null,
+  ): void {
     const previous = tile.mesh;
     tile.mesh = surface
       ? createTerrainMesh(
@@ -208,6 +242,9 @@ export class FarTerrainRing {
         )
       : null;
     previous?.dispose();
+    if (this.context.impostors) {
+      tile.impostorMesh = this.context.impostors.sync(tile.impostorMesh, id, impostors);
+    }
   }
 
   private notify(tile: ChunkKey): void {

@@ -3,6 +3,7 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { HardwareTier } from '@covenant/shared';
+import skyData from './world-sky.data.json';
 
 export interface WorldShadows {
   readonly cast: (mesh: AbstractMesh) => void;
@@ -12,17 +13,7 @@ export interface WorldShadows {
   readonly dispose: () => void;
 }
 
-export const WORLD_SHADOW_RULES = {
-  MAP_SIZE: { ultra: 2048, balanced: 1024 },
-  HALF_EXTENT_M: 36,
-  LIGHT_DISTANCE_M: 60,
-  DEPTH_RANGE_M: 140,
-  DARKNESS: 0.35,
-  BIAS: 0.004,
-  NORMAL_BIAS: 0.02,
-  SNAP_STEP_M: 2,
-  REFRESH_RATE: { ultra: 1, balanced: 2 },
-} as const;
+export const WORLD_SHADOW_RULES = skyData.shadows;
 
 const NO_SHADOWS: WorldShadows = {
   cast: () => undefined,

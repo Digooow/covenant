@@ -1,0 +1,170 @@
+import { type WorldMapLayout, sampleBiomeWeights } from '@covenant/shared';
+import { BIOME_ECOLOGY } from './world-biome-catalog.model';
+import { groveMaskAt, sharpenBiomeWeights, territoryBiome } from './world-biome-ecology.model';
+import { type ChunkKey, tileHash } from './world-hex-chunk.model';
+import data from './world-horizon-forest.data.json';
+import { chunkOrigin } from './world-terrain-surface.model';
+import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model';
+
+export interface FarImpostorBatch {
+  readonly matrices: Float32Array;
+  readonly meta: Float32Array;
+  readonly count: number;
+  readonly min: readonly [number, number, number];
+  readonly max: readonly [number, number, number];
+}
+
+interface BuildAcc {
+  readonly matrices: number[];
+  readonly meta: number[];
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+}
+
+interface CellSpec {
+  readonly layout: WorldMapLayout;
+  readonly positions: Float32Array;
+  readonly originX: number;
+  readonly originZ: number;
+  readonly stepX: number;
+  readonly stepZ: number;
+  readonly cells: number;
+  readonly wide: boolean;
+  readonly baseSx: number;
+  readonly baseSz: number;
+}
+
+const TREE_POOL = data.treeWeights.flatMap(([cell, w]) =>
+  Array.from({ length: w ?? 0 }, () => cell ?? 0),
+);
+const CELL_MAP = new Map(data.species.map((s) => [s.cell, s]));
+const INV_GRID = 1 / data.grid;
+const SPAN = INV_GRID - data.rules.CELL_UV_PAD * 2;
+
+function heightAt(
+  pos: Float32Array,
+  cells: number,
+  col: number,
+  row: number,
+  u: number,
+  v: number,
+) {
+  const s = cells + 1;
+  const h = (c: number, r: number) => pos[(r * s + c) * 3 + 1] ?? 0;
+  const top = h(col, row) * (1 - u) + h(col + 1, row) * u;
+  const bot = h(col, row + 1) * (1 - u) + h(col + 1, row + 1) * u;
+  return top * (1 - v) + bot * v;
+}
+
+function growBounds(acc: BuildAcc, x: number, y: number, z: number, w: number, h: number): void {
+  acc.minX = Math.min(acc.minX, x - w);
+  acc.maxX = Math.max(acc.maxX, x + w);
+  acc.minY = Math.min(acc.minY, y - 1);
+  acc.maxY = Math.max(acc.maxY, y + h);
+  acc.minZ = Math.min(acc.minZ, z - w);
+  acc.maxZ = Math.max(acc.maxZ, z + w);
+}
+
+function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: number): void {
+  const r = data.rules;
+  const sx = spec.baseSx + col;
+  const sz = spec.baseSz + row;
+  const salt = idx * 17;
+  const u = tileHash(sx, sz, 19 + salt);
+  const v = tileHash(sx, sz, 31 + salt);
+  const x = spec.originX + (col + u) * spec.stepX;
+  const z = spec.originZ + (row + v) * spec.stepZ;
+  const y = heightAt(spec.positions, spec.cells, col, row, u, v);
+  if (y <= spec.layout.waterLevelM + r.SHORE_MARGIN_M) return;
+  const bw = sharpenBiomeWeights(sampleBiomeWeights(spec.layout, { x, z }));
+  const biome = territoryBiome(spec.layout, { x, z }, bw);
+  const eco = BIOME_ECOLOGY[biome];
+  let treeChance = 0;
+  let pineChance = 0;
+  for (const [k, c] of eco.props) {
+    if (k === 'tree' || k === 'pine') treeChance += c;
+    if (k === 'pine') pineChance += c;
+  }
+  if (treeChance <= 0) return;
+  const grove = groveMaskAt(spec.layout, { x, z }, eco.groves);
+  if (tileHash(sx, sz, 71 + salt) >= Math.min(1, treeChance * eco.propRolls * grove * bw[biome])) {
+    return;
+  }
+  const isPine = pineChance > 0 && tileHash(sx, sz, 97 + salt) < pineChance / treeChance;
+  const cell = isPine
+    ? data.pineCell
+    : (TREE_POOL[Math.floor(tileHash(sx, sz, 113 + salt) * TREE_POOL.length)] ?? 0);
+  const sp = CELL_MAP.get(cell) ?? data.species[0];
+  if (!sp) return;
+  const scaleMin = spec.wide ? r.WIDE_SCALE_MIN : r.NEAR_SCALE_MIN;
+  const scaleSpan = spec.wide ? r.WIDE_SCALE_SPAN : r.NEAR_SCALE_SPAN;
+  const h = sp.heightM * sp.cellScale * (scaleMin + scaleSpan * tileHash(sx, sz, 131 + salt));
+  const w = h * sp.aspect;
+  const yaw = tileHash(sx, sz, 149 + salt) * Math.PI;
+  const cs = Math.cos(yaw);
+  const sn = Math.sin(yaw);
+  acc.matrices.push(w * cs, 0, -w * sn, 0, 0, h, 0, 0, w * sn, 0, w * cs, 0, x, y, z, 1);
+  const pad = r.CELL_UV_PAD;
+  acc.meta.push(
+    (cell % data.grid) * INV_GRID + pad,
+    (data.grid - 1 - Math.floor(cell / data.grid)) * INV_GRID + pad,
+    SPAN,
+    0.9 + 0.2 * tileHash(sx, sz, 163 + salt),
+  );
+  growBounds(acc, x, y, z, w, h);
+}
+
+export function buildFarImpostors(
+  layout: WorldMapLayout,
+  level: FarTerrainLevel,
+  tile: ChunkKey,
+  openMask: Uint8Array,
+  positions: Float32Array,
+): FarImpostorBatch | null {
+  const { tileChunks, cells } = level;
+  const size = worldChunkSize(layout);
+  const origin = chunkOrigin(layout, { cx: tile.cx * tileChunks, cz: tile.cz * tileChunks });
+  const wide = tileChunks > 4;
+  const samples = wide ? data.rules.WIDE_SAMPLES : data.rules.NEAR_SAMPLES;
+  const spec: CellSpec = {
+    layout,
+    positions,
+    originX: origin.x,
+    originZ: origin.z,
+    stepX: (tileChunks * size.x) / cells,
+    stepZ: (tileChunks * size.z) / cells,
+    cells,
+    wide,
+    baseSx: tile.cx * cells,
+    baseSz: tile.cz * cells,
+  };
+  const acc: BuildAcc = {
+    matrices: [],
+    meta: [],
+    minX: Infinity,
+    minY: Infinity,
+    minZ: Infinity,
+    maxX: -Infinity,
+    maxY: -Infinity,
+    maxZ: -Infinity,
+  };
+  for (let row = 0; row < cells; row += 1) {
+    for (let col = 0; col < cells; col += 1) {
+      if (wide && openMask[row * cells + col] !== 1) continue;
+      for (let i = 0; i < samples; i += 1) pushTree(acc, spec, col, row, i);
+    }
+  }
+  const count = acc.meta.length / 4;
+  if (count === 0) return null;
+  return {
+    matrices: new Float32Array(acc.matrices),
+    meta: new Float32Array(acc.meta),
+    count,
+    min: [acc.minX, acc.minY, acc.minZ],
+    max: [acc.maxX, acc.maxY, acc.maxZ],
+  };
+}

@@ -1,4 +1,5 @@
 import type { HardwareTier, WorldMapId } from '@covenant/shared';
+import type { FarImpostorBatch } from './world-far-terrain.model';
 import type { FarTerrainLevel } from './world-view-profile.model';
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
 import type { ChunkKey } from './world-hex-chunk.model';
@@ -46,6 +47,7 @@ export type WorldGenResponse =
       readonly kind: 'farTile';
       readonly durationMs: number;
       readonly surface: TerrainSurface | null;
+      readonly impostors?: FarImpostorBatch | null;
     }
   | {
       readonly id: number;
@@ -70,6 +72,10 @@ export function collectTransferableBuffers(response: WorldGenResponse): ArrayBuf
     seen.add(response.heightField.heights.buffer as ArrayBuffer);
   } else if (response.kind === 'farTile') {
     if (response.surface) pushSurfaceBuffers(response.surface, seen);
+    if (response.impostors) {
+      seen.add(response.impostors.matrices.buffer as ArrayBuffer);
+      seen.add(response.impostors.meta.buffer as ArrayBuffer);
+    }
   } else {
     for (const batch of Object.values(response.scatter)) {
       seen.add(batch.matrices.buffer as ArrayBuffer);

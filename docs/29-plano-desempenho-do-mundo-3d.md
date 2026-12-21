@@ -193,6 +193,16 @@ Medição pós-`MEL-26` executada via `npm run perf:world -- --mode=standard --u
 - **Ganhos consolidados:** `chunkMaxMs` reduziu de **88× a 433×**, `farTileLastMs` de **592× a 1.278×**, `p99` de **8,6× a 28,9×**, _draw calls_ no `ultra` de ~`961` para `247–253` (~**3,8×** menos), triângulos ativos de `22–33 M` para `10,2–10,6 M` e geometria estimada de `902,8 MB` para `42,9 MB` (**21×** menos), preservando 100% da densidade visual de grama, 8 espécies de flores, árvores Tripo e sombras.
 - **Nota sobre ruído do SO host:** em execuções sem contenção de fundo do Windows (`--mode=standard --trace`), `P3` e `P4` atingem **`74,8–75,0 FPS`**, **`p99 16,6–18,0 ms`**, **`0` quadros >50 ms**, **`0` Long Tasks** e **`chunk máx 0,9–1,1 ms`** (6/6 metas `OK`); o baseline registra a corrida completa limpa mais recente em todos os 5 perfis.
 
+### 7.4. Correção da explosão de triângulos em floresta fechada e horizonte completo (2026-12-21)
+
+Após a correção do buffer por região (`44858a6`) somada à expansão de `meioMaxRing.ultra = 2` (`6599386`), à mata fechada (`71.637` objetos em `81` chunks) e à ausência dos `-far.glb` e impostores, o ponto `x=74, z=3154` caiu para **`12,4–17,3 FPS`** (`gpu.frameMs: 53,89–82,49 ms`, `130–171 M` tris, `510–602` draws, `colliderLastMs: 25,94 ms`). Com os 14 `-far.glb` (`600` tris / `256²`), `meio: "lite"` + `longe: "far"` (`meioMaxRing: 1`), `bush` em `farSkipKinds` (`[68, 104]`), culling no _vertex shader_, `REFRESH_RATE.ultra: 2`, streaming orçado para voo rápido (sem pausar `far.follow` nem gerar cilindros em `noclip`/`>2×`), correção de contagem dupla de buffers em `world-perf-probe.ts` e floresta de impostores no horizonte até ~2,8 km (`tex_env_arvores_impostor.webp`, 4 tris/árvore em workers):
+
+| Cenário (`x=74, z=3154`, `ultra`, `1920×914`) | FPS méd. | GPU ms | Triângulos | Draw calls | p99 ms | >50 ms | Colisor |
+| :-------------------------------------------- | :------: | :----: | :--------: | :--------: | :----: | :----: | :-----: |
+| Antes (captura real do usuário)               | 12,4–24,9 | 53,9–82,5 | 130–171 M | 510–602 | 167,6–173,5 | 206–517 | 25,94 ms |
+| Depois — parado sobre o dossel                | **75,1** (`79,4` atual) | **6,95** | **14,75 M** | **282** | **16,4** | **0** | **0 ms** |
+| Depois — voo rápido ×4 (`56 m/s`)             | **66,9** | **5,50** | **13,40 M** | **281** | **29,7** | **0** | **0,6 ms** |
+
 ---
 
 ## 8. Orçamentos para crescer: gráficos melhores, mais jogadores, magias e monstros

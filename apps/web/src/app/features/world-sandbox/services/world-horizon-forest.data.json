@@ -1,0 +1,205 @@
+{
+  "grid": 4,
+  "atlas": "/assets/game/textures/env/tex_env_arvores_impostor.webp",
+  "species": [
+    {
+      "key": "carvalho",
+      "slug": "carvalho",
+      "heightM": 8.4,
+      "cell": 0,
+      "cellScale": 1.06,
+      "aspect": 0.7575
+    },
+    {
+      "key": "jovem",
+      "slug": "jovem-fino",
+      "heightM": 6.4,
+      "cell": 1,
+      "cellScale": 1.06,
+      "aspect": 0.6921
+    },
+    {
+      "key": "retorcido",
+      "slug": "retorcido",
+      "heightM": 7.2,
+      "cell": 2,
+      "cellScale": 1.06,
+      "aspect": 0.7657
+    },
+    {
+      "key": "raizes",
+      "slug": "raizes",
+      "heightM": 8.6,
+      "cell": 3,
+      "cellScale": 1.06,
+      "aspect": 0.8881
+    },
+    {
+      "key": "bordo",
+      "slug": "bordo-misto",
+      "heightM": 7.8,
+      "cell": 4,
+      "cellScale": 1.06,
+      "aspect": 0.7818
+    },
+    {
+      "key": "ipeAmarelo",
+      "slug": "ipe-amarelo",
+      "heightM": 7.8,
+      "cell": 5,
+      "cellScale": 1.06,
+      "aspect": 0.881
+    },
+    {
+      "key": "ipeRoxo",
+      "slug": "ipe-roxo",
+      "heightM": 7.6,
+      "cell": 6,
+      "cellScale": 1.06,
+      "aspect": 0.9097
+    },
+    {
+      "key": "cerejeira",
+      "slug": "cerejeira",
+      "heightM": 6.8,
+      "cell": 7,
+      "cellScale": 1.06,
+      "aspect": 0.9309
+    },
+    {
+      "key": "betula",
+      "slug": "betula",
+      "heightM": 9,
+      "cell": 8,
+      "cellScale": 1.06,
+      "aspect": 0.5751
+    },
+    {
+      "key": "pinheiro",
+      "slug": "pinheiro",
+      "heightM": 10.2,
+      "cell": 9,
+      "cellScale": 1.06,
+      "aspect": 0.5141
+    },
+    {
+      "key": "salgueiro",
+      "slug": "salgueiro",
+      "heightM": 8.4,
+      "cell": 10,
+      "cellScale": 1.06,
+      "aspect": 0.8592
+    },
+    {
+      "key": "acacia",
+      "slug": "acacia",
+      "heightM": 8,
+      "cell": 11,
+      "cellScale": 1.06,
+      "aspect": 0.7972
+    },
+    {
+      "key": "gigante",
+      "slug": "gigante",
+      "heightM": 10.4,
+      "cell": 12,
+      "cellScale": 1.06,
+      "aspect": 0.7812
+    }
+  ],
+  "treeWeights": [
+    [0, 4],
+    [1, 2],
+    [2, 2],
+    [3, 3],
+    [12, 2],
+    [8, 3],
+    [10, 2],
+    [11, 2],
+    [4, 1],
+    [5, 1],
+    [6, 1],
+    [7, 1]
+  ],
+  "pineCell": 9,
+  "rules": {
+    "NEAR_SAMPLES": 5,
+    "WIDE_SAMPLES": 6,
+    "NEAR_SCALE_MIN": 1.08,
+    "NEAR_SCALE_SPAN": 0.48,
+    "WIDE_SCALE_MIN": 1.75,
+    "WIDE_SCALE_SPAN": 1.0,
+    "SHORE_MARGIN_M": 0.8,
+    "ALPHA_CUTOFF": 0.35,
+    "INNER_FADE_WIDTH_M": 44,
+    "INNER_FADE_OFFSET_M": 2,
+    "SINK_SHARE": 0.06,
+    "CELL_UV_PAD": 0.0025
+  },
+  "quadUvs": [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1],
+  "quadIndices": [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+  "attributes": ["position", "uv", "impostorMeta"],
+  "uniforms": [
+    "world",
+    "viewProjection",
+    "cameraPos",
+    "focusPos",
+    "fadeRange",
+    "fogColor",
+    "fogDensity",
+    "alphaCutoff"
+  ],
+  "vertexShader": [
+    "precision highp float;",
+    "attribute vec3 position;",
+    "attribute vec2 uv;",
+    "attribute vec4 impostorMeta;",
+    "#include<instancesDeclaration>",
+    "uniform mat4 viewProjection;",
+    "uniform vec3 focusPos;",
+    "uniform vec2 fadeRange;",
+    "varying vec2 vUv;",
+    "varying vec3 vWorld;",
+    "varying float vLocalY;",
+    "varying float vTint;",
+    "void main(void) {",
+    "  #include<instancesVertex>",
+    "  vec2 seed = finalWorld[3].xz;",
+    "  float keep = smoothstep(fadeRange.x, fadeRange.y, distance(seed, focusPos.xz));",
+    "  float roll = fract(sin(dot(seed, vec2(27.619, 57.583))) * 43758.5453);",
+    "  if (roll > keep) {",
+    "    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);",
+    "    return;",
+    "  }",
+    "  vec4 worldPos = finalWorld * vec4(position, 1.0);",
+    "  vWorld = worldPos.xyz;",
+    "  vLocalY = clamp(position.y, 0.0, 1.0);",
+    "  vTint = impostorMeta.w;",
+    "  float span = impostorMeta.z;",
+    "  vUv = vec2(impostorMeta.x + uv.x * span, impostorMeta.y + uv.y * span);",
+    "  gl_Position = viewProjection * worldPos;",
+    "}"
+  ],
+  "fragmentShader": [
+    "precision highp float;",
+    "uniform sampler2D atlasTex;",
+    "uniform vec3 cameraPos;",
+    "uniform vec3 fogColor;",
+    "uniform float fogDensity;",
+    "uniform float alphaCutoff;",
+    "varying vec2 vUv;",
+    "varying vec3 vWorld;",
+    "varying float vLocalY;",
+    "varying float vTint;",
+    "void main(void) {",
+    "  vec4 tex = texture2D(atlasTex, vUv);",
+    "  if (tex.a < alphaCutoff) discard;",
+    "  vec3 lifted = pow(max(tex.rgb, vec3(0.001)), vec3(0.96));",
+    "  float crown = mix(0.52, 0.88, smoothstep(0.08, 0.85, vLocalY));",
+    "  vec3 col = lifted * vTint * crown * vec3(0.66, 0.72, 0.62);",
+    "  float camDist = distance(vWorld, cameraPos);",
+    "  float fogAmount = 1.0 - exp(-camDist * fogDensity);",
+    "  gl_FragColor = vec4(clamp(mix(col, fogColor, fogAmount), 0.0, 1.0), 1.0);",
+    "}"
+  ]
+}

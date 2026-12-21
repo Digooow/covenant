@@ -1,0 +1,129 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
+import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import { Effect } from '@babylonjs/core/Materials/effect';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Scene } from '@babylonjs/core/scene';
+import type { FarImpostorBatch } from './world-far-terrain.model';
+import data from './world-horizon-forest.data.json';
+import { checkSceneFogChanged, createSceneFogCache } from './world-wind.model';
+
+const SHADER_NAME = 'covenantHorizonTree';
+
+export interface HorizonImpostorSystem {
+  readonly sync: (
+    prev: Mesh | null,
+    id: string,
+    batch: FarImpostorBatch | null | undefined,
+  ) => Mesh | null;
+  readonly dispose: () => void;
+}
+
+function buildCrossedQuad(): VertexData {
+  const s = -data.rules.SINK_SHARE;
+  const vd = new VertexData();
+  vd.positions = [
+    -0.5,
+    s,
+    0,
+    0.5,
+    s,
+    0,
+    0.5,
+    1,
+    0,
+    -0.5,
+    1,
+    0,
+    0,
+    s,
+    -0.5,
+    0,
+    s,
+    0.5,
+    0,
+    1,
+    0.5,
+    0,
+    1,
+    -0.5,
+  ];
+  vd.uvs = data.quadUvs;
+  vd.indices = data.quadIndices;
+  return vd;
+}
+
+function applyBatch(mesh: Mesh, batch: FarImpostorBatch): void {
+  mesh.isVisible = true;
+  mesh.isPickable = false;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.thinInstanceSetBuffer('matrix', batch.matrices, 16, true);
+  mesh.thinInstanceSetBuffer('impostorMeta', batch.meta, 4, true);
+  mesh.setBoundingInfo(new BoundingInfo(new Vector3(...batch.min), new Vector3(...batch.max)));
+  mesh.freezeWorldMatrix();
+  mesh.doNotSyncBoundingInfo = true;
+}
+
+export function createHorizonImpostorSystem(scene: Scene, revealM: number): HorizonImpostorSystem {
+  const vs = `${SHADER_NAME}VertexShader`;
+  const fs = `${SHADER_NAME}FragmentShader`;
+  if (!Effect.ShadersStore[vs]) Effect.ShadersStore[vs] = data.vertexShader.join('\n');
+  if (!Effect.ShadersStore[fs]) Effect.ShadersStore[fs] = data.fragmentShader.join('\n');
+  const atlas = new Texture(data.atlas, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+  atlas.hasAlpha = true;
+  const mat = new ShaderMaterial(SHADER_NAME, scene, SHADER_NAME, {
+    attributes: data.attributes,
+    uniforms: data.uniforms,
+    samplers: ['atlasTex'],
+  });
+  const endM = Math.max(0, revealM - data.rules.INNER_FADE_OFFSET_M);
+  mat.setTexture('atlasTex', atlas);
+  mat.setFloat('alphaCutoff', data.rules.ALPHA_CUTOFF);
+  mat.setVector2('fadeRange', new Vector2(Math.max(0, endM - data.rules.INNER_FADE_WIDTH_M), endM));
+  mat.setColor3('fogColor', scene.fogColor);
+  mat.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
+  mat.backFaceCulling = false;
+  const quad = buildCrossedQuad();
+  const fog = createSceneFogCache();
+  const obs = scene.onBeforeRenderObservable.add(() => {
+    const cam = scene.activeCamera;
+    const eye = cam?.globalPosition;
+    const target = cam instanceof TargetCamera ? cam.getTarget() : eye;
+    if (eye && target) {
+      mat.setVector3('cameraPos', eye);
+      mat.setVector3('focusPos', target);
+    }
+    const fd = checkSceneFogChanged(scene, fog);
+    if (fd !== null) {
+      mat.setColor3('fogColor', scene.fogColor);
+      mat.setFloat('fogDensity', fd);
+    }
+  });
+  return {
+    sync: (prev, id, batch) => {
+      if (!batch || batch.count === 0) {
+        prev?.dispose();
+        return null;
+      }
+      const mesh = prev ?? new Mesh(`world-impostors-${id}`, scene);
+      if (!prev) {
+        quad.applyToMesh(mesh);
+        mesh.material = mat;
+      }
+      applyBatch(mesh, batch);
+      return mesh;
+    },
+    dispose: () => {
+      scene.onBeforeRenderObservable.remove(obs);
+      mat.dispose(false, false);
+      atlas.dispose();
+    },
+  };
+}

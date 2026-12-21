@@ -29,7 +29,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
   const revealM = worldNatureRevealM(context.layout, viewRadiusChunks);
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
-    update: (x, z) => syncChunksAround(state, x, z),
+    update: (x, z, skipSceneryColliders) => syncChunksAround(state, x, z, skipSceneryColliders),
     loadedCount: () => loaded.size,
     farTileCount: far.tileCount,
     perfStats: () => ({
@@ -95,6 +95,7 @@ export function createWorldChunkStreamer(
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
   };
+  const revealM = worldNatureRevealM(context.layout, radius);
   const state: StreamerState = {
     context,
     pool,
@@ -110,7 +111,7 @@ export function createWorldChunkStreamer(
       material,
       options.view ?? view,
       (cx, cz) => state.loaded.has(chunkId({ cx, cz })),
-      pool ? { pool } : {},
+      pool ? { pool, impostorRevealM: revealM } : { impostorRevealM: revealM },
     ),
     perf: { chunkBuildsTotal: 0, lastChunkMs: 0, maxChunkMs: 0, lastColliderMs: 0 },
     lastX: spawn.x,

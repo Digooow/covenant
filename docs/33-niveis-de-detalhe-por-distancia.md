@@ -43,20 +43,17 @@ Princípios:
 3. **Troca sem salto.** Os níveis vêm do mesmo original do Tripo, então a silhueta é a mesma; a neblina e o dissolve da natureza ([`world-nature-reveal.plugin.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-reveal.plugin.ts)) escondem a borda.
 4. **Arquivos por nível, feitos fora do jogo.** Reduzir malhas no navegador custa tempo de carregamento e estraga a textura pintada; os níveis saem do Blender (`scripts/blender/`), como as árvores de hoje.
 
-## 4. Árvores (feito em 2026-12-20)
+## 4. Árvores (atualizado em 2026-12-21)
 
 Arquivo de árvore por nível e por tier ([`world-scenery-detail.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.model.ts)):
 
-| Tier do aparelho | Perto (anel 0) | Meio                 | Longe   |
-| :--------------- | :------------- | :------------------- | :------ |
-| `lite`           | `-lite`        | `-lite` (anéis 1–2)  | `-lite` |
-| `balanced`       | `-ultra`       | `-balanced` (anel 1) | `-lite` |
-| `ultra`          | `-ultra`       | `-ultra` (anéis 1–2) | `-lite` |
+| Tier do aparelho | Perto (anel 0) | Meio              | Longe (anéis 2+) | Horizonte (`farTiles`) |
+| :--------------- | :------------- | :---------------- | :--------------- | :--------------------- |
+| `lite`           | `-lite`        | `-far` (anel 1)   | `-far`           | impostor (4 tris)      |
+| `balanced`       | `-ultra`       | `-lite` (anel 1)  | `-far`           | impostor (4 tris)      |
+| `ultra`          | `-ultra`       | `-lite` (anel 1)  | `-far`           | impostor (4 tris)      |
 
-- O kit de natureza carrega um conjunto de modelos por nível ([`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts)): o do tier é o meio, `close` é o perto e `lod` é o longe. Pedras e plantas CC0 têm um arquivo só e repetem o mesmo modelo nos três.
-- O agrupador recebe o pedaço do herói a cada quadro (`setFocus`) e move cada pedaço para a região do seu nível. Ao trocar, a região nova é montada antes de a velha ser esvaziada, para a árvore não sumir por um quadro.
-- Conta aproximada (cerca de 12 árvores por pedaço): no `balanced`, o anel 0 passa de 78 mil para 170 mil triângulos; o resto fica como antes. No `ultra`, o total cai de ~7,2 milhões para ~5,8 milhões, porque os anéis 3 e 4 trocam `-balanced` por `-lite`.
-- Custo de download: o `balanced` passa a baixar também as versões `-ultra` (cerca de 5 MB a mais); o `ultra` troca as `-balanced` pelas `-lite` (cerca de 3 MB a menos).
+- **Concluído em 2026-12-21:** os 14 modelos `-far.glb` (~600 tris, textura 256² WebP, Draco) foram gerados localmente via [`scripts/blender/build-far-trees.py`](../scripts/blender/build-far-trees.py) e registrados no `asset-manifest.json`; [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts) agora carrega `byDetail.meio` de forma independente do tier do aparelho; `bush` entra em `farSkipKinds` (`fadeRange [68, 104]`); o descarte por distância da folhagem migrou para o _vertex shader_ ([`world-foliage-shaders.data.json`](../apps/web/src/app/features/world-sandbox/services/world-foliage-shaders.data.json)); `REFRESH_RATE.ultra = 2` em [`world-shadows.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-shadows.view.ts); e o atlas RGBA 4×4 [`tex_env_arvores_impostor.webp`](../apps/web/public/assets/game/textures/env/tex_env_arvores_impostor.webp) ([`scripts/blender/build-tree-impostor-atlas.py`](../scripts/blender/build-tree-impostor-atlas.py)) alimenta os impostores cruzados de 4 triângulos em [`world-horizon-forest.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.model.ts) / [`world-horizon-forest.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.view.ts) cobrindo até ~2,8 km sem lacunas na transição.
 
 ## 5. Os outros tipos
 
@@ -80,8 +77,8 @@ Orçamento de triângulos por objeto (alvo para assets novos):
 
 ## 6. Próximas fases
 
-1. **Árvore de fundo com 600 triângulos (escolhida em 2026-12-20).** O código já aceita o tier `far` (`TreeFileTier` em [`world-scenery-detail.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.model.ts)), e o script [`rebuild-tripo-trees.mjs`](../scripts/blender/rebuild-tripo-trees.mjs) gera só esse nível com `--tier=far` (600 triângulos, textura 256), sem refazer os outros arquivos. Falta a máquina local, que tem o Blender e os originais em `art-source/tripo-arvores/v1/`: gerar os 14 arquivos `-far.glb`, registrá-los no `asset-manifest.json` e trocar `"longe": "lite"` por `"longe": "far"` nos três tiers de [`world-scenery-detail.data.json`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.data.json). Com isso o longe fica ~4 vezes mais leve e o raio de natureza pode crescer.
-2. **Cartazes no horizonte.** Árvores além do raio, em cima do terreno distante, desenhadas como cartazes (imagem da árvore assada de vários ângulos). Precisa assar as imagens (Blender, local) e gerar posições de árvores para os blocos distantes, onde o terreno é mais grosso; a altura da árvore tem de seguir esse terreno e isso só se confere vendo na tela.
+1. **Árvore de fundo com 600 triângulos — Concluído em 2026-12-21** (`scripts/blender/build-far-trees.py`, 14 `-far.glb` em `asset-manifest.json`, `longe: "far"` nos 3 tiers).
+2. **Cartazes no horizonte — Concluído em 2026-12-21** (atlas `tex_env_arvores_impostor.webp` gerado por `scripts/blender/build-tree-impostor-atlas.py`, 4 triângulos por árvore em `world-horizon-forest.{model,view,data}.*` acoplado a `farTile` nos workers até ~2,8 km).
 3. **Jogadores pela distância.** Outros jogadores trocam para o kit `studio` quando chegam perto do herói e voltam ao `world` quando se afastam, com folga para não ficar trocando na borda.
 4. **Nível por árvore em vez de por pedaço.** Hoje o nível muda quando o herói troca de pedaço. Uma etapa futura separa as árvores de cada região pela distância real até a câmera.
 

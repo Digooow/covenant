@@ -51,9 +51,9 @@ export const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[]
   ['Grass', FOLIAGE_PALETTES.grass],
 ];
 
-const STRAW_PALETTE: FoliagePalette = { shadow: 0x7a6a2a, mid: 0xc9a94a, light: 0xeed98a };
-const REED_PALETTE: FoliagePalette = { shadow: 0x2f4a2a, mid: 0x5a7a3a, light: 0x9fb46a };
-const WITHERED_PALETTE: FoliagePalette = { shadow: 0x4a3f33, mid: 0x7a6a55, light: 0xa8977e };
+const STRAW_PALETTE: FoliagePalette = FOLIAGE_PALETTES.straw;
+const REED_PALETTE: FoliagePalette = FOLIAGE_PALETTES.reed;
+const WITHERED_PALETTE: FoliagePalette = FOLIAGE_PALETTES.withered;
 const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
 
 const ROCKS = [

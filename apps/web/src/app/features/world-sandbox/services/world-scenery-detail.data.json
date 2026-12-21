@@ -1,8 +1,8 @@
 {
   "treeFileTierByDetail": {
-    "lite": { "perto": "lite", "meio": "lite", "longe": "lite" },
-    "balanced": { "perto": "ultra", "meio": "balanced", "longe": "lite" },
-    "ultra": { "perto": "ultra", "meio": "ultra", "longe": "lite" }
+    "lite": { "perto": "lite", "meio": "far", "longe": "far" },
+    "balanced": { "perto": "ultra", "meio": "lite", "longe": "far" },
+    "ultra": { "perto": "ultra", "meio": "lite", "longe": "far" }
   },
-  "meioMaxRing": { "lite": 2, "balanced": 1, "ultra": 2 }
+  "meioMaxRing": { "lite": 1, "balanced": 1, "ultra": 1 }
 }

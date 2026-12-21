@@ -7,6 +7,7 @@ import {
   type FarTerrainLevel,
   worldChunkSize,
 } from './world-view-profile.model';
+export { type FarImpostorBatch, buildFarImpostors } from './world-horizon-forest.model';
 
 export type ChunkCoverage = (cx: number, cz: number) => boolean;
 

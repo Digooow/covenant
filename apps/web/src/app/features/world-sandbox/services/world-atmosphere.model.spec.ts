@@ -36,14 +36,16 @@ describe('World atmosphere', () => {
     }
   });
 
-  it('hides the far terrain in the sky and hazes the ring where trees dissolve', () => {
+  it('keeps the horizon clear with gentle aerial perspective instead of white-out fog', () => {
     for (const tier of ['lite', 'balanced', 'ultra'] as const) {
       const { reachM } = worldViewDistances(layout, WORLD_VIEW_PROFILES[tier]);
       const revealM = worldNatureRevealM(layout, worldNatureRadiusChunks(tier));
       const density = worldHazeDensity(reachM, revealM);
       expect(fogAt(density, reachM)).toBeGreaterThanOrEqual(WORLD_ATMOSPHERE.HORIZON_FOG_SHARE);
-      expect(fogAt(density, revealM)).toBeGreaterThan(0.1);
-      expect(fogAt(density, 10)).toBeLessThan(0.06);
+      expect(fogAt(density, 10)).toBeLessThan(0.01);
+      expect(fogAt(density, 500)).toBeLessThan(0.08);
+      expect(fogAt(density, 1000)).toBeLessThan(0.15);
+      expect(fogAt(density, reachM)).toBeLessThan(0.6);
     }
   });
 

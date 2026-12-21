@@ -12,6 +12,7 @@ import type { CharacterKitAssets } from '../../../core/engine-ports/character-ki
 import type { RemoteAvatarView } from '../../../core/engine-ports/world-sandbox.port';
 import { locomotionPlaybackScale, resolveLocomotionClip } from './chibi-locomotion.model';
 import { REMOTE_AVATAR_LOD } from './local-avatar.slot';
+import { attachPlanetCurvatureToMeshes } from './world-curvature.model';
 
 const SPEED_SMOOTHING_PER_SEC = 8;
 const MS_PER_SEC = 1000;
@@ -86,6 +87,7 @@ function spawnRemoteAvatar(
         return;
       }
       const previous = registry.avatars.get(accountId);
+      attachPlanetCurvatureToMeshes(avatar.root.getChildMeshes(false));
       if (previous) {
         avatar.root.position.copyFrom(previous.avatar.root.position);
         avatar.root.rotation.y = previous.avatar.root.rotation.y;

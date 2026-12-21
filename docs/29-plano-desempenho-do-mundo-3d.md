@@ -218,7 +218,25 @@ Mesmo com a CPU sobrando (`4–10 ms`), o `ultra` em `1920×1080` variava de `38
 | **`balanced` (`MSAA 2×` real)**                 | 52,0–75,3 → **74,8–75,2** | 2,3–13,3 → **3,69–9,27 ms** | 46,7 → **17,7 ms** | 16/0 → **0/0** |
 | **`lite`**                                      | 74,9–75,3 → **74,9–75,3** | 3,7–5,5 → **3,02–5,27 ms** | 16,2 → **15,7 ms** | 0/0 → **0/0** |
 
-> **Próximas frentes de visão planetária e GPU (`MEL-59`–`MEL-61`, `MEL-28`):** horizonte completo de **`~10 km × 10 km`** sem corte artificial nem névoa branca lavada + curvatura visual do planeta no vertex shader (`MEL-59`); sol, nuvens estilizadas leves, névoa atmosférica real por bioma/altitude e água subdividida acompanhando a curvatura (`MEL-60`); zoom óptico (binóculos / *Olhos de Águia*) com streaming/LOD direcional e alcance de quilômetros (`MEL-61`); além de `WebGPUEngine` com *compute culling* e texturas `.ktx2` (`MEL-28`).
+### 7.6. Visão planetária (`10 km`), curvatura esférica e horizonte limpo (`MEL-59`, 2026-12-21)
+
+- **Alcance planetário nos 3 tiers (`world-view-profile.model.ts`):** adicionado `MACRO_LEVEL` (`tileChunks: 48`, múltiplo exato de `16` e `4` para evitar frestas; `cells: 12` no `lite`, `24` no `balanced`/`ultra`; `radiusTiles: 2`), garantindo alcance mínimo de **`5,76 km`** (borda externa **`7,2 km`**, `cameraMaxZ = 9.216 m`, `skyDomeDiameterM ≈ 16,96 km`).
+- **Impostores calibrados até a borda (`world-horizon-forest.*`):** banda `MACRO_SAMPLES: 3` (`scale 2,2–3,6`) nas células abertas, cor solar natural (`crown: 0,76–1,08`, `vec3(0.96, 0.98, 0.91)` em vez do tom cinza escuro `vec3(0.66, 0.72, 0.62)`) e `planetCurve` no *vertex shader*.
+- **Remoção da névoa branca artificial (`world-atmosphere.model.ts`):** `HORIZON_FOG_SHARE` reduzido de `0,9` para `0,28` e `REVEAL_FOG_SHARE` de `0,5` para `0,04`, deixando ilhas, florestas e montanhas nítidas por quilômetros (`< 3%` a `500 m`, `< 6%` a `1 km`, `~25%` a `5 km`).
+- **Curvatura visual compartilhada & `minZ` adaptativo (`world-curvature.model.ts`):** $\Delta y = -\frac{dx^2 + dz^2}{2R}$ (`R = 60 km`: ~`3 mm` a `20 m`, ~`208 m` a `5 km`) aplicada apenas no *vertex shader* a partir de `camera.globalPosition.xz` (física Havok e `wrapPosition` seguem planos) em terreno (`TerrainSplatPlugin` com `vTerrainFlatPos` sem deslize triplanar), água subdividida (`48/64/80` em `world-terrain.mesh.ts`), impostores, folhagem, grama, praça, troncos/rochas PBR e avatares locais/remotos. `BoundingInfo` expandido verticalmente (`curvaturePadM`) contra *frustum culling* falso e `adaptiveCameraMinZ` (`0,35–32 m`, limitado a `0,25 × radius` para nunca cortar o avatar).
+
+| Cenário (`MEL-59`, Intel Arc B580, `1440×900` / `375×812`) | FPS / `p99` | GPU ms | Draw calls | Triângulos | `farTiles` | Erros / Overflow |
+| :-------------------------------------------------------- | :---------: | :----: | :--------: | :--------: | :--------: | :--------------: |
+| `ultra` · praça (chão)                                    | 82 / 67,2*  | 3,50   | 271        | 11,21 M    | 88         | `0` / `false`    |
+| `ultra` · voo livre `364 m` (planeta inteiro)             | **74,1 / 14,8** | **0,63** | **72** | **66,6 k** | **143** | `0` / `false` |
+| `ultra` · floresta densa `x=74, z=3154` (`43 m`)          | **64,1 / 25,1** | **14,47** | **379** | **27,48 M** | **147** | `0` / `false` |
+| `balanced` · praça `1440×900`                             | 77,5 / 30,5 | 6,43   | 268        | 6,46 M     | 96         | `0` / `false`    |
+| `balanced` · mobile `375×812`                             | 76,3 / 24,6 | 6,37   | 178        | 5,34 M     | 97         | `0` / `false`    |
+| `lite` · praça `1440×900`                                 | n/d         | n/d    | 198        | 2,27 M     | 59         | `0` / `false`    |
+
+_(\*Pico inicial de carga de `81` chunks/`88` tiles logo após abrir a página; em voo contínuo `>33 ms = 0`, `>50 ms = 0`, `Long Tasks = 0`.)_
+
+> **Próximas frentes (`MEL-60`, `MEL-61`, `MEL-28`):** sol, nuvens estilizadas leves, névoa atmosférica real por bioma/altitude e água dinâmica acompanhando a curvatura (`MEL-60`); zoom óptico (binóculos / *Olhos de Águia*) com streaming/LOD direcional e alcance de quilômetros (`MEL-61`); além de `WebGPUEngine` com *compute culling* e texturas `.ktx2` (`MEL-28`).
 >
 > **Observação para o próximo ciclo:** o `balanced` ainda estima `301,1 MB` de texturas (praticamente igual aos `299,8 MB` do `ultra`) porque `world-scenery-detail.data.json` carrega `-ultra.glb`, `-lite.glb` e `-far.glb` ao mesmo tempo (`perto: "ultra"`). Reduzir `perto` no `balanced` depende de validação visual (`Regra Zero`). Além disso, vale recalibrar `world-perf-baseline.json` em uma corrida dedicada (`--mode=standard --update-baseline`) sem carga de fundo.
 
@@ -249,7 +267,7 @@ No P1 o alvo é 30 FPS (33 ms), então a soma acima cabe com folga maior. O medi
 | Jogadores visíveis com animação completa | 100                | 50               | 20 (o resto simplificado) |
 | Monstros ativos perto do jogador         | 60                 | 30               | 15                        |
 | Magias e partículas simultâneas          | 4.000 partículas   | 1.500 partículas | 500 partículas            |
-| Alcance do horizonte                     | ~2,9 km (ou mais)  | ~1,9 km          | ~480 m                    |
+| Alcance do horizonte                     | ~5,76 km (planeta ~10 km) | ~5,76 km (planeta ~10 km) | ~5,76 km (malha leve)     |
 | Texturas de terreno                      | 2048 px por camada | 1024 px          | 512 px                    |
 | Memória de texturas na GPU               | ≤ 1,5 GB           | ≤ 600 MB         | ≤ 250 MB                  |
 

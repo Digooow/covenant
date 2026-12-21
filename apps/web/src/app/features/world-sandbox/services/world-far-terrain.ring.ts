@@ -12,8 +12,9 @@ import {
   collectFarTileOpenCells,
   farTileKeyAt,
 } from './world-far-terrain.model';
+import { curvatureDropAt } from './world-curvature.model';
 import type { HorizonImpostorSystem } from './world-horizon-forest.view';
-import type { FarTerrainLevel } from './world-view-profile.model';
+import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
 import type { TerrainSurface } from './world-terrain-surface.model';
 import { createTerrainMesh } from './world-terrain-surface.mesh';
@@ -50,6 +51,7 @@ export class FarTerrainRing {
   private readonly ready: ReadyFarTile[] = [];
   private center: ChunkKey | null = null;
   private nextRevision = 0;
+  private readonly curvaturePadM: number;
 
   constructor(
     private readonly context: FarTerrainContext,
@@ -57,7 +59,12 @@ export class FarTerrainRing {
     private readonly covered: ChunkCoverage,
     private readonly onTileChanged: (chunk: ChunkKey) => void,
     private readonly ringOrder: number,
-  ) {}
+  ) {
+    const chunkSize = worldChunkSize(context.layout);
+    const maxRingCornerM =
+      (level.radiusTiles + 1) * level.tileChunks * Math.hypot(chunkSize.x, chunkSize.z);
+    this.curvaturePadM = curvatureDropAt(maxRingCornerM);
+  }
 
   readonly covers: ChunkCoverage = (cx, cz) => {
     if (!this.center) return false;
@@ -239,11 +246,17 @@ export class FarTerrainRing {
           `world-far-${this.level.tileChunks}-${id}`,
           surface,
           this.context.material,
+          this.curvaturePadM,
         )
       : null;
     previous?.dispose();
     if (this.context.impostors) {
-      tile.impostorMesh = this.context.impostors.sync(tile.impostorMesh, id, impostors);
+      tile.impostorMesh = this.context.impostors.sync(
+        tile.impostorMesh,
+        id,
+        impostors,
+        this.curvaturePadM,
+      );
     }
   }
 

@@ -9,6 +9,7 @@ import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
+import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import {
   GRASS_WIND_GLSL,
   applyGrassWind,
@@ -42,7 +43,8 @@ export interface GrassMaterialOptions {
 
 const GRASS_VERTEX = grassShaders.grassVertex
   .join('\n')
-  .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL);
+  .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL)
+  .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
 const GRASS_FRAGMENT = grassShaders.grassFragment.join('\n');
 const SHAFT_VERTEX = grassShaders.shaftVertex.join('\n');
 const SHAFT_FRAGMENT = grassShaders.shaftFragment.join('\n');
@@ -66,6 +68,7 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
     const entries = new Set<GrassTickerEntry>();
     const startedAt = performance.now();
     const fog = createSceneFogCache();
+    const curveScratch = new Vector4();
     const created: GrassSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
       const elapsedSec = (performance.now() - startedAt) / 1000;
@@ -79,6 +82,7 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
         if (camera) entry.material.setVector3('cameraPos', camera.globalPosition);
         if (entry.withFog) {
           applyGrassWind(scene, entry.material);
+          updateShaderPlanetCurve(scene, entry.material, curveScratch);
           if (focus) entry.material.setVector3('focusPos', focus);
           if (fogDensity !== null) {
             entry.material.setColor3('fogColor', scene.fogColor);
@@ -150,6 +154,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'fogColor',
       'fogDensity',
       'groundColor',
+      'planetCurve',
     ],
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
@@ -162,6 +167,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
   setGrassWindBend(material, 0, 0);
   material.setVector2('cameraFade', new Vector2(...(options.cameraFade ?? [-2, -1])));
+  updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
   trackFrame(scene, material, true);
   return material;

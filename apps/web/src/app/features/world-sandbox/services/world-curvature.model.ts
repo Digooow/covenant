@@ -1,0 +1,146 @@
+import { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Scene } from '@babylonjs/core/scene';
+
+/**
+ * Curvatura esférica visual do planeta (MEL-59).
+ * Aplicada apenas no vertex shader a partir da posição XZ da câmera;
+ * física (Havok), colisões e `wrapPosition` permanecem planos no servidor.
+ */
+export const PLANET_CURVATURE = {
+  /** Raio estilizado (m): ~208 m de queda a 5 km, ~3 mm a 20 m. */
+  RADIUS_M: 60_000,
+  INV_TWO_RADIUS: 1 / (2 * 60_000),
+  MIN_CAMERA_NEAR_M: 0.35,
+  MAX_CAMERA_NEAR_M: 32,
+  NEAR_AGL_RATIO: 0.04,
+  NEAR_RADIUS_CAP_SHARE: 0.25,
+  MIN_CAMERA_NEAR_DELTA_M: 0.05,
+} as const;
+
+export const PLANET_CURVE_PLUGIN_NAME = 'PlanetCurvature';
+export const PLANET_CURVE_PLUGIN_PRIORITY = 190;
+export const PLANET_CURVE_UNIFORM = 'planetCurve';
+
+export const PLANET_CURVE_GLSL_DROP = [
+  `vec2 planetCurveDelta = worldPos.xz - ${PLANET_CURVE_UNIFORM}.xy;`,
+  `worldPos.y -= dot(planetCurveDelta, planetCurveDelta) * ${PLANET_CURVE_UNIFORM}.z;`,
+].join('\n');
+
+export const PLANET_CURVE_GLSL_UNIFORM = `uniform vec4 ${PLANET_CURVE_UNIFORM};`;
+
+export function curvatureDropAt(distanceM: number, radiusM = PLANET_CURVATURE.RADIUS_M): number {
+  if (radiusM <= 0 || distanceM <= 0) return 0;
+  return (distanceM * distanceM) / (2 * radiusM);
+}
+
+/**
+ * `minZ` adaptativo para voos altos com `maxZ` cobrindo o planeta (~10 km).
+ * Limita pelo raio orbital para nunca cortar o próprio avatar.
+ */
+export function adaptiveCameraMinZ(altitudeAboveGroundM: number, orbitRadiusM: number): number {
+  const fromAltitude = Math.max(
+    PLANET_CURVATURE.MIN_CAMERA_NEAR_M,
+    altitudeAboveGroundM * PLANET_CURVATURE.NEAR_AGL_RATIO,
+  );
+  const avatarSafeCap = Math.max(
+    PLANET_CURVATURE.MIN_CAMERA_NEAR_M,
+    orbitRadiusM * PLANET_CURVATURE.NEAR_RADIUS_CAP_SHARE,
+  );
+  return Math.min(PLANET_CURVATURE.MAX_CAMERA_NEAR_M, Math.min(fromAltitude, avatarSafeCap));
+}
+
+export function readSceneCurveVector(scene: Scene, out: Vector4): Vector4 {
+  const eye = scene.activeCamera?.globalPosition;
+  out.set(eye?.x ?? 0, eye?.z ?? 0, PLANET_CURVATURE.INV_TWO_RADIUS, 0);
+  return out;
+}
+
+export function updateShaderPlanetCurve(
+  scene: Scene,
+  material: ShaderMaterial,
+  scratch: Vector4,
+): void {
+  readSceneCurveVector(scene, scratch);
+  material.setVector4(PLANET_CURVE_UNIFORM, scratch);
+}
+
+class PlanetCurvatureDefines extends MaterialDefines {
+  PLANET_CURVATURE = false;
+}
+
+const VERTEX_UPDATE_WORLDPOS = ['#ifdef PLANET_CURVATURE', PLANET_CURVE_GLSL_DROP, '#endif'].join(
+  '\n',
+);
+
+export class PlanetCurvaturePlugin extends MaterialPluginBase {
+  private readonly hostScene: Scene;
+  private readonly scratch = new Vector4(0, 0, PLANET_CURVATURE.INV_TWO_RADIUS, 0);
+
+  constructor(material: StandardMaterial | PBRMaterial) {
+    super(material, PLANET_CURVE_PLUGIN_NAME, PLANET_CURVE_PLUGIN_PRIORITY, {
+      PLANET_CURVATURE: false,
+    });
+    this.hostScene = material.getScene();
+    this._enable(true);
+  }
+
+  override getClassName(): string {
+    return 'PlanetCurvaturePlugin';
+  }
+
+  override prepareDefines(defines: MaterialDefines): void {
+    (defines as unknown as PlanetCurvatureDefines).PLANET_CURVATURE = true;
+  }
+
+  override getUniforms(): {
+    ubo: { name: string; size: number; type: string }[];
+    vertex: string;
+  } {
+    return {
+      ubo: [{ name: PLANET_CURVE_UNIFORM, size: 4, type: 'vec4' }],
+      vertex: PLANET_CURVE_GLSL_UNIFORM,
+    };
+  }
+
+  override bindForSubMesh(uniformBuffer: UniformBuffer): void {
+    const curve = readSceneCurveVector(this.hostScene, this.scratch);
+    uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
+  }
+
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    if (shaderType !== 'vertex') return null;
+    return { CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_UPDATE_WORLDPOS };
+  }
+}
+
+export function attachPlanetCurvature(
+  material: Material | null | undefined,
+): PlanetCurvaturePlugin | null {
+  if (!material) return null;
+  if (material instanceof MultiMaterial) {
+    let attached: PlanetCurvaturePlugin | null = null;
+    for (const sub of material.subMaterials) {
+      attached = attachPlanetCurvature(sub) ?? attached;
+    }
+    return attached;
+  }
+  const existing =
+    material.pluginManager?.getPlugin<PlanetCurvaturePlugin>(PLANET_CURVE_PLUGIN_NAME);
+  if (existing) return existing;
+  if ('terrainLayers' in material || material.pluginManager?.getPlugin('TerrainSplat')) return null;
+  if (!('diffuseColor' in material) && !('albedoColor' in material)) return null;
+  return new PlanetCurvaturePlugin(material as StandardMaterial | PBRMaterial);
+}
+
+export function attachPlanetCurvatureToMeshes(meshes: readonly AbstractMesh[]): void {
+  for (const mesh of meshes) attachPlanetCurvature(mesh.material);
+}

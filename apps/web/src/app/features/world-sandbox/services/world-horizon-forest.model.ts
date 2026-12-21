@@ -25,6 +25,39 @@ interface BuildAcc {
   maxZ: number;
 }
 
+interface ImpostorBand {
+  readonly samples: number;
+  readonly scaleMin: number;
+  readonly scaleSpan: number;
+  readonly skipCovered: boolean;
+}
+
+function impostorBandFor(tileChunks: number): ImpostorBand {
+  const r = data.rules;
+  if (tileChunks > 16) {
+    return {
+      samples: r.MACRO_SAMPLES,
+      scaleMin: r.MACRO_SCALE_MIN,
+      scaleSpan: r.MACRO_SCALE_SPAN,
+      skipCovered: true,
+    };
+  }
+  if (tileChunks > 4) {
+    return {
+      samples: r.WIDE_SAMPLES,
+      scaleMin: r.WIDE_SCALE_MIN,
+      scaleSpan: r.WIDE_SCALE_SPAN,
+      skipCovered: true,
+    };
+  }
+  return {
+    samples: r.NEAR_SAMPLES,
+    scaleMin: r.NEAR_SCALE_MIN,
+    scaleSpan: r.NEAR_SCALE_SPAN,
+    skipCovered: false,
+  };
+}
+
 interface CellSpec {
   readonly layout: WorldMapLayout;
   readonly positions: Float32Array;
@@ -33,7 +66,7 @@ interface CellSpec {
   readonly stepX: number;
   readonly stepZ: number;
   readonly cells: number;
-  readonly wide: boolean;
+  readonly band: ImpostorBand;
   readonly baseSx: number;
   readonly baseSz: number;
 }
@@ -100,8 +133,8 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
     : (TREE_POOL[Math.floor(tileHash(sx, sz, 113 + salt) * TREE_POOL.length)] ?? 0);
   const sp = CELL_MAP.get(cell) ?? data.species[0];
   if (!sp) return;
-  const scaleMin = spec.wide ? r.WIDE_SCALE_MIN : r.NEAR_SCALE_MIN;
-  const scaleSpan = spec.wide ? r.WIDE_SCALE_SPAN : r.NEAR_SCALE_SPAN;
+  const scaleMin = spec.band.scaleMin;
+  const scaleSpan = spec.band.scaleSpan;
   const h = sp.heightM * sp.cellScale * (scaleMin + scaleSpan * tileHash(sx, sz, 131 + salt));
   const w = h * sp.aspect;
   const yaw = tileHash(sx, sz, 149 + salt) * Math.PI;
@@ -128,8 +161,7 @@ export function buildFarImpostors(
   const { tileChunks, cells } = level;
   const size = worldChunkSize(layout);
   const origin = chunkOrigin(layout, { cx: tile.cx * tileChunks, cz: tile.cz * tileChunks });
-  const wide = tileChunks > 4;
-  const samples = wide ? data.rules.WIDE_SAMPLES : data.rules.NEAR_SAMPLES;
+  const band = impostorBandFor(tileChunks);
   const spec: CellSpec = {
     layout,
     positions,
@@ -138,7 +170,7 @@ export function buildFarImpostors(
     stepX: (tileChunks * size.x) / cells,
     stepZ: (tileChunks * size.z) / cells,
     cells,
-    wide,
+    band,
     baseSx: tile.cx * cells,
     baseSz: tile.cz * cells,
   };
@@ -154,8 +186,8 @@ export function buildFarImpostors(
   };
   for (let row = 0; row < cells; row += 1) {
     for (let col = 0; col < cells; col += 1) {
-      if (wide && openMask[row * cells + col] !== 1) continue;
-      for (let i = 0; i < samples; i += 1) pushTree(acc, spec, col, row, i);
+      if (band.skipCovered && openMask[row * cells + col] !== 1) continue;
+      for (let i = 0; i < band.samples; i += 1) pushTree(acc, spec, col, row, i);
     }
   }
   const count = acc.meta.length / 4;

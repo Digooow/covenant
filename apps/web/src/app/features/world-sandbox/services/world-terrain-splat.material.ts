@@ -3,7 +3,14 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import {
+  PLANET_CURVE_GLSL_DROP,
+  PLANET_CURVE_GLSL_UNIFORM,
+  PLANET_CURVE_UNIFORM,
+  readSceneCurveVector,
+} from './world-curvature.model';
 import { GRASS_LOOK } from './world-grass.material';
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 import {
@@ -63,9 +70,16 @@ class TerrainSplatDefines extends MaterialDefines {
   TERRAIN_SPLAT = false;
 }
 
-const VERTEX_DEFINITIONS = TERRAIN_SPLAT_ATTRIBUTES.map(
-  ({ name, varying }) => `attribute vec4 ${name};\nvarying vec4 ${varying};`,
-).join('\n');
+const VERTEX_DEFINITIONS = [
+  ...TERRAIN_SPLAT_ATTRIBUTES.map(
+    ({ name, varying }) => `attribute vec4 ${name};\nvarying vec4 ${varying};`,
+  ),
+  'varying vec3 vTerrainFlatPos;',
+].join('\n');
+
+const VERTEX_UPDATE_WORLDPOS = ['vTerrainFlatPos = worldPos.xyz;', PLANET_CURVE_GLSL_DROP].join(
+  '\n',
+);
 
 const VERTEX_MAIN_END = TERRAIN_SPLAT_ATTRIBUTES.map(
   ({ name, varying }) => `${varying} = ${name};`,
@@ -112,12 +126,15 @@ const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
 });
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
+  private readonly hostScene: Scene;
   private readonly layers: TerrainTextureArray;
   private readonly tileGroups: readonly (readonly [string, number, number, number, number])[];
+  private readonly curveScratch = new Vector4();
   carpetReachM: number = TERRAIN_CARPET.DEFAULT_REACH_M;
 
   constructor(material: StandardMaterial, look: TerrainLook, layers: TerrainTextureArray) {
     super(material, 'TerrainSplat', TERRAIN_PLUGIN_PRIORITY, { TERRAIN_SPLAT: false });
+    this.hostScene = material.getScene();
     this.layers = layers;
     const tiles = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
     this.tileGroups = TILE_UNIFORMS.map((name, group) => {
@@ -159,14 +176,16 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
 
   override getUniforms(): {
     ubo: { name: string; size: number; type: string }[];
+    vertex: string;
     fragment: string;
   } {
     return {
-      ubo: [...TILE_UNIFORMS, CARPET_UNIFORM].map((name) => ({
+      ubo: [...TILE_UNIFORMS, CARPET_UNIFORM, PLANET_CURVE_UNIFORM].map((name) => ({
         name,
         size: FLOATS_PER_VEC4,
         type: 'vec4',
       })),
+      vertex: PLANET_CURVE_GLSL_UNIFORM,
       fragment: [...TILE_UNIFORMS, CARPET_UNIFORM]
         .map((name) => `uniform vec4 ${name};`)
         .join('\n'),
@@ -184,6 +203,8 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       TERRAIN_CARPET.GAIN,
       TERRAIN_CARPET.FAR_SHARE,
     );
+    const curve = readSceneCurveVector(this.hostScene, this.curveScratch);
+    uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
     uniformBuffer.setTexture(TERRAIN_SAMPLER, this.layers.texture);
   }
 
@@ -191,6 +212,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     if (shaderType === 'vertex') {
       return {
         CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFINITIONS,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_UPDATE_WORLDPOS,
         CUSTOM_VERTEX_MAIN_END: VERTEX_MAIN_END,
       };
     }

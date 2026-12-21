@@ -16,6 +16,7 @@ export function createTerrainMesh(
   name: string,
   surface: TerrainSurface,
   material: Material,
+  curvaturePadM = 0,
 ): Mesh {
   const mesh = new Mesh(name, scene);
   mesh.doNotSyncBoundingInfo = true;
@@ -30,7 +31,10 @@ export function createTerrainMesh(
   if (surface.bounds) {
     const { min, max } = surface.bounds;
     mesh.setBoundingInfo(
-      new BoundingInfo(new Vector3(min[0], min[1], min[2]), new Vector3(max[0], max[1], max[2])),
+      new BoundingInfo(
+        new Vector3(min[0], min[1] - curvaturePadM, min[2]),
+        new Vector3(max[0], max[1], max[2]),
+      ),
     );
   } else {
     mesh.refreshBoundingInfo();

@@ -16,6 +16,7 @@ import {
   createFoliageMaterial,
   createPaintedFoliageMaterial,
 } from './world-foliage.material';
+import { attachPlanetCurvature } from './world-curvature.model';
 import { attachNatureReveal, setNatureRevealRange } from './world-nature-reveal.plugin';
 import {
   FOLIAGE_BY_MATERIAL,
@@ -102,6 +103,7 @@ function brighten(material: Material | null): void {
   material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
   material.emissiveTexture = material.albedoTexture;
   attachNatureReveal(material);
+  attachPlanetCurvature(material);
 }
 
 function bakedPrimitives(container: AssetContainer): Mesh[] {

@@ -30,7 +30,8 @@
     "fogColor",
     "fogDensity",
     "painted",
-    "tintSpread"
+    "tintSpread",
+    "planetCurve"
   ],
   "vertex": [
     "precision highp float;",
@@ -44,6 +45,7 @@
     "uniform vec3 wind;",
     "uniform vec3 focusPos;",
     "uniform vec2 fadeRange;",
+    "uniform vec4 planetCurve;",
     "varying vec2 vUv;",
     "varying vec3 vNormal;",
     "varying float vHeight;",
@@ -76,6 +78,7 @@
     "  vNormal = normalize(mat3(finalWorld) * normal);",
     "  vHeight = height;",
     "  vOuter = clamp(length(position.xz) / (heightM * 0.4), 0.0, 1.0);",
+    "  __PLANET_CURVE_GLSL__",
     "  gl_Position = viewProjection * worldPos;",
     "}"
   ],

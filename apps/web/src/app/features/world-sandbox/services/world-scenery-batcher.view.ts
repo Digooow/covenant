@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { ChunkKey } from './world-hex-chunk.model';
+import { curvatureDropAt } from './world-curvature.model';
 import { createBatchMesh } from './world-scenery-batch-mesh';
 import { type SceneryDetail, chunkRing, sceneryDetailFor } from './world-scenery-detail.model';
 import type { SceneryPlacement } from './world-scenery.model';
@@ -18,6 +19,7 @@ const MATRIX_STRIDE = 16;
 const NEAR_REGION_SPAN_CHUNKS = 2;
 const FAR_REGION_SPAN_CHUNKS = 3;
 const MAX_RECYCLED_PER_TEMPLATE = 2;
+const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
 
 interface StoredChunkScenery {
   readonly key: ChunkKey;
@@ -75,7 +77,7 @@ function applyBucketToMesh(
   mesh.thinInstanceSetBuffer('matrix', new Float32Array(bucket.matrices), MATRIX_STRIDE, true);
   mesh.setBoundingInfo(
     new BoundingInfo(
-      new Vector3(bucket.minX, bucket.minY, bucket.minZ),
+      new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),
       new Vector3(bucket.maxX, bucket.maxY, bucket.maxZ),
     ),
   );

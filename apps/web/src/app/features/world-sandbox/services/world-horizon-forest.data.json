@@ -125,10 +125,13 @@
   "rules": {
     "NEAR_SAMPLES": 5,
     "WIDE_SAMPLES": 6,
+    "MACRO_SAMPLES": 3,
     "NEAR_SCALE_MIN": 1.08,
     "NEAR_SCALE_SPAN": 0.48,
     "WIDE_SCALE_MIN": 1.75,
     "WIDE_SCALE_SPAN": 1.0,
+    "MACRO_SCALE_MIN": 2.2,
+    "MACRO_SCALE_SPAN": 1.4,
     "SHORE_MARGIN_M": 0.8,
     "ALPHA_CUTOFF": 0.35,
     "INNER_FADE_WIDTH_M": 44,
@@ -147,7 +150,8 @@
     "fadeRange",
     "fogColor",
     "fogDensity",
-    "alphaCutoff"
+    "alphaCutoff",
+    "planetCurve"
   ],
   "vertexShader": [
     "precision highp float;",
@@ -158,6 +162,7 @@
     "uniform mat4 viewProjection;",
     "uniform vec3 focusPos;",
     "uniform vec2 fadeRange;",
+    "uniform vec4 planetCurve;",
     "varying vec2 vUv;",
     "varying vec3 vWorld;",
     "varying float vLocalY;",
@@ -177,6 +182,7 @@
     "  vTint = impostorMeta.w;",
     "  float span = impostorMeta.z;",
     "  vUv = vec2(impostorMeta.x + uv.x * span, impostorMeta.y + uv.y * span);",
+    "  __PLANET_CURVE_GLSL__",
     "  gl_Position = viewProjection * worldPos;",
     "}"
   ],
@@ -194,9 +200,9 @@
     "void main(void) {",
     "  vec4 tex = texture2D(atlasTex, vUv);",
     "  if (tex.a < alphaCutoff) discard;",
-    "  vec3 lifted = pow(max(tex.rgb, vec3(0.001)), vec3(0.96));",
-    "  float crown = mix(0.52, 0.88, smoothstep(0.08, 0.85, vLocalY));",
-    "  vec3 col = lifted * vTint * crown * vec3(0.66, 0.72, 0.62);",
+    "  vec3 lifted = pow(max(tex.rgb, vec3(0.001)), vec3(0.95));",
+    "  float crown = mix(0.76, 1.08, smoothstep(0.08, 0.85, vLocalY));",
+    "  vec3 col = lifted * vTint * crown * vec3(0.96, 0.98, 0.91);",
     "  float camDist = distance(vWorld, cameraPos);",
     "  float fogAmount = 1.0 - exp(-camDist * fogDensity);",
     "  gl_FragColor = vec4(clamp(mix(col, fogColor, fogAmount), 0.0, 1.0), 1.0);",

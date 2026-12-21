@@ -32,4 +32,15 @@ describe('world-horizon-forest.model', () => {
     const underwater = makePositions(LEVEL.cells, layout.waterLevelM - 5);
     expect(buildFarImpostors(layout, LEVEL, tile, openMask, underwater)).toBeNull();
   });
+
+  it('generates sparser macro-band impostors covering open cells across the planet', () => {
+    const macro = { tileChunks: 48, cells: 12, radiusTiles: 2 };
+    const openMask = new Uint8Array(macro.cells * macro.cells).fill(1);
+    const land = makePositions(macro.cells, 15);
+    const batch = buildFarImpostors(layout, macro, { cx: 0, cz: 0 }, openMask, land);
+    expect(batch).not.toBeNull();
+    expect(batch?.count).toBeGreaterThan(0);
+    const coveredMask = new Uint8Array(macro.cells * macro.cells);
+    expect(buildFarImpostors(layout, macro, { cx: 0, cz: 0 }, coveredMask, land)).toBeNull();
+  });
 });

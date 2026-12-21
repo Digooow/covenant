@@ -81,7 +81,9 @@ describe('Terrain splat material', () => {
       'terrainTilesC',
       'terrainTilesD',
       'terrainCarpet',
+      'planetCurve',
     ]);
+    expect(plugin?.getUniforms().vertex).toContain('planetCurve');
     dispose();
   });
 
@@ -117,6 +119,9 @@ describe('Terrain splat material', () => {
     for (const { varying } of TERRAIN_SPLAT_ATTRIBUTES) {
       expect(vertex['CUSTOM_VERTEX_MAIN_END']).toContain(varying);
     }
+    expect(vertex['CUSTOM_VERTEX_UPDATE_WORLDPOS']).toContain('vTerrainFlatPos = worldPos.xyz;');
+    expect(vertex['CUSTOM_VERTEX_UPDATE_WORLDPOS']).toContain('worldPos.y -=');
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('vTerrainFlatPos');
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain(
       `float terrainWeights[${TERRAIN_LAYERS.length}]`,
     );

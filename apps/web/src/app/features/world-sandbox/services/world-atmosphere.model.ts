@@ -2,16 +2,15 @@ import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
 import { worldChunkSize } from './world-view-profile.model';
 
 /**
- * Atmosfera do mundo: a neblina de distância e o raio em que a natureza aparece
- * andam juntos. Árvores, arbustos e pedras só aparecem dentro da distância em
- * que o pedaço já está carregado, então nunca "brotam" do nada; a neblina já
- * cobre parte da cor nesse anel e engole o horizonte antes do fim do terreno.
+ * Atmosfera do mundo (MEL-59): com a macro-malha cobrindo o planeta (~10 km) e
+ * impostores calibrados até a borda, não há mais corte artificial para esconder
+ * com neblina branca pesada. Resta apenas uma perspectiva aérea leve.
  */
 export const WORLD_ATMOSPHERE = {
-  /** Quanto da cor vira neblina no alcance máximo do terreno distante. */
-  HORIZON_FOG_SHARE: 0.9,
-  /** Quanto da cor vira neblina a `REVEAL_HAZE_SPAN` vezes o raio da natureza. */
-  REVEAL_FOG_SHARE: 0.5,
+  /** Fração sutil de perspectiva aérea na borda da visão planetária. */
+  HORIZON_FOG_SHARE: 0.28,
+  /** Mantida leve/zerada na faixa dos impostores: árvores distantes não viram muro branco. */
+  REVEAL_FOG_SHARE: 0.04,
   REVEAL_HAZE_SPAN: 3,
   /** Folga para o pedaço chegar do worker antes de entrar na vista (andando). */
   REVEAL_SAFETY_M: 14,

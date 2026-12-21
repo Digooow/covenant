@@ -12,6 +12,7 @@ import {
   createCharacterAvatar,
 } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type { CharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
+import { attachPlanetCurvatureToMeshes } from './world-curvature.model';
 
 export const LOCAL_AVATAR_LOD: CharacterKitLod = 'studio';
 export const REMOTE_AVATAR_LOD: CharacterKitLod = 'world';
@@ -43,6 +44,7 @@ export async function createLocalAvatarSlot(
     avatar.dispose();
     throw new Error('Scene disposed during local avatar load.');
   }
+  attachPlanetCurvatureToMeshes(avatar.root.getChildMeshes(false));
   const shadow = createPavilionContactShadow(scene);
   shadow.parent = avatar.root;
   shadow.position.y += CONTACT_SHADOW_LIFT_M;
@@ -63,6 +65,7 @@ export async function createLocalAvatarSlot(
         replacement.dispose();
         return;
       }
+      attachPlanetCurvatureToMeshes(replacement.root.getChildMeshes(false));
       replacement.root.position.copyFrom(avatar.root.position);
       replacement.root.rotation.y = avatar.root.rotation.y;
       shadow.parent = replacement.root;

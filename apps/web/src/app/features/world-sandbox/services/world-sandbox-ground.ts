@@ -2,7 +2,11 @@ import { type HardwareTier, type WorldMapLayout } from '@covenant/shared';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
-import { WORLD_VIEW_PROFILES, worldViewDistances } from './world-view-profile.model';
+import {
+  WATER_SUBDIVISIONS,
+  WORLD_VIEW_PROFILES,
+  worldViewDistances,
+} from './world-view-profile.model';
 import { worldNatureRadiusChunks } from './world-atmosphere.model';
 import type { WorldFrameParts } from './world-frame-step';
 import { createWorldGenPool } from './world-gen.pool';
@@ -119,11 +123,8 @@ export function createWorldGround(
     streamer.useNatureKit(kit);
     return true;
   });
-  const water = createFollowingWater(
-    scene,
-    layout,
-    worldViewDistances(layout, view).cameraMaxZ * 2,
-  );
+  const waterSizeM = worldViewDistances(layout, view).reachM * 2 * 1.35;
+  const water = createFollowingWater(scene, layout, waterSizeM, WATER_SUBDIVISIONS[tier]);
   const grass = createGrassField(scene, layout, tier, pool);
   return buildGroundHandle({
     scene,

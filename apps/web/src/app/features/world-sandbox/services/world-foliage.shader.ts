@@ -1,6 +1,7 @@
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { PLANET_CURVE_GLSL_DROP } from './world-curvature.model';
 import foliageShaders from './world-foliage-shaders.data.json';
 
 export const PAINTED_TREE_LOOK = {
@@ -11,7 +12,9 @@ export const PAINTED_TREE_LOOK = {
   TINT_SPREAD: 0.14,
 } as const;
 
-const FOLIAGE_VERTEX = foliageShaders.vertex.join('\n');
+const FOLIAGE_VERTEX = foliageShaders.vertex
+  .join('\n')
+  .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
 const FOLIAGE_FRAGMENT = foliageShaders.fragment
   .join('\n')
   .replace('__SHADOW_LIFT_GAMMA__', String(PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA));

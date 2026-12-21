@@ -9,6 +9,7 @@ import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
 import { bindCanvasSecondaryClick } from '../../../core/engine-ports/canvas-pointer.util';
 import { cameraHeadingFromAlpha, shortestAngleDelta } from './chibi-locomotion.model';
+import { PLANET_CURVATURE, adaptiveCameraMinZ } from './world-curvature.model';
 
 export const WORLD_FOLLOW_CAMERA = {
   TARGET_HEIGHT_M: 1.1,
@@ -76,7 +77,7 @@ function configureOrbitControls(
   coarsePointer: boolean,
 ): void {
   camera.fov = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
-  camera.minZ = 0.1;
+  camera.minZ = PLANET_CURVATURE.MIN_CAMERA_NEAR_M;
   camera.maxZ = 200;
   camera.lowerRadiusLimit = WORLD_FOLLOW_CAMERA.MIN_RADIUS_M;
   camera.upperRadiusLimit = WORLD_FOLLOW_CAMERA.MAX_RADIUS_M;
@@ -130,6 +131,14 @@ export function createChibiFollowCamera(
       orbitPose.radius = camera.radius;
       orbitPose.target = camera.target;
       camera.beta = betaClearingGround(orbitPose, groundHeightAt);
+      const horizontal = camera.radius * Math.sin(camera.beta);
+      const eyeX = camera.target.x + horizontal * Math.cos(camera.alpha);
+      const eyeZ = camera.target.z + horizontal * Math.sin(camera.alpha);
+      const eyeY = camera.target.y + camera.radius * Math.cos(camera.beta);
+      const nextMinZ = adaptiveCameraMinZ(eyeY - groundHeightAt(eyeX, eyeZ), camera.radius);
+      if (Math.abs(nextMinZ - camera.minZ) >= PLANET_CURVATURE.MIN_CAMERA_NEAR_DELTA_M) {
+        camera.minZ = nextMinZ;
+      }
     },
     snapTo: (nextFeet) => {
       desired.set(nextFeet.x, nextFeet.y + WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, nextFeet.z);

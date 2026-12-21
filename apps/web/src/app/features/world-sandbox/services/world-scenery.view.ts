@@ -6,6 +6,7 @@ import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilde
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { attachPlanetCurvature } from './world-curvature.model';
 import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
 import type { SceneryDetail } from './world-scenery-detail.model';
@@ -22,6 +23,7 @@ export function flatMaterial(scene: Scene, name: string, hex: number): StandardM
   const material = new StandardMaterial(name, scene);
   material.diffuseColor = color3FromHexInt(hex);
   material.specularColor = color3FromHexInt(SPECULAR_MATTE);
+  attachPlanetCurvature(material);
   return material;
 }
 

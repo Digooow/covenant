@@ -7,6 +7,7 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { updateShaderPlanetCurve } from './world-curvature.model';
 import foliageData from './world-foliage-shaders.data.json';
 import {
   FOLIAGE_SHADER_NAME,
@@ -70,6 +71,7 @@ export function createFoliageMaterial(
   material.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   material.setVector3('painted', Vector3.Zero());
   material.setFloat('tintSpread', 0);
+  updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
   registerFoliageTicker(scene, material);
   return material;
@@ -89,6 +91,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     const materials = new Set<ShaderMaterial>();
     const startedAt = performance.now();
     const fog = createSceneFogCache();
+    const curveScratch = new Vector4();
     const created: FoliageSceneTicker = { materials, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
       const elapsedSec = (performance.now() - startedAt) / 1000;
@@ -98,6 +101,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
       const fogDensity = checkSceneFogChanged(scene, fog);
       for (const entry of materials) {
         entry.setFloat('time', elapsedSec);
+        updateShaderPlanetCurve(scene, entry, curveScratch);
         if (fogDensity !== null) {
           entry.setColor3('fogColor', scene.fogColor);
           entry.setFloat('fogDensity', fogDensity);

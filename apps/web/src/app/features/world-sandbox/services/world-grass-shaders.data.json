@@ -17,6 +17,7 @@
     "uniform float edgeBlend;",
     "uniform vec2 windBend;",
     "uniform vec2 cameraFade;",
+    "uniform vec4 planetCurve;",
     "varying float vHeight;",
     "varying float vHead;",
     "varying vec4 vTint;",
@@ -62,6 +63,7 @@
     "  vec3 bent = mat3(finalWorld) * normal;",
     "  vNormal = bent / max(length(bent), 0.0001);",
     "  vDist = distance(worldPos.xyz, cameraPos);",
+    "  __PLANET_CURVE_GLSL__",
     "  gl_Position = viewProjection * worldPos;",
     "}"
   ],

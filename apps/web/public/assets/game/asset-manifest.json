@@ -715,6 +715,42 @@
         "models/env/arvores/env_arvore_carvalho-anciao-ultra.glb"
       ],
       "createdAt": "2026-12-21"
+    },
+    {
+      "id": "env_tree_tripo_floridas",
+      "kind": "model",
+      "source": "ia-tripo",
+      "temporary": true,
+      "author": "Covenant (árvores floridas geradas pelo responsável no Tripo a partir das prévias do Gemini de 2026-12-20; LODs por scripts/blender/env_tree_tripo_optimize.py com gltfpack -sa, bake emissivo e Draco)",
+      "license": "proprietario",
+      "description": "Árvores floridas de destaque: flamboyant (duas variações), jacarandá (duas), cerejeira florida e ipê amarelo. Um arquivo por nível de detalhe: ultra até ~25 mil triângulos e 1024², balanced até ~10 mil e 1024², lite até ~3,4 mil e 512², far até ~800 e 256² (Draco + WebP)",
+      "files": [
+        "models/env/arvores/env_arvore_cerejeira-florida-balanced.glb",
+        "models/env/arvores/env_arvore_cerejeira-florida-far.glb",
+        "models/env/arvores/env_arvore_cerejeira-florida-lite.glb",
+        "models/env/arvores/env_arvore_cerejeira-florida-ultra.glb",
+        "models/env/arvores/env_arvore_flamboyant-b-balanced.glb",
+        "models/env/arvores/env_arvore_flamboyant-b-far.glb",
+        "models/env/arvores/env_arvore_flamboyant-b-lite.glb",
+        "models/env/arvores/env_arvore_flamboyant-b-ultra.glb",
+        "models/env/arvores/env_arvore_flamboyant-balanced.glb",
+        "models/env/arvores/env_arvore_flamboyant-far.glb",
+        "models/env/arvores/env_arvore_flamboyant-lite.glb",
+        "models/env/arvores/env_arvore_flamboyant-ultra.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-b-balanced.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-b-far.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-b-lite.glb",
+        "models/env/arvores/env_arvore_ipe-amarelo-b-ultra.glb",
+        "models/env/arvores/env_arvore_jacaranda-a-balanced.glb",
+        "models/env/arvores/env_arvore_jacaranda-a-far.glb",
+        "models/env/arvores/env_arvore_jacaranda-a-lite.glb",
+        "models/env/arvores/env_arvore_jacaranda-a-ultra.glb",
+        "models/env/arvores/env_arvore_jacaranda-c-balanced.glb",
+        "models/env/arvores/env_arvore_jacaranda-c-far.glb",
+        "models/env/arvores/env_arvore_jacaranda-c-lite.glb",
+        "models/env/arvores/env_arvore_jacaranda-c-ultra.glb"
+      ],
+      "createdAt": "2026-12-21"
     }
   ]
 }

@@ -13,21 +13,31 @@
     "pinheiro": ["pinheiro", 10.2],
     "salgueiro": ["salgueiro", 8.4],
     "acacia": ["acacia", 8],
-    "gigante": ["gigante", 10.4]
+    "gigante": ["gigante", 10.4],
+    "flamboyant": ["flamboyant", 9],
+    "flamboyantB": ["flamboyant-b", 8.6],
+    "jacarandaA": ["jacaranda-a", 9.4],
+    "jacarandaB": ["jacaranda-c", 9],
+    "cerejeiraFlorida": ["cerejeira-florida", 7],
+    "ipeAmareloB": ["ipe-amarelo-b", 8]
   },
   "treeWeights": [
     ["carvalho", 3],
     ["carvalhoAnciao", 1],
     ["jovem", 2],
-    ["retorcido", 2],
-    ["raizes", 3],
+    ["retorcido", 1],
+    ["raizes", 2],
     ["gigante", 2],
-    ["betula", 3],
+    ["betula", 2],
     ["salgueiro", 2],
-    ["acacia", 2],
+    ["acacia", 1],
     ["bordo", 1],
-    ["ipeAmarelo", 1],
     ["ipeRoxo", 1],
-    ["cerejeira", 1]
+    ["ipeAmareloB", 1],
+    ["cerejeiraFlorida", 1],
+    ["flamboyant", 1],
+    ["flamboyantB", 1],
+    ["jacarandaA", 1],
+    ["jacarandaB", 1]
   ]
 }

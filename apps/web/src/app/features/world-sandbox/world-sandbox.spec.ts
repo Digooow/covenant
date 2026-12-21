@@ -108,8 +108,9 @@ describe('Chibi locomotion model', () => {
     const tripo = TRIPO_OWN_RIG_CLIP_CADENCE;
     expect(locomotionPlaybackScale('run', tripo.run.naturalMps, 'run', tripo)).toBe(1);
     expect(locomotionPlaybackScale('run', KIT_CLIP_CADENCE.run.naturalMps, 'run')).toBe(1);
-    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.WALK_SPEED_MPS, 'run', tripo)).toBeCloseTo(
-      CHIBI_MOVEMENT.WALK_SPEED_MPS / tripo.run.naturalMps,
+    expect(locomotionPlaybackScale('run', 3, 'run', tripo)).toBeCloseTo(3 / tripo.run.naturalMps);
+    expect(locomotionPlaybackScale('run', CHIBI_MOVEMENT.WALK_SPEED_MPS, 'run', tripo)).toBe(
+      CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE,
     );
     expect(locomotionPlaybackScale('run', 50)).toBe(CHIBI_MOVEMENT.MAX_PLAYBACK_SCALE);
     expect(locomotionPlaybackScale('walk', 0.1)).toBe(CHIBI_MOVEMENT.MIN_PLAYBACK_SCALE);

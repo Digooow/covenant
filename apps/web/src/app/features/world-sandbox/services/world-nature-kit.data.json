@@ -1,6 +1,7 @@
 {
   "trees": {
     "carvalho": ["carvalho", 8.4],
+    "carvalhoAnciao": ["carvalho-anciao", 22],
     "jovem": ["jovem-fino", 6.4],
     "retorcido": ["retorcido", 7.2],
     "raizes": ["raizes", 8.6],
@@ -15,7 +16,8 @@
     "gigante": ["gigante", 10.4]
   },
   "treeWeights": [
-    ["carvalho", 4],
+    ["carvalho", 3],
+    ["carvalhoAnciao", 1],
     ["jovem", 2],
     ["retorcido", 2],
     ["raizes", 3],

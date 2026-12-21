@@ -114,7 +114,7 @@ describe('MEL-55 / MEL-54 Real Backing Services Invariants', () => {
       data: {
         username: accountUsername,
         email: accountEmail,
-        passwordHash: 'argon2-test-placeholder',
+        passwordHash: null,
         emailVerifiedAt: new Date(),
       },
       select: { id: true },

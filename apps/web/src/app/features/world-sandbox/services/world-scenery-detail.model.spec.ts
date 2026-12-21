@@ -22,7 +22,7 @@ describe('world-scenery-detail.model', () => {
   it('keeps the device tier as the mid level and never loads heavier trees far away', () => {
     for (const [tier, byDetail] of Object.entries(TREE_FILE_TIER_BY_DETAIL)) {
       expect(byDetail.meio).toBe(tier);
-      expect(byDetail.longe).toBe('lite');
+      expect(['lite', 'far']).toContain(byDetail.longe);
     }
   });
 });

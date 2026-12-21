@@ -1,7 +1,8 @@
 // Regera os 56 GLBs (4 níveis de detalhe, doc 33) das 14 árvores originais do Tripo AI em art-source/tripo-arvores/v1/
 // usando pipeline híbrido fiel (Decimate com UV preservado quando topologia permite, ou
 // gltfpack -sa + bake Cycles EMIT sem sombra + transferência de normais do original).
-// Uso: node scripts/blender/rebuild-tripo-trees.mjs [filtro-especie]
+// Uso: node scripts/blender/rebuild-tripo-trees.mjs [filtro-especie] [--tier=far]
+// (--tier gera só um nível, sem refazer os outros arquivos.)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -61,7 +62,11 @@ function buildOneTree(blenderExe, tmpDir, entry, tier) {
 }
 
 function main() {
-  const filter = process.argv[2] ?? '';
+  const args = process.argv.slice(2);
+  const tierArg = args.find((arg) => arg.startsWith('--tier='))?.slice('--tier='.length);
+  const filter = args.find((arg) => !arg.startsWith('--')) ?? '';
+  const tiers = tierArg ? TIERS.filter((tier) => tier.name === tierArg) : TIERS;
+  if (tiers.length === 0) throw new Error(`Tier desconhecido: ${tierArg}`);
   const blenderExe = findExecutable('blender');
   if (!blenderExe) throw new Error('Blender não encontrado.');
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -69,7 +74,7 @@ function main() {
   try {
     const list = filter ? SPECIES.filter((s) => s.includes(filter)) : SPECIES;
     for (const entry of list) {
-      for (const tier of TIERS) {
+      for (const tier of tiers) {
         buildOneTree(blenderExe, tmpDir, entry, tier);
       }
     }

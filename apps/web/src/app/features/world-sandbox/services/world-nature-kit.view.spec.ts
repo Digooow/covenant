@@ -13,6 +13,7 @@ import {
   natureModelUrl,
 } from './world-nature-kit.view';
 import { WORLD_SCENERY_RULES } from './world-scenery.model';
+import { TREE_FILE_TIER_BY_DETAIL } from './world-scenery-detail.model';
 import type { NatureRevealPlugin } from './world-nature-reveal.plugin';
 
 function first<T>(items: readonly T[]): T {
@@ -105,7 +106,7 @@ describe('Nature kit', () => {
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
     expect(ultraUrls).toContain(tree('ultra'));
-    expect(ultraUrls).toContain(tree('lite'));
+    expect(ultraUrls).toContain(tree(TREE_FILE_TIER_BY_DETAIL.ultra.longe));
     expect(ultraUrls).not.toContain(tree('balanced'));
     expect(ultraKit.close).toBeUndefined();
     expect(ultraKit.meioMaxRing).toBe(2);
@@ -116,7 +117,11 @@ describe('Nature kit', () => {
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
     expect(balancedUrls).toEqual(
-      expect.arrayContaining([tree('ultra'), tree('balanced'), tree('lite')]),
+      expect.arrayContaining([
+        tree('ultra'),
+        tree('balanced'),
+        tree(TREE_FILE_TIER_BY_DETAIL.balanced.longe),
+      ]),
     );
     expect(balancedKit.close?.tree[0]).not.toBe(balancedKit.tree[0]);
     expect(balancedKit.lod?.rock[0]).toBe(balancedKit.rock[0]);
@@ -138,6 +143,7 @@ describe('Nature kit', () => {
     expect(trees.size).toBeGreaterThanOrEqual(13);
     for (const model of trees) {
       expect(natureModelUrl(model, 'ultra')).toMatch(/\/env_arvore_[a-z-]+-ultra\.glb$/);
+      expect(natureModelUrl(model, 'far')).toMatch(/\/env_arvore_[a-z-]+-far\.glb$/);
     }
   });
 

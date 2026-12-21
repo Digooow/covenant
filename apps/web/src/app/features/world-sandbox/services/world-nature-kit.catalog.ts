@@ -1,6 +1,6 @@
-import type { HardwareTier } from '@covenant/shared';
 import { type FoliagePalette, FOLIAGE_PALETTES } from './world-foliage.material';
 import natureData from './world-nature-kit.data.json';
+import type { TreeFileTier } from './world-scenery-detail.model';
 import type { SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
@@ -94,7 +94,7 @@ export const NATURE_FADE_RANGES_M = natureData.fadeRangesM as unknown as Partial
   Record<SceneryKind, readonly [number, number]>
 >;
 
-export function natureModelUrl(model: NatureModel, tier: HardwareTier): string {
+export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {
   const suffix = model.painted ? `-${tier}` : '';
   return `${model.dir}/${model.file}${suffix}.glb`;
 }

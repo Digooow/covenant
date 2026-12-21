@@ -24,6 +24,8 @@ interface StoredChunkScenery {
   readonly placements: readonly SceneryPlacement[];
   near: boolean;
   regionKey: string;
+  /** Região antiga que segue desenhando o pedaço até a nova ser montada (sem árvore sumindo). */
+  leftRegion?: string;
 }
 
 interface RegionMeshEntry {
@@ -108,12 +110,9 @@ function createBatchMesh(template: Mesh, name: string): Mesh | null {
   return mesh;
 }
 
-const DEFAULT_MEIO_MAX_RING = 1;
-
 function detailFor(state: BatcherState, key: ChunkKey, near: boolean): SceneryDetail {
   if (!state.focus) return near ? 'meio' : 'longe';
-  const meioMaxRing = state.context.nature?.meioMaxRing ?? DEFAULT_MEIO_MAX_RING;
-  return sceneryDetailFor(chunkRing(state.focus, key), meioMaxRing);
+  return sceneryDetailFor(chunkRing(state.focus, key), state.context.nature?.meioMaxRing ?? 1);
 }
 
 /** Região = nível de detalhe + perto/longe da física + bloco de pedaços. */
@@ -137,9 +136,8 @@ function parseRegionKey(regionKey: string): { readonly detail: SceneryDetail; ne
 function moveChunkRegion(state: BatcherState, chunk: StoredChunkScenery): void {
   const nextRegion = regionKeyFor(state, chunk.key, chunk.near);
   if (nextRegion === chunk.regionKey) return;
-  // A região de destino vem antes no flush: melhor 1 quadro em dobro do que um buraco.
+  chunk.leftRegion ??= chunk.regionKey;
   state.dirty.add(nextRegion);
-  state.dirty.add(chunk.regionKey);
   chunk.regionKey = nextRegion;
 }
 
@@ -176,7 +174,10 @@ function collectRegionBuckets(
   const buckets = new Map<Mesh, TemplateAccumulator>();
   const level = parseRegionKey(regionKey);
   for (const chunk of state.chunks.values()) {
-    if (chunk.regionKey !== regionKey) continue;
+    if (chunk.regionKey === regionKey && chunk.leftRegion) {
+      state.dirty.add(chunk.leftRegion);
+      chunk.leftRegion = undefined;
+    } else if (chunk.regionKey !== regionKey && chunk.leftRegion !== regionKey) continue;
     for (const placement of chunk.placements) {
       accumulatePlacement(buckets, state.context, placement, level);
     }
@@ -255,6 +256,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       if (prev) {
         state.totalObjects -= prev.placements.length;
         state.dirty.add(prev.regionKey);
+        if (prev.leftRegion) state.dirty.add(prev.leftRegion);
       }
       const nextRegion = regionKeyFor(state, key, near);
       state.chunks.set(id, { key, placements, near, regionKey: nextRegion });
@@ -273,6 +275,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       if (!prev) return;
       state.totalObjects -= prev.placements.length;
       state.dirty.add(prev.regionKey);
+      if (prev.leftRegion) state.dirty.add(prev.leftRegion);
       state.chunks.delete(id);
     },
     markAllDirty: () => {

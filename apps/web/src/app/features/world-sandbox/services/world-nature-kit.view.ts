@@ -26,7 +26,11 @@ import {
   natureModelUrl,
 } from './world-nature-kit.catalog';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
-import { MEIO_MAX_RING, TREE_FILE_TIER_BY_DETAIL } from './world-scenery-detail.model';
+import {
+  MEIO_MAX_RING,
+  TREE_FILE_TIER_BY_DETAIL,
+  type TreeFileTier,
+} from './world-scenery-detail.model';
 import {
   type NatureKit,
   disposeReplacedMaterials,
@@ -123,7 +127,7 @@ function standUpright(mesh: Mesh, heightM: number): void {
 async function loadTemplate(
   scene: Scene,
   model: NatureModel,
-  [tier, loadContainer]: readonly [HardwareTier, NatureContainerLoader],
+  [tier, loadContainer]: readonly [TreeFileTier, NatureContainerLoader],
 ): Promise<Mesh> {
   if (scene.isDisposed) throw new Error(`Cena descartada ao carregar ${model.file}.`);
   const container = await loadContainer(natureModelUrl(model, tier), scene);
@@ -182,7 +186,7 @@ export async function loadNatureKit(
     throw failure.reason;
   }
   const base = loaded.get(tier) as Map<NatureModel, Mesh>;
-  const groupFor = (fileTier: HardwareTier) => {
+  const groupFor = (fileTier: TreeFileTier) => {
     const meshes = fileTier === tier ? undefined : loaded.get(fileTier);
     return meshes && catalogFrom((model) => (meshes.get(model) ?? base.get(model)) as Mesh);
   };

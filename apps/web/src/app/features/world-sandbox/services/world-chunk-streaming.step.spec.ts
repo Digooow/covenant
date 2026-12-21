@@ -40,6 +40,7 @@ function setup(options: { readonly flushed?: number } = {}) {
     loaded: new Map<string, LoadedChunk>(),
     pending: new Map<string, () => void>(),
     readyQueue: [] as ReadyChunkPayload[],
+    readyHead: { value: 0 },
     far: far as unknown as StreamerState['far'],
     perf: { chunkBuildsTotal: 0, lastChunkMs: 0, maxChunkMs: 0, lastColliderMs: 0 },
     lastX: 0,

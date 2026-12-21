@@ -21,6 +21,7 @@ export class WorldTickerStore implements OnDestroy {
   private socket: Socket | null = null;
   private connecting = false;
   private destroyed = false;
+  private connectEpoch = 0;
   private exitTimer: ReturnType<typeof setTimeout> | null = null;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -40,14 +41,25 @@ export class WorldTickerStore implements OnDestroy {
       return;
     }
 
-    void this.openConnection();
+    void this.openConnection(this.connectEpoch);
   }
 
-  private async openConnection(): Promise<void> {
+  disconnect(): void {
+    this.connectEpoch += 1;
+    this.connecting = false;
+    this.clearHideTimer();
+    this.socket?.disconnect();
+    this.socket = null;
+    this.connectedSignal.set(false);
+    this.activeNotificationSignal.set(null);
+    this.notificationExitingSignal.set(false);
+  }
+
+  private async openConnection(epoch: number): Promise<void> {
     this.connecting = true;
     try {
       const { io } = await import('socket.io-client');
-      if (this.destroyed || this.socket) {
+      if (this.destroyed || this.socket || epoch !== this.connectEpoch) {
         return;
       }
 
@@ -166,8 +178,6 @@ export class WorldTickerStore implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.clearHideTimer();
-    this.socket?.disconnect();
-    this.socket = null;
+    this.disconnect();
   }
 }

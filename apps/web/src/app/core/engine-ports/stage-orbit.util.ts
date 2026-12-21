@@ -52,13 +52,15 @@ function bindPointerAndWheel(params: {
   readonly minRadius: number;
   readonly maxRadius: number;
   readonly onSecondaryClick?: () => void;
+  readonly onInteract?: () => void;
 }): () => void {
-  const { canvas, state, minRadius, maxRadius, onSecondaryClick } = params;
+  const { canvas, state, minRadius, maxRadius, onSecondaryClick, onInteract } = params;
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType !== 'touch' && event.button !== 0) return;
     state.dragging = true;
     state.lastPointerX = event.clientX;
     state.lastPointerY = event.clientY;
+    onInteract?.();
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!state.dragging) return;
@@ -82,6 +84,7 @@ function bindPointerAndWheel(params: {
       minRadius,
       Math.min(maxRadius, state.cameraRadius + event.deltaY * 0.002),
     );
+    onInteract?.();
   };
   const unbindSecondaryClick = onSecondaryClick
     ? bindCanvasSecondaryClick({
@@ -134,6 +137,7 @@ export function bindStageCanvasListeners(params: {
     minRadius,
     maxRadius,
     onSecondaryClick,
+    onInteract: onVisibilityResume,
   });
 
   const onVisibilityChange = () => {
@@ -155,17 +159,18 @@ export function bindStageCanvasListeners(params: {
 
   canvas.addEventListener('webglcontextlost', handleContextLost);
   document.addEventListener('visibilitychange', onVisibilityChange);
-  globalThis.addEventListener('resize', onResize, { passive: true });
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
   if (observer) {
     observer.observe(canvas);
     if (canvas.parentElement) observer.observe(canvas.parentElement);
+  } else {
+    globalThis.addEventListener('resize', onResize, { passive: true });
   }
 
   return () => {
     observer?.disconnect();
     unbindInput();
-    globalThis.removeEventListener('resize', onResize);
+    if (!observer) globalThis.removeEventListener('resize', onResize);
     canvas.removeEventListener('webglcontextlost', handleContextLost);
     document.removeEventListener('visibilitychange', onVisibilityChange);
   };
@@ -215,14 +220,19 @@ export function applyCameraOrbit(
 export function startStageRafLoop(params: {
   readonly state: StageOrbitState;
   readonly renderFrame: (now: number) => void;
+  readonly shouldContinue?: () => boolean;
 }) {
-  const { state, renderFrame } = params;
+  const { state, renderFrame, shouldContinue } = params;
   const loop = (now: number) => {
     if (state.disposed || document.hidden) {
       state.rafId = null;
       return;
     }
     renderFrame(now);
+    if (shouldContinue && !shouldContinue()) {
+      state.rafId = null;
+      return;
+    }
     state.rafId = requestAnimationFrame(loop);
   };
   return () => {
@@ -240,14 +250,17 @@ export function createBaseOrbitControls(params: {
   readonly defaultPitch: number;
   readonly defaultRadius: number;
   readonly resize: () => void;
+  readonly onWake?: () => void;
 }) {
-  const { state, renderFrame, defaultPitch, defaultRadius, resize } = params;
+  const { state, renderFrame, defaultPitch, defaultRadius, resize, onWake } = params;
   return {
     setAutoRotate: (enabled: boolean) => {
       state.autoRotate = enabled;
+      if (enabled) onWake?.();
     },
     setReducedMotion: (reduced: boolean) => {
       state.reducedMotion = reduced;
+      if (!reduced) onWake?.();
     },
     nudgeOrbit: (deltaRad: number) => {
       state.orbitAngle += deltaRad;
@@ -259,6 +272,7 @@ export function createBaseOrbitControls(params: {
       state.cameraRadius = defaultRadius;
       state.lastFrameMs = performance.now();
       renderFrame(state.lastFrameMs);
+      onWake?.();
     },
     resize,
   };

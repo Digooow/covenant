@@ -54,6 +54,7 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
   const avatars = new Map<string, CharacterAvatar>();
   const pending = new Set<string>();
   const speeds = new Map<string, number>();
+  const seen = new Set<string>();
   let lastRenderMs: number | null = null;
   let disposed = false;
 
@@ -62,7 +63,7 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
       const nowMs = performance.now();
       const dtSec = lastRenderMs === null ? 0 : (nowMs - lastRenderMs) / MS_PER_SEC;
       lastRenderMs = nowMs;
-      const seen = new Set<string>();
+      seen.clear();
       for (const view of views) {
         seen.add(view.accountId);
         const avatar = avatars.get(view.accountId);

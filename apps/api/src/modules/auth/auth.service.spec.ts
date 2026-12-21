@@ -21,32 +21,123 @@ import { SessionManagementService } from './session-management.service';
 import { SessionService } from './session.service';
 import { TokenRefreshService } from './token-refresh.service';
 
+const TEST_ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
+const BASE_CONFIG: Record<string, string | number | boolean> = {
+  APP_ENCRYPTION_KEY:
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+  SESSION_TTL_SEC: 900,
+  REFRESH_TTL_DAYS: 7,
+  OTP_TTL_SEC: 600,
+  OTP_MAX_ATTEMPTS: 3,
+  COOKIE_SECURE: false,
+  COOKIE_SAMESITE: 'lax',
+  COOKIE_DOMAIN: '',
+};
+
 interface RevokeCallArg {
   readonly where: { readonly familyId: string; readonly revokedAt: null };
   readonly data: { readonly revokedAt: Date };
 }
 
-function createConfigMock(): ConfigService<ApiEnvConfig, true> {
+function createConfigMock(
+  overrides: Partial<
+    Record<keyof ApiEnvConfig, string | number | boolean>
+  > = {},
+): ConfigService<ApiEnvConfig, true> {
+  const values = { ...BASE_CONFIG, ...overrides };
   return {
-    get: jest.fn((key: keyof ApiEnvConfig) => {
-      switch (key) {
-        case 'APP_ENCRYPTION_KEY':
-          return '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-        case 'SESSION_TTL_SEC':
-          return 900;
-        case 'REFRESH_TTL_DAYS':
-          return 7;
-        case 'OTP_TTL_SEC':
-          return 600;
-        case 'OTP_MAX_ATTEMPTS':
-          return 3;
-        case 'COOKIE_SECURE':
-          return false;
-        default:
-          return '';
-      }
-    }),
+    get: jest.fn((key: keyof ApiEnvConfig) => values[key] ?? ''),
   } as unknown as ConfigService<ApiEnvConfig, true>;
+}
+
+function createAccountRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: TEST_ACCOUNT_ID,
+    username: 'Elena_Bastion',
+    email: 'elena@example.com',
+    emailVerifiedAt: new Date(),
+    mfaEnabled: false,
+    passwordHash: 'hash',
+    lastMapId: 'covenant-haven',
+    lastX: 400,
+    lastY: 320,
+    createdAt: new Date('2026-11-18T10:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+function createInMemoryRedis(
+  initialEntries: ReadonlyArray<readonly [string, string]> = [],
+  initialSets: Readonly<Record<string, readonly string[]>> = {},
+) {
+  const store = new Map<string, string>(initialEntries);
+  const sets = new Map<string, Set<string>>(
+    Object.entries(initialSets).map(([k, v]) => [k, new Set(v)]),
+  );
+  const getString = jest.fn((key: string) =>
+    Promise.resolve(store.get(key) ?? null),
+  );
+  const setStringEx = jest.fn((key: string, _ttl: number, value: string) => {
+    store.set(key, value);
+    return Promise.resolve();
+  });
+  const setJsonEx = jest.fn((key: string, _ttl: number, value: unknown) => {
+    store.set(key, JSON.stringify(value));
+    return Promise.resolve();
+  });
+  const getJson = jest.fn((key: string) => {
+    const raw = store.get(key);
+    return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
+  });
+  const incrementCounterWithTtl = jest.fn((key: string) => {
+    const next = Number(store.get(key) ?? '0') + 1;
+    store.set(key, String(next));
+    return Promise.resolve(next);
+  });
+  const delKeys = jest.fn((...keys: string[]) => {
+    let count = 0;
+    for (const key of keys) {
+      if (store.delete(key)) count += 1;
+      sets.delete(key);
+    }
+    return Promise.resolve(count);
+  });
+  const addToSetWithTtl = jest.fn((key: string, member: string) => {
+    const set = sets.get(key) ?? new Set<string>();
+    set.add(member);
+    sets.set(key, set);
+    return Promise.resolve();
+  });
+  const getSetMembers = jest.fn((key: string) =>
+    Promise.resolve(Array.from(sets.get(key) ?? [])),
+  );
+  const removeSetMembers = jest.fn((key: string, ...members: string[]) => {
+    const set = sets.get(key);
+    if (set) for (const member of members) set.delete(member);
+    return Promise.resolve();
+  });
+
+  const redis = {
+    getString,
+    setStringEx,
+    setJsonEx,
+    getJson,
+    incrementCounterWithTtl,
+    delKeys,
+    addToSetWithTtl,
+    getSetMembers,
+    removeSetMembers,
+  } as unknown as RedisService;
+
+  return {
+    store,
+    sets,
+    redis,
+    setJsonEx,
+    delKeys,
+    getSetMembers,
+    incrementCounterWithTtl,
+  };
 }
 
 function createAuthService(params: {
@@ -122,46 +213,30 @@ function createAuthService(params: {
 describe('AuthService & OtpService enterprise IAM behaviors', () => {
   it('revokes both Postgres token family and active Redis sessions when a revoked refresh token is reused', async () => {
     const revokeCalls: RevokeCallArg[] = [];
-    const updateMany = jest.fn((arg: RevokeCallArg) => {
-      revokeCalls.push(arg);
-      return Promise.resolve({ count: 2 });
-    });
-    const findUnique = jest.fn().mockResolvedValue({
-      id: 'tok-1',
-      accountId: '550e8400-e29b-41d4-a716-446655440000',
-      familyId: 'fam-99',
-      expiresAt: new Date(Date.now() + 60_000),
-      revokedAt: new Date(Date.now() - 5_000),
-      account: {
-        id: '550e8400-e29b-41d4-a716-446655440000',
-        username: 'Elena_Bastion',
-        email: 'elena@example.com',
-        emailVerifiedAt: null,
-        mfaEnabled: false,
-        passwordHash: 'hash',
-        lastMapId: 'covenant-haven',
-        lastX: 400,
-        lastY: 320,
-        createdAt: new Date(),
-      },
-    });
-
     const prismaMock = {
-      refreshToken: { findUnique, updateMany },
+      refreshToken: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tok-1',
+          accountId: TEST_ACCOUNT_ID,
+          familyId: 'fam-99',
+          expiresAt: new Date(Date.now() + 60_000),
+          revokedAt: new Date(Date.now() - 5_000),
+          account: createAccountRow({ emailVerifiedAt: null }),
+        }),
+        updateMany: jest.fn((arg: RevokeCallArg) => {
+          revokeCalls.push(arg);
+          return Promise.resolve({ count: 2 });
+        }),
+      },
     } as unknown as PrismaService;
-
-    const delKeys = jest.fn().mockResolvedValue(undefined);
-    const getSetMembers = jest
-      .fn()
-      .mockResolvedValue(['sidhash-1', 'sidhash-2']);
-    const redisMock = {
-      getString: jest.fn().mockResolvedValue(null),
-      delKeys,
-      getSetMembers,
-    } as unknown as RedisService;
-
-    const configMock = createConfigMock();
-    const service = createAuthService({ prismaMock, redisMock, configMock });
+    const { redis, getSetMembers, delKeys } = createInMemoryRedis([], {
+      [`account_sessions:${TEST_ACCOUNT_ID}`]: ['sidhash-1', 'sidhash-2'],
+    });
+    const service = createAuthService({
+      prismaMock,
+      redisMock: redis,
+      configMock: createConfigMock(),
+    });
 
     await expect(service.refresh('stolen-token-value')).rejects.toThrow(
       UnauthorizedException,
@@ -172,60 +247,30 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
       revokedAt: null,
     });
     expect(getSetMembers).toHaveBeenCalledWith(
-      'account_sessions:550e8400-e29b-41d4-a716-446655440000',
+      `account_sessions:${TEST_ACCOUNT_ID}`,
     );
     expect(delKeys).toHaveBeenCalledWith(
       'sess:sidhash-1',
       'sess:sidhash-2',
-      'account_sessions:550e8400-e29b-41d4-a716-446655440000',
+      `account_sessions:${TEST_ACCOUNT_ID}`,
     );
   });
 
   it('runs Argon2id timing shield on unknown login email and issues MFA_PENDING without RefreshToken when mfaEnabled=true', async () => {
     const accountFindUnique = jest.fn().mockResolvedValueOnce(null);
     const refreshCreate = jest.fn();
-
-    const redisStore = new Map<string, string>();
-    const incrementCounterWithTtl = jest.fn((key: string) => {
-      const next = Number(redisStore.get(key) ?? '0') + 1;
-      redisStore.set(key, String(next));
-      return Promise.resolve(next);
-    });
-    const redisMock = {
-      getString: jest.fn((key: string) =>
-        Promise.resolve(redisStore.get(key) ?? null),
-      ),
-      incrementCounterWithTtl,
-      delKeys: jest.fn((...keys: string[]) => {
-        for (const key of keys) {
-          redisStore.delete(key);
-        }
-        return Promise.resolve();
-      }),
-      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
-        redisStore.set(key, JSON.stringify(value));
-        return Promise.resolve();
-      }),
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
-    } as unknown as RedisService;
-
+    const { redis, incrementCounterWithTtl } = createInMemoryRedis();
     const prismaMock = {
       account: { findUnique: accountFindUnique },
       refreshToken: { create: refreshCreate },
     } as unknown as PrismaService;
-
     const service = createAuthService({
       prismaMock,
-      redisMock,
+      redisMock: redis,
       configMock: createConfigMock(),
     });
 
     await service.onModuleInit();
-
     const startedAt = performance.now();
     await expect(
       service.login(
@@ -233,8 +278,7 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         '127.0.0.1',
       ),
     ).rejects.toThrow(UnauthorizedException);
-    const elapsedMs = performance.now() - startedAt;
-    expect(elapsedMs).toBeGreaterThanOrEqual(5);
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(5);
     expect(incrementCounterWithTtl).toHaveBeenCalledWith(
       expect.stringMatching(/^login_fail:/),
       300,
@@ -244,24 +288,17 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
       300,
     );
 
-    const validHash = await argon2.hash('correct-password-123', {
+    const passwordHash = await argon2.hash('correct-password-123', {
       type: argon2.argon2id,
     });
-    accountFindUnique.mockResolvedValueOnce({
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      username: 'Elena_Bastion',
-      email: 'elena@example.com',
-      emailVerifiedAt: new Date(),
-      mfaEnabled: true,
-      passwordHash: validHash,
-      totpSecretEncrypted: 'v1:encrypted',
-      passkeys: [],
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
-      createdAt: new Date(),
-    });
-
+    accountFindUnique.mockResolvedValueOnce(
+      createAccountRow({
+        mfaEnabled: true,
+        passwordHash,
+        totpSecretEncrypted: 'v1:encrypted',
+        passkeys: [],
+      }),
+    );
     const outcome = await service.login(
       { email: 'elena@example.com', password: 'correct-password-123' },
       '127.0.0.1',
@@ -273,42 +310,16 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
   });
 
   it('invalidates a 6-digit OTP after 3 failed attempts and enforces single-use consumption', async () => {
-    const redisStore = new Map<string, string>();
-    const redisMock = {
-      getString: jest.fn((key: string) =>
-        Promise.resolve(redisStore.get(key) ?? null),
-      ),
-      incrementCounterWithTtl: jest.fn((key: string) => {
-        const next = Number(redisStore.get(key) ?? '0') + 1;
-        redisStore.set(key, String(next));
-        return Promise.resolve(next);
-      }),
-      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
-        redisStore.set(key, JSON.stringify(value));
-        return Promise.resolve();
-      }),
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      delKeys: jest.fn((...keys: string[]) => {
-        let count = 0;
-        for (const key of keys) {
-          if (redisStore.delete(key)) {
-            count += 1;
-          }
-        }
-        return Promise.resolve(count);
-      }),
-    } as unknown as RedisService;
-
     const configMock = createConfigMock();
-    const crypto = new CryptoService(configMock);
-    const otpService = new OtpService(redisMock, crypto, configMock);
+    const { redis } = createInMemoryRedis();
+    const otpService = new OtpService(
+      redis,
+      new CryptoService(configMock),
+      configMock,
+    );
 
     const { code } = await otpService.issueOtp('reset', 'kael@example.com');
     const wrongCode = code === '000000' ? '111111' : '000000';
-
     expect(
       await otpService.verifyAndConsumeOtp(
         'reset',
@@ -330,7 +341,6 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         wrongCode,
       ),
     ).toBe(false);
-
     expect(
       await otpService.verifyAndConsumeOtp('reset', 'kael@example.com', code),
     ).toBe(false);
@@ -343,7 +353,6 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         fresh.code,
       ),
     ).toBe(true);
-
     expect(
       await otpService.verifyAndConsumeOtp(
         'verify',
@@ -354,180 +363,76 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
   });
 
   it('serves concurrent multi-tab refresh within the 10s grace window without revoking the token family', async () => {
-    const accountId = '550e8400-e29b-41d4-a716-446655440000';
     const familyId = '550e8400-e29b-41d4-a716-446655440099';
-    const accountRow = {
-      id: accountId,
-      username: 'Elena_Bastion',
-      email: 'elena@example.com',
-      emailVerifiedAt: new Date(),
-      mfaEnabled: false,
-      passwordHash: 'hash',
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
-      createdAt: new Date(),
-    };
-
-    const redisStore = new Map<string, string>();
-    const redisMock = {
-      getString: jest.fn((key: string) =>
-        Promise.resolve(redisStore.get(key) ?? null),
-      ),
-      setStringEx: jest.fn((key: string, _ttl: number, value: string) => {
-        redisStore.set(key, value);
-        return Promise.resolve();
-      }),
-      delKeys: jest.fn((...keys: string[]) => {
-        for (const k of keys) {
-          redisStore.delete(k);
-        }
-        return Promise.resolve();
-      }),
-      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
-        redisStore.set(key, JSON.stringify(value));
-        return Promise.resolve();
-      }),
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
-      getSetMembers: jest.fn().mockResolvedValue([]),
-      removeSetMembers: jest.fn().mockResolvedValue(undefined),
-    } as unknown as RedisService;
-
     let revokedAt: Date | null = null;
-    const findUnique = jest.fn(() =>
-      Promise.resolve({
-        id: 'tok-1',
-        accountId,
-        familyId,
-        expiresAt: new Date(Date.now() + 86_400_000),
-        revokedAt,
-        account: accountRow,
-      }),
-    );
-
+    const markRevoked = () => {
+      revokedAt = new Date();
+      return Promise.resolve({ count: 1 });
+    };
+    const txClient = {
+      refreshToken: {
+        updateMany: markRevoked,
+        create: () => Promise.resolve(),
+      },
+    };
     const prismaMock = {
       refreshToken: {
-        findUnique,
-        updateMany: jest.fn(() => {
-          revokedAt = new Date();
-          return Promise.resolve({ count: 1 });
-        }),
-      },
-      $transaction: jest.fn(
-        async (
-          fn: (tx: {
-            refreshToken: {
-              updateMany: () => Promise<{ count: number }>;
-              create: () => Promise<void>;
-            };
-          }) => Promise<boolean>,
-        ) =>
-          fn({
-            refreshToken: {
-              updateMany: () => {
-                revokedAt = new Date();
-                return Promise.resolve({ count: 1 });
-              },
-              create: () => Promise.resolve(),
-            },
+        findUnique: jest.fn(() =>
+          Promise.resolve({
+            id: 'tok-1',
+            accountId: TEST_ACCOUNT_ID,
+            familyId,
+            expiresAt: new Date(Date.now() + 86_400_000),
+            revokedAt,
+            account: createAccountRow(),
           }),
+        ),
+        updateMany: jest.fn(markRevoked),
+      },
+      $transaction: jest.fn((fn: (tx: typeof txClient) => Promise<boolean>) =>
+        fn(txClient),
       ),
     } as unknown as PrismaService;
-
+    const { redis } = createInMemoryRedis();
     const service = createAuthService({
       prismaMock,
-      redisMock,
+      redisMock: redis,
       configMock: createConfigMock(),
     });
 
     const first = await service.refresh('tab-1-refresh-token-value');
     expect(first.refreshToken).toBeTruthy();
-
     const concurrent = await service.refresh('tab-1-refresh-token-value');
     expect(concurrent.refreshToken).toBe(first.refreshToken);
     expect(concurrent.sessionSid).toBe(first.sessionSid);
     expect(concurrent.session.account.username).toBe('Elena_Bastion');
   });
 
-  it('uses __Host- for root session cookie and __Secure- for path-scoped cookies in HTTPS, and manages active sessions + LGPD export', async () => {
-    const prodConfig = {
-      get: jest.fn((key: keyof ApiEnvConfig) => {
-        switch (key) {
-          case 'APP_ENCRYPTION_KEY':
-            return '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-          case 'COOKIE_SECURE':
-            return true;
-          case 'COOKIE_SAMESITE':
-            return 'lax';
-          case 'COOKIE_DOMAIN':
-            return '';
-          case 'SESSION_TTL_SEC':
-            return 900;
-          case 'REFRESH_TTL_DAYS':
-            return 7;
-          default:
-            return '';
-        }
-      }),
-    } as unknown as ConfigService<ApiEnvConfig, true>;
-
-    const accountId = '550e8400-e29b-41d4-a716-446655440000';
+  it('uses __Host-/__Secure- cookies in HTTPS and manages active sessions + LGPD export', async () => {
+    const prodConfig = createConfigMock({ COOKIE_SECURE: true });
     const currentFamilyId = '550e8400-e29b-41d4-a716-446655440001';
     const otherFamilyId = '550e8400-e29b-41d4-a716-446655440002';
-
-    const redisStore = new Map<string, string>();
-    const setMembers = new Set<string>(['sid-current', 'sid-other']);
-    redisStore.set(
-      'sess:sid-current',
+    const sessionJson = (sidHash: string, familyId: string) =>
       JSON.stringify({
-        sidHash: 'sid-current',
-        accountId,
+        sidHash,
+        accountId: TEST_ACCOUNT_ID,
         username: 'Elena_Bastion',
-        familyId: currentFamilyId,
+        familyId,
         state: 'AUTHENTICATED',
         mfaMethods: [],
         createdAt: new Date().toISOString(),
-      }),
+      });
+    const { redis, store } = createInMemoryRedis(
+      [
+        ['sess:sid-current', sessionJson('sid-current', currentFamilyId)],
+        ['sess:sid-other', sessionJson('sid-other', otherFamilyId)],
+      ],
+      {
+        [`account_sessions:${TEST_ACCOUNT_ID}`]: ['sid-current', 'sid-other'],
+      },
     );
-    redisStore.set(
-      'sess:sid-other',
-      JSON.stringify({
-        sidHash: 'sid-other',
-        accountId,
-        username: 'Elena_Bastion',
-        familyId: otherFamilyId,
-        state: 'AUTHENTICATED',
-        mfaMethods: [],
-        createdAt: new Date().toISOString(),
-      }),
-    );
-
-    const redisMock = {
-      getSetMembers: jest.fn().mockResolvedValue(Array.from(setMembers)),
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      delKeys: jest.fn((...keys: string[]) => {
-        for (const k of keys) {
-          redisStore.delete(k);
-        }
-        return Promise.resolve();
-      }),
-      removeSetMembers: jest.fn((_key: string, ...members: string[]) => {
-        for (const m of members) {
-          setMembers.delete(m);
-        }
-        return Promise.resolve();
-      }),
-    } as unknown as RedisService;
-
     const crypto = new CryptoService(prodConfig);
-    const sessionService = new SessionService(redisMock, crypto, prodConfig);
+    const sessionService = new SessionService(redis, crypto, prodConfig);
     expect(sessionService.getCookieNames()).toMatchObject({
       sessionCookieName: '__Host-covenant_session',
       refreshCookieName: '__Secure-covenant_refresh',
@@ -551,56 +456,52 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       account: {
-        findUnique: jest.fn().mockResolvedValue({
-          id: accountId,
-          username: 'Elena_Bastion',
-          email: 'elena@example.com',
-          emailVerifiedAt: null,
-          mfaEnabled: false,
-          passwordHash: 'argon2-secret-never-exported',
-          lastMapId: 'covenant-haven',
-          lastX: 400,
-          lastY: 320,
-          createdAt: new Date('2026-11-18T10:00:00.000Z'),
-          oauthAccounts: [],
-          passkeys: [],
-          characters: [
-            {
-              id: '550e8400-e29b-41d4-a716-446655440011',
-              name: 'Kael',
-              originKey: 'highlands',
-              level: 1,
-              createdAt: new Date('2026-11-20T10:00:00.000Z'),
-            },
-          ],
-        }),
+        findUnique: jest.fn().mockResolvedValue(
+          createAccountRow({
+            emailVerifiedAt: null,
+            passwordHash: 'argon2-secret-never-exported',
+            oauthAccounts: [],
+            passkeys: [],
+            characters: [
+              {
+                id: '550e8400-e29b-41d4-a716-446655440011',
+                name: 'Kael',
+                originKey: 'highlands',
+                level: 1,
+                createdAt: new Date('2026-11-20T10:00:00.000Z'),
+              },
+            ],
+          }),
+        ),
       },
       book: { findMany: jest.fn().mockResolvedValue([]) },
       devkitAgentThread: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
-
     const service = createAuthService({
       prismaMock,
-      redisMock,
+      redisMock: redis,
       configMock: prodConfig,
       crypto,
       sessionService,
     });
 
-    const active = await service.listActiveSessions(accountId, currentFamilyId);
+    const active = await service.listActiveSessions(
+      TEST_ACCOUNT_ID,
+      currentFamilyId,
+    );
     expect(active.sessions).toHaveLength(2);
     expect(active.sessions[0]?.isCurrent).toBe(true);
     expect(active.sessions[1]?.isCurrent).toBe(false);
 
     const revoked = await service.revokeOtherSessions(
-      accountId,
+      TEST_ACCOUNT_ID,
       currentFamilyId,
     );
     expect(revoked.revokedCount).toBe(1);
-    expect(redisStore.has('sess:sid-other')).toBe(false);
-    expect(redisStore.has('sess:sid-current')).toBe(true);
+    expect(store.has('sess:sid-other')).toBe(false);
+    expect(store.has('sess:sid-current')).toBe(true);
 
-    const exported = await service.exportAccountData(accountId);
+    const exported = await service.exportAccountData(TEST_ACCOUNT_ID);
     expect(exported.account.username).toBe('Elena_Bastion');
     expect(exported.characters).toHaveLength(1);
     expect(JSON.stringify(exported)).not.toContain(
@@ -609,42 +510,7 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
   });
 
   it('does not overwrite or delete an existing verification OTP when register() fails with P2002', async () => {
-    const redisStore = new Map<string, string>();
-    const setJsonEx = jest.fn((key: string, _ttl: number, value: unknown) => {
-      redisStore.set(key, JSON.stringify(value));
-      return Promise.resolve();
-    });
-    const delKeys = jest.fn((...keys: string[]) => {
-      let count = 0;
-      for (const k of keys) {
-        if (redisStore.delete(k)) {
-          count += 1;
-        }
-      }
-      return Promise.resolve(count);
-    });
-
-    const redisMock = {
-      getString: jest.fn((key: string) =>
-        Promise.resolve(redisStore.get(key) ?? null),
-      ),
-      setStringEx: jest.fn((key: string, _ttl: number, value: string) => {
-        redisStore.set(key, value);
-        return Promise.resolve();
-      }),
-      incrementCounterWithTtl: jest.fn((key: string) => {
-        const next = Number(redisStore.get(key) ?? '0') + 1;
-        redisStore.set(key, String(next));
-        return Promise.resolve(next);
-      }),
-      setJsonEx,
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      delKeys,
-    } as unknown as RedisService;
-
+    const { redis, setJsonEx, delKeys } = createInMemoryRedis();
     const prismaMock = {
       $transaction: jest.fn(() =>
         Promise.reject(
@@ -655,13 +521,12 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         ),
       ),
     } as unknown as PrismaService;
-
     const configMock = createConfigMock();
     const crypto = new CryptoService(configMock);
-    const otpService = new OtpService(redisMock, crypto, configMock);
+    const otpService = new OtpService(redis, crypto, configMock);
     const service = createAuthService({
       prismaMock,
-      redisMock,
+      redisMock: redis,
       configMock,
       crypto,
       otpService,
@@ -684,7 +549,6 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         null,
       ),
     ).rejects.toThrow(ConflictException);
-
     expect(setJsonEx).not.toHaveBeenCalled();
     expect(delKeys).not.toHaveBeenCalled();
     expect(
@@ -696,153 +560,70 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
     ).toBe(true);
   });
 
-  it('blocks OTP verification after 3 concurrent failed attempts using atomic Redis counter', async () => {
-    const redisStore = new Map<string, string>();
-    const incrementCounterWithTtl = jest.fn((key: string) => {
-      const next = Number(redisStore.get(key) ?? '0') + 1;
-      redisStore.set(key, String(next));
-      return Promise.resolve(next);
-    });
-    const delKeys = jest.fn((...keys: string[]) => {
-      let count = 0;
-      for (const k of keys) {
-        if (redisStore.delete(k)) {
-          count += 1;
-        }
-      }
-      return Promise.resolve(count);
-    });
-    const redisMock = {
-      getString: jest.fn((key: string) =>
-        Promise.resolve(redisStore.get(key) ?? null),
-      ),
-      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
-        redisStore.set(key, JSON.stringify(value));
-        return Promise.resolve();
-      }),
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      incrementCounterWithTtl,
-      delKeys,
-    } as unknown as RedisService;
-
+  it('blocks OTP verification after 3 concurrent failed attempts and allows a single winner on valid code races', async () => {
     const configMock = createConfigMock();
-    const crypto = new CryptoService(configMock);
-    const otpService = new OtpService(redisMock, crypto, configMock);
+    const { redis, incrementCounterWithTtl, delKeys } = createInMemoryRedis();
+    const otpService = new OtpService(
+      redis,
+      new CryptoService(configMock),
+      configMock,
+    );
 
     const issued = await otpService.issueOtp('verify', 'race@example.com');
     const wrongCode = issued.code === '000000' ? '111111' : '000000';
-
     const concurrentResults = await Promise.all([
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', issued.code),
     ]);
-
     expect(concurrentResults).toEqual([false, false, false, false]);
     expect(incrementCounterWithTtl).toHaveBeenCalledTimes(4);
     expect(delKeys).toHaveBeenCalled();
-    expect(
-      await otpService.verifyAndConsumeOtp(
-        'verify',
-        'race@example.com',
-        issued.code,
-      ),
-    ).toBe(false);
-  });
 
-  it('allows only one winner when concurrent OTP verifications race on the same valid code', async () => {
-    const redisStore = new Map<string, string>();
-    const redisMock = {
-      getString: jest.fn((key: string) =>
-        Promise.resolve(redisStore.get(key) ?? null),
-      ),
-      setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
-        redisStore.set(key, JSON.stringify(value));
-        return Promise.resolve();
-      }),
-      getJson: jest.fn((key: string) => {
-        const raw = redisStore.get(key);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      }),
-      incrementCounterWithTtl: jest.fn((key: string) => {
-        const next = Number(redisStore.get(key) ?? '0') + 1;
-        redisStore.set(key, String(next));
-        return Promise.resolve(next);
-      }),
-      delKeys: jest.fn((...keys: string[]) => {
-        let count = 0;
-        for (const k of keys) {
-          if (redisStore.delete(k)) {
-            count += 1;
-          }
-        }
-        return Promise.resolve(count);
-      }),
-    } as unknown as RedisService;
-
-    const configMock = createConfigMock();
-    const crypto = new CryptoService(configMock);
-    const otpService = new OtpService(redisMock, crypto, configMock);
-    const issued = await otpService.issueOtp('verify', 'single@example.com');
-
+    const single = await otpService.issueOtp('verify', 'single@example.com');
     const outcomes = await Promise.all([
       otpService.verifyAndConsumeOtp(
         'verify',
         'single@example.com',
-        issued.code,
+        single.code,
       ),
       otpService.verifyAndConsumeOtp(
         'verify',
         'single@example.com',
-        issued.code,
+        single.code,
       ),
     ]);
-
     expect(outcomes.filter(Boolean)).toHaveLength(1);
     expect(outcomes.filter((v) => !v)).toHaveLength(1);
   });
 
   it('deletes account permanently (LGPD)', async () => {
-    const accountId = '550e8400-e29b-41d4-a716-446655440000';
-    const redisStore = new Map<string, string>([
-      ['sess:sid-1', '{"accountId":"550e8400-e29b-41d4-a716-446655440000"}'],
-    ]);
-    const accountDelete = jest.fn().mockResolvedValue({ id: accountId });
-
+    const accountDelete = jest.fn().mockResolvedValue({ id: TEST_ACCOUNT_ID });
     const prismaMock = {
       account: { delete: accountDelete },
       book: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
-
-    const delKeys = jest.fn((...keys: string[]) => {
-      for (const k of keys) {
-        redisStore.delete(k);
-      }
-      return Promise.resolve();
-    });
-    const redisMock = {
-      getSetMembers: jest.fn().mockResolvedValue(['sid-1']),
-      delKeys,
-    } as unknown as RedisService;
-
+    const { redis, store, delKeys } = createInMemoryRedis(
+      [['sess:sid-1', JSON.stringify({ accountId: TEST_ACCOUNT_ID })]],
+      { [`account_sessions:${TEST_ACCOUNT_ID}`]: ['sid-1'] },
+    );
     const service = createAuthService({
       prismaMock,
-      redisMock,
+      redisMock: redis,
       configMock: createConfigMock(),
     });
 
     const deleted = await service.deleteAccount(
-      accountId,
+      TEST_ACCOUNT_ID,
       'raw-sid-at-least-twenty-chars',
       'raw-refresh-token-value',
     );
     expect(deleted.message).toContain('LGPD');
-    expect(accountDelete).toHaveBeenCalledWith({ where: { id: accountId } });
+    expect(accountDelete).toHaveBeenCalledWith({
+      where: { id: TEST_ACCOUNT_ID },
+    });
     expect(delKeys).toHaveBeenCalled();
-    expect(redisStore.has('sess:sid-1')).toBe(false);
+    expect(store.has('sess:sid-1')).toBe(false);
   });
 });

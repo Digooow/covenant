@@ -25,17 +25,24 @@ export class WorldFreeFlightStore implements FreeFlightSource {
   private readonly activeSignal = signal(false);
   private readonly noclipSignal = signal(false);
   private readonly speedSignal = signal(GROUNDED_FREE_FLIGHT.speedMultiplier);
+  private readonly cachedState: {
+    active: boolean;
+    noclip: boolean;
+    speedMultiplier: number;
+    vertical: number;
+  } = { ...GROUNDED_FREE_FLIGHT };
 
   readonly active = this.activeSignal.asReadonly();
   readonly noclip = this.noclipSignal.asReadonly();
   readonly speedMultiplier = this.speedSignal.asReadonly();
 
-  readonly read = (): FreeFlightState => ({
-    active: this.activeSignal(),
-    noclip: this.noclipSignal(),
-    speedMultiplier: this.speedSignal(),
-    vertical: this.verticalAxis(),
-  });
+  readonly read = (): FreeFlightState => {
+    this.cachedState.active = this.activeSignal();
+    this.cachedState.noclip = this.noclipSignal();
+    this.cachedState.speedMultiplier = this.speedSignal();
+    this.cachedState.vertical = this.verticalAxis();
+    return this.cachedState;
+  };
 
   toggle(): FreeFlightKeyEffect {
     const next = !this.activeSignal();

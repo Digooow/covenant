@@ -182,6 +182,7 @@ const ApiEnvSchema = z
     LANGGRAPH_CHECKPOINTER: z
       .enum(['auto', 'postgres', 'memory'])
       .default('auto'),
+    LANGGRAPH_AUTO_SETUP: z.enum(['auto', 'true', 'false']).default('auto'),
     MCP_TRANSPORT_MODE: z.enum(['in-memory', 'stdio']).default('in-memory'),
   })
   .superRefine((env, ctx) => {

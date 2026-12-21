@@ -230,6 +230,20 @@ function createWorldScene(engine: Engine): Scene {
   }
 }
 
+function attachWorldResize(canvas: HTMLCanvasElement, resize: () => void): ResizeObserver {
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    return observer;
+  }
+  globalThis.addEventListener('resize', resize, { passive: true });
+  return {
+    observe: () => undefined,
+    unobserve: () => undefined,
+    disconnect: () => globalThis.removeEventListener('resize', resize),
+  };
+}
+
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
   deps: WorldSandboxMountDeps = {},
@@ -281,9 +295,7 @@ export async function mountWorldSandboxScene(
     const resize = () => {
       if (!handles.suspension?.suspended()) resizeBabylonCanvas(canvas, engine);
     };
-    handles.resizeObserver =
-      typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
-    handles.resizeObserver?.observe(canvas);
+    handles.resizeObserver = attachWorldResize(canvas, resize);
 
     return buildWorldSceneController(handles, world, {
       resize,

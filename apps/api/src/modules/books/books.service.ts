@@ -28,6 +28,7 @@ import {
   type BookContentStoragePort,
 } from './book-content.storage';
 import { toBookDetail, toBookSummary } from './book.mapper';
+import { classifyBookMutationMiss } from './book-mutation.util';
 import {
   type BookContentSnapshot,
   type BookMutationResult,
@@ -101,6 +102,10 @@ export class BooksService {
     accountId: string,
     input: CreateBookDraftInput,
   ): Promise<BookDetail> {
+    const drafts = await this.bookRepository.countDrafts(accountId);
+    if (drafts >= BOOK_MAX_DRAFTS_PER_ACCOUNT) {
+      assertApplied({ status: 'limit_reached' });
+    }
     const bookId = randomUUID();
     const content = normalizeBookContent(input.content);
     const snapshot = await this.storeRevision(bookId, 1, input.title, content);
@@ -115,6 +120,13 @@ export class BooksService {
     bookId: string,
     input: UpdateBookDraftInput,
   ): Promise<BookDetail> {
+    const current = await this.bookRepository.findDraftState(bookId, accountId);
+    if (
+      current?.status !== 'DRAFT' ||
+      current.revision !== input.expectedRevision
+    ) {
+      assertApplied(classifyBookMutationMiss(current, 'DRAFT'));
+    }
     const content = normalizeBookContent(input.content);
     const snapshot = await this.storeRevision(
       bookId,

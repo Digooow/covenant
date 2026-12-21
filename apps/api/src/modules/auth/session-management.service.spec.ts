@@ -11,6 +11,7 @@ import { SessionManagementService } from './session-management.service';
 import type { SessionService } from './session.service';
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const BASE_MS = Date.parse('2026-12-21T12:00:00.000Z');
 
 function createService(tracker: AppActivityTracker) {
   const purgeExpiredTokensAndPublishedOutbox = jest
@@ -31,11 +32,19 @@ function createService(tracker: AppActivityTracker) {
 }
 
 describe('SessionManagementService scheduled purge', () => {
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockReturnValue(BASE_MS);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('does not purge before the 6h interval elapses', async () => {
     const tracker = new AppActivityTracker();
     const { service, purgeExpiredTokensAndPublishedOutbox } =
       createService(tracker);
-    const nowMs = Date.now() + SIX_HOURS_MS - 1;
+    const nowMs = BASE_MS + SIX_HOURS_MS - 1;
     tracker.markActivity(nowMs);
 
     await expect(service.runPurgeIfDue(nowMs)).resolves.toBe(false);
@@ -46,7 +55,7 @@ describe('SessionManagementService scheduled purge', () => {
     const tracker = new AppActivityTracker();
     const { service, purgeExpiredTokensAndPublishedOutbox } =
       createService(tracker);
-    const nowMs = Date.now() + SIX_HOURS_MS;
+    const nowMs = BASE_MS + SIX_HOURS_MS;
     tracker.markActivity(nowMs - DATABASE_WARM_WINDOW_MS);
 
     await expect(service.runPurgeIfDue(nowMs)).resolves.toBe(false);
@@ -57,7 +66,7 @@ describe('SessionManagementService scheduled purge', () => {
     const tracker = new AppActivityTracker();
     const { service, purgeExpiredTokensAndPublishedOutbox } =
       createService(tracker);
-    const nowMs = Date.now() + SIX_HOURS_MS;
+    const nowMs = BASE_MS + SIX_HOURS_MS;
     tracker.markActivity(nowMs);
 
     await expect(service.runPurgeIfDue(nowMs)).resolves.toBe(true);

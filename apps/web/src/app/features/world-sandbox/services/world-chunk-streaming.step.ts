@@ -54,6 +54,7 @@ function applyChunkStep(state: StreamerState, center: ChunkKey): boolean {
         batcher: state.batcher,
         loaded: state.loaded,
         readyQueue: state.readyQueue,
+        readyHeadRef: state.readyHead,
         perf: state.perf,
         center,
         unloadLimit,
@@ -89,7 +90,7 @@ function isSameChunk(a: ChunkKey | null, b: ChunkKey): boolean {
 function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
   return (
     isSameChunk(state.idleCenter, center) &&
-    state.readyQueue.length === 0 &&
+    state.readyHead.value >= state.readyQueue.length &&
     state.pending.size === 0 &&
     state.far.isSettled()
   );

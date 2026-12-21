@@ -9,6 +9,7 @@ import {
   type WorldMapId,
   WorldMoveCorrectionSchema,
   WorldPresenceSnapshotSchema,
+  WorldPongSchema,
   WorldSpawnSchema,
   WorldTeleportedSchema,
   type WorldPlanarPoint,
@@ -34,6 +35,7 @@ const TELEPORT_REPLY_TIMEOUT_MS = 2_000;
 interface RemoteAvatarEntry {
   readonly username: string;
   readonly buffer: RemoteAvatarBuffer;
+  readonly view: RemoteAvatarView;
 }
 
 @Injectable()
@@ -50,7 +52,11 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private connecting = false;
   private destroyed = false;
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
+  private readonly remoteViews: RemoteAvatarView[] = [];
   private readonly messageTimestampsMs: number[] = [];
+  private messageHead = 0;
+  private latencyMs: number | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
 
   private readonly statusSignal = signal<WorldSyncStatus>('idle');
   private readonly remoteCountSignal = signal(0);
@@ -84,14 +90,20 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   }
 
   sampleRemoteAvatars(nowMs: number): readonly RemoteAvatarView[] {
-    const views: RemoteAvatarView[] = [];
-    for (const [accountId, entry] of this.remotes) {
-      const sample = entry.buffer.sample(nowMs);
+    this.remoteViews.length = 0;
+    for (const entry of this.remotes.values()) {
+      const sample = entry.buffer.sampleInto(nowMs);
       if (sample) {
-        views.push({ accountId, username: entry.username, ...sample });
+        this.remoteViews.push(
+          Object.assign(entry.view, {
+            position: sample.position,
+            yawRad: sample.yawRad,
+            locomotion: sample.locomotion,
+          }),
+        );
       }
     }
-    return views;
+    return this.remoteViews;
   }
 
   readNetworkMetrics(): WorldPerfNetworkMetrics {
@@ -99,8 +111,8 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     this.pruneNetworkMessages(nowMs);
     return {
       remotePlayers: this.remotes.size,
-      messagesPerSec: this.messageTimestampsMs.length,
-      latencyMs: null,
+      messagesPerSec: this.messageTimestampsMs.length - this.messageHead,
+      latencyMs: this.latencyMs,
     };
   }
 
@@ -179,12 +191,39 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     }
   }
 
+  handlePong(raw: unknown, nowMs = performance.now()): void {
+    const parsed = WorldPongSchema.safeParse(raw);
+    if (!parsed.success) return;
+    const rttMs = nowMs - parsed.data.clientSentMs;
+    if (rttMs >= 0 && rttMs <= 60_000) this.latencyMs = Math.round(rttMs);
+  }
+
   ngOnDestroy(): void {
     this.destroyed = true;
     this.connecting = false;
+    this.stopPingLoop();
     this.socket?.disconnect();
     this.socket = null;
     this.remotes.clear();
+  }
+
+  private emitPing(): void {
+    if (!this.socket?.connected) return;
+    this.socket.emit(WORLD_SYNC_SOCKET_EVENTS.PING, { clientSentMs: performance.now() });
+  }
+
+  private startPingLoop(): void {
+    this.stopPingLoop();
+    this.emitPing();
+    this.pingTimer = setInterval(() => this.emitPing(), WORLD_SYNC_LIMITS.PING_INTERVAL_MS);
+  }
+
+  private stopPingLoop(): void {
+    if (this.pingTimer !== null) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    this.latencyMs = null;
   }
 
   private recordNetworkMessage(nowMs: number): void {
@@ -194,18 +233,30 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
 
   private pruneNetworkMessages(nowMs: number): void {
     const cutoff = nowMs - 1_000;
-    while (this.messageTimestampsMs.length > 0 && (this.messageTimestampsMs[0] ?? nowMs) < cutoff) {
-      this.messageTimestampsMs.shift();
+    const list = this.messageTimestampsMs;
+    while (this.messageHead < list.length && (list[this.messageHead] ?? nowMs) < cutoff) {
+      this.messageHead += 1;
+    }
+    if (this.messageHead > 64 && this.messageHead * 2 >= list.length) {
+      list.splice(0, this.messageHead);
+      this.messageHead = 0;
     }
   }
 
   private upsertRemote(state: WorldAvatarState, nowMs: number): void {
-    const entry = this.remotes.get(state.accountId) ?? {
+    const entry: RemoteAvatarEntry = this.remotes.get(state.accountId) ?? {
       username: state.username,
       buffer: new RemoteAvatarBuffer(
         WORLD_SYNC_LIMITS.REMOTE_INTERPOLATION_DELAY_MS,
         (previous, next) => nearestImage(getWorldMapLayout(state.mapId), previous, next),
       ),
+      view: {
+        accountId: state.accountId,
+        username: state.username,
+        position: state.position,
+        yawRad: state.yawRad,
+        locomotion: state.locomotion,
+      },
     };
     entry.buffer.push(state, nowMs);
     this.remotes.set(state.accountId, entry);
@@ -225,15 +276,18 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
         this.statusSignal.set('online');
         this.lastSentMs = Number.NEGATIVE_INFINITY;
         socket.emit(WORLD_SYNC_SOCKET_EVENTS.JOIN, { mapId });
+        this.startPingLoop();
       });
       socket.on('disconnect', () => {
         this.spawned = false;
+        this.stopPingLoop();
         if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
         this.remotes.clear();
         this.remoteCountSignal.set(0);
       });
       socket.on('connect_error', (err: Error) => {
         if (err?.message === 'UNAUTHENTICATED') {
+          this.stopPingLoop();
           this.statusSignal.set('unauthenticated');
           socket.disconnect();
           return;
@@ -241,6 +295,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
         if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
       });
       socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () => {
+        this.stopPingLoop();
         this.statusSignal.set('unauthenticated');
         socket.disconnect();
       });
@@ -254,6 +309,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
         this.handleCorrection(raw),
       );
       socket.on(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, (raw: unknown) => this.handleTeleported(raw));
+      socket.on(WORLD_SYNC_SOCKET_EVENTS.PONG, (raw: unknown) => this.handlePong(raw));
       this.socket = socket;
     } catch (error) {
       const reason = error instanceof Error ? error.name : 'UnknownError';

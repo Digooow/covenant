@@ -237,14 +237,19 @@ export function applyReadyChunk(opts: {
   readonly batcher: WorldSceneryBatcher;
   readonly loaded: Map<string, LoadedChunk>;
   readonly readyQueue: ReadyChunkPayload[];
+  readonly readyHeadRef?: { value: number };
   readonly perf: StreamerPerfCounters;
   readonly center: ChunkKey;
   readonly unloadLimit: number;
   readonly activeRadiusChunks: number;
   readonly onFarChanged: (key: ChunkKey) => void;
 }): boolean {
-  while (opts.readyQueue.length > 0) {
-    const next = opts.readyQueue.shift();
+  const head = opts.readyHeadRef;
+  while ((head ? head.value : 0) < opts.readyQueue.length) {
+    const idx = head ? head.value : 0;
+    const next = opts.readyQueue[idx];
+    if (head) head.value += 1;
+    else opts.readyQueue.shift();
     if (!next || opts.loaded.has(next.id) || isFarFrom(opts.center, next.key, opts.unloadLimit))
       continue;
     const near = isNearActive(opts.center, next.key, opts.activeRadiusChunks);
@@ -255,7 +260,17 @@ export function applyReadyChunk(opts: {
     opts.loaded.set(next.id, built.chunk);
     recordChunkBuild(opts.perf, built.totalMs, built.colliderMs);
     opts.onFarChanged(next.key);
+    const isExhausted = head !== undefined && head.value >= opts.readyQueue.length;
+    if (head && isExhausted) {
+      opts.readyQueue.length = 0;
+      head.value = 0;
+    }
     return true;
+  }
+  const hasDrainedHead = (head?.value ?? 0) > 0;
+  if (head && hasDrainedHead) {
+    opts.readyQueue.length = 0;
+    head.value = 0;
   }
   return false;
 }

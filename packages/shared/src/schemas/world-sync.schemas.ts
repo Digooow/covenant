@@ -12,6 +12,8 @@ export const WORLD_SYNC_SOCKET_EVENTS = {
   SPAWN: 'world:spawn',
   TELEPORT: 'world:teleport',
   TELEPORTED: 'world:teleported',
+  PING: 'world:ping',
+  PONG: 'world:pong',
 } as const;
 
 export const WORLD_SYNC_LIMITS = {
@@ -35,6 +37,7 @@ export const WORLD_SYNC_LIMITS = {
   LAST_POSITION_PERSIST_INTERVAL_MS: 5_000,
   TELEPORT_SNAP_DISTANCE_M: 50,
   TELEPORT_LIFT_M: 0.4,
+  PING_INTERVAL_MS: 5_000,
 } as const;
 
 export const WORLD_MAP_IDS = ['atlas', 'porto-alvor', 'covenant-haven'] as const;
@@ -156,3 +159,11 @@ export const WorldTeleportedSchema = z.object({
 });
 
 export type WorldTeleported = z.infer<typeof WorldTeleportedSchema>;
+
+export const WorldPingSchema = z.strictObject({
+  clientSentMs: z.number().nonnegative(),
+});
+export const WorldPongSchema = z.object({
+  clientSentMs: z.number().nonnegative(),
+  serverTimeMs: z.number().nonnegative(),
+});

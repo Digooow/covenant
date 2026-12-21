@@ -1,6 +1,7 @@
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Vector2, Vector4 } from '@babylonjs/core/Maths/math.vector';
-import type { Scene } from '@babylonjs/core/scene';
+import { Scene } from '@babylonjs/core/scene';
+import grassShaders from './world-grass-shaders.data.json';
 import {
   DEFAULT_WORLD_MAP_ID,
   WORLD_WIND,
@@ -18,36 +19,34 @@ export const GRASS_WIND = {
   GUST_CELLS: 64,
 } as const;
 
-export const GRASS_WIND_GLSL = `
-uniform vec4 windGust;
-uniform vec4 grassActors[${GRASS_WIND.ACTOR_SLOTS}];
-float windHash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
+export const GRASS_WIND_GLSL = grassShaders.grassWind
+  .join('\n')
+  .replaceAll('__ACTOR_SLOTS__', String(GRASS_WIND.ACTOR_SLOTS))
+  .replaceAll('__GUST_CELLS__', String(GRASS_WIND.GUST_CELLS));
+
+export interface SceneFogCache {
+  r: number;
+  g: number;
+  b: number;
+  density: number;
 }
-float windNoise(vec2 p) {
-  vec2 i = mod(floor(p), ${GRASS_WIND.GUST_CELLS}.0);
-  vec2 j = mod(i + 1.0, ${GRASS_WIND.GUST_CELLS}.0);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(windHash(i), windHash(vec2(j.x, i.y)), f.x), mix(windHash(vec2(i.x, j.y)), windHash(j), f.x), f.y);
+
+export function createSceneFogCache(): SceneFogCache {
+  return { r: Number.NaN, g: Number.NaN, b: Number.NaN, density: Number.NaN };
 }
-vec3 grassDisplacement(vec2 root, float h, float bladeH) {
-  float gust = smoothstep(0.35, 0.85, windNoise(root * windGust.z - windGust.xy));
-  vec2 wind = windBend * (1.0 + windGust.w * gust);
-  vec2 push = vec2(0.0);
-  float press = 0.0;
-  for (int i = 0; i < ${GRASS_WIND.ACTOR_SLOTS}; i++) {
-    vec2 away = root - grassActors[i].xy;
-    float r = grassActors[i].z;
-    float k = r > 0.0 ? 1.0 - smoothstep(0.3 * r, r, length(away)) : 0.0;
-    push += normalize(away + vec2(0.0001)) * k;
-    press = max(press, k);
+
+export function checkSceneFogChanged(scene: Scene, cache: SceneFogCache): number | null {
+  const density = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
+  const fc = scene.fogColor;
+  if (cache.r === fc.r && cache.g === fc.g && cache.b === fc.b && cache.density === density) {
+    return null;
   }
-  return vec3(wind * (1.0 - press) + push * 0.8 * bladeH, -0.5 * h * press * bladeH);
+  cache.r = fc.r;
+  cache.g = fc.g;
+  cache.b = fc.b;
+  cache.density = density;
+  return density;
 }
-`;
 
 interface GrassWindScene {
   readonly actors: number[];
@@ -95,7 +94,13 @@ export function applyGrassWind(scene: Scene, material: ShaderMaterial): void {
 export function setGrassActors(scene: Scene, positions: readonly WorldVector3[]): void {
   const { actors } = stateFor(scene);
   actors.fill(0);
-  positions.slice(0, GRASS_WIND.ACTOR_SLOTS).forEach((p, i) => {
-    actors.splice(i * 4, 3, p.x, p.z, GRASS_WIND.ACTOR_RADIUS_M);
-  });
+  const count = Math.min(positions.length, GRASS_WIND.ACTOR_SLOTS);
+  for (let i = 0; i < count; i += 1) {
+    const p = positions[i];
+    if (!p) continue;
+    const base = i * 4;
+    actors[base] = p.x;
+    actors[base + 1] = p.z;
+    actors[base + 2] = GRASS_WIND.ACTOR_RADIUS_M;
+  }
 }

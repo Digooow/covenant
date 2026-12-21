@@ -10,6 +10,7 @@ import type { ApiEnvConfig } from '../../config/env.schema';
 @Injectable()
 export class LangGraphCheckpointerService implements OnModuleDestroy {
   private readonly mode: DevkitAgentCheckpointerMode;
+  private readonly autoSetup: boolean;
   private readonly connectionString: string;
   private readonly memorySaver = new MemorySaver();
   private postgresSaver: PostgresSaver | null = null;
@@ -21,6 +22,11 @@ export class LangGraphCheckpointerService implements OnModuleDestroy {
   ) {
     const configured = config.get('LANGGRAPH_CHECKPOINTER', { infer: true });
     const nodeEnv = config.get('NODE_ENV', { infer: true });
+    const autoSetupCfg = config.get('LANGGRAPH_AUTO_SETUP', { infer: true });
+    this.autoSetup =
+      autoSetupCfg === 'auto'
+        ? nodeEnv !== 'production'
+        : autoSetupCfg === 'true';
     if (configured === 'auto') {
       this.mode = nodeEnv === 'test' ? 'memory' : 'postgres';
     } else {
@@ -81,10 +87,14 @@ export class LangGraphCheckpointerService implements OnModuleDestroy {
     const saver = PostgresSaver.fromConnString(this.connectionString, {
       schema: 'public',
     });
-    await saver.setup();
+    if (this.autoSetup) await saver.setup();
     this.postgresSaver = saver;
     this.logger.log(
-      { event: 'langgraph.checkpointer.postgres_ready', schema: 'public' },
+      {
+        event: 'langgraph.checkpointer.postgres_ready',
+        schema: 'public',
+        autoSetup: this.autoSetup,
+      },
       'LangGraphCheckpointerService',
     );
     return saver;

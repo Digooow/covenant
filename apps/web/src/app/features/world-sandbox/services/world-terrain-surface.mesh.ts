@@ -26,16 +26,15 @@ export function createTerrainMesh(
     if (attribute && data) mesh.setVerticesData(attribute.name, data, false, SPLAT_STRIDE);
   }
   mesh.setIndices(surface.indices, null, false, true);
-  if (surface.bounds && mesh.geometry) {
-    const { min, max } = surface.bounds;
-    mesh.geometry.useBoundingInfoFromGeometry = true;
-    (mesh.geometry as unknown as { _boundingInfo: BoundingInfo })._boundingInfo = new BoundingInfo(
-      new Vector3(min[0], min[1], min[2]),
-      new Vector3(max[0], max[1], max[2]),
-    );
-  }
   mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
-  if (!surface.bounds) mesh.refreshBoundingInfo();
+  if (surface.bounds) {
+    const { min, max } = surface.bounds;
+    mesh.setBoundingInfo(
+      new BoundingInfo(new Vector3(min[0], min[1], min[2]), new Vector3(max[0], max[1], max[2])),
+    );
+  } else {
+    mesh.refreshBoundingInfo();
+  }
   mesh.material = material;
   mesh.receiveShadows = false;
   mesh.isPickable = false;

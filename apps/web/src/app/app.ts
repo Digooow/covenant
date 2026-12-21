@@ -3,8 +3,10 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -85,6 +87,10 @@ export class App implements OnInit {
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
       });
+    effect(() => {
+      const authenticated = this.auth.isAuthenticated();
+      untracked(() => (authenticated ? this.ticker.connect() : this.ticker.disconnect()));
+    });
   }
 
   jumpToMainContent(event: Event): void {
@@ -95,6 +101,5 @@ export class App implements OnInit {
   ngOnInit(): void {
     this.systemStatus.refresh();
     void this.auth.restoreInitialSession();
-    this.ticker.connect();
   }
 }

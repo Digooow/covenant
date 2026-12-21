@@ -109,6 +109,12 @@ export function createChibiFollowCamera(
 
   const desired = target.clone();
   const lerpedTarget = target.clone();
+  const orbitPose = {
+    alpha: camera.alpha,
+    beta: camera.beta,
+    radius: camera.radius,
+    target: camera.target,
+  };
   camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   camera.angularSensibilityY = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   return {
@@ -119,10 +125,11 @@ export function createChibiFollowCamera(
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
       camera.setTarget(lerpedTarget, false, false, true);
-      camera.beta = betaClearingGround(
-        { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target },
-        groundHeightAt,
-      );
+      orbitPose.alpha = camera.alpha;
+      orbitPose.beta = camera.beta;
+      orbitPose.radius = camera.radius;
+      orbitPose.target = camera.target;
+      camera.beta = betaClearingGround(orbitPose, groundHeightAt);
     },
     snapTo: (nextFeet) => {
       desired.set(nextFeet.x, nextFeet.y + WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, nextFeet.z);

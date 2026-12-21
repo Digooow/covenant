@@ -5,6 +5,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { GRASS_LOOK } from './world-grass.material';
+import terrainShaders from './world-terrain-splat-shaders.data.json';
 import {
   PAINTED_TERRAIN_LOOK,
   TERRAIN_LAYERS,
@@ -70,109 +71,45 @@ const VERTEX_MAIN_END = TERRAIN_SPLAT_ATTRIBUTES.map(
   ({ name, varying }) => `${varying} = ${name};`,
 ).join('\n');
 
-const FRAGMENT_DEFINITIONS = `
-${TERRAIN_SPLAT_ATTRIBUTES.map(({ varying }) => `varying vec4 ${varying};`).join('\n')}
-uniform highp sampler2DArray ${TERRAIN_SAMPLER};
-float terrainCalm = 0.0;
-float terrainTileFor(int layer) {
-  vec4 group = layer < 4 ? terrainTilesA : layer < 8 ? terrainTilesB : layer < 12 ? terrainTilesC : terrainTilesD;
-  int lane = layer - (layer / 4) * 4;
-  return lane == 0 ? group.x : lane == 1 ? group.y : lane == 2 ? group.z : group.w;
+function fillTokens(lines: readonly string[], tokens: Readonly<Record<string, string>>): string {
+  let glsl = lines.join('\n');
+  for (const [token, value] of Object.entries(tokens)) glsl = glsl.replaceAll(token, value);
+  return glsl;
 }
-vec3 terrainPlanar(int layer, vec2 coords, float tileMetres) {
-  vec3 uvw = vec3(coords / tileMetres, float(layer));
-  vec3 near = texture(${TERRAIN_SAMPLER}, uvw).rgb;
-  if (terrainCalm > 0.0) near = mix(near, texture(${TERRAIN_SAMPLER}, uvw, ${TERRAIN_CALM.MIP_BIAS}).rgb, terrainCalm);
-  vec2 far = mat2(0.8, -0.6, 0.6, 0.8) * coords / (tileMetres * 4.3) + 0.37;
-  float macro = dot(texture(${TERRAIN_SAMPLER}, vec3(far, float(layer))).rgb, vec3(0.3333));
-  return near * (0.72 + 0.56 * macro);
-}
-vec3 terrainCarpetColor(vec3 position, float dry) {
-  vec2 p = position.xz;
-  float meadow = sin(p.x * 0.045 + sin(p.y * 0.031) * 1.7) * 0.5 + sin(p.y * 0.052 + p.x * 0.013) * 0.5;
-  vec3 field = mix(${glslVec3(GRASS_LOOK.BASE)}, ${glslVec3(GRASS_LOOK.TIP)}, 0.6) * (1.0 + meadow * 0.12)
-    + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
-  field = mix(field, field * vec3(1.45, 1.0, 0.6), dry);
-  float tile = terrainTileFor(${GRASS_LAYER_INDEX}) * ${TERRAIN_CARPET.STROKE_TILE_SHARE.toFixed(2)};
-  float stroke = dot(texture(${TERRAIN_SAMPLER}, vec3(p / tile, float(${GRASS_LAYER_INDEX}))).rgb, vec3(0.3333));
-  float fine = dot(texture(${TERRAIN_SAMPLER}, vec3(p / (tile * 0.42) + 0.23, float(${GRASS_LAYER_INDEX}))).rgb, vec3(0.3333));
-  return field * (0.76 + stroke * 0.36 + fine * 0.22) * ${CARPET_UNIFORM}.z;
-}
-vec3 terrainLayerColor(int layer, vec3 position, vec3 normal) {
-  float tileMetres = terrainTileFor(layer);
-  if (layer != ${ROCK_LAYER_INDEX}) return terrainPlanar(layer, position.xz, tileMetres);
-  vec3 weights = pow(abs(normal), vec3(4.0));
-  weights /= max(weights.x + weights.y + weights.z, 0.0001);
-  return texture(${TERRAIN_SAMPLER}, vec3(position.zy / tileMetres, float(layer))).rgb * weights.x
-    + terrainPlanar(layer, position.xz, tileMetres) * weights.y
-    + texture(${TERRAIN_SAMPLER}, vec3(position.xy / tileMetres, float(layer))).rgb * weights.z;
-}
-`;
 
-const FRAGMENT_DIFFUSE = `
-#ifdef TERRAIN_SPLAT
-float terrainWeights[${TERRAIN_LAYERS.length}];
-terrainWeights[0] = clamp(1.0 - dot(vSplat, vec4(1.0)) - dot(vSplatB, vec4(1.0)) - dot(vSplatC, vec4(1.0)), 0.0, 1.0);
-${TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
-  ['x', 'y', 'z', 'w'].map(
-    (lane, index) => `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}.${lane};`,
+const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
+  __VARYINGS__: TERRAIN_SPLAT_ATTRIBUTES.map(({ varying }) => `varying vec4 ${varying};`).join(
+    '\n',
   ),
-).join('\n')}
-float terrainRaw = 0.0;
-for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) terrainRaw += terrainWeights[layer];
-float terrainInvRaw = 1.0 / max(terrainRaw, 0.0001);
-float terrainCarpetShare = (${CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + ')}) * terrainInvRaw;
-float terrainDry = terrainWeights[${DRY_LAYER_INDEX}] * terrainInvRaw;
-float terrainCamDist = distance(vPositionW, vEyePosition.xyz);
-float terrainReach = smoothstep(${CARPET_UNIFORM}.x * ${TERRAIN_CARPET.REACH_START_SHARE.toFixed(2)}, ${CARPET_UNIFORM}.x, terrainCamDist);
-float terrainCarpetMix = terrainCarpetShare * mix(${CARPET_UNIFORM}.y, ${CARPET_UNIFORM}.w, terrainReach);
-float terrainShadeFade = smoothstep(${TERRAIN_CARPET.SHADE_START_M.toFixed(1)}, ${TERRAIN_CARPET.SHADE_END_M.toFixed(1)}, terrainCamDist);
-vec3 terrainCarpetTone = terrainCarpetColor(vPositionW, terrainDry) * mix(${TERRAIN_CARPET.NEAR_SHADE.toFixed(2)}, 1.0, terrainShadeFade);
-if (terrainCarpetMix >= 0.995) {
-  baseColor.rgb = terrainCarpetTone;
-} else {
-  vec3 terrainNormal = vNormalW / max(length(vNormalW), 0.0001);
-  terrainCalm = smoothstep(${TERRAIN_CALM.START_M}, ${TERRAIN_CALM.END_M}, terrainCamDist) * ${TERRAIN_CALM.MAX_SHARE};
-  int topIdx0 = 0; int topIdx1 = -1; int topIdx2 = -1; int topIdx3 = -1;
-  float topW0 = -1.0; float topW1 = -1.0; float topW2 = -1.0; float topW3 = -1.0;
-  for (int layer = 0; layer < ${TERRAIN_LAYERS.length}; layer++) {
-    float w = terrainWeights[layer];
-    if (w < 0.004) continue;
-    if (w > topW0) {
-      topW3 = topW2; topIdx3 = topIdx2;
-      topW2 = topW1; topIdx2 = topIdx1;
-      topW1 = topW0; topIdx1 = topIdx0;
-      topW0 = w; topIdx0 = layer;
-    } else if (w > topW1) {
-      topW3 = topW2; topIdx3 = topIdx2;
-      topW2 = topW1; topIdx2 = topIdx1;
-      topW1 = w; topIdx1 = layer;
-    } else if (w > topW2) {
-      topW3 = topW2; topIdx3 = topIdx2;
-      topW2 = w; topIdx2 = layer;
-    } else if (w > topW3) {
-      topW3 = w; topIdx3 = layer;
-    }
-  }
-  vec3 terrainColor = vec3(0.0);
-  float terrainTotal = 0.0;
-  int topLayers[4];
-  topLayers[0] = topIdx0; topLayers[1] = topIdx1; topLayers[2] = topIdx2; topLayers[3] = topIdx3;
-  float topWeights[4];
-  topWeights[0] = topW0; topWeights[1] = topW1; topWeights[2] = topW2; topWeights[3] = topW3;
-  for (int slot = 0; slot < 4; slot++) {
-    int layer = topLayers[slot];
-    float weight = topWeights[slot];
-    if (layer < 0 || weight < 0.004) continue;
-    vec3 layerColor = terrainLayerColor(layer, vPositionW, terrainNormal);
-    float sharpened = weight * pow(dot(layerColor, vec3(0.3333)) + 0.35, 4.0);
-    terrainColor += layerColor * sharpened;
-    terrainTotal += sharpened;
-  }
-  baseColor.rgb = mix(terrainColor / max(terrainTotal, 0.0001), terrainCarpetTone, terrainCarpetMix);
-}
-#endif
-`;
+  __SAMPLER__: TERRAIN_SAMPLER,
+  __CALM_MIP__: TERRAIN_CALM.MIP_BIAS,
+  __GRASS_BASE__: glslVec3(GRASS_LOOK.BASE),
+  __GRASS_TIP__: glslVec3(GRASS_LOOK.TIP),
+  __GRASS_LAYER__: String(GRASS_LAYER_INDEX),
+  __STROKE_TILE__: TERRAIN_CARPET.STROKE_TILE_SHARE.toFixed(2),
+  __CARPET_UNIFORM__: CARPET_UNIFORM,
+  __ROCK_LAYER__: String(ROCK_LAYER_INDEX),
+});
+
+const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
+  __LAYER_COUNT__: String(TERRAIN_LAYERS.length),
+  __WEIGHT_ASSIGN__: TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
+    ['x', 'y', 'z', 'w'].map(
+      (lane, index) =>
+        `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}.${lane};`,
+    ),
+  ).join('\n'),
+  __CARPET_SUM__: CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + '),
+  __DRY_LAYER__: String(DRY_LAYER_INDEX),
+  __CARPET_UNIFORM__: CARPET_UNIFORM,
+  __REACH_START__: TERRAIN_CARPET.REACH_START_SHARE.toFixed(2),
+  __SHADE_START__: TERRAIN_CARPET.SHADE_START_M.toFixed(1),
+  __SHADE_END__: TERRAIN_CARPET.SHADE_END_M.toFixed(1),
+  __NEAR_SHADE__: TERRAIN_CARPET.NEAR_SHADE.toFixed(2),
+  __CALM_START__: TERRAIN_CALM.START_M,
+  __CALM_END__: TERRAIN_CALM.END_M,
+  __CALM_MAX__: TERRAIN_CALM.MAX_SHARE,
+});
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly layers: TerrainTextureArray;

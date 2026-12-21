@@ -33,11 +33,10 @@ export function withStaminaMax(state: StaminaState, max: number): StaminaState {
 export function gateStaminaInput(state: StaminaState, input: ChibiInputState): ChibiInputState {
   const canSprint = !state.exhausted && state.current > 0;
   const canDash = state.current >= CHIBI_STAMINA.DASH_COST;
-  return {
-    ...input,
-    superSprint: input.superSprint && canSprint,
-    dash: canDash ? input.dash : null,
-  };
+  const nextSprint = input.superSprint && canSprint;
+  const nextDash = canDash ? input.dash : null;
+  if (nextSprint === input.superSprint && nextDash === input.dash) return input;
+  return { ...input, superSprint: nextSprint, dash: nextDash };
 }
 
 export function advanceStamina(state: StaminaState, spend: StaminaSpend): StaminaState {
@@ -60,6 +59,13 @@ export function advanceStamina(state: StaminaState, spend: StaminaSpend): Stamin
       ? state.current
       : Math.min(state.max, state.current + CHIBI_STAMINA.REGEN_PER_SEC * dtSec);
   const exhausted = state.exhausted && current < state.max * CHIBI_STAMINA.RESUME_FRACTION;
+  if (
+    current === state.current &&
+    regenDelaySec === state.regenDelaySec &&
+    exhausted === state.exhausted
+  ) {
+    return state;
+  }
   return { ...state, current, regenDelaySec, exhausted };
 }
 

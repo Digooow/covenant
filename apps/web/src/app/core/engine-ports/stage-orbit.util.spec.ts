@@ -4,6 +4,7 @@ import {
   createBaseOrbitControls,
   createStageOrbitState,
   restartStageFpsWatchdog,
+  startStageRafLoop,
 } from './stage-orbit.util';
 
 function pointerEvent(
@@ -112,5 +113,36 @@ describe('stage orbit pointer and right-click controls', () => {
     expect(state.autoRotate).toBe(true);
 
     cleanup();
+  });
+
+  it('pauses the rAF loop when idle and wakes on restart', () => {
+    const callbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi
+      .spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((cb) => callbacks.push(cb));
+    try {
+      const state = createStageOrbitState({ autoRotate: false, reducedMotion: true });
+      let keepRunning = false;
+      const renderFrame = vi.fn();
+      const startLoop = startStageRafLoop({
+        state,
+        renderFrame,
+        shouldContinue: () => keepRunning,
+      });
+
+      startLoop();
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+      callbacks.shift()?.(16);
+      expect(renderFrame).toHaveBeenCalledTimes(1);
+      expect(state.rafId).toBeNull();
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+
+      keepRunning = true;
+      startLoop();
+      callbacks.shift()?.(32);
+      expect(rafSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      rafSpy.mockRestore();
+    }
   });
 });

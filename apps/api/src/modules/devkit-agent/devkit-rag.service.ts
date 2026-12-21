@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   extractMarkdownSections,
@@ -56,9 +56,8 @@ function scoreLexicalChunk(
 }
 
 @Injectable()
-export class DevkitRagService implements OnModuleInit {
+export class DevkitRagService {
   private readonly enabled: boolean;
-  private readonly isTestEnv: boolean;
   private readonly defaultTopK: number;
   private readonly repoRoot: string;
   private memoryChunks: RagChunkEntity[] = [];
@@ -76,24 +75,8 @@ export class DevkitRagService implements OnModuleInit {
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
     this.enabled = config.get('RAG_ENABLED', { infer: true });
-    this.isTestEnv = config.get('NODE_ENV', { infer: true }) === 'test';
     this.defaultTopK = config.get('RAG_TOP_K', { infer: true });
     this.repoRoot = findRepoRoot(process.cwd());
-  }
-
-  onModuleInit(): void {
-    if (!this.enabled || this.isTestEnv) {
-      return;
-    }
-    void this.ensureIndexed().catch((err: unknown) => {
-      this.logger.warn(
-        {
-          event: 'rag.background_index_skipped',
-          error: err instanceof Error ? err.message : 'unknown',
-        },
-        DevkitRagService.name,
-      );
-    });
   }
 
   getStatus(): DevkitRagStatus {
@@ -187,8 +170,17 @@ export class DevkitRagService implements OnModuleInit {
 
   private async collectKnowledgeCandidates(): Promise<RawChunkCandidate[]> {
     const out: RawChunkCandidate[] = [];
-    for (const relPath of listAllowlistedKnowledgeFiles(this.repoRoot)) {
-      const raw = fs.readFileSync(path.join(this.repoRoot, relPath), 'utf8');
+    const relPaths = listAllowlistedKnowledgeFiles(this.repoRoot);
+    const loadedFiles = await Promise.all(
+      relPaths.map(async (relPath) => ({
+        relPath,
+        raw: await fs.promises.readFile(
+          path.join(this.repoRoot, relPath),
+          'utf8',
+        ),
+      })),
+    );
+    for (const { relPath, raw } of loadedFiles) {
       const sections = relPath.endsWith('.md')
         ? extractMarkdownSections(relPath, raw)
         : [
@@ -212,7 +204,16 @@ export class DevkitRagService implements OnModuleInit {
 
     const mcpResources = await this.mcpBridge
       .readAllResources()
-      .catch(() => []);
+      .catch((err: unknown) => {
+        this.logger.warn(
+          {
+            event: 'rag.mcp_resources_unavailable',
+            error: err instanceof Error ? err.message : 'unknown',
+          },
+          DevkitRagService.name,
+        );
+        return [];
+      });
     for (const res of mcpResources) {
       out.push({
         sourcePath: res.uri,

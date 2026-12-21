@@ -175,10 +175,13 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
           if (!this.disposed) this.mediaState.set(next);
         },
         onContextLost: () => {
+          if (this.disposed) return;
           this.disposeController();
           this.webglLost.set(true);
         },
-        onLowFps: () => this.quality.downgradeAutoTier(),
+        onLowFps: () => {
+          if (!this.disposed) this.quality.downgradeAutoTier();
+        },
       });
       this.controllerSignal.set(mounted);
     } catch {

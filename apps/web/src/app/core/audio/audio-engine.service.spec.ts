@@ -14,6 +14,7 @@ class FakeAudioParam {
 
 class FakeAudioNode {
   readonly connect = vi.fn();
+  readonly disconnect = vi.fn();
 }
 
 class FakeOscillator extends FakeAudioNode {
@@ -21,6 +22,7 @@ class FakeOscillator extends FakeAudioNode {
   readonly frequency = new FakeAudioParam();
   readonly start = vi.fn();
   readonly stop = vi.fn();
+  onended: (() => void) | null = null;
 }
 
 class FakeGain extends FakeAudioNode {
@@ -117,6 +119,29 @@ describe('AudioEngineService', () => {
     expect(ctx?.oscillators.map((osc) => osc.type)).toEqual(['sawtooth', 'triangle']);
     expect(ctx?.oscillators[0]?.start).toHaveBeenCalledWith(1);
     expect(ctx?.gains[0]?.connect).toHaveBeenCalledWith(ctx?.destination);
+
+    ctx?.oscillators[0]?.onended?.();
+    expect(ctx?.oscillators[0]?.disconnect).toHaveBeenCalledTimes(1);
+    expect(ctx?.gains[0]?.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('disconnects oscillator and gain when start throws', () => {
+    const service = createService();
+    const originalCreate = FakeAudioContext.prototype.createOscillator;
+    vi.spyOn(FakeAudioContext.prototype, 'createOscillator').mockImplementation(function (
+      this: FakeAudioContext,
+    ) {
+      const osc = originalCreate.call(this);
+      osc.start.mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      return osc;
+    });
+
+    expect(() => service.playUiTone('click')).not.toThrow();
+    const ctx = lastContext();
+    expect(ctx?.oscillators[0]?.disconnect).toHaveBeenCalledTimes(1);
+    expect(ctx?.gains[0]?.disconnect).toHaveBeenCalledTimes(1);
   });
 
   it.each<[string, () => void]>([

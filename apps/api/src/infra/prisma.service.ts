@@ -5,11 +5,13 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
 } from '../common/telemetry/telemetry.port';
+import type { ApiEnvConfig } from '../config/env.schema';
 
 interface PrismaQueryTelemetryEvent {
   readonly target?: string;
@@ -22,13 +24,14 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   constructor(
+    config: ConfigService<ApiEnvConfig, true>,
     @Optional()
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
     const enableQueryEvents =
-      process.env['NODE_ENV'] !== 'production' ||
-      process.env['PRISMA_QUERY_TELEMETRY'] === 'true';
+      config.get('NODE_ENV', { infer: true }) !== 'production' ||
+      config.get('PRISMA_QUERY_TELEMETRY', { infer: true });
     super(
       enableQueryEvents
         ? { log: [{ emit: 'event', level: 'query' }] }

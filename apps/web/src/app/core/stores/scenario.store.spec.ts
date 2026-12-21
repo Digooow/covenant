@@ -1,6 +1,6 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrivacyConsentStore } from './privacy-consent.store';
 import { QualityStore } from './quality.store';
@@ -44,5 +44,30 @@ describe('ScenarioStore', () => {
 
     vi.advanceTimersByTime(14_001);
     expect(store.activeScenario()).not.toBe(firstConcrete);
+  });
+
+  it('strips query strings and URL fragments when resolving route scenarios', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'personagem', children: [] },
+          { path: 'mundo', children: [] },
+        ]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: PrivacyConsentStore,
+          useValue: { canPersistFunctionalPreferences: () => false },
+        },
+        { provide: QualityStore, useValue: { tier: () => 'balanced' } },
+      ],
+    });
+    const store = TestBed.inject(ScenarioStore);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/personagem#aparencia');
+    expect(store.resolveEffectiveScenarioId()).toBe('criacao');
+
+    await router.navigateByUrl('/mundo?modo=mapa#spawn');
+    expect(store.routeScenarioId()).toBe('vale');
   });
 });

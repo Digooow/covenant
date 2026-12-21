@@ -47,11 +47,11 @@ Princípios:
 
 Arquivo de árvore por nível e por tier ([`world-scenery-detail.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.model.ts)):
 
-| Tier do aparelho | Perto (anel 0) | Meio              | Longe (anéis 2+) | Horizonte (`farTiles`) |
-| :--------------- | :------------- | :---------------- | :--------------- | :--------------------- |
-| `lite`           | `-lite`        | `-far` (anel 1)   | `-far`           | impostor (4 tris)      |
-| `balanced`       | `-ultra`       | `-lite` (anel 1)  | `-far`           | impostor (4 tris)      |
-| `ultra`          | `-ultra`       | `-lite` (anel 1)  | `-far`           | impostor (4 tris)      |
+| Tier do aparelho | Perto (anel 0) | Meio             | Longe (anéis 2+) | Horizonte (`farTiles`) |
+| :--------------- | :------------- | :--------------- | :--------------- | :--------------------- |
+| `lite`           | `-lite`        | `-far` (anel 1)  | `-far`           | impostor (4 tris)      |
+| `balanced`       | `-ultra`       | `-lite` (anel 1) | `-far`           | impostor (4 tris)      |
+| `ultra`          | `-ultra`       | `-lite` (anel 1) | `-far`           | impostor (4 tris)      |
 
 - **Concluído em 2026-12-21:** os 14 modelos `-far.glb` (~600 tris, textura 256² WebP, Draco) foram gerados localmente via [`scripts/blender/build-far-trees.py`](../scripts/blender/build-far-trees.py) e registrados no `asset-manifest.json`; [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts) agora carrega `byDetail.meio` de forma independente do tier do aparelho; `bush` entra em `farSkipKinds` (`fadeRange [68, 104]`); o descarte por distância da folhagem migrou para o _vertex shader_ ([`world-foliage-shaders.data.json`](../apps/web/src/app/features/world-sandbox/services/world-foliage-shaders.data.json)); `REFRESH_RATE.ultra = 2` em [`world-shadows.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-shadows.view.ts); e o atlas RGBA 4×4 [`tex_env_arvores_impostor.webp`](../apps/web/public/assets/game/textures/env/tex_env_arvores_impostor.webp) ([`scripts/blender/build-tree-impostor-atlas.py`](../scripts/blender/build-tree-impostor-atlas.py)) alimenta os impostores cruzados de 4 triângulos em [`world-horizon-forest.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.model.ts) / [`world-horizon-forest.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.view.ts) cobrindo até ~2,8 km sem lacunas na transição.
 

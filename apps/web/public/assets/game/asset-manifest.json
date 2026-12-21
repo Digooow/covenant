@@ -699,6 +699,22 @@
         "textures/env/tex_env_arvores_impostor.webp"
       ],
       "createdAt": "2026-12-12"
+    },
+    {
+      "id": "env_tree_tripo_carvalho_anciao",
+      "kind": "model",
+      "source": "ia-tripo",
+      "temporary": true,
+      "author": "Covenant (carvalho ancião gerado pelo responsável no Tripo a partir da prévia do Gemini aprovada em 2026-12-20; LODs pelo pipeline de scripts/blender/env_tree_tripo_optimize.py com gltfpack -sa, bake emissivo e Draco)",
+      "license": "proprietario",
+      "description": "Carvalho ancião florido, árvore rara de 22 m com tronco de musgo e raízes expostas. Peça de destaque com orçamento acima das árvores comuns: ultra 35.846 triângulos e 1024², balanced 13.697 e 1024², lite 5.748 e 512², far 856 e 256² (Draco + WebP)",
+      "files": [
+        "models/env/arvores/env_arvore_carvalho-anciao-balanced.glb",
+        "models/env/arvores/env_arvore_carvalho-anciao-far.glb",
+        "models/env/arvores/env_arvore_carvalho-anciao-lite.glb",
+        "models/env/arvores/env_arvore_carvalho-anciao-ultra.glb"
+      ],
+      "createdAt": "2026-12-21"
     }
   ]
 }

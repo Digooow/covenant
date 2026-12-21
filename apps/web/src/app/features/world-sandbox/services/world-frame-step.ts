@@ -80,21 +80,45 @@ function arriveAtTeleport(parts: WorldFrameParts, arrival: WorldVector3): void {
   parts.followCamera.snapTo(feet);
 }
 
+interface PeerScratch {
+  readonly local: LocalAvatarFrame;
+  readonly pool: RemoteAvatarView[];
+  readonly nearby: RemoteAvatarView[];
+  readonly actors: WorldVector3[];
+}
+
 function exchangeWithPeers(
   sync: WorldSyncPort,
   layout: WorldMapLayout,
   frame: LocalAvatarFrame,
   nowMs: number,
   publish: boolean,
+  scratch: PeerScratch,
 ): readonly RemoteAvatarView[] {
   // MEL-34: em voo livre nada sai; o pouso vira um `world:teleport` autoritativo e os
   // limites anti-teleporte do servidor seguem intactos.
   if (publish) {
-    sync.publishLocalFrame({ ...frame, position: wrapPosition(layout, frame.position) }, nowMs);
+    Object.assign(scratch.local, frame, { position: wrapPosition(layout, frame.position) });
+    sync.publishLocalFrame(scratch.local, nowMs);
   }
-  return sync
-    .sampleRemoteAvatars(nowMs)
-    .map((view) => ({ ...view, position: nearestImage(layout, frame.position, view.position) }));
+  const raw = sync.sampleRemoteAvatars(nowMs);
+  scratch.nearby.length = 0;
+  scratch.actors.length = 1;
+  scratch.actors[0] = frame.position;
+  for (let i = 0; i < raw.length; i += 1) {
+    const view = raw[i];
+    if (!view) continue;
+    const pos = nearestImage(layout, frame.position, view.position);
+    let slot = scratch.pool[i];
+    if (slot) Object.assign(slot, view, { position: pos });
+    else {
+      slot = { ...view, position: pos };
+      scratch.pool[i] = slot;
+    }
+    scratch.nearby.push(slot);
+    scratch.actors.push(pos);
+  }
+  return scratch.nearby;
 }
 
 function poseLocalAvatar(
@@ -150,8 +174,8 @@ function steerCharacter(
   parts: WorldFrameParts,
   input: ChibiInputState,
   dtSec: number,
+  flight: ReturnType<NonNullable<WorldFrameParts['freeFlight']>['read']> | undefined,
 ): LocalAvatarFrame {
-  const flight = parts.freeFlight?.read();
   if (flight?.active) {
     const velocity = freeFlightVelocity(
       input,
@@ -183,6 +207,17 @@ export function bindWorldFrameStep(
   perfProbe?: WorldPerfProbe,
 ): () => LocalAvatarFrame | null {
   const { engine, scene, sync, layout, followCamera, local, ground, shadows } = parts;
+  const scratch: PeerScratch = {
+    local: {
+      position: { x: 0, y: 0, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+      yawRad: 0,
+      locomotion: 'idle',
+    },
+    pool: [],
+    nearby: [],
+    actors: [],
+  };
   let lastFrame: LocalAvatarFrame | null = null;
   scene.onAfterPhysicsObservable.add(() => {
     const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
@@ -197,7 +232,8 @@ export function bindWorldFrameStep(
       playerInput.reset();
     }
 
-    const frame = steerCharacter(parts, playerInput.read(), dtSec);
+    const flight = parts.freeFlight?.read();
+    const frame = steerCharacter(parts, playerInput.read(), dtSec, flight);
     lastFrame = frame;
     const avatar = local.current();
     poseLocalAvatar(avatar, frame, reducedMotion());
@@ -206,10 +242,16 @@ export function bindWorldFrameStep(
     ground.follow(frame.position.x, frame.position.z);
     const groundMs = performance.now() - groundStart;
     shadows.follow(frame.position.x, frame.position.y, frame.position.z);
-    const flying = parts.freeFlight?.read().active === true;
-    const nearby = exchangeWithPeers(sync, layout, frame, performance.now(), !flying);
+    const nearby = exchangeWithPeers(
+      sync,
+      layout,
+      frame,
+      performance.now(),
+      flight?.active !== true,
+      scratch,
+    );
     parts.remotes.render(nearby, reducedMotion());
-    setGrassActors(scene, [frame.position, ...nearby.map((view) => view.position)]);
+    setGrassActors(scene, scratch.actors);
     perfProbe?.recordWorldBuildMs(groundMs);
     perfProbe?.recordLogicMs(Math.max(0, performance.now() - logicStart - groundMs));
   });

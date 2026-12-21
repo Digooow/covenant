@@ -13,6 +13,7 @@ import {
   ensureFoliageShaderRegistered,
 } from './world-foliage.shader';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
+import { checkSceneFogChanged, createSceneFogCache } from './world-wind.model';
 
 export interface FoliagePalette {
   readonly shadow: number;
@@ -111,7 +112,7 @@ export function createFoliageMaterial(
 interface FoliageSceneTicker {
   readonly materials: Set<ShaderMaterial>;
   readonly startedAt: number;
-  readonly observer: Observer<Scene>;
+  observer: Observer<Scene> | null;
 }
 
 const FOLIAGE_TICKERS = new WeakMap<Scene, FoliageSceneTicker>();
@@ -121,23 +122,27 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
   if (!ticker) {
     const materials = new Set<ShaderMaterial>();
     const startedAt = performance.now();
-    const observer = scene.onBeforeRenderObservable.add(() => {
+    const fog = createSceneFogCache();
+    const created: FoliageSceneTicker = { materials, startedAt, observer: null };
+    created.observer = scene.onBeforeRenderObservable.add(() => {
       const elapsedSec = (performance.now() - startedAt) / 1000;
       const camera = scene.activeCamera;
       const eye = camera?.globalPosition ?? null;
       const focus = camera instanceof TargetCamera ? camera.getTarget() : eye;
-      const fogDensity = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
+      const fogDensity = checkSceneFogChanged(scene, fog);
       for (const entry of materials) {
         entry.setFloat('time', elapsedSec);
-        entry.setColor3('fogColor', scene.fogColor);
-        entry.setFloat('fogDensity', fogDensity);
+        if (fogDensity !== null) {
+          entry.setColor3('fogColor', scene.fogColor);
+          entry.setFloat('fogDensity', fogDensity);
+        }
         if (eye && focus) {
           entry.setVector3('cameraPos', eye);
           entry.setVector3('focusPos', focus);
         }
       }
     });
-    ticker = { materials, startedAt, observer };
+    ticker = created;
     FOLIAGE_TICKERS.set(scene, ticker);
   }
   ticker.materials.add(material);
@@ -146,7 +151,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     if (!active) return;
     active.materials.delete(material);
     if (active.materials.size === 0) {
-      scene.onBeforeRenderObservable.remove(active.observer);
+      if (active.observer) scene.onBeforeRenderObservable.remove(active.observer);
       FOLIAGE_TICKERS.delete(scene);
     }
   });

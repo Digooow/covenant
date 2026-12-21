@@ -344,6 +344,20 @@ describe('WorldSyncStore', () => {
     store.handleAvatarState(avatarState(1, 0));
     expect(store.remoteCount()).toBe(0);
   });
+
+  it('computes real RTT from echoed clientSentMs on world:pong and ignores invalid samples', () => {
+    const store = createStore();
+    expect(store.readNetworkMetrics().latencyMs).toBeNull();
+
+    store.handlePong({ clientSentMs: 100, serverTimeMs: 999_999 }, 142.4);
+    expect(store.readNetworkMetrics().latencyMs).toBe(42);
+
+    store.handlePong({ clientSentMs: 200, serverTimeMs: 1 }, 150);
+    expect(store.readNetworkMetrics().latencyMs).toBe(42);
+
+    store.handlePong({ clientSentMs: 0, serverTimeMs: 1 }, 90_000);
+    expect(store.readNetworkMetrics().latencyMs).toBe(42);
+  });
 });
 
 describe('WorldSandboxPageComponent', () => {

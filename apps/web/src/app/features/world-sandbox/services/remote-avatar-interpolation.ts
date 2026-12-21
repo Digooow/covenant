@@ -25,6 +25,12 @@ function lerp(a: number, b: number, t: number): number {
 
 export class RemoteAvatarBuffer {
   private readonly samples: RemoteAvatarSample[] = [];
+  private readonly scratchSample = {
+    receivedAtMs: 0,
+    position: { x: 0, y: 0, z: 0 },
+    yawRad: 0,
+    locomotion: 'idle' as AvatarLocomotion,
+  };
   private lastSeq = -1;
 
   constructor(
@@ -53,19 +59,24 @@ export class RemoteAvatarBuffer {
   }
 
   sample(nowMs: number): RemoteAvatarSample | null {
+    return this.sampleInternal(nowMs, false);
+  }
+
+  sampleInto(nowMs: number): RemoteAvatarSample | null {
+    return this.sampleInternal(nowMs, true);
+  }
+
+  private sampleInternal(nowMs: number, reuseScratch: boolean): RemoteAvatarSample | null {
     const first = this.samples[0];
-    if (!first) {
-      return null;
-    }
+    if (!first) return null;
     const renderAt = nowMs - this.delayMs;
-    if (renderAt <= first.receivedAtMs) {
-      return first;
-    }
+    if (renderAt <= first.receivedAtMs) return first;
     for (let i = this.samples.length - 1; i > 0; i -= 1) {
       const older = this.samples[i - 1];
       const newer = this.samples[i];
       if (older && newer && renderAt >= older.receivedAtMs) {
-        return renderAt >= newer.receivedAtMs ? newer : interpolate(older, newer, renderAt);
+        if (renderAt >= newer.receivedAtMs) return newer;
+        return interpolate(older, newer, renderAt, reuseScratch ? this.scratchSample : undefined);
       }
     }
     return this.samples.at(-1) ?? null;
@@ -83,17 +94,28 @@ function interpolate(
   older: RemoteAvatarSample,
   newer: RemoteAvatarSample,
   renderAt: number,
+  out?: {
+    receivedAtMs: number;
+    position: { x: number; y: number; z: number };
+    yawRad: number;
+    locomotion: AvatarLocomotion;
+  },
 ): RemoteAvatarSample {
   const span = Math.max(1, newer.receivedAtMs - older.receivedAtMs);
   const t = Math.min(1, Math.max(0, (renderAt - older.receivedAtMs) / span));
-  return {
-    receivedAtMs: renderAt,
-    position: {
-      x: lerp(older.position.x, newer.position.x, t),
-      y: lerp(older.position.y, newer.position.y, t),
-      z: lerp(older.position.z, newer.position.z, t),
-    },
-    yawRad: normalizeAngle(older.yawRad + shortestAngleDelta(older.yawRad, newer.yawRad) * t),
-    locomotion: t < 0.5 ? older.locomotion : newer.locomotion,
-  };
+  const x = lerp(older.position.x, newer.position.x, t);
+  const y = lerp(older.position.y, newer.position.y, t);
+  const z = lerp(older.position.z, newer.position.z, t);
+  const yawRad = normalizeAngle(older.yawRad + shortestAngleDelta(older.yawRad, newer.yawRad) * t);
+  const locomotion = t < 0.5 ? older.locomotion : newer.locomotion;
+  if (out) {
+    out.receivedAtMs = renderAt;
+    out.position.x = x;
+    out.position.y = y;
+    out.position.z = z;
+    out.yawRad = yawRad;
+    out.locomotion = locomotion;
+    return out;
+  }
+  return { receivedAtMs: renderAt, position: { x, y, z }, yawRad, locomotion };
 }

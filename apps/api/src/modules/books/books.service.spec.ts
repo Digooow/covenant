@@ -22,6 +22,10 @@ function createRepositoryMock() {
     findPublishedPage: jest.fn(),
     findAuthorPage: jest.fn(),
     findReadable: jest.fn(),
+    countDrafts: jest.fn().mockResolvedValue(0),
+    findDraftState: jest
+      .fn()
+      .mockResolvedValue({ status: 'DRAFT', revision: 1 }),
     createDraft: jest.fn(),
     updateDraft: jest.fn(),
     signDraft: jest.fn(),
@@ -75,12 +79,42 @@ describe('BooksService', () => {
     expect(detail.isOwner).toBe(true);
   });
 
-  it('removes the uploaded object when the draft limit is reached', async () => {
+  it('removes the uploaded object when the draft limit is reached concurrently', async () => {
     repository.createDraft.mockResolvedValue({ status: 'limit_reached' });
 
     await expect(
       service.createDraft(ACCOUNT_ID, { title: 'Título', content: DRAFT_TEXT }),
     ).rejects.toThrow(ConflictException);
+    expect(storage.objects.size).toBe(0);
+  });
+
+  it('rejects createDraft and updateDraft before uploading to S3 when pre-validation fails', async () => {
+    const writeSpy = jest.spyOn(storage, 'writeContent');
+    repository.countDrafts.mockResolvedValueOnce(20);
+    await expect(
+      service.createDraft(ACCOUNT_ID, { title: 'Título', content: DRAFT_TEXT }),
+    ).rejects.toThrow(ConflictException);
+
+    repository.findDraftState
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ status: 'PUBLISHED', revision: 1 })
+      .mockResolvedValueOnce({ status: 'DRAFT', revision: 3 });
+    const updateBody = {
+      title: 'Título',
+      content: DRAFT_TEXT,
+      expectedRevision: 1,
+    };
+    await expect(
+      service.updateDraft(ACCOUNT_ID, BOOK_ID, updateBody),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.updateDraft(ACCOUNT_ID, BOOK_ID, updateBody),
+    ).rejects.toThrow(ConflictException);
+    await expect(
+      service.updateDraft(ACCOUNT_ID, BOOK_ID, updateBody),
+    ).rejects.toThrow(/revisão atual 3/);
+
+    expect(writeSpy).not.toHaveBeenCalled();
     expect(storage.objects.size).toBe(0);
   });
 
@@ -114,6 +148,10 @@ describe('BooksService', () => {
   });
 
   it('maps revision conflicts and keeps storage clean', async () => {
+    repository.findDraftState.mockResolvedValueOnce({
+      status: 'DRAFT',
+      revision: 2,
+    });
     repository.updateDraft.mockResolvedValue({
       status: 'revision_conflict',
       currentRevision: 4,

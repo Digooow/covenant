@@ -15,6 +15,7 @@ import {
   WorldJoinRequestSchema,
   type WorldMapId,
   WorldMoveIntentSchema,
+  WorldPingSchema,
   WorldTeleportRequestSchema,
 } from '@covenant/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
@@ -214,6 +215,19 @@ export class WorldSyncGateway
       .to(buildMapRoom(outcome.state.mapId))
       .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
     client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
+  }
+
+  @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.PING)
+  handlePing(
+    @ConnectedSocket() client: WorldSyncSocket,
+    @MessageBody() body: unknown,
+  ): void {
+    const parsed = WorldPingSchema.safeParse(body);
+    if (!parsed.success) return;
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.PONG, {
+      clientSentMs: parsed.data.clientSentMs,
+      serverTimeMs: Date.now(),
+    });
   }
 
   private async joinMap(client: WorldSyncSocket, body: unknown): Promise<void> {

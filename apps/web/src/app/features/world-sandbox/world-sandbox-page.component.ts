@@ -58,9 +58,6 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
   providers: [WorldSyncStore, WorldTouchInputStore],
   templateUrl: './world-sandbox-page.component.html',
   styleUrl: './world-sandbox-page.component.scss',
-  host: {
-    '(window:resize)': 'onResize()',
-  },
 })
 export class WorldSandboxPageComponent implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));

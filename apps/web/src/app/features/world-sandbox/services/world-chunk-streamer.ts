@@ -55,6 +55,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       for (const cancel of pending.values()) cancel();
       pending.clear();
       readyQueue.length = 0;
+      state.readyHead.value = 0;
       for (const [id, chunk] of loaded) releaseChunk(batcher, id, chunk);
       loaded.clear();
       batcher.dispose();
@@ -102,6 +103,7 @@ export function createWorldChunkStreamer(
     loaded: new Map(),
     pending: new Map(),
     readyQueue: [],
+    readyHead: { value: 0 },
     far: createWorldFarTerrain(
       scene,
       layout,

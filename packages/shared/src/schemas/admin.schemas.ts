@@ -147,6 +147,7 @@ export const AdminRedisNamespaceCountSchema = z.object({
   prefix: z.string().min(1),
   keysCount: z.number().int().nonnegative(),
   sensitive: z.boolean(),
+  truncated: z.boolean().optional(),
 });
 
 export const AdminRedisSampleKeySchema = z.object({

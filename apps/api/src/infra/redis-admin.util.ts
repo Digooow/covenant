@@ -5,8 +5,8 @@ import type {
 } from '@covenant/shared';
 import type Redis from 'ioredis';
 
-const SCAN_PAGE_SIZE = 100;
-const MAX_SCAN_ITERATIONS = 15;
+const SCAN_PAGE_SIZE = 250;
+const MAX_SCAN_ITERATIONS = 200;
 export const ADMIN_REDIS_SENSITIVE_PREFIXES = new Set([
   'sess:',
   'account_sessions:',
@@ -31,7 +31,11 @@ async function scanPrefixKeys(params: {
   readonly iteration?: number;
   readonly collected?: string[];
   readonly totalFound?: number;
-}): Promise<{ readonly count: number; readonly keys: string[] }> {
+}): Promise<{
+  readonly count: number;
+  readonly keys: string[];
+  readonly truncated: boolean;
+}> {
   const iteration = params.iteration ?? 0;
   const cursor = params.cursor ?? '0';
   const collected = params.collected ?? [];
@@ -46,15 +50,15 @@ async function scanPrefixKeys(params: {
   );
   const nextTotal = totalFound + batch.length;
   for (const key of batch) {
-    if (collected.length < params.collectLimit) {
-      collected.push(key);
-    }
+    if (collected.length < params.collectLimit) collected.push(key);
   }
-
   if (nextCursor === '0' || iteration + 1 >= MAX_SCAN_ITERATIONS) {
-    return { count: nextTotal, keys: collected };
+    return {
+      count: nextTotal,
+      keys: collected,
+      truncated: nextCursor !== '0',
+    };
   }
-
   return scanPrefixKeys({
     client: params.client,
     prefix: params.prefix,
@@ -63,6 +67,20 @@ async function scanPrefixKeys(params: {
     iteration: iteration + 1,
     collected,
     totalFound: nextTotal,
+  });
+}
+
+async function readTtlsPipelined(
+  client: Redis,
+  keys: readonly string[],
+): Promise<Array<{ readonly key: string; readonly ttlSec: number }>> {
+  if (keys.length === 0) return [];
+  const pipeline = client.pipeline();
+  for (const key of keys) pipeline.ttl(key);
+  const results = await pipeline.exec();
+  return keys.map((key, idx) => {
+    const [err, value] = results?.[idx] ?? [null, -1];
+    return { key, ttlSec: !err && typeof value === 'number' ? value : -1 };
   });
 }
 
@@ -88,16 +106,17 @@ export async function collectRedisAdminSummary(params: {
 
   const namespaceResults = await Promise.all(
     params.prefixes.map(async (prefix) => {
-      const scanLimit = prefix === params.query.prefix ? params.query.limit : 0;
+      const limit = prefix === params.query.prefix ? params.query.limit : 0;
       const scanned = await scanPrefixKeys({
         client: params.client,
         prefix,
-        collectLimit: scanLimit,
+        collectLimit: limit,
       });
       return {
         prefix,
         keysCount: scanned.count,
         sensitive: ADMIN_REDIS_SENSITIVE_PREFIXES.has(prefix),
+        truncated: scanned.truncated,
         sampleKeys: scanned.keys,
       };
     }),
@@ -110,24 +129,21 @@ export async function collectRedisAdminSummary(params: {
     params.query.prefix,
   );
   const rawSampleKeys = isSensitiveSample ? [] : (selected?.sampleKeys ?? []);
-
-  const sampleKeys = await Promise.all(
-    rawSampleKeys.map(async (key) => ({
-      key,
-      ttlSec: await params.client.ttl(key),
-    })),
-  );
+  const sampleKeys = await readTtlsPipelined(params.client, rawSampleKeys);
 
   return {
     available: true,
     usedMemoryHuman,
     dbSize,
     hitRatio,
-    namespaces: namespaceResults.map(({ prefix, keysCount, sensitive }) => ({
-      prefix,
-      keysCount,
-      sensitive,
-    })),
+    namespaces: namespaceResults.map(
+      ({ prefix, keysCount, sensitive, truncated }) => ({
+        prefix,
+        keysCount,
+        sensitive,
+        ...(truncated ? { truncated: true } : {}),
+      }),
+    ),
     sampleKeys,
     cachedAt: new Date().toISOString(),
   };
@@ -142,8 +158,6 @@ export async function unlinkRedisKeysByPrefix(
     prefix,
     collectLimit: 500,
   });
-  if (scanned.keys.length === 0) {
-    return 0;
-  }
+  if (scanned.keys.length === 0) return 0;
   return client.unlink(...scanned.keys);
 }

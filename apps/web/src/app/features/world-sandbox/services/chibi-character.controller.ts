@@ -47,6 +47,14 @@ export class ChibiCharacterController {
   private readonly scratchCmdVel = Vector3.Zero();
   private readonly scratchForward = Vector3.Zero();
   private readonly scratchDesiredPlanar = Vector3.Zero();
+  private readonly scratchPos = { x: 0, y: 0, z: 0 };
+  private readonly scratchVel = { x: 0, y: 0, z: 0 };
+  private readonly scratchFrame: LocalAvatarFrame = {
+    position: { x: 0, y: 0, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    yawRad: 0,
+    locomotion: 'idle',
+  };
 
   constructor(
     scene: Scene,
@@ -108,16 +116,15 @@ export class ChibiCharacterController {
 
     const feet = this.feetPosition();
     const velocity = this.controller.getVelocity();
-    return {
-      position: { x: feet.x, y: feet.y, z: feet.z },
-      velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
-      yawRad: this.yawRad,
-      locomotion: resolveLocomotion({
+    return this.writeFrame(
+      feet,
+      velocity,
+      resolveLocomotion({
         grounded: !step.launch && contact !== 'airborne',
         verticalSpeed: velocity.y,
         planarSpeed: Math.hypot(velocity.x, velocity.z),
       }),
-    };
+    );
   }
 
   /**
@@ -127,10 +134,10 @@ export class ChibiCharacterController {
   fly(dtSec: number, velocity: WorldVector3, noclip: boolean): LocalAvatarFrame {
     this.scratchCmdVel.set(velocity.x, velocity.y, velocity.z);
     if (noclip) {
-      const next = this.controller.getPosition().add(this.scratchCmdVel.scale(dtSec));
-      next.y = Math.max(next.y, FLIGHT_FLOOR_Y);
-      this.controller.setPosition(next);
-      this.controller.setVelocity(Vector3.Zero());
+      this.scratchCmdVel.scaleInPlace(dtSec).addInPlace(this.controller.getPosition());
+      this.scratchCmdVel.y = Math.max(this.scratchCmdVel.y, FLIGHT_FLOOR_Y);
+      this.controller.setPosition(this.scratchCmdVel);
+      this.controller.setVelocity(NO_EXTERNAL_GRAVITY);
     } else {
       const support = this.controller.checkSupport(dtSec, DOWN);
       this.controller.setVelocity(this.scratchCmdVel);
@@ -142,18 +149,31 @@ export class ChibiCharacterController {
     const planarSpeed = Math.hypot(velocity.x, velocity.z);
     this.yawRad = dampAngle(
       this.yawRad,
-      yawFromPlanarVelocity({ x: velocity.x, z: velocity.z }, this.yawRad),
+      yawFromPlanarVelocity(velocity, this.yawRad),
       CHIBI_MOVEMENT.TURN_RATE_PER_SEC,
       dtSec,
     );
-    const feet = this.feetPosition();
     const locomotion: AvatarLocomotion = planarSpeed > FLIGHT_MOVING_MPS ? 'run' : 'idle';
-    return {
-      position: { x: feet.x, y: feet.y, z: feet.z },
-      velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
+    return this.writeFrame(this.feetPosition(), velocity, locomotion);
+  }
+
+  private writeFrame(
+    feet: WorldVector3,
+    velocity: WorldVector3,
+    locomotion: AvatarLocomotion,
+  ): LocalAvatarFrame {
+    this.scratchPos.x = feet.x;
+    this.scratchPos.y = feet.y;
+    this.scratchPos.z = feet.z;
+    this.scratchVel.x = velocity.x;
+    this.scratchVel.y = velocity.y;
+    this.scratchVel.z = velocity.z;
+    return Object.assign(this.scratchFrame, {
+      position: this.scratchPos,
+      velocity: this.scratchVel,
       yawRad: this.yawRad,
       locomotion,
-    };
+    });
   }
 
   dispose(): void {

@@ -13,6 +13,7 @@ import { DracoDecoder } from '@babylonjs/core/Meshes/Compression/dracoDecoder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
+import stageShaders from './babylon-stage-shaders.data.json';
 
 export interface StageHologramPalette {
   readonly primary: number;
@@ -22,17 +23,7 @@ export interface StageHologramPalette {
 
 let dracoConfigured = false;
 
-const BEAM_VERTEX_SHADER = `
-  precision highp float;
-  attribute vec3 position;
-  attribute vec2 uv;
-  uniform mat4 worldViewProjection;
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = worldViewProjection * vec4(position, 1.0);
-  }
-`;
+const BEAM_VERTEX_SHADER = stageShaders.beamVertex.join('\n');
 
 export function ensureSelfHostedDraco(): void {
   if (dracoConfigured) return;
@@ -112,15 +103,7 @@ export function addBabylonStageLights(
   return rimLight;
 }
 
-const SHADOW_FRAGMENT_SHADER = `
-  precision highp float;
-  varying vec2 vUv;
-  void main() {
-    float dist = length(vUv - vec2(0.5)) * 2.0;
-    float alpha = 0.34 * (1.0 - smoothstep(0.15, 1.0, dist));
-    gl_FragColor = vec4(0.06, 0.07, 0.1, alpha);
-  }
-`;
+const SHADOW_FRAGMENT_SHADER = stageShaders.shadowFragment.join('\n');
 
 export function createPavilionContactShadow(scene: Scene): Mesh {
   const mat = new ShaderMaterial(

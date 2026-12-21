@@ -60,6 +60,22 @@ export class BookRepository {
     });
   }
 
+  countDrafts(accountId: string): Promise<number> {
+    return this.prisma.book.count({
+      where: { authorAccountId: accountId, status: 'DRAFT' },
+    });
+  }
+
+  findDraftState(
+    bookId: string,
+    accountId: string,
+  ): Promise<{ readonly status: string; readonly revision: number } | null> {
+    return this.prisma.book.findFirst({
+      where: { id: bookId, authorAccountId: accountId },
+      select: { status: true, revision: true },
+    });
+  }
+
   createDraft(
     params: {
       readonly bookId: string;

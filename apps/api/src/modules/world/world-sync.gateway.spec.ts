@@ -368,4 +368,20 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     await gateway.handleConnection(retry.typed);
     expect(retry.socket.disconnect).not.toHaveBeenCalled();
   });
+
+  it('echoes validated world:ping timestamps back as world:pong and drops malformed payloads', () => {
+    const { gateway } = createGateway(ACCOUNT);
+    const { socket, typed } = createSocket({ cookie: 'c=1' });
+
+    gateway.handlePing(typed, { clientSentMs: 1234.5 });
+    expect(socket.emit).toHaveBeenCalledWith(WORLD_SYNC_SOCKET_EVENTS.PONG, {
+      clientSentMs: 1234.5,
+      serverTimeMs: expect.any(Number) as unknown,
+    });
+
+    socket.emit.mockClear();
+    gateway.handlePing(typed, { clientSentMs: -1 });
+    gateway.handlePing(typed, { clientSentMs: 10, extra: true });
+    expect(socket.emit).not.toHaveBeenCalled();
+  });
 });

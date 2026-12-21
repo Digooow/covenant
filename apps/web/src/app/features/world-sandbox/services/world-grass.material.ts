@@ -9,7 +9,14 @@ import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
-import { GRASS_WIND_GLSL, applyGrassWind, stepGrassWind } from './world-wind.model';
+import {
+  GRASS_WIND_GLSL,
+  applyGrassWind,
+  checkSceneFogChanged,
+  createSceneFogCache,
+  stepGrassWind,
+} from './world-wind.model';
+import grassShaders from './world-grass-shaders.data.json';
 
 export const GRASS_LOOK = {
   BASE: '#2a5f1f',
@@ -31,157 +38,12 @@ export interface GrassMaterialOptions {
   readonly cameraFade?: readonly [number, number];
 }
 
-const GRASS_VERTEX = `
-precision highp float;
-attribute vec3 position;
-attribute vec3 normal;
-attribute vec2 uv;
-attribute vec4 tint;
-#ifdef FLOWER_KIT
-attribute vec2 uv2;
-#endif
-#include<instancesDeclaration>
-uniform mat4 viewProjection;
-uniform float time;
-uniform vec3 cameraPos;
-uniform vec3 focusPos;
-uniform vec4 fade;
-uniform float edgeBlend;
-uniform vec2 windBend;
-uniform vec2 cameraFade;
-varying float vHeight;
-varying float vHead;
-varying vec4 vTint;
-varying vec3 vNormal;
-varying float vDist;
-varying float vEdge;
-varying vec2 vRoot;
-${GRASS_WIND_GLSL}
-void main(void) {
-  #include<instancesVertex>
-  vec3 root = finalWorld[3].xyz;
-  float radialJitter = (fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 18.0;
-  float camDist = max(0.0, distance(root, cameraPos) + radialJitter * 0.2);
-#ifdef CAMERA_FADE
-  float dist = camDist;
-#else
-  float dist = max(0.0, distance(root.xz, focusPos.xz) + radialJitter);
-#endif
-  float shrink = smoothstep(fade.x, fade.y, dist) * (1.0 - smoothstep(fade.z, fade.w, dist))
-    * smoothstep(cameraFade.x, cameraFade.y, camDist);
-  if (shrink <= 0.001) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
-  }
-  vEdge = smoothstep(fade.z * 0.72, fade.w, dist) * edgeBlend;
-  vec3 local = position;
-  local.y *= shrink;
-#ifdef FLOWER_KIT
-  if (uv2.x > -0.5 && abs(uv2.x - tint.a) > 0.5) local = vec3(0.0);
-#endif
-  vec4 worldPos = finalWorld * vec4(local, 1.0);
-  float h = uv.y;
-  float bend = h * h * shrink;
-#ifdef STIFF_SWAY
-  bend *= 0.22;
-#endif
-  vec3 shove = grassDisplacement(root.xz, h, max(0.05, worldPos.y - root.y));
-  worldPos.xyz += shove * bend;
-  vHeight = h;
-  vRoot = root.xz;
-  vHead = uv.x;
-  vTint = tint;
-  vec3 bent = mat3(finalWorld) * normal;
-  vNormal = bent / max(length(bent), 0.0001);
-  vDist = distance(worldPos.xyz, cameraPos);
-  gl_Position = viewProjection * worldPos;
-}
-`;
-
-const GRASS_FRAGMENT = `
-precision highp float;
-uniform vec3 baseColor;
-uniform vec3 tipColor;
-uniform vec3 sunDirection;
-uniform vec3 fogColor;
-uniform float fogDensity;
-uniform vec3 groundColor;
-varying vec2 vRoot;
-varying float vEdge;
-varying float vHeight;
-varying float vHead;
-varying vec4 vTint;
-varying vec3 vNormal;
-varying float vDist;
-void main(void) {
-  float h = clamp(vHeight, 0.0, 1.0);
-  vec3 n = vNormal / max(length(vNormal), 0.0001);
-  if (!gl_FrontFacing) n = -n;
-  vec3 lifted = n + vec3(0.0, 0.6, 0.0);
-  float sun = clamp(dot(lifted / max(length(lifted), 0.0001), -sunDirection), 0.0, 1.0);
-#ifdef FLOWER_KIT
-  vec3 grassTint = vec3(1.0);
-#else
-  vec3 grassTint = mix(vec3(1.0), vTint.rgb, clamp(vTint.a, 0.0, 1.0));
-#endif
-  vec3 blade = mix(baseColor, tipColor, pow(h, 0.9)) * grassTint;
-  vec3 paint = vTint.rgb;
-  paint = mix(paint, vec3(1.0, 0.8, 0.16), step(1.5, vHead));
-  paint = mix(paint, vec3(0.97, 0.96, 0.9), step(2.5, vHead));
-  paint = mix(paint, vec3(0.22, 0.15, 0.08), step(3.5, vHead));
-  float petal = step(0.5, vHead);
-  float petalShade = clamp(dot(n, -sunDirection) * 0.45 + 0.55, 0.45, 1.1) * (0.82 + (n.y * 0.5 + 0.5) * 0.24);
-  vec3 flowerColor = mix(paint * 0.72, paint * 1.12, h) * petalShade;
-  vec3 color = mix(blade, flowerColor, petal);
-  float light = 0.86 + sun * 0.3 + h * h * 0.12;
-  float tipSun = pow(clamp(dot(n, -sunDirection) * 0.5 + 0.5, 0.0, 1.0), 2.0) * smoothstep(0.35, 1.0, h) * 0.14;
-  float ao = mix(0.52, 1.0, smoothstep(0.0, 0.48, h));
-  color *= mix(light * ao + tipSun, 1.0, petal);
-  float meadow = sin(vRoot.x * 0.045 + sin(vRoot.y * 0.031) * 1.7) * 0.5 + sin(vRoot.y * 0.052 + vRoot.x * 0.013) * 0.5;
-  vec3 field = mix(baseColor, tipColor, 0.62) * (1.0 + meadow * 0.12) + vec3(0.07, 0.06, -0.02) * max(meadow, 0.0);
-  float calm = smoothstep(28.0, 96.0, vDist) * 0.42 * (1.0 - petal);
-  color = mix(color, field * light, calm);
-  color = mix(color, mix(field * light, groundColor, 0.35), vEdge * (1.0 - petal) * 0.85);
-  float fogAmount = 1.0 - exp(-vDist * fogDensity);
-  gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);
-}
-`;
-
-const SHAFT_VERTEX = `
-precision highp float;
-attribute vec3 position;
-attribute vec2 uv;
-#include<instancesDeclaration>
-uniform mat4 viewProjection;
-uniform vec3 cameraPos;
-uniform float time;
-varying vec2 vUv;
-varying float vFade;
-void main(void) {
-  #include<instancesVertex>
-  vec4 worldPos = finalWorld * vec4(position, 1.0);
-  vec3 root = finalWorld[3].xyz;
-  float dist = distance(root, cameraPos);
-  vec3 view = (root - cameraPos) / max(dist, 0.0001);
-  float level = 1.0 - smoothstep(0.3, 0.55, view.y * -1.0);
-  vFade = smoothstep(4.0, 12.0, dist) * (1.0 - smoothstep(30.0, 45.0, dist)) * level * (0.75 + 0.25 * sin(time * 0.4 + root.x));
-  vUv = uv;
-  gl_Position = viewProjection * worldPos;
-}
-`;
-
-const SHAFT_FRAGMENT = `
-precision highp float;
-uniform vec3 shaftColor;
-varying vec2 vUv;
-varying float vFade;
-void main(void) {
-  float across = sin(3.14159 * vUv.x);
-  float along = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
-  float a = across * across * along * vFade * 0.16;
-  gl_FragColor = vec4(shaftColor * a, a);
-}
-`;
+const GRASS_VERTEX = grassShaders.grassVertex
+  .join('\n')
+  .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL);
+const GRASS_FRAGMENT = grassShaders.grassFragment.join('\n');
+const SHAFT_VERTEX = grassShaders.shaftVertex.join('\n');
+const SHAFT_FRAGMENT = grassShaders.shaftFragment.join('\n');
 
 interface GrassTickerEntry {
   readonly material: ShaderMaterial;
@@ -191,7 +53,7 @@ interface GrassTickerEntry {
 interface GrassSceneTicker {
   readonly entries: Set<GrassTickerEntry>;
   readonly startedAt: number;
-  readonly observer: Observer<Scene>;
+  observer: Observer<Scene> | null;
 }
 
 const GRASS_TICKERS = new WeakMap<Scene, GrassSceneTicker>();
@@ -201,12 +63,14 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
   if (!ticker) {
     const entries = new Set<GrassTickerEntry>();
     const startedAt = performance.now();
-    const observer = scene.onBeforeRenderObservable.add(() => {
+    const fog = createSceneFogCache();
+    const created: GrassSceneTicker = { entries, startedAt, observer: null };
+    created.observer = scene.onBeforeRenderObservable.add(() => {
       const elapsedSec = (performance.now() - startedAt) / 1000;
       const camera = scene.activeCamera;
       const focus =
         camera instanceof TargetCamera ? camera.getTarget() : (camera?.globalPosition ?? null);
-      const fogDensity = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
+      const fogDensity = checkSceneFogChanged(scene, fog);
       stepGrassWind(scene, Date.now());
       for (const entry of entries) {
         entry.material.setFloat('time', elapsedSec);
@@ -214,12 +78,14 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
         if (entry.withFog) {
           applyGrassWind(scene, entry.material);
           if (focus) entry.material.setVector3('focusPos', focus);
-          entry.material.setColor3('fogColor', scene.fogColor);
-          entry.material.setFloat('fogDensity', fogDensity);
+          if (fogDensity !== null) {
+            entry.material.setColor3('fogColor', scene.fogColor);
+            entry.material.setFloat('fogDensity', fogDensity);
+          }
         }
       }
     });
-    ticker = { entries, startedAt, observer };
+    ticker = created;
     GRASS_TICKERS.set(scene, ticker);
   }
   const entry: GrassTickerEntry = { material, withFog };
@@ -229,7 +95,7 @@ function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): v
     if (!active) return;
     active.entries.delete(entry);
     if (active.entries.size === 0) {
-      scene.onBeforeRenderObservable.remove(active.observer);
+      if (active.observer) scene.onBeforeRenderObservable.remove(active.observer);
       GRASS_TICKERS.delete(scene);
     }
   });

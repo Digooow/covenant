@@ -81,6 +81,17 @@ export async function installE2eWorldWebSocket(
         return;
       }
 
+      if (eventName === WORLD_SYNC_SOCKET_EVENTS.PING) {
+        const ping = payload as { clientSentMs: number };
+        ws.send(
+          encodeWorldSyncEvent(WORLD_SYNC_SOCKET_EVENTS.PONG, {
+            clientSentMs: ping.clientSentMs,
+            serverTimeMs: Date.now(),
+          }),
+        );
+        return;
+      }
+
       if (eventName === WORLD_SYNC_SOCKET_EVENTS.TELEPORT) {
         const request = payload as WorldTeleportRequest;
         worldTeleports.push(request);

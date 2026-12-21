@@ -55,6 +55,7 @@ export interface StreamerState {
   readonly loaded: Map<string, LoadedChunk>;
   readonly pending: Map<string, () => void>;
   readonly readyQueue: ReadyChunkPayload[];
+  readonly readyHead: { value: number };
   readonly far: WorldFarTerrain;
   readonly perf: StreamerPerfCounters;
   lastX: number;

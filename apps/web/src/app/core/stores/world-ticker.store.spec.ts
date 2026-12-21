@@ -148,4 +148,15 @@ describe('WorldTickerStore', () => {
     expect(store.notificationExiting()).toBe(false);
     expect(fixture.nativeElement.querySelector('.hud-ticker')).toBeNull();
   });
+
+  it('clears active notification and connection state on disconnect()', () => {
+    const store = TestBed.inject(WorldTickerStore);
+    store.handleGlobalEvent(createTickerEvent());
+    expect(store.activeNotification()).not.toBeNull();
+
+    store.disconnect();
+    expect(store.activeNotification()).toBeNull();
+    expect(store.connected()).toBe(false);
+    expect(store.notificationExiting()).toBe(false);
+  });
 });

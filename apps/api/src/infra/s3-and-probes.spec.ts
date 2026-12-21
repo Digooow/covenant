@@ -39,8 +39,13 @@ function createS3ConfigMock(
 }
 
 function createProbeHarness(tracker = new AppActivityTracker()) {
+  const $queryRaw = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
   const prisma = {
-    $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+    $queryRaw,
+    $transaction: jest.fn(
+      (cb: (tx: { $queryRaw: typeof $queryRaw }) => unknown) =>
+        Promise.resolve(cb({ $queryRaw })),
+    ),
   };
   const redis = {
     ping: jest.fn().mockResolvedValue('PONG'),
@@ -189,7 +194,8 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     tracker.markActivity(bootMs);
 
     expect((await probes.checkPostgres()).status).toBe('up');
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
 
     tracker.markActivity(bootMs - DATABASE_WARM_WINDOW_MS);
     const idle = await probes.checkPostgres();
@@ -199,23 +205,23 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
       latencyMs: 0,
       detail: POSTGRES_IDLE_PROBE_DETAIL,
     });
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
 
     tracker.markActivity();
     await probes.checkPostgres();
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
   });
 
   it('keeps probing an idle database whose last probe failed, to detect recovery', async () => {
     const tracker = new AppActivityTracker();
     const { probes, prisma } = createProbeHarness(tracker);
-    prisma.$queryRaw.mockRejectedValueOnce(new Error('connection refused'));
+    prisma.$transaction.mockRejectedValueOnce(new Error('connection refused'));
 
     expect((await probes.checkPostgres()).status).toBe('down');
 
     tracker.markActivity(Date.now() - DATABASE_WARM_WINDOW_MS);
     expect((await probes.checkPostgres()).status).toBe('up');
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
   });
 
   it('reuses the Kafka probe for a few seconds instead of opening an Admin connection per request', async () => {

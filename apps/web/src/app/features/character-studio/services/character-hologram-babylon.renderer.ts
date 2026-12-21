@@ -35,12 +35,9 @@ import {
   showStudioLook,
   syncStudioMotion,
 } from './character-hologram-kit.util';
+import hologramData from './character-hologram.data.json';
 
-const ORIGIN_ACCENT: Readonly<Record<CharacterOriginKey, number>> = {
-  settler: 0xfbbf24,
-  harbor: 0x38bdf8,
-  highlands: 0xf97316,
-};
+const ORIGIN_ACCENT: Readonly<Record<CharacterOriginKey, number>> = hologramData.originAccent;
 
 function resolvePalette(
   body: CharacterBodyModel,
@@ -54,25 +51,17 @@ function resolvePalette(
 }
 
 function resolveStageFraming(stageStyle: CharacterHologramSceneOptions['stageStyle']) {
-  const isPavilion = stageStyle === 'pavilion';
-  return {
-    isPavilion,
-    defaultPitch: isPavilion ? 0.08 : 0.14,
-    defaultRadius: isPavilion ? 5.15 : 3.45,
-    targetY: isPavilion ? 0.22 : 0.16,
-    minRadius: isPavilion ? 3.2 : 2.1,
-    maxRadius: isPavilion ? 6.8 : 4.8,
-  };
+  return stageStyle === 'pavilion' ? hologramData.framing.pavilion : hologramData.framing.hologram;
 }
 
-function buildStageObjects(scene: Scene, options: CharacterHologramSceneOptions) {
+function buildStageObjects(
+  scene: Scene,
+  options: CharacterHologramSceneOptions,
+  addLights: typeof addBabylonStageLights = addBabylonStageLights,
+) {
   const isPavilion = options.stageStyle === 'pavilion';
   const palette = resolvePalette(options.look.bodyModel, options.originKey);
-  const rimLight = addBabylonStageLights(
-    scene,
-    palette.primary,
-    isPavilion ? 'pavilion' : 'hologram',
-  );
+  const rimLight = addLights(scene, palette.primary, isPavilion ? 'pavilion' : 'hologram');
   const modelAnchor = new TransformNode('char-model-anchor', scene);
   if (isPavilion) {
     createPavilionContactShadow(scene);
@@ -129,8 +118,9 @@ function presentStageLook(
   look: CharacterKitLook,
   state: StageOrbitState,
   options: CharacterHologramSceneOptions,
+  showLook: typeof showStudioLook = showStudioLook,
 ): void {
-  void showStudioLook({
+  void showLook({
     runtime,
     look,
     isDisposed: () => state.disposed,
@@ -147,15 +137,17 @@ function buildController(params: {
   readonly state: StageOrbitState;
   readonly controls: ReturnType<typeof createBaseOrbitControls>;
   readonly cleanupListeners: () => void;
+  readonly showLook?: typeof showStudioLook;
 }): CharacterHologramSceneController {
-  const { options, scene, engine, stage, runtime, state, controls, cleanupListeners } = params;
+  const { options, scene, engine, stage, runtime, state, controls, cleanupListeners, showLook } =
+    params;
   let activeLook: CharacterKitLook = options.look;
   let activeOrigin = options.originKey;
   return {
     setLook(nextLook) {
       activeLook = nextLook;
       applyStagePalette(stage, activeLook.bodyModel, activeOrigin);
-      presentStageLook(runtime, activeLook, state, options);
+      presentStageLook(runtime, activeLook, state, options, showLook);
     },
     setOriginKey(nextOrigin) {
       activeOrigin = nextOrigin;
@@ -174,99 +166,96 @@ function buildController(params: {
   };
 }
 
-function createStageSecondaryHandler(
+function bindAndStartStage(
+  options: CharacterHologramSceneOptions,
   state: StageOrbitState,
+  limits: { readonly minRadius: number; readonly maxRadius: number },
+  renderFrame: (now: number) => void,
   controls: ReturnType<typeof createBaseOrbitControls>,
-  onAutoRotateChange?: (autoRotate: boolean) => void,
+  resize: () => void,
 ): () => void {
-  return () => {
-    const nextAutoRotate = !state.autoRotate;
-    controls.setAutoRotate(nextAutoRotate);
-    onAutoRotateChange?.(nextAutoRotate);
-    controls.resetCamera();
-  };
-}
-
-function bindAndStartStage(params: {
-  readonly options: CharacterHologramSceneOptions;
-  readonly state: StageOrbitState;
-  readonly minRadius: number;
-  readonly maxRadius: number;
-  readonly renderFrame: (now: number) => void;
-  readonly controls: ReturnType<typeof createBaseOrbitControls>;
-  readonly resize: () => void;
-}): () => void {
-  const { options, state, minRadius, maxRadius, renderFrame, controls, resize } = params;
   const startLoop = startStageRafLoop({ state, renderFrame });
   const cleanupListeners = bindStageCanvasListeners({
     canvas: options.canvas,
     state,
-    minRadius,
-    maxRadius,
-    onSecondaryClick: createStageSecondaryHandler(state, controls, options.onAutoRotateChange),
+    ...limits,
+    onSecondaryClick: () => {
+      const nextAutoRotate = !state.autoRotate;
+      controls.setAutoRotate(nextAutoRotate);
+      options.onAutoRotateChange?.(nextAutoRotate);
+      controls.resetCamera();
+    },
     onVisibilityResume: startLoop,
     onContextLost: options.onContextLost,
     onResize: resize,
   });
   startLoop();
-  return () => {
-    cleanupListeners();
-  };
+  return cleanupListeners;
+}
+
+export interface CharacterHologramMountDeps {
+  readonly createStage?: typeof createBabylonStageAndCamera;
+  readonly addLights?: typeof addBabylonStageLights;
+  readonly showLook?: typeof showStudioLook;
 }
 
 export function mountCharacterHologramScene(
   options: CharacterHologramSceneOptions,
+  deps: CharacterHologramMountDeps = {},
 ): CharacterHologramSceneController {
-  const { canvas } = options;
-  const { defaultPitch, defaultRadius, targetY, minRadius, maxRadius } = resolveStageFraming(
-    options.stageStyle,
+  const f = resolveStageFraming(options.stageStyle);
+  const { engine, scene, camera } = (deps.createStage ?? createBabylonStageAndCamera)(
+    options.canvas,
+    options.tier,
   );
-  const { engine, scene, camera } = createBabylonStageAndCamera(canvas, options.tier);
-  const stage = buildStageObjects(scene, options);
-  const state = createStageOrbitState({
-    autoRotate: options.autoRotate,
-    reducedMotion: options.reducedMotion,
-    orbitPitch: defaultPitch,
-    cameraRadius: defaultRadius,
-  });
-  const runtime = createStudioAvatarRuntime(scene, stage.modelAnchor);
-  const resize = () => resizeBabylonCanvas(canvas, engine, 240);
-  resize();
-
-  const renderFrame = createFrameRenderer({
-    scene,
-    camera,
-    stage,
-    runtime,
-    state,
-    targetY,
-    onLowFps: options.onLowFps,
-  });
-  const controls = createBaseOrbitControls({
-    state,
-    renderFrame,
-    defaultPitch,
-    defaultRadius,
-    resize,
-  });
-  const cleanupListeners = bindAndStartStage({
-    options,
-    state,
-    minRadius,
-    maxRadius,
-    renderFrame,
-    controls,
-    resize,
-  });
-  presentStageLook(runtime, options.look, state, options);
-  return buildController({
-    options,
-    scene,
-    engine,
-    stage,
-    runtime,
-    state,
-    controls,
-    cleanupListeners,
-  });
+  let runtime: StudioAvatarRuntime | null = null;
+  let cleanupListeners: (() => void) | null = null;
+  try {
+    const stage = buildStageObjects(scene, options, deps.addLights);
+    const state = createStageOrbitState({
+      autoRotate: options.autoRotate,
+      reducedMotion: options.reducedMotion,
+      orbitPitch: f.defaultPitch,
+      cameraRadius: f.defaultRadius,
+    });
+    runtime = createStudioAvatarRuntime(scene, stage.modelAnchor);
+    const resize = () => resizeBabylonCanvas(options.canvas, engine, 240);
+    resize();
+    const renderFrame = createFrameRenderer({
+      scene,
+      camera,
+      stage,
+      runtime,
+      state,
+      targetY: f.targetY,
+      onLowFps: options.onLowFps,
+    });
+    const controls = createBaseOrbitControls({
+      state,
+      renderFrame,
+      defaultPitch: f.defaultPitch,
+      defaultRadius: f.defaultRadius,
+      resize,
+    });
+    const limits = { minRadius: f.minRadius, maxRadius: f.maxRadius };
+    cleanupListeners = bindAndStartStage(options, state, limits, renderFrame, controls, resize);
+    presentStageLook(runtime, options.look, state, options, deps.showLook);
+    const showLook = deps.showLook;
+    return buildController({
+      options,
+      scene,
+      engine,
+      stage,
+      runtime,
+      state,
+      controls,
+      cleanupListeners,
+      showLook,
+    });
+  } catch (error) {
+    cleanupListeners?.();
+    if (runtime) disposeStudioAvatar(runtime);
+    disposeBabylonStage(scene, engine);
+    throw error;
+  }
 }

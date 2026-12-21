@@ -145,6 +145,9 @@ async function loadTemplate(
   );
   const merged = Mesh.MergeMeshes(primitives, true, true, undefined, false, true);
   if (!merged) {
+    const createdMats = new Set(primitives.flatMap((primitive) => primitive.material ?? []));
+    for (const primitive of primitives) if (!primitive.isDisposed()) primitive.dispose(true);
+    for (const material of createdMats) material.dispose(false, false);
     container.dispose();
     throw new Error(`Modelo de natureza vazio: ${model.file}.`);
   }

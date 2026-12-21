@@ -106,6 +106,11 @@ export function createTerrainTextureArray(
   const layerBytes = size * size * RGBA_CHANNELS;
   const texture = createTexture(scene, size, anisotropy);
   const abortController = new AbortController();
+  const originalDispose = texture.dispose.bind(texture);
+  texture.dispose = () => {
+    abortController.abort();
+    originalDispose();
+  };
   scene.onDisposeObservable.addOnce(() => abortController.abort());
   void Promise.all(
     TERRAIN_LAYERS.map((layer) =>

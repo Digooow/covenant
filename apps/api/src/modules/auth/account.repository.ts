@@ -180,7 +180,8 @@ export class AccountRepository {
   async findBookContentKeysByAccount(accountId: string): Promise<string[]> {
     // Paginado: com `take: 200` fixo, os objetos S3 dos livros além do 200º
     // ficavam órfãos depois da exclusão LGPD.
-    const collect = async (after?: string): Promise<string[]> => {
+    const acc: string[] = [];
+    const collect = async (after?: string): Promise<void> => {
       const rows = await this.prisma.book.findMany({
         where: {
           authorAccountId: accountId,
@@ -190,12 +191,12 @@ export class AccountRepository {
         orderBy: { id: 'asc' },
         take: BOOK_KEY_PAGE_SIZE,
       });
-      const keys = rows.map((row) => row.contentKey);
+      for (const row of rows) acc.push(row.contentKey);
       const last = rows.at(-1);
-      if (rows.length < BOOK_KEY_PAGE_SIZE || !last) return keys;
-      return [...keys, ...(await collect(last.id))];
+      if (rows.length >= BOOK_KEY_PAGE_SIZE && last) await collect(last.id);
     };
-    return collect();
+    await collect();
+    return acc;
   }
 
   async deleteAccountById(accountId: string): Promise<boolean> {

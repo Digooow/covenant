@@ -81,7 +81,12 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
         id: 'ev-3',
         aggregateId: 'agg-3',
         eventType: 'covenant.world.events.v1',
-        payload: { eventId: 'ev-3', traceId },
+        payload: {
+          eventId: 'ev-3',
+          traceId,
+          email: 'player@covenant.local',
+          otpCode: '123456',
+        },
         retryCount: 4,
       },
     ];
@@ -119,7 +124,12 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
     });
     expect(publishDlq).toHaveBeenCalledWith(
       'covenant.world.events.v1',
-      JSON.stringify(exhaustedRow[0]?.payload),
+      JSON.stringify({
+        eventId: 'ev-3',
+        traceId,
+        email: '[REDACTED_EMAIL]',
+        otpCode: '[REDACTED]',
+      }),
       'Outbox retries exhausted (5): Permanent outage',
       traceId,
     );

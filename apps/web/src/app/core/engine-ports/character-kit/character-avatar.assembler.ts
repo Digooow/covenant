@@ -123,6 +123,12 @@ function clipsFor(
     : new Map();
 }
 
+function disposeUnattachedPart(entries: InstantiatedEntries): void {
+  const cloned = new Set(meshesOf(entries).flatMap((mesh) => mesh.material ?? []));
+  entries.dispose();
+  for (const material of cloned) material.dispose(false, false);
+}
+
 export async function createCharacterAvatar(
   assets: CharacterKitAssets,
   name: string,
@@ -150,7 +156,7 @@ export async function createCharacterAvatar(
       const entries = container.instantiateModelsToScene(prefix, true, { doNotInstantiate: true });
       prepareKitMeshes(meshesOf(entries), loadout);
       if (attachPart(entries, skeleton, bodyRoot as TransformNode)) extras.push(entries);
-      else entries.dispose();
+      else disposeUnattachedPart(entries);
     }
     hideCoveredRegions(bodyRoot as TransformNode, loadout);
   }

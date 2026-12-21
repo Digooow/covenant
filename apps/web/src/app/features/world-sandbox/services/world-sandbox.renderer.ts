@@ -221,6 +221,15 @@ async function assembleWorld(
   };
 }
 
+function createWorldScene(engine: Engine): Scene {
+  try {
+    return new Scene(engine);
+  } catch (error) {
+    engine.dispose();
+    throw error;
+  }
+}
+
 export async function mountWorldSandboxScene(
   options: WorldSandboxSceneOptions,
   deps: WorldSandboxMountDeps = {},
@@ -229,7 +238,7 @@ export async function mountWorldSandboxScene(
   const engine = deps.createEngine
     ? deps.createEngine(canvas, options)
     : createWorldEngine(canvas, options.tier, Engine, options.coarsePointer);
-  const scene = new Scene(engine);
+  const scene = createWorldScene(engine);
   scene.skipPointerMovePicking = true;
   const handles = createMountCleanupHandles(engine, scene);
 

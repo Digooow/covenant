@@ -1,0 +1,21 @@
+{
+  "originAccent": { "settler": 16500772, "harbor": 3718648, "highlands": 16347926 },
+  "framing": {
+    "pavilion": {
+      "isPavilion": true,
+      "defaultPitch": 0.08,
+      "defaultRadius": 5.15,
+      "targetY": 0.22,
+      "minRadius": 3.2,
+      "maxRadius": 6.8
+    },
+    "hologram": {
+      "isPavilion": false,
+      "defaultPitch": 0.14,
+      "defaultRadius": 3.45,
+      "targetY": 0.16,
+      "minRadius": 2.1,
+      "maxRadius": 4.8
+    }
+  }
+}

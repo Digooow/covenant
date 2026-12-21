@@ -56,6 +56,7 @@ export class TelemetryIngestionService {
     requestTraceId: string | null,
   ): TelemetryIngestAck {
     const resolvedTraceId = report.traceId ?? requestTraceId ?? null;
+    const safeName = redactSensitiveText(report.name);
     const safeMessage = redactSensitiveText(report.message);
     const safeRoute = redactSensitiveText(report.route);
     const errorCode = 'CLIENT_UI_ERROR';
@@ -63,7 +64,7 @@ export class TelemetryIngestionService {
     this.telemetry?.recordUnhandledError('web', errorCode);
     this.logger.emitEvent(
       'error',
-      `Client UI crash on ${safeRoute}: ${report.name}: ${safeMessage}`,
+      `Client UI crash on ${safeRoute}: ${safeName}: ${safeMessage}`,
       {
         context: TelemetryIngestionService.name,
         errorCode,

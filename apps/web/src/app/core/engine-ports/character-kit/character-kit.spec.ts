@@ -31,16 +31,23 @@ describe('character kit (engine port)', () => {
   });
 
   it('loads each kit file once and disposes every loaded container', async () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
     const container = fakeContainer();
     const loadContainer = vi.fn(() => Promise.resolve(container));
-    const assets = createCharacterKitAssets({} as unknown as Scene, loadContainer);
-    const first = assets.load('/assets/game/models/kit/chr_kit_body_male.glb');
-    const second = assets.load('/assets/game/models/kit/chr_kit_body_male.glb');
-    expect(first).toBe(second);
-    await first;
-    expect(loadContainer).toHaveBeenCalledTimes(1);
-    assets.dispose();
-    expect(container.dispose).toHaveBeenCalledTimes(1);
+    try {
+      const assets = createCharacterKitAssets(scene, loadContainer);
+      const first = assets.load('/assets/game/models/kit/chr_kit_body_male.glb');
+      const second = assets.load('/assets/game/models/kit/chr_kit_body_male.glb');
+      expect(first).toBe(second);
+      await first;
+      expect(loadContainer).toHaveBeenCalledTimes(1);
+      assets.dispose();
+      expect(container.dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
   });
 
   it('plays the animations inside a Tripo-rigged hero without loading the kit clips', async () => {

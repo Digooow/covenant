@@ -12,6 +12,7 @@ export interface AccountExportItem {
   readonly title: string;
   readonly status: string;
   readonly createdAt: Date;
+  readonly messages?: unknown;
 }
 
 export interface AccountExportPage {
@@ -38,16 +39,18 @@ function newestFirst() {
 export async function readAllExportPages(
   read: AccountExportPageReader,
 ): Promise<AccountExportItem[]> {
-  const collect = async (after?: string): Promise<AccountExportItem[]> => {
+  const acc: AccountExportItem[] = [];
+  const collect = async (after?: string): Promise<void> => {
     const rows = await read({
       take: ACCOUNT_EXPORT_PAGE_SIZE,
       ...(after && { cursor: { id: after }, skip: 1 }),
     });
+    acc.push(...rows);
     const last = rows.at(-1);
-    if (rows.length < ACCOUNT_EXPORT_PAGE_SIZE || !last) return [...rows];
-    return [...rows, ...(await collect(last.id))];
+    if (rows.length >= ACCOUNT_EXPORT_PAGE_SIZE && last) await collect(last.id);
   };
-  return collect();
+  await collect();
+  return acc;
 }
 
 export async function findAccountExportCollections(
@@ -69,7 +72,7 @@ export async function findAccountExportCollections(
     readAllExportPages((page) =>
       prisma.devkitAgentThread.findMany({
         where: { accountId },
-        select: EXPORT_ITEM_SELECT,
+        select: { ...EXPORT_ITEM_SELECT, messages: true },
         orderBy: newestFirst(),
         ...page,
       }),

@@ -54,6 +54,9 @@ export class AdminApiClient {
     if (query.outboxStatus) params = params.set('outboxStatus', query.outboxStatus);
     if (query.limit !== undefined) params = params.set('limit', String(query.limit));
     if (query.offset !== undefined) params = params.set('offset', String(query.offset));
+    if (query.auditOffset !== undefined) {
+      params = params.set('auditOffset', String(query.auditOffset));
+    }
 
     return this.http
       .get<unknown>(`${ADMIN_BASE}/database/summary`, { params, withCredentials: true })

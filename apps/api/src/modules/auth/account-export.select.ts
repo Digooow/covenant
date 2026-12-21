@@ -29,6 +29,28 @@ export function buildAccountExportSelect<
         originKey: true,
         level: true,
         createdAt: true,
+        attributes: {
+          select: {
+            physique: true,
+            dexterity: true,
+            stamina: true,
+            magic: true,
+            perception: true,
+            willpower: true,
+            handling: true,
+          },
+        },
+        skills: { select: { skillId: true, rank: true, xp: true } },
+        inventoryItems: {
+          select: {
+            itemKey: true,
+            quantity: true,
+            quality: true,
+            container: true,
+            slotIndex: true,
+            equippedSlot: true,
+          },
+        },
       },
     },
   };

@@ -131,7 +131,9 @@ export function assembleChunkOnMainThread(
     );
     mesh.receiveShadows = true;
     const plazaOrigin = plazaOriginFor(context, payload.key);
-    const plaza = plazaOrigin ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast) : [];
+    const plaza = plazaOrigin
+      ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast, context.removeShadow)
+      : [];
     batcher.setChunk(payload.id, payload.key, payload.scenery, options.near);
     let colliders: IDisposable[] = [];
     if (options.near && options.attachNow) {

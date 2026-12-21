@@ -12,10 +12,12 @@ import {
   ADMIN_AUDIT_SELECT,
   ADMIN_OUTBOX_SELECT,
   ADMIN_USER_SELECT,
+  type OverviewCountRow,
   toAdminAuditItem,
   toAdminOutboxItem,
   toAdminUserItem,
   toDailySignup,
+  toOverviewCounts,
 } from './admin.mapper';
 
 export interface AdminOverviewStats {
@@ -36,43 +38,6 @@ export interface AdminOverviewStats {
     readonly day: string;
     readonly count: number;
   }>;
-}
-
-interface OverviewCountRow {
-  readonly total: bigint;
-  readonly verified: bigint;
-  readonly mfa: bigint;
-  readonly privileged: bigint;
-  readonly new24h: bigint;
-  readonly new7d: bigint;
-  readonly new30d: bigint;
-  readonly characters: bigint;
-  readonly books: bigint;
-  readonly devkit_threads: bigint;
-  readonly pending: bigint;
-  readonly published: bigint;
-  readonly failed: bigint;
-}
-
-function toOverviewCounts(
-  row: OverviewCountRow | undefined,
-): Omit<AdminOverviewStats, 'dailySignups'> {
-  const n = (value: bigint | undefined) => Number(value ?? 0);
-  return {
-    accountsTotal: n(row?.total),
-    accountsVerified: n(row?.verified),
-    accountsMfa: n(row?.mfa),
-    accountsPrivileged: n(row?.privileged),
-    new24h: n(row?.new24h),
-    new7d: n(row?.new7d),
-    new30d: n(row?.new30d),
-    charactersTotal: n(row?.characters),
-    booksTotal: n(row?.books),
-    devkitThreadsTotal: n(row?.devkit_threads),
-    outboxPending: n(row?.pending),
-    outboxPublished: n(row?.published),
-    outboxFailed: n(row?.failed),
-  };
 }
 
 @Injectable()
@@ -169,29 +134,33 @@ export class AdminRepository {
     const outboxWhere: Prisma.OutboxEventWhereInput =
       query.outboxStatus === 'ALL' ? {} : { status: query.outboxStatus };
 
-    const [tables, outboxRows, outboxTotal, auditRows] = await Promise.all([
-      this.countSchemaTables(),
-      this.prisma.outboxEvent.findMany({
-        where: outboxWhere,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: query.limit,
-        skip: query.offset,
-        select: ADMIN_OUTBOX_SELECT,
-      }),
-      this.prisma.outboxEvent.count({ where: outboxWhere }),
-      this.prisma.auditLog.findMany({
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: query.limit,
-        skip: 0,
-        select: ADMIN_AUDIT_SELECT,
-      }),
-    ]);
+    const [tables, outboxRows, outboxTotal, auditRows, auditTotal] =
+      await Promise.all([
+        this.countSchemaTables(),
+        this.prisma.outboxEvent.findMany({
+          where: outboxWhere,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: query.limit,
+          skip: query.offset,
+          select: ADMIN_OUTBOX_SELECT,
+        }),
+        this.prisma.outboxEvent.count({ where: outboxWhere }),
+        this.prisma.auditLog.findMany({
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: query.limit,
+          skip: query.auditOffset,
+          select: ADMIN_AUDIT_SELECT,
+        }),
+        this.prisma.auditLog.count(),
+      ]);
 
     return {
       tables,
       outboxItems: outboxRows.map((row) => toAdminOutboxItem(row)),
       outboxTotal,
       auditLogs: auditRows.map((row) => toAdminAuditItem(row)),
+      auditTotal,
+      auditOffset: query.auditOffset,
       limit: query.limit,
       offset: query.offset,
     };
@@ -246,17 +215,38 @@ export class AdminRepository {
       ['AuditLog', () => this.prisma.auditLog.count()],
       ['Character', () => this.prisma.character.count()],
       ['CharacterAttribute', () => this.prisma.characterAttribute.count()],
+      ['CharacterSkill', () => this.prisma.characterSkill.count()],
+      ['InventoryItem', () => this.prisma.inventoryItem.count()],
       ['Book', () => this.prisma.book.count()],
       ['DevkitAgentThread', () => this.prisma.devkitAgentThread.count()],
       ['DevkitKnowledgeChunk', () => this.prisma.devkitKnowledgeChunk.count()],
     ];
-
-    return Promise.all(
-      tableCounters.map(async ([table, counter]) => ({
-        table,
-        rows: await counter(),
-      })),
+    const estimates = await this.readTableEstimates(
+      tableCounters.map(([table]) => table),
     );
+    return Promise.all(
+      tableCounters.map(async ([table, counter]) => {
+        const estimated = estimates.get(table);
+        return {
+          table,
+          rows:
+            typeof estimated === 'number' && estimated >= 0
+              ? Math.round(estimated)
+              : await counter(),
+        };
+      }),
+    );
+  }
+
+  private async readTableEstimates(
+    tableNames: readonly string[],
+  ): Promise<Map<string, number>> {
+    const rows = await this.prisma.$queryRaw<
+      ReadonlyArray<{ readonly table_name: string; readonly reltuples: number }>
+    >`SELECT c.relname AS table_name, c.reltuples::float8 AS reltuples
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = ANY(${tableNames}::text[])`;
+    return new Map(rows.map((row) => [row.table_name, row.reltuples]));
   }
 
   private async fetchDailySignups() {

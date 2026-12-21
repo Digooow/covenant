@@ -43,6 +43,9 @@ export const AccountCharacterExportSummarySchema = z.object({
   originKey: z.string().min(1).max(32),
   level: z.number().int().positive(),
   createdAt: z.iso.datetime(),
+  attributes: z.record(z.string(), z.unknown()).nullable().optional(),
+  skills: z.array(z.record(z.string(), z.unknown())).optional().default([]),
+  inventoryItems: z.array(z.record(z.string(), z.unknown())).optional().default([]),
 });
 
 export const AccountBookExportSummarySchema = z.object({
@@ -57,6 +60,7 @@ export const AccountDevkitThreadExportSummarySchema = z.object({
   title: z.string().min(1),
   status: z.string().min(1),
   createdAt: z.iso.datetime(),
+  messages: z.unknown().optional(),
 });
 
 export const AccountDataExportSchema = z.object({

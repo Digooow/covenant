@@ -82,7 +82,10 @@ export class InfraProbesService {
     const result = await this.measureProbe(
       'PostgreSQL unreachable',
       async () => {
-        await this.prisma.$queryRaw`SELECT 1`;
+        await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT set_config('statement_timeout', ${String(POSTGRES_PROBE_TIMEOUT_MS)}, true)`;
+          await tx.$queryRaw`SELECT 1`;
+        });
       },
       POSTGRES_PROBE_TIMEOUT_MS,
     );
@@ -146,23 +149,22 @@ export class InfraProbesService {
 
   private async measureProbe(
     fallbackDetail: string,
-    probeFn: () => Promise<void>,
+    probeFn: (signal: AbortSignal) => Promise<void>,
     timeoutMs: number = HEALTH_PROBE_TIMEOUT_MS + 100,
   ): Promise<DependencyStatus> {
     const start = performance.now();
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-
     try {
       await Promise.race([
-        probeFn(),
+        probeFn(controller.signal),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error(fallbackDetail)),
-            timeoutMs,
-          );
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error(fallbackDetail));
+          }, timeoutMs);
         }),
       ]);
-
       return {
         status: 'up',
         latencyMs: Math.max(0, Math.round(performance.now() - start)),
@@ -174,9 +176,7 @@ export class InfraProbesService {
         detail: fallbackDetail,
       };
     } finally {
-      if (timer) {
-        clearTimeout(timer);
-      }
+      if (timer) clearTimeout(timer);
     }
   }
 }

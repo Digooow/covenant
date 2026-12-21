@@ -301,8 +301,20 @@ describe('WorldSyncStore', () => {
     return TestBed.inject(WorldSyncStore);
   }
 
-  it('applies snapshots, peer states and departures with schema validation', () => {
-    const store = createStore();
+  it('applies snapshots, peer states and departures with schema validation and mapId filter', () => {
+    TestBed.configureTestingModule({
+      providers: [WorldSyncStore, { provide: PLATFORM_ID, useValue: 'browser' }],
+    });
+    const store = TestBed.inject(WorldSyncStore);
+    vi.spyOn(
+      store as unknown as { openSocket: () => Promise<void> },
+      'openSocket',
+    ).mockResolvedValue(undefined);
+    store.connect('porto-alvor');
+
+    store.handleSnapshot({ mapId: 'atlas', serverTimeMs: 1, avatars: [avatarState(1, 9)] }, 0);
+    expect(store.remoteCount()).toBe(0);
+
     store.handleSnapshot(
       { mapId: 'porto-alvor', serverTimeMs: 1, avatars: [avatarState(1, 3)] },
       0,
@@ -311,6 +323,9 @@ describe('WorldSyncStore', () => {
     expect(store.sampleRemoteAvatars(10_000)[0]?.position.x).toBe(3);
 
     store.handleSnapshot({ garbage: true });
+    expect(store.remoteCount()).toBe(1);
+
+    store.handleAvatarLeft({ accountId: ACCOUNT_ID, mapId: 'atlas' });
     expect(store.remoteCount()).toBe(1);
 
     store.handleAvatarLeft({ accountId: ACCOUNT_ID, mapId: 'porto-alvor' });

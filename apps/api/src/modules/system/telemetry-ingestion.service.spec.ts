@@ -29,16 +29,17 @@ describe('TelemetryIngestionService', () => {
     expect(recordRumSample).toHaveBeenCalledTimes(2);
   });
 
-  it('forwards sanitized client UI crashes to metrics and structured logger', () => {
+  it('forwards sanitized client UI crashes (including name) to metrics and structured logger', () => {
     const recordUnhandledError = jest.fn();
+    const emitEvent = jest.fn();
     const service = new TelemetryIngestionService(
-      new StructuredLoggerService(),
+      { emitEvent } as unknown as StructuredLoggerService,
       { recordUnhandledError } as unknown as TelemetryMetricsPort,
     );
 
     const ack = service.ingestClientError(
       {
-        name: 'TypeError',
+        name: 'TypeError:user@example.com',
         message: 'Crash with elena@bastion.example',
         route: '/personagem',
         tier: 'BALANCED',
@@ -54,6 +55,11 @@ describe('TelemetryIngestionService', () => {
       correlationId: 'd'.repeat(32),
     });
     expect(recordUnhandledError).toHaveBeenCalledWith('web', 'CLIENT_UI_ERROR');
+    expect(emitEvent).toHaveBeenCalledWith(
+      'error',
+      'Client UI crash on /personagem: TypeError:[REDACTED_EMAIL]: Crash with [REDACTED_EMAIL]',
+      expect.objectContaining({ errorCode: 'CLIENT_UI_ERROR' }),
+    );
   });
 
   it('records world performance RUM sessions without PII', () => {

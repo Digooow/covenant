@@ -143,6 +143,7 @@ model OutboxEvent {
   nextRetryAt   DateTime?    @db.Timestamptz(6)
 
   @@index([status, createdAt])
+  @@index([status, nextRetryAt, processedAt, createdAt])
 }
 
 model AuditLog {
@@ -244,6 +245,7 @@ model InventoryItem {
   character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
 
   @@unique([characterId, container, slotIndex])
+  @@unique([characterId, equippedSlot])
 }
 
 model DevkitAgentThread {
@@ -282,7 +284,6 @@ model DevkitKnowledgeChunk {
   updatedAt      DateTime @updatedAt @db.Timestamptz(6)
 
   @@unique([sourcePath, chunkIndex])
-  @@index([sourcePath])
 }
 
 model Book {

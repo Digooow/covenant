@@ -10,5 +10,13 @@
     "CROWN_OVERLAP_FACTOR": 0.8
   },
   "rockShape": { "RADIUS_M": 0.7, "SQUASH": 0.62, "LIFT_FACTOR": 0.12 },
-  "farSkipKinds": ["grass", "tallGrass", "reed", "flowers", "fern"]
+  "farSkipKinds": ["grass", "tallGrass", "reed", "flowers", "fern"],
+  "colors": {
+    "TRUNK": 7031347,
+    "CROWN_DEEP": 4550454,
+    "CROWN_FRESH": 7049022,
+    "ROCK_GREY": 9211798,
+    "ROCK_WARM": 11048830,
+    "SPECULAR_MATTE": 855309
+  }
 }

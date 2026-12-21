@@ -64,6 +64,10 @@ export class WorldTickerStore implements OnDestroy {
         this.connectedSignal.set(false);
       });
 
+      socket.on('connect_error', () => {
+        this.connectedSignal.set(false);
+      });
+
       socket.on('world:recent-events', (raw: unknown) => {
         this.handleRecentEvents(raw);
       });
@@ -73,6 +77,10 @@ export class WorldTickerStore implements OnDestroy {
       });
 
       this.socket = socket;
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[WorldTickerStore] Falha ao abrir WebSocket (${reason}).`);
+      this.connectedSignal.set(false);
     } finally {
       this.connecting = false;
     }

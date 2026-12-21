@@ -36,7 +36,6 @@ export const ClientErrorReportSchema = z
     message: z.string().min(1).max(500),
     name: z.string().min(1).max(120).default('Error'),
     route: z.string().min(1).max(120).startsWith('/'),
-    stack: z.string().max(4000).optional(),
     tier: HardwareTierLabelSchema.optional(),
     traceId: z
       .string()

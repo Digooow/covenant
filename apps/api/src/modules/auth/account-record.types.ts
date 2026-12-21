@@ -83,6 +83,9 @@ export interface PersistedAccountExport extends SessionAccountRecord {
     readonly originKey: string;
     readonly level: number;
     readonly createdAt: Date;
+    readonly attributes?: Record<string, unknown> | null;
+    readonly skills?: readonly Record<string, unknown>[];
+    readonly inventoryItems?: readonly Record<string, unknown>[];
   }[];
   readonly books?: readonly {
     readonly id: string;
@@ -95,6 +98,7 @@ export interface PersistedAccountExport extends SessionAccountRecord {
     readonly title: string;
     readonly status: string;
     readonly createdAt: Date;
+    readonly messages?: unknown;
   }[];
 }
 

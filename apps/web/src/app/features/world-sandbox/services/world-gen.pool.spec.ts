@@ -109,4 +109,37 @@ describe('World generation worker pool', () => {
     expect(pool.queuedJobs()).toBe(0);
     pool.dispose();
   });
+
+  it('stops re-enqueuing a crashing job after maxRetries so remaining workers survive', () => {
+    const workers: Array<FakeWorker & { triggerError: () => void }> = [];
+    const pool = createWorldGenPool(() => {
+      const listeners: Array<(event: unknown) => void> = [];
+      const w = new FakeWorker();
+      const origAdd = w.addEventListener.bind(w);
+      w.addEventListener = (type: string, cb: (event: unknown) => void) => {
+        if (type === 'error') listeners.push(cb);
+        else origAdd(type, cb);
+      };
+      w.postMessage = () => undefined;
+      const extended = Object.assign(w, {
+        triggerError: () => {
+          for (const cb of listeners) cb({ message: 'boom' });
+        },
+      });
+      workers.push(extended);
+      return extended as unknown as Worker;
+    }, 4);
+
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 0, cz: 0 }, 1, () => undefined);
+    workers[0]?.triggerError();
+    workers[1]?.triggerError();
+    workers[2]?.triggerError();
+
+    expect(workers[0]?.terminated).toBe(true);
+    expect(workers[1]?.terminated).toBe(true);
+    expect(workers[2]?.terminated).toBe(true);
+    expect(workers[3]?.terminated).toBe(false);
+    expect(pool.isActive()).toBe(true);
+    pool.dispose();
+  });
 });

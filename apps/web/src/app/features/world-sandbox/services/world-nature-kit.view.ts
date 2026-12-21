@@ -159,7 +159,8 @@ async function loadTemplate(
 
 function catalogFrom(pick: (model: NatureModel) => Mesh): Record<SceneryKind, readonly Mesh[]> {
   const group = {} as Record<SceneryKind, readonly Mesh[]>;
-  for (const kind of SCENERY_KINDS) group[kind] = NATURE_KIT_CATALOG[kind].map(pick);
+  for (const kind of SCENERY_KINDS)
+    group[kind] = NATURE_KIT_CATALOG[kind].map((model) => pick(model));
   return group;
 }
 

@@ -11,40 +11,10 @@ import {
 } from './world-botanical-primitives.model';
 import plantData from './world-ground-plants.data.json';
 
-const { BLADE, TURF } = plantData;
+const { BLADE, TURF, FLOWER, FERN, SHAFT } = plantData;
 
 export type { PlantGeometry } from './world-botanical-primitives.model';
 export { seededUnit } from './world-botanical-primitives.model';
-
-const FLOWER = {
-  STEMS: 3,
-  PETAL_PAINT: 1,
-  CENTER_PAINT: 2,
-} as const;
-
-const FERN = {
-  FRONDS: 6,
-  SEGMENTS: 5,
-  LENGTH_MIN_M: 0.58,
-  LENGTH_SPAN_M: 0.32,
-  RISE_MIN_M: 0.36,
-  RISE_SPAN_M: 0.26,
-  DROOP: 0.9,
-  ARCH: 0.9,
-  LEAFLET_SHARE: 0.17,
-  LEAFLET_FORWARD: 0.35,
-  LEAFLET_SAG: 0.25,
-  UV_BASE: 0.25,
-  UV_TIP_BONUS: 0.12,
-  YAW_JITTER: 0.5,
-  LIFT_M: 0.02,
-} as const;
-
-const SHAFT = {
-  LENGTH_M: 9,
-  HALF_WIDTH_M: 1.1,
-  TOP_FLARE: 1.6,
-} as const;
 
 export function grassClumpGeometry(
   blades: number,

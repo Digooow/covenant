@@ -58,6 +58,7 @@ function scoreLexicalChunk(
 @Injectable()
 export class DevkitRagService implements OnModuleInit {
   private readonly enabled: boolean;
+  private readonly isTestEnv: boolean;
   private readonly defaultTopK: number;
   private readonly repoRoot: string;
   private memoryChunks: RagChunkEntity[] = [];
@@ -75,12 +76,13 @@ export class DevkitRagService implements OnModuleInit {
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
     this.enabled = config.get('RAG_ENABLED', { infer: true });
+    this.isTestEnv = config.get('NODE_ENV', { infer: true }) === 'test';
     this.defaultTopK = config.get('RAG_TOP_K', { infer: true });
     this.repoRoot = findRepoRoot(process.cwd());
   }
 
   onModuleInit(): void {
-    if (!this.enabled || process.env['NODE_ENV'] === 'test') {
+    if (!this.enabled || this.isTestEnv) {
       return;
     }
     void this.ensureIndexed().catch((err: unknown) => {

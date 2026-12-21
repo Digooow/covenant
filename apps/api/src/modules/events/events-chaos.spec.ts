@@ -220,6 +220,7 @@ describe('Events Chaos & Concurrency Resilience', () => {
         locks.delete(`${group}:${id}`);
         return Promise.resolve();
       }),
+      incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
     } as unknown as RedisService;
 
     let failFirstSend = true;

@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import {
-  CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
@@ -36,26 +35,6 @@ function isS3NotFoundError(error: unknown): boolean {
     candidate.name === 'NotFound' ||
     candidate.name === 'NoSuchKey' ||
     candidate.$metadata?.httpStatusCode === 404
-  );
-}
-
-async function ensureSingleBucket(
-  client: S3Client,
-  bucket: string,
-): Promise<void> {
-  try {
-    await client.send(new HeadBucketCommand({ Bucket: bucket }));
-  } catch {
-    await client.send(new CreateBucketCommand({ Bucket: bucket }));
-  }
-}
-
-export async function ensureS3BucketsExist(
-  client: S3Client,
-  buckets: readonly string[],
-): Promise<void> {
-  await Promise.all(
-    buckets.map((bucket) => ensureSingleBucket(client, bucket)),
   );
 }
 
@@ -108,11 +87,6 @@ export class S3ObjectStorageAdapter
         }),
       ),
     );
-  }
-
-  async ensureBucketsExist(buckets: readonly string[]): Promise<void> {
-    const client = this.requireClient();
-    await ensureS3BucketsExist(client, buckets);
   }
 
   async putObject(input: PutStorageObjectInput): Promise<StoredObjectMetadata> {

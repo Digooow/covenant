@@ -1,5 +1,53 @@
 import { z } from 'zod';
 
+export function normalizeOrigin(raw: string): string {
+  const trimmed = raw.trim();
+  let end = trimmed.length;
+  while (end > 0 && trimmed[end - 1] === '/') {
+    end -= 1;
+  }
+  return trimmed.slice(0, end);
+}
+
+export function parseOriginList(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((entry) => normalizeOrigin(entry))
+    .filter(Boolean);
+}
+
+export function validateCorsOrigins(
+  rawOrigins: string,
+  ctx: z.RefinementCtx,
+): void {
+  const origins = parseOriginList(rawOrigins);
+  if (origins.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['CORS_ORIGINS'],
+      message: 'CORS_ORIGINS deve conter ao menos uma origem http(s) válida.',
+    });
+    return;
+  }
+  for (const origin of origins) {
+    try {
+      const parsed = new URL(origin);
+      if (
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+        parsed.origin !== origin
+      ) {
+        throw new Error('invalid origin');
+      }
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message: `CORS_ORIGINS contém origem inválida: ${origin}`,
+      });
+    }
+  }
+}
+
 export function validateS3Env(
   env: {
     readonly S3_ENABLED: boolean;

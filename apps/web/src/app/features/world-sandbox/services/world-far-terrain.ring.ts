@@ -43,6 +43,7 @@ export class FarTerrainRing {
   private readonly dirty = new Set<string>();
   private readonly ready: ReadyFarTile[] = [];
   private center: ChunkKey | null = null;
+  private nextRevision = 0;
 
   constructor(
     private readonly context: FarTerrainContext,
@@ -95,7 +96,8 @@ export class FarTerrainRing {
     }
     for (const [id, key] of wanted) {
       if (this.tiles.has(id)) continue;
-      this.tiles.set(id, { key, mesh: null, cancelPending: null, revision: 0 });
+      this.nextRevision += 1;
+      this.tiles.set(id, { key, mesh: null, cancelPending: null, revision: this.nextRevision });
       this.dirty.add(id);
       this.notify(key);
     }
@@ -126,7 +128,8 @@ export class FarTerrainRing {
       const tile = this.tiles.get(id);
       if (!tile) continue;
       tile.cancelPending?.();
-      tile.revision += 1;
+      this.nextRevision += 1;
+      tile.revision = this.nextRevision;
       const rev = tile.revision;
       const mask = collectFarTileOpenCells(this.level, tile.key, this.covered);
       if (mask.openCount === 0) {

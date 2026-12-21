@@ -25,6 +25,7 @@ import { AccountSessionIssuer } from './account-session-issuer.service';
 import { AuthTokenRepository } from './auth-token.repository';
 import { PasskeyRepository } from './passkey.repository';
 import { PasskeyService } from './passkey.service';
+import type { AtomicSessionPromotionInput } from './auth-storage.ports';
 import { type ActiveRedisSession, SessionService } from './session.service';
 
 const ATTACKER_ID = '11111111-1111-4111-8111-111111111111';
@@ -81,6 +82,25 @@ class SessionMemoryStore {
     return Promise.resolve();
   }
 
+  promoteSession(input: AtomicSessionPromotionInput): Promise<boolean> {
+    const raw = this.kv.get(input.oldKey);
+    if (!raw) return Promise.resolve(false);
+    const current = JSON.parse(raw) as { accountId?: string; state?: string };
+    if (
+      current.accountId !== input.expectedAccountId ||
+      current.state !== input.expectedState
+    ) {
+      return Promise.resolve(false);
+    }
+    this.kv.set(input.newKey, JSON.stringify(input.promotedValue));
+    const members = this.sets.get(input.indexKey) ?? new Set<string>();
+    members.add(input.newSidHash);
+    members.delete(input.oldSidHash);
+    this.sets.set(input.indexKey, members);
+    this.kv.delete(input.oldKey);
+    return Promise.resolve(true);
+  }
+
   sessions(): ActiveRedisSession[] {
     return [...this.kv.entries()]
       .filter(([key]) => key.startsWith('sess:'))
@@ -123,7 +143,7 @@ function buildHarness() {
         transports: ['internal'],
         account: accountRow(ATTACKER_ID, 'Atacante'),
       }),
-      update: jest.fn().mockResolvedValue({ id: 'pk-attacker' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     refreshToken: { create: jest.fn().mockResolvedValue({ id: 'rt-1' }) },
   } as unknown as PrismaService;

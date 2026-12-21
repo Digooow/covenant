@@ -40,7 +40,7 @@ describe('DevkitAgentService', () => {
       updatedAt: now,
     };
 
-    let inFlight = false;
+    let activeClaimToken: string | null = null;
     const threadRepository = {
       createThread: jest.fn(() => Promise.resolve(threadRow)),
       findOwnedThread: jest.fn((ownerId: string, id: string) =>
@@ -56,7 +56,7 @@ describe('DevkitAgentService', () => {
           readonly expectedUpdatedAt: Date;
         }) => {
           if (
-            inFlight ||
+            activeClaimToken !== null ||
             params.accountId !== accountId ||
             params.threadId !== threadId ||
             !params.expectedStatuses.includes(threadRow.status) ||
@@ -64,19 +64,27 @@ describe('DevkitAgentService', () => {
           ) {
             return Promise.resolve(null);
           }
-          inFlight = true;
-          return Promise.resolve({ ...threadRow, lastNode: '__in_flight__' });
+          activeClaimToken = 'claim-token-1';
+          return Promise.resolve({
+            thread: { ...threadRow },
+            claimToken: activeClaimToken,
+          });
         },
       ),
-      releaseThreadClaim: jest.fn(() => {
-        inFlight = false;
+      releaseThreadClaim: jest.fn((params: { readonly claimToken: string }) => {
+        if (params.claimToken === activeClaimToken) {
+          activeClaimToken = null;
+        }
         return Promise.resolve();
       }),
       listOwnedThreads: jest.fn(() =>
         Promise.resolve({ items: [threadRow], total: 1 }),
       ),
       updateThreadState: jest.fn((params: UpdateDevkitThreadStateParams) => {
-        inFlight = false;
+        if (params.claimToken !== activeClaimToken) {
+          return Promise.reject(new ConflictException('stale claim token'));
+        }
+        activeClaimToken = null;
         return Promise.resolve({
           ...threadRow,
           status: params.status,
@@ -196,6 +204,7 @@ describe('DevkitAgentService', () => {
       threadRow,
       threadRepository,
       securityService,
+      logger,
       auditTrail,
       orchestrator,
     };
@@ -251,8 +260,8 @@ describe('DevkitAgentService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('rejects concurrent runPrompt calls on the same thread and refunds budget on failure', async () => {
-    const { service, orchestrator, securityService, threadRepository } =
+  it('rejects concurrent runPrompt calls, logs failed budget settle, and releases by claimToken', async () => {
+    const { service, orchestrator, securityService, logger, threadRepository } =
       createHarness();
 
     let releaseTurn!: () => void;
@@ -302,6 +311,9 @@ describe('DevkitAgentService', () => {
     (orchestrator.runTurn as jest.Mock).mockRejectedValueOnce(
       new Error('gemini-timeout'),
     );
+    (securityService.settleDailyBudget as jest.Mock).mockRejectedValueOnce(
+      new Error('redis-down'),
+    );
     await expect(
       service.runPrompt({
         accountId,
@@ -320,6 +332,14 @@ describe('DevkitAgentService', () => {
       4000,
       0,
     );
-    expect(threadRepository.releaseThreadClaim).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'DEVKIT_BUDGET_SETTLE_FAILED' }),
+      'DevkitTurnClaim',
+    );
+    expect(threadRepository.releaseThreadClaim).toHaveBeenCalledWith({
+      accountId,
+      threadId,
+      claimToken: 'claim-token-1',
+    });
   });
 });

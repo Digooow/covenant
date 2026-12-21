@@ -4,13 +4,19 @@ set -euo pipefail
 RUNNER_USER="${RUNNER_USER:-${SUDO_USER:-$USER}}"
 
 install_system() {
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  trap 'rm -rf "$tmp_dir"' RETURN
+
   echo "== Pacotes básicos"
   apt-get update -y
   apt-get install -y git curl jq unzip zip ca-certificates gnupg build-essential libicu-dev libkrb5-3 zlib1g
 
   echo "== Node.js 22 (jobs que rodam node sem setup-node)"
   if ! node --version 2>/dev/null | grep -q '^v22\.'; then
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    curl -fsSL --proto '=https' --tlsv1.2 -o "$tmp_dir/nodesource.sh" https://deb.nodesource.com/setup_22.x
+    test -s "$tmp_dir/nodesource.sh"
+    bash "$tmp_dir/nodesource.sh"
     apt-get install -y nodejs
   fi
 
@@ -29,14 +35,16 @@ install_system() {
 
   echo "== Google Chrome (audit:ui e Playwright)"
   if ! command -v google-chrome >/dev/null 2>&1; then
-    curl -fsSL -o /tmp/google-chrome.deb \
+    curl -fsSL --proto '=https' --tlsv1.2 -o "$tmp_dir/google-chrome.deb" \
       https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-    apt-get install -y /tmp/google-chrome.deb
+    apt-get install -y "$tmp_dir/google-chrome.deb"
   fi
 
   echo "== Azure CLI (deploy da API)"
   if ! command -v az >/dev/null 2>&1; then
-    curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash
+    curl -fsSL --proto '=https' --tlsv1.2 -o "$tmp_dir/install-az.sh" https://aka.ms/InstallAzureCLIDeb
+    test -s "$tmp_dir/install-az.sh"
+    bash "$tmp_dir/install-az.sh"
   fi
   echo "== Sistema pronto. Agora rode este script como $RUNNER_USER (sem root)."
 }
@@ -68,8 +76,17 @@ install_runner() {
   mkdir -p "$dir"
   cd "$dir"
   if [[ ! -x ./config.sh ]]; then
-    curl -fsSL -o runner.tar.gz \
-      "https://github.com/actions/runner/releases/download/v${version}/actions-runner-linux-x64-${version}.tar.gz"
+    local archive="actions-runner-linux-x64-${version}.tar.gz"
+    local expected_sha
+    expected_sha="$(curl -fsSL --proto '=https' --tlsv1.2 "https://api.github.com/repos/actions/runner/releases/tags/v${version}" \
+      | jq -r --arg name "$archive" '(.assets[] | select(.name == $name) | .digest // "") | sub("^sha256:"; "")')"
+    if [[ ! "$expected_sha" =~ ^[0-9a-f]{64}$ ]]; then
+      echo "Checksum SHA-256 inválido ou ausente para ${archive} na release v${version}." >&2
+      exit 1
+    fi
+    curl -fsSL --proto '=https' --tlsv1.2 -o runner.tar.gz \
+      "https://github.com/actions/runner/releases/download/v${version}/${archive}"
+    printf '%s  runner.tar.gz\n' "$expected_sha" | sha256sum -c -
     tar xzf runner.tar.gz
     rm runner.tar.gz
   fi

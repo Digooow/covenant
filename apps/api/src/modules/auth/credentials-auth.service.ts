@@ -29,6 +29,7 @@ import { OtpService } from './otp.service';
 import { SessionService } from './session.service';
 
 const LOGIN_MAX_FAILURES = 5;
+const LOGIN_MAX_EMAIL_FAILURES = 10;
 const LOGIN_LOCK_WINDOW_SEC = 300;
 
 @Injectable()
@@ -123,10 +124,15 @@ export class CredentialsAuthService implements OnModuleInit {
     clientIp: string,
   ): Promise<AuthSessionWithCookies> {
     const attemptKey = this.loginAttemptKey(clientIp, input.email);
-    const currentAttempts = Number(
-      (await this.redis.getString(attemptKey)) ?? '0',
-    );
-    if (currentAttempts >= LOGIN_MAX_FAILURES) {
+    const emailAttemptKey = this.loginEmailAttemptKey(input.email);
+    const [rawIpAttempts, rawEmailAttempts] = await Promise.all([
+      this.redis.getString(attemptKey),
+      this.redis.getString(emailAttemptKey),
+    ]);
+    if (
+      Number(rawIpAttempts ?? '0') >= LOGIN_MAX_FAILURES ||
+      Number(rawEmailAttempts ?? '0') >= LOGIN_MAX_EMAIL_FAILURES
+    ) {
       const ipHash = this.crypto.sha256Hex(clientIp).slice(0, 12);
       this.logger.emitEvent(
         'warn',
@@ -149,27 +155,18 @@ export class CredentialsAuthService implements OnModuleInit {
     if (!account?.passwordHash) {
       const dummyHash = await this.getDummyHash();
       await argon2.verify(dummyHash, input.password).catch(() => false);
-      await this.recordFailedLogin(attemptKey, currentAttempts);
+      await this.recordFailedLogin(attemptKey, emailAttemptKey);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
-
-    const validPassword = await argon2.verify(
-      account.passwordHash,
-      input.password,
-    );
-    if (!validPassword) {
-      await this.recordFailedLogin(attemptKey, currentAttempts);
+    const valid = await argon2.verify(account.passwordHash, input.password);
+    if (!valid) {
+      await this.recordFailedLogin(attemptKey, emailAttemptKey);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
-
-    await this.redis.delKeys(attemptKey);
-    const issued =
+    await this.redis.delKeys(attemptKey, emailAttemptKey);
+    const { session, sessionSid, refreshToken } =
       await this.sessionIssuer.issueAuthenticatedOrMfaSession(account);
-    return {
-      session: issued.session,
-      sessionSid: issued.sessionSid,
-      refreshToken: issued.refreshToken,
-    };
+    return { session, sessionSid, refreshToken };
   }
 
   async getMe(accountId: string): Promise<AccountProfile> {
@@ -199,24 +196,23 @@ export class CredentialsAuthService implements OnModuleInit {
 
   private async recordFailedLogin(
     attemptKey: string,
-    currentAttempts: number,
+    emailAttemptKey: string,
   ): Promise<void> {
-    if (typeof this.redis.incrementCounterWithTtl === 'function') {
-      await this.redis.incrementCounterWithTtl(
-        attemptKey,
+    await Promise.all([
+      this.redis.incrementCounterWithTtl(attemptKey, LOGIN_LOCK_WINDOW_SEC),
+      this.redis.incrementCounterWithTtl(
+        emailAttemptKey,
         LOGIN_LOCK_WINDOW_SEC,
-      );
-      return;
-    }
-    await this.redis.setStringEx(
-      attemptKey,
-      LOGIN_LOCK_WINDOW_SEC,
-      String(currentAttempts + 1),
-    );
+      ),
+    ]);
   }
 
   private loginAttemptKey(clientIp: string, email: string): string {
-    const identityHash = this.crypto.sha256Hex(`${clientIp}:${email}`);
-    return `login_fail:${identityHash}`;
+    const hash = this.crypto.sha256Hex(`${clientIp}:${email}`);
+    return `login_fail:${hash}`;
+  }
+
+  private loginEmailAttemptKey(email: string): string {
+    return `login_fail_email:${this.crypto.sha256Hex(email)}`;
   }
 }

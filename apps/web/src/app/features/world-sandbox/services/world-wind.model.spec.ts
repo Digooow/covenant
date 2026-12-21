@@ -44,7 +44,7 @@ describe('world-wind.model', () => {
     const actors = material.setArray4.mock.calls[0]?.[1] as number[];
     expect(actors).toHaveLength(GRASS_WIND.ACTOR_SLOTS * 4);
     expect(actors.slice(4, 8)).toEqual([1, -1, GRASS_WIND.ACTOR_RADIUS_M, 0]);
-    expect(actors.slice(8)).toEqual(new Array(24).fill(0));
+    expect(actors.slice(8)).toEqual(Array.from({ length: 24 }, () => 0));
     scene.dispose();
   });
 

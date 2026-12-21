@@ -8,39 +8,14 @@ import {
   PerfPreferenceSchema,
 } from '@covenant/shared';
 import { PrivacyConsentStore } from './privacy-consent.store';
+import gpuTokens from './quality.store.data.json';
 
 const PERF_STORAGE_KEY = 'covenant_perf_pref';
-const SOFTWARE_WEBGL_TOKENS = [
-  'swiftshader',
-  'llvmpipe',
-  'softpipe',
-  'software rasterizer',
-  'mesa offscreen',
-  'microsoft basic render driver',
-] as const;
-
-const DISCRETE_GPU_TOKENS = [
-  'geforce',
-  'rtx',
-  'gtx',
-  'quadro',
-  'rx ',
-  'intel(r) arc',
-  'intel arc',
-] as const;
-const INTEGRATED_GPU_TOKENS = [
-  'intel(r) uhd',
-  'intel uhd',
-  'intel(r) hd',
-  'intel hd graphics',
-  'intel(r) iris',
-  'intel iris',
-  'radeon(tm) graphics',
-  'radeon vega',
-  'adreno',
-  'mali-g',
-  'powervr',
-] as const;
+const {
+  softwareWebGlTokens: SOFTWARE_WEBGL_TOKENS,
+  discreteGpuTokens: DISCRETE_GPU_TOKENS,
+  integratedGpuTokens: INTEGRATED_GPU_TOKENS,
+} = gpuTokens;
 
 export function isSoftwareWebGlRenderer(renderer: string | null | undefined): boolean {
   if (!renderer) {

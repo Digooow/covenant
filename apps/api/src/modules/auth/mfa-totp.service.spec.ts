@@ -88,6 +88,36 @@ describe('MfaTotpService (RFC 6238, AES-256-GCM, 8 backup codes & anti-replay)',
         return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
       }),
       addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
+      incrementCounterWithTtl: jest.fn((key: string) => {
+        const next = Number(redisStore.get(key) ?? '0') + 1;
+        redisStore.set(key, String(next));
+        return Promise.resolve(next);
+      }),
+      promoteSession: jest.fn(
+        (input: {
+          oldKey: string;
+          newKey: string;
+          expectedAccountId: string;
+          expectedState: string;
+          promotedValue: unknown;
+        }) => {
+          const raw = redisStore.get(input.oldKey);
+          if (!raw) return Promise.resolve(false);
+          const current = JSON.parse(raw) as {
+            accountId?: string;
+            state?: string;
+          };
+          if (
+            current.accountId !== input.expectedAccountId ||
+            current.state !== input.expectedState
+          ) {
+            return Promise.resolve(false);
+          }
+          redisStore.set(input.newKey, JSON.stringify(input.promotedValue));
+          redisStore.delete(input.oldKey);
+          return Promise.resolve(true);
+        },
+      ),
     } as unknown as RedisService;
 
     const prismaMock = {

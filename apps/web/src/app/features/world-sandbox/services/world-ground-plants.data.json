@@ -14,12 +14,7 @@
   },
   "WEED": {
     "ROSETTE_LEAVES": 5,
-    "ROSETTE": [
-      0.13,
-      0.032,
-      0.03,
-      0.025
-    ],
+    "ROSETTE": [0.13, 0.032, 0.03, 0.025],
     "SPRIGS": 3,
     "SPRIG_HEIGHT_MIN_M": 0.09,
     "SPRIG_HEIGHT_SPAN_M": 0.07,
@@ -65,12 +60,7 @@
   },
   "BROADLEAF": {
     "LOW_LEAVES": 4,
-    "LOW_LEAF": [
-      0.12,
-      0.034,
-      0.04,
-      0.025
-    ],
+    "LOW_LEAF": [0.12, 0.034, 0.04, 0.025],
     "UPRIGHT_LEAVES": 4,
     "UPRIGHT_LENGTH_M": 0.17,
     "UPRIGHT_WIDTH_M": 0.042,
@@ -110,5 +100,32 @@
     "LEAN_MIN_M": 0.14,
     "LEAN_SPAN_M": 0.12,
     "BROAD_LEAVES": 3
+  },
+  "FLOWER": {
+    "STEMS": 3,
+    "PETAL_PAINT": 1,
+    "CENTER_PAINT": 2
+  },
+  "FERN": {
+    "FRONDS": 6,
+    "SEGMENTS": 5,
+    "LENGTH_MIN_M": 0.58,
+    "LENGTH_SPAN_M": 0.32,
+    "RISE_MIN_M": 0.36,
+    "RISE_SPAN_M": 0.26,
+    "DROOP": 0.9,
+    "ARCH": 0.9,
+    "LEAFLET_SHARE": 0.17,
+    "LEAFLET_FORWARD": 0.35,
+    "LEAFLET_SAG": 0.25,
+    "UV_BASE": 0.25,
+    "UV_TIP_BONUS": 0.12,
+    "YAW_JITTER": 0.5,
+    "LIFT_M": 0.02
+  },
+  "SHAFT": {
+    "LENGTH_M": 9,
+    "HALF_WIDTH_M": 1.1,
+    "TOP_FLARE": 1.6
   }
 }

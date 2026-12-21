@@ -182,7 +182,7 @@ export function bindWorldFrameStep(
   reducedMotion: () => boolean,
   perfProbe?: WorldPerfProbe,
 ): () => LocalAvatarFrame | null {
-  const { engine, scene, sync, layout, character, followCamera, local, ground, shadows } = parts;
+  const { engine, scene, sync, layout, followCamera, local, ground, shadows } = parts;
   let lastFrame: LocalAvatarFrame | null = null;
   scene.onAfterPhysicsObservable.add(() => {
     const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);

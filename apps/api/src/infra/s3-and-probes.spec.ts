@@ -122,8 +122,6 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
       } as never)
       .mockRejectedValueOnce({ name: 'NoSuchKey' } as never)
       .mockResolvedValueOnce({} as never)
-      .mockRejectedValueOnce(new Error('NotFound') as never)
-      .mockResolvedValueOnce({} as never)
       .mockResolvedValueOnce({} as never);
 
     const putMeta = await adapter.putObject({
@@ -153,9 +151,8 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     ).toBeNull();
 
     await adapter.deleteObject('covenant-saves', 'saves/account-1/slot-0.sav');
-    await adapter.ensureBucketsExist(['covenant-assets']);
     await adapter.verifyBucketsReachable(['covenant-assets'], 1000);
-    expect(sendSpy).toHaveBeenCalledTimes(9);
+    expect(sendSpy).toHaveBeenCalledTimes(7);
     adapter.onModuleDestroy();
   });
 

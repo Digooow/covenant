@@ -16,6 +16,7 @@ import { KafkaConsumerBoot } from './kafka-consumer-boot';
 /** Falhas de `processEvent` por evento antes de mandá-lo para a DLQ. */
 export const KAFKA_MAX_PROCESS_ATTEMPTS = 5;
 const PROCESS_ATTEMPTS_TTL_SEC = 3600;
+const MAX_LOCAL_ATTEMPT_ENTRIES = 1_000;
 
 export interface IdempotentKafkaEvent {
   readonly eventId: string;
@@ -47,6 +48,7 @@ export abstract class BaseIdempotentKafkaConsumer<
 {
   private consumer: Consumer | null = null;
   private boot: KafkaConsumerBoot | null = null;
+  private readonly localFailedAttempts = new Map<string, number>();
 
   protected constructor(
     protected readonly kafka: KafkaService,
@@ -217,11 +219,13 @@ export abstract class BaseIdempotentKafkaConsumer<
     topic: string,
     rawValue: string,
   ): Promise<KafkaConsumeOutcome> {
+    const attemptKey = `kafka_attempts:${this.options.consumerGroupId}:${event.eventId}`;
     try {
       await this.processEvent(event);
+      this.localFailedAttempts.delete(attemptKey);
       return 'processed';
     } catch (error) {
-      const attempts = await this.countFailedAttempt(event);
+      const attempts = await this.countFailedAttempt(event, attemptKey);
       if (attempts < KAFKA_MAX_PROCESS_ATTEMPTS) {
         await this.releaseLock(event);
         throw error;
@@ -237,25 +241,56 @@ export abstract class BaseIdempotentKafkaConsumer<
         await this.releaseLock(event);
         throw dlqError;
       }
+      this.localFailedAttempts.delete(attemptKey);
       return 'dlq';
     }
   }
 
-  private async countFailedAttempt(event: TEvent): Promise<number> {
-    if (typeof this.redis.incrementCounterWithTtl !== 'function') return 0;
-    return this.redis
-      .incrementCounterWithTtl(
-        `kafka_attempts:${this.options.consumerGroupId}:${event.eventId}`,
+  private async countFailedAttempt(
+    event: TEvent,
+    attemptKey: string,
+  ): Promise<number> {
+    try {
+      const count = await this.redis.incrementCounterWithTtl(
+        attemptKey,
         PROCESS_ATTEMPTS_TTL_SEC,
-      )
-      .catch(() => 0);
+      );
+      this.localFailedAttempts.delete(attemptKey);
+      return count;
+    } catch (error) {
+      this.warnEvent(
+        `Redis retry counter unavailable; using local fallback for ${event.eventId}: ${formatUnknownError(error)}`,
+        'KAFKA_RETRY_COUNTER_FALLBACK',
+      );
+      return this.incrementLocalAttempt(attemptKey);
+    }
   }
 
-  private async releaseLock(event: TEvent): Promise<void> {
-    if (typeof this.redis.releaseIdempotencyLock !== 'function') return;
-    await this.redis
+  private incrementLocalAttempt(attemptKey: string): number {
+    const next = (this.localFailedAttempts.get(attemptKey) ?? 0) + 1;
+    this.localFailedAttempts.delete(attemptKey);
+    if (this.localFailedAttempts.size >= MAX_LOCAL_ATTEMPT_ENTRIES) {
+      const oldest = this.localFailedAttempts.keys().next().value;
+      if (oldest !== undefined) this.localFailedAttempts.delete(oldest);
+    }
+    this.localFailedAttempts.set(attemptKey, next);
+    return next;
+  }
+
+  private releaseLock(event: TEvent): Promise<void> {
+    return this.redis
       .releaseIdempotencyLock(this.options.consumerGroupId, event.eventId)
-      .catch(() => undefined);
+      .catch((error: unknown) =>
+        this.warnEvent(
+          `Failed to release lock ${event.eventId}: ${formatUnknownError(error)}`,
+          'KAFKA_LOCK_RELEASE_FAILED',
+        ),
+      );
+  }
+
+  private warnEvent(message: string, errorCode: string): void {
+    const ctx = this.options.contextName;
+    this.logger.emitEvent('warn', message, { context: ctx, errorCode });
   }
 
   async onModuleDestroy(): Promise<void> {

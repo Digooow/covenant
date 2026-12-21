@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { runJscpd } from 'jscpd';
 import {
   buildGithubHeaders,
   fetchJson,
@@ -9,13 +8,11 @@ import {
   parseGithubSlug,
   runGitSafe,
 } from './remote-env.mjs';
-import { formatSonarCpdClone, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
-import { formatParityFinding, scanRepositoryParity } from './sonar-parity-rules.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_SONAR_HOST = 'https://sonarcloud.io';
 const DEFAULT_MIN_LINES = '10';
-const DEFAULT_MIN_TOKENS = '95';
+const DEFAULT_MIN_TOKENS = '100';
 const DEFAULT_TIMEOUT_SEC = 420;
 const DEFAULT_POLL_SEC = 15;
 const DOCS_ONLY_GRACE_SEC = 45;
@@ -204,7 +201,8 @@ function resolveProjectKey(cliProject, propsKey) {
   return resolved;
 }
 
-function runType1JscpdCheck(props, ignoredGlobs) {
+async function runType1JscpdCheck(props, ignoredGlobs) {
+  const { runJscpd } = await import('jscpd');
   const args = [
     '--format',
     'typescript,javascript,markup',
@@ -243,7 +241,8 @@ function runType1JscpdCheck(props, ignoredGlobs) {
   return true;
 }
 
-function runLocalDuplicationGate(props) {
+async function runLocalDuplicationGate(props) {
+  const { formatSonarCpdClone, scanRepositorySonarCpd } = await import('./sonar-cpd-parity.mjs');
   const ignoredGlobs = Array.from(
     new Set([
       ...props.exclusions,
@@ -255,7 +254,7 @@ function runLocalDuplicationGate(props) {
       '**/*.css',
     ]),
   );
-  if (!runType1JscpdCheck(props, ignoredGlobs)) {
+  if (!(await runType1JscpdCheck(props, ignoredGlobs))) {
     return;
   }
   const { filesCount, clones } = scanRepositorySonarCpd(REPO_ROOT, props.sources, props.exclusions);
@@ -277,7 +276,8 @@ function runLocalDuplicationGate(props) {
   );
 }
 
-function runLocalSonarParityGate(props) {
+async function runLocalSonarParityGate(props) {
+  const { formatParityFinding, scanRepositoryParity } = await import('./sonar-parity-rules.mjs');
   const paritySources = Array.from(
     new Set([
       ...props.sources,
@@ -727,9 +727,9 @@ async function main() {
   const props = readSonarProperties(REPO_ROOT);
 
   if (options.mode === 'local') {
-    runLocalDuplicationGate(props);
+    await runLocalDuplicationGate(props);
     if (process.exitCode !== 1) {
-      runLocalSonarParityGate(props);
+      await runLocalSonarParityGate(props);
     }
     return;
   }

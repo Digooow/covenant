@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import {
   findFalsyExpressionBranches,
   findUnreapedNamedContainers,
   validateWorkflowsRunnerHygiene,
 } from './ci-parity-checks.mjs';
+import { CI_STATIC_WAVES, PUSH_WAVES, filterPushWavesForFiles } from './run-verify-suite.mjs';
 import {
   findSilentCatchBlocks,
   findUnprotectedBabylonMounts,
@@ -18,7 +22,11 @@ import {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
 const DOCS_ONLY_PATHS = ["'docs/**'", "'**/*.md'", "'.claude/**'", "'.agents/**'", "'.gemini/**'"];
-const DOCS_GATE_STEPS = ['gitleaks', 'npm run audit:boundaries', 'npm run audit:secrets'];
+const DOCS_GATE_STEPS = [
+  'gitleaks',
+  'npm run audit:boundaries',
+  'node scripts/ci-parity-checks.mjs --secrets --skip-ts-invariants',
+];
 
 const readWorkflow = (name) => fs.readFileSync(path.join(WORKFLOWS_DIR, name), 'utf8');
 
@@ -73,6 +81,48 @@ test('docs-gate.yml keeps secret and boundary checks on docs-only changes', () =
   }
   for (const step of DOCS_GATE_STEPS) {
     assert.ok(docsGateYml.includes(step), `docs-gate.yml missing ${step}`);
+  }
+  assert.ok(
+    docsGateYml.includes('github.event.pull_request.head.repo.full_name == github.repository'),
+  );
+  assert.ok(!docsGateYml.includes('${{ github.workspace }}:/repo'));
+  assert.ok(!readWorkflow('ci.yml').includes('--skip-ts-invariants'));
+  assert.ok(!readWorkflow('deploy.yml').includes("if: env.API_FQDN != ''"));
+  assert.ok(
+    readWorkflow('ci.yml').includes('env:\n          WORKSPACE_DIR: ${{ github.workspace }}'),
+  );
+  assert.ok(
+    readWorkflow('ci.yml').includes(
+      'SONAR_SHA: ${{ github.event.pull_request.head.sha || github.sha }}',
+    ),
+  );
+  const tmpCiDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-ci-nodeps-'));
+  try {
+    for (const fileName of [
+      'ci-parity-checks.mjs',
+      'audit-parity-checks.mjs',
+      'docker-parity-checks.mjs',
+      'secrets-parity-checks.mjs',
+      'security-parity-checks.mjs',
+      'workflow-parity-checks.mjs',
+      'resolve-executable.mjs',
+    ]) {
+      fs.copyFileSync(path.join(REPO_ROOT, 'scripts', fileName), path.join(tmpCiDir, fileName));
+    }
+    const sarifDir = path.join(tmpCiDir, 'sarif');
+    fs.mkdirSync(sarifDir);
+    fs.writeFileSync(
+      path.join(sarifDir, 'empty.sarif'),
+      JSON.stringify({ runs: [{ results: [] }] }),
+    );
+    const out = execFileSync(
+      process.execPath,
+      [path.join(tmpCiDir, 'ci-parity-checks.mjs'), `--codeql-sarif=${sarifDir}`],
+      { cwd: tmpCiDir, encoding: 'utf8' },
+    );
+    assert.ok(out.includes('PASSED: 0 CodeQL error/warning findings'));
+  } finally {
+    fs.rmSync(tmpCiDir, { recursive: true, force: true });
   }
 });
 
@@ -238,4 +288,104 @@ test('MEL-33 — guardrails block *Unsafe SQL, silent catches, unprotected Babyl
   );
   assert.deepEqual(validateRootDependenciesHygiene(REPO_ROOT), []);
   assert.match(readWorkflow('ci.yml'), /node scripts\/ci-parity-checks\.mjs --docker-sim/);
+});
+
+test('pipeline speed guards: parallel CI static checks, zero-npm-ci Sonar job, slim cached Dockerfile, targeted deploy, and changed-area verify:push', () => {
+  const ciYml = readWorkflow('ci.yml');
+  const deployYml = readWorkflow('deploy.yml');
+  const sonarScript = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'sonar-quality-gate.mjs'),
+    'utf8',
+  );
+  const dockerfile = fs.readFileSync(
+    path.join(REPO_ROOT, 'infra', 'docker', 'api.Dockerfile'),
+    'utf8',
+  );
+
+  assert.ok(ciYml.includes('node scripts/run-verify-suite.mjs --mode=ci-static'));
+  const ciStatic = CI_STATIC_WAVES.flat();
+  for (const requiredStatic of [
+    'typecheck:shared',
+    'typecheck:api',
+    'typecheck:web',
+    'typecheck:mcp',
+    'lint:shared',
+    'lint:api',
+    'lint:web',
+    'lint:mcp',
+    'lint:scripts',
+    'format:check',
+    'audit:duplication',
+  ]) {
+    assert.ok(
+      ciStatic.includes(requiredStatic),
+      `Missing CI_STATIC_WAVES stage: ${requiredStatic}`,
+    );
+  }
+  const sonarJob = ciYml.slice(ciYml.indexOf('  sonarqube:'), ciYml.indexOf('  sast:'));
+  assert.ok(!sonarJob.includes('npm ci'), 'sonarqube job must not run npm ci for remote polling');
+  assert.ok(
+    !sonarScript
+      .split(/\r?\n/)
+      .some((line) => line.startsWith('import ') && line.includes("'jscpd'")),
+  );
+  assert.ok(
+    !sonarScript
+      .split(/\r?\n/)
+      .some((line) => line.startsWith('import ') && line.includes('sonar-parity-rules')),
+  );
+  assert.ok(ciYml.includes('group: ci-integration-ports'));
+  assert.ok(ciYml.includes('docker build -f infra/docker/api.Dockerfile -t covenant-api:ci .'));
+  assert.ok(deployYml.includes('docker push "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"'));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-sonar-nodeps-'));
+  try {
+    for (const scriptName of [
+      'sonar-quality-gate.mjs',
+      'remote-env.mjs',
+      'resolve-executable.mjs',
+    ]) {
+      fs.copyFileSync(path.join(REPO_ROOT, 'scripts', scriptName), path.join(tmpDir, scriptName));
+    }
+    const moduleUrl = pathToFileURL(path.join(tmpDir, 'sonar-quality-gate.mjs')).href;
+    const out = execFileSync(
+      process.execPath,
+      ['-e', `import(${JSON.stringify(moduleUrl)}).then(() => console.log('ZERO_DEPS_OK'))`],
+      { cwd: tmpDir, encoding: 'utf8' },
+    );
+    assert.ok(out.includes('ZERO_DEPS_OK'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  assert.ok(deployYml.includes('target:'));
+  assert.ok(deployYml.includes('--target="$DEPLOY_TARGET"'));
+  assert.ok(deployYml.includes('cache-to: type=gha,scope=api-image,mode=max'));
+  assert.ok(!deployYml.includes('npm ci --workspace=covenant-api'));
+  assert.ok(deployYml.includes('az extension show --name containerapp'));
+  assert.ok(deployYml.includes("if: github.event_name == 'workflow_dispatch'"));
+
+  assert.ok(dockerfile.includes('FROM node:22-slim AS base'));
+  assert.ok(dockerfile.includes('/app/node_modules/prisma'));
+  const prodInstallIdx = dockerfile.indexOf('npm ci --omit=dev');
+  const prismaCopyIdx = dockerfile.indexOf('COPY apps/api/prisma/ apps/api/prisma/');
+  assert.ok(prodInstallIdx > 0 && prismaCopyIdx > prodInstallIdx);
+
+  const flat = (waves) => waves.flat();
+  assert.deepEqual(flat(filterPushWavesForFiles(PUSH_WAVES, [])), flat(PUSH_WAVES));
+  assert.deepEqual(flat(filterPushWavesForFiles(PUSH_WAVES, ['docs/10.md'])), [
+    'audit:secrets',
+    'audit:boundaries',
+    'audit:sonar:loc',
+  ]);
+  const webE2eStages = flat(filterPushWavesForFiles(PUSH_WAVES, ['apps/web/e2e/journey.e2e.ts']));
+  assert.ok(webE2eStages.includes('test:e2e:web'));
+  assert.ok(!webE2eStages.includes('audit:ui'));
+  assert.ok(!webE2eStages.includes('audit:docker'));
+  assert.ok(!webE2eStages.includes('test:e2e:api'));
+  const apiStages = flat(filterPushWavesForFiles(PUSH_WAVES, ['apps/api/src/app.module.ts']));
+  assert.ok(apiStages.includes('build:api'));
+  assert.ok(apiStages.includes('audit:docker'));
+  assert.ok(!apiStages.includes('build:web'));
+  assert.ok(!apiStages.includes('test:e2e:web'));
 });

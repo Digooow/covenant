@@ -17,6 +17,7 @@ import type { SessionService } from './session.service';
 
 // Regra documentada em docs/13 §3.4: 5 falhas bloqueiam por 5 minutos por (ip, e-mail).
 const DOCUMENTED_MAX_FAILURES = 5;
+const DOCUMENTED_MAX_EMAIL_FAILURES = 10;
 const DOCUMENTED_LOCK_WINDOW_SEC = 300;
 const CLIENT_IP = '203.0.113.10';
 const LOGIN_INPUT = { email: 'elena@example.com', password: 'senha-errada' };
@@ -28,18 +29,23 @@ interface LoginHarness {
   readonly emitEvent: jest.Mock;
 }
 
-function createHarness(storedFailures: number): LoginHarness {
+function createHarness(
+  storedFailures: number,
+  storedEmailFailures = 0,
+): LoginHarness {
   const findAuthRecordByEmail = jest.fn().mockResolvedValue(null);
-  const incrementCounterWithTtl = jest.fn().mockResolvedValue(undefined);
+  const incrementCounterWithTtl = jest.fn().mockResolvedValue(1);
   const emitEvent = jest.fn();
   const redis = {
-    getString: jest.fn((key: string) =>
-      Promise.resolve(
+    getString: jest.fn((key: string) => {
+      if (key.startsWith('login_fail_email:')) {
+        return Promise.resolve(String(storedEmailFailures));
+      }
+      return Promise.resolve(
         key.startsWith('login_fail:') ? String(storedFailures) : null,
-      ),
-    ),
+      );
+    }),
     incrementCounterWithTtl,
-    setStringEx: jest.fn().mockResolvedValue(undefined),
     delKeys: jest.fn().mockResolvedValue(undefined),
   } as unknown as RedisService;
   const crypto = {
@@ -97,5 +103,21 @@ describe('CredentialsAuthService login lockout', () => {
       expect.stringMatching(/^login_fail:/),
       DOCUMENTED_LOCK_WINDOW_SEC,
     );
+    expect(harness.incrementCounterWithTtl).toHaveBeenCalledWith(
+      expect.stringMatching(/^login_fail_email:/),
+      DOCUMENTED_LOCK_WINDOW_SEC,
+    );
+  });
+
+  it('blocks login by email across rotating IPs once the account lockout threshold is reached', async () => {
+    const harness = createHarness(0, DOCUMENTED_MAX_EMAIL_FAILURES);
+
+    const error = await captureLoginError(harness);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+    expect(harness.findAuthRecordByEmail).not.toHaveBeenCalled();
   });
 });

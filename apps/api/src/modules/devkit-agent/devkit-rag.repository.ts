@@ -35,8 +35,7 @@ export class DevkitRagRepository {
   async syncChunks(
     records: readonly RagChunkEntity[],
   ): Promise<DevkitRagStatus['backend']> {
-    const delegate = this.prisma?.devkitKnowledgeChunk;
-    if (!delegate || typeof this.prisma?.$queryRaw !== 'function') {
+    if (!this.prisma) {
       return 'memory-hybrid';
     }
     try {

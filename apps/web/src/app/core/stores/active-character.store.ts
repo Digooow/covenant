@@ -13,6 +13,7 @@ import type { AsyncState, CharacterSheet } from '@covenant/shared';
 import type { Subscription } from 'rxjs';
 import { CharacterApiClient } from '../http/character-api.client';
 import { extractApiErrorMessage } from '../http/api-error.util';
+import { createAccountEpoch } from './account-scope.util';
 import { AuthStore } from './auth.store';
 import { PrivacyConsentStore } from './privacy-consent.store';
 
@@ -31,6 +32,7 @@ export class ActiveCharacterStore implements OnDestroy {
   private readonly api = inject(CharacterApiClient);
   private readonly auth = inject(AuthStore);
   private readonly privacy = inject(PrivacyConsentStore);
+  private readonly epoch = createAccountEpoch();
   private loadSub: Subscription | null = null;
 
   private readonly rosterSignal = signal<AsyncState<readonly CharacterSheet[]>>({
@@ -65,6 +67,7 @@ export class ActiveCharacterStore implements OnDestroy {
     effect(() => {
       if (!this.auth.isAuthenticated()) {
         untracked(() => {
+          this.epoch.bump();
           this.loadSub?.unsubscribe();
           this.loadSub = null;
           this.rosterSignal.set({ status: 'idle' });
@@ -93,13 +96,16 @@ export class ActiveCharacterStore implements OnDestroy {
       return;
     }
     this.rosterSignal.set({ status: 'loading' });
+    const epoch = this.epoch.current();
     this.loadSub = this.api.listCharacters(ROSTER_PAGE_LIMIT, 0).subscribe({
       next: (res) => {
+        if (!this.epoch.isCurrent(epoch)) return;
         this.rosterSignal.set({ status: 'success', data: res.items });
         this.reconcileSelection(res.items);
         onLoaded?.(res.items);
       },
       error: (err: unknown) => {
+        if (!this.epoch.isCurrent(epoch)) return;
         this.rosterSignal.set({
           status: 'error',
           error: {
@@ -138,6 +144,16 @@ export class ActiveCharacterStore implements OnDestroy {
       return;
     }
     this.selectedIdSignal.set(null);
+    this.clearStoredSelection();
+  }
+
+  private clearStoredSelection(): void {
+    if (!this.isBrowser) return;
+    try {
+      globalThis.localStorage.removeItem(ACTIVE_CHARACTER_STORAGE_KEY);
+    } catch {
+      return;
+    }
   }
 
   private readStoredSelection(): string | null {

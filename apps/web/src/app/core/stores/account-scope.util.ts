@@ -11,6 +11,28 @@ import { AuthStore } from './auth.store';
  * Só reage a uma conta que existia e mudou: um visitante que nunca entrou não
  * perde o que carregou. Chame em contexto de injeção (construtor ou campo).
  */
+export interface AccountEpochGuard {
+  readonly current: () => number;
+  readonly isCurrent: (epoch: number) => boolean;
+  readonly bump: () => number;
+}
+
+/**
+ * Contador monotônico de sessão/conta para descartar respostas assíncronas que
+ * chegam depois de logout ou troca de conta.
+ */
+export function createAccountEpoch(): AccountEpochGuard {
+  let epoch = 0;
+  return {
+    current: () => epoch,
+    isCurrent: (captured) => captured === epoch,
+    bump: () => {
+      epoch += 1;
+      return epoch;
+    },
+  };
+}
+
 export function resetOnAccountChange(reset: () => void): void {
   const auth = inject(AuthStore);
   let previousAccountId: string | null = null;

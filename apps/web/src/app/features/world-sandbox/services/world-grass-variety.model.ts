@@ -23,32 +23,7 @@ const {
   straw: STRAW,
   oddBlades: ODD_BLADES,
 } = GRASS_PALETTES;
-
-const HEIGHT = {
-  BROAD_CELL_M: 21,
-  FINE_CELL_M: 6,
-  LAWN: 0.46,
-  SPAN: 0.62,
-  FINE_SWING: 0.3,
-  DRY_BONUS: 0.25,
-  FOREST_BONUS: 0.25,
-  CLUMP_MIN: 0.72,
-  CLUMP_SPAN: 0.56,
-  TALL_CHANCE: 0.06,
-  TALL_BOOST: 1.35,
-  SALT: 401,
-} as const;
-
-const TONE = {
-  HUE_CELL_M: 15,
-  OLIVE_CELL_M: 27,
-  DRY_CELL_M: 19,
-  DRY_START: 0.58,
-  DRY_GAIN: 2.2,
-  DRY_MAX: 0.55,
-  JITTER: 0.16,
-  SALT: 411,
-} as const;
+const { height: HEIGHT, tone: TONE } = paletteData;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 

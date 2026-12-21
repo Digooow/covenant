@@ -14,8 +14,9 @@ import {
   applySkillTrainingAction,
   createInitialTrainingState,
 } from '@covenant/shared';
+import type { Subscription } from 'rxjs';
 import { extractApiErrorMessage } from '../../../core/http/api-error.util';
-import { resetOnAccountChange } from '../../../core/stores/account-scope.util';
+import { createAccountEpoch, resetOnAccountChange } from '../../../core/stores/account-scope.util';
 import { ActiveCharacterStore } from '../../../core/stores/active-character.store';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { CharacterApiClient } from '../../../core/http/character-api.client';
@@ -36,6 +37,8 @@ export class CharacterStudioStore {
   private readonly api = inject(CharacterApiClient);
   private readonly auth = inject(AuthStore);
   private readonly roster = inject(ActiveCharacterStore);
+  private readonly epoch = createAccountEpoch();
+  private mutationSub: Subscription | null = null;
 
   private readonly activeTabSignal = signal<CharacterStudioTab>('create');
   private readonly mutationSignal = signal<CharacterMutationState>({ status: 'idle' });
@@ -77,6 +80,9 @@ export class CharacterStudioStore {
 
   constructor() {
     resetOnAccountChange(() => {
+      this.epoch.bump();
+      this.mutationSub?.unsubscribe();
+      this.mutationSub = null;
       this.mutationSignal.set({ status: 'idle' });
       this.trainingMapSignal.set({});
       this.lastTrainingSignal.set(null);
@@ -203,8 +209,11 @@ export class CharacterStudioStore {
       return;
     }
     this.mutationSignal.set({ status: 'submitting' });
-    this.api.createCharacter(parsed.payload).subscribe({
+    const epoch = this.epoch.current();
+    this.mutationSub?.unsubscribe();
+    this.mutationSub = this.api.createCharacter(parsed.payload).subscribe({
       next: (created) => {
+        if (!this.epoch.isCurrent(epoch)) return;
         this.roster.upsert(created);
         this.roster.select(created.id);
         this.activeTabSignal.set('sheet');
@@ -214,15 +223,21 @@ export class CharacterStudioStore {
           message: `${created.name} criado sem classe fixa e pronto para treinar!`,
         });
       },
-      error: (err: unknown) => this.setMutationError(err, 'Não foi possível criar o personagem.'),
+      error: (err: unknown) => {
+        if (this.epoch.isCurrent(epoch))
+          this.setMutationError(err, 'Não foi possível criar o personagem.');
+      },
     });
   }
 
   allocatePoints(characterId: string, allocations: CharacterAttributeAllocation): void {
     if (this.isSubmitting()) return;
     this.mutationSignal.set({ status: 'submitting' });
-    this.api.allocateAttributes(characterId, { allocations }).subscribe({
+    const epoch = this.epoch.current();
+    this.mutationSub?.unsubscribe();
+    this.mutationSub = this.api.allocateAttributes(characterId, { allocations }).subscribe({
       next: (updated) => {
+        if (!this.epoch.isCurrent(epoch)) return;
         this.roster.upsert(updated);
         this.roster.select(updated.id);
         this.trainingMapSignal.update((map) => ({
@@ -234,7 +249,10 @@ export class CharacterStudioStore {
         }));
         this.mutationSignal.set({ status: 'success', message: 'Pontos alocados com sucesso.' });
       },
-      error: (err: unknown) => this.setMutationError(err, 'Não foi possível alocar os pontos.'),
+      error: (err: unknown) => {
+        if (this.epoch.isCurrent(epoch))
+          this.setMutationError(err, 'Não foi possível alocar os pontos.');
+      },
     });
   }
 

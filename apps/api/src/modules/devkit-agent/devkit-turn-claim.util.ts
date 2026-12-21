@@ -1,5 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { formatUnknownError } from '@covenant/shared';
 import { DevkitThreadStatus } from '@prisma/client';
+import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { DevkitAgentSecurityService } from './devkit-agent-security.service';
 import type {
   DevkitLangGraphOrchestrator,
@@ -50,27 +52,58 @@ export async function resolveOrCreateDevkitThread(params: {
   });
 }
 
+async function settleBudgetSafely(params: {
+  readonly securityService: DevkitAgentSecurityService;
+  readonly logger: StructuredLoggerService;
+  readonly accountId: string;
+  readonly threadId: string;
+  readonly reservedTokens: number;
+  readonly actualTokensUsed: number;
+}): Promise<void> {
+  if (params.reservedTokens <= 0) return;
+  try {
+    await params.securityService.settleDailyBudget(
+      params.accountId,
+      params.reservedTokens,
+      params.actualTokensUsed,
+    );
+  } catch (error: unknown) {
+    params.logger.warn(
+      {
+        event: 'DEVKIT_BUDGET_SETTLE_FAILED',
+        threadId: params.threadId,
+        reservedTokens: params.reservedTokens,
+        actualTokensUsed: params.actualTokensUsed,
+        error: formatUnknownError(error),
+      },
+      'DevkitTurnClaim',
+    );
+  }
+}
+
 export async function runWithClaimedDevkitThread<T>(params: {
   readonly accountId: string;
   readonly thread: PersistedDevkitThreadDetail;
   readonly expectedStatuses: readonly DevkitThreadStatus[];
   readonly threadRepository: DevkitThreadRepository;
   readonly securityService: DevkitAgentSecurityService;
+  readonly logger: StructuredLoggerService;
   readonly executeTurn: (
     claimed: PersistedDevkitThreadDetail,
   ) => Promise<DevkitOrchestratorOutcome>;
   readonly persistOutcome: (
     claimed: PersistedDevkitThreadDetail,
+    claimToken: string,
     outcome: DevkitOrchestratorOutcome,
   ) => Promise<T>;
 }): Promise<T> {
-  const claimed = await params.threadRepository.claimThreadForTurn({
+  const claim = await params.threadRepository.claimThreadForTurn({
     accountId: params.accountId,
     threadId: params.thread.id,
     expectedStatuses: params.expectedStatuses,
     expectedUpdatedAt: params.thread.updatedAt,
   });
-  if (!claimed) {
+  if (!claim) {
     throw new ConflictException(THREAD_CONCURRENT_MSG);
   }
 
@@ -82,22 +115,29 @@ export async function runWithClaimedDevkitThread<T>(params: {
       params.accountId,
     );
     reservedTokens = budget.reserved;
-    const outcome = await params.executeTurn(claimed);
+    const outcome = await params.executeTurn(claim.thread);
     actualTokensUsed = outcome.tokensUsed;
-    const result = await params.persistOutcome(claimed, outcome);
+    const result = await params.persistOutcome(
+      claim.thread,
+      claim.claimToken,
+      outcome,
+    );
     persisted = true;
     return result;
   } finally {
-    if (reservedTokens > 0) {
-      await params.securityService
-        .settleDailyBudget(params.accountId, reservedTokens, actualTokensUsed)
-        .catch(() => undefined);
-    }
+    await settleBudgetSafely({
+      securityService: params.securityService,
+      logger: params.logger,
+      accountId: params.accountId,
+      threadId: claim.thread.id,
+      reservedTokens,
+      actualTokensUsed,
+    });
     if (!persisted) {
       await params.threadRepository.releaseThreadClaim({
         accountId: params.accountId,
-        threadId: claimed.id,
-        restoreLastNode: params.thread.lastNode,
+        threadId: claim.thread.id,
+        claimToken: claim.claimToken,
       });
     }
   }

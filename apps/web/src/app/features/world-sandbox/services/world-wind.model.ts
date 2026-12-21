@@ -53,7 +53,7 @@ function stateFor(scene: Scene): GrassWindScene {
   let state = STATES.get(scene);
   if (!state) {
     const gust = new Vector4(0, 0, 1 / WORLD_WIND.GUST_SIZE_M, WORLD_WIND.GUST_GAIN);
-    const actors = new Array<number>(GRASS_WIND.ACTOR_SLOTS * 4).fill(0);
+    const actors = Array.from({ length: GRASS_WIND.ACTOR_SLOTS * 4 }, () => 0);
     state = { actors, gust, bend: new Vector2(0, 0), lastSec: 0 };
     STATES.set(scene, state);
   }

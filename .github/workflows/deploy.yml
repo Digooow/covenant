@@ -2,6 +2,17 @@ name: Cloud Deploy (Azure API + Cloudflare Pages)
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Alvo do deploy manual (auto, api, web ou all)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - api
+          - web
+          - all
   workflow_run:
     workflows: ['CI Verification & Docker Build']
     types: [completed]
@@ -39,7 +50,8 @@ jobs:
         id: areas
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/ci-changed-areas.mjs --mode=deploy
+          DEPLOY_TARGET: ${{ inputs.target || 'auto' }}
+        run: node scripts/ci-changed-areas.mjs --mode=deploy --target="$DEPLOY_TARGET"
 
   deploy-api-azure:
     name: Deploy API to Azure Container Apps
@@ -68,10 +80,12 @@ jobs:
       - name: Log in to ACR
         run: az acr login --name "$ACR_NAME"
 
-      - name: Set up Docker Buildx (reuse CI layer cache)
+      - name: Set up Docker Buildx (hosted runner layer cache)
+        if: vars.CI_RUNNER == ''
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Build & Push Docker image to ACR
+      - name: Build & Push Docker image to ACR (hosted runner)
+        if: vars.CI_RUNNER == ''
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
@@ -81,6 +95,20 @@ jobs:
             ${{ env.ACR_NAME }}.azurecr.io/covenant-api:${{ env.IMAGE_TAG }}
             ${{ env.ACR_NAME }}.azurecr.io/covenant-api:latest
           cache-from: type=gha,scope=api-image
+          cache-to: type=gha,scope=api-image,mode=max
+
+      - name: Build & Push Docker image to ACR (self-hosted local cache)
+        if: vars.CI_RUNNER != ''
+        env:
+          DOCKER_BUILDKIT: '1'
+        run: |
+          docker build \
+            -f infra/docker/api.Dockerfile \
+            -t "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}" \
+            -t "${ACR_NAME}.azurecr.io/covenant-api:latest" \
+            .
+          docker push "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"
+          docker push "${ACR_NAME}.azurecr.io/covenant-api:latest"
 
       - name: Check pre-deploy migration database secret
         id: db-secret
@@ -99,7 +127,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Run Prisma migrations (single pre-deploy release step)
         if: steps.db-secret.outputs.configured == 'true'
@@ -107,21 +134,29 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
-          npm ci --workspace=covenant-api --include-workspace-root
-          npx --workspace=covenant-api prisma migrate deploy
+          PRISMA_DIR="$HOME/.cache/covenant-prisma/6.19.3"
+          if [ ! -x "$PRISMA_DIR/node_modules/.bin/prisma" ]; then
+            mkdir -p "$PRISMA_DIR"
+            npm install --prefix "$PRISMA_DIR" --no-save prisma@6.19.3
+          fi
+          PATH="$PRISMA_DIR/node_modules/.bin:$PATH" prisma migrate deploy --schema=apps/api/prisma/schema.prisma
 
       - name: Update Azure Container App
         run: |
           az config set extension.use_dynamic_install=yes_without_prompt
-          az extension add --name containerapp --yes
+          az extension show --name containerapp >/dev/null 2>&1 || az extension add --name containerapp --yes
           az containerapp update \
             --name "$CONTAINER_APP_NAME" \
             --resource-group "$RESOURCE_GROUP" \
             --image "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"
 
       - name: Verify API readiness endpoint
-        if: env.API_FQDN != ''
-        run: curl --fail --retry 5 --retry-delay 5 "https://${API_FQDN}/health/ready"
+        run: |
+          if [ -z "${API_FQDN}" ]; then
+            echo "::error::A variável AZURE_API_FQDN não está configurada; abortando sem validar /health/ready."
+            exit 1
+          fi
+          curl --fail --retry 5 --retry-delay 5 "https://${API_FQDN}/health/ready"
 
   deploy-web-cloudflare:
     name: Deploy Angular Web to Cloudflare Pages
@@ -150,7 +185,8 @@ jobs:
           npm run build:shared
           npm run build:web
 
-      - name: Run UI Quality Gate before Cloudflare Pages deploy
+      - name: Run UI Quality Gate before manual Cloudflare Pages deploy
+        if: github.event_name == 'workflow_dispatch'
         run: npm run audit:ui
 
       - name: Validate Cloudflare Pages project variable

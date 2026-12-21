@@ -108,9 +108,7 @@ export class AccountGdprService {
     traceId: string | null = null,
   ): Promise<{ readonly message: string }> {
     const bookKeys =
-      typeof this.accountRepository.findBookContentKeysByAccount === 'function'
-        ? await this.accountRepository.findBookContentKeysByAccount(accountId)
-        : [];
+      await this.accountRepository.findBookContentKeysByAccount(accountId);
     const deleted = await this.accountRepository.deleteAccountById(accountId);
     if (!deleted) {
       throw new UnauthorizedException('Conta não encontrada.');
@@ -186,10 +184,7 @@ export class AccountGdprService {
     if (bookKeys.length === 0 || !s3?.isEnabled()) {
       return;
     }
-    const bucket =
-      typeof s3.getSavesBucket === 'function'
-        ? s3.getSavesBucket()
-        : 'covenant-saves';
+    const bucket = s3.getSavesBucket();
     await Promise.all(
       bookKeys.map((key) =>
         s3.deleteObject(bucket, key).catch((err: unknown) => {

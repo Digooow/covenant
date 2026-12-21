@@ -25,6 +25,17 @@ describe('CryptoService', () => {
       count: 2,
     });
     expect(() => crypto.decryptString(`${token}tampered`)).toThrow();
+
+    const [, tagB64, ctB64] = token.slice(3).split('.');
+    const badIv = Buffer.alloc(16, 1).toString('base64url');
+    const shortTag = Buffer.alloc(8, 2).toString('base64url');
+    expect(() =>
+      crypto.decryptString(`v1:${badIv}.${tagB64}.${ctB64}`),
+    ).toThrow(/dimensions/i);
+    const ivB64 = token.slice(3).split('.')[0];
+    expect(() =>
+      crypto.decryptString(`v1:${ivB64}.${shortTag}.${ctB64}`),
+    ).toThrow(/dimensions/i);
   });
 
   it('derives deterministic keyed HMAC-SHA256 digests rather than unkeyed hashes', () => {

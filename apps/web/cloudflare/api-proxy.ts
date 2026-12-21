@@ -98,6 +98,18 @@ function buildUpstreamHeaders(request: Request, incomingUrl: URL, websocket: boo
   return upstreamHeaders;
 }
 
+function rewriteLocationHeader(location: string, upstreamBase: URL, incomingUrl: URL): string {
+  try {
+    const resolved = new URL(location, upstreamBase);
+    if (resolved.origin !== upstreamBase.origin) {
+      return location;
+    }
+    return `${incomingUrl.origin}${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return location;
+  }
+}
+
 function buildClientResponse(
   upstreamResponse: Response,
   upstreamBase: URL,
@@ -105,11 +117,8 @@ function buildClientResponse(
 ): Response {
   const responseHeaders = new Headers(upstreamResponse.headers);
   const location = responseHeaders.get('location');
-  if (location?.startsWith(upstreamBase.origin)) {
-    responseHeaders.set(
-      'location',
-      `${incomingUrl.origin}${location.slice(upstreamBase.origin.length)}`,
-    );
+  if (location) {
+    responseHeaders.set('location', rewriteLocationHeader(location, upstreamBase, incomingUrl));
   }
 
   const setCookies = readAllSetCookieHeaders(upstreamResponse.headers);
@@ -154,9 +163,11 @@ export async function proxyToApiOrigin(context: PagesFunctionContext): Promise<R
         new Request(targetUrl.toString(), {
           method: request.method,
           headers: upstreamHeaders,
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         }),
       );
     } catch {
+      console.warn('[api-proxy] WebSocket upstream upgrade failed.');
       return buildUpstreamUnavailableResponse();
     }
   }

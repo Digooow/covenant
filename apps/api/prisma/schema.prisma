@@ -255,6 +255,8 @@ model DevkitAgentThread {
   modelName       String             @default("gemini-2.5-flash") @db.VarChar(80)
   promptVersion   String             @default("devkit-graph-v1") @db.VarChar(40)
   lastNode        String?            @db.VarChar(64)
+  claimToken      String?            @db.Uuid
+  claimExpiresAt  DateTime?          @db.Timestamptz(6)
   totalTokensUsed Int                @default(0)
   pendingApproval Json?
   messages        Json               @default("[]")

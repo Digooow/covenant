@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "SHARPEN_POWER": 3,
+    "SHARPEN_CUTOFF": 0.02,
+    "TERRITORY_CELL_M": 9,
+    "TERRITORY_JITTER": 0.5,
+    "TERRITORY_SALT": 1409,
+    "GROVE_CELL_M": 26,
+    "GROVE_DETAIL_CELL_M": 9,
+    "GROVE_DETAIL_SHARE": 0.3,
+    "GROVE_SALT": 1427,
+    "GROVE_FADE": 0.08,
+    "GROVE_NOISE_MEDIAN": 0.5,
+    "GROVE_QUANTILE_SPREAD": 0.54,
+    "EDGE_START": 0.4,
+    "EDGE_FULL": 0.8,
+    "SOIL_MIN_FOR_PLANTS": 0.6,
+    "BARE_MIN_FOR_STONES": 0.35,
+    "CARPET_SOIL_START": 0.3,
+    "CARPET_SOIL_FULL": 0.8
+  },
+  "kindSubstrate": {
+    "tree": "soil",
+    "pine": "soil",
+    "bush": "soil",
+    "fern": "soil",
+    "grass": "soil",
+    "tallGrass": "soil",
+    "reed": "soil",
+    "flowers": "soil",
+    "rock": "bare",
+    "boulder": "bare",
+    "deadTree": "any"
+  },
+  "bareLayers": ["rocha", "areia", "caminho", "chao-pedras", "cascalho", "terra-rachada"]
+}

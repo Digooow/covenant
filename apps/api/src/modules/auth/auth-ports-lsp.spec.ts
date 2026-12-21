@@ -10,7 +10,11 @@ import type {
 } from '../notifications/email-transport.port';
 import { MailService } from '../notifications/mail.service';
 import { SmtpEmailTransport } from '../notifications/smtp-email.transport';
-import type { OtpStore, SessionRepository } from './auth-storage.ports';
+import type {
+  AtomicSessionPromotionInput,
+  OtpStore,
+  SessionRepository,
+} from './auth-storage.ports';
 import { OtpService } from './otp.service';
 import { SessionService } from './session.service';
 
@@ -82,6 +86,33 @@ class InMemoryAtomicAuthStore implements SessionRepository, OtpStore {
       expiresAtMs: Date.now() + ttlSeconds * 1000,
     });
     return Promise.resolve(current);
+  }
+
+  promoteSession(input: AtomicSessionPromotionInput): Promise<boolean> {
+    const entry = this.kv.get(input.oldKey);
+    if (!entry || Date.now() > entry.expiresAtMs) {
+      return Promise.resolve(false);
+    }
+    const current = JSON.parse(entry.value) as {
+      accountId?: string;
+      state?: string;
+    };
+    if (
+      current.accountId !== input.expectedAccountId ||
+      current.state !== input.expectedState
+    ) {
+      return Promise.resolve(false);
+    }
+    this.kv.set(input.newKey, {
+      value: JSON.stringify(input.promotedValue),
+      expiresAtMs: Date.now() + input.ttlSeconds * 1000,
+    });
+    const members = this.sets.get(input.indexKey) ?? new Set<string>();
+    members.add(input.newSidHash);
+    members.delete(input.oldSidHash);
+    this.sets.set(input.indexKey, members);
+    this.kv.delete(input.oldKey);
+    return Promise.resolve(true);
   }
 }
 
@@ -187,6 +218,33 @@ describe('DIP Ports & LSP Substitution Invariants (OtpStore, SessionRepository, 
     expect(
       await sessionService.getSessionByRawSid(promoted?.rawSid),
     ).not.toBeNull();
+  });
+
+  it('allows only one winner when concurrent MFA promotions race on the same pending session', async () => {
+    const store = new InMemoryAtomicAuthStore();
+    const config = createAuthConfigMock();
+    const crypto = new CryptoService(config);
+    const sessionService = new SessionService(store, crypto, config);
+
+    const pending = await sessionService.createSession({
+      accountId: 'acc-race',
+      username: 'Elena',
+      role: 'PLAYER',
+      familyId: 'fam-race',
+      state: 'MFA_PENDING',
+      mfaMethods: ['totp'],
+    });
+
+    const results = await Promise.all([
+      sessionService.promoteVerifiedSession(pending.rawSid, 'acc-race'),
+      sessionService.promoteVerifiedSession(pending.rawSid, 'acc-race'),
+    ]);
+    const winners = results.filter((entry) => entry !== null);
+    expect(winners).toHaveLength(1);
+    expect(await sessionService.getSessionByRawSid(pending.rawSid)).toBeNull();
+    expect(
+      await sessionService.getSessionByRawSid(winners[0]?.rawSid),
+    ).toMatchObject({ state: 'AUTHENTICATED', accountId: 'acc-race' });
   });
 
   it('dispatches rendered email via injected EmailTransport port and preserves SMTP guard error', async () => {

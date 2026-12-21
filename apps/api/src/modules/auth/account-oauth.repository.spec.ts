@@ -112,6 +112,7 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
       new Prisma.PrismaClientKnownRequestError('Unique constraint', {
         code: 'P2002',
         clientVersion: '6.19.3',
+        meta: { target: ['username'] },
       }),
     );
     expect(
@@ -122,7 +123,24 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
         email: 'elena@covenant.dev',
         outboxEvent,
       }),
-    ).toEqual({ status: 'conflict' });
+    ).toEqual({ status: 'username_conflict' });
+
+    prisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+        code: 'P2002',
+        clientVersion: '6.19.3',
+        meta: { target: ['email'] },
+      }),
+    );
+    expect(
+      await repo.createGoogleAccountWithOutbox({
+        accountId,
+        username: 'Elena_Bastion',
+        providerAccountId: 'sub-1',
+        email: 'elena@covenant.dev',
+        outboxEvent,
+      }),
+    ).toEqual({ status: 'account_conflict' });
 
     prisma.$transaction.mockRejectedValueOnce(new Error('DB connection lost'));
     await expect(

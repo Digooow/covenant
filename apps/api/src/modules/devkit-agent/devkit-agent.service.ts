@@ -144,17 +144,19 @@ export class DevkitAgentService {
       expectedStatuses: RUNNABLE_THREAD_STATUSES,
       threadRepository: this.threadRepository,
       securityService: this.securityService,
+      logger: this.logger,
       executeTurn: (claimed) =>
         this.orchestrator.runTurn({
           threadId: claimed.id,
           prompt: safePrompt,
           preferredTool: params.input.preferredTool,
         }),
-      persistOutcome: (claimed, outcome) =>
+      persistOutcome: (claimed, claimToken, outcome) =>
         this.persistAndAuditOutcome({
           accountId: params.accountId,
           actorRole: params.actorRole,
           existing: claimed,
+          claimToken,
           leadingMessage: userMsg,
           outcome,
           action: 'devkit.agent.run',
@@ -197,17 +199,19 @@ export class DevkitAgentService {
       expectedStatuses: [DevkitThreadStatus.AWAITING_APPROVAL],
       threadRepository: this.threadRepository,
       securityService: this.securityService,
+      logger: this.logger,
       executeTurn: (claimed) =>
         this.orchestrator.resumeTurn({
           threadId: claimed.id,
           approved: params.input.approved,
           ...(safeNote ? { note: safeNote } : {}),
         }),
-      persistOutcome: (claimed, outcome) =>
+      persistOutcome: (claimed, claimToken, outcome) =>
         this.persistAndAuditOutcome({
           accountId: params.accountId,
           actorRole: params.actorRole,
           existing: claimed,
+          claimToken,
           leadingMessage: decisionMsg,
           outcome,
           action: 'devkit.agent.resume',

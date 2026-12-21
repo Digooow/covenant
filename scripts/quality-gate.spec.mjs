@@ -38,7 +38,7 @@ import {
   validateCodeqlSecurityInvariants,
   validateLoggerRedosSafety,
 } from './security-parity-checks.mjs';
-import { getAllStagesForMode } from './run-verify-suite.mjs';
+import { CI_STATIC_WAVES, getAllStagesForMode } from './run-verify-suite.mjs';
 import { auditGameBoundaries } from './audit-game-boundaries.mjs';
 import { detectSonarCpdClones, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
 import {
@@ -863,10 +863,7 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   for (const requiredStep of [
     'gitleaks',
     'npm audit --omit=dev --audit-level=high',
-    'npm run typecheck',
-    'npm run lint',
-    'npm run format:check',
-    'npm run audit:duplication',
+    'node scripts/run-verify-suite.mjs --mode=ci-static',
     'npm run test',
     'npm run build',
     'npm run audit:ui',
@@ -877,6 +874,10 @@ test('Suite 3 — Historical CI Pipeline Failure Invariants', () => {
   ]) {
     assert.ok(ciYml.includes(requiredStep), `Missing CI gate invariant: ${requiredStep}`);
   }
+
+  assert.ok(
+    CI_STATIC_WAVES.flat().includes('typecheck:api') && CI_STATIC_WAVES.flat().includes('lint:web'),
+  );
 
   assert.deepEqual(validateCiWorkflowCodeqlGate(REPO_ROOT), []);
   assert.equal(

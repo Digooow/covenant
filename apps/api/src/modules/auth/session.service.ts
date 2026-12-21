@@ -203,19 +203,20 @@ export class SessionService {
     };
     const ttlSec = this.getSessionTtlSec();
 
-    await this.redis.delKeys(sessionKey(current.sidHash));
-    if (typeof this.redis.removeSetMembers === 'function') {
-      await this.redis.removeSetMembers(
-        accountSessionsKey(current.accountId),
-        current.sidHash,
-      );
+    const promotedOk = await this.redis.promoteSession({
+      oldKey: sessionKey(current.sidHash),
+      newKey: sessionKey(nextSidHash),
+      indexKey: accountSessionsKey(current.accountId),
+      oldSidHash: current.sidHash,
+      newSidHash: nextSidHash,
+      expectedAccountId,
+      expectedState: 'MFA_PENDING',
+      promotedValue: promoted,
+      ttlSeconds: ttlSec,
+    });
+    if (!promotedOk) {
+      return null;
     }
-    await this.redis.setJsonEx(sessionKey(nextSidHash), ttlSec, promoted);
-    await this.redis.addToSetWithTtl(
-      accountSessionsKey(current.accountId),
-      nextSidHash,
-      ttlSec + 60,
-    );
     return { ...promoted, rawSid: nextRawSid };
   }
 
@@ -267,7 +268,7 @@ export class SessionService {
     }
 
     await this.redis.delKeys(...keysToDelete);
-    await this.redis.removeSetMembers?.(indexKey, ...membersToRemove);
+    await this.redis.removeSetMembers(indexKey, ...membersToRemove);
     this.revocations?.publish({
       kind: 'other-families',
       accountId,

@@ -101,6 +101,20 @@ describe('FarTerrainRing', () => {
     dispose();
   });
 
+  it('drops a stale worker answer queued before eviction when the player re-enters the tile', () => {
+    const { ring, queued, answer, dispose } = setup(true);
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(0);
+    const oldEntry = queued.find((entry) => entry.tile.cx === -1 && entry.tile.cz === -1);
+    if (!oldEntry) throw new Error('expected evicted tile');
+    answer(oldEntry);
+    ring.follow({ cx: 20, cz: 20 });
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(0);
+    expect(ring.step(Number.POSITIVE_INFINITY).applied).toBe(0);
+    dispose();
+  });
+
   it('covers only chunks inside its tiles after it follows the player', () => {
     const { ring, dispose } = setup(false);
     expect(ring.covers(0, 0)).toBe(false);

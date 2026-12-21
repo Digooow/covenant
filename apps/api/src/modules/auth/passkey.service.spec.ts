@@ -269,7 +269,7 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
           transports: ['internal'],
           account: createdAccount,
         }),
-        update: jest.fn().mockResolvedValue({ id: 'pk-1' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       refreshToken: {
         create: jest.fn().mockResolvedValue({ id: 'rt-1' }),
@@ -303,6 +303,18 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
       expect(redisStore.has(staleHash)).toBe(false);
       expect(result.sessionSid).not.toBe(staleSid);
       expect(result.session.authenticated).toBe(true);
+
+      (prismaMock.accountPasskey.updateMany as jest.Mock).mockResolvedValueOnce(
+        {
+          count: 0,
+        },
+      );
+      await expect(
+        service.verifyLoginAssertion({
+          challengeToken: 'valid-token-replay',
+          response: { id: 'cred-1' },
+        }),
+      ).rejects.toThrow(UnauthorizedException);
     } finally {
       mockVerifyAuthenticationResponse.mockImplementation(
         actualSimpleWebauthn.verifyAuthenticationResponse,

@@ -18,7 +18,7 @@ import { RedisService } from '../../infra/redis.service';
 import { AccountSessionIssuer } from './account-session-issuer.service';
 import { AuthOutboxPublisher } from './auth-outbox-publisher.service';
 import { totpSetupKey } from './account-redis-keys';
-import { assertMfaNotLocked, recordMfaFailure } from './mfa-lockout.util';
+import { reserveMfaAttempt } from './mfa-lockout.util';
 import {
   MfaTotpRepository,
   type TotpDisableAccountRecord,
@@ -95,6 +95,7 @@ export class MfaTotpService {
       );
     }
 
+    const failKey = await reserveMfaAttempt(this.redis, accountId);
     const secretBase32 = this.crypto.decryptString(encryptedPending);
     const matchedStep = await this.verifyTotpWithReplayGuard(
       accountId,
@@ -104,6 +105,7 @@ export class MfaTotpService {
     if (matchedStep === null) {
       throw new BadRequestException('Código TOTP de 6 dígitos inválido.');
     }
+    await this.redis.delKeys(failKey);
 
     const account = await this.totpRepository.findAccountContact(accountId);
     if (!account) {
@@ -153,13 +155,12 @@ export class MfaTotpService {
       throw new UnauthorizedException('Sessão pendente ausente.');
     }
 
-    const lockout = await assertMfaNotLocked(this.redis, accountId);
-
     const account = await this.totpRepository.findForMfaChallenge(accountId);
     if (!account?.mfaEnabled || !account.totpSecretEncrypted) {
       throw new UnauthorizedException('Desafio 2FA não configurado.');
     }
 
+    const failKey = await reserveMfaAttempt(this.redis, account.id);
     const verified =
       input.method === 'totp'
         ? (await this.verifyTotpWithReplayGuard(
@@ -170,13 +171,12 @@ export class MfaTotpService {
         : await this.consumeBackupCode(account.id, input.code);
 
     if (!verified) {
-      await recordMfaFailure(this.redis, lockout);
       throw new UnauthorizedException(
         'Código 2FA ou código de backup inválido.',
       );
     }
 
-    await this.redis.delKeys(lockout.failKey);
+    await this.redis.delKeys(failKey);
     return this.sessionIssuer.promoteMfaPendingSession(rawSid, account);
   }
 
@@ -185,25 +185,24 @@ export class MfaTotpService {
     input: DisableTotpInput,
     traceId: string | null,
   ): Promise<{ readonly message: string }> {
-    const lockout = await assertMfaNotLocked(this.redis, accountId);
     const account = await this.totpRepository.findForTotpDisable(accountId);
     if (!account?.totpSecretEncrypted) {
       throw new BadRequestException('O Authenticator TOTP não está ativado.');
     }
 
+    const failKey = await reserveMfaAttempt(this.redis, accountId);
     const authorized = await this.isDisableAuthorized(
       account,
       account.totpSecretEncrypted,
       input,
     );
     if (!authorized) {
-      await recordMfaFailure(this.redis, lockout);
       throw new UnauthorizedException(
         'Credencial ou código TOTP/backup inválido para desativar 2FA.',
       );
     }
 
-    await this.redis.delKeys(lockout.failKey);
+    await this.redis.delKeys(failKey);
     const outboxEvent = this.outboxPublisher.buildEncryptedEmailEvent({
       aggregateId: accountId,
       template: 'security_alert',

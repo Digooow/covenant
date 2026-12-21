@@ -54,4 +54,43 @@ describe('Cloudflare Pages proxy (handshake WebSocket)', () => {
     expect(upstream.sent()?.headers.get('connection')).toBeNull();
     expect(upstream.sent()?.headers.get('keep-alive')).toBeNull();
   });
+
+  it('only rewrites Location redirects matching the exact upstream origin', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://api.covenant.test.evil.com/phish' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://api.covenant.test/api/v1/auth/google/done?ok=1' },
+        }),
+      );
+
+    const lookalike = await proxyToApiOrigin({
+      env: { API_ORIGIN },
+      request: new Request('https://covenant.test/api/v1/auth/google'),
+    });
+    const sameOrigin = await proxyToApiOrigin({
+      env: { API_ORIGIN },
+      request: new Request('https://covenant.test/api/v1/auth/google'),
+    });
+
+    expect(lookalike.headers.get('location')).toBe('https://api.covenant.test.evil.com/phish');
+    expect(sameOrigin.headers.get('location')).toBe(
+      'https://covenant.test/api/v1/auth/google/done?ok=1',
+    );
+  });
+
+  it('applies a timeout signal on WebSocket upgrade requests', async () => {
+    const upstream = captureUpstream();
+    await proxyToApiOrigin({
+      env: { API_ORIGIN },
+      request: new Request(EDGE_URL, { headers: { upgrade: 'websocket' } }),
+    });
+    expect(upstream.sent()?.signal).toBeDefined();
+  });
 });

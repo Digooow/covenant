@@ -3,10 +3,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findExecutable } from './resolve-executable.mjs';
+import { filterPushWavesForFiles, getChangedFilesForPush } from './verify-push-filter.mjs';
+
+export { filterPushWavesForFiles } from './verify-push-filter.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_CONCURRENCY = 4;
 const PUSH_STAMP_FILENAME = '.covenant-verify-push-stamp';
+
+export const CI_STATIC_WAVES = [
+  [
+    'typecheck:shared',
+    'typecheck:api',
+    'typecheck:web',
+    'typecheck:mcp',
+    'lint:shared',
+    'lint:api',
+    'lint:web',
+    'lint:mcp',
+    'lint:scripts',
+    'format:check',
+    'audit:duplication',
+  ],
+];
 
 export const TEST_CI_WAVES = [
   ['test:quality-gates', 'test:unit:shared', 'test:unit:api', 'test:unit:web', 'test:unit:mcp'],
@@ -79,10 +98,13 @@ export function getWavesForMode(mode, isCi = process.env.CI === 'true') {
   if (mode === 'test') {
     return isCi ? TEST_CI_WAVES : TEST_LOCAL_WAVES;
   }
+  if (mode === 'ci-static') {
+    return CI_STATIC_WAVES;
+  }
   if (mode === 'push') {
     return PUSH_WAVES;
   }
-  throw new Error(`Unsupported --mode="${mode}". Expected "test" or "push".`);
+  throw new Error(`Unsupported --mode="${mode}". Expected "test", "ci-static" or "push".`);
 }
 
 export function getAllStagesForMode(mode, isCi = process.env.CI === 'true') {
@@ -232,6 +254,7 @@ async function runWave(stages, label, concurrency, npmInvocation, repoRoot) {
 function parseCliArgs(argv) {
   let mode = 'test';
   let noCache = false;
+  let full = false;
   let concurrency = DEFAULT_CONCURRENCY;
 
   for (const arg of argv) {
@@ -239,6 +262,8 @@ function parseCliArgs(argv) {
       mode = arg.slice('--mode='.length).trim();
     } else if (arg === '--no-cache') {
       noCache = true;
+    } else if (arg === '--full') {
+      full = true;
     } else if (arg.startsWith('--concurrency=')) {
       const parsed = Number.parseInt(arg.slice('--concurrency='.length), 10);
       if (Number.isFinite(parsed) && parsed > 0) {
@@ -247,7 +272,7 @@ function parseCliArgs(argv) {
     }
   }
 
-  return { mode, noCache, concurrency };
+  return { mode, noCache, full, concurrency };
 }
 
 async function runWavesSequentially(waves, index, mode, concurrency, npmInvocation, repoRoot) {
@@ -265,23 +290,46 @@ function hasCleanMatchingPushStamp(stampPath, cleanTreeSha) {
   return fs.readFileSync(stampPath, 'utf8').trim() === cleanTreeSha;
 }
 
+function selectVerifyWaves(mode, isCi, full, repoRoot) {
+  const waves = getWavesForMode(mode, isCi);
+  if (mode !== 'push' || full || isCi) {
+    return waves;
+  }
+  const changedFiles = getChangedFilesForPush(repoRoot);
+  if (changedFiles.length === 0) {
+    return waves;
+  }
+  const filtered = filterPushWavesForFiles(waves, changedFiles);
+  const totalSelected = filtered.reduce((sum, wave) => sum + wave.length, 0);
+  console.log(
+    `[verify:push] Changed-area filter: ${changedFiles.length} file(s) -> ${totalSelected} stage(s) (pass --full for all 29).`,
+  );
+  return filtered;
+}
+
+function shouldSkipCachedPush(mode, noCache, isCi, stampPath, cleanTreeSha) {
+  return mode === 'push' && !noCache && !isCi && hasCleanMatchingPushStamp(stampPath, cleanTreeSha);
+}
+
 export async function runVerifySuite({
   mode = 'test',
   noCache = false,
+  full = false,
   concurrency = DEFAULT_CONCURRENCY,
   repoRoot = REPO_ROOT,
   isCi = process.env.CI === 'true',
 } = {}) {
-  const waves = getWavesForMode(mode, isCi);
   const stampPath = path.join(repoRoot, '.git', PUSH_STAMP_FILENAME);
   const cleanTreeSha = mode === 'push' && !isCi ? getCleanHeadTreeSha(repoRoot) : '';
 
-  if (mode === 'push' && !noCache && !isCi && hasCleanMatchingPushStamp(stampPath, cleanTreeSha)) {
+  if (shouldSkipCachedPush(mode, noCache, isCi, stampPath, cleanTreeSha)) {
     console.log(
       `[verify:push] PASSED (cached for tree ${cleanTreeSha.slice(0, 8)} — already verified). Pass --no-cache to re-run.`,
     );
     return true;
   }
+
+  const waves = selectVerifyWaves(mode, isCi, full, repoRoot);
 
   const startedAt = Date.now();
   await runWavesSequentially(waves, 0, mode, concurrency, resolveNpmInvocation(), repoRoot);

@@ -12,12 +12,26 @@ const NULL_SHA = /^0+$/;
 const WEB_ONLY_PREFIXES = ['apps/web/'];
 const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
 const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/'];
+const TEST_ONLY_PREFIXES = [
+  'apps/web/e2e/',
+  'apps/api/test/',
+  'apps/mcp/test/',
+  'packages/shared/test/',
+];
+const TEST_ONLY_FILES = new Set(['apps/web/playwright.config.ts']);
+const TEST_FILE_PATTERN = /\.(?:spec|test|e2e)\.ts$/;
 const API_IMAGE_DOCS = new Set(['AGENTS.md', 'README.md']);
 const API_SHARED_WEB_FILES = new Set(['apps/web/src/styles/_tokens.scss']);
+const VALID_DEPLOY_TARGETS = new Set(['auto', 'api', 'web', 'all']);
 
 const startsWithAny = (file, prefixes) => prefixes.some((prefix) => file.startsWith(prefix));
 
 const isDocsFile = (file) => startsWithAny(file, DOCS_PREFIXES) || file.endsWith('.md');
+
+const isTestOnlyFile = (file) =>
+  startsWithAny(file, TEST_ONLY_PREFIXES) ||
+  TEST_ONLY_FILES.has(file) ||
+  TEST_FILE_PATTERN.test(file);
 
 const shipsInsideApiImage = (file) => file.startsWith('docs/') || API_IMAGE_DOCS.has(file);
 
@@ -30,6 +44,9 @@ function classifyFile(file, mode) {
   if (isDocsFile(file)) {
     return { api: false, web: false };
   }
+  if (mode === CHANGE_MODE.DEPLOY && isTestOnlyFile(file)) {
+    return { api: false, web: false };
+  }
   if (isSharedWebAssetForApi(file)) {
     return { api: true, web: true };
   }
@@ -40,6 +57,23 @@ function classifyFile(file, mode) {
     return { api: true, web: false };
   }
   return { api: true, web: true };
+}
+
+export function applyDeployTargetOverride(areas, target = 'auto') {
+  const normalized = (target || 'auto').trim().toLowerCase();
+  if (!VALID_DEPLOY_TARGETS.has(normalized)) {
+    throw new Error(`Target de deploy inválido: ${target}. Use auto, api, web ou all.`);
+  }
+  if (normalized === 'api') {
+    return { api: true, web: false };
+  }
+  if (normalized === 'web') {
+    return { api: false, web: true };
+  }
+  if (normalized === 'all') {
+    return { api: true, web: true };
+  }
+  return areas;
 }
 
 export function resolveChangedAreas(files, mode = CHANGE_MODE.CI) {
@@ -98,7 +132,24 @@ async function listPushFiles(repo, event, token) {
   return files.length >= COMPARE_FILE_CAP ? [] : files;
 }
 
-async function collectChangedFiles({ eventName, event, repo, token }) {
+async function listWorkflowRunFiles(repo, headSha, token) {
+  const runsUrl = `/repos/${repo}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1`;
+  const runs = await githubGet(runsUrl, token).catch(() => null);
+  const baseSha = runs?.workflow_runs?.[0]?.head_sha;
+  if (!baseSha || NULL_SHA.test(baseSha) || baseSha === headSha) {
+    return [];
+  }
+  const comparison = await githubGet(`/repos/${repo}/compare/${baseSha}...${headSha}`, token).catch(
+    () => null,
+  );
+  if (!comparison || !Array.isArray(comparison.files)) {
+    return [];
+  }
+  const files = comparison.files.map((entry) => entry.filename);
+  return files.length >= COMPARE_FILE_CAP ? [] : files;
+}
+
+export async function collectChangedFiles({ eventName, event, repo, token }) {
   if (eventName === 'pull_request') {
     const files = await listPullRequestFiles(repo, event.pull_request.number, token);
     return files ?? [];
@@ -107,16 +158,18 @@ async function collectChangedFiles({ eventName, event, repo, token }) {
     return listPushFiles(repo, event, token);
   }
   if (eventName === 'workflow_run' && event.workflow_run?.head_sha) {
-    const commit = await githubGet(`/repos/${repo}/commits/${event.workflow_run.head_sha}`, token);
-    const files = (commit.files ?? []).map((entry) => entry.filename);
-    return files.length >= COMPARE_FILE_CAP ? [] : files;
+    return listWorkflowRunFiles(repo, event.workflow_run.head_sha, token);
   }
   return [];
 }
 
+function readOption(argv, prefix, fallback) {
+  const arg = argv.find((entry) => entry.startsWith(prefix));
+  return arg?.slice(prefix.length) ?? fallback;
+}
+
 function readMode(argv) {
-  const modeArg = argv.find((arg) => arg.startsWith('--mode='));
-  const mode = modeArg?.slice('--mode='.length) ?? CHANGE_MODE.CI;
+  const mode = readOption(argv, '--mode=', CHANGE_MODE.CI);
   if (!Object.values(CHANGE_MODE).includes(mode)) {
     throw new Error(`Modo desconhecido: ${mode}`);
   }
@@ -124,17 +177,26 @@ function readMode(argv) {
 }
 
 async function runCli() {
-  const mode = readMode(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const mode = readMode(argv);
+  const target = readOption(argv, '--target=', 'auto');
   const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  const files = await collectChangedFiles({
-    eventName: process.env.GITHUB_EVENT_NAME,
-    event,
-    repo: process.env.GITHUB_REPOSITORY,
-    token: process.env.GITHUB_TOKEN,
-  });
-  const areas = resolveChangedAreas(files, mode);
+  const files =
+    mode === CHANGE_MODE.DEPLOY && target !== 'auto'
+      ? []
+      : await collectChangedFiles({
+          eventName: process.env.GITHUB_EVENT_NAME,
+          event,
+          repo: process.env.GITHUB_REPOSITORY,
+          token: process.env.GITHUB_TOKEN,
+        });
+  const baseAreas = resolveChangedAreas(files, mode);
+  const areas =
+    mode === CHANGE_MODE.DEPLOY ? applyDeployTargetOverride(baseAreas, target) : baseAreas;
   const lines = [`api=${areas.api}`, `web=${areas.web}`];
-  console.log(`[ci-changed-areas] ${files.length} arquivos (${mode}): ${lines.join(' ')}`);
+  console.log(
+    `[ci-changed-areas] ${files.length} arquivos (${mode}, target=${target}): ${lines.join(' ')}`,
+  );
   fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
 }
 

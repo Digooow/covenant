@@ -186,15 +186,16 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
     const refreshCreate = jest.fn();
 
     const redisStore = new Map<string, string>();
-    const setStringEx = jest.fn((key: string, _ttl: number, value: string) => {
-      redisStore.set(key, value);
-      return Promise.resolve();
+    const incrementCounterWithTtl = jest.fn((key: string) => {
+      const next = Number(redisStore.get(key) ?? '0') + 1;
+      redisStore.set(key, String(next));
+      return Promise.resolve(next);
     });
     const redisMock = {
       getString: jest.fn((key: string) =>
         Promise.resolve(redisStore.get(key) ?? null),
       ),
-      setStringEx,
+      incrementCounterWithTtl,
       delKeys: jest.fn((...keys: string[]) => {
         for (const key of keys) {
           redisStore.delete(key);
@@ -234,10 +235,13 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
     ).rejects.toThrow(UnauthorizedException);
     const elapsedMs = performance.now() - startedAt;
     expect(elapsedMs).toBeGreaterThanOrEqual(5);
-    expect(setStringEx).toHaveBeenCalledWith(
+    expect(incrementCounterWithTtl).toHaveBeenCalledWith(
       expect.stringMatching(/^login_fail:/),
       300,
-      '1',
+    );
+    expect(incrementCounterWithTtl).toHaveBeenCalledWith(
+      expect.stringMatching(/^login_fail_email:/),
+      300,
     );
 
     const validHash = await argon2.hash('correct-password-123', {
@@ -271,6 +275,14 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
   it('invalidates a 6-digit OTP after 3 failed attempts and enforces single-use consumption', async () => {
     const redisStore = new Map<string, string>();
     const redisMock = {
+      getString: jest.fn((key: string) =>
+        Promise.resolve(redisStore.get(key) ?? null),
+      ),
+      incrementCounterWithTtl: jest.fn((key: string) => {
+        const next = Number(redisStore.get(key) ?? '0') + 1;
+        redisStore.set(key, String(next));
+        return Promise.resolve(next);
+      }),
       setJsonEx: jest.fn((key: string, _ttl: number, value: unknown) => {
         redisStore.set(key, JSON.stringify(value));
         return Promise.resolve();
@@ -727,10 +739,11 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
       otpService.verifyAndConsumeOtp('verify', 'race@example.com', wrongCode),
+      otpService.verifyAndConsumeOtp('verify', 'race@example.com', issued.code),
     ]);
 
-    expect(concurrentResults).toEqual([false, false, false]);
-    expect(incrementCounterWithTtl).toHaveBeenCalledTimes(3);
+    expect(concurrentResults).toEqual([false, false, false, false]);
+    expect(incrementCounterWithTtl).toHaveBeenCalledTimes(4);
     expect(delKeys).toHaveBeenCalled();
     expect(
       await otpService.verifyAndConsumeOtp(
@@ -754,6 +767,11 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
       getJson: jest.fn((key: string) => {
         const raw = redisStore.get(key);
         return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
+      }),
+      incrementCounterWithTtl: jest.fn((key: string) => {
+        const next = Number(redisStore.get(key) ?? '0') + 1;
+        redisStore.set(key, String(next));
+        return Promise.resolve(next);
       }),
       delKeys: jest.fn((...keys: string[]) => {
         let count = 0;
@@ -797,6 +815,7 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
 
     const prismaMock = {
       account: { delete: accountDelete },
+      book: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
 
     const delKeys = jest.fn((...keys: string[]) => {

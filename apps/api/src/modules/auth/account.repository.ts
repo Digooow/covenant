@@ -178,25 +178,10 @@ export class AccountRepository {
   }
 
   async findBookContentKeysByAccount(accountId: string): Promise<string[]> {
-    const delegate = (
-      this.prisma as unknown as {
-        book?: {
-          findMany: (args: {
-            where: { authorAccountId: string; id?: { gt: string } };
-            select: { id: true; contentKey: true };
-            orderBy: { id: 'asc' };
-            take: number;
-          }) => Promise<Array<{ id: string; contentKey: string }>>;
-        };
-      }
-    ).book;
-    if (!delegate || typeof delegate.findMany !== 'function') {
-      return [];
-    }
     // Paginado: com `take: 200` fixo, os objetos S3 dos livros além do 200º
     // ficavam órfãos depois da exclusão LGPD.
     const collect = async (after?: string): Promise<string[]> => {
-      const rows = await delegate.findMany({
+      const rows = await this.prisma.book.findMany({
         where: {
           authorAccountId: accountId,
           ...(after && { id: { gt: after } }),

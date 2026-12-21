@@ -1,0 +1,56 @@
+{
+  "skinToneHex": {
+    "porcelain": "#f1c9a5",
+    "sand": "#e0a878",
+    "ochre": "#c98b5b",
+    "bronze": "#a56a3f",
+    "umber": "#7a4a2c",
+    "ebony": "#4e2e1d"
+  },
+  "hairColorHex": {
+    "obsidian": "#2d150f",
+    "chestnut": "#8b5a34",
+    "copper": "#d98a2b",
+    "wheat": "#e6c277",
+    "ash": "#aea99d",
+    "indigo": "#3a419a"
+  },
+  "skinToneLabels": {
+    "porcelain": "Porcelana",
+    "sand": "Areia",
+    "ochre": "Ocre",
+    "bronze": "Bronze",
+    "umber": "Terra",
+    "ebony": "Ébano"
+  },
+  "hairColorLabels": {
+    "obsidian": "Obsidiana",
+    "chestnut": "Castanho",
+    "copper": "Cobre",
+    "wheat": "Trigo",
+    "ash": "Cinza",
+    "indigo": "Índigo"
+  },
+  "hairStyleLabels": {
+    "short": "Curto",
+    "long": "Longo",
+    "braid": "Coque",
+    "curly": "Solto",
+    "hooded": "Capuz",
+    "shaved": "Raspado"
+  },
+  "outfitStyleLabels": {
+    "tunic": "Túnica",
+    "cloak": "Patrulheiro",
+    "apron": "Avental",
+    "vest": "Colete",
+    "original": "Original do modelo"
+  },
+  "showcaseClips": [
+    ["idle", "Parado"],
+    ["walk", "Andar"],
+    ["run", "Correr"],
+    ["sword_idle", "Guarda"],
+    ["spell_cast", "Magia"]
+  ]
+}

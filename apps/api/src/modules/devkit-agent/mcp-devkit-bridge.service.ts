@@ -1,13 +1,21 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { StructuredToolInterface } from '@langchain/core/tools';
-import { Inject, Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { findRepoRoot } from '@covenant/mcp/server';
-import type {
-  DevkitMcpPromptDescriptor,
-  DevkitMcpResourceDescriptor,
-  DevkitMcpToolDescriptor,
+import {
+  DEVKIT_SENSITIVE_MCP_TOOLS,
+  type DevkitMcpPromptDescriptor,
+  type DevkitMcpResourceDescriptor,
+  type DevkitMcpToolDescriptor,
+  type DevkitMcpToolName,
 } from '@covenant/shared';
 import {
   TELEMETRY_METRICS_PORT,
@@ -30,23 +38,16 @@ export interface McpResourceSnapshot {
   readonly text: string;
 }
 
-export function isSensitiveDevkitToolCall(
-  toolName: string,
-  args: Record<string, unknown>,
-): boolean {
-  if (toolName === 'run_workspace_check') {
-    return true;
-  }
-  if (toolName === 'generate_procedural_texture') {
-    const targetPath = args['outputRelativePath'];
-    return typeof targetPath === 'string' && targetPath.trim().length > 0;
-  }
-  return false;
+export function isSensitiveDevkitToolCall(toolName: string): boolean {
+  return DEVKIT_SENSITIVE_MCP_TOOLS.includes(toolName as DevkitMcpToolName);
 }
 
 @Injectable()
 export class McpDevkitBridgeService implements OnModuleDestroy {
-  private readonly transportMode: 'in-memory' | 'stdio';
+  private readonly logger = new Logger(McpDevkitBridgeService.name);
+  private readonly configuredMode: 'in-memory' | 'stdio';
+  private activeMode: 'in-memory' | 'stdio';
+  private readonly isProduction: boolean;
   private readonly toolTimeoutMs: number;
   private readonly repoRoot: string;
   private sessionPromise: Promise<McpSessionHandle> | null = null;
@@ -57,13 +58,16 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
-    this.transportMode = config.get('MCP_TRANSPORT_MODE', { infer: true });
+    this.configuredMode = config.get('MCP_TRANSPORT_MODE', { infer: true });
+    this.activeMode = this.configuredMode;
+    this.isProduction =
+      config.get('NODE_ENV', { infer: true }) === 'production';
     this.toolTimeoutMs = config.get('MCP_TOOL_TIMEOUT_MS', { infer: true });
     this.repoRoot = findRepoRoot(process.cwd());
   }
 
   getTransportMode(): 'in-memory' | 'stdio' {
-    return this.transportMode;
+    return this.activeMode;
   }
 
   async getLangChainTools(): Promise<StructuredToolInterface[]> {
@@ -129,7 +133,7 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
       callFn: () => Promise<string>,
     ) => this.invokeToolWithTelemetry(toolName, callFn);
 
-    if (this.transportMode === 'stdio') {
+    if (this.configuredMode === 'stdio') {
       const cliEntry = path.join(
         this.repoRoot,
         'apps',
@@ -138,13 +142,23 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
         'index.js',
       );
       if (fs.existsSync(cliEntry)) {
+        this.activeMode = 'stdio';
         return createStdioMcpSession({
           repoRoot: this.repoRoot,
           cliEntry,
           invokeWithTelemetry,
         });
       }
+      if (this.isProduction) {
+        return Promise.reject(
+          new Error(`MCP_STDIO_ENTRY_MISSING: ${cliEntry}`),
+        );
+      }
+      this.logger.warn(
+        `MCP_STDIO_FALLBACK_IN_MEMORY: ${cliEntry} ausente; operando em memória.`,
+      );
     }
+    this.activeMode = 'in-memory';
     return createInMemoryMcpSession({
       repoRoot: this.repoRoot,
       invokeWithTelemetry,
@@ -166,7 +180,7 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
         stage: 'mcp',
         outcome: 'ok',
         durationMs: Date.now() - started,
-        provider: this.transportMode,
+        provider: this.activeMode,
       });
       return output;
     } catch (error) {
@@ -174,7 +188,7 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
         stage: 'mcp',
         outcome: 'error',
         durationMs: Date.now() - started,
-        provider: this.transportMode,
+        provider: this.activeMode,
       });
       throw error;
     }

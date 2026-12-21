@@ -44,6 +44,7 @@ describe('EmailNotificationsConsumerService', () => {
       {
         acquireIdempotencyLock,
         releaseIdempotencyLock,
+        incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
       } as unknown as RedisService,
       crypto,
       { sendNotification } as unknown as MailService,
@@ -132,6 +133,7 @@ describe('EmailNotificationsConsumerService', () => {
       {
         acquireIdempotencyLock,
         releaseIdempotencyLock,
+        incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
       } as unknown as RedisService,
       crypto,
       { sendNotification } as unknown as MailService,

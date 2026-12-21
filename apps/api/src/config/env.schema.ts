@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  validateCorsOrigins,
   validateS3Env,
   validateUnpooledDatabaseUrl,
 } from './env-refinements.util';
@@ -73,6 +74,8 @@ const ApiEnvSchema = z
       .string()
       .min(1)
       .default('http://localhost:4200,http://127.0.0.1:4200'),
+    COVENANT_PHASE: z.string().optional().default(''),
+    PRISMA_QUERY_TELEMETRY: BooleanFalseDefaultSchema,
     APP_ENCRYPTION_KEY: z.string().min(32),
     SESSION_TTL_SEC: z.coerce.number().int().min(60).max(86400).default(900),
     REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
@@ -182,6 +185,7 @@ const ApiEnvSchema = z
     MCP_TRANSPORT_MODE: z.enum(['in-memory', 'stdio']).default('in-memory'),
   })
   .superRefine((env, ctx) => {
+    validateCorsOrigins(env.CORS_ORIGINS, ctx);
     validateCookieAndTransportEnv(env, ctx);
     validateS3Env(env, ctx);
     validateUnpooledDatabaseUrl(env.DATABASE_URL_UNPOOLED, ctx);

@@ -16,11 +16,11 @@ export function buildPendingApprovalPayload(
     return {
       toolName: tc.name,
       argsPreview: args,
-      requiresApproval: isSensitiveDevkitToolCall(tc.name, args),
+      requiresApproval: isSensitiveDevkitToolCall(tc.name),
     };
   });
   const firstSensitive = allCalls.find((tc) =>
-    isSensitiveDevkitToolCall(tc.name, tc.args as Record<string, unknown>),
+    isSensitiveDevkitToolCall(tc.name),
   );
   const toolName = firstSensitive?.name ?? 'run_workspace_check';
   const argsPreview = (firstSensitive?.args ?? {}) as Record<string, unknown>;

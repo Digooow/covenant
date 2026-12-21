@@ -140,4 +140,30 @@ describe('PasskeyRepository (Prisma isolation & explicit take limits)', () => {
     ).toBe('not_found');
     expect(noAccount.tx.account.findUnique).not.toHaveBeenCalled();
   });
+
+  it('enforces monotonic counter updates and allows counter=0 authenticators', async () => {
+    const updateMany = jest
+      .fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 1 });
+    const repo = new PasskeyRepository({
+      accountPasskey: { updateMany },
+    } as unknown as PrismaService);
+    const now = new Date('2026-12-20T12:00:00.000Z');
+
+    await expect(repo.updateUsage(passkeyId, 7, now)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: passkeyId, counter: { lt: 7 } },
+      data: { counter: 7, lastUsedAt: now },
+    });
+
+    await expect(repo.updateUsage(passkeyId, 6, now)).resolves.toBe(false);
+
+    await expect(repo.updateUsage(passkeyId, 0, now)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenNthCalledWith(3, {
+      where: { id: passkeyId, counter: 0 },
+      data: { counter: 0, lastUsedAt: now },
+    });
+  });
 });

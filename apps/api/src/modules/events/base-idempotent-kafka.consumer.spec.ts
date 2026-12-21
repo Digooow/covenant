@@ -147,6 +147,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       {
         acquireIdempotencyLock,
         releaseIdempotencyLock,
+        incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
       } as unknown as RedisService,
       { get: jest.fn(() => 'test') } as unknown as ConfigService<
         ApiEnvConfig,
@@ -266,6 +267,46 @@ describe('BaseIdempotentKafkaConsumer', () => {
       ).rejects.toThrow('dlq down');
       expect(redis.releaseIdempotencyLock).toHaveBeenCalledTimes(
         KAFKA_MAX_PROCESS_ATTEMPTS,
+      );
+    });
+
+    it('falls back to a bounded local counter and still routes poison pills to DLQ when Redis counter fails', async () => {
+      const publishDlq = jest.fn().mockResolvedValue(undefined);
+      const releaseIdempotencyLock = jest.fn().mockResolvedValue(undefined);
+      const logger = new StructuredLoggerService();
+      const emitEvent = jest.spyOn(logger, 'emitEvent').mockImplementation();
+      const consumer = new DummyKafkaConsumer(
+        { createConsumer: jest.fn(), publishDlq } as unknown as KafkaService,
+        {
+          acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
+          releaseIdempotencyLock,
+          incrementCounterWithTtl: jest
+            .fn()
+            .mockRejectedValue(new Error('redis down')),
+        } as unknown as RedisService,
+        { get: jest.fn(() => 'test') } as unknown as ConfigService<
+          ApiEnvConfig,
+          true
+        >,
+        logger,
+        () => {
+          throw new Error('poison event');
+        },
+      );
+
+      for (let attempt = 1; attempt < KAFKA_MAX_PROCESS_ATTEMPTS; attempt++) {
+        await expect(
+          consumer.handleRawMessage('covenant.test.events.v1', raw),
+        ).rejects.toThrow('poison event');
+      }
+      await expect(
+        consumer.handleRawMessage('covenant.test.events.v1', raw),
+      ).resolves.toBe('dlq');
+      expect(publishDlq).toHaveBeenCalledTimes(1);
+      expect(emitEvent).toHaveBeenCalledWith(
+        'warn',
+        expect.stringContaining('local fallback'),
+        expect.objectContaining({ errorCode: 'KAFKA_RETRY_COUNTER_FALLBACK' }),
       );
     });
   });

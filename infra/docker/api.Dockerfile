@@ -1,10 +1,12 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-slim AS builder
+FROM node:22-slim AS base
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
+
+FROM base AS builder
 
 WORKDIR /app
 
@@ -14,7 +16,12 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/mcp/package.json apps/mcp/
 
-RUN npm ci --workspace=@covenant/shared --workspace=@covenant/mcp --workspace=covenant-api --include-workspace-root
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci \
+    --workspace=@covenant/shared \
+    --workspace=@covenant/mcp \
+    --workspace=covenant-api \
+    --include-workspace-root
 
 COPY packages/shared/ packages/shared/
 COPY apps/mcp/ apps/mcp/
@@ -25,11 +32,7 @@ RUN npm run build:shared \
   && npx --workspace=covenant-api prisma generate \
   && npm run build:api
 
-FROM node:22-slim AS prod-deps
-
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+FROM base AS prod-deps
 
 WORKDIR /app
 
@@ -38,23 +41,28 @@ COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/mcp/package.json apps/mcp/
+
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --omit=dev \
+    --workspace=@covenant/shared \
+    --workspace=@covenant/mcp \
+    --workspace=covenant-api \
+    --include-workspace-root
+
 COPY apps/api/prisma/ apps/api/prisma/
 
-RUN npm ci --omit=dev \
-  --workspace=@covenant/shared \
-  --workspace=@covenant/mcp \
-  --workspace=covenant-api \
-  --include-workspace-root \
-  && npm install --prefix /opt/prisma --no-save prisma@6.19.3 \
-  && /opt/prisma/node_modules/.bin/prisma generate --schema=apps/api/prisma/schema.prisma \
-  && npm cache clean --force
+RUN ./node_modules/.bin/prisma generate --schema=apps/api/prisma/schema.prisma \
+  && rm -rf \
+    /app/node_modules/prisma \
+    /app/node_modules/@prisma/engines \
+    /app/node_modules/effect \
+    /app/node_modules/fast-check \
+    /app/node_modules/typescript \
+    /app/node_modules/@types
 
-FROM node:22-slim AS runner
+FROM base AS runner
 
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/* \
-  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 ENV NODE_ENV=production

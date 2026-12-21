@@ -270,7 +270,7 @@ O serviço `datadog-agent` (`gcr.io/datadoghq/agent:7`) já vem orquestrado em [
 | **`REQ-SEC-18` (Opt-in LGPD)** | `WebTelemetryService` e `GlobalErrorHandler` não enviam amostras RUM nem relatórios de crash enquanto `PrivacyConsentStore.optionalTelemetryEnabled()` for `false`. |
 | **`REQ-SEC-19` (TTL / Retenção)** | Retenção automática configurada no Prometheus (`15d`), Tempo (`72h`) e Loki (`720h` / `30 dias` via `compactor`). |
 | **`REQ-SEC-21` (Alertas)** | `alerts.yml` provisionado no Prometheus cobrindo erros 5xx, latência p95, DLQ Kafka, queda de PostgreSQL/Redis, cache hit ratio e pico de crashes UI. |
-| **`REQ-SEC-23` (Acesso restrito)** | Todos os binds de observabilidade escutam somente em `127.0.0.1`; **Grafana** bloqueia acesso anônimo (`GF_AUTH_ANONYMOUS_ENABLED=false`) e cadastro público (`GF_USERS_ALLOW_SIGN_UP=false`), exigindo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` do `.env`; `GET /api/v1/system/telemetry` exige RBAC `MODERATOR`/`ADMIN` + escopo `ops:audit`. |
+| **`REQ-SEC-23` (Acesso restrito)** | Todos os binds de observabilidade escutam somente em `127.0.0.1`; **Grafana** bloqueia acesso anônimo (`GF_AUTH_ANONYMOUS_ENABLED=false`) e cadastro público (`GF_USERS_ALLOW_SIGN_UP=false`), exigindo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` do `.env`; `GET /api/v1/admin/telemetry` exige RBAC `ADMIN` + escopo `ops:admin` + `AdminMfaGuard` (a rota antiga `/api/v1/system/telemetry` foi removida). |
 | **`REQ-SEC-33` (Anti-SSRF)** | `assertSafeOutboundUrl` pós-DNS com `redirect: 'error'` nos fetches externos (Google OAuth, Resend); sem destino externo de erros desde a remoção do Sentry. |
 
 ### 5.2. Mapa de Portas Locais (`127.0.0.1`)

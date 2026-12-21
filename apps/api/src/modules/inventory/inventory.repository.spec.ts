@@ -50,15 +50,18 @@ describe('InventoryRepository', () => {
     );
   });
 
-  it('dá o kit inicial quando consegue marcar o personagem', async () => {
+  it('dá o kit inicial quando consegue marcar o personagem e devolve versão real', async () => {
     mockInteractiveTransaction(prisma);
     prisma.character.updateMany.mockResolvedValue({ count: 1 });
     prisma.inventoryItem.createMany.mockResolvedValue({ count: 4 });
+    prisma.character.findUnique.mockResolvedValue({
+      inventoryVersion: 1,
+    } as never);
     const entries = buildStarterInventory('settler');
 
     await expect(
       repository.grantStarterKitOnce(CHARACTER_ID, entries),
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ granted: true, version: 1 });
 
     expect(prisma.character.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -69,16 +72,19 @@ describe('InventoryRepository', () => {
     expect(created?.data).toHaveLength(entries.length);
   });
 
-  it('não duplica o kit quando outra leitura já marcou', async () => {
+  it('não duplica o kit quando outra leitura já marcou e retorna versão atual do banco', async () => {
     mockInteractiveTransaction(prisma);
     prisma.character.updateMany.mockResolvedValue({ count: 0 });
+    prisma.character.findUnique.mockResolvedValue({
+      inventoryVersion: 1,
+    } as never);
 
     await expect(
       repository.grantStarterKitOnce(
         CHARACTER_ID,
         buildStarterInventory('harbor'),
       ),
-    ).resolves.toBe(false);
+    ).resolves.toEqual({ granted: false, version: 1 });
     expect(prisma.inventoryItem.createMany).not.toHaveBeenCalled();
   });
 });

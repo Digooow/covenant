@@ -7,6 +7,8 @@ import {
 } from '@covenant/shared';
 import { RedisService } from '../../infra/redis.service';
 import {
+  LEAVE_CONNECTION_LUA_SCRIPT,
+  REGISTER_CONNECTION_LUA_SCRIPT,
   REMOVE_PRESENCE_LUA_SCRIPT,
   SNAPSHOT_PRESENCE_LUA_SCRIPT,
   UPSERT_PRESENCE_LUA_SCRIPT,
@@ -19,6 +21,13 @@ export function buildPresenceKeys(
 ): readonly [string, string] {
   const base = `world:presence:{${mapId}}`;
   return [base, `${base}:seen`];
+}
+
+export function buildPresenceConnectionKey(
+  mapId: WorldMapId,
+  accountId: string,
+): string {
+  return `world:presence:{${mapId}}:conns:${accountId}`;
 }
 
 function parseAvatarState(raw: unknown): WorldAvatarState | null {
@@ -80,5 +89,37 @@ export class WorldPresenceStore {
       buildPresenceKeys(mapId),
       [accountId],
     );
+  }
+
+  async registerConnection(
+    mapId: WorldMapId,
+    accountId: string,
+    connectionId: string,
+    nowMs: number,
+  ): Promise<void> {
+    await this.redis.evalScript(
+      'world_presence_register_conn',
+      REGISTER_CONNECTION_LUA_SCRIPT,
+      [buildPresenceConnectionKey(mapId, accountId)],
+      [connectionId, String(nowMs), String(PRESENCE_TTL_MS)],
+    );
+  }
+
+  async unregisterConnectionAndRemoveIfLast(
+    mapId: WorldMapId,
+    accountId: string,
+    connectionId: string,
+    nowMs: number,
+  ): Promise<boolean> {
+    const remaining = await this.redis.evalScript(
+      'world_presence_leave_conn',
+      LEAVE_CONNECTION_LUA_SCRIPT,
+      [
+        ...buildPresenceKeys(mapId),
+        buildPresenceConnectionKey(mapId, accountId),
+      ],
+      [connectionId, accountId, String(nowMs), String(PRESENCE_TTL_MS)],
+    );
+    return Number(remaining) === 0;
   }
 }

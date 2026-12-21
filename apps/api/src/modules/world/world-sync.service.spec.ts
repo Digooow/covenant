@@ -1,3 +1,4 @@
+import type { ConfigService } from '@nestjs/config';
 import {
   DEFAULT_WORLD_MAP_ID,
   WORLD_SYNC_LIMITS,
@@ -8,6 +9,7 @@ import {
   spawnPointFor,
   worldSpawnPosition,
 } from '@covenant/shared';
+import type { ApiEnvConfig } from '../../config/env.schema';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldLastPositionStore } from './world-last-position.store';
 import type { WorldPresenceStore } from './world-presence.store';
@@ -33,7 +35,8 @@ function buildIntent(seq: number, x: number): WorldMoveIntent {
   };
 }
 
-function createService() {
+function createService(multiReplicaEnabled = false) {
+  const activeConns = new Map<string, Set<string>>();
   const presence = {
     upsert: jest.fn().mockResolvedValue(undefined),
     snapshot: jest.fn().mockResolvedValue([
@@ -59,18 +62,43 @@ function createService() {
       },
     ]),
     remove: jest.fn().mockResolvedValue(undefined),
+    registerConnection: jest.fn(
+      (mapId: string, accountId: string, connId: string) => {
+        const key = `${mapId}:${accountId}`;
+        const set = activeConns.get(key) ?? new Set<string>();
+        set.add(connId);
+        activeConns.set(key, set);
+        return Promise.resolve();
+      },
+    ),
+    unregisterConnectionAndRemoveIfLast: jest.fn(
+      (mapId: string, accountId: string, connId: string) => {
+        const key = `${mapId}:${accountId}`;
+        const set = activeConns.get(key);
+        set?.delete(connId);
+        if (set && set.size > 0) {
+          return Promise.resolve(false);
+        }
+        activeConns.delete(key);
+        return Promise.resolve(true);
+      },
+    ),
   };
   const logger = { emitEvent: jest.fn() };
   const lastPositions = {
     read: jest.fn().mockResolvedValue(null),
     save: jest.fn().mockResolvedValue(undefined),
   };
+  const config = {
+    get: jest.fn(() => multiReplicaEnabled),
+  } as unknown as ConfigService<ApiEnvConfig, true>;
   const service = new WorldSyncService(
     presence as unknown as WorldPresenceStore,
     lastPositions as unknown as WorldLastPositionStore,
     logger as unknown as StructuredLoggerService,
+    config,
   );
-  return { service, presence, logger, lastPositions };
+  return { service, presence, logger, lastPositions, config };
 }
 
 describe('WorldSyncService (sincronização autoritativa)', () => {
@@ -306,5 +334,41 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
       mapId: MAP_ID,
     });
     expect(presence.remove).toHaveBeenCalledWith(MAP_ID, ACCOUNT.accountId);
+  });
+
+  it('keeps presence across replicas when WS_REDIS_ADAPTER is enabled until the last replica disconnects', async () => {
+    const shared = createService(true);
+    const replicaA = shared.service;
+    const replicaB = new WorldSyncService(
+      shared.presence as unknown as WorldPresenceStore,
+      shared.lastPositions as unknown as WorldLastPositionStore,
+      shared.logger as unknown as StructuredLoggerService,
+      shared.config,
+    );
+
+    await replicaA.join('repA-tab1', ACCOUNT, MAP_ID, 1_000);
+    await replicaB.join('repB-tab1', ACCOUNT, MAP_ID, 1_100);
+    expect(shared.presence.registerConnection).toHaveBeenCalledTimes(2);
+
+    await expect(replicaA.leave('repA-tab1', 2_000)).resolves.toBeNull();
+    expect(shared.presence.remove).not.toHaveBeenCalled();
+
+    await expect(replicaB.leave('repB-tab1', 2_500)).resolves.toEqual({
+      accountId: ACCOUNT.accountId,
+      mapId: MAP_ID,
+    });
+    expect(
+      shared.presence.unregisterConnectionAndRemoveIfLast,
+    ).toHaveBeenCalledTimes(2);
+
+    shared.presence.unregisterConnectionAndRemoveIfLast.mockRejectedValueOnce(
+      new Error('redis down'),
+    );
+    await replicaA.join('repA-tab2', ACCOUNT, MAP_ID, 3_000);
+    await expect(replicaA.leave('repA-tab2', 3_500)).resolves.toEqual({
+      accountId: ACCOUNT.accountId,
+      mapId: MAP_ID,
+    });
+    expect(shared.logger.emitEvent).toHaveBeenCalled();
   });
 });

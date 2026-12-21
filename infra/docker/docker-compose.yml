@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     container_name: covenant-postgres
     restart: unless-stopped
     environment:
@@ -21,7 +21,7 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: covenant-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
@@ -39,7 +39,7 @@ services:
       start_period: 5s
 
   redpanda:
-    image: redpandadata/redpanda:v24.2.4
+    image: redpandadata/redpanda:v24.2.4@sha256:9b91885f3add2d9033724fad39f9dda3b0adda8084edcb57aa08d21f2868b6b6
     container_name: covenant-redpanda
     restart: unless-stopped
     command:
@@ -67,7 +67,7 @@ services:
       start_period: 15s
 
   redpanda-console:
-    image: redpandadata/console:v2.7.2
+    image: redpandadata/console:v2.7.2@sha256:4e3c580f8172a2de5a680ec7924bf70537a886774d6d956beeb0fb7a0b73802e
     container_name: covenant-redpanda-console
     restart: unless-stopped
     depends_on:
@@ -81,9 +81,15 @@ services:
       - no-new-privileges:true
     mem_limit: 256m
     cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/admin/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
   minio:
-    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
     container_name: covenant-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -106,7 +112,7 @@ services:
       start_period: 10s
 
   minio-init:
-    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
     container_name: covenant-minio-init
     restart: "no"
     depends_on:
@@ -130,7 +136,7 @@ services:
         mc ls local
 
   mailpit:
-    image: axllent/mailpit:v1.22
+    image: axllent/mailpit:v1.22@sha256:f7f7c31de4de59540ad6515a0ca057a77525bca2069b6e747d873ca66c10fe08
     container_name: covenant-mailpit
     restart: unless-stopped
     environment:
@@ -152,7 +158,7 @@ services:
       start_period: 5s
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.114.0
+    image: otel/opentelemetry-collector-contrib:0.114.0@sha256:37fa87091cfaaec7234a27e4e395a40c31c2bfaea97a349a4afef6d9e9681197
     container_name: covenant-otel-collector
     restart: unless-stopped
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
@@ -179,7 +185,7 @@ services:
       start_period: 10s
 
   prometheus:
-    image: prom/prometheus:v3.0.1
+    image: prom/prometheus:v3.0.1@sha256:565ee86501224ebbb98fc10b332fa54440b100469924003359edf49cbce374bd
     container_name: covenant-prometheus
     restart: unless-stopped
     command:
@@ -206,7 +212,7 @@ services:
       start_period: 10s
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.16.0
+    image: prometheuscommunity/postgres-exporter:v0.16.0@sha256:6999a7657e2f2fb0ca6ebf417213eebf6dc7d21b30708c622f6fcb11183a2bb0
     container_name: covenant-postgres-exporter
     restart: unless-stopped
     depends_on:
@@ -230,7 +236,7 @@ services:
       start_period: 10s
 
   redis-exporter:
-    image: oliver006/redis_exporter:v1.66.0
+    image: oliver006/redis_exporter:v1.66.0@sha256:d98e6db8094f491b95791e9f776b0ba30a20aeacb90e18334935d5e51bf2e6a1
     container_name: covenant-redis-exporter
     restart: unless-stopped
     depends_on:
@@ -252,7 +258,7 @@ services:
       start_period: 10s
 
   loki:
-    image: grafana/loki:3.2.1
+    image: grafana/loki:3.2.1@sha256:09a53b4a4ff81ffcd8f13886df19d33fac7a8d3aaf952e3c7e66cbade5b2fc31
     container_name: covenant-loki
     restart: unless-stopped
     command: ["-config.file=/etc/loki/local-config.yaml"]
@@ -273,7 +279,7 @@ services:
       start_period: 15s
 
   promtail:
-    image: grafana/promtail:3.2.1
+    image: grafana/promtail:3.2.1@sha256:bf617e9d67e80247a59f717f9c1ad388d7d32dc0a1d29abd5799516d15e0a9b5
     container_name: covenant-promtail
     restart: unless-stopped
     command: ["-config.file=/etc/promtail/config.yml"]
@@ -287,9 +293,15 @@ services:
       - no-new-privileges:true
     mem_limit: 128m
     cpus: 0.25
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9080/metrics >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   tempo:
-    image: grafana/tempo:2.6.1
+    image: grafana/tempo:2.6.1@sha256:ef4384fce6e8ad22b95b243d8fc165628cda655376fd50e7850536ad89d71d50
     container_name: covenant-tempo
     restart: unless-stopped
     command: ["-config.file=/etc/tempo.yaml"]
@@ -310,7 +322,7 @@ services:
       start_period: 15s
 
   grafana:
-    image: grafana/grafana:11.3.1
+    image: grafana/grafana:11.3.1@sha256:fa801ab6e1ae035135309580891e09f7eb94d1abdbd2106bdc288030b028158c
     container_name: covenant-grafana
     restart: unless-stopped
     depends_on:
@@ -344,7 +356,7 @@ services:
       start_period: 15s
 
   datadog-agent:
-    image: gcr.io/datadoghq/agent:7
+    image: gcr.io/datadoghq/agent:7@sha256:812f79018cac95a50f9975b5e91731da40b173f31a26df05c785acb47b83d628
     container_name: covenant-datadog-agent
     profiles: ["datadog"]
     restart: unless-stopped
@@ -368,11 +380,19 @@ services:
       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
     mem_limit: 512m
     cpus: 0.5
+    healthcheck:
+      test: ["CMD", "agent", "health", "-t", "5"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 
   api:
     build:
       context: ../..
       dockerfile: infra/docker/api.Dockerfile
+      args:
+        INCLUDE_DEVKIT_DOCS: ${DEVKIT_AGENT_ENABLED:-false}
     image: covenant-api:local
     container_name: covenant-api
     profiles: ["app"]

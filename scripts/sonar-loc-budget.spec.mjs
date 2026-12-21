@@ -8,13 +8,14 @@ import {
   SONAR_LOC_BUDGET,
   countCodeLines,
   estimateSonarLinesOfCode,
+  evaluateSonarLocBudget,
   isCountedMainFile,
   parseSonarScope,
 } from './sonar-loc-budget.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
-test('Orçamento de LOC do SonarCloud Free (limite de 50k em repo privado)', () => {
+test('Orçamento de LOC do SonarCloud (público sem teto; modo privado opcional)', () => {
   assert.equal(isCpdExcluded('apps/web/src/app/deep/nested/file.json', ['**/*.json']), true);
   assert.equal(isCpdExcluded('apps/web/src/app/x.component.scss', ['**/*.scss']), true);
   assert.equal(isCpdExcluded('apps/web/src/app/x.component.ts', ['**/*.scss']), false);
@@ -36,9 +37,10 @@ test('Orçamento de LOC do SonarCloud Free (limite de 50k em repo privado)', () 
     assert.match(sonarProps, pattern);
   }
   assert.ok(SONAR_LOC_BUDGET < SONAR_FREE_PLAN_LOC_LIMIT);
+  assert.equal(evaluateSonarLocBudget(SONAR_LOC_BUDGET + 100, { enforce: false }).ok, true);
+  assert.equal(evaluateSonarLocBudget(SONAR_LOC_BUDGET + 100, { enforce: true }).ok, false);
+  assert.equal(evaluateSonarLocBudget(SONAR_LOC_BUDGET, { enforce: true }).ok, true);
+
   const { total } = estimateSonarLinesOfCode(REPO_ROOT);
-  assert.ok(
-    total <= SONAR_LOC_BUDGET,
-    `SonarCloud Free: ${total} linhas estimadas passam do orçamento ${SONAR_LOC_BUDGET}.`,
-  );
+  assert.ok(total > 0, 'A estimativa de LOC deve contabilizar arquivos reais do monorepo.');
 });

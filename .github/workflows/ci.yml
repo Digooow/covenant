@@ -66,7 +66,7 @@ jobs:
           WORKSPACE_DIR: ${{ github.workspace }}
         run: |
           docker run --rm -v "${WORKSPACE_DIR}:/repo:ro" \
-            ghcr.io/gitleaks/gitleaks:v8.21.2 detect \
+            ghcr.io/gitleaks/gitleaks:v8.21.2@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46 detect \
             --source=/repo --no-git --redact --verbose
 
       - name: Setup Node.js 22
@@ -319,7 +319,7 @@ jobs:
 
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci_ephemeral_password
@@ -333,7 +333,7 @@ jobs:
           --health-retries 10
 
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 6379:6379
         options: >-
@@ -343,7 +343,7 @@ jobs:
           --health-retries 10
 
       kafka:
-        image: apache/kafka:3.9.2
+        image: apache/kafka:3.9.2@sha256:05b4616e0702ef2729327705d54ad6b50ea70b271c4b730fabd2320789fb7b02
         env:
           CLUSTER_ID: Mk3OEYBSD3TuVPWCGVJR9g
           KAFKA_NODE_ID: 1
@@ -399,7 +399,7 @@ jobs:
           docker run -d --name covenant-ci-s3 -p 9000:9000 \
             -e MINIO_ROOT_USER=ci_minio_admin \
             -e MINIO_ROOT_PASSWORD=ci_minio_ephemeral_secret \
-            pgsty/silo:RELEASE.2026-11-12T00-00-00Z server /data
+            pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329 server /data
           for i in $(seq 1 30); do
             if docker exec covenant-ci-s3 mc ready local >/dev/null 2>&1; then
               break

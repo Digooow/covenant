@@ -1,9 +1,12 @@
 import {
   WORLD_SYNC_LIMITS,
+  type WorldAvatarLeft,
+  type WorldAvatarState,
   type WorldMapId,
   type WorldMapLayout,
   type WorldVector3,
 } from '@covenant/shared';
+import type { WorldPresenceStore } from './world-presence.store';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
 import type { WorldSyncConnection } from './world-sync.types';
 
@@ -75,4 +78,68 @@ export function hasAnotherConnectionOnMap(
     }
   }
   return false;
+}
+
+export async function persistWorldPresence(params: {
+  readonly presence: WorldPresenceStore;
+  readonly multiReplicaEnabled: boolean;
+  readonly connectionId: string;
+  readonly state: WorldAvatarState;
+  readonly nowMs: number;
+  readonly onError: (operation: string, error: unknown) => void;
+}): Promise<void> {
+  const writes: Promise<void>[] = [
+    params.presence
+      .upsert(params.state, params.nowMs)
+      .catch((error: unknown) => params.onError('upsert', error)),
+  ];
+  if (params.multiReplicaEnabled) {
+    writes.push(
+      params.presence
+        .registerConnection(
+          params.state.mapId,
+          params.state.accountId,
+          params.connectionId,
+          params.nowMs,
+        )
+        .catch((error: unknown) => params.onError('register-conn', error)),
+    );
+  }
+  await Promise.all(writes);
+}
+
+export async function leaveWorldPresence(params: {
+  readonly presence: WorldPresenceStore;
+  readonly multiReplicaEnabled: boolean;
+  readonly connectionId: string;
+  readonly accountId: string;
+  readonly mapId: WorldMapId;
+  readonly nowMs: number;
+  readonly hasLocalOther: boolean;
+  readonly onError: (operation: string, error: unknown) => void;
+}): Promise<WorldAvatarLeft | null> {
+  if (!params.multiReplicaEnabled) {
+    if (params.hasLocalOther) {
+      return null;
+    }
+    await params.presence
+      .remove(params.mapId, params.accountId)
+      .catch((error: unknown) => params.onError('remove', error));
+    return { accountId: params.accountId, mapId: params.mapId };
+  }
+  let removedLastInRedis = true;
+  try {
+    removedLastInRedis =
+      await params.presence.unregisterConnectionAndRemoveIfLast(
+        params.mapId,
+        params.accountId,
+        params.connectionId,
+        params.nowMs,
+      );
+  } catch (error) {
+    params.onError('leave-conn', error);
+  }
+  return params.hasLocalOther || !removedLastInRedis
+    ? null
+    : { accountId: params.accountId, mapId: params.mapId };
 }

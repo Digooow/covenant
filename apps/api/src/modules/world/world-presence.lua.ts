@@ -33,3 +33,31 @@ export const REMOVE_PRESENCE_LUA_SCRIPT = `
 redis.call('HDEL', KEYS[1], ARGV[1])
 return redis.call('ZREM', KEYS[2], ARGV[1])
 `;
+
+export const REGISTER_CONNECTION_LUA_SCRIPT = `
+local connectionId = ARGV[1]
+local nowMs = tonumber(ARGV[2])
+local ttlMs = tonumber(ARGV[3])
+redis.call('ZADD', KEYS[1], nowMs, connectionId)
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', nowMs - ttlMs)
+redis.call('PEXPIRE', KEYS[1], ttlMs)
+return redis.call('ZCARD', KEYS[1])
+`;
+
+export const LEAVE_CONNECTION_LUA_SCRIPT = `
+local connectionId = ARGV[1]
+local accountId = ARGV[2]
+local nowMs = tonumber(ARGV[3])
+local ttlMs = tonumber(ARGV[4])
+redis.call('ZREM', KEYS[3], connectionId)
+redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', nowMs - ttlMs)
+local remaining = redis.call('ZCARD', KEYS[3])
+if remaining > 0 then
+  redis.call('PEXPIRE', KEYS[3], ttlMs)
+  return remaining
+end
+redis.call('DEL', KEYS[3])
+redis.call('HDEL', KEYS[1], accountId)
+redis.call('ZREM', KEYS[2], accountId)
+return 0
+`;

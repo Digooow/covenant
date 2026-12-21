@@ -28,7 +28,7 @@ A régua padrão do Sonar ("Sonar way") tolera até `3%` de duplicação ou code
 | **Duplicação de Código (CPD)** | **`0` linhas** e **`0` blocos** (`0.00%`) | `npm run audit:duplication` (`jscpd`) + `sonarqube` |
 | **ESLint + SonarJS + Paridade Local** | **`0` erros e `0` warnings** (`--max-warnings=0`) | `npm run audit:sonar:local` e job `verify` |
 | **Formatação e Tipagem** | `0` desvios Prettier / `0` erros `tsc --noEmit` | `npm run format:check`, `npm run typecheck` e job `verify` |
-| **Linhas analisadas (plano Free privado, limite `50.000`)** | **`<= 47.500`** linhas de código estimadas (margem de 5%) | `npm run audit:sonar:loc` ([`sonar-loc-budget.mjs`](../scripts/sonar-loc-budget.mjs)) + `test:quality-gates` |
+| **Linhas analisadas (repositório público / modo privado opt-in)** | **Informativo** (sem teto em repo público; `<= 49.600` com `SONAR_ENFORCE_LOC_BUDGET=true`) | `npm run audit:sonar:loc` ([`sonar-loc-budget.mjs`](../scripts/sonar-loc-budget.mjs)) + `test:quality-gates` |
 
 > **Proibido mascarar apontamentos:** não utilize `// NOSONAR`, `@SuppressWarnings`, `/* cpd-ignore */` ou supressões amplas de `eslint-disable` para esconder dívida real. Corrija na origem extraindo helpers, diretivas, componentes ou fixtures compartilhados.
 

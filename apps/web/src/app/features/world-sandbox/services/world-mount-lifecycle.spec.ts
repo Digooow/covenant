@@ -1,5 +1,6 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
-import type { Scene } from '@babylonjs/core/scene';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldPeriod } from '@covenant/shared';
 import type { LocalAvatarFrame } from '../../../core/engine-ports/world-sandbox.port';
 import type { WorldFrameParts } from './world-frame-step';
@@ -14,17 +15,19 @@ import type { WorldPerfProbe } from './world-perf-probe';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
-function fakeEngine(): Engine {
-  return {
-    setHardwareScalingLevel: vi.fn(),
-    stopRenderLoop: vi.fn(),
-    dispose: vi.fn(),
-  } as unknown as Engine;
+function realEngineAndScene(): {
+  readonly engine: Engine;
+  readonly scene: Scene;
+} {
+  const nullEngine = new NullEngine();
+  const scene = new Scene(nullEngine);
+  return { engine: nullEngine as unknown as Engine, scene };
 }
 
 function recordingEngineCtor() {
   const calls: { antialias?: boolean; options?: Record<string, unknown> }[] = [];
-  const engine = fakeEngine();
+  const { engine, scene } = realEngineAndScene();
+  const scalingSpy = vi.spyOn(engine, 'setHardwareScalingLevel');
   const ctor = function (
     this: unknown,
     _canvas: HTMLCanvasElement,
@@ -38,11 +41,16 @@ function recordingEngineCtor() {
     antialias?: boolean,
     options?: Record<string, unknown>,
   ) => Engine;
-  return { ctor, calls, engine };
-}
-
-function disposable() {
-  return { dispose: vi.fn() };
+  return {
+    ctor,
+    calls,
+    engine,
+    scalingSpy,
+    cleanup: () => {
+      scene.dispose();
+      engine.dispose();
+    },
+  };
 }
 
 function fakeWorld(): WorldFrameParts {
@@ -68,40 +76,54 @@ describe('createWorldEngine', () => {
   const canvas = {} as HTMLCanvasElement;
 
   it('asks for a high performance GPU with antialias on desktop tiers', () => {
-    const { ctor, calls } = recordingEngineCtor();
-    createWorldEngine(canvas, 'ultra', ctor);
-    expect(calls[0]?.antialias).toBe(true);
-    expect(calls[0]?.options).toMatchObject({
-      powerPreference: 'high-performance',
-      audioEngine: false,
-      stencil: false,
-    });
+    const rec = recordingEngineCtor();
+    try {
+      createWorldEngine(canvas, 'ultra', rec.ctor);
+      expect(rec.calls[0]?.antialias).toBe(true);
+      expect(rec.calls[0]?.options).toMatchObject({
+        powerPreference: 'high-performance',
+        audioEngine: false,
+        stencil: false,
+      });
+    } finally {
+      rec.cleanup();
+    }
   });
 
   it('keeps the default GPU and no antialias on the lite tier', () => {
-    const { ctor, calls } = recordingEngineCtor();
-    createWorldEngine(canvas, 'lite', ctor);
-    expect(calls[0]?.antialias).toBe(false);
-    expect(calls[0]?.options?.['powerPreference']).toBe('default');
+    const rec = recordingEngineCtor();
+    try {
+      createWorldEngine(canvas, 'lite', rec.ctor);
+      expect(rec.calls[0]?.antialias).toBe(false);
+      expect(rec.calls[0]?.options?.['powerPreference']).toBe('default');
+    } finally {
+      rec.cleanup();
+    }
   });
 
   it('keeps the default GPU on touch screens', () => {
-    const { ctor, calls } = recordingEngineCtor();
-    createWorldEngine(canvas, 'balanced', ctor, true);
-    expect(calls[0]?.options?.['powerPreference']).toBe('default');
+    const rec = recordingEngineCtor();
+    try {
+      createWorldEngine(canvas, 'balanced', rec.ctor, true);
+      expect(rec.calls[0]?.options?.['powerPreference']).toBe('default');
+    } finally {
+      rec.cleanup();
+    }
   });
 
   it('caps the pixel ratio per tier', () => {
     const original = globalThis.devicePixelRatio;
     Object.defineProperty(globalThis, 'devicePixelRatio', { value: 3, configurable: true });
+    const lite = recordingEngineCtor();
+    const balanced = recordingEngineCtor();
     try {
-      const lite = recordingEngineCtor();
       createWorldEngine(canvas, 'lite', lite.ctor);
-      expect(lite.engine.setHardwareScalingLevel).toHaveBeenCalledWith(1);
-      const balanced = recordingEngineCtor();
+      expect(lite.scalingSpy).toHaveBeenCalledWith(1);
       createWorldEngine(canvas, 'balanced', balanced.ctor);
-      expect(balanced.engine.setHardwareScalingLevel).toHaveBeenCalledWith(1 / 1.25);
+      expect(balanced.scalingSpy).toHaveBeenCalledWith(1 / 1.25);
     } finally {
+      lite.cleanup();
+      balanced.cleanup();
       Object.defineProperty(globalThis, 'devicePixelRatio', {
         value: original,
         configurable: true,
@@ -112,29 +134,43 @@ describe('createWorldEngine', () => {
 
 describe('world mount cleanup', () => {
   it('starts with no attached parts', () => {
-    const engine = fakeEngine();
-    const scene = { dispose: vi.fn() } as unknown as Scene;
-    const handles = createMountCleanupHandles(engine, scene);
-    expect(handles).toEqual({
-      engine,
-      scene,
-      world: null,
-      playerInput: null,
-      suspension: null,
-      resizeObserver: null,
-      perfProbe: null,
-      look: null,
-    });
+    const { engine, scene } = realEngineAndScene();
+    try {
+      const handles = createMountCleanupHandles(engine, scene);
+      expect(handles).toEqual({
+        engine,
+        scene,
+        world: null,
+        playerInput: null,
+        suspension: null,
+        resizeObserver: null,
+        perfProbe: null,
+        look: null,
+      });
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
   });
 
   it('disposes every attached part and then the scene and engine', () => {
     const order: string[] = [];
     const track = (name: string) => ({ dispose: vi.fn(() => order.push(name)) });
-    const engine = fakeEngine();
-    vi.mocked(engine.dispose).mockImplementation(() => order.push('engine'));
+    const { engine, scene } = realEngineAndScene();
+    const stopLoopSpy = vi.spyOn(engine, 'stopRenderLoop');
+    const origSceneDispose = scene.dispose.bind(scene);
+    vi.spyOn(scene, 'dispose').mockImplementation(() => {
+      order.push('scene');
+      origSceneDispose();
+    });
+    const origEngineDispose = engine.dispose.bind(engine);
+    vi.spyOn(engine, 'dispose').mockImplementation(() => {
+      order.push('engine');
+      origEngineDispose();
+    });
     const handles: WorldMountCleanupHandles = {
       engine,
-      scene: track('scene') as unknown as Scene,
+      scene,
       world: {
         remotes: track('remotes'),
         ground: track('ground'),
@@ -150,7 +186,8 @@ describe('world mount cleanup', () => {
     };
     disposeWorldMountResources(handles);
     expect(handles.resizeObserver?.disconnect).toHaveBeenCalled();
-    expect(engine.stopRenderLoop).toHaveBeenCalled();
+    expect(stopLoopSpy).toHaveBeenCalled();
+    expect(scene.isDisposed).toBe(true);
     expect(order).toEqual([
       'probe',
       'look',
@@ -167,17 +204,33 @@ describe('world mount cleanup', () => {
   });
 
   it('still disposes the scene and engine before the world is assembled', () => {
-    const engine = fakeEngine();
-    const scene = disposable() as unknown as Scene;
+    const { engine, scene } = realEngineAndScene();
+    const sceneDisposeSpy = vi.spyOn(scene, 'dispose');
+    const engineDisposeSpy = vi.spyOn(engine, 'dispose');
     disposeWorldMountResources(createMountCleanupHandles(engine, scene));
-    expect(scene.dispose).toHaveBeenCalled();
-    expect(engine.dispose).toHaveBeenCalled();
+    expect(sceneDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(scene.isDisposed).toBe(true);
+    expect(engineDisposeSpy).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('buildWorldSceneController', () => {
+  const activeHandles: WorldMountCleanupHandles[] = [];
+
+  afterEach(() => {
+    while (activeHandles.length > 0) {
+      const handles = activeHandles.pop();
+      if (handles && !handles.scene.isDisposed) {
+        handles.scene.dispose();
+        handles.engine.dispose();
+      }
+    }
+  });
+
   function setup(lastFrame: LocalAvatarFrame | null = null) {
-    const handles = createMountCleanupHandles(fakeEngine(), disposable() as unknown as Scene);
+    const { engine, scene } = realEngineAndScene();
+    const handles = createMountCleanupHandles(engine, scene);
+    activeHandles.push(handles);
     const world = fakeWorld();
     const actions = {
       resize: vi.fn(),

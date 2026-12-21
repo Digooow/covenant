@@ -174,6 +174,8 @@ describe('AdminRepository.getDatabaseSummary', () => {
       prisma.auditLog,
       prisma.character,
       prisma.characterAttribute,
+      prisma.characterSkill,
+      prisma.inventoryItem,
       prisma.book,
       prisma.devkitAgentThread,
       prisma.devkitKnowledgeChunk,
@@ -182,7 +184,7 @@ describe('AdminRepository.getDatabaseSummary', () => {
     }
   }
 
-  it('conta as 12 tabelas e lista outbox e auditoria convertendo datas', async () => {
+  it('conta as 14 tabelas e lista outbox e auditoria convertendo datas', async () => {
     const { prisma, repository } = createRepository();
     mockAllTableCounts(prisma, 4);
     prisma.outboxEvent.count.mockResolvedValue(9);
@@ -201,6 +203,8 @@ describe('AdminRepository.getDatabaseSummary', () => {
       'AuditLog',
       'Character',
       'CharacterAttribute',
+      'CharacterSkill',
+      'InventoryItem',
       'Book',
       'DevkitAgentThread',
       'DevkitKnowledgeChunk',

@@ -246,6 +246,8 @@ export class AdminRepository {
       ['AuditLog', () => this.prisma.auditLog.count()],
       ['Character', () => this.prisma.character.count()],
       ['CharacterAttribute', () => this.prisma.characterAttribute.count()],
+      ['CharacterSkill', () => this.prisma.characterSkill.count()],
+      ['InventoryItem', () => this.prisma.inventoryItem.count()],
       ['Book', () => this.prisma.book.count()],
       ['DevkitAgentThread', () => this.prisma.devkitAgentThread.count()],
       ['DevkitKnowledgeChunk', () => this.prisma.devkitKnowledgeChunk.count()],

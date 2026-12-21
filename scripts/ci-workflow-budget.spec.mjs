@@ -377,6 +377,7 @@ test('pipeline speed guards: parallel CI static checks, zero-npm-ci Sonar job, s
     'audit:secrets',
     'audit:boundaries',
     'audit:sonar:loc',
+    'skills:check',
   ]);
   const webE2eStages = flat(filterPushWavesForFiles(PUSH_WAVES, ['apps/web/e2e/journey.e2e.ts']));
   assert.ok(webE2eStages.includes('test:e2e:web'));

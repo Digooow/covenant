@@ -108,4 +108,19 @@ describe('WorldSessionStore', () => {
     expect(session.phase()).toBe('closed');
     expect(lifecycle.destroyed).toBe(1);
   });
+
+  it('leaves to the public hub and destroys the active game when the account signs out while playing', async () => {
+    const { harness, session, authenticated, router } = await setup();
+    await harness.navigateByUrl('/biblioteca');
+    await harness.navigateByUrl(WORLD_GAME_ROUTE.URL);
+    expect(session.phase()).toBe('playing');
+
+    authenticated.set(false);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(router.url).toBe(WORLD_GAME_ROUTE.FALLBACK_SITE_URL);
+      expect(session.phase()).toBe('closed');
+      expect(lifecycle.destroyed).toBe(1);
+    });
+  });
 });

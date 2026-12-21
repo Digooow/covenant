@@ -83,8 +83,15 @@ export class WorldSessionStore {
       )
       .subscribe((event) => this.trackUrl(event.urlAfterRedirects));
     effect(() => {
-      if (this.auth.canAccessProtectedFeatures() || !this.parking.parked()) return;
-      untracked(() => this.parking.destroy());
+      if (this.auth.canAccessProtectedFeatures()) return;
+      if (this.parking.parked()) {
+        untracked(() => this.parking.destroy());
+        return;
+      }
+      // Redireciona para o hub público (lastSiteUrl pode exigir authGuard e bloquear a saída).
+      if (this.onGameRoute()) {
+        untracked(() => void this.router.navigateByUrl(WORLD_GAME_ROUTE.FALLBACK_SITE_URL));
+      }
     });
   }
 

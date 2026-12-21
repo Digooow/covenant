@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -72,21 +73,51 @@ function proxyHttpRequest(req, res) {
   req.pipe(proxyReq);
 }
 
+const INDEX_HTML_PATH = path.join(WEB_DIST_DIR, 'index.html');
+
+function collectStaticFiles(rootDir, currentDir = rootDir, map = new Map()) {
+  if (!fs.existsSync(currentDir)) return map;
+  for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+    const fullPath = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      collectStaticFiles(rootDir, fullPath, map);
+    } else if (entry.isFile()) {
+      const rel = path.relative(rootDir, fullPath).replaceAll(path.sep, '/');
+      map.set(`/${rel}`, fullPath);
+    }
+  }
+  return map;
+}
+
+const STATIC_FILES = collectStaticFiles(WEB_DIST_DIR);
+
+function shouldProxyPath(pathname) {
+  return (
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/health/') ||
+    pathname.startsWith('/socket.io/') ||
+    pathname.startsWith('/ws/')
+  );
+}
+
 function serveStaticFile(reqPath, res) {
-  const relPath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
-  let targetPath = path.resolve(WEB_DIST_DIR, relPath);
-  if (!targetPath.startsWith(WEB_DIST_DIR)) {
-    res.writeHead(403);
-    res.end('Forbidden');
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(reqPath);
+  } catch {
+    res.writeHead(400);
+    res.end('Bad Request');
     return;
   }
-  if (!fs.existsSync(targetPath) || fs.statSync(targetPath).isDirectory()) {
-    if (path.extname(relPath)) {
+  const normalized = decodedPath === '/' ? '/index.html' : decodedPath;
+  let targetPath = STATIC_FILES.get(normalized);
+  if (!targetPath) {
+    if (path.posix.extname(normalized)) {
       res.writeHead(404);
       res.end('Not Found');
       return;
     }
-    targetPath = path.join(WEB_DIST_DIR, 'index.html');
+    targetPath = INDEX_HTML_PATH;
   }
   const ext = path.extname(targetPath);
   res.writeHead(200, {
@@ -95,15 +126,49 @@ function serveStaticFile(reqPath, res) {
   fs.createReadStream(targetPath).pipe(res);
 }
 
+function formatRawUpgradeRequest(req) {
+  const lines = [`${req.method ?? 'GET'} ${req.url ?? '/'} HTTP/${req.httpVersion}`];
+  for (let i = 0; i < req.rawHeaders.length; i += 2) {
+    const name = req.rawHeaders[i];
+    const value = req.rawHeaders[i + 1] ?? '';
+    const outValue = name?.toLowerCase() === 'host' ? `127.0.0.1:${API_PORT}` : value;
+    lines.push(`${name}: ${outValue}`);
+  }
+  return `${lines.join('\r\n')}\r\n\r\n`;
+}
+
+function proxyWebSocketUpgrade(req, clientSocket, head) {
+  const pathname = (req.url ?? '/').split('?')[0] ?? '/';
+  if (!shouldProxyPath(pathname)) {
+    clientSocket.destroy();
+    return;
+  }
+  const upstream = net.connect(API_PORT, '127.0.0.1', () => {
+    upstream.write(formatRawUpgradeRequest(req));
+    if (head.length > 0) upstream.write(head);
+    upstream.pipe(clientSocket);
+    clientSocket.pipe(upstream);
+  });
+  const teardown = () => {
+    upstream.destroy();
+    clientSocket.destroy();
+  };
+  upstream.on('error', teardown);
+  clientSocket.on('error', teardown);
+  upstream.on('close', () => clientSocket.destroy());
+  clientSocket.on('close', () => upstream.destroy());
+}
+
 function startProxyServer() {
   const server = http.createServer((req, res) => {
     const pathname = (req.url ?? '/').split('?')[0] ?? '/';
-    if (pathname.startsWith('/api/') || pathname.startsWith('/health/')) {
+    if (shouldProxyPath(pathname)) {
       proxyHttpRequest(req, res);
       return;
     }
     serveStaticFile(pathname, res);
   });
+  server.on('upgrade', proxyWebSocketUpgrade);
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(WEB_PORT, '127.0.0.1', () => resolve(server));

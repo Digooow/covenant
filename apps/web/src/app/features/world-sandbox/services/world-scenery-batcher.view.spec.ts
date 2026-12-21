@@ -48,4 +48,35 @@ describe('world-scenery-batcher.view', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('gives each region its own instance buffer while sharing the model on the GPU', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const templates = createSceneryTemplates(scene);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates,
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setFocus({ cx: 0, cz: 0 });
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK], true);
+    batcher.setChunk('9:9', { cx: 9, cz: 9 }, [{ ...ROCK, x: 700 }], false);
+    batcher.flush(8);
+    const batches = scene.meshes.filter(
+      (mesh): mesh is Mesh => mesh instanceof Mesh && mesh.thinInstanceCount > 0,
+    );
+    expect(batches).toHaveLength(2);
+    const [first, second] = batches as [Mesh, Mesh];
+    expect(first.getVertexBuffer('world0')).not.toBe(second.getVertexBuffer('world0'));
+    const rock = templates.rocks[0] as Mesh;
+    expect(first.getVertexBuffer('position')?.getBuffer()).toBe(
+      rock.getVertexBuffer('position')?.getBuffer(),
+    );
+    batcher.dispose();
+    expect(rock.getVertexBuffer('position')?.getWrapperBuffer().isDisposed).toBe(false);
+    expect(rock.geometry?.getIndexBuffer()?.references).toBeGreaterThan(0);
+    scene.dispose();
+    engine.dispose();
+  });
 });

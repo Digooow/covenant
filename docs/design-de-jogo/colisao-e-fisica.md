@@ -1,6 +1,6 @@
 # Colisão e Física do Mundo
 
-> Status: Em implementação (dobra da grama feita em 2026-12-20; o resto depende do `MEL-44`, `MEL-45` e `MEL-43`) · Atualizado: 2026-12-20 · Camada: Mundo e Gameplay · Prioridade: P1 · Backlog: `MEL-50`
+> Status: Em implementação (dobra da grama feita em 2026-12-20; o resto depende do `MEL-44`, `MEL-45` e `MEL-43`) · Atualizado: 2026-12-20 · Camada: Mundo e Gameplay · Prioridade: P1 · Backlog: `MEL-58`
 
 ## Resumo
 
@@ -176,7 +176,7 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_COLLISION`).
 
 1. **Regras puras no shared.** `WORLD_COLLISION`, raio do tronco pela espécie, teste segmento × círculo com volta do mapa, ponto de contato, e testes Vitest. Sem mexer no cliente nem no servidor.
 2. **Colisores do cliente pela espécie.** `world-scenery-colliders.ts` passa a usar raio pelo DAP e altura fixa, sem escala uniforme; camadas do Havok (`membership`/`collideWith`); rochas sem corpo abaixo do degrau. Junto com o `MEL-44` (escala real), porque os dois mexem no mesmo tamanho.
-3. **Dobra da vegetação.** Uniform com até 8 atores no shader da grama e dos arbustos (somando ao vento do `MEL-49`), passo mais lento no arbusto, trilha persistente no `ultra`.
+3. **Dobra da vegetação.** Uniform com até 8 atores no shader da grama e dos arbustos (somando ao vento do `MEL-57`), passo mais lento no arbusto, trilha persistente no `ultra`.
 4. **Servidor contra obstáculos.** Depois que o gerador v2 (`MEL-45`) puser as posições no shared: cache de círculos por hexágono, correção no `resolveAuthoritativeMove`, conferência de altura, testes Jest do gateway.
 5. **Combate e mundo que muda.** Linha de visão da flecha, criaturas contornando troncos, colisor refeito quando o `resource:state` muda (`MEL-47`) e caixas das construções (`MEL-35`).
 

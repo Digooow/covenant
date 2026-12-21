@@ -1,6 +1,6 @@
 import { fade, latticeValue } from './world-periodic-noise';
 
-/** Vento global do mundo (MEL-49, docs/design-de-jogo/vento.md). Só visual no MVP. */
+/** Vento global do mundo (MEL-57, docs/design-de-jogo/vento.md). Só visual no MVP. */
 export const WORLD_WIND = {
   BASE_SPEED_MPS: 4,
   DIRECTION_PERIOD_S: 600,

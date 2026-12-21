@@ -48,8 +48,9 @@ describe('world-wind.model', () => {
     scene.dispose();
   });
 
-  it('o shader declara um ator por vaga e só treme com vento', () => {
+  it('o shader declara um ator por vaga e move a grama só na direção do vento', () => {
     expect(GRASS_WIND_GLSL).toContain(`grassActors[${GRASS_WIND.ACTOR_SLOTS}]`);
-    expect(GRASS_WIND_GLSL).toMatch(/windBend \* \(1\.0 \+/);
+    expect(GRASS_WIND_GLSL).toMatch(/vec2 wind = windBend \* \(1\.0 \+ windGust\.w \* gust\);/);
+    expect(GRASS_WIND_GLSL).not.toMatch(/\btime\b|sin\(/);
   });
 });

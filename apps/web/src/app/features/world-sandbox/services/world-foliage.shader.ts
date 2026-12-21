@@ -85,8 +85,12 @@ void main(void) {
   vec4 leaf = texture2D(leafTexture, vUv);
   if (leaf.a < alphaCutoff) discard;
   float distFade = 1.0 - smoothstep(fadeRange.x, fadeRange.y, distance(vInstXZ, focusPos.xz));
+  // Na borda do alcance cada planta some ou aparece inteira (sorteio por instância);
+  // o pontilhado na tela deixava um contorno serrilhado nas árvores do fundo.
+  float instRoll = fract(sin(dot(vInstXZ, vec2(27.619, 57.583))) * 43758.5453);
+  if (instRoll > distFade) discard;
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (dither > min(sightKeep(), distFade)) discard;
+  if (dither > sightKeep()) discard;
   vec3 normal = normalize(vNormal);
   if (!gl_FrontFacing) normal = -normal;
   float camDist = distance(vWorld, cameraPos);

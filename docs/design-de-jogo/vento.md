@@ -1,6 +1,6 @@
 # Vento
 
-> Status: Em implementação (grama ligada em 2026-12-20; árvores, partículas e som pendentes) · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-49`
+> Status: Em implementação (grama ligada em 2026-12-20; árvores, partículas e som pendentes) · Atualizado: 2026-12-21 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-57`
 
 ## Resumo
 
@@ -28,7 +28,7 @@ Pedido do responsável em 2026-12-20: tirar o movimento artificial da grama, por
 | :--- | :--- | :--- | :--- |
 | **Base** | Direção e força médias do momento | ~10 min (direção) e ~2 min (força) | "brisa de leste" |
 | **Rajada** | Manchas de vento mais forte que andam pelo mapa na direção do vento | segundos | a onda clara que corre pelo capim |
-| **Tremor** | Vibração rápida de folha e ponta de lâmina, só onde já há vento | fração de segundo | folhas tremendo |
+| **Tremor** | Vibração rápida das folhas das árvores, só onde já há vento (a grama não treme: decisão de 2026-12-21) | fração de segundo | folhas tremendo |
 
 Sem base, não há rajada nem tremor: **calmaria é calmaria**. Esse é o ponto do pedido.
 
@@ -50,7 +50,7 @@ A mistura entre biomas usa os mesmos pesos de bioma que o chão já usa, para n�
 
 | Objeto | Resposta | Onde roda |
 | :--- | :--- | :--- |
-| **Grama, flores, ervas** | Curva a lâmina na direção do vento (mais na ponta, nada na raiz), com tremor pequeno. A rigidez muda por espécie (trevo quase não mexe, capim com espiga mexe muito). | shader de vértice da grama, pelo ponto de entrada deixado pela frente da grama |
+| **Grama, flores, ervas** | Curva a lâmina na direção do vento (mais na ponta, nada na raiz), sem tremor próprio: só a força muda com as rajadas. A rigidez muda por espécie (trevo quase não mexe, capim com espiga mexe muito). | shader de vértice da grama, pelo ponto de entrada deixado pela frente da grama |
 | **Árvores** | Três movimentos: o tronco inteiro inclina devagar (árvore alta oscila mais devagar), os galhos balançam e as folhas tremem. Amplitude do tronco: no máximo 1,5% da altura no vento forte (uma árvore de 20 m mexe a ponta 30 cm). | shader da folhagem (`world-foliage.shader.ts`) e do tronco, no lugar do `FOLIAGE_WIND` atual |
 | **Arbustos e samambaias** | Como a grama, mais rígidos. | mesmo shader da grama ou da folhagem |
 | **Partículas** (folhas soltas, pólen, poeira, areia, neve, cinza vulcânica) | Ganham velocidade na direção do vento, com arrasto. | sistema de partículas do Babylon, um emissor por bioma perto da câmera |
@@ -81,7 +81,7 @@ No MVP o vento é **só visual**. Como ele é uma função pura de `(semente, bi
 - **Rajada no ponto `p = (x, z)`:** `g(p, t) = max(0, n2((p − d × v × t) / L))`, com `d` = vetor da direção, `v = 0,8 × s(t)` (a frente da rajada anda um pouco mais devagar que o vento) e `L = 24 m`.
 - **Vento local:** `w(p, t) = s(t) × b(p) × (1 + 0,8 × g(p, t))`.
 - **Resposta suave:** `f(w) = w / (w + 6)` (cresce rápido na brisa e satura no vento forte, para a grama nunca deitar de vez).
-- **Curvatura da grama:** deslocamento da ponta `= d × 0,35 × h² × f(w) / k` (em metros, vezes a altura da lâmina), mais tremor `0,12 × f(w) × h² × sen(2π × 2,5 × t + fase)`.
+- **Curvatura da grama:** deslocamento da ponta `= d × 0,35 × h² × f(w) / k` (em metros, vezes a altura da lâmina).
 - **Tronco da árvore:** frequência própria `f0 = 0,25 × √(10 / H)` Hz (árvore de 10 m: 0,25 Hz; de 30 m: 0,14 Hz); deslocamento da ponta `= d × 0,015 × H × f(w) × (0,7 + 0,3 × sen(2π × f0 × t + fase))`, aplicado com peso `(y / H)²`.
 
 **Exemplos nos extremos:**
@@ -160,7 +160,7 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_WIND`).
 Decisões do responsável (2026-12-20): vento só visual no MVP e calmaria em cerca de 20% do tempo.
 
 - **Feito no shared:** [`world-wind.ts`](../../packages/shared/src/domain/world-wind.ts) com `WORLD_WIND`, `windBaseAt` (direção e força), `windCalmFactor` (trechos de 5 min, 20% calmos, transição de 20 s) e `windResponse`.
-- **Feito na grama:** [`world-wind.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-wind.model.ts) calcula o vento uma vez por quadro e o aplica em todos os materiais de grama pelo gancho `windBend`, com rajadas por ruído de valor no shader e tremor de 2,5 Hz multiplicado pelo vento (sem vento, nada se move).
+- **Feito na grama:** [`world-wind.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-wind.model.ts) calcula o vento uma vez por quadro e o aplica em todos os materiais de grama pelo gancho `windBend`, com rajadas por ruído de valor no shader (sem vento, nada se move). Em 2026-12-21, depois da reclamação do responsável (grama agitada, vento parecendo vir de vários lados), saiu o tremor por tufo (cada tufo tremia numa fase própria a 2,5 Hz) e o ruído das rajadas passou a usar um hash sem `sin` e periódico em 64 células, porque o `fract(sin(...))` com coordenadas grandes do mundo virava chiado na GPU. A grama agora só se curva para o lado do vento, com rajadas que andam nessa mesma direção.
 - **Diferenças do desenho acima:** o relógio é o do navegador (`Date.now()`), não o do servidor, até o cliente guardar a diferença para o `serverTimeMs`; a base (direção e força) já é igual para todos, mas a posição das rajadas é acumulada por quadro em cada cliente, então dois jogadores podem ver a rajada em lugares um pouco diferentes. O fator por bioma (§3) ainda não entrou: o vento é o mesmo em todo o mapa.
 - **Pendente:** copas e troncos (o `FOLIAGE_WIND` continua; não mexer até o responsável decidir sobre o balanço das árvores), pesos de galho no Blender, partículas, bandeiras e som.
 

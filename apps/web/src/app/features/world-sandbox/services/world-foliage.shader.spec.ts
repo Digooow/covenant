@@ -30,6 +30,14 @@ describe('Foliage shader', () => {
     );
   });
 
+  it('fades whole plants at the reach edge instead of stippling them on screen', () => {
+    ensureFoliageShaderRegistered();
+
+    const fragment = Effect.ShadersStore[FRAGMENT_KEY];
+    expect(fragment).toContain('if (instRoll > distFade) discard;');
+    expect(fragment).not.toContain('min(sightKeep(), distFade)');
+  });
+
   it('keeps a shader that is already registered', () => {
     Effect.ShadersStore[VERTEX_KEY] = 'existing vertex';
     Effect.ShadersStore[FRAGMENT_KEY] = 'existing fragment';

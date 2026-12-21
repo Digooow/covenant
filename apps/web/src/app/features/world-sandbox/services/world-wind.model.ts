@@ -11,12 +11,18 @@ import {
   windResponse,
 } from '@covenant/shared';
 
-/** Vento (MEL-49) e dobra pela passagem (MEL-50) da grama: docs/design-de-jogo/vento.md. */
-export const GRASS_WIND = { ACTOR_SLOTS: 8, ACTOR_RADIUS_M: 0.7, MAX_TIP_BEND_M: 0.21 } as const;
+/** Vento (MEL-57) e dobra pela passagem (MEL-58) da grama: docs/design-de-jogo/vento.md. */
+export const GRASS_WIND = {
+  ACTOR_SLOTS: 8,
+  ACTOR_RADIUS_M: 0.7,
+  MAX_TIP_BEND_M: 0.21,
+  GUST_CELLS: 64,
+} as const;
 
 export const GRASS_WIND_GLSL = grassShaders.grassWind
   .join('\n')
-  .replaceAll('__ACTOR_SLOTS__', String(GRASS_WIND.ACTOR_SLOTS));
+  .replaceAll('__ACTOR_SLOTS__', String(GRASS_WIND.ACTOR_SLOTS))
+  .replaceAll('__GUST_CELLS__', String(GRASS_WIND.GUST_CELLS));
 
 export interface SceneFogCache {
   r: number;
@@ -70,8 +76,8 @@ export function stepGrassWind(scene: Scene, nowMs: number): void {
   const wind = windBaseAt(WIND_SEED, nowSec);
   const dtSec = state.lastSec > 0 ? Math.min(0.25, nowSec - state.lastSec) : 0;
   const front = (wind.speedMps * WORLD_WIND.GUST_FRONT_SHARE * dtSec) / WORLD_WIND.GUST_SIZE_M;
-  state.gust.x += wind.dirX * front;
-  state.gust.y += wind.dirZ * front;
+  state.gust.x = (state.gust.x + wind.dirX * front) % GRASS_WIND.GUST_CELLS;
+  state.gust.y = (state.gust.y + wind.dirZ * front) % GRASS_WIND.GUST_CELLS;
   const bend = GRASS_WIND.MAX_TIP_BEND_M * windResponse(wind.speedMps);
   state.bend.set(wind.dirX * bend, wind.dirZ * bend);
   state.lastSec = nowSec;

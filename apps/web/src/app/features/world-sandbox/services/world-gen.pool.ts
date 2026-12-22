@@ -1,77 +1,35 @@
-import type { HardwareTier, WorldMapId } from '@covenant/shared';
-import type { FarImpostorBatch } from './world-far-terrain.model';
-import type { FarTerrainLevel } from './world-view-profile.model';
-import type { TileKey, TileScatter } from './world-grass-scatter.model';
-import type { ChunkKey } from './world-hex-chunk.model';
-import type { SceneryPlacement } from './world-scenery.model';
-import type { ChunkHeightField, TerrainSurface } from './world-terrain-surface.model';
-import type { GrassRingName, WorldGenRequest, WorldGenResponse } from './world-gen.protocol';
+import type {
+  WorldGenFailureHandler,
+  WorldGenPool,
+  WorldGenRequest,
+  WorldGenResponse,
+  WorldGenWorkerFactory,
+} from './world-gen.protocol';
 
-export interface WorldGenChunkResult {
-  readonly surface: TerrainSurface;
-  readonly heightField: ChunkHeightField;
-  readonly scenery: readonly SceneryPlacement[];
-  readonly durationMs: number;
-}
-
-export interface WorldGenFarTileResult {
-  readonly surface: TerrainSurface | null;
-  readonly impostors?: FarImpostorBatch | null;
-  readonly durationMs: number;
-}
-
-export interface WorldGenGrassTileResult {
-  readonly scatter: TileScatter;
-  readonly durationMs: number;
-}
-
-export interface WorldGenWorkerStat {
-  readonly id: string;
-  readonly busyMs: number;
-}
-
-export type WorldGenWorkerFactory = () => Worker | null;
-
-export interface WorldGenPool {
-  readonly isActive: () => boolean;
-  readonly workerStats: () => readonly WorldGenWorkerStat[];
-  /** Jobs esperando um worker livre (os cancelados saem da fila na hora). */
-  readonly queuedJobs: () => number;
-  readonly enqueueChunk: (
-    mapId: WorldMapId,
-    key: ChunkKey,
-    priority: number,
-    onDone: (result: WorldGenChunkResult) => void,
-  ) => () => void;
-  readonly enqueueFarTile: (
-    mapId: WorldMapId,
-    level: FarTerrainLevel,
-    tile: ChunkKey,
-    mask: { readonly openMask: Uint8Array; readonly openCount: number },
-    priority: number,
-    onDone: (result: WorldGenFarTileResult) => void,
-  ) => () => void;
-  readonly enqueueGrassTile: (
-    mapId: WorldMapId,
-    tile: TileKey,
-    tier: HardwareTier,
-    ring: GrassRingName,
-    priority: number,
-    onDone: (result: WorldGenGrassTileResult) => void,
-  ) => () => void;
-  readonly dispose: () => void;
-}
+export type {
+  WorldGenChunkResult,
+  WorldGenFailureHandler,
+  WorldGenFarTileResult,
+  WorldGenGrassTileResult,
+  WorldGenPool,
+  WorldGenWorkerFactory,
+  WorldGenWorkerStat,
+} from './world-gen.protocol';
 
 const MAX_WORKERS = 4;
 const BUSY_WINDOW_MS = 1_000;
 const MAX_RECENT_WORK_SAMPLES = 64;
 const MAX_JOB_RETRIES = 2;
+const NO_WORKERS_REASON = 'nenhum worker de geração disponível';
+const noopFailure: WorldGenFailureHandler = () => undefined;
 
 interface QueuedJob {
   readonly id: number;
   readonly request: WorldGenRequest;
   readonly priority: number;
   readonly onResponse: (response: WorldGenResponse) => void;
+  readonly onFailure: WorldGenFailureHandler;
+  /** Cancelado pelo consumidor ou já encerrado (resposta ou falha entregue). */
   cancelled: boolean;
   retries: number;
 }
@@ -153,22 +111,84 @@ function enqueuePoolJob(
   request: WorldGenRequest,
   priority: number,
   onResponse: (response: WorldGenResponse) => void,
+  onFailure: WorldGenFailureHandler = noopFailure,
 ): () => void {
   const job: QueuedJob = {
     id: request.id,
     request,
     priority,
     onResponse,
+    onFailure,
     cancelled: false,
     retries: 0,
   };
-  insertByPriority(state.queue, job);
-  state.dispatch();
+  if (!state.disposed && state.slots.length === 0) {
+    // Sem workers o job nunca rodaria; falha fora da chamada para o consumidor registrar o cancel antes.
+    queueMicrotask(() => failPoolJob(state, job, NO_WORKERS_REASON));
+  } else {
+    insertByPriority(state.queue, job);
+    state.dispatch();
+  }
   return () => {
     job.cancelled = true;
     const queuedAt = state.queue.indexOf(job);
     if (queuedAt >= 0) state.queue.splice(queuedAt, 1);
   };
+}
+
+function failPoolJob(state: PoolHandleState, job: QueuedJob, reason: string): void {
+  if (state.disposed || job.cancelled) return;
+  job.cancelled = true;
+  job.onFailure(reason);
+}
+
+function failQueuedJobs(state: PoolHandleState, reason: string): void {
+  const queued = state.queue.splice(0, state.queue.length);
+  for (const job of queued) failPoolJob(state, job, reason);
+}
+
+function handleWorkerMessage(
+  state: PoolHandleState,
+  slot: WorkerSlot,
+  event: MessageEvent<WorldGenResponse>,
+): void {
+  const job = slot.activeJob;
+  slot.activeJob = null;
+  if (slot.recentWork.length >= MAX_RECENT_WORK_SAMPLES) slot.recentWork.shift();
+  slot.recentWork.push({ atMs: performance.now(), durationMs: event.data.durationMs });
+  if (!state.disposed && job && !job.cancelled && job.id === event.data.id) {
+    if (event.data.kind === 'error') {
+      failPoolJob(state, job, event.data.message);
+    } else {
+      job.cancelled = true;
+      job.onResponse(event.data);
+    }
+  }
+  state.dispatch();
+}
+
+function handleWorkerCrash(state: PoolHandleState, slot: WorkerSlot, event: ErrorEvent): void {
+  const failedJob = slot.activeJob;
+  slot.activeJob = null;
+  const reason = event.message || 'error';
+  console.warn(`[WorldGenPool] Worker ${slot.id} falhou (${reason}).`);
+  const slotIdx = state.slots.indexOf(slot);
+  if (slotIdx >= 0) state.slots.splice(slotIdx, 1);
+  slot.worker.terminate();
+  if (failedJob && !failedJob.cancelled) {
+    if (state.slots.length > 0 && failedJob.retries < MAX_JOB_RETRIES) {
+      failedJob.retries += 1;
+      insertByPriority(state.queue, failedJob);
+    } else {
+      failPoolJob(state, failedJob, reason);
+    }
+  }
+  if (state.slots.length === 0) {
+    console.warn('[WorldGenPool] Todos os workers caíram; os jobs na fila foram encerrados.');
+    failQueuedJobs(state, NO_WORKERS_REASON);
+    return;
+  }
+  state.dispatch();
 }
 
 function disposePoolState(state: PoolHandleState): void {
@@ -194,46 +214,36 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
       return state.slots.map((slot) => ({ id: slot.id, busyMs: pruneWorkSamples(slot, now) }));
     },
     queuedJobs: () => state.queue.length,
-    enqueueChunk: (mapId, key, priority, onDone) =>
-      enqueuePoolJob(state, { id: nextJobId(), kind: 'chunk', mapId, key }, priority, (res) => {
-        if (res.kind === 'chunk') {
-          onDone({
-            surface: res.surface,
-            heightField: res.heightField,
-            scenery: res.scenery,
-            durationMs: res.durationMs,
-          });
-        }
-      }),
-    enqueueFarTile: (mapId, level, tile, mask, priority, onDone) =>
+    // A resposta do worker já tem o formato do resultado; só filtramos pelo tipo do job.
+    enqueueChunk: (mapId, key, priority, onDone, onFailure) =>
       enqueuePoolJob(
         state,
-        {
-          id: nextJobId(),
-          kind: 'farTile',
-          mapId,
-          level,
-          tile,
-          openMask: mask.openMask,
-          openCount: mask.openCount,
-        },
+        { id: nextJobId(), kind: 'chunk', mapId, key },
         priority,
         (res) => {
-          if (res.kind === 'farTile') {
-            onDone({ surface: res.surface, impostors: res.impostors, durationMs: res.durationMs });
-          }
+          if (res.kind === 'chunk') onDone(res);
         },
+        onFailure,
       ),
-    enqueueGrassTile: (mapId, tile, tier, ring, priority, onDone) =>
+    enqueueFarTile: (mapId, level, tile, { openMask, openCount }, priority, onDone, onFailure) =>
+      enqueuePoolJob(
+        state,
+        { id: nextJobId(), kind: 'farTile', mapId, level, tile, openMask, openCount },
+        priority,
+        (res) => {
+          if (res.kind === 'farTile') onDone(res);
+        },
+        onFailure,
+      ),
+    enqueueGrassTile: (mapId, tile, tier, ring, priority, onDone, onFailure) =>
       enqueuePoolJob(
         state,
         { id: nextJobId(), kind: 'grassTile', mapId, tile, tier, ring },
         priority,
         (res) => {
-          if (res.kind === 'grassTile') {
-            onDone({ scatter: res.scatter, durationMs: res.durationMs });
-          }
+          if (res.kind === 'grassTile') onDone(res);
         },
+        onFailure,
       ),
     dispose: () => disposePoolState(state),
   };
@@ -266,34 +276,8 @@ export function createWorldGenPool(
     ...spawnWorkerSlots(
       spawnWorker,
       workerCount,
-      (slot, event) => {
-        const job = slot.activeJob;
-        slot.activeJob = null;
-        if (slot.recentWork.length >= MAX_RECENT_WORK_SAMPLES) slot.recentWork.shift();
-        slot.recentWork.push({ atMs: performance.now(), durationMs: event.data.durationMs });
-        if (!state.disposed && job && !job.cancelled && job.id === event.data.id) {
-          job.onResponse(event.data);
-        }
-        state.dispatch();
-      },
-      (slot, event) => {
-        const failedJob = slot.activeJob;
-        slot.activeJob = null;
-        console.warn(`[WorldGenPool] Worker ${slot.id} falhou (${event.message || 'error'}).`);
-        const slotIdx = state.slots.indexOf(slot);
-        if (slotIdx >= 0) state.slots.splice(slotIdx, 1);
-        slot.worker.terminate();
-        if (
-          failedJob &&
-          !failedJob.cancelled &&
-          state.slots.length > 0 &&
-          failedJob.retries < MAX_JOB_RETRIES
-        ) {
-          failedJob.retries += 1;
-          insertByPriority(state.queue, failedJob);
-          state.dispatch();
-        }
-      },
+      (slot, event) => handleWorkerMessage(state, slot, event),
+      (slot, event) => handleWorkerCrash(state, slot, event),
     ),
   );
   return buildPoolHandle(state);

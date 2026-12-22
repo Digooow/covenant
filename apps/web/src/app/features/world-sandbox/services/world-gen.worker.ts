@@ -1,8 +1,20 @@
-import { type WorldGenRequest, collectTransferableBuffers } from './world-gen.protocol';
+import {
+  type WorldGenRequest,
+  buildWorldGenErrorResponse,
+  collectTransferableBuffers,
+} from './world-gen.protocol';
 import { executeWorldGenRequest } from './world-gen.runner';
 
 addEventListener('message', (event: MessageEvent<WorldGenRequest>) => {
-  const response = executeWorldGenRequest(event.data);
-  const transfer = collectTransferableBuffers(response);
-  postMessage(response, { transfer });
+  const request = event.data;
+  const startedAt = performance.now();
+  try {
+    const response = executeWorldGenRequest(request);
+    const transfer = collectTransferableBuffers(response);
+    postMessage(response, { transfer });
+  } catch (error) {
+    // Sem o catch a exceção mataria o worker e o job ficaria sem resposta.
+    console.error(`[WorldGenWorker] Falha ao gerar ${request.kind} (job ${request.id}).`, error);
+    postMessage(buildWorldGenErrorResponse(request, error, startedAt));
+  }
 });

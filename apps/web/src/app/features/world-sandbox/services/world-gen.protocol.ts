@@ -54,7 +54,90 @@ export type WorldGenResponse =
       readonly kind: 'grassTile';
       readonly durationMs: number;
       readonly scatter: TileScatter;
+    }
+  | {
+      /** O worker capturou uma exceção: o job falhou, mas o worker continua vivo. */
+      readonly id: number;
+      readonly kind: 'error';
+      readonly durationMs: number;
+      readonly message: string;
     };
+
+export interface WorldGenChunkResult {
+  readonly surface: TerrainSurface;
+  readonly heightField: ChunkHeightField;
+  readonly scenery: readonly SceneryPlacement[];
+  readonly durationMs: number;
+}
+
+export interface WorldGenFarTileResult {
+  readonly surface: TerrainSurface | null;
+  readonly impostors?: FarImpostorBatch | null;
+  readonly durationMs: number;
+}
+
+export interface WorldGenGrassTileResult {
+  readonly scatter: TileScatter;
+  readonly durationMs: number;
+}
+
+/** Chamado uma única vez quando o job falha de vez (erro no gerador ou workers esgotados). */
+export type WorldGenFailureHandler = (reason: string) => void;
+
+export interface WorldGenWorkerStat {
+  readonly id: string;
+  readonly busyMs: number;
+}
+
+export type WorldGenWorkerFactory = () => Worker | null;
+
+export interface WorldGenPool {
+  readonly isActive: () => boolean;
+  readonly workerStats: () => readonly WorldGenWorkerStat[];
+  /** Jobs esperando um worker livre (os cancelados saem da fila na hora). */
+  readonly queuedJobs: () => number;
+  readonly enqueueChunk: (
+    mapId: WorldMapId,
+    key: ChunkKey,
+    priority: number,
+    onDone: (result: WorldGenChunkResult) => void,
+    onFailure?: WorldGenFailureHandler,
+  ) => () => void;
+  readonly enqueueFarTile: (
+    mapId: WorldMapId,
+    level: FarTerrainLevel,
+    tile: ChunkKey,
+    mask: { readonly openMask: Uint8Array; readonly openCount: number },
+    priority: number,
+    onDone: (result: WorldGenFarTileResult) => void,
+    onFailure?: WorldGenFailureHandler,
+  ) => () => void;
+  readonly enqueueGrassTile: (
+    mapId: WorldMapId,
+    tile: TileKey,
+    tier: HardwareTier,
+    ring: GrassRingName,
+    priority: number,
+    onDone: (result: WorldGenGrassTileResult) => void,
+    onFailure?: WorldGenFailureHandler,
+  ) => () => void;
+  readonly dispose: () => void;
+}
+
+/** Converte uma exceção do gerador na resposta de erro tipada que o pool entende. */
+export function buildWorldGenErrorResponse(
+  request: WorldGenRequest,
+  error: unknown,
+  startedAt: number,
+): WorldGenResponse {
+  const message = error instanceof Error ? error.message : String(error);
+  return {
+    id: request.id,
+    kind: 'error',
+    durationMs: performance.now() - startedAt,
+    message: message || 'erro desconhecido',
+  };
+}
 
 function pushSurfaceBuffers(surface: TerrainSurface, seen: Set<ArrayBuffer>): void {
   seen.add(surface.positions.buffer as ArrayBuffer);
@@ -76,7 +159,7 @@ export function collectTransferableBuffers(response: WorldGenResponse): ArrayBuf
       seen.add(response.impostors.matrices.buffer as ArrayBuffer);
       seen.add(response.impostors.meta.buffer as ArrayBuffer);
     }
-  } else {
+  } else if (response.kind === 'grassTile') {
     for (const batch of Object.values(response.scatter)) {
       seen.add(batch.matrices.buffer as ArrayBuffer);
       seen.add(batch.tints.buffer as ArrayBuffer);

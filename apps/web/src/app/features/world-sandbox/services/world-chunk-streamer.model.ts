@@ -25,6 +25,8 @@ export const WORLD_STREAMING = {
   FRAME_BUDGET_MS: 2.5,
   SCENERY_FLUSHES_PER_FRAME: 2,
   UNLOADS_PER_FRAME: 2,
+  /** Espera antes de pedir de novo um pedaço cuja geração falhou no worker. */
+  FAILED_CHUNK_RETRY_MS: 5_000,
 } as const;
 
 export interface WorldChunkStreamer {
@@ -55,6 +57,8 @@ export interface StreamerState {
   readonly batcher: WorldSceneryBatcher;
   readonly loaded: Map<string, LoadedChunk>;
   readonly pending: Map<string, () => void>;
+  /** Pedaços cuja geração falhou → instante (performance.now) a partir do qual podem ser pedidos de novo. */
+  readonly failedRetryAt: Map<string, number>;
   readonly readyQueue: ReadyChunkPayload[];
   readonly readyHead: { value: number };
   readonly far: WorldFarTerrain;

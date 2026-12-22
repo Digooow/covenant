@@ -1,7 +1,7 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import type { LoadedChunk, ReadyChunkPayload, StreamerContext } from './world-chunk-assembly';
 import { primeSpawnChunk, syncChunksAround } from './world-chunk-streaming.step';
-import type { StreamerState } from './world-chunk-streamer.model';
+import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
@@ -11,6 +11,7 @@ const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 interface QueuedChunk {
   readonly key: ChunkKey;
   readonly onDone: (result: WorldGenChunkResult) => void;
+  readonly onFailure?: (reason: string) => void;
 }
 
 function loadedAt(key: ChunkKey): LoadedChunk {
@@ -27,8 +28,8 @@ function loadedAt(key: ChunkKey): LoadedChunk {
 
 function setup(options: { readonly flushed?: number } = {}) {
   const queued: QueuedChunk[] = [];
-  const enqueueChunk: WorldGenPool['enqueueChunk'] = (_mapId, key, _priority, onDone) => {
-    queued.push({ key, onDone });
+  const enqueueChunk: WorldGenPool['enqueueChunk'] = (_mapId, key, _priority, onDone, onFailure) => {
+    queued.push({ key, onDone, onFailure });
     return vi.fn();
   };
   const far = { follow: vi.fn(), markChunkChanged: vi.fn(), isSettled: vi.fn(() => false) };
@@ -44,6 +45,7 @@ function setup(options: { readonly flushed?: number } = {}) {
     batcher: batcher as unknown as WorldSceneryBatcher,
     loaded: new Map<string, LoadedChunk>(),
     pending: new Map<string, () => void>(),
+    failedRetryAt: new Map<string, number>(),
     readyQueue: [] as ReadyChunkPayload[],
     readyHead: { value: 0 },
     far: far as unknown as StreamerState['far'],
@@ -80,6 +82,50 @@ describe('world chunk streaming step', () => {
     expect(state.pending.size).toBe(0);
     expect(state.readyQueue).toHaveLength(1);
     expect(state.readyQueue[0]?.id).toBe(chunkId(entry.key));
+  });
+
+  it('drops a failed chunk from pending and asks again only after the retry cooldown', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const { state, queued } = setup();
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(state, 0, 0);
+    const [entry] = queued;
+    if (!entry?.onFailure) throw new Error('expected a queued chunk with a failure handler');
+
+    entry.onFailure('boom');
+    expect(state.pending.size).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    syncChunksAround(state, 0, 0);
+    expect(queued).toHaveLength(1);
+
+    now.mockReturnValue(1_000 + WORLD_STREAMING.FAILED_CHUNK_RETRY_MS);
+    syncChunksAround(state, 0, 0);
+    expect(queued).toHaveLength(2);
+    expect(queued[1]?.key).toEqual(entry.key);
+    expect(state.failedRetryAt.size).toBe(0);
+    now.mockRestore();
+    warn.mockRestore();
+  });
+
+  it('does not skip an idle frame once a failed chunk is due for retry', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const { state, queued, far } = setup();
+    far.isSettled.mockReturnValue(true);
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(state, 0, 0);
+    queued[0]?.onFailure?.('boom');
+    syncChunksAround(state, 0, 0);
+    expect(state.idleCenter).toEqual(center);
+
+    now.mockReturnValue(WORLD_STREAMING.FAILED_CHUNK_RETRY_MS);
+    syncChunksAround(state, 0, 0);
+    expect(queued).toHaveLength(2);
+    vi.restoreAllMocks();
   });
 
   it('lets the far rings keep streaming when the frame budget has room', () => {

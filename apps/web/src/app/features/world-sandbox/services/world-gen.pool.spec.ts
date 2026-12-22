@@ -1,7 +1,11 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { collectFarTileOpenCells } from './world-far-terrain.model';
-import { collectTransferableBuffers, type WorldGenRequest } from './world-gen.protocol';
+import {
+  buildWorldGenErrorResponse,
+  collectTransferableBuffers,
+  type WorldGenRequest,
+} from './world-gen.protocol';
 import { executeWorldGenRequest } from './world-gen.runner';
 import { createWorldGenPool, resolveWorldGenWorkerCount } from './world-gen.pool';
 
@@ -17,14 +21,35 @@ class FakeWorker {
 
   postMessage(request: WorldGenRequest): void {
     const response = executeWorldGenRequest(request);
-    queueMicrotask(() => {
-      if (this.terminated) return;
-      for (const cb of this.listeners.get('message') ?? []) cb({ data: response });
-    });
+    queueMicrotask(() => this.emit('message', { data: response }));
+  }
+
+  protected emit(type: string, event: unknown): void {
+    if (this.terminated) return;
+    for (const cb of this.listeners.get(type) ?? []) cb(event);
   }
 
   terminate(): void {
     this.terminated = true;
+  }
+}
+
+/** Worker que sobrevive a falhas: devolve a resposta de erro tipada em vez de cair. */
+class FailingWorker extends FakeWorker {
+  override postMessage(request: WorldGenRequest): void {
+    const response = buildWorldGenErrorResponse(request, new Error('boom'), performance.now());
+    queueMicrotask(() => this.emit('message', { data: response }));
+  }
+}
+
+/** Worker que nunca responde; o teste dispara o evento de erro (worker morto) na mão. */
+class CrashingWorker extends FakeWorker {
+  override postMessage(): void {
+    return undefined;
+  }
+
+  crash(): void {
+    this.emit('error', { message: 'boom' });
   }
 }
 
@@ -141,5 +166,70 @@ describe('World generation worker pool', () => {
     expect(workers[3]?.terminated).toBe(false);
     expect(pool.isActive()).toBe(true);
     pool.dispose();
+  });
+
+  it('reports a generator error to the failure handler and keeps the worker alive', async () => {
+    const workers: FailingWorker[] = [];
+    const pool = createWorldGenPool(() => {
+      const w = new FailingWorker();
+      workers.push(w);
+      return w as unknown as Worker;
+    }, 1);
+    const onDone = vi.fn();
+    const onFailure = vi.fn();
+
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 0, cz: 0 }, 1, onDone, onFailure);
+
+    await vi.waitFor(() => expect(onFailure).toHaveBeenCalledWith('boom'));
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(workers[0]?.terminated).toBe(false);
+    expect(pool.isActive()).toBe(true);
+    pool.dispose();
+  });
+
+  it('fails the job once retries are exhausted and fails the whole queue when every worker died', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const workers: CrashingWorker[] = [];
+    const pool = createWorldGenPool(() => {
+      const w = new CrashingWorker();
+      workers.push(w);
+      return w as unknown as Worker;
+    }, 2);
+    const running = vi.fn();
+    const queuedA = vi.fn();
+    const queuedB = vi.fn();
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 0, cz: 0 }, 1, () => undefined, running);
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 1, cz: 0 }, 2, () => undefined, queuedA);
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 2, cz: 0 }, 3, () => undefined, queuedB);
+
+    workers[0]?.crash();
+    expect(running).not.toHaveBeenCalled();
+    workers[1]?.crash();
+
+    expect(pool.isActive()).toBe(false);
+    expect(pool.queuedJobs()).toBe(0);
+    expect(running).toHaveBeenCalledTimes(1);
+    expect(queuedA).toHaveBeenCalledTimes(1);
+    expect(queuedB).toHaveBeenCalledTimes(1);
+    pool.dispose();
+    vi.restoreAllMocks();
+  });
+
+  it('fails a job enqueued after every worker is gone instead of leaving it queued forever', async () => {
+    const pool = createWorldGenPool(() => null, 2);
+    const onFailure = vi.fn();
+    const cancelled = vi.fn();
+
+    const tile = { tx: 0, tz: 0 };
+    pool.enqueueGrassTile(DEFAULT_WORLD_MAP_ID, tile, 'lite', 'near', 1, () => undefined, onFailure);
+    const key = { cx: 0, cz: 0 };
+    const cancel = pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, key, 1, () => undefined, cancelled);
+    cancel();
+
+    expect(onFailure).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(pool.queuedJobs()).toBe(0);
   });
 });

@@ -13,11 +13,35 @@ import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.mode
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 
-/** Passo de cada quadro do streaming de pedaços: pedir, aplicar, descarregar e pular quadro ocioso. */
+const MS_PER_SECOND = 1_000;
+
+/** Tira o pedaço de `pending` e agenda nova tentativa depois da espera de falha. */
+function markChunkFailed(state: StreamerState, id: string, reason: string): void {
+  state.pending.delete(id);
+  state.failedRetryAt.set(id, performance.now() + WORLD_STREAMING.FAILED_CHUNK_RETRY_MS);
+  const retrySeconds = WORLD_STREAMING.FAILED_CHUNK_RETRY_MS / MS_PER_SECOND;
+  console.warn(
+    `[WorldChunkStreamer] Falha ao gerar o pedaço ${id} (${reason}); nova tentativa em ${retrySeconds} s.`,
+  );
+}
+
+/** Libera para novo pedido os pedaços cuja espera após falha acabou; diz se liberou algum. */
+function releaseDueChunkRetries(state: StreamerState): boolean {
+  if (state.failedRetryAt.size === 0) return false;
+  const now = performance.now();
+  let released = false;
+  for (const [id, retryAt] of state.failedRetryAt) {
+    if (now < retryAt) continue;
+    state.failedRetryAt.delete(id);
+    released = true;
+  }
+  return released;
+}
+
 function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: WorldGenPool): void {
   for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
-    if (state.loaded.has(id) || state.pending.has(id)) continue;
+    if (state.loaded.has(id) || state.pending.has(id) || state.failedRetryAt.has(id)) continue;
     const priority = chunkPriority(center, key, { x: state.headingX, z: state.headingZ });
     const cancel = pool.enqueueChunk(
       state.context.layout.mapId,
@@ -34,6 +58,7 @@ function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: World
           scenery: result.scenery,
         });
       },
+      (reason) => markChunkFailed(state, id, reason),
     );
     state.pending.set(id, cancel);
   }
@@ -107,7 +132,8 @@ export function syncChunksAround(
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
   state.batcher.setFocus(x, z);
-  if (canSkipFrame(state, center)) return;
+  const retryDue = releaseDueChunkRetries(state);
+  if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();
   let didHeavyWork = applyChunkStep(state, center, startedAt);
   const didUnload = unloadDistantChunks({

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BookModerationAction } from '@covenant/shared';
 import type { Prisma } from '@prisma/client';
+import { sanitizeLogValue } from '../../common/telemetry/log-redactor.util';
 import { PrismaService } from '../../infra/prisma.service';
 import {
   buildBookPublishedOutboxEvent,
@@ -12,6 +13,12 @@ import {
   type BookPage,
   type BookPagination,
 } from './book-record.types';
+
+export const BOOK_REPORTED_ACTION = 'book.reported';
+
+export type BookReportResult = {
+  readonly status: 'applied' | 'not_found' | 'own_book' | 'duplicate';
+};
 
 const MODERATION_ORDER = [
   { reportCount: 'desc' },
@@ -137,24 +144,59 @@ export class BookModerationRepository {
     });
   }
 
-  incrementReportCount(bookId: string): Promise<BookMutationResult> {
+  /**
+   * Uma denúncia por pessoa e livro, nunca do próprio autor, e com o motivo
+   * guardado no AuditLog para a moderação ler. Contagem e registro saem na
+   * mesma transação, então uma denúncia repetida não sobe o reportCount.
+   */
+  reportPublishedBook(params: {
+    readonly bookId: string;
+    readonly reporterAccountId: string;
+    readonly reporterRole: string;
+    readonly reason: string;
+    readonly traceId: string | null;
+  }): Promise<BookReportResult> {
+    const resource = `book:${params.bookId}`;
     return this.prisma.$transaction(async (tx) => {
-      const claim = await tx.book.updateMany({
+      const target = await tx.book.findFirst({
         where: {
-          id: bookId,
+          id: params.bookId,
           status: 'PUBLISHED',
           moderationStatus: 'APPROVED',
         },
+        select: { authorAccountId: true },
+      });
+      if (!target) return { status: 'not_found' };
+      if (target.authorAccountId === params.reporterAccountId) {
+        return { status: 'own_book' };
+      }
+      const previous = await tx.auditLog.findFirst({
+        where: {
+          actorAccountId: params.reporterAccountId,
+          action: BOOK_REPORTED_ACTION,
+          resource,
+        },
+        select: { id: true },
+      });
+      if (previous) return { status: 'duplicate' };
+      await tx.book.updateMany({
+        where: { id: params.bookId },
         data: { reportCount: { increment: 1 } },
       });
-      if (claim.count === 0) {
-        return { status: 'not_found' };
-      }
-      const book = await tx.book.findUniqueOrThrow({
-        where: { id: bookId },
-        select: BOOK_RECORD_SELECT,
+      await tx.auditLog.create({
+        data: {
+          actorAccountId: params.reporterAccountId,
+          actorRole: params.reporterRole,
+          action: BOOK_REPORTED_ACTION,
+          resource,
+          outcome: 'SUCCESS',
+          traceId: params.traceId,
+          metadata: {
+            reason: sanitizeLogValue(params.reason),
+          } as Prisma.InputJsonValue,
+        },
       });
-      return { status: 'applied', book };
+      return { status: 'applied' };
     });
   }
 }

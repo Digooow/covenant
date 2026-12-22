@@ -62,3 +62,35 @@ export async function loadAccountSessions<TSession>(
   }
   return entries;
 }
+
+/**
+ * Quando a família de sessões começou com um login de verdade. O refresh cria
+ * uma sessão nova (com `createdAt` novo) na mesma família, então só esta chave
+ * diz há quanto tempo a pessoa provou ser a dona da conta.
+ */
+export function familyAuthKey(familyId: string): string {
+  return `family_auth:${familyId}`;
+}
+
+interface FamilyAuthRecord {
+  readonly authenticatedAt: string;
+}
+
+export async function recordFamilyAuthentication(
+  redis: Pick<SessionRepository, 'setJsonEx'>,
+  familyId: string,
+  authenticatedAt: string,
+  ttlSeconds: number,
+): Promise<void> {
+  await redis.setJsonEx(familyAuthKey(familyId), ttlSeconds, {
+    authenticatedAt,
+  } satisfies FamilyAuthRecord);
+}
+
+export async function readFamilyAuthentication(
+  redis: Pick<SessionRepository, 'getJson'>,
+  familyId: string,
+): Promise<string | null> {
+  const record = await redis.getJson<FamilyAuthRecord>(familyAuthKey(familyId));
+  return record?.authenticatedAt ?? null;
+}

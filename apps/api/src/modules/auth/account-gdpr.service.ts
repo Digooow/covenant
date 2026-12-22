@@ -149,11 +149,18 @@ export class AccountGdprService {
     const session = await this.sessionService.getSessionByRawSid(
       request.rawSid,
     );
+    const ownSession = session?.accountId === account.id ? session : null;
     await verifyAccountDeletionReauth(
       { redis: this.redis, crypto: this.crypto },
       account,
       request.input,
-      session?.accountId === account.id ? session : null,
+      ownSession
+        ? {
+            authenticatedAt: await this.sessionService.getFamilyAuthenticatedAt(
+              ownSession.familyId,
+            ),
+          }
+        : null,
     );
     return this.deleteAccount(
       account.id,

@@ -1,9 +1,9 @@
 import {
   ConflictException,
+  ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
   BOOK_FIXTURE_ACCOUNT_ID as ACCOUNT_ID,
@@ -37,16 +37,14 @@ function createRepositoryMock() {
 
 describe('BooksService', () => {
   let repository: ReturnType<typeof createRepositoryMock>;
-  let moderationRepository: { incrementReportCount: jest.Mock };
-  let auditTrail: { record: jest.Mock };
+  let moderationRepository: { reportPublishedBook: jest.Mock };
   let storage: InMemoryBookContentStorage;
   let logger: { warn: jest.Mock };
   let service: BooksService;
 
   beforeEach(() => {
     repository = createRepositoryMock();
-    moderationRepository = { incrementReportCount: jest.fn() };
-    auditTrail = { record: jest.fn().mockResolvedValue(undefined) };
+    moderationRepository = { reportPublishedBook: jest.fn() };
     storage = new InMemoryBookContentStorage();
     logger = { warn: jest.fn() };
     service = new BooksService(
@@ -54,7 +52,6 @@ describe('BooksService', () => {
       storage,
       logger as unknown as StructuredLoggerService,
       moderationRepository as unknown as BookModerationRepository,
-      auditTrail as unknown as AuditTrailService,
     );
   });
 
@@ -238,34 +235,40 @@ describe('BooksService', () => {
     );
   });
 
-  it('records player reports and audits them', async () => {
-    moderationRepository.incrementReportCount.mockResolvedValueOnce({
+  it('records one report per player and refuses the author', async () => {
+    const input = { reason: 'Conteúdo impróprio na página.' };
+    moderationRepository.reportPublishedBook.mockResolvedValueOnce({
       status: 'not_found',
     });
     await expect(
-      service.reportBook(ACCOUNT_ID, BOOK_ID, {
-        reason: 'Conteúdo impróprio na página.',
-      }),
+      service.reportBook(ACCOUNT_ID, BOOK_ID, input),
     ).rejects.toThrow(NotFoundException);
 
-    moderationRepository.incrementReportCount.mockResolvedValueOnce({
+    moderationRepository.reportPublishedBook.mockResolvedValueOnce({
+      status: 'own_book',
+    });
+    await expect(
+      service.reportBook(ACCOUNT_ID, BOOK_ID, input),
+    ).rejects.toThrow(ForbiddenException);
+
+    moderationRepository.reportPublishedBook.mockResolvedValueOnce({
       status: 'applied',
-      book: createPersistedBookFixture({
-        status: 'PUBLISHED',
-        moderationStatus: 'APPROVED',
-        reportCount: 1,
-      }),
     });
-    const response = await service.reportBook(ACCOUNT_ID, BOOK_ID, {
-      reason: 'Conteúdo impróprio na página.',
-    });
-    expect(response.message).toContain('Denúncia');
-    expect(auditTrail.record).toHaveBeenCalledWith(
+    const first = await service.reportBook(ACCOUNT_ID, BOOK_ID, input);
+    expect(first.message).toContain('Denúncia');
+    expect(moderationRepository.reportPublishedBook).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        action: 'book.reported',
-        resource: `book:${BOOK_ID}`,
+        bookId: BOOK_ID,
+        reporterAccountId: ACCOUNT_ID,
+        reason: input.reason,
       }),
     );
+
+    moderationRepository.reportPublishedBook.mockResolvedValueOnce({
+      status: 'duplicate',
+    });
+    const again = await service.reportBook(ACCOUNT_ID, BOOK_ID, input);
+    expect(again.message).toContain('já denunciou');
   });
 
   it('discards drafts and logs storage cleanup failures without failing', async () => {

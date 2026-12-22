@@ -130,7 +130,7 @@ describe('verifyAccountDeletionReauth', () => {
         deps,
         account({ passwordHash }),
         { confirmUsername: 'KaelNorte' },
-        { createdAt: new Date(NOW_MS).toISOString() },
+        { authenticatedAt: new Date(NOW_MS).toISOString() },
       ),
     );
 
@@ -216,7 +216,7 @@ describe('verifyAccountDeletionReauth', () => {
         deps,
         account(),
         { confirmUsername: 'KaelNorte' },
-        { createdAt: recent.toISOString() },
+        { authenticatedAt: recent.toISOString() },
       ),
     ).resolves.toBeUndefined();
   });
@@ -225,7 +225,11 @@ describe('verifyAccountDeletionReauth', () => {
     const { deps } = createDeps();
     const stale = new Date(NOW_MS - ACCOUNT_DELETE_RECENT_LOGIN_MS - 1_000);
 
-    for (const session of [{ createdAt: stale.toISOString() }, {}, null]) {
+    for (const session of [
+      { authenticatedAt: stale.toISOString() },
+      {},
+      null,
+    ]) {
       const error = await captureError(
         verifyAccountDeletionReauth(
           deps,

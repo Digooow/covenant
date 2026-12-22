@@ -92,6 +92,9 @@ function enqueueGrassTiles(state: GrassFieldState, activePool: WorldGenPool): vo
             state.ready.push({ key: entry.key, ring, tile: entry.tile, scatter: res.scatter });
           }
         },
+        // Fica em `pending` de propósito: sem grama neste ladrilho até ele sair
+        // da janela, em vez de pedir o mesmo ladrilho quebrado a cada quadro.
+        (reason) => console.warn(`[WorldGrassField] Ladrilho ${entry.key} sem grama (${reason}).`),
       );
       state.pending.set(entry.key, cancel);
     }

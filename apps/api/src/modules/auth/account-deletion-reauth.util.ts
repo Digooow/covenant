@@ -44,7 +44,8 @@ export interface DeletionReauthDeps {
 
 /** A sessão que fez o pedido, já conferida como da mesma conta. */
 export interface DeletionReauthSession {
-  readonly createdAt?: string;
+  /** Último login real da família da sessão (não muda no refresh). */
+  readonly authenticatedAt?: string | null;
 }
 
 export function accountDeleteFailKey(accountId: string): string {
@@ -151,11 +152,13 @@ function assertRecentLogin(
   deps: DeletionReauthDeps,
   session: DeletionReauthSession | null,
 ): void {
-  const createdAtMs = session?.createdAt ? Date.parse(session.createdAt) : NaN;
+  const authenticatedAtMs = session?.authenticatedAt
+    ? Date.parse(session.authenticatedAt)
+    : Number.NaN;
   const nowMs = deps.nowMs?.() ?? Date.now();
   if (
-    Number.isNaN(createdAtMs) ||
-    nowMs - createdAtMs > ACCOUNT_DELETE_RECENT_LOGIN_MS
+    Number.isNaN(authenticatedAtMs) ||
+    nowMs - authenticatedAtMs > ACCOUNT_DELETE_RECENT_LOGIN_MS
   ) {
     throw new ForbiddenException(REAUTH_MESSAGES.loginAgain);
   }

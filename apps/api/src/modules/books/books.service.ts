@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  ForbiddenException,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -24,7 +25,6 @@ import {
   normalizeBookContent,
   sanitizeBookTitle,
 } from '@covenant/shared';
-import { AuditTrailService } from '../../common/telemetry/audit-trail.service';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
   BOOK_CONTENT_STORAGE_PORT,
@@ -74,7 +74,6 @@ export class BooksService {
     private readonly logger: StructuredLoggerService,
     @Optional()
     private readonly moderationRepository?: BookModerationRepository,
-    @Optional() private readonly auditTrail?: AuditTrailService,
   ) {}
 
   async listLibrary(
@@ -194,21 +193,24 @@ export class BooksService {
     if (!repo) {
       throw new InternalServerErrorException('Moderação indisponível.');
     }
-    const result = await repo.incrementReportCount(bookId);
-    if (result.status !== 'applied') {
+    const result = await repo.reportPublishedBook({
+      bookId,
+      reporterAccountId: accountId,
+      reporterRole: actorRole,
+      reason: input.reason,
+      traceId,
+    });
+    if (result.status === 'not_found') {
       throw new NotFoundException(BOOK_NOT_FOUND_MESSAGE);
     }
-    await this.auditTrail?.record({
-      actorAccountId: accountId,
-      actorRole,
-      action: 'book.reported',
-      resource: `book:${bookId}`,
-      outcome: 'SUCCESS',
-      traceId,
-      metadata: { reasonLength: input.reason.length },
-    });
+    if (result.status === 'own_book') {
+      throw new ForbiddenException('Você não pode denunciar o próprio livro.');
+    }
     return {
-      message: 'Denúncia registrada para análise da moderação.',
+      message:
+        result.status === 'duplicate'
+          ? 'Você já denunciou este livro; a moderação vai analisar.'
+          : 'Denúncia registrada para análise da moderação.',
     };
   }
 

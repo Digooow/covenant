@@ -207,13 +207,17 @@ describe('Exclusão por HTTP exige reautenticação (confirmAndDeleteAccount)', 
     } = {},
   ) {
     const deleteAccountById = jest.fn().mockResolvedValue(true);
-    const getSessionByRawSid = jest
-      .fn()
-      .mockResolvedValue(
-        options.sessionAccountId
-          ? { accountId: options.sessionAccountId, createdAt: RECENT_LOGIN }
-          : null,
-      );
+    const getSessionByRawSid = jest.fn().mockResolvedValue(
+      options.sessionAccountId
+        ? {
+            accountId: options.sessionAccountId,
+            familyId: 'family-1',
+            createdAt: RECENT_LOGIN,
+          }
+        : null,
+    );
+    // O login real da família é o que vale, não o createdAt da sessão.
+    const getFamilyAuthenticatedAt = jest.fn().mockResolvedValue(RECENT_LOGIN);
     const totpRepository = {
       findForTotpDisable: jest.fn().mockResolvedValue({
         id: ACCOUNT_ID,
@@ -237,6 +241,7 @@ describe('Exclusão por HTTP exige reautenticação (confirmAndDeleteAccount)', 
       } as unknown as CryptoService,
       {
         getSessionByRawSid,
+        getFamilyAuthenticatedAt,
         revokeByRawSid: jest.fn().mockResolvedValue(undefined),
         revokeAllForAccount: jest.fn().mockResolvedValue(undefined),
       } as unknown as SessionService,

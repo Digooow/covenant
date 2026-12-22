@@ -141,6 +141,11 @@ function createInMemoryPrismaStub(books: Map<string, BookRow>) {
     character,
     account,
     outboxEvent,
+    // Denúncia: uma por pessoa e livro, com o motivo no AuditLog.
+    auditLog: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({}),
+    },
     $queryRaw: jest.fn(() => Promise.resolve([])),
   };
   return {

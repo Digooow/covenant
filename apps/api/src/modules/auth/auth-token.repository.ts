@@ -152,12 +152,22 @@ export class AuthTokenRepository {
   async purgeExpiredTokensAndPublishedOutbox(
     cutoff: Date,
   ): Promise<PurgeExpiredResult> {
-    const [tokensResult, outboxResult] = await Promise.all([
-      this.prisma.refreshToken.deleteMany({
-        where: {
-          OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }],
-        },
-      }),
+    // Token revogado só sai quando a família inteira já morreu: se um token
+    // antigo da família fosse apagado com ela viva, o reuso dele virava um 401
+    // comum em vez de derrubar a família (detecção de roubo).
+    const [deletedRefreshTokens, outboxResult] = await Promise.all([
+      this.prisma.$executeRaw`
+        DELETE FROM "RefreshToken" AS stale
+        WHERE stale."expiresAt" < ${cutoff}
+           OR (
+             stale."revokedAt" < ${cutoff}
+             AND NOT EXISTS (
+               SELECT 1 FROM "RefreshToken" AS live
+               WHERE live."familyId" = stale."familyId"
+                 AND live."revokedAt" IS NULL
+                 AND live."expiresAt" > NOW()
+             )
+           )`,
       this.prisma.outboxEvent.deleteMany({
         where: {
           status: OutboxStatus.PUBLISHED,
@@ -167,7 +177,7 @@ export class AuthTokenRepository {
     ]);
 
     return {
-      deletedRefreshTokens: tokensResult.count,
+      deletedRefreshTokens,
       deletedOutboxEvents: outboxResult.count,
     };
   }

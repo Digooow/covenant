@@ -91,11 +91,11 @@ describe('AuthTokenRepository (distinct familyId, rotation & OutboxStatus.PUBLIS
 
   it('purges expired refresh tokens and OutboxStatus.PUBLISHED rows', async () => {
     const cutoff = new Date('2026-11-15T00:00:00.000Z');
-    const refreshDeleteMany = jest.fn().mockResolvedValue({ count: 3 });
+    const executeRaw = jest.fn().mockResolvedValue(3);
     const outboxDeleteMany = jest.fn().mockResolvedValue({ count: 5 });
 
     const prismaMock = {
-      refreshToken: { deleteMany: refreshDeleteMany },
+      $executeRaw: executeRaw,
       outboxEvent: { deleteMany: outboxDeleteMany },
     } as unknown as PrismaService;
 
@@ -103,6 +103,15 @@ describe('AuthTokenRepository (distinct familyId, rotation & OutboxStatus.PUBLIS
     const res = await repository.purgeExpiredTokensAndPublishedOutbox(cutoff);
 
     expect(res).toEqual({ deletedRefreshTokens: 3, deletedOutboxEvents: 5 });
+    // Revogado só sai com a família toda morta (preserva a detecção de reuso).
+    const [sqlParts, ...params] = executeRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      ...unknown[],
+    ];
+    const sql = sqlParts.join('?');
+    expect(sql).toContain('NOT EXISTS');
+    expect(sql).toContain('live."revokedAt" IS NULL');
+    expect(params).toEqual([cutoff, cutoff]);
     expect(outboxDeleteMany).toHaveBeenCalledWith({
       where: {
         status: OutboxStatus.PUBLISHED,

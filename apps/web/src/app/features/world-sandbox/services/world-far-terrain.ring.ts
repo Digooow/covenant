@@ -177,6 +177,12 @@ export class FarTerrainRing {
             impostors: result.impostors,
           });
         },
+        (reason) => {
+          // Mantém a malha anterior; a próxima mudança do ladrilho pede de novo.
+          const current = this.tiles.get(id);
+          if (current?.revision === rev) current.cancelPending = null;
+          console.warn(`[WorldFarTerrain] Ladrilho distante ${id} não gerou (${reason}).`);
+        },
       );
     }
     this.dirty.clear();

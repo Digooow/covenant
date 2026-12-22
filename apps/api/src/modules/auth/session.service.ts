@@ -20,6 +20,8 @@ import {
   accountSessionsKey,
   deleteIndexedSession,
   loadAccountSessions,
+  readFamilyAuthentication,
+  recordFamilyAuthentication,
   sessionKey,
 } from './session-index.util';
 import { SessionRevocationNotifier } from './session-revocation.notifier';
@@ -48,6 +50,8 @@ export interface ActiveRedisSession {
   readonly mfaMethods: readonly MfaMethod[];
   readonly createdAt: string;
 }
+
+const DAY_SEC = 86_400;
 
 @Injectable()
 export class SessionService {
@@ -108,6 +112,8 @@ export class SessionService {
     readonly familyId: string;
     readonly state: SessionAuthState;
     readonly mfaMethods: readonly MfaMethod[];
+    /** Refresh: a família continua e o instante do login original fica. */
+    readonly continuesFamily?: boolean;
   }): Promise<{
     readonly rawSid: string;
     readonly session: ActiveRedisSession;
@@ -133,8 +139,21 @@ export class SessionService {
       sidHash,
       ttlSec + 60,
     );
+    if (!input.continuesFamily) {
+      await recordFamilyAuthentication(
+        this.redis,
+        input.familyId,
+        session.createdAt,
+        this.getRefreshTtlDays() * DAY_SEC,
+      );
+    }
 
     return { rawSid, session };
+  }
+
+  /** Instante do último login real da família (sobrevive aos refreshes). */
+  getFamilyAuthenticatedAt(familyId: string): Promise<string | null> {
+    return readFamilyAuthentication(this.redis, familyId);
   }
 
   getSessionByRawSid(

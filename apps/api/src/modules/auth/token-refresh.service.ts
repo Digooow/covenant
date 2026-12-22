@@ -141,6 +141,7 @@ export class TokenRefreshService {
       familyId,
       state: 'AUTHENTICATED',
       mfaMethods: [],
+      continuesFamily: true,
     });
 
     const graceToken = this.crypto.encryptJson({

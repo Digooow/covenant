@@ -5,13 +5,24 @@ import {
   type TreeFileTier,
 } from './world-scenery-detail.model';
 
+/** Navegador controlado por teste (Playwright no CI, sem placa de vídeo). */
+export function isAutomatedBrowser(nav: { readonly webdriver?: boolean } | undefined): boolean {
+  return nav?.webdriver === true;
+}
+
 /**
  * Chave única do detalhe máximo (pedido do Rodrigo, 2026-12-22): ligada, nada
  * troca para versão mais leve pela distância, a natureza de verdade vai bem mais
  * longe e o terreno distante tem malha fina até muito além. Para voltar aos
- * níveis por aparelho, troque para `false`.
+ * níveis por aparelho, troque `FULL_DETAIL_ENABLED` para `false`. Nos testes de
+ * navegador do CI, que desenham sem placa de vídeo, fica desligada: com ela o
+ * mundo travava a página e os testes do voo e do mapa estouravam o tempo.
  */
-export const WORLD_FULL_DETAIL = true;
+const FULL_DETAIL_ENABLED = true;
+
+export const WORLD_FULL_DETAIL =
+  FULL_DETAIL_ENABLED &&
+  !isAutomatedBrowser(typeof navigator === 'undefined' ? undefined : navigator);
 
 /** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo. */
 export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 8;

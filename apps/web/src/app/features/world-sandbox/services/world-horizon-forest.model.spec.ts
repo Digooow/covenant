@@ -2,6 +2,7 @@ import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it } from 'vitest';
 import { buildFarImpostors } from './world-horizon-forest.model';
 import { chunkKeyAt } from './world-hex-chunk.model';
+import forestData from './world-horizon-forest.data.json';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const LEVEL = { tileChunks: 4, cells: 8, radiusTiles: 2 };
@@ -42,5 +43,12 @@ describe('world-horizon-forest.model', () => {
     expect(batch?.count).toBeGreaterThan(0);
     const coveredMask = new Uint8Array(macro.cells * macro.cells);
     expect(buildFarImpostors(layout, macro, { cx: 0, cz: 0 }, coveredMask, land)).toBeNull();
+  });
+
+  it('swaps whole impostors in the fade band instead of stippling them on screen', () => {
+    const vertex = forestData.vertexShader.join('\n');
+    const fragment = forestData.fragmentShader.join('\n');
+    expect(vertex).toContain('if (keep <= 0.001 || instRoll > keep)');
+    expect(fragment).not.toContain('gl_FragCoord');
   });
 });

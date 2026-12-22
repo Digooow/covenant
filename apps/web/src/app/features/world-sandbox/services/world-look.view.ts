@@ -3,6 +3,7 @@ import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
+import { applyWorldRenderOrder } from './world-render-order.model';
 
 const WORLD_LOOK = {
   MSAA_SAMPLES: { ultra: 4, balanced: 2, lite: 1 },
@@ -52,6 +53,7 @@ function warmCurves(): ColorCurves {
 }
 
 export function applyWorldLook(scene: Scene, camera: Camera, tier: HardwareTier): WorldLook {
+  applyWorldRenderOrder(scene);
   if (tier === 'lite') return NO_LOOK;
   const look = new DefaultRenderingPipeline('world-look', false, scene, [camera]);
   look.samples = WORLD_LOOK.MSAA_SAMPLES[tier];

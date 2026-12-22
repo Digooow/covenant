@@ -45,6 +45,14 @@ test.describe('Admin, Biblioteca e Voo Livre E2E', () => {
     await page.getByRole('tab', { name: 'Banco & Outbox' }).click();
 
     await expect(page.locator('text=Tabelas PostgreSQL (14 modelos)')).toBeVisible();
+    await expect(page.locator('text=Fila Transactional Outbox (25)')).toBeVisible();
+    await expect(page.locator('text=Exibindo 1–20 de 25')).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'account.outbox.1', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Próxima' }).click();
+    await expect(page.locator('text=Exibindo 21–25 de 25')).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'account.outbox.21', exact: true })).toBeVisible();
+
     await expect(page.locator('text=Trilha AuditLog (25)')).toBeVisible();
     await expect(page.getByRole('cell', { name: 'admin.audit.1', exact: true })).toBeVisible();
 

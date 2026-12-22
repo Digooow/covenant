@@ -32,6 +32,18 @@ const AUDIT_LOGS = Array.from({ length: 25 }, (_, i) => ({
   createdAt: NOW(),
 }));
 
+const OUTBOX_ITEMS = Array.from({ length: 25 }, (_, i) => ({
+  id: `660e8400-e29b-41d4-a716-${String(i + 1).padStart(12, '0')}`,
+  aggregateType: 'Account',
+  aggregateId: `acc-${i + 1}`,
+  eventType: `account.outbox.${i + 1}`,
+  status: 'PENDING' as const,
+  retryCount: 0,
+  lastError: null,
+  createdAt: NOW(),
+  processedAt: null,
+}));
+
 const TABLE_NAMES = [
   'Account',
   'RefreshToken',
@@ -88,8 +100,8 @@ function handleAdminRoute(params: RouteParams): boolean {
     const auditOffset = Number(searchParams.get('auditOffset') ?? '0');
     writeJson(res, 200, {
       tables: TABLE_NAMES.map((table) => ({ table, rows: 1 })),
-      outboxItems: [],
-      outboxTotal: 0,
+      outboxItems: OUTBOX_ITEMS.slice(offset, offset + limit),
+      outboxTotal: OUTBOX_ITEMS.length,
       auditLogs: AUDIT_LOGS.slice(auditOffset, auditOffset + limit),
       auditTotal: AUDIT_LOGS.length,
       auditOffset,

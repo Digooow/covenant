@@ -44,9 +44,20 @@
           }
         </div>
 
-        <h2 class="admin-section-title">Fila Transactional Outbox</h2>
+        <h2 class="admin-section-title">Fila Transactional Outbox ({{ db.data.outboxTotal }})</h2>
         @if (db.data.outboxItems.length === 0) {
-          <p class="admin-state-box">Nenhum evento Outbox para o filtro atual.</p>
+          <div class="admin-state-box">
+            <span>Nenhum evento Outbox para o filtro atual.</span>
+            @if (db.data.offset > 0) {
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary"
+                (click)="store.paginateOutbox(-1)"
+              >
+                Voltar para página anterior
+              </button>
+            }
+          </div>
         } @else {
           <div class="admin-table-wrap">
             <table class="admin-table tabular-nums">
@@ -107,6 +118,30 @@
                 }
               </tbody>
             </table>
+          </div>
+          <div class="admin-pager tabular-nums">
+            <span class="admin-pager__info">
+              Exibindo {{ db.data.offset + 1 }}–{{ db.data.offset + db.data.outboxItems.length }} de
+              {{ db.data.outboxTotal }}
+            </span>
+            <div class="admin-confirm-row">
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary"
+                [disabled]="db.data.offset === 0"
+                (click)="store.paginateOutbox(-1)"
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                class="cov-btn cov-btn--secondary"
+                [disabled]="db.data.offset + db.data.outboxItems.length >= db.data.outboxTotal"
+                (click)="store.paginateOutbox(1)"
+              >
+                Próxima
+              </button>
+            </div>
           </div>
         }
 

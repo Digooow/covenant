@@ -3,6 +3,7 @@ import type { Skeleton } from '@babylonjs/core/Bones/skeleton';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { resolveCharacterKitLoadout } from '@covenant/shared';
 import { createCharacterAvatar, prepareKitMeshes } from './character-avatar.assembler';
@@ -15,6 +16,39 @@ function fakeSkeleton(names: readonly string[]): Skeleton {
 
 function fakeContainer(): AssetContainer {
   return { dispose: vi.fn() } as unknown as AssetContainer;
+}
+
+function makeAvatarContainer(
+  scene: Scene,
+  skinMat: PBRMaterial,
+  hairMat: PBRMaterial,
+  clothMat: PBRMaterial,
+): AssetContainer {
+  return {
+    instantiateModelsToScene: (prefix: (s: string) => string, cloneMaterials = false) => {
+      const root = new TransformNode(prefix('root'), scene);
+      const skin = CreateBox(prefix('Body_skin'), {}, scene);
+      const hair = CreateBox(prefix('Hair'), {}, scene);
+      const cloth = CreateBox(prefix('Body_cloth'), {}, scene);
+      skin.parent = root;
+      hair.parent = root;
+      cloth.parent = root;
+      skin.material = cloneMaterials ? skinMat.clone(prefix(skinMat.name)) : skinMat;
+      hair.material = cloneMaterials ? hairMat.clone(prefix(hairMat.name)) : hairMat;
+      cloth.material = cloneMaterials ? clothMat.clone(prefix(clothMat.name)) : clothMat;
+      return {
+        rootNodes: [root],
+        skeletons: [{ bones: [], dispose: vi.fn() }],
+        animationGroups: [],
+        dispose: () => root.dispose(),
+      };
+    },
+    dispose: vi.fn(() => {
+      skinMat.dispose(false, false);
+      hairMat.dispose(false, false);
+      clothMat.dispose(false, false);
+    }),
+  } as unknown as AssetContainer;
 }
 
 describe('character kit (engine port)', () => {
@@ -104,6 +138,79 @@ describe('character kit (engine port)', () => {
     const albedo = (skin.material as PBRMaterial).albedoColor;
     expect(albedo.r).toBeGreaterThan(albedo.b);
     expect((cloth.material as PBRMaterial).albedoColor.asArray()).toEqual([1, 1, 1]);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('shares untinted and tinted PBR materials across avatars and disposes clones only with assets', async () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const skinSource = new PBRMaterial('skin', scene);
+    const hairSource = new PBRMaterial('hair', scene);
+    const clothSource = new PBRMaterial('MI_Peasant', scene);
+    const container = makeAvatarContainer(scene, skinSource, hairSource, clothSource);
+    const assets = createCharacterKitAssets(scene, () => Promise.resolve(container));
+    const baseLook = {
+      bodyModel: 'male' as const,
+      hairStyle: 'short' as const,
+      hairColor: 'obsidian' as const,
+      outfitStyle: 'original' as const,
+      heroModel: 'aventureiro-a' as const,
+    };
+    const ochreA = await createCharacterAvatar(
+      assets,
+      'remote-a',
+      resolveCharacterKitLoadout({ ...baseLook, skinTone: 'ochre' }, 'world'),
+    );
+    const ochreB = await createCharacterAvatar(
+      assets,
+      'remote-b',
+      resolveCharacterKitLoadout({ ...baseLook, skinTone: 'ochre' }, 'world'),
+    );
+    const sandC = await createCharacterAvatar(
+      assets,
+      'remote-c',
+      resolveCharacterKitLoadout({ ...baseLook, skinTone: 'sand' }, 'world'),
+    );
+
+    const meshMat = (avatar: typeof ochreA, suffix: string) =>
+      avatar.root.getChildMeshes(false).find((m) => m.name.endsWith(suffix))
+        ?.material as PBRMaterial;
+
+    const skinA = meshMat(ochreA, 'Body_skin');
+    const skinB = meshMat(ochreB, 'Body_skin');
+    const skinC = meshMat(sandC, 'Body_skin');
+    const hairA = meshMat(ochreA, 'Hair');
+    const hairB = meshMat(ochreB, 'Hair');
+    const clothA = meshMat(ochreA, 'Body_cloth');
+    const clothC = meshMat(sandC, 'Body_cloth');
+
+    expect(skinA).not.toBe(skinSource);
+    expect(skinA).toBe(skinB);
+    expect(skinC).not.toBe(skinA);
+    expect(unprefixedName(skinA.name)).toBe('skin');
+    expect(skinSource.albedoColor.asArray()).toEqual([1, 1, 1]);
+    expect(hairA).toBe(hairB);
+    expect(clothA).toBe(clothSource);
+    expect(clothC).toBe(clothSource);
+
+    const disposeSkinA = vi.spyOn(skinA, 'dispose');
+    const disposeSkinC = vi.spyOn(skinC, 'dispose');
+    const disposeHairA = vi.spyOn(hairA, 'dispose');
+    ochreA.dispose();
+    expect(disposeSkinA).not.toHaveBeenCalled();
+    expect(disposeHairA).not.toHaveBeenCalled();
+
+    assets.dispose();
+    expect(disposeSkinA).toHaveBeenCalledTimes(1);
+    expect(disposeSkinC).toHaveBeenCalledTimes(1);
+    expect(disposeHairA).toHaveBeenCalledTimes(1);
+    expect(container.dispose).toHaveBeenCalledTimes(1);
+
+    // Após dispose, resolveTintedMaterial não cria clones novos pendentes.
+    expect(assets.resolveTintedMaterial(skinSource, '#c98b5b')).toBe(skinSource);
+    ochreB.dispose();
+    sandC.dispose();
     scene.dispose();
     engine.dispose();
   });

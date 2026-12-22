@@ -29,19 +29,37 @@ export interface CharacterAvatar {
   readonly dispose: () => void;
 }
 
+function tintColorForRole(
+  role: string,
+  loadout: Pick<CharacterKitLoadout, 'skinColorHex' | 'hairColorHex'>,
+): string | null {
+  if (role === 'skin') return loadout.skinColorHex;
+  if (role === 'hair' || role === 'brows') return loadout.hairColorHex;
+  return null;
+}
+
 export function prepareKitMeshes(
   meshes: readonly AbstractMesh[],
   loadout: Pick<CharacterKitLoadout, 'skinColorHex' | 'hairColorHex'>,
+  resolveTintedMaterial?: (source: PBRMaterial, colorHex: string) => PBRMaterial,
 ): void {
-  const skin = Color3.FromHexString(loadout.skinColorHex).toLinearSpace();
-  const hair = Color3.FromHexString(loadout.hairColorHex).toLinearSpace();
+  const linearCache = resolveTintedMaterial ? null : new Map<string, Color3>();
   for (const node of meshes) {
     node.hasVertexAlpha = false;
     const material = node.material;
     if (!(material instanceof PBRMaterial)) continue;
-    const role = unprefixedName(material.name);
-    if (role === 'skin') material.albedoColor = skin;
-    if (role === 'hair' || role === 'brows') material.albedoColor = hair;
+    const colorHex = tintColorForRole(unprefixedName(material.name), loadout);
+    if (!colorHex) continue;
+    if (resolveTintedMaterial) {
+      node.material = resolveTintedMaterial(material, colorHex);
+      continue;
+    }
+    let color = linearCache?.get(colorHex);
+    if (!color) {
+      color = Color3.FromHexString(colorHex).toLinearSpace();
+      linearCache?.set(colorHex, color);
+    }
+    material.albedoColor = color;
   }
 }
 
@@ -123,12 +141,6 @@ function clipsFor(
     : new Map();
 }
 
-function disposeUnattachedPart(entries: InstantiatedEntries): void {
-  const cloned = new Set(meshesOf(entries).flatMap((mesh) => mesh.material ?? []));
-  entries.dispose();
-  for (const material of cloned) material.dispose(false, false);
-}
-
 export async function createCharacterAvatar(
   assets: CharacterKitAssets,
   name: string,
@@ -146,21 +158,25 @@ export async function createCharacterAvatar(
   }
   const root = new TransformNode(`${name}-root`, assets.scene);
   const prefix = (source: string) => `${name}:${source}`;
-  const body = bodyContainer.instantiateModelsToScene(prefix, true, { doNotInstantiate: true });
+  const body = bodyContainer.instantiateModelsToScene(prefix, false, { doNotInstantiate: true });
   const bodyRoot = body.rootNodes[0];
   const skeleton = body.skeletons[0];
   const extras: InstantiatedEntries[] = [];
   if (bodyRoot && skeleton) {
     bodyRoot.parent = root;
     for (const container of partContainers) {
-      const entries = container.instantiateModelsToScene(prefix, true, { doNotInstantiate: true });
-      prepareKitMeshes(meshesOf(entries), loadout);
-      if (attachPart(entries, skeleton, bodyRoot as TransformNode)) extras.push(entries);
-      else disposeUnattachedPart(entries);
+      const entries = container.instantiateModelsToScene(prefix, false, { doNotInstantiate: true });
+      const partMeshes = meshesOf(entries);
+      if (attachPart(entries, skeleton, bodyRoot as TransformNode)) {
+        prepareKitMeshes(partMeshes, loadout, assets.resolveTintedMaterial);
+        extras.push(entries);
+      } else {
+        entries.dispose();
+      }
     }
     hideCoveredRegions(bodyRoot as TransformNode, loadout);
   }
-  prepareKitMeshes(meshesOf(body), loadout);
+  prepareKitMeshes(meshesOf(body), loadout, assets.resolveTintedMaterial);
   const clips = clipsFor(body, animations, name);
   const cadence = animations ? KIT_CLIP_CADENCE : TRIPO_OWN_RIG_CLIP_CADENCE;
   const engine = assets.scene.getEngine();
@@ -176,12 +192,10 @@ export async function createCharacterAvatar(
     play,
     cadence,
     dispose: () => {
-      const materials = new Set(root.getChildMeshes(false).flatMap((mesh) => mesh.material ?? []));
       for (const group of clips.values()) group.dispose();
       for (const entries of extras) entries.dispose();
       body.dispose();
       root.dispose(false, false);
-      for (const material of materials) material.dispose(false, false);
     },
   };
 }

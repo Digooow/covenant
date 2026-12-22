@@ -106,13 +106,13 @@ export class InfraProbesService {
     if (this.kafkaCache && this.kafkaCache.expiresAtMs > nowMs) {
       return Promise.resolve(this.kafkaCache.status);
     }
-    this.kafkaInFlight ??= this.probeKafka().finally(() => {
+    this.kafkaInFlight ??= this.probeKafka(nowMs).finally(() => {
       this.kafkaInFlight = null;
     });
     return this.kafkaInFlight;
   }
 
-  private async probeKafka(): Promise<DependencyStatus> {
+  private async probeKafka(nowMs: number): Promise<DependencyStatus> {
     const status = await this.measureProbe(
       'Kafka broker unreachable',
       async () => {
@@ -126,7 +126,7 @@ export class InfraProbesService {
       status.status === 'up'
         ? KAFKA_PROBE_CACHE_UP_MS
         : KAFKA_PROBE_CACHE_DOWN_MS;
-    this.kafkaCache = { status, expiresAtMs: Date.now() + ttlMs };
+    this.kafkaCache = { status, expiresAtMs: nowMs + ttlMs };
     return status;
   }
 

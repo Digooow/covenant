@@ -240,12 +240,13 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     expect(kafka.describeCluster).toHaveBeenCalledTimes(1);
 
     kafka.describeCluster.mockRejectedValueOnce(new Error('broker gone'));
-    const down = await probes.checkKafka(nowMs + KAFKA_PROBE_CACHE_UP_MS + 1);
+    const downAt = nowMs + KAFKA_PROBE_CACHE_UP_MS + 1;
+    const down = await probes.checkKafka(downAt);
     expect(down.status).toBe('down');
     expect(kafka.describeCluster).toHaveBeenCalledTimes(2);
 
     const recovered = await probes.checkKafka(
-      Date.now() + KAFKA_PROBE_CACHE_DOWN_MS + 1,
+      downAt + KAFKA_PROBE_CACHE_DOWN_MS + 1,
     );
     expect(recovered.status).toBe('up');
     expect(kafka.describeCluster).toHaveBeenCalledTimes(3);

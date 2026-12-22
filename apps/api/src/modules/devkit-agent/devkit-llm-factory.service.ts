@@ -152,7 +152,8 @@ export class DevkitLlmFactoryService {
         modelName: this.geminiEmbeddingModel,
         usedFallback: false,
       };
-    } catch {
+    } catch (error) {
+      this.warnEmbeddingFallback('documents', error);
       return {
         vectors: texts.map((t) => computeDeterministicHashEmbedding(t)),
         modelName: 'hash-ngram-768',
@@ -182,12 +183,28 @@ export class DevkitLlmFactoryService {
         vector: normalizeVector(raw.slice(0, RAG_EMBEDDING_DIMENSIONS)),
         usedFallback: false,
       };
-    } catch {
+    } catch (error) {
+      this.warnEmbeddingFallback('query', error);
       return {
         vector: computeDeterministicHashEmbedding(text),
         usedFallback: true,
       };
     }
+  }
+
+  /**
+   * O embedding de hash vive em outro espaço vetorial: sem este aviso, a busca
+   * do RAG piorava em silêncio quando o Gemini falhava.
+   */
+  private warnEmbeddingFallback(kind: 'documents' | 'query', error: unknown): void {
+    this.logger?.warn(
+      {
+        event: 'devkit.rag.embedding_fallback',
+        kind,
+        reason: error instanceof Error ? error.name : 'unknown_error',
+      },
+      DevkitLlmFactoryService.name,
+    );
   }
 
   private shouldUseGemini(): boolean {

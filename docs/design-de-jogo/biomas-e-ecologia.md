@@ -55,7 +55,7 @@ Na natureza nenhum mato tem a mesma altura nem a mesma cor. Cada instância rece
 
 #### 3.1. Estações (proposta)
 
-Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. A cor muda assim:
+Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. **Em revisão (2026-12-22):** com o céu e o clima reais, o plano [biomas-pela-terra-real.md](biomas-pela-terra-real.md) §6 propõe usar o calendário real por hemisfério; a decisão é do responsável. A cor muda assim:
 
 | Grupo | Primavera | Verão | Outono | Inverno |
 | :--- | :--- | :--- | :--- | :--- |

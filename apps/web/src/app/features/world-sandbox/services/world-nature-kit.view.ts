@@ -30,6 +30,12 @@ import {
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 import { MEIO_MAX_RING, type TreeFileTier } from './world-scenery-detail.model';
 import {
+  type ProceduralTreeMode,
+  proceduralSlot,
+  readProceduralTreeMode,
+} from './world-tree-procedural.model';
+import { buildProceduralTreeTemplate } from './world-tree-procedural.view';
+import {
   type NatureKit,
   disposeReplacedMaterials,
   disposeUniqueMeshes,
@@ -167,14 +173,38 @@ function catalogFrom(pick: (model: NatureModel) => Mesh): Record<SceneryKind, re
   return group;
 }
 
+/** Vagas do sorteio de árvores trocadas pela procedural no modo de teste (doc 36). */
+function proceduralTreeSlots(): Map<NatureModel, number> {
+  return new Map([...new Set(NATURE_KIT_CATALOG.tree)].map((model, slot) => [model, slot]));
+}
+
+function addProceduralTrees(
+  scene: Scene,
+  loaded: ReadonlyMap<TreeFileTier, Map<NatureModel, Mesh>>,
+  swapped: ReadonlyMap<NatureModel, number>,
+  procedural: ProceduralTreeMode | null,
+): void {
+  const look = procedural?.look ?? null;
+  for (const [tier, meshes] of loaded) {
+    for (const [model, slot] of swapped) {
+      const spec = { ...proceduralSlot(slot), heightM: model.heightM, tier, look };
+      meshes.set(model, buildProceduralTreeTemplate(scene, spec));
+    }
+  }
+}
+
 /** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */
 export async function loadNatureKit(
   scene: Scene,
   tier: HardwareTier,
   loadContainer: NatureContainerLoader = loadNatureContainer,
   full: boolean = WORLD_FULL_DETAIL,
+  procedural: ProceduralTreeMode | null = readProceduralTreeMode(globalThis.location?.search ?? ''),
 ): Promise<NatureKit> {
-  const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
+  const swapped = procedural ? proceduralTreeSlots() : new Map<NatureModel, number>();
+  const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())].filter(
+    (model) => !swapped.has(model),
+  );
   const byDetail = treeFilesByDetail(tier, full);
   const fileTiers = [...new Set([tier, byDetail.perto, byDetail.meio, byDetail.longe])];
   const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
@@ -190,6 +220,7 @@ export async function loadNatureKit(
     for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
   }
+  addProceduralTrees(scene, loaded, swapped, procedural);
   const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;
   const groupFor = (fileTier: TreeFileTier) => {
     const meshes = loaded.get(fileTier);

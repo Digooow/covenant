@@ -36,6 +36,8 @@ export const FOLIAGE_PALETTES = foliageData.palettes as Readonly<
   >
 >;
 export const FOLIAGE_WIND = foliageData.wind;
+/** Variante do shader das árvores procedurais: casca e cards com dados na cor do vértice. */
+export const CARDS_DEFINE = '#define CARDS';
 const NO_DISTANCE_FADE = new Vector2(1_000_000, 1_000_010);
 const NEUTRAL_PALETTE: FoliagePalette = FOLIAGE_PALETTES.neutral;
 export const FOLIAGE_SIGHT = foliageData.sight;
@@ -47,12 +49,14 @@ export function createFoliageMaterial(
   palette: FoliagePalette,
   heightM: number,
   detail = 0,
+  cards = false,
 ): ShaderMaterial {
   ensureFoliageShaderRegistered();
   const material = new ShaderMaterial(name, scene, FOLIAGE_SHADER_NAME, {
-    attributes: ['position', 'normal', 'uv'],
+    attributes: cards ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'],
     uniforms: foliageData.uniforms,
     samplers: ['leafTexture'],
+    defines: cards ? [CARDS_DEFINE] : [],
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   if (leafTexture) material.setTexture('leafTexture', leafTexture);
@@ -78,10 +82,11 @@ export function createFoliageMaterial(
   material.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   material.setVector3('painted', Vector3.Zero());
   material.setFloat('tintSpread', 0);
+  material.setVector3('seasonCards', new Vector3(1, 0, 0));
   updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
   material.freeze();
-  registerFoliageTicker(scene, material);
+  registerFoliageTicker(scene, material, cards);
   return material;
 }
 
@@ -89,6 +94,8 @@ const HAS_FOLIAGE_WIND = FOLIAGE_WIND.AMPLITUDE_M > 0.0001;
 
 interface FoliageTickerEntry {
   readonly material: ShaderMaterial;
+  /** Árvore procedural: balança e as folhas tremem mesmo com o vento geral desligado. */
+  readonly ticks: boolean;
   needsSync: boolean;
 }
 
@@ -116,7 +123,7 @@ function syncFoliageEntry(
   },
 ): void {
   const force = entry.needsSync;
-  if (HAS_FOLIAGE_WIND) entry.material.setFloat('time', ctx.elapsedSec);
+  if (HAS_FOLIAGE_WIND || entry.ticks) entry.material.setFloat('time', ctx.elapsedSec);
   if (force || ctx.curveChanged) {
     updateShaderPlanetCurve(scene, entry.material, ctx.curveScratch);
   }
@@ -129,7 +136,7 @@ function syncFoliageEntry(
   entry.needsSync = false;
 }
 
-function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
+function registerFoliageTicker(scene: Scene, material: ShaderMaterial, ticks: boolean): void {
   let ticker = FOLIAGE_TICKERS.get(scene);
   if (!ticker) {
     const entries = new Set<FoliageTickerEntry>();
@@ -140,7 +147,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     let appliedFogDensity = 0;
     const created: FoliageSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
-      const elapsedSec = HAS_FOLIAGE_WIND ? (performance.now() - startedAt) / 1000 : 0;
+      const elapsedSec = (performance.now() - startedAt) / 1000;
       const camera = scene.activeCamera;
       const eye = camera?.globalPosition ?? null;
       const focus = camera instanceof TargetCamera ? camera.getTarget() : eye;
@@ -161,7 +168,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     ticker = created;
     FOLIAGE_TICKERS.set(scene, ticker);
   }
-  const entry: FoliageTickerEntry = { material, needsSync: true };
+  const entry: FoliageTickerEntry = { material, ticks, needsSync: true };
   ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
     const active = FOLIAGE_TICKERS.get(scene);
@@ -180,8 +187,9 @@ export function createPaintedFoliageMaterial(
   texture: BaseTexture | null,
   heightM: number,
   albedoGain = 1,
+  cards = false,
 ): ShaderMaterial {
-  const material = createFoliageMaterial(scene, name, texture, NEUTRAL_PALETTE, heightM);
+  const material = createFoliageMaterial(scene, name, texture, NEUTRAL_PALETTE, heightM, 0, cards);
   material.setVector3(
     'wind',
     new Vector3(

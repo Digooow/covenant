@@ -143,3 +143,4 @@ covenant/
 - [Auditoria Técnica Sênior e Prevenção de Defeitos (Histórico `MEL-49` a `MEL-56`)](docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md)
 - [Plano de Prevenção de Defeitos em Código Gerado por IA (Histórico Reconciliado)](docs/34-plano-prevencao-defeitos-ia.md)
 - [Níveis de Detalhe por Distância (LOD)](docs/35-niveis-de-detalhe-por-distancia.md)
+- [Árvores Procedurais: Tronco em Malha e Folhas em Cards](docs/36-arvores-procedurais.md)

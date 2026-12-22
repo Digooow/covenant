@@ -1,5 +1,7 @@
 import {
   type PlantGeometry,
+  averageBladeWidthM,
+  bladeClumpGeometry,
   fernGeometry,
   flowerGeometry,
   grassClumpGeometry,
@@ -41,6 +43,16 @@ describe('Grass geometry model', () => {
   it('points the light shaft away from the sun', () => {
     const { positions } = lightShaftGeometry([0.55, -1, 0.45]);
     expect(Math.max(...positions.filter((_, index) => index % 3 === 1))).toBeGreaterThan(5);
+  });
+
+  it('gives every blade vertex the axis of its own blade, so far blades widen without spreading', () => {
+    const clump = bladeClumpGeometry(6, 1, 2);
+    expect(clump.pivots).toHaveLength((clump.positions.length / 3) * 2);
+    const [lx = 0, , lz = 0, rx = 0, , rz = 0] = clump.positions;
+    expect(clump.pivots[0]).toBeCloseTo((lx + rx) / 2);
+    expect(clump.pivots[1]).toBeCloseTo((lz + rz) / 2);
+    expect(clump.positions).toEqual(grassClumpGeometry(6, 1, 2).positions);
+    expect(averageBladeWidthM(2)).toBeCloseTo(averageBladeWidthM() * 2);
   });
 
   it('keeps the seeded noise stable', () => {

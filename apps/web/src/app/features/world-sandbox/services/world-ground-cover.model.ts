@@ -77,30 +77,30 @@ export const GROUND_COVER_RULES = {
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([52, 16, 15, 10], 1.15, 0.9, [0.6, 3.2]),
-  balanced: nearProfile([40, 12, 12, 7], 0.85, 0.65, [0.35, 2.4]),
-  lite: nearProfile([24, 8, 10, 4], 0.45, 0.35, [0, 1.2]),
+  ultra: nearProfile([64, 16, 15, 10], 1.15, 0.9, [0.6, 3.2]),
+  balanced: nearProfile([48, 12, 12, 7], 0.85, 0.65, [0.35, 2.4]),
+  lite: nearProfile([30, 8, 10, 4], 0.45, 0.35, [0, 1.2]),
 };
 
-/** Grama fina, baixa e densa que só aparece com o zoom perto, a até `radiusM - 6` m da câmera. */
+/** A grama fina e densa de perto do herói vai até `radiusM - 6` m da câmera (antes 12 m). */
 export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([18, 34, 10, 16], 0, 0, [0, 0]),
-  balanced: nearProfile([15, 26, 8, 12], 0, 0, [0, 0]),
-  lite: nearProfile([12, 18, 6, 8], 0, 0, [0, 0]),
+  ultra: nearProfile([36, 34, 10, 16], 0, 0, [0, 0]),
+  balanced: nearProfile([28, 26, 8, 12], 0, 0, [0, 0]),
+  lite: nearProfile([20, 18, 6, 8], 0, 0, [0, 0]),
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([185, 1.6, 6, 0], 0.28),
-  balanced: farProfile([140, 1.2, 5, 0], 0.2, [FAR_GRID, 2]),
-  lite: farProfile([70, 0.7, 4, 0], 0.12, [FAR_GRID, 1.8]),
+  ultra: farProfile([185, 3, 8, 0], 0.28),
+  balanced: farProfile([140, 2.2, 7, 0], 0.2, [FAR_GRID, 2]),
+  lite: farProfile([70, 1.2, 5, 0], 0.12, [FAR_GRID, 1.8]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([560, 0.4, 4, 0], 0, horizon),
-  balanced: farProfile([400, 0.3, 4, 0], 0, [HORIZON_GRID, 2.6]),
-  lite: farProfile([200, 0.22, 3, 0], 0, [HORIZON_GRID, 2.3]),
+  ultra: farProfile([560, 0.6, 4, 0], 0, horizon),
+  balanced: farProfile([400, 0.45, 4, 0], 0, [HORIZON_GRID, 2.6]),
+  lite: farProfile([200, 0.3, 3, 0], 0, [HORIZON_GRID, 2.3]),
 };
 
 export interface GroundCover {

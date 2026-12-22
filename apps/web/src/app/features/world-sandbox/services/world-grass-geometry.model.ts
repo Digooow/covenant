@@ -47,6 +47,42 @@ export function grassClumpGeometry(
   return geo;
 }
 
+/** Touceira de lâminas com o eixo de cada lâmina em `pivots` (x, z por vértice, vai no uv2). */
+export interface BladeClumpGeometry extends PlantGeometry {
+  readonly pivots: number[];
+}
+
+/** Largura média de uma lâmina (m): o shader alarga a lâmina pelo próprio eixo para não sumir. */
+export function averageBladeWidthM(widen = 1, thick = 1): number {
+  return 2 * (BLADE.WIDTH_MIN_M + BLADE.WIDTH_SPAN_M / 2) * widen * thick;
+}
+
+/**
+ * A mesma touceira de `grassClumpGeometry`, com o eixo de cada lâmina: longe da câmera o shader
+ * alarga só a lâmina em volta do eixo dela, sem abrir a touceira nem achatar o tufo.
+ */
+export function bladeClumpGeometry(
+  blades: number,
+  widen = 1,
+  segments: number = BLADE.SEGMENTS,
+  thick = 1,
+): BladeClumpGeometry {
+  const geo = grassClumpGeometry(blades, widen, segments, thick);
+  const perBlade = Math.max(1, segments) * 2 + 1;
+  const at = (index: number): number => geo.positions[index] ?? 0;
+  const pivots: number[] = [];
+  for (let first = 0; first < geo.positions.length / 3; first += perBlade) {
+    for (let v = first; v < first + perBlade - 1; v += 2) {
+      const mx = (at(v * 3) + at(v * 3 + 3)) / 2;
+      const mz = (at(v * 3 + 2) + at(v * 3 + 5)) / 2;
+      pivots.push(mx, mz, mx, mz);
+    }
+    const tip = (first + perBlade - 1) * 3;
+    pivots.push(at(tip), at(tip + 2));
+  }
+  return { ...geo, pivots };
+}
+
 export function lowTurfGeometry(blades: number, widen = 1): PlantGeometry {
   const geo = emptyPlantGeometry();
   for (let i = 0; i < blades; i += 1) {

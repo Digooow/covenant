@@ -38,8 +38,11 @@ export interface GrassMaterialOptions {
   readonly stiff?: boolean;
   /** `fade` medido da câmera (3D), não do herói: a grama fina só existe com o zoom perto. */
   readonly fadeByCamera?: boolean;
-  /** Some a menos de [início, fim] m da câmera, onde a grama fina assume. */
-  readonly cameraFade?: readonly [number, number];
+  /**
+   * Largura média da lâmina (m) numa malha com eixo por lâmina (uv2): longe da câmera o shader
+   * alarga cada lâmina em volta do próprio eixo para ela nunca ficar com menos de ~1,6 pixel.
+   */
+  readonly bladeWidthM?: number;
   /** Dobra a grama quando jogadores passam por cima (desligado nos anéis far/horizon). */
   readonly withActors?: boolean;
 }
@@ -57,6 +60,7 @@ interface GrassTickerEntry {
   readonly withFog: boolean;
   readonly withActors: boolean;
   readonly usesTime: boolean;
+  readonly bladePivot: boolean;
   needsSync: boolean;
   windVersion: number;
   actorsVersion: number;
@@ -77,6 +81,8 @@ interface GrassTickerCtx {
   readonly curveScratch: Vector4;
   readonly eyeChanged: boolean;
   readonly focusChanged: boolean;
+  readonly pixelSpan: number;
+  readonly pixelSpanChanged: boolean;
   readonly curveChanged: boolean;
   readonly fogDensity: number | null;
   readonly appliedFogDensity: number;
@@ -111,15 +117,28 @@ function syncGrassEntry(scene: Scene, entry: GrassTickerEntry, ctx: GrassTickerC
   if (ctx.cameraPos && (force || ctx.eyeChanged)) {
     entry.material.setVector3('cameraPos', ctx.cameraPos);
   }
+  if (entry.bladePivot && (force || ctx.pixelSpanChanged)) {
+    entry.material.setFloat('pixelSpan', ctx.pixelSpan);
+  }
   if (entry.withFog) syncGrassFogAndWind(scene, entry, ctx, force);
   entry.needsSync = false;
 }
 
-function trackFrame(
-  scene: Scene,
-  material: ShaderMaterial,
-  opts: { readonly withFog: boolean; readonly withActors: boolean; readonly usesTime: boolean },
-): void {
+/** Metros por pixel a 1 m da câmera: a lâmina longe é alargada para seguir visível. */
+function pixelSpanOf(scene: Scene): number {
+  const camera = scene.activeCamera;
+  if (!camera) return 0;
+  return (2 * Math.tan(camera.fov / 2)) / Math.max(1, scene.getEngine().getRenderHeight());
+}
+
+interface TrackOptions {
+  readonly withFog: boolean;
+  readonly withActors: boolean;
+  readonly usesTime: boolean;
+  readonly bladePivot?: boolean;
+}
+
+function trackFrame(scene: Scene, material: ShaderMaterial, opts: TrackOptions): void {
   let ticker = GRASS_TICKERS.get(scene);
   if (!ticker) {
     const entries = new Set<GrassTickerEntry>();
@@ -128,6 +147,7 @@ function trackFrame(
     const camCache = createCameraUniformCache();
     const curveScratch = new Vector4();
     let appliedFogDensity = 0;
+    let lastPixelSpan = -1;
     const created: GrassSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
       const elapsedSec = (performance.now() - startedAt) / 1000;
@@ -139,7 +159,12 @@ function trackFrame(
       if (fogDensity !== null) appliedFogDensity = fogDensity;
       stepGrassWind(scene, Date.now());
       const { windVersion, actorsVersion } = grassWindVersions(scene);
+      const pixelSpan = pixelSpanOf(scene);
+      const pixelSpanChanged = pixelSpan !== lastPixelSpan;
+      lastPixelSpan = pixelSpan;
       const ctx = {
+        pixelSpan,
+        pixelSpanChanged,
         elapsedSec,
         cameraPos,
         focus,
@@ -160,6 +185,7 @@ function trackFrame(
     withFog: opts.withFog,
     withActors: opts.withActors,
     usesTime: opts.usesTime,
+    bladePivot: opts.bladePivot === true,
     needsSync: true,
     windVersion: -1,
     actorsVersion: -1,
@@ -198,9 +224,17 @@ export function setGrassWindBend(material: ShaderMaterial, x: number, z: number)
 
 export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions): ShaderMaterial {
   ensureShaderRegistered(GRASS_SHADER_NAME, GRASS_VERTEX, GRASS_FRAGMENT);
+  const bladePivot = options.bladeWidthM !== undefined;
   const material = new ShaderMaterial(options.name, scene, GRASS_SHADER_NAME, {
-    attributes: ['position', 'normal', 'uv', 'tint', ...(options.flowerKit ? ['uv2'] : [])],
+    attributes: [
+      'position',
+      'normal',
+      'uv',
+      'tint',
+      ...(options.flowerKit || bladePivot ? ['uv2'] : []),
+    ],
     defines: [
+      ...(bladePivot ? ['#define BLADE_PIVOT'] : []),
       ...(options.flowerKit ? ['#define FLOWER_KIT'] : []),
       ...(options.stiff ? ['#define STIFF_SWAY'] : []),
       ...(options.fadeByCamera ? ['#define CAMERA_FADE'] : []),
@@ -225,6 +259,8 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'fogDensity',
       'groundColor',
       'planetCurve',
+      'pixelSpan',
+      'bladeWidth',
     ],
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
@@ -237,7 +273,8 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);
   setGrassWindBend(material, 0, 0);
-  material.setVector2('cameraFade', new Vector2(...(options.cameraFade ?? [-2, -1])));
+  material.setFloat('bladeWidth', options.bladeWidthM ?? 1);
+  material.setFloat('pixelSpan', pixelSpanOf(scene));
   updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
   material.freeze();
@@ -245,6 +282,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
     withFog: true,
     withActors: options.withActors !== false,
     usesTime: false,
+    bladePivot,
   });
   return material;
 }

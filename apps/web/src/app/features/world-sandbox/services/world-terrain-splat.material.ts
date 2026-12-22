@@ -27,7 +27,7 @@ import {
 } from './world-terrain-texture-array';
 
 export const TERRAIN_TEXTURE_SIZES = { FULL: 1024, BALANCED: 512, LITE: 512 } as const;
-export const TERRAIN_ANISOTROPY = { ultra: 4, balanced: 2, lite: 1 } as const;
+export const TERRAIN_ANISOTROPY = { ultra: 16, balanced: 8, lite: 4 } as const;
 
 const TERRAIN_PLUGIN_PRIORITY = 200;
 const TERRAIN_SAMPLER = 'terrainLayers';
@@ -36,8 +36,8 @@ const FLOATS_PER_VEC4 = 4;
 const TERRAIN_CALM = {
   START_M: '22.0',
   END_M: '130.0',
-  MAX_SHARE: '0.7',
-  MIP_BIAS: '4.0',
+  MAX_SHARE: '0.4',
+  MIP_BIAS: '1.5',
 } as const;
 const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
 const CARPET_UNIFORM = 'terrainCarpet';
@@ -50,8 +50,8 @@ export const TERRAIN_CARPET = {
   /** Perto da câmera o chão sob a grama escurece como a sombra entre as lâminas, não como pintura. */
   NEAR_SHADE: 0.62,
   /** A textura de grama do chão entra pela distância da câmera, também por baixo dos tufos 3D. */
-  GRASS_TEXTURE_START_M: 35,
-  GRASS_TEXTURE_END_M: 140,
+  GRASS_TEXTURE_START_M: 20,
+  GRASS_TEXTURE_END_M: 90,
   SHADE_START_M: 8,
   SHADE_END_M: 36,
   GAIN: 0.94,
@@ -68,6 +68,7 @@ const glslVec3 = (hex: string): string => {
 const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
 const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);
 const GRASS_LAYER_INDEX = TERRAIN_LAYERS.indexOf('grama');
+const SOIL_LAYER_INDEX = TERRAIN_LAYERS.indexOf('terra');
 
 class TerrainSplatDefines extends MaterialDefines {
   TERRAIN_SPLAT = false;
@@ -103,6 +104,7 @@ const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
   __GRASS_BASE__: glslVec3(GRASS_LOOK.BASE),
   __GRASS_TIP__: glslVec3(GRASS_LOOK.TIP),
   __GRASS_LAYER__: String(GRASS_LAYER_INDEX),
+  __SOIL_LAYER__: String(SOIL_LAYER_INDEX),
   __STROKE_TILE__: TERRAIN_CARPET.STROKE_TILE_SHARE.toFixed(2),
   __CARPET_UNIFORM__: CARPET_UNIFORM,
   __ROCK_LAYER__: String(ROCK_LAYER_INDEX),

@@ -10,9 +10,11 @@ import {
 import { FLOWER_SPECIES } from './world-flower-species.model';
 import type { GrassRingName } from './world-gen.protocol';
 import {
+  type BladeClumpGeometry,
   type PlantGeometry,
+  averageBladeWidthM,
+  bladeClumpGeometry,
   fernGeometry,
-  grassClumpGeometry,
   lightShaftGeometry,
   lowTurfGeometry,
 } from './world-grass-geometry.model';
@@ -59,13 +61,14 @@ export interface StoredGrassTile {
   readonly scatter: TileScatter;
 }
 
-function toVertexData(geometry: PlantGeometry | SpeciesGeometry): VertexData {
+function toVertexData(geometry: PlantGeometry | SpeciesGeometry | BladeClumpGeometry): VertexData {
   const data = new VertexData();
   data.positions = geometry.positions;
   data.normals = geometry.normals;
   data.uvs = geometry.uvs;
   data.indices = geometry.indices;
   if ('species' in geometry) data.uvs2 = geometry.species.flatMap((id) => [id, 0]);
+  if ('pivots' in geometry) data.uvs2 = geometry.pivots;
   return data;
 }
 
@@ -95,6 +98,7 @@ function outerRing(
       edgeBlend: true,
       flowerKit,
       withActors: false,
+      ...(flowerKit ? {} : { bladeWidthM: averageBladeWidthM(profile.widen, FAR_BLADE_THICK) }),
     });
   return {
     name,
@@ -103,7 +107,7 @@ function outerRing(
     innerM: inner.radiusM - cross,
     kits: {
       grass: tinted(
-        grassClumpGeometry(profile.blades, profile.widen, 1, FAR_BLADE_THICK),
+        bladeClumpGeometry(profile.blades, profile.widen, 1, FAR_BLADE_THICK),
         material('grass', false),
       ),
       ...(ringIndex === 1
@@ -122,14 +126,13 @@ const CLOSE_LOOK = {
   HEIGHT: 0.72,
   FADE_IN_M: 6,
   FADE_OUT_M: 2,
-  HIDE_SPAN_M: 5,
 } as const;
 
 /** Achata a malha no eixo vertical: a mesma touceira serve para grama mais baixa. */
 /** Forro bem baixinho (4 a 11 cm) e fino que tampa o chão entre as lâminas, só com o zoom perto. */
 const CLOSE_MAT = { BLADES: 8, WIDEN: 0.6, HEIGHT: 0.3 } as const;
 
-function lowered(geometry: PlantGeometry, share: number): PlantGeometry {
+function lowered<T extends PlantGeometry>(geometry: T, share: number): T {
   geometry.positions.forEach((value, index) => {
     if (index % 3 === 1) geometry.positions[index] = value * share;
   });
@@ -144,9 +147,10 @@ function closeRing(scene: Scene, close: GrassProfile): GrassRing {
     edgeBlend: false,
     flowerKit: false,
     fadeByCamera: true,
+    bladeWidthM: averageBladeWidthM(CLOSE_LOOK.WIDEN),
   });
-  const fine = grassClumpGeometry(close.blades, CLOSE_LOOK.WIDEN, 2);
-  const mat = grassClumpGeometry(CLOSE_MAT.BLADES, CLOSE_MAT.WIDEN, 1);
+  const fine = bladeClumpGeometry(close.blades, CLOSE_LOOK.WIDEN, 2);
+  const mat = bladeClumpGeometry(CLOSE_MAT.BLADES, CLOSE_MAT.WIDEN, 1);
   return {
     name: 'close',
     ringIndex: 0,
@@ -159,7 +163,7 @@ function closeRing(scene: Scene, close: GrassProfile): GrassRing {
   };
 }
 
-function nearRing(scene: Scene, near: GrassProfile, close: GrassProfile): GrassRing {
+function nearRing(scene: Scene, near: GrassProfile): GrassRing {
   const fade: Fade = [-2, -1, near.radiusM - GROUND_COVER_RULES.CROSSFADE_M, near.radiusM];
   const nearGrass = createGrassMaterial(scene, {
     name: 'world-grass-field',
@@ -167,13 +171,12 @@ function nearRing(scene: Scene, near: GrassProfile, close: GrassProfile): GrassR
     edgeBlend: false,
     flowerKit: false,
   });
-  const hideAt = close.radiusM - CLOSE_LOOK.FADE_IN_M - CLOSE_LOOK.HIDE_SPAN_M;
   const coarseGrass = createGrassMaterial(scene, {
     name: 'world-grass-coarse',
     fade,
     edgeBlend: false,
     flowerKit: false,
-    cameraFade: [hideAt, hideAt + CLOSE_LOOK.HIDE_SPAN_M],
+    bladeWidthM: averageBladeWidthM(),
   });
   const weedsReach = near.radiusM * WEEDS_REACH_SHARE;
   const groundWeeds = createGrassMaterial(scene, {
@@ -195,7 +198,7 @@ function nearRing(scene: Scene, near: GrassProfile, close: GrassProfile): GrassR
     profile: near,
     innerM: 0,
     kits: {
-      grass: tinted(grassClumpGeometry(near.blades, 1, 2), coarseGrass),
+      grass: tinted(bladeClumpGeometry(near.blades, 1, 2), coarseGrass),
       turf: tinted(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
       ferns: tinted(fernGeometry(), nearGrass),
       lawnMat: tinted(lowTurfGeometry(14, 1), groundWeeds),
@@ -219,7 +222,7 @@ export function createGrassRings(scene: Scene, tier: HardwareTier): readonly Gra
   const far = FAR_GRASS_PROFILES[tier];
   const close = CLOSE_GRASS_PROFILES[tier];
   return [
-    nearRing(scene, near, close),
+    nearRing(scene, near),
     outerRing(scene, ['far', 1, far, near]),
     outerRing(scene, ['horizon', 2, HORIZON_GRASS_PROFILES[tier], far]),
     closeRing(scene, close),

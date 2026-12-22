@@ -99,13 +99,16 @@ describe('Grass material', () => {
     dispose();
   });
 
-  it('fades the fine close grass by camera distance and hides coarse grass near the camera', () => {
+  it('fades the fine close grass by camera distance and widens blades around their own axis', () => {
     const { scene, dispose } = createTestScene();
-    const close = createGrassMaterial(scene, { ...NEAR, fadeByCamera: true });
-    const coarse = createGrassMaterial(scene, { ...NEAR, cameraFade: [7, 12] });
+    const close = createGrassMaterial(scene, { ...NEAR, fadeByCamera: true, bladeWidthM: 0.02 });
+    const plain = createGrassMaterial(scene, NEAR);
     expect(close.options.defines).toContain('#define CAMERA_FADE');
-    expect(coarse.options.defines).not.toContain('#define CAMERA_FADE');
-    expect(coarse.options.uniforms).toContain('cameraFade');
+    expect(close.options.defines).toContain('#define BLADE_PIVOT');
+    expect(close.options.attributes).toContain('uv2');
+    expect(close.options.uniforms).toEqual(expect.arrayContaining(['pixelSpan', 'bladeWidth']));
+    expect(plain.options.defines).not.toContain('#define BLADE_PIVOT');
+    expect(plain.options.attributes).not.toContain('uv2');
     dispose();
   });
 
@@ -118,13 +121,16 @@ describe('Grass material', () => {
     dispose();
   });
 
-  it('widens distant tufts so grass still covers the ground from high up', () => {
+  it('widens distant blades around their own axis instead of stretching the whole tuft', () => {
     const { scene, dispose } = createTestScene();
     createGrassMaterial(scene, NEAR);
     const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
-    expect(vertex).toContain('farSpread');
+    expect(vertex).not.toContain('farSpread');
+    expect(vertex).toContain('local.xz = uv2 + (local.xz - uv2) * pixelWiden');
     expect(vertex).not.toContain('local.y *= shrink');
-    expect(vertex).toContain('pick >= presence');
+    expect(vertex).not.toContain('pick >= presence');
+    expect(vertex).not.toContain('gl_Position = vec4(2.0');
+    expect(vertex).toContain('ringEdge');
     expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(500);
     dispose();
   });

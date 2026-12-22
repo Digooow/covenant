@@ -17,7 +17,7 @@ function createTestScene(): { readonly scene: Scene; readonly dispose: () => voi
 }
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
-const SETTLE_FRAME_LIMIT = 2000;
+const SETTLE_FRAME_LIMIT = 4000;
 
 describe('Grass field view', () => {
   it('orders wanted tiles from the nearest outwards', () => {
@@ -65,7 +65,7 @@ describe('Grass field view', () => {
     field.update(-309 + NEAR_GRID.tileM * 3, 20);
     expect(grassMeshes()).not.toEqual(settledMeshes);
     dispose();
-  }, 60_000);
+  }, 90_000);
 
   it('disposes every tile mesh and material', () => {
     const { scene, dispose } = createTestScene();

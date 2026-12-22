@@ -4,6 +4,8 @@
 >
 > **Atualização (2026-12-19):** o responsável decidiu começar pela idealização e gerar os modelos só no fim, e aprovou a [escala real da natureza](design-de-jogo/escala-real-da-natureza.md) e os biomas de [biomas e ecologia](design-de-jogo/biomas-e-ecologia.md) (incluindo arbustos e cactos no deserto). As alturas da tabela do §2 seguem a escala antiga e a lista de itens deve sair daquelas tabelas antes de qualquer geração.
 >
+> **Atualização (2026-12-22):** o responsável pediu a leva de flores, arbustos e elementos da floresta e escolheu os 16 itens prontos que não são árvore mais 10 sugestões novas (rochas com musgo, seixos, muda, samambaiaçu, bromélia, helicônia, costela-de-adão, hortênsia e azaleia). Ele gera as prévias no Gemini e os modelos no Tripo Studio, no mesmo fluxo das árvores floridas (doc 30 §8.5), e sobe o `.glb` com textura no release `arvores-tripo-ai`. Como nas árvores, os orçamentos da tabela são o ponto de partida: a versão de perto pode subir se o modelo do Tripo pedir.
+>
 > Plano em JSON (fonte de verdade dos itens, prompts e orçamentos): [`scripts/tripo/lote-vegetacao-v2.json`](../scripts/tripo/lote-vegetacao-v2.json).
 
 ## 1. O que falta hoje
@@ -23,14 +25,14 @@ As 14 árvores do Tripo (doc 30 §8.5) já cobrem campo, bosque e floresta. O re
 
 O tapete de grama e as florzinhas miúdas continuam feitos por código (doc 30 §8.4) e ficam fora do lote; entram só os tufos de capim que hoje são modelos CC0 (`grass` e `tallGrass`). O Tripo não faz chão: as texturas do solo seguem o fluxo de textura 2D (doc 30 §5.2).
 
-## 2. Itens do lote (27, em duas fases)
+## 2. Itens do lote (37, em duas fases)
 
 O campo `fase` de cada item no plano diz quando ele entra, e `faseAtual` diz qual fase o script usa quando não recebe `--ids`:
 
-- **Fase 1 (agora):** biomas verdes, 19 itens.
+- **Fase 1 (agora):** biomas verdes, 29 itens (3 árvores e 26 flores, arbustos, plantas, rochas e peças de chão da floresta).
 - **Fase 2 (depois):** pântano, deserto e vulcânico, 8 itens. Só começa quando a fase 1 estiver aprovada no jogo.
 
-Orçamento de cada classe (triângulos `ultra` / `balanced` / `lite`, doc 30 §4.1): árvore 14.000 / 6.500 / 2.400; árvore morta 6.000 / 2.500 / 1.000; arbusto 3.000 / 1.200 / 400; tufo de flores 1.500 / 600 / 200; capim 1.000 / 400 / 150; chão 1.000 / 500 / 200.
+Orçamento de cada classe (triângulos `ultra` / `balanced` / `lite`, doc 30 §4.1): árvore 14.000 / 6.500 / 2.400; árvore morta 6.000 / 2.500 / 1.000; arbusto 3.000 / 1.200 / 400; tufo de flores 1.500 / 600 / 200; capim 1.000 / 400 / 150; rocha 4.000 / 1.500 / 600; chão 1.000 / 500 / 200.
 
 | Fase | Bioma         | Item                           | Peça        | Classe       | Altura | Risco |
 | ---: | :------------ | :----------------------------- | :---------- | :----------- | -----: | :---- |
@@ -53,6 +55,16 @@ Orçamento de cada classe (triângulos `ultra` / `balanced` / `lite`, doc 30 §4
 |    1 | Campo         | `campo-tufo-capim`             | `grass`     | capim        |  0,5 m | médio |
 |    1 | Bosque        | `bosque-tufo-capim-fino`       | `grass`     | capim        | 0,45 m | médio |
 |    1 | Capim alto    | `capimAlto-tufo-capim-alto`    | `tallGrass` | capim        |  1,1 m | médio |
+|    1 | Floresta      | `floresta-rocha-musgo-a`       | `rock`      | rocha        |  1,2 m | baixo |
+|    1 | Floresta      | `floresta-rocha-musgo-b`       | `rock`      | rocha        |  0,7 m | baixo |
+|    1 | Floresta      | `floresta-seixos`              | `rock`      | rocha        | 0,25 m | baixo |
+|    1 | Floresta      | `floresta-muda`                | `tree`      | arbusto      |  1,6 m | médio |
+|    1 | Floresta      | `floresta-samambaia-acu`       | `fern`      | árvore       |  4,5 m | médio |
+|    1 | Floresta      | `floresta-bromelia`            | `fern`      | chão         |  0,5 m | baixo |
+|    1 | Floresta      | `floresta-heliconia`           | `fern`      | arbusto      |  1,6 m | médio |
+|    1 | Floresta      | `floresta-costela-de-adao`     | `fern`      | arbusto      |  1,2 m | baixo |
+|    1 | Bosque        | `bosque-hortensia`             | `bush`      | arbusto      |  1,1 m | baixo |
+|    1 | Bosque        | `bosque-azaleia`               | `bush`      | arbusto      |  0,9 m | baixo |
 |    2 | Pântano       | `pantano-arvore-morta-a`       | `deadTree`  | árvore morta |    5 m | médio |
 |    2 | Pântano       | `pantano-arvore-morta-b`       | `deadTree`  | árvore morta |  3,5 m | baixo |
 |    2 | Vulcânico     | `vulcanico-arvore-carbonizada` | `deadTree`  | árvore morta |    4 m | baixo |
@@ -64,12 +76,12 @@ Orçamento de cada classe (triângulos `ultra` / `balanced` / `lite`, doc 30 §4
 
 Risco médio ou alto = peças finas (galhos, caules, lâminas) que podem quebrar ao reduzir. Se o H3.0 sair ruim nessas, a regra é refazer só aquela peça no P1.0.
 
-Flores e o capim alto saem em cor clara (creme, palha ou lilás bem claro) para virar várias cores por _tint_ por instância.
+Flores, hortênsia, azaleia e o capim alto saem em cor clara (creme, palha ou lilás bem claro) para virar várias cores por _tint_ por instância.
 
 ## 3. Custo
 
-- **Studio (assinatura):** H3.0 com 1 geração e textura padrão = 15 créditos por item (doc 30 §8.2). **Fase 1 (19 itens): 285 créditos.** Reserva para refazer até 4 peças finas no P1.0 (35 cada): +140, teto de **425**. A fase 2 (8 itens) soma mais 120 depois; as duas juntas dão 405.
-- **API (script):** a página de preços da API não lista o v3.0; o H3.1 com textura padrão custa ¥2,10 = **30 créditos de API** (1 crédito = ¥0,07). **Teto da fase 1 pela API: 570 créditos (≈ ¥40).** O script grava o gasto real de cada tarefa (`credits_consumed`) e para antes de passar do teto dado.
+- **Studio (assinatura):** H3.0 com 1 geração e textura padrão = 15 créditos por item (doc 30 §8.2). **Fase 1 (29 itens): 435 créditos**, dos quais a leva de 22/12 sem as 3 árvores (26 itens) dá **390**. Reserva para refazer até 4 peças finas no P1.0 (35 cada): +140, teto de **575**. A fase 2 (8 itens) soma mais 120 depois; as duas juntas dão 555.
+- **API (script):** a página de preços da API não lista o v3.0; o H3.1 com textura padrão custa ¥2,10 = **30 créditos de API** (1 crédito = ¥0,07). **Teto da fase 1 pela API: 870 créditos (≈ ¥61).** O script grava o gasto real de cada tarefa (`credits_consumed`) e para antes de passar do teto dado.
 - **A confirmar na conta:** a documentação da API não diz se o saldo da API é o mesmo da assinatura do Studio. Antes de usar o script, ver no painel do Tripo se a chave de API gasta do saldo da assinatura. Se não gastar, o caminho barato é gerar pelo Studio web (§4, caminho A).
 
 ## 4. Como rodar (versão local)

@@ -110,11 +110,11 @@ describe('plano do lote de vegetação', () => {
     const green = new Set(['floresta', 'bosque', 'campo', 'campoFlorido', 'capimAlto']);
     const items = selectItems(REAL_PLAN, []);
     assert.equal(REAL_PLAN.faseAtual, 1);
-    assert.equal(items.length, 19);
+    assert.equal(items.length, 29);
     assert.ok(items.every((item) => green.has(item.bioma)));
     assert.deepEqual(estimateCredits(REAL_PLAN, items), {
-      estudio: 285,
-      apiTeto: 570,
+      estudio: 435,
+      apiTeto: 870,
     });
   });
 

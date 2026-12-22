@@ -25,14 +25,7 @@
     "trevo": [[1, 1, 1]],
     "tanchagem": [[1, 1, 1]]
   },
-  "weedPool": [
-    "denteDeLeao",
-    "denteDeLeaoSemente",
-    "margarida",
-    "trevo",
-    "tanchagem",
-    "trevo"
-  ],
+  "weedPool": ["denteDeLeao", "denteDeLeaoSemente", "margarida", "trevo", "tanchagem", "trevo"],
   "bloomPool": [
     "denteDeLeao",
     "margarida",

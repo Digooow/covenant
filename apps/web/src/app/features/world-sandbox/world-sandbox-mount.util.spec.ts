@@ -54,6 +54,8 @@ describe('mountWorldSandboxController', () => {
     const connect = vi.fn();
     const onMounted = vi.fn();
     const onState = vi.fn();
+    const onProgress = vi.fn();
+    const onReset = vi.fn();
     const params: MountWorldSandboxParams = {
       canvas: document.createElement('canvas'),
       loadMounter: () => Promise.resolve(mount),
@@ -74,7 +76,7 @@ describe('mountWorldSandboxController', () => {
       onAutoDowngrade: vi.fn(),
       onStaminaChange: vi.fn(),
       onMounted,
-      onState,
+      loading: { set: onProgress, reset: onReset, setState: onState },
     };
 
     await mountWorldSandboxController(params);
@@ -87,5 +89,7 @@ describe('mountWorldSandboxController', () => {
     expect(controller.setSuspended).toHaveBeenLastCalledWith(true);
     expect(connect).toHaveBeenCalledWith(DEFAULT_WORLD_MAP_ID, CHARACTER_ID, 'look-carregado');
     expect(onState).toHaveBeenCalledWith('ready');
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect((sceneOptions as WorldSandboxSceneOptions | null)?.onLoadProgress).toBe(onProgress);
   });
 });

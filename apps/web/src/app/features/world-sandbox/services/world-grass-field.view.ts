@@ -36,6 +36,8 @@ export interface GrassField {
   readonly prime?: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly tileCount: () => number;
+  /** Tiles de grama queridos já na tela; `done === total` só com tudo assentado. */
+  readonly readiness?: () => { readonly done: number; readonly total: number };
   readonly dispose: () => void;
 }
 
@@ -102,6 +104,14 @@ function isGrassSettled(state: GrassFieldState): boolean {
     state.dirtySectors.size === 0 &&
     !state.nearFlowersDirty
   );
+}
+
+function grassReadiness(state: GrassFieldState): { done: number; total: number } {
+  const total = state.cachedWantedKeys.size;
+  if (isGrassSettled(state)) return { done: total, total };
+  let shown = 0;
+  for (const key of state.cachedWantedKeys) if (state.tiles.has(key)) shown += 1;
+  return { done: Math.min(shown, Math.max(0, total - 1)), total: Math.max(total, 1) };
 }
 
 function enqueueGrassTiles(state: GrassFieldState, activePool: WorldGenPool): void {
@@ -277,6 +287,7 @@ export function createGrassField(
       );
     },
     tileCount: () => state.tiles.size,
+    readiness: () => grassReadiness(state),
     dispose: () => disposeGrassField(state),
   };
 }

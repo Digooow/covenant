@@ -8,6 +8,10 @@
     ></canvas>
   }
 
+  @if (loading.visible()) {
+    <cov-world-loading-screen [progress]="loading.progress()" />
+  }
+
   <div class="world-sandbox__chrome">
     <cov-world-session-controls />
     <div class="world-sandbox__controls">
@@ -32,9 +36,6 @@
   </div>
 
   @switch (sceneState()) {
-    @case ('loading') {
-      <p class="cov-glass-card world-sandbox__notice" aria-busy="true">Preparando o mundo…</p>
-    }
     @case ('failed') {
       <p class="cov-glass-card world-sandbox__notice" role="alert">
         Seu dispositivo não conseguiu iniciar a cena 3D (WebGL2 indisponível ou contexto perdido).
@@ -42,7 +43,7 @@
     }
   }
 
-  @if (sceneState() === 'ready') {
+  @if (sceneState() === 'ready' && !loading.visible()) {
     <cov-world-touch-controls />
   }
 

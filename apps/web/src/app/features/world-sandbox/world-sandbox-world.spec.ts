@@ -147,6 +147,7 @@ describe('WorldSyncStore spawn', () => {
 
     store.handleSpawn(spawn);
     expect(store.consumeCorrection()).toBeNull();
+    expect(store.spawnSettled()).toBe(false);
 
     (store as unknown as { mapId: string }).mapId = layout.mapId;
     store.handleSpawn({ garbage: true });
@@ -154,6 +155,22 @@ describe('WorldSyncStore spawn', () => {
     store.handleSpawn(spawn);
     expect(store.consumeCorrection()).toEqual({ x: 4, y: 0, z: -2 });
     expect(store.restoredPosition()).toBe(true);
+    expect(store.spawnSettled()).toBe(true);
+  });
+
+  it('settles the loading screen spawn wait when the sync falls back to solo mode', () => {
+    TestBed.configureTestingModule({
+      providers: [WorldSyncStore, { provide: PLATFORM_ID, useValue: 'server' }],
+    });
+    const store = TestBed.inject(WorldSyncStore);
+    const status = (store as unknown as { statusSignal: { set: (value: string) => void } })
+      .statusSignal;
+    status.set('connecting');
+    expect(store.spawnSettled()).toBe(false);
+    status.set('offline');
+    expect(store.spawnSettled()).toBe(true);
+    status.set('unauthenticated');
+    expect(store.spawnSettled()).toBe(true);
   });
 });
 

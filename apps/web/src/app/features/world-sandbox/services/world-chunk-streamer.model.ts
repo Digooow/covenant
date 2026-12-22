@@ -5,6 +5,7 @@ import type {
   StreamerContext,
   StreamerPerfCounters,
 } from './world-chunk-assembly';
+import type { WorldChunkReadiness } from './world-chunk-readiness';
 import type { WorldFarTerrain } from './world-far-terrain';
 import type { WorldGenPool } from './world-gen.pool';
 import type { ChunkKey } from './world-hex-chunk.model';
@@ -32,6 +33,10 @@ export const WORLD_STREAMING = {
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
   readonly update: (x: number, z: number, skipSceneryColliders?: boolean) => void;
+  /** O que falta em volta do ponto (tela de carregamento). */
+  readonly readiness: (x: number, z: number) => WorldChunkReadiness;
+  /** Pedaço do ponto e o anel em volta já montados. */
+  readonly isAreaLoaded: (x: number, z: number) => boolean;
   readonly loadedCount: () => number;
   readonly farTileCount: () => number;
   readonly perfStats: () => WorldStreamerPerfStats;

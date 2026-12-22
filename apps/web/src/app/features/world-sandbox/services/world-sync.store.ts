@@ -137,6 +137,12 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
     return correction;
   }
 
+  /** Já se sabe onde o herói nasce: veio o spawn do servidor ou a sincronização caiu para o modo solo. */
+  spawnSettled(): boolean {
+    const status = this.statusSignal();
+    return this.spawned || status === 'offline' || status === 'unauthenticated';
+  }
+
   requestTeleport(target: WorldPlanarPoint, nowMs = performance.now()): void {
     if (!this.mapId) return;
     if (!this.socket?.connected || !this.spawned) {

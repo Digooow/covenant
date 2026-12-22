@@ -38,9 +38,10 @@ import {
   withLiveStamina,
   worldJournalEntries,
 } from './world-sandbox-hud.mappers';
-import { mountWorldSandboxController } from './world-sandbox-mount.util';
+import { createWorldLoadingState, mountWorldSandboxController } from './world-sandbox-mount.util';
 import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
 import { WorldCreatorToolsComponent } from './free-flight/world-creator-tools.component';
+import { WorldLoadingScreenComponent } from './loading-screen/world-loading-screen.component';
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
@@ -51,6 +52,7 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
   imports: [
     SandboxHudComponent,
     WorldCreatorToolsComponent,
+    WorldLoadingScreenComponent,
     WorldPerfHudComponent,
     WorldSessionControlsComponent,
     WorldTouchControlsComponent,
@@ -82,6 +84,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private disposed = false;
 
   readonly sceneState = signal<'loading' | 'ready' | 'failed'>('loading');
+  /** Tela de carregamento com o progresso real (entrada e viagens longas). */
+  readonly loading = createWorldLoadingState(this.sceneState);
   readonly lastActivatedSlot = signal<number | null>(null);
   readonly canUseWebGl = computed(
     () =>
@@ -145,7 +149,6 @@ export class WorldSandboxPageComponent implements OnDestroy {
   onHotbarSlotActivated = (slotIndex: number): void => this.lastActivatedSlot.set(slotIndex);
   readonly locatePlayer = () => this.controllerSignal()?.localFeet?.() ?? null;
   onResetCamera = (): void => this.controllerSignal()?.resetCamera();
-  onResize = (): void => this.controllerSignal()?.resize();
 
   ngOnDestroy(): void {
     this.disposed = true;
@@ -203,7 +206,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         onAutoDowngrade: () => this.quality.downgradeAutoTier(),
         onStaminaChange: (current, max) => this.liveStamina.set({ current, max }),
         onMounted: this.onMounted,
-        onState: (state) => this.sceneState.set(state),
+        loading: this.loading,
       });
     } finally {
       this.mounting.set(false);

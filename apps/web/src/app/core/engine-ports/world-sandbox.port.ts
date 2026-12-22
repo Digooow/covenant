@@ -27,6 +27,11 @@ export interface RemoteAvatarView {
 }
 
 export interface WorldSyncPort {
+  /**
+   * Já se sabe onde o herói nasce: o servidor mandou o spawn (posição salva) ou
+   * a sincronização caiu para o modo solo. A tela de carregamento espera isto.
+   */
+  readonly spawnSettled?: () => boolean;
   readonly publishLocalFrame: (frame: LocalAvatarFrame, nowMs: number) => void;
   readonly sampleRemoteAvatars: (nowMs: number) => readonly RemoteAvatarView[];
   readonly consumeCorrection: () => WorldVector3 | null;
@@ -58,6 +63,39 @@ export interface WorldMoveInputSource {
   readonly consume: () => WorldMoveInputState;
 }
 
+/** Etapas da tela de carregamento do mundo, na ordem em que aparecem. */
+export type WorldLoadStageId =
+  | 'physics'
+  | 'hero'
+  | 'nature'
+  | 'position'
+  | 'terrain'
+  | 'colliders'
+  | 'horizon'
+  | 'scenery'
+  | 'grass'
+  | 'textures'
+  | 'shaders';
+
+/** Entrada no mundo ou viagem longa (teleporte, correção distante, voo mais rápido que o mapa). */
+export type WorldLoadReason = 'entrada' | 'viagem';
+
+export interface WorldLoadStageProgress {
+  readonly id: WorldLoadStageId;
+  readonly label: string;
+  readonly done: number;
+  readonly total: number;
+}
+
+export interface WorldLoadProgress {
+  readonly reason: WorldLoadReason;
+  /** `true` enquanto o jogo está segurado atrás da tela de carregamento. */
+  readonly holding: boolean;
+  /** 0 a 1: média das etapas. */
+  readonly fraction: number;
+  readonly stages: readonly WorldLoadStageProgress[];
+}
+
 export interface WorldSandboxSceneOptions {
   readonly canvas: HTMLCanvasElement;
   readonly mapId: WorldMapId;
@@ -72,6 +110,8 @@ export interface WorldSandboxSceneOptions {
   readonly staminaMax: number;
   readonly onStaminaChange: (current: number, max: number) => void;
   readonly freeFlight?: FreeFlightSource;
+  /** Progresso real da tela de carregamento (entrada e viagens longas). */
+  readonly onLoadProgress?: (progress: WorldLoadProgress) => void;
 }
 
 export interface WorldSandboxSceneController {

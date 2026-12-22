@@ -7,7 +7,10 @@ import type {
 } from '../../core/engine-ports/world-sandbox.port';
 import type { WorldPerfStore } from '../../core/stores/world-perf.store';
 import type { WorldSyncStore } from './services/world-sync.store';
+import type { WorldLoadingState } from './loading-screen/world-loading.state';
 import { type ActiveCharacterSync, applyPostMountState } from './world-sandbox-hud.mappers';
+
+export { createWorldLoadingState } from './loading-screen/world-loading.state';
 
 export interface MountWorldSandboxParams {
   readonly canvas: HTMLCanvasElement;
@@ -33,10 +36,12 @@ export interface MountWorldSandboxParams {
   readonly onAutoDowngrade: () => void;
   readonly onStaminaChange: (current: number, max: number) => void;
   readonly onMounted: (controller: WorldSandboxSceneController, tier: HardwareTier) => void;
-  readonly onState: (state: 'ready' | 'failed') => void;
+  /** Estado da cena e tela de carregamento: zerada a cada montagem, com o progresso real. */
+  readonly loading: Pick<WorldLoadingState, 'set' | 'reset' | 'setState'>;
 }
 
 export async function mountWorldSandboxController(params: MountWorldSandboxParams): Promise<void> {
+  params.loading.reset();
   try {
     const mount = await params.loadMounter();
     if (params.isDisposed()) return;
@@ -54,6 +59,7 @@ export async function mountWorldSandboxController(params: MountWorldSandboxParam
       onAutoDowngrade: params.onAutoDowngrade,
       staminaMax: params.readStaminaMax(),
       onStaminaChange: params.onStaminaChange,
+      onLoadProgress: params.loading.set,
     });
     if (params.isDisposed()) {
       controller.dispose();
@@ -66,12 +72,12 @@ export async function mountWorldSandboxController(params: MountWorldSandboxParam
       staminaMax: params.readStaminaMax(),
       suspended: params.readSuspended(),
     });
-    params.onState('ready');
+    params.loading.setState('ready');
     const charSync = params.readCharSync();
     params.sync.connect(params.mapId, charSync?.id, charSync?.lookKey);
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'UnknownError';
     console.warn(`[WorldSandbox] Falha ao montar cena 3D (${reason}).`);
-    params.onState('failed');
+    params.loading.setState('failed');
   }
 }

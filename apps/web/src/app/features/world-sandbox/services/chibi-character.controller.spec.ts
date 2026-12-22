@@ -113,6 +113,48 @@ describe('ChibiCharacterController', () => {
     expect(respawned.position.z).toBeCloseTo(-2, 4);
   });
 
+  it('draws the feet on the ground under a grounded hero and never lifts them', () => {
+    const probe = vi.fn(() => -0.08);
+    const ctrl = new ChibiCharacterController({} as Scene, new Vector3(0, 0, 0), probe);
+    const grounded = ctrl.update(0.016, IDLE, 0);
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(grounded.position.y).toBeCloseTo(-0.08, 5);
+    expect(ctrl.feetPosition().y).toBeCloseTo(0, 5);
+
+    probe.mockReturnValue(0.2);
+    expect(ctrl.update(0.016, IDLE, 0).position.y).toBeCloseTo(0, 5);
+
+    controllerSpy.supportedState = 0;
+    probe.mockClear();
+    ctrl.update(0.016, IDLE, 0);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('drops wall friction in the air so the hero slides off cliffs instead of sticking', () => {
+    const ctrl = new ChibiCharacterController({} as Scene, new Vector3(0, 0, 0));
+    const solver = ctrl as unknown as { controller: { dynamicFriction: number } };
+    ctrl.update(0.016, IDLE, 0);
+    expect(solver.controller.dynamicFriction).toBe(1);
+    controllerSpy.supportedState = 0;
+    for (let frame = 0; frame < 12; frame += 1) ctrl.update(0.016, IDLE, 0);
+    expect(solver.controller.dynamicFriction).toBe(0);
+  });
+
+  it('settles on the ground below after loading and holds still without physics', () => {
+    const probe = vi.fn((_feet: unknown, depth: number) => (depth > 100 ? 3.5 : null));
+    const ctrl = new ChibiCharacterController({} as Scene, new Vector3(1, 10, 2), probe);
+    expect(ctrl.settleOnGround(400)).toBe(true);
+    expect(ctrl.feetPosition().y).toBeCloseTo(3.55, 5);
+    expect(ctrl.settleOnGround(1)).toBe(false);
+
+    const held = ctrl.holdFrame();
+    expect(held.locomotion).toBe('idle');
+    expect(held.velocity).toEqual({ x: 0, y: 0, z: 0 });
+    expect(held.position.x).toBeCloseTo(1, 5);
+    expect(controllerSpy.integrate).not.toHaveBeenCalled();
+    expect(new ChibiCharacterController({} as Scene, Vector3.Zero()).settleOnGround(5)).toBe(false);
+  });
+
   it('supports free flight with noclip floor clamp and non-noclip solver integration', () => {
     const ctrl = new ChibiCharacterController({} as Scene, new Vector3(0, 0, 0));
 

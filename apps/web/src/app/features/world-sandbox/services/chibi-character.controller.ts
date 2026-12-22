@@ -22,6 +22,7 @@ import {
   resolveLocomotion,
   yawFromPlanarVelocity,
 } from './chibi-locomotion.model';
+import type { GroundProbe } from './chibi-ground-probe';
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
@@ -32,6 +33,20 @@ const SOLVER_FULL_RESPONSE = 1;
 const SOLVER_MAX_ACCELERATION_MPS2 = 10_000;
 const FLIGHT_FLOOR_Y = KILL_PLANE_Y + CHIBI_MOVEMENT.HEIGHT_M;
 const FLIGHT_MOVING_MPS = 0.5;
+/**
+ * O Havok dá o herói por apoiado com o chão até 10 cm abaixo (tolerância de contato)
+ * e a cápsula para ali; na encosta a base redonda ainda sobe um pouco. Apoiado, os
+ * pés são desenhados (e enviados) no chão logo abaixo, até esta profundidade.
+ */
+const GROUND_SNAP_DEPTH_M = 0.45;
+/** Folga com que a cápsula é assentada no chão ao fim do carregamento (= keepDistance do Havok). */
+const SETTLE_CLEARANCE_M = 0.05;
+/**
+ * Atrito com paredes: no ar fica zero, senão o herói empurrando um paredão (cânion,
+ * planalto) gruda nele parado no ar; apoiado volta ao padrão do Havok.
+ */
+const AIRBORNE_WALL_FRICTION = 0;
+const GROUNDED_WALL_FRICTION = 1;
 
 type GroundContact = 'grounded' | 'leaving' | 'airborne';
 
@@ -62,6 +77,7 @@ export class ChibiCharacterController {
   constructor(
     scene: Scene,
     private readonly spawnFeet: Vector3,
+    private readonly groundProbe?: GroundProbe,
   ) {
     this.controller = new PhysicsCharacterController(
       spawnFeet.add(HALF_HEIGHT_OFFSET),
@@ -89,6 +105,20 @@ export class ChibiCharacterController {
     this.dashSec = 0;
   }
 
+  /** Assenta a cápsula no chão logo abaixo (fim do carregamento): nem queda, nem folga. */
+  settleOnGround(maxDropM: number): boolean {
+    const feet = this.feetPosition();
+    const surfaceY = this.groundProbe?.(feet, maxDropM) ?? null;
+    if (surfaceY === null) return false;
+    this.teleportFeet(new Vector3(feet.x, surfaceY + SETTLE_CLEARANCE_M, feet.z));
+    return true;
+  }
+
+  /** Quadro parado, sem física (tela de carregamento na frente). */
+  holdFrame(): LocalAvatarFrame {
+    return this.writeFrame(this.feetPosition(), NO_EXTERNAL_GRAVITY, 'idle');
+  }
+
   consumeDashStarted(): boolean {
     const started = this.dashStarted;
     this.dashStarted = false;
@@ -105,6 +135,8 @@ export class ChibiCharacterController {
     });
     this.jumpWindow = step.next;
     const contact = this.groundContact(support);
+    this.controller.dynamicFriction =
+      contact === 'airborne' ? AIRBORNE_WALL_FRICTION : GROUNDED_WALL_FRICTION;
     this.steerPlanar(dtSec, input, cameraHeading, contact);
     this.controller.setVelocity(this.commandVelocity(dtSec, contact, step.launch, support));
     this.controller.integrate(dtSec, support, NO_EXTERNAL_GRAVITY);
@@ -118,6 +150,7 @@ export class ChibiCharacterController {
     );
 
     const feet = this.feetPosition();
+    if (contact === 'grounded' && !step.launch) this.restFeetOnGround(feet);
     const velocity = this.controller.getVelocity();
     return this.writeFrame(
       feet,
@@ -206,6 +239,12 @@ export class ChibiCharacterController {
       dtSec,
       contact !== 'airborne',
     );
+  }
+
+  /** Pés no chão visto: a cápsula fica até alguns cm acima pela tolerância do Havok. */
+  private restFeetOnGround(feet: Vector3): void {
+    const surfaceY = this.groundProbe?.(feet, GROUND_SNAP_DEPTH_M) ?? null;
+    if (surfaceY !== null && surfaceY < feet.y) feet.y = surfaceY;
   }
 
   private groundContact(support: CharacterSurfaceInfo): GroundContact {

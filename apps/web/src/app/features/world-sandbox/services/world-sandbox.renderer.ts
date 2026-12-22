@@ -1,11 +1,6 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
-import {
-  type CharacterKitLook,
-  type WorldMapLayout,
-  getWorldMapLayout,
-  sampleSurfaceHeight,
-} from '@covenant/shared';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { type CharacterKitLook, getWorldMapLayout } from '@covenant/shared';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
 import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
@@ -15,16 +10,8 @@ import type {
   WorldSandboxSceneOptions,
 } from '../../../core/engine-ports/world-sandbox.port';
 import { ChibiCharacterController } from './chibi-character.controller';
-import {
-  type ChibiFollowCamera,
-  type GroundHeightSampler,
-  bindWorldRightClickReset,
-  createChibiFollowCamera,
-} from './chibi-follow-camera';
-import { bindChibiKeyboardInput } from './chibi-keyboard-input';
-import { type ChibiInputState, IDLE_CHIBI_INPUT, mergeChibiInputs } from './chibi-locomotion.model';
-import { bindClickToMove, withClickToMove } from './click-to-move';
-import { bindRightButtonGuard } from './right-button-guard';
+import { type GroundProbe, createPhysicsGroundProbe } from './chibi-ground-probe';
+import { IDLE_CHIBI_INPUT } from './chibi-locomotion.model';
 import { createStaminaGauge } from './chibi-stamina.model';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
@@ -44,6 +31,10 @@ import {
 } from './world-view-profile.model';
 import { bindWorldSceneSuspension, createPausableInput } from './world-session-suspension';
 import { createWorldGround } from './world-sandbox-ground';
+import { isAutomatedBrowser } from './world-full-detail.model';
+import { type WorldLoadGate, createWorldLoadGate } from './world-load-gate.model';
+import { bindWorldPlayerInput, createWorldFollowCamera } from './world-player-input';
+import { createSceneReadinessReader } from './world-scene-readiness';
 import {
   type WorldFrameParts,
   attachWorldFpsWatchdog,
@@ -66,68 +57,6 @@ function hazeDensityFor(options: WorldSandboxSceneOptions, distances: WorldViewD
   const layout = getWorldMapLayout(options.mapId);
   const radius = worldNatureRadiusChunks(options.tier, options.coarsePointer);
   return worldHazeDensity(distances.reachM, worldNatureRevealM(layout, radius));
-}
-
-function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
-  return (x, z) => Math.max(layout.waterLevelM, sampleSurfaceHeight(layout, { x, z }));
-}
-
-function createWorldFollowCamera(
-  scene: Scene,
-  options: WorldSandboxSceneOptions,
-  layout: WorldMapLayout,
-  spawn: Vector3,
-): ChibiFollowCamera {
-  return createChibiFollowCamera(
-    scene,
-    options.canvas,
-    spawn,
-    groundHeightSampler(layout),
-    options.coarsePointer,
-  );
-}
-
-interface WorldPlayerInput {
-  readonly read: () => ChibiInputState;
-  readonly dispose: () => void;
-}
-
-function bindWorldPlayerInput(
-  scene: Scene,
-  options: WorldSandboxSceneOptions,
-  followCamera: ChibiFollowCamera,
-  character: ChibiCharacterController,
-): WorldPlayerInput {
-  const layout = getWorldMapLayout(options.mapId);
-  const keyboard = bindChibiKeyboardInput(globalThis.window, () => options.canvas.isConnected);
-  const clickToMove = bindClickToMove(
-    scene,
-    options.canvas,
-    followCamera.camera,
-    groundHeightSampler(layout),
-  );
-  const releaseRightButton = bindRightButtonGuard(options.canvas, clickToMove.cancel);
-  const unbindRightClickReset = bindWorldRightClickReset({
-    scene,
-    canvas: options.canvas,
-    camera: followCamera.camera,
-    onReset: () => followCamera.resetBehind(character.yaw),
-  });
-  return {
-    read: () =>
-      withClickToMove(
-        mergeChibiInputs(keyboard.consume(), options.touchInput.consume()),
-        clickToMove,
-        character.feetPosition(),
-        followCamera.heading(),
-      ),
-    dispose: () => {
-      keyboard.dispose();
-      clickToMove.dispose();
-      releaseRightButton();
-      unbindRightClickReset();
-    },
-  };
 }
 
 function swapLook(
@@ -157,14 +86,52 @@ export interface WorldSandboxMountDeps {
   readonly createEngine?: (canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions) => Engine;
   readonly enablePhysics?: (scene: Scene) => Promise<void>;
   readonly createGround?: typeof createWorldGround;
-  readonly createCharacter?: (scene: Scene, spawn: Vector3) => ChibiCharacterController;
+  readonly createCharacter?: (
+    scene: Scene,
+    spawn: Vector3,
+    groundProbe: GroundProbe,
+  ) => ChibiCharacterController;
   readonly loadLocalAvatar?: typeof createLocalAvatarSlot;
+}
+
+function createLoadGate(options: WorldSandboxSceneOptions): WorldLoadGate {
+  return createWorldLoadGate({
+    automated: isAutomatedBrowser(globalThis.navigator),
+    startedAtMs: performance.now(),
+    onProgress: options.onLoadProgress,
+  });
+}
+
+interface HeroAndNatureDeps {
+  readonly options: WorldSandboxSceneOptions;
+  readonly scene: Scene;
+  readonly kit: ReturnType<typeof createCharacterKitAssets>;
+  readonly shadows: WorldShadows;
+  readonly ground: WorldFrameParts['ground'];
+  readonly gate: WorldLoadGate;
+  readonly deps: WorldSandboxMountDeps;
+}
+
+/** Modelo do herói e modelos da natureza em paralelo, cada um marcando a sua etapa. */
+async function loadHeroAndNature(input: HeroAndNatureDeps): Promise<LocalAvatarSlot> {
+  const { options, scene, kit, shadows, ground, gate, deps } = input;
+  const [loadedAvatar] = await Promise.all([
+    (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look, (root) => {
+      for (const mesh of root.getChildMeshes(false)) shadows.remove(mesh);
+    }).then((slot) => {
+      gate.markMounted('hero');
+      return slot;
+    }),
+    (ground.ready?.() ?? Promise.resolve()).then(() => gate.markMounted('nature')),
+  ]);
+  return loadedAvatar;
 }
 
 async function assembleWorld(
   options: WorldSandboxSceneOptions,
   engine: Engine,
   scene: Scene,
+  gate: WorldLoadGate,
   deps: WorldSandboxMountDeps = {},
 ): Promise<AssembledWorld> {
   const layout = getWorldMapLayout(options.mapId);
@@ -179,18 +146,13 @@ async function assembleWorld(
     options.coarsePointer,
   );
   const kit = createCharacterKitAssets(scene);
+  const groundProbe = createPhysicsGroundProbe(scene);
   const character = deps.createCharacter
-    ? deps.createCharacter(scene, spawn)
-    : new ChibiCharacterController(scene, spawn);
+    ? deps.createCharacter(scene, spawn, groundProbe)
+    : new ChibiCharacterController(scene, spawn, groundProbe);
   let local: LocalAvatarSlot;
   try {
-    const [loadedAvatar] = await Promise.all([
-      (deps.loadLocalAvatar ?? createLocalAvatarSlot)(scene, kit, options.look, (root) => {
-        for (const mesh of root.getChildMeshes(false)) shadows.remove(mesh);
-      }),
-      ground.ready?.() ?? Promise.resolve(),
-    ]);
-    local = loadedAvatar;
+    local = await loadHeroAndNature({ options, scene, kit, shadows, ground, gate, deps });
   } catch (error) {
     character.dispose();
     kit.dispose();
@@ -218,6 +180,11 @@ async function assembleWorld(
     stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
     freeFlight: options.freeFlight,
     look: worldLook,
+    load: {
+      gate,
+      sceneReadiness: createSceneReadinessReader(scene),
+      positionSettled: () => options.sync.spawnSettled?.() ?? true,
+    },
   };
 }
 
@@ -259,9 +226,11 @@ export async function mountWorldSandboxScene(
   try {
     const distances = viewDistancesFor(options);
     const legacyDome = prepareWorldBackdrop(scene, distances, hazeDensityFor(options, distances));
+    const gate = createLoadGate(options);
     await (deps.enablePhysics ?? enableStageHavokPhysics)(scene);
+    gate.markMounted('physics');
 
-    const world = await assembleWorld(options, engine, scene, deps);
+    const world = await assembleWorld(options, engine, scene, gate, deps);
     handles.world = world;
     handles.look = world.look;
     attachWorldSky({

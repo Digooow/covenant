@@ -1,0 +1,28 @@
+<section class="world-loading" aria-live="polite" aria-busy="true">
+  <div class="cov-glass-card world-loading__card">
+    <h2 class="world-loading__title">{{ title() }}</h2>
+    <p class="world-loading__lead">
+      O jogo abre quando chão, natureza, grama e texturas em volta estiverem prontos.
+    </p>
+    <progress
+      class="world-loading__bar"
+      max="100"
+      aria-label="Progresso do carregamento do mundo"
+      [value]="percent()"
+    ></progress>
+    <p class="world-loading__percent">{{ percent() }}%</p>
+    @if (stages().length > 0) {
+      <ul class="world-loading__stages">
+        @for (stage of stages(); track stage.id) {
+          <li class="world-loading__stage" [class.is-done]="stage.done">
+            <span class="world-loading__stage-label">{{ stage.label }}</span>
+            <span class="world-loading__stage-count">{{ stage.count }}</span>
+            <span class="world-loading__stage-bar" aria-hidden="true">
+              <span class="world-loading__stage-fill" [style.inline-size.%]="stage.percent"></span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</section>

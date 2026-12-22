@@ -2,21 +2,17 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import {
-  type CharacterAppearance,
   WORLD_SYNC_LIMITS,
   type WorldMapLayout,
   type WorldVector3,
   nearestImage,
-  nearestImageInto,
   sampleSurfaceHeight,
   wrapPosition,
-  wrapPositionInto,
 } from '@covenant/shared';
 import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type {
   FreeFlightSource,
   LocalAvatarFrame,
-  RemoteAvatarView,
   WorldSyncPort,
 } from '../../../core/engine-ports/world-sandbox.port';
 import { freeFlightVelocity } from '../free-flight/world-free-flight.model';
@@ -33,6 +29,13 @@ import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
 import type { WorldStreamerPerfStats } from './world-chunk-streamer';
 import type { WorldGenWorkerStat } from './world-gen.pool';
+import {
+  type WorldGroundReadiness,
+  type WorldLoadStep,
+  holdIfOutrun,
+  stepWorldLoad,
+} from './world-load-step';
+import { createPeerScratch, exchangeWithPeers } from './world-peer-exchange';
 export { attachWorldFpsWatchdog } from './world-fps-watchdog';
 import type { WorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
@@ -48,6 +51,10 @@ export interface WorldGround {
   /** Monta já o pedaço (malha + colisor) sob um ponto, para um pouso longe não cair no vazio. */
   readonly primeAt?: (x: number, z: number) => void;
   readonly follow: (x: number, z: number, skipSceneryColliders?: boolean) => void;
+  /** O que falta em volta do ponto: chão, colisores, horizonte, natureza e grama. */
+  readonly readiness?: (x: number, z: number) => WorldGroundReadiness;
+  /** Pedaço do ponto e o anel em volta já montados. */
+  readonly isAreaLoaded?: (x: number, z: number) => boolean;
   readonly perfStats?: () => WorldStreamerPerfStats;
   readonly resetPerf?: () => void;
   readonly workerStats?: () => readonly WorldGenWorkerStat[];
@@ -61,7 +68,11 @@ function landingFeet(layout: WorldMapLayout, point: WorldVector3): Vector3 {
   return new Vector3(point.x, y, point.z);
 }
 
-function applyServerCorrection(parts: WorldFrameParts, correction: WorldVector3): void {
+function applyServerCorrection(
+  parts: WorldFrameParts,
+  correction: WorldVector3,
+  nowMs: number,
+): void {
   const { layout, character, followCamera, ground } = parts;
   const local = nearestImage(layout, character.feetPosition(), correction);
   const near = new Vector3(local.x, local.y, local.z);
@@ -69,98 +80,21 @@ function applyServerCorrection(parts: WorldFrameParts, correction: WorldVector3)
     character.teleportFeet(near);
     return;
   }
-  // Ao recarregar, o spawn restaurado cai num pedaço ainda sem colisor: monta antes de pousar.
+  // Ao recarregar, o spawn restaurado cai num pedaço ainda sem colisor: monta antes de pousar
+  // e segura o jogo na tela de carregamento até o lugar novo estar pronto.
   const feet = landingFeet(layout, local);
   ground.primeAt?.(feet.x, feet.z);
+  parts.load?.gate.hold('viagem', nowMs);
   character.teleportFeet(feet);
   followCamera.snapTo(feet);
 }
 
-function arriveAtTeleport(parts: WorldFrameParts, arrival: WorldVector3): void {
+function arriveAtTeleport(parts: WorldFrameParts, arrival: WorldVector3, nowMs: number): void {
   const feet = new Vector3(arrival.x, arrival.y + WORLD_SYNC_LIMITS.TELEPORT_LIFT_M, arrival.z);
   (parts.ground.primeAt ?? parts.ground.follow)(feet.x, feet.z);
+  parts.load?.gate.hold('viagem', nowMs);
   parts.character.teleportFeet(feet);
   parts.followCamera.snapTo(feet);
-}
-
-interface MutableVector3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-interface MutableLocalFrame {
-  readonly position: MutableVector3;
-  readonly velocity: MutableVector3;
-  yawRad: number;
-  locomotion: LocalAvatarFrame['locomotion'];
-}
-
-interface MutableRemoteSlot {
-  accountId: string;
-  username: string;
-  readonly position: MutableVector3;
-  yawRad: number;
-  locomotion: RemoteAvatarView['locomotion'];
-  appearance?: CharacterAppearance;
-}
-
-interface PeerScratch {
-  readonly local: MutableLocalFrame;
-  readonly pool: MutableRemoteSlot[];
-  readonly nearby: RemoteAvatarView[];
-  readonly actors: WorldVector3[];
-}
-
-function exchangeWithPeers(
-  sync: WorldSyncPort,
-  layout: WorldMapLayout,
-  frame: LocalAvatarFrame,
-  nowMs: number,
-  publish: boolean,
-  scratch: PeerScratch,
-): readonly RemoteAvatarView[] {
-  // MEL-34: em voo livre nada sai; o pouso vira um `world:teleport` autoritativo e os
-  // limites anti-teleporte do servidor seguem intactos.
-  if (publish) {
-    wrapPositionInto(layout, frame.position, scratch.local.position);
-    scratch.local.velocity.x = frame.velocity.x;
-    scratch.local.velocity.y = frame.velocity.y;
-    scratch.local.velocity.z = frame.velocity.z;
-    scratch.local.yawRad = frame.yawRad;
-    scratch.local.locomotion = frame.locomotion;
-    sync.publishLocalFrame(scratch.local, nowMs);
-  }
-  const raw = sync.sampleRemoteAvatars(nowMs);
-  scratch.nearby.length = 0;
-  scratch.actors.length = 1;
-  scratch.actors[0] = frame.position;
-  for (let i = 0; i < raw.length; i += 1) {
-    const view = raw[i];
-    if (!view) continue;
-    let slot = scratch.pool[i];
-    if (!slot) {
-      slot = {
-        accountId: view.accountId,
-        username: view.username,
-        position: { x: 0, y: 0, z: 0 },
-        yawRad: view.yawRad,
-        locomotion: view.locomotion,
-        appearance: view.appearance,
-      };
-      scratch.pool[i] = slot;
-    } else {
-      slot.accountId = view.accountId;
-      slot.username = view.username;
-      slot.yawRad = view.yawRad;
-      slot.locomotion = view.locomotion;
-      slot.appearance = view.appearance;
-    }
-    nearestImageInto(layout, frame.position, view.position, slot.position);
-    scratch.nearby.push(slot);
-    scratch.actors.push(slot.position);
-  }
-  return scratch.nearby;
 }
 
 function poseLocalAvatar(
@@ -210,6 +144,8 @@ export interface WorldFrameParts {
   readonly remotes: ReturnType<typeof createRemoteAvatarsView>;
   readonly stamina: StaminaGauge;
   readonly freeFlight?: FreeFlightSource;
+  /** Tela de carregamento: segura o herói até o mundo em volta estar pronto. */
+  readonly load?: WorldLoadStep;
 }
 
 function steerCharacter(
@@ -242,6 +178,22 @@ export interface WorldFrameInput {
   readonly reset: () => void;
 }
 
+/** Com a tela de carregamento na frente o herói fica parado; ao soltar, o que foi apertado é descartado. */
+function steerOrHold(
+  parts: WorldFrameParts,
+  playerInput: WorldFrameInput,
+  dtSec: number,
+  flight: ReturnType<NonNullable<WorldFrameParts['freeFlight']>['read']> | undefined,
+  nowMs: number,
+): LocalAvatarFrame {
+  const flying = flight?.active === true;
+  holdIfOutrun(parts, flying, nowMs);
+  const loadState = stepWorldLoad(parts, flying, nowMs);
+  if (loadState === 'holding') return parts.character.holdFrame();
+  if (loadState === 'released') playerInput.reset();
+  return steerCharacter(parts, playerInput.read(), dtSec, flight);
+}
+
 export function bindWorldFrameStep(
   parts: WorldFrameParts,
   playerInput: WorldFrameInput,
@@ -249,17 +201,7 @@ export function bindWorldFrameStep(
   perfProbe?: WorldPerfProbe,
 ): () => LocalAvatarFrame | null {
   const { engine, scene, sync, layout, followCamera, local, ground, shadows } = parts;
-  const scratch: PeerScratch = {
-    local: {
-      position: { x: 0, y: 0, z: 0 },
-      velocity: { x: 0, y: 0, z: 0 },
-      yawRad: 0,
-      locomotion: 'idle',
-    },
-    pool: [],
-    nearby: [],
-    actors: [],
-  };
+  const scratch = createPeerScratch();
   let lastFrame: LocalAvatarFrame | null = null;
   scene.onAfterPhysicsObservable.add(() => {
     const dtSec = Math.min(MAX_FRAME_DT_SEC, engine.getDeltaTime() / 1000);
@@ -267,15 +209,15 @@ export function bindWorldFrameStep(
 
     const logicStart = performance.now();
     const correction = sync.consumeCorrection();
-    if (correction) applyServerCorrection(parts, correction);
+    if (correction) applyServerCorrection(parts, correction, logicStart);
     const arrival = sync.consumeTeleport();
     if (arrival) {
-      arriveAtTeleport(parts, arrival);
+      arriveAtTeleport(parts, arrival, logicStart);
       playerInput.reset();
     }
 
     const flight = parts.freeFlight?.read();
-    const frame = steerCharacter(parts, playerInput.read(), dtSec, flight);
+    const frame = steerOrHold(parts, playerInput, dtSec, flight, logicStart);
     lastFrame = frame;
     const avatar = local.current();
     poseLocalAvatar(avatar, frame, reducedMotion());

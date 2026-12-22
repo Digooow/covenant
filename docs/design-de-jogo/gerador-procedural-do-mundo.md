@@ -92,6 +92,8 @@ Isso abre rio, lago, cachoeira (degrau no leito), delta e mata ciliar, que hoje 
 
 ### 5. Biomas e transições (etapa 3)
 
+> As regras de onde cada bioma pode existir, a ordem relevo → clima → bioma e os testes de coerência estão em [coerencia-bioma-relevo-clima.md](coerencia-bioma-relevo-clima.md).
+
 - Pesos por bioma a partir do clima (como hoje) com três regras novas: perto de rio entra a **mata ciliar** como faixa; temperatura baixa e altitude alta puxam araucária, tundra e neve (fase 2); costa puxa praia, restinga e mangue (fase 2).
 - **Dono do ponto** continua para a textura do chão (catálogo §1.1). Para as plantas, a transição é mais larga (60 m, [biomas-e-ecologia.md](biomas-e-ecologia.md) §7): cada espécie usa o peso do seu bioma, não só o do dono.
 

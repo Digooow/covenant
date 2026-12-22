@@ -9,6 +9,7 @@
 | Relevo, biomas e estruturas | Mundo | Alta | — | Em design | [catalogo-de-relevo-e-estruturas.md](catalogo-de-relevo-e-estruturas.md) |
 | Escala real da natureza | Mundo | Alta | Relevo e biomas | Aprovado (código pendente) | [escala-real-da-natureza.md](escala-real-da-natureza.md) |
 | Biomas e ecologia | Mundo | Alta | Escala, Relevo | Aprovado (código pendente) | [biomas-e-ecologia.md](biomas-e-ecologia.md) |
+| Coerência bioma, relevo, clima e mares | Mundo | Alta | Biomas, Relevo, Estações | Em revisão | [coerencia-bioma-relevo-clima.md](coerencia-bioma-relevo-clima.md) |
 | Gerador procedural do mundo | Mundo | Alta | Biomas e ecologia, Escala | Aprovado (código pendente) | [gerador-procedural-do-mundo.md](gerador-procedural-do-mundo.md) |
 | Raridade e qualidade | Economia e Mundo | Alta | Gerador, Combate em tempo real | Aprovado (código pendente) | [raridade-e-qualidade.md](raridade-e-qualidade.md) |
 | Lifeskills e coleta | Gameplay | P1 | Raridade, Gerador, Personagem e progressão | Aprovado (código pendente) | [lifeskills-e-coleta.md](lifeskills-e-coleta.md) |

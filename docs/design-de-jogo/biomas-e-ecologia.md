@@ -4,7 +4,7 @@
 
 ## Resumo
 
-Lista detalhada, baseada em ecologia real, do que existe em cada bioma do Covenant: camadas de vegetação, chão, fungos, restos de madeira, rochas, relevo, água, clareiras, transições e fauna, com altura, cor e densidade de cada elemento. É o cardápio de dados que o [gerador procedural](gerador-procedural-do-mundo.md) usa para criar o mundo sozinho, sem escultura nem pintura manual. Complementa o [catálogo de relevo](catalogo-de-relevo-e-estruturas.md) (formas do terreno) e usa as alturas de [escala-real-da-natureza.md](escala-real-da-natureza.md).
+Lista detalhada, baseada em ecologia real, do que existe em cada bioma do Covenant: camadas de vegetação, chão, fungos, restos de madeira, rochas, relevo, água, clareiras, transições e fauna, com altura, cor e densidade de cada elemento. É o cardápio de dados que o [gerador procedural](gerador-procedural-do-mundo.md) usa para criar o mundo sozinho, sem escultura nem pintura manual. Complementa o [catálogo de relevo](catalogo-de-relevo-e-estruturas.md) (formas do terreno) e usa as alturas de [escala-real-da-natureza.md](escala-real-da-natureza.md). **Onde** cada bioma pode existir (temperatura, chuva, altitude, relevo, mar) e os biomas novos estão em [coerencia-bioma-relevo-clima.md](coerencia-bioma-relevo-clima.md).
 
 ## Visão Geral
 

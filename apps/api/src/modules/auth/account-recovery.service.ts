@@ -35,10 +35,12 @@ export class AccountRecoveryService {
       );
     }
 
+    // Trava por e-mail antes da busca: existindo ou não a conta, o trabalho é o mesmo.
+    const canIssue = await this.otpService.reserveIssuance('verify', input.email);
     const account =
       await this.accountRepository.findVerificationIdentityByEmail(input.email);
 
-    if (account?.emailVerifiedAt === null) {
+    if (canIssue && account?.emailVerifiedAt === null) {
       const outboxEvent = this.outboxPublisher.buildEncryptedEmailEvent({
         aggregateId: account.id,
         template: 'welcome',
@@ -60,10 +62,12 @@ export class AccountRecoveryService {
     input: ResendEmailOtpInput,
     traceId: string | null,
   ): Promise<{ readonly message: string }> {
+    // Trava por e-mail antes da busca: existindo ou não a conta, o trabalho é o mesmo.
+    const canIssue = await this.otpService.reserveIssuance('verify', input.email);
     const account =
       await this.accountRepository.findVerificationIdentityByEmail(input.email);
 
-    if (account?.emailVerifiedAt === null) {
+    if (canIssue && account?.emailVerifiedAt === null) {
       const { code: otpCode } = await this.otpService.issueOtp(
         'verify',
         account.email,
@@ -90,11 +94,12 @@ export class AccountRecoveryService {
     input: ForgotPasswordInput,
     traceId: string | null,
   ): Promise<{ readonly message: string }> {
+    const canIssue = await this.otpService.reserveIssuance('reset', input.email);
     const account = await this.accountRepository.findBasicIdentityByEmail(
       input.email,
     );
 
-    if (account) {
+    if (canIssue && account) {
       const { code: otpCode } = await this.otpService.issueOtp(
         'reset',
         account.email,

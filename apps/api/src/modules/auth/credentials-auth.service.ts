@@ -125,28 +125,7 @@ export class CredentialsAuthService implements OnModuleInit {
   ): Promise<AuthSessionWithCookies> {
     const attemptKey = this.loginAttemptKey(clientIp, input.email);
     const emailAttemptKey = this.loginEmailAttemptKey(input.email);
-    const [rawIpAttempts, rawEmailAttempts] = await Promise.all([
-      this.redis.getString(attemptKey),
-      this.redis.getString(emailAttemptKey),
-    ]);
-    if (
-      Number(rawIpAttempts ?? '0') >= LOGIN_MAX_FAILURES ||
-      Number(rawEmailAttempts ?? '0') >= LOGIN_MAX_EMAIL_FAILURES
-    ) {
-      const ipHash = this.crypto.sha256Hex(clientIp).slice(0, 12);
-      this.logger.emitEvent(
-        'warn',
-        `Login rate guard blocked excessive failed attempts (ipHash=${ipHash})`,
-        {
-          context: CredentialsAuthService.name,
-          errorCode: 'LOGIN_RATE_LIMIT_HIT',
-        },
-      );
-      throw new HttpException(
-        'Muitas tentativas de login falharam. Aguarde alguns minutos e tente novamente.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    await this.reserveLoginAttempt(clientIp, attemptKey, emailAttemptKey);
 
     const account = await this.accountRepository.findAuthRecordByEmail(
       input.email,
@@ -155,12 +134,10 @@ export class CredentialsAuthService implements OnModuleInit {
     if (!account?.passwordHash) {
       const dummyHash = await this.getDummyHash();
       await argon2.verify(dummyHash, input.password).catch(() => false);
-      await this.recordFailedLogin(attemptKey, emailAttemptKey);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
     const valid = await argon2.verify(account.passwordHash, input.password);
     if (!valid) {
-      await this.recordFailedLogin(attemptKey, emailAttemptKey);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
     await this.redis.delKeys(attemptKey, emailAttemptKey);
@@ -194,17 +171,42 @@ export class CredentialsAuthService implements OnModuleInit {
     return this.dummyPasswordHash;
   }
 
-  private async recordFailedLogin(
+  /**
+   * Reserva a tentativa antes do argon2 (INCR atômico), como no 2FA: ler o
+   * contador, verificar e só depois somar deixava uma rajada paralela inteira
+   * passar do limite. A contagem é zerada só no login bem-sucedido.
+   */
+  private async reserveLoginAttempt(
+    clientIp: string,
     attemptKey: string,
     emailAttemptKey: string,
   ): Promise<void> {
-    await Promise.all([
+    const [ipAttempt, emailAttempt] = await Promise.all([
       this.redis.incrementCounterWithTtl(attemptKey, LOGIN_LOCK_WINDOW_SEC),
       this.redis.incrementCounterWithTtl(
         emailAttemptKey,
         LOGIN_LOCK_WINDOW_SEC,
       ),
     ]);
+    if (
+      ipAttempt <= LOGIN_MAX_FAILURES &&
+      emailAttempt <= LOGIN_MAX_EMAIL_FAILURES
+    ) {
+      return;
+    }
+    const ipHash = this.crypto.sha256Hex(clientIp).slice(0, 12);
+    this.logger.emitEvent(
+      'warn',
+      `Login rate guard blocked excessive failed attempts (ipHash=${ipHash})`,
+      {
+        context: CredentialsAuthService.name,
+        errorCode: 'LOGIN_RATE_LIMIT_HIT',
+      },
+    );
+    throw new HttpException(
+      'Muitas tentativas de login falharam. Aguarde alguns minutos e tente novamente.',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   private loginAttemptKey(clientIp: string, email: string): string {

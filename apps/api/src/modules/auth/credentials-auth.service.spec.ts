@@ -34,17 +34,20 @@ function createHarness(
   storedEmailFailures = 0,
 ): LoginHarness {
   const findAuthRecordByEmail = jest.fn().mockResolvedValue(null);
-  const incrementCounterWithTtl = jest.fn().mockResolvedValue(1);
   const emitEvent = jest.fn();
+  // Contador atômico em memória: cada INCR devolve o valor já somado, como o
+  // script Lua do RedisService.
+  const counters = new Map<string, number>();
+  const incrementCounterWithTtl = jest.fn((key: string) => {
+    const seeded = key.startsWith('login_fail_email:')
+      ? storedEmailFailures
+      : storedFailures;
+    const next = (counters.get(key) ?? seeded) + 1;
+    counters.set(key, next);
+    return Promise.resolve(next);
+  });
   const redis = {
-    getString: jest.fn((key: string) => {
-      if (key.startsWith('login_fail_email:')) {
-        return Promise.resolve(String(storedEmailFailures));
-      }
-      return Promise.resolve(
-        key.startsWith('login_fail:') ? String(storedFailures) : null,
-      );
-    }),
+    getString: jest.fn().mockResolvedValue(null),
     incrementCounterWithTtl,
     delKeys: jest.fn().mockResolvedValue(undefined),
   } as unknown as RedisService;
@@ -107,6 +110,25 @@ describe('CredentialsAuthService login lockout', () => {
       expect.stringMatching(/^login_fail_email:/),
       DOCUMENTED_LOCK_WINDOW_SEC,
     );
+  });
+
+  it('reserves the attempt before verifying, so a parallel burst cannot pass the limit', async () => {
+    const harness = createHarness(0);
+    const burst = DOCUMENTED_MAX_FAILURES + 4;
+
+    const errors = await Promise.all(
+      Array.from({ length: burst }, () => captureLoginError(harness)),
+    );
+
+    const throttled = errors.filter(
+      (error) =>
+        error instanceof HttpException &&
+        error.getStatus() === HttpStatus.TOO_MANY_REQUESTS,
+    );
+    expect(harness.findAuthRecordByEmail).toHaveBeenCalledTimes(
+      DOCUMENTED_MAX_FAILURES,
+    );
+    expect(throttled).toHaveLength(burst - DOCUMENTED_MAX_FAILURES);
   });
 
   it('blocks login by email across rotating IPs once the account lockout threshold is reached', async () => {

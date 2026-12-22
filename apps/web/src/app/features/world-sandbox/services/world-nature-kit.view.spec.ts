@@ -79,7 +79,7 @@ describe('Nature kit', () => {
       urls.push(url);
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
-    expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_bordo-misto-lite.glb');
+    expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_glicinia-lite.glb');
     expect(urls).toContain('/assets/game/models/env/nature/env_nature_rock-medium-1.glb');
     const material = first(kit.tree).material as MultiMaterial;
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);

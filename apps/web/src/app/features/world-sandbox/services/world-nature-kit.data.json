@@ -1,7 +1,7 @@
 {
   "trees": {
     "carvalho": ["carvalho", 8.4],
-    "carvalhoAnciao": ["carvalho-anciao", 22],
+    "carvalhoAnciao": ["carvalho-anciao", 10.5],
     "jovem": ["jovem-fino", 6.4],
     "retorcido": ["retorcido", 7.2],
     "raizes": ["raizes", 8.6],
@@ -19,7 +19,8 @@
     "jacarandaA": ["jacaranda-a", 9.4],
     "jacarandaB": ["jacaranda-c", 9],
     "cerejeiraFlorida": ["cerejeira-florida", 7],
-    "ipeAmareloB": ["ipe-amarelo-b", 8]
+    "ipeAmareloB": ["ipe-amarelo-b", 8],
+    "glicinia": ["glicinia", 7.5]
   },
   "treeWeights": [
     ["carvalho", 3],
@@ -31,7 +32,7 @@
     ["betula", 2],
     ["salgueiro", 2],
     ["acacia", 1],
-    ["bordo", 1],
+    ["glicinia", 1],
     ["ipeRoxo", 1],
     ["ipeAmareloB", 1],
     ["cerejeiraFlorida", 1],

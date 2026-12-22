@@ -4,7 +4,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
 import {
   WATER_SUBDIVISIONS,
-  WORLD_VIEW_PROFILES,
+  worldViewProfileFor,
   worldViewDistances,
 } from './world-view-profile.model';
 import { worldNatureRadiusChunks } from './world-atmosphere.model';
@@ -105,7 +105,7 @@ export function createWorldGround(
 ): WorldGround {
   const terrainTextureSize =
     tier === 'ultra' ? TERRAIN_TEXTURE_SIZES.FULL : TERRAIN_TEXTURE_SIZES.BALANCED;
-  const view = WORLD_VIEW_PROFILES[tier];
+  const view = worldViewProfileFor(tier);
   const pool = createWorldGenPool();
   const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view, {
     terrainTextureSize,

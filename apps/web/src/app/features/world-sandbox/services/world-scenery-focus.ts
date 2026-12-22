@@ -5,6 +5,7 @@ import {
   sceneryReachM,
   treeRoll,
 } from './world-scenery-detail.model';
+import { WORLD_FULL_DETAIL } from './world-full-detail.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import type { TemplateAccumulator } from './world-scenery.view';
 
@@ -26,7 +27,9 @@ export function placementDetail(
   placement: SceneryPlacement,
   near: boolean,
   meioMaxRing: number,
+  full: boolean = WORLD_FULL_DETAIL,
 ): SceneryDetail {
+  if (full) return 'perto';
   if (!focus) return near ? 'meio' : 'longe';
   const distanceM = Math.hypot(placement.x - focus.x, placement.z - focus.z);
   return sceneryDetailAt(distanceM, treeRoll(placement.x, placement.z), meioMaxRing);

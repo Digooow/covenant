@@ -38,7 +38,7 @@ import {
   worldNatureRevealM,
 } from './world-atmosphere.model';
 import {
-  WORLD_VIEW_PROFILES,
+  worldViewProfileFor,
   type WorldViewDistances,
   worldViewDistances,
 } from './world-view-profile.model';
@@ -59,7 +59,7 @@ import {
 } from './world-mount-lifecycle';
 
 function viewDistancesFor(options: WorldSandboxSceneOptions): WorldViewDistances {
-  return worldViewDistances(getWorldMapLayout(options.mapId), WORLD_VIEW_PROFILES[options.tier]);
+  return worldViewDistances(getWorldMapLayout(options.mapId), worldViewProfileFor(options.tier));
 }
 
 function hazeDensityFor(options: WorldSandboxSceneOptions, distances: WorldViewDistances): number {

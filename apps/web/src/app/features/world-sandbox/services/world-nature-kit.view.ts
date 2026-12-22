@@ -17,6 +17,7 @@ import {
   createPaintedFoliageMaterial,
 } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
+import { fullDetailTreeTier } from './world-full-detail.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { attachPlantBend } from './world-plant-bend.plugin';
 import {
@@ -177,7 +178,7 @@ export async function loadNatureKit(
   loadContainer: NatureContainerLoader = loadNatureContainer,
 ): Promise<NatureKit> {
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
-  const byDetail = TREE_FILE_TIER_BY_DETAIL[tier];
+  const byDetail = TREE_FILE_TIER_BY_DETAIL[fullDetailTreeTier(tier)];
   const fileTiers = [...new Set([tier, byDetail.perto, byDetail.meio, byDetail.longe])];
   const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
   const jobs = [...loaded].flatMap(([fileTier, meshes]) =>

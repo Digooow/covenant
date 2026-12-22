@@ -1,4 +1,5 @@
 import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
+import { FULL_DETAIL_NATURE_RADIUS_CHUNKS, WORLD_FULL_DETAIL } from './world-full-detail.model';
 import { worldChunkSize } from './world-view-profile.model';
 
 /**
@@ -18,8 +19,16 @@ export const WORLD_ATMOSPHERE = {
   MIN_REVEAL_M: 48,
 } as const;
 
-/** Raio do streaming de pedaços com natureza: celular e lite 2, PC 3, ultra 4. */
-export function worldNatureRadiusChunks(tier: HardwareTier, coarsePointer = false): number {
+/**
+ * Raio do streaming de pedaços com natureza: com o detalhe máximo, 8 em qualquer
+ * aparelho; sem ele, celular e lite 2, PC 3, ultra 4.
+ */
+export function worldNatureRadiusChunks(
+  tier: HardwareTier,
+  coarsePointer = false,
+  full: boolean = WORLD_FULL_DETAIL,
+): number {
+  if (full) return FULL_DETAIL_NATURE_RADIUS_CHUNKS;
   if (tier === 'lite' || coarsePointer) return 2;
   return tier === 'ultra' ? 4 : 3;
 }

@@ -4,6 +4,7 @@ import {
   hexColumnSpacing,
   hexRowSpacing,
 } from '@covenant/shared';
+import { WORLD_FULL_DETAIL } from './world-full-detail.model';
 
 export interface FarTerrainLevel {
   readonly tileChunks: number;
@@ -41,6 +42,23 @@ export const WORLD_VIEW_PROFILES: Readonly<Record<HardwareTier, WorldViewProfile
     levels: [{ ...NEAR_LEVEL, radiusTiles: 4 }, { ...WIDE_LEVEL, radiusTiles: 3 }, MACRO_LEVEL],
   },
 };
+
+/** Detalhe máximo: células de ~9 m perto, ~17 m no meio e ~35 m no macro, até ~23 km. */
+export const WORLD_FULL_VIEW_PROFILE: WorldViewProfile = {
+  levels: [
+    { tileChunks: 4, cells: 32, radiusTiles: 4 },
+    { tileChunks: 16, cells: 64, radiusTiles: 3 },
+    { tileChunks: 48, cells: 96, radiusTiles: 6 },
+  ],
+};
+
+/** Perfil do terreno distante em uso: o do detalhe máximo quando a chave está ligada. */
+export function worldViewProfileFor(
+  tier: HardwareTier,
+  full: boolean = WORLD_FULL_DETAIL,
+): WorldViewProfile {
+  return full ? WORLD_FULL_VIEW_PROFILE : WORLD_VIEW_PROFILES[tier];
+}
 
 export const WATER_SUBDIVISIONS: Readonly<Record<HardwareTier, number>> = {
   lite: 48,

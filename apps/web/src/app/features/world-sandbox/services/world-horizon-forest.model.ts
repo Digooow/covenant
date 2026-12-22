@@ -33,11 +33,19 @@ interface ImpostorBand {
   readonly skipCovered: boolean;
 }
 
-function impostorBandFor(tileChunks: number): ImpostorBand {
+/**
+ * Os sorteios por célula foram calibrados numa malha de referência; com malha
+ * mais fina (detalhe máximo), cada célula sorteia menos e a floresta fica igual.
+ */
+function samplesFor(base: number, refCells: number, cells: number): number {
+  return Math.max(1, Math.round(base * (refCells / cells) ** 2));
+}
+
+function impostorBandFor(tileChunks: number, cells: number): ImpostorBand {
   const r = data.rules;
   if (tileChunks > 16) {
     return {
-      samples: r.MACRO_SAMPLES,
+      samples: samplesFor(r.MACRO_SAMPLES, r.MACRO_REF_CELLS, cells),
       scaleMin: r.MACRO_SCALE_MIN,
       scaleSpan: r.MACRO_SCALE_SPAN,
       skipCovered: true,
@@ -45,14 +53,14 @@ function impostorBandFor(tileChunks: number): ImpostorBand {
   }
   if (tileChunks > 4) {
     return {
-      samples: r.WIDE_SAMPLES,
+      samples: samplesFor(r.WIDE_SAMPLES, r.WIDE_REF_CELLS, cells),
       scaleMin: r.WIDE_SCALE_MIN,
       scaleSpan: r.WIDE_SCALE_SPAN,
       skipCovered: true,
     };
   }
   return {
-    samples: r.NEAR_SAMPLES,
+    samples: samplesFor(r.NEAR_SAMPLES, r.NEAR_REF_CELLS, cells),
     scaleMin: r.NEAR_SCALE_MIN,
     scaleSpan: r.NEAR_SCALE_SPAN,
     skipCovered: false,
@@ -207,7 +215,7 @@ export function buildFarImpostors(
   const { tileChunks, cells } = level;
   const size = worldChunkSize(layout);
   const origin = chunkOrigin(layout, { cx: tile.cx * tileChunks, cz: tile.cz * tileChunks });
-  const band = impostorBandFor(tileChunks);
+  const band = impostorBandFor(tileChunks, cells);
   const spec: CellSpec = {
     layout,
     positions,

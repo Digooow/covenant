@@ -1,6 +1,6 @@
 # Céu e Clima Reais
 
-> Status: Em implementação (doc, funções puras, backend e céu visual na `main`; chuva, neve e tornado em seguida) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-62` (absorve a parte de sol e nuvens do `MEL-60`)
+> Status: Implementado (fases 1 a 4 na `main` em 2026-12-22; fase 2 do doc e conferência no navegador pendentes) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-62` (absorve a parte de sol e nuvens do `MEL-60`)
 
 ## Resumo
 
@@ -186,9 +186,10 @@ A noite não é escura a ponto de atrapalhar: há um piso de luz (`SKY_LIGHT.NIG
 
 #### 5.3 Chuva, neve e granizo
 
-- **Chuva e garoa:** partículas na GPU em volta da câmera, densidade pela `precipitationMmH` (garoa < 0,5 mm/h, chuva forte > 7,6 mm/h), inclinadas pelo vento. O chão fica um pouco mais escuro e brilhante (molhado).
+- **Chuva e garoa:** gotas na GPU em volta da câmera, densidade pela `precipitationMmH` (garoa < 0,5 mm/h, chuva cheia a partir de 8 mm/h), inclinadas pelo vento. O chão molhado (mais escuro e brilhante) fica para a fase 2.
 - **Neve:** flocos lentos que derivam com o vento, pela `snowfallCmH`.
-- **Granizo:** só em tempestade com granizo (WMO 96, 99): grãos rápidos, curtos.
+- **Neblina:** só quando a visibilidade real fica abaixo de 10 km, com densidade exponencial `−ln(0,02) / visibilidade` (a distância em que sobra 2% de contraste); com tempo limpo o horizonte continua sem neblina.
+- **Granizo (fase 2):** só em tempestade com granizo (WMO 96, 99): grãos rápidos, curtos. Por enquanto vira chuva forte.
 - As partículas não somem de longe: o volume em volta da câmera acompanha o voo livre.
 
 #### 5.4 Tempestades, tornados e ciclones
@@ -297,7 +298,7 @@ Cada fase é um commit direto na `main`.
 1. **Doc e funções puras** (este lote): este doc, `world-earth-map.ts` (mapa ↔ Terra, hora local), `sky-ephemeris.ts` (sol, lua, fase, tempo sideral, chuvas de meteoros), `world-weather-cells.ts` (células), schemas do clima e o catálogo de estrelas, com testes Vitest.
 2. **Backend (feito em 2026-12-22):** módulo [`weather`](../../apps/api/src/modules/weather/weather.module.ts) na API (controller fino, serviço, porta `WeatherSource` com adaptadores Open-Meteo e NWS, cache com Redis opcional, orçamento diário, clima de reserva), variáveis de ambiente e testes Jest.
 3. **Céu visual (feito em 2026-12-22, ver [doc 03 §5](../03-motores-graficos-babylon-e-havok.md#5-céu-real-do-mundo-mel-62)):** domo com dispersão atmosférica, sol, lua com fase, estrelas girando pelo tempo sideral, luz e sombras seguindo o sol, exposição de dia e de noite.
-4. **Clima visual:** nuvens pela cobertura real, chuva, neve, granizo, relâmpagos, neblina, vento real no `MEL-57`, funil de tornado por alerta.
+4. **Clima visual (feito em 2026-12-22):** nuvens pela cobertura real, chuva, neve, granizo, relâmpagos, neblina, vento real no `MEL-57`, funil de tornado por alerta.
 5. **Fase 2:** planetas, eclipses, ciclones (GDACS), sons de chuva e trovão, créditos e HUD.
 
 ### Para a versão local (PC do responsável)

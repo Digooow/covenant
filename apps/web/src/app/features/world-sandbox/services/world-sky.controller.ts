@@ -15,6 +15,7 @@ import {
 } from '@covenant/shared';
 import { applyWorldHaze } from './world-look.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
+import { createWorldSkyEffects } from './world-sky-effects';
 import { readSkyDebugOverrides } from './world-sky-debug';
 import { type SkyLightState, skyLightState } from './world-sky-light.model';
 import { createWorldSkyMoon } from './world-sky-moon.view';
@@ -143,6 +144,7 @@ function createSkyLayers(options: WorldSkyOptions) {
     dome: createWorldSkyDome(scene, domeDiameterM, options.tier),
     stars: createWorldSkyStars(scene, domeDiameterM * SKY_CONTROLLER.STAR_RADIUS_SHARE),
     moon: createWorldSkyMoon(scene, domeDiameterM * SKY_CONTROLLER.MOON_RADIUS_SHARE),
+    effects: createWorldSkyEffects(scene, options.tier, options.layout),
   };
 }
 
@@ -230,6 +232,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
     }
     driftClouds(cloudOffset, target, dtSec);
     drawSky(layers, astro, target, { eye, nowMs, cloudOffset });
+    layers.effects.update({ target, alerts: feed.alerts(), light: astro.light, eye, nowMs, dtSec });
   });
 
   const dispose = (): void => {

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { PrismaService } from '../../infra/prisma.service';
 import { ACCOUNT_SESSION_SELECT } from './account.repository';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
@@ -30,7 +31,10 @@ export interface TotpDisableAccountRecord {
 
 @Injectable()
 export class MfaTotpRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly outboxSignal?: OutboxWriteSignal,
+  ) {}
 
   findTotpSetupState(accountId: string): Promise<TotpSetupStateRecord | null> {
     return this.prisma.account.findUnique({
@@ -100,6 +104,7 @@ export class MfaTotpRepository {
       });
 
       await tx.outboxEvent.create({ data: params.outboxEvent });
+      this.outboxSignal?.notify();
     });
   }
 
@@ -120,6 +125,7 @@ export class MfaTotpRepository {
       });
 
       await tx.outboxEvent.create({ data: params.outboxEvent });
+      this.outboxSignal?.notify();
     });
   }
 

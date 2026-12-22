@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { AccountRole } from '@covenant/shared';
 import { Prisma } from '@prisma/client';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { PrismaService } from '../../infra/prisma.service';
 import { lockAccountLoginMethods } from './account-login-methods';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
@@ -58,7 +59,10 @@ export type UnlinkGoogleOutcome = 'unlinked' | 'not_found' | 'no_other_auth';
 
 @Injectable()
 export class AccountOAuthRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly outboxSignal?: OutboxWriteSignal,
+  ) {}
 
   async findAccountByGoogleAccountId(
     providerAccountId: string,
@@ -154,6 +158,7 @@ export class AccountOAuthRepository {
         });
 
         await tx.outboxEvent.create({ data: params.outboxEvent });
+        this.outboxSignal?.notify();
 
         return created;
       });

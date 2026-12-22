@@ -14,7 +14,7 @@ import type {
   OutboxEventRepository,
   RecordOutboxFailureParams,
 } from './outbox-event.repository';
-import { AppActivityTracker } from '../../infra/app-activity.tracker';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { OutboxRelayService } from './outbox-relay.service';
 
 interface ChaosOutboxRow {
@@ -136,14 +136,14 @@ describe('Events Chaos & Concurrency Resilience', () => {
       kafkaMock,
       config,
       logger,
-      new AppActivityTracker(),
+      new OutboxWriteSignal(),
     );
     const workerB = new OutboxRelayService(
       repo as unknown as OutboxEventRepository,
       kafkaMock,
       config,
       logger,
-      new AppActivityTracker(),
+      new OutboxWriteSignal(),
     );
 
     const [countA, countB] = await Promise.all([
@@ -183,7 +183,7 @@ describe('Events Chaos & Concurrency Resilience', () => {
       kafkaMock,
       createEventsConfigMock(),
       new StructuredLoggerService(),
-      new AppActivityTracker(),
+      new OutboxWriteSignal(),
     );
 
     for (let attempt = 1; attempt <= 4; attempt += 1) {

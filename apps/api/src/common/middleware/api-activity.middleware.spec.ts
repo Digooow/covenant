@@ -31,4 +31,15 @@ describe('ApiActivityMiddleware', () => {
     expect(markActivity).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledTimes(1);
   });
+
+  it('ignores the sky weather route, which only reads Redis and Open-Meteo', () => {
+    middleware.use(
+      { originalUrl: '/api/v1/world/weather?lat=-26.3&lon=-48.8' } as Request,
+      {} as Response,
+      next,
+    );
+
+    expect(markActivity).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
 });

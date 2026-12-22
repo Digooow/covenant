@@ -6,7 +6,7 @@ import type {
   ClaimedOutboxEvent,
   OutboxEventRepository,
 } from './outbox-event.repository';
-import { AppActivityTracker } from '../../infra/app-activity.tracker';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { OutboxRelayService } from './outbox-relay.service';
 
 describe('OutboxRelayService atomic lease & DLQ handling', () => {
@@ -56,7 +56,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       kafkaMock,
       configMock,
       new StructuredLoggerService(),
-      new AppActivityTracker(),
+      new OutboxWriteSignal(),
     );
 
     const processed = await relay.processPendingBatch();
@@ -109,7 +109,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       kafkaMock,
       configMock,
       new StructuredLoggerService(),
-      new AppActivityTracker(),
+      new OutboxWriteSignal(),
     );
 
     const processed = await relay.processPendingBatch();
@@ -135,7 +135,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
     );
   });
 
-  it('wakes a sleeping relay immediately when API activity arrives', async () => {
+  it('wakes a sleeping relay immediately when an outbox row is written', async () => {
     jest.useFakeTimers();
     try {
       const claimPendingBatch = jest.fn().mockResolvedValue([]);
@@ -150,7 +150,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
         {} as KafkaService,
         prodConfig,
         new StructuredLoggerService(),
-        new AppActivityTracker(),
+        new OutboxWriteSignal(),
       );
       jest.setSystemTime(Date.now() + 120_000);
       relay.onModuleInit();
@@ -169,11 +169,11 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       jest.useRealTimers();
     }
   });
-  it('stops polling once idle and resumes when the activity tracker fires', async () => {
+  it('stops polling once idle and resumes only when an outbox write is signalled', async () => {
     jest.useFakeTimers();
     try {
       const claimPendingBatch = jest.fn().mockResolvedValue([]);
-      const tracker = new AppActivityTracker();
+      const writes = new OutboxWriteSignal();
       const relay = new OutboxRelayService(
         { claimPendingBatch } as unknown as OutboxEventRepository,
         {} as KafkaService,
@@ -181,7 +181,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
           get: jest.fn(() => 'production'),
         } as unknown as ConfigService<ApiEnvConfig, true>,
         new StructuredLoggerService(),
-        tracker,
+        writes,
       );
       jest.setSystemTime(Date.now() + 120_000);
       relay.onModuleInit();
@@ -191,12 +191,12 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
       expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant);
 
-      tracker.markActivity();
+      writes.notify();
       await jest.advanceTimersByTimeAsync(100);
       expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant + 1);
 
       await relay.onModuleDestroy();
-      tracker.markActivity();
+      writes.notify();
       await jest.advanceTimersByTimeAsync(1_000);
       expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant + 1);
     } finally {

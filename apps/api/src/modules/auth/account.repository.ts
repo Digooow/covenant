@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { PrismaService } from '../../infra/prisma.service';
 import type { AuthOutboxCreateInput } from './auth-outbox-publisher.service';
 import { findAccountExportCollections } from './account-export-pages';
@@ -25,7 +26,10 @@ const BOOK_KEY_PAGE_SIZE = 200;
 
 @Injectable()
 export class AccountRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly outboxSignal?: OutboxWriteSignal,
+  ) {}
 
   findSessionRecordById(
     accountId: string,
@@ -87,6 +91,7 @@ export class AccountRepository {
 
         await tx.outboxEvent.create({ data: params.worldOutboxEvent });
         await tx.outboxEvent.create({ data: params.emailOutboxEvent });
+        this.outboxSignal?.notify();
 
         return created;
       });
@@ -113,11 +118,13 @@ export class AccountRepository {
         data: { emailVerifiedAt: new Date() },
       });
       await tx.outboxEvent.create({ data: outboxEvent });
+      this.outboxSignal?.notify();
     });
   }
 
   async enqueueOutboxEvent(outboxEvent: AuthOutboxCreateInput): Promise<void> {
     await this.prisma.outboxEvent.create({ data: outboxEvent });
+    this.outboxSignal?.notify();
   }
 
   async resetPasswordAndRevokeTokensWithOutbox(
@@ -135,6 +142,7 @@ export class AccountRepository {
         data: { revokedAt: new Date() },
       });
       await tx.outboxEvent.create({ data: outboxEvent });
+      this.outboxSignal?.notify();
     });
   }
 

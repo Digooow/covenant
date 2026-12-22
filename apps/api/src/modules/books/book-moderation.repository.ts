@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { BookModerationAction } from '@covenant/shared';
 import type { Prisma } from '@prisma/client';
 import { sanitizeLogValue } from '../../common/telemetry/log-redactor.util';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { PrismaService } from '../../infra/prisma.service';
 import {
   buildBookPublishedOutboxEvent,
@@ -76,7 +77,10 @@ function buildModerationData(
 
 @Injectable()
 export class BookModerationRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly outboxSignal?: OutboxWriteSignal,
+  ) {}
 
   async findModerationQueuePage(pagination: BookPagination): Promise<BookPage> {
     const where: Prisma.BookWhereInput = {
@@ -139,6 +143,7 @@ export class BookModerationRepository {
             now,
           }),
         });
+        this.outboxSignal?.notify();
       }
       return { status: 'applied', book };
     });

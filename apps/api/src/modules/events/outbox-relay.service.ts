@@ -6,8 +6,8 @@ import {
   StructuredLoggerService,
 } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
-import { AppActivityTracker } from '../../infra/app-activity.tracker';
 import { KafkaService } from '../../infra/kafka.service';
+import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import {
   type ClaimedOutboxEvent,
   OutboxEventRepository,
@@ -30,7 +30,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
   private currentBatchPromise: Promise<void> | null = null;
   private pendingDelayMs = 0;
   private dormant = false;
-  private unsubscribeActivity: (() => void) | null = null;
+  private unsubscribeWrites: (() => void) | null = null;
   private readonly schedule = new OutboxPollSchedule(Date.now());
 
   constructor(
@@ -38,14 +38,14 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     private readonly kafka: KafkaService,
     private readonly config: ConfigService<ApiEnvConfig, true>,
     private readonly logger: StructuredLoggerService,
-    private readonly activity: AppActivityTracker,
+    private readonly outboxWrites: OutboxWriteSignal,
   ) {}
 
   onModuleInit(): void {
     if (this.config.get('NODE_ENV', { infer: true }) === 'test') {
       return;
     }
-    this.unsubscribeActivity = this.activity.onActivity(() =>
+    this.unsubscribeWrites = this.outboxWrites.onWrite(() =>
       this.markActivity(),
     );
     this.scheduleNext(OUTBOX_POLL_TIMING.BUSY_MS);
@@ -112,8 +112,8 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
-    this.unsubscribeActivity?.();
-    this.unsubscribeActivity = null;
+    this.unsubscribeWrites?.();
+    this.unsubscribeWrites = null;
     if (this.pollTimer) {
       clearTimeout(this.pollTimer);
       this.pollTimer = null;

@@ -8,6 +8,7 @@ import { AppActivityTracker } from './app-activity.tracker';
 import { InfraProbesService } from './infra-probes.service';
 import { KafkaService } from './kafka.service';
 import { OBJECT_STORAGE_PORT } from './object-storage.port';
+import { OutboxWriteSignal } from './outbox-write.signal';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 import { S3ObjectStorageAdapter } from './s3-object-storage.adapter';
@@ -22,6 +23,7 @@ const INFRA_SERVICES = [
   KafkaService,
   S3ObjectStorageAdapter,
   AppActivityTracker,
+  OutboxWriteSignal,
   InfraProbesService,
 ];
 

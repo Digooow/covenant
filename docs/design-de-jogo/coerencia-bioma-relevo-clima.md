@@ -64,7 +64,7 @@ Escala do mapa atual: o eixo norte–sul (~10 km) cobre os 180° de latitude, ou
 Valores arredondados da média anual por latitude da Terra; entre as linhas, interpolação linear.
 
 - `g` é a queda com a altitude. No mundo real é **6,5 °C a cada 1.000 m**. Enquanto as montanhas do jogo forem mais baixas que as reais, `g` é ampliado (valor de jogo 0,02 °C/m, como já estava no [gerador](gerador-procedural-do-mundo.md) §3) e volta a 0,0065 quando o relevo macro chegar à escala real.
-- **Linha de árvores** (acima dela não há mata): onde `T < 2 °C`. **Linha de neve permanente:** onde `T < −6 °C`. As duas saem da fórmula, então sobem no equador e descem perto dos polos, como na Terra.
+- **Linha de árvores** (acima dela não há mata): onde `T < 2 °C`. **Linha de neve permanente:** onde `T < −10 °C`. As duas saem da fórmula, então sobem no equador e descem perto dos polos, como na Terra.
 
 ### 3. Umidade
 
@@ -93,18 +93,18 @@ Biomas da fase 1 (já no código) e os novos (★). Os ids do código não mudam
 | `planicie` (estepe) | −2 a 22 °C | 0,15 a 0,40 | planícies e planaltos secos, sotavento de serras | `U > 0,5`; encosta forte |
 | `capimAlto` (savana e cerrado) | 18 a 30 °C | 0,30 a 0,60 | planaltos, chapadas, planícies tropicais com estação seca | `T < 16 °C`; neve |
 | `pantano` | −2 a 30 °C | 0,75 a 1 | baixada plana (inclinação < 3°), até 1,5 m acima da água vizinha, várzea, delta, beira de lago | encosta; topo de serra; qualquer lugar com `U < 0,6`; vizinho de deserto |
-| `pedreira` (rochoso) | qualquer acima de −6 °C | qualquer | inclinação > 30°, paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
+| `pedreira` (rochoso) | qualquer acima de −10 °C | qualquer | inclinação > 30°, paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
 | `deserto` | 8 a 32 °C | 0 a 0,18 | cinturão seco subtropical, sotavento de serra, bacias fechadas, interior longe do mar | `U > 0,25`; vizinho de pântano, selva ou mangue; acima da linha de neve |
 | `vulcanico` | qualquer | qualquer | só dentro de campo vulcânico (`V > 0,5`): cone, cratera, caldeira, campo de lava | fora de campo vulcânico; floresta densa sobre lava nova (só a lava velha e úmida ganha mata pioneira) |
 | ★ `selva` (floresta tropical úmida) | 21 a 30 °C | 0,72 a 1 | planícies e encostas tropicais, vales úmidos, barlavento de serras | `T < 18 °C`; acima da linha de árvores; `U < 0,6` |
 | ★ `mataSeca` (caatinga e floresta seca) | 20 a 32 °C | 0,20 a 0,40 | planícies e depressões tropicais com longa estação seca | `T < 16 °C`; `U > 0,5` |
 | ★ `araucaria` (mata de araucária) | 11 a 18 °C | 0,60 a 1 | planaltos e serras subtropicais (a partir de ~300 m reais) | planície costeira; `T > 20 °C`; trópico quente |
 | ★ `taiga` (floresta boreal de coníferas) | −6 a 4 °C | 0,35 a 1 | planícies e encostas frias até a linha de árvores | `T > 6 °C`; acima da linha de árvores |
-| ★ `tundra` | −12 a −2 °C | 0,10 a 1 | planícies frias, acima da linha de árvores nas serras | `T > 2 °C`; árvore alta |
-| ★ `campoAltitude` (campo de altitude, páramo) | −2 a 10 °C | 0,35 a 1 | topos de serra e planaltos altos acima da linha de árvores, em latitude baixa ou média | planície baixa; `T > 12 °C` |
-| ★ `geleira` (neve e gelo) | abaixo de −6 °C | qualquer | calotas polares, picos acima da linha de neve, vales em U frios, fiordes | `T > −4 °C`; qualquer planta além de líquen |
+| ★ `tundra` | −14 a −2 °C | 0 a 1 | planícies frias, acima da linha de árvores nas serras | `T > 2 °C`; árvore alta |
+| ★ `campoAltitude` (campo de altitude, páramo) | −2 a 10 °C | 0,35 a 1 | topos de serra e planaltos altos acima da linha de árvores, em latitude baixa ou média (só onde a altitude esfriou o ar pelo menos 6 °C) | planície baixa; `T > 12 °C` |
+| ★ `geleira` (neve e gelo) | abaixo de −10 °C | qualquer | calotas polares, picos acima da linha de neve, vales em U frios, fiordes | `T > −8 °C`; qualquer planta além de líquen |
 | ★ `praia` | acima de −2 °C | qualquer | litoral baixo: até 30 m do mar, até 2 m de altitude, inclinação < 8° | longe do mar; costa alta e íngreme (vira costão) |
-| ★ `restinga` | 14 a 30 °C | 0,30 a 1 | atrás da praia, de 30 a 250 m do mar, até 8 m de altitude, chão de areia | longe do mar; serra |
+| ★ `restinga` | 14 a 30 °C | 0,30 a 1 | atrás da praia, de 30 a 120 m do mar, até 8 m de altitude, chão de areia | longe do mar; serra |
 | ★ `mangue` | 20 a 30 °C | 0,50 a 1 | costa tropical abrigada (baía, enseada, estuário, delta), 0 a 1,5 m de altitude, água salobra | fora dos trópicos; costa exposta e íngreme; água doce longe do mar |
 
 Notas:
@@ -267,7 +267,7 @@ para cada ponto:
   T ← T_lat(latitude) − g × h
   U ← ruído + faixa de latitude + mar + sombra de chuva + água
   se V > 0,5 (campo vulcânico) → vulcanico (borda: idade da lava decide)
-  se T < −6 → geleira
+  se T < −10 → geleira
   se faixa costeira e forma permite → praia / restinga / mangue (§8)
   se s > 30° → pedreira
   se baixada plana, junto à água e U ≥ 0,75 → pantano
@@ -304,13 +304,13 @@ export const BIOME_RULES: Readonly<Record<WorldBiome, BiomeRule>>;
 - **Temperatura:** `T = T_lat(φ) − g × h`
 - **Umidade do mar:** `U_mar = 0,25 × exp(−d_mar / 600)`
 - **Linha de árvores:** altitude onde `T = 2 °C`, ou seja `h_árvores = (T_lat − 2) / g`
-- **Linha de neve:** `h_neve = (T_lat + 6) / g`
+- **Linha de neve:** `h_neve = (T_lat + 10) / g`
 
 **Exemplos:**
 
 - Praça (φ = −26,3°, h = 2 m): `T_lat ≈ 21 °C`, úmida pelo mar → `selva` ou `bosque` na planície, `floresta` e `araucaria` na serra fria, `campo` na praça. Bate com Joinville real (Mata Atlântica na planície e araucária no planalto).
 - Ponto a 60° de latitude e h = 0: `T = −1 °C` → `taiga` se úmido, `tundra` se seco.
-- Serra no equador com `g = 0,02` e topo a 1.250 m de jogo: `T = 27 − 25 = 2 °C` → linha de árvores no topo: selva embaixo, campo de altitude em cima.
+- Serra no equador com `g = 0,02` e topo a 1.250 m de jogo: `T = 27 − 25 = 2 °C` → linha de árvores no topo: selva embaixo, campo de altitude em cima; a geleira só começaria a 1.850 m.
 - Ponto a 25° de latitude, atrás de uma serra, longe do mar: `U = 0,45 − 0,30 − 0,35 ≈ 0` → `deserto`.
 
 ## Casos de Borda
@@ -337,7 +337,7 @@ export const BIOME_RULES: Readonly<Record<WorldBiome, BiomeRule>>;
 | Inclinação mínima da pedreira | 30° | 25° a 40° |
 | Inclinação máxima do pântano | 3° | 1° a 5° |
 | Faixa da praia | 30 m | 15 a 60 m |
-| Faixa da restinga | 30 a 250 m do mar | até 400 m |
+| Faixa da restinga | 30 a 120 m do mar | até 400 m |
 | Limite de temperatura entre vizinhos | 8 °C em 120 m | 5 a 12 °C |
 
 ## Requisitos de Arte/Áudio/UI

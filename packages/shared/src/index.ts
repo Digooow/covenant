@@ -81,6 +81,8 @@ export * from './domain/world-hex-grid';
 export * from './domain/world-terrain-field';
 export * from './domain/world-terrain-surface';
 export * from './domain/world-biome-field';
+export * from './domain/world-biome-rules';
+export * from './domain/world-climate-field';
 export * from './domain/world-relief-field';
 export * from './domain/world-atlas-map';
 export * from './domain/world-wind';

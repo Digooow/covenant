@@ -86,6 +86,7 @@ export * from './domain/world-atlas-map';
 export * from './domain/world-wind';
 export * from './domain/world-earth-map';
 export * from './domain/sky-ephemeris';
+export * from './domain/world-season';
 export * from './domain/sky-star-catalog';
 export * from './domain/sky-meteor-showers';
 export * from './domain/world-weather';

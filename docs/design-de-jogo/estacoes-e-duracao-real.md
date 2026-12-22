@@ -127,7 +127,7 @@ Nada a corrigir no código já entregue.
 ## Plano de Implementação
 
 1. **Este doc** e os ajustes nos docs ligados (feito em 2026-12-22).
-2. **Shared:** `worldSeasonAt(φ, utcMs, chuva30d?)` com a estação, o avanço `t` e a mistura tropical, e testes Vitest dos exemplos.
+2. **Shared:** `worldSeasonAt(φ, utcMs, chuva30d?, previousTropical?)` implementado em [`packages/shared/src/domain/world-season.ts`](../../packages/shared/src/domain/world-season.ts) com a estação, o avanço `t`, a mistura tropical e regra de reserva do calendário tropical (primavera/verão = chuvosa, outono/inverno = seca), coberto por 5 testes Vitest (feito em 2026-12-22).
 3. **Backend:** o `WeatherModule` passa a guardar a chuva diária por célula visitada (Redis, 30 dias) para a estação tropical.
 4. **Cliente:** a cor das plantas e do chão lê a estação do ponto (quando a vegetação por estação entrar no `MEL-45`).
 

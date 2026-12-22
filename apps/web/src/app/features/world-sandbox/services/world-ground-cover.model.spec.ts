@@ -40,13 +40,14 @@ describe('Ground cover model', () => {
     expect(lite.shaftChance).toBe(0);
   });
 
-  it('reaches at least half again as far with a lighter horizon ring on every tier', () => {
+  it('reaches at least half again as far with the same blade look on every tier', () => {
     for (const tier of ['ultra', 'balanced', 'lite'] as const) {
       const far = FAR_GRASS_PROFILES[tier];
       const horizon = HORIZON_GRASS_PROFILES[tier];
       expect(horizon.radiusM).toBeGreaterThanOrEqual(far.radiusM * 1.5);
       expect(horizon.clumpsPerM2).toBeLessThan(far.clumpsPerM2);
-      expect(horizon.widen).toBeGreaterThan(far.widen);
+      expect(horizon.widen).toBe(far.widen);
+      expect(far.widen).toBe(GRASS_PROFILES[tier].widen);
     }
   });
 

@@ -36,7 +36,7 @@ const FLOATS_PER_VEC4 = 4;
 const TERRAIN_CALM = {
   START_M: '22.0',
   END_M: '130.0',
-  MAX_SHARE: '0.4',
+  MAX_SHARE: '0.0',
   MIP_BIAS: '1.5',
 } as const;
 const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');

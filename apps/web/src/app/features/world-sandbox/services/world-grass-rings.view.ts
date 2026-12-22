@@ -34,6 +34,7 @@ import {
   type GrassProfile,
   HORIZON_GRASS_PROFILES,
 } from './world-ground-cover.model';
+import { fullDetailTreeTier } from './world-full-detail.model';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 
 export type LayerName = keyof TileScatter;
@@ -74,8 +75,8 @@ function toVertexData(geometry: PlantGeometry | SpeciesGeometry | BladeClumpGeom
 
 type Fade = GrassMaterialOptions['fade'];
 
-/** Os matinhos rasteiros somem antes da grama: longe, viram menos de um pixel e só gastam GPU. */
-const WEEDS_REACH_SHARE = 0.75;
+/** Os matinhos rasteiros vão até a borda da faixa perto, como a grama. */
+const WEEDS_REACH_SHARE = 1;
 const WEEDS_FADE_M = 10;
 
 const tinted = (geometry: PlantGeometry | SpeciesGeometry, material: Material): LayerKit => ({
@@ -90,7 +91,12 @@ function outerRing(
   [name, ringIndex, profile, inner]: readonly [GrassRingName, number, GrassProfile, GrassProfile],
 ): GrassRing {
   const cross = GROUND_COVER_RULES.CROSSFADE_M;
-  const fade: Fade = [inner.radiusM - cross, inner.radiusM, profile.radiusM * 0.7, profile.radiusM];
+  const fade: Fade = [
+    inner.radiusM - cross,
+    inner.radiusM,
+    profile.radiusM - cross,
+    profile.radiusM,
+  ];
   const material = (kind: string, flowerKit: boolean) =>
     createGrassMaterial(scene, {
       name: `world-${kind}-${name}`,
@@ -117,8 +123,8 @@ function outerRing(
   };
 }
 
-/** Os anéis distantes mantêm a lâmina larga de antes: de longe ela já fica fina na tela. */
-const FAR_BLADE_THICK = 1.85;
+/** As faixas de longe usam a mesma lâmina da grama perto; o shader só a alarga pelo eixo. */
+const FAR_BLADE_THICK = 1;
 
 /** Lâminas ainda mais finas e mais baixas para a grama vista de perto. */
 const CLOSE_LOOK = {
@@ -146,7 +152,6 @@ function closeRing(scene: Scene, close: GrassProfile): GrassRing {
     fade: [-2, -1, edge, close.radiusM - CLOSE_LOOK.FADE_OUT_M],
     edgeBlend: false,
     flowerKit: false,
-    fadeByCamera: true,
     bladeWidthM: averageBladeWidthM(CLOSE_LOOK.WIDEN),
   });
   const fine = bladeClumpGeometry(close.blades, CLOSE_LOOK.WIDEN, 2);
@@ -217,7 +222,9 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
   };
 }
 
-export function createGrassRings(scene: Scene, tier: HardwareTier): readonly GrassRing[] {
+/** Com o detalhe máximo ligado, a grama usa sempre o perfil ultra, em qualquer aparelho. */
+export function createGrassRings(scene: Scene, deviceTier: HardwareTier): readonly GrassRing[] {
+  const tier = fullDetailTreeTier(deviceTier);
   const near = GRASS_PROFILES[tier];
   const far = FAR_GRASS_PROFILES[tier];
   const close = CLOSE_GRASS_PROFILES[tier];

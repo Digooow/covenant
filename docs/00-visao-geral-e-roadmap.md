@@ -61,11 +61,11 @@ flowchart TB
 
 | Etapa | Nome da Entrega | Status | Escopo Principal |
 | :--- | :--- | :---: | :--- |
-| **Marco 1** | **Núcleo Independente Covenant Engine** | **Concluído** | Workspaces `@covenant/shared`, `@covenant/mcp`, `covenant-api`, `covenant-web`; esquema Prisma limpo (`12` modelos, `5` enums, `2` migrações); IAM BFF (`Account`, TOTP, Passkeys, OAuth, LGPD); tokens `--game-*` + Anti-IP (`audit:boundaries`). |
+| **Marco 1** | **Núcleo Independente Covenant Engine** | **Concluído** | Workspaces `@covenant/shared`, `@covenant/mcp`, `covenant-api`, `covenant-web`; esquema Prisma limpo (baseline inicial de `12` modelos/`5` enums/`2` migrações; **hoje `14` modelos, `7` enums e `10` migrações**); IAM BFF (`Account`, TOTP, Passkeys, OAuth, LGPD); tokens `--game-*` + Anti-IP (`audit:boundaries`). |
 | **Marco 2** | **Estúdio 3D & Pipeline Blender `ATLAS-82`** | **Concluído** | Holograma Babylon.js 9 + Havok WASM (`/personagem`), modelos `.glb` CC0/Tripo, add-on `atlas_studio_addon.py` e gate `assets:gate`. |
 | **Marco 3** | **Devkit IA + RAG Híbrido + MCP** | **Concluído** | `DevkitAgentModule` com `StateGraph`, `PostgresSaver`, `@covenant/mcp/server`, RAG `pgvector` + FTS e interface `/devkit`. |
-| **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (Código) / Ops Cloud** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); OTLP/Grafana Cloud, Cloudflare Web Analytics e monitor no Better Stack configurados (faltando confirmar ingestão em produção e Search Console). |
-| **Marco 5** | **Exploração do Mundo (`/mundo/explorar`) & Combate (`/combate`)** | **Em Evolução (Protótipo Ativo)** | Protótipo `/mundo/explorar` ativo (`WorldSyncGateway`, terreno splat + 4 Web Workers + Havok + Mapa Atlas + `PerfHUD` + `MEL-26`/`MEL-27`); seguem no backlog biomas completos (`MEL-23`), voo livre criador (`MEL-34`), construção/vilas/cidades (`MEL-35`), `WebGPU`/`KTX2` (`MEL-28`) e combate em tempo real no mundo (`MEL-43`/`MEL-14`; o protótipo por turnos `MEL-21` será substituído). |
+| **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (`MEL-08-INFRA`)** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); OTLP/Grafana Cloud (Prometheus + Tempo), Cloudflare Web Analytics e monitor Better Stack em `/health/live` confirmados em `2026-12-21` (resta apenas Search Console pós-domínio, `MEL-07-OPS`). |
+| **Marco 5** | **Exploração do Mundo (`/mundo/explorar`) & Combate (`/combate`)** | **Em Evolução (Protótipo Ativo)** | Protótipo `/mundo/explorar` ativo (`WorldSyncGateway`, terreno splat + 4 Web Workers + Havok + Mapa Atlas + `PerfHUD` + `MEL-26`/`MEL-27` + horizonte planetário `10 km` com curvatura `MEL-59` + céu, clima e estações reais `MEL-62`); seguem no backlog biomas completos (`MEL-23`), escala/gerador v2/coleta/vento/colisão (`MEL-44`–`MEL-48`, `MEL-57`, `MEL-58`), voo livre criador (`MEL-34`), construção/vilas/cidades (`MEL-35`), `WebGPU`/`KTX2` (`MEL-28`) e combate em tempo real no mundo (`MEL-43`/`MEL-14`; o protótipo por turnos `MEL-21` será substituído). |
 
 ---
 
@@ -92,7 +92,10 @@ flowchart TB
 - [28 — Guia Blender e Ferramentas do Projeto](28-guia-blender-e-ferramentas-do-projeto.md)
 - [29 — Plano de Desempenho do Mundo 3D](29-plano-desempenho-do-mundo-3d.md)
 - [30 — Guia de Estilo do Mundo ("Pintado com Relevo")](30-guia-de-estilo-do-mundo.md)
-- [31 — Auditoria do Projeto (Custos, Gargalos e Quotas)](31-auditoria-do-projeto.md)
+- [31 — Auditoria do Projeto (Índice Consolidado: Custos, Gargalos e 74 Achados)](31-auditoria-do-projeto.md)
+- [32 — Lote de Vegetação no Tripo (`vegetacao-v2`)](32-lote-vegetacao-tripo.md)
+- [33 — Auditoria Técnica Sênior e Prevenção de Defeitos (Histórico `MEL-49` a `MEL-56`)](33-auditoria-tecnica-e-prevencao-de-defeitos.md)
+- [34 — Plano de Prevenção de Defeitos em Código Gerado por IA (Histórico Reconciliado)](34-plano-prevencao-defeitos-ia.md)
 - [35 — Níveis de Detalhe por Distância (LOD)](35-niveis-de-detalhe-por-distancia.md)
 - [Design de Jogo — Catálogo de Relevo e Estruturas](design-de-jogo/catalogo-de-relevo-e-estruturas.md)
 - [Growth — SEO Técnico, Comunidades e Métricas](growth-e-marketing/README.md)

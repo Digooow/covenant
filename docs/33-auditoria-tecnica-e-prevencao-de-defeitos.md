@@ -1,7 +1,6 @@
 # 33 — Auditoria Técnica Sênior e Prevenção de Defeitos (2026-12-20)
 
-> Auditoria técnica somente leitura realizada em `2026-12-20` sobre o commit `0568c5f`, complementada pelas correções cirúrgicas, skill preventiva, agente auditor e travas automáticas desta entrega.
-> Complementa o [`docs/31-auditoria-do-projeto.md`](31-auditoria-do-projeto.md) (foco anterior em custos/infra) e alimenta os itens **`MEL-49` a `MEL-56`** em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md). Reconciliação de métricas medidas e plano completo anti-defeitos IA em [`docs/34-plano-prevencao-defeitos-ia.md`](34-plano-prevencao-defeitos-ia.md).
+> **Registro histórico reconciliado em `2026-12-22` (`MEL-49` a `MEL-56`).** A auditoria técnica somente leitura original foi realizada em `2026-12-20` sobre o commit `0568c5f` (§2 preserva esse baseline histórico). O **índice vivo consolidado** de todas as auditorias vive em [`docs/31-auditoria-do-projeto.md`](31-auditoria-do-projeto.md), o plano preventivo de 5 camadas em [`docs/34-plano-prevencao-defeitos-ia.md`](34-plano-prevencao-defeitos-ia.md) e as pendências da auditoria seguinte (`MEL-63` a `MEL-67`) em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
 
 ---
 
@@ -33,7 +32,9 @@ A auditoria mostrou que os problemas não foram "azar" nem falta de linting bás
 
 ---
 
-## 2. Boletim Técnico Baseline (Commit `0568c5f`)
+## 2. Boletim Técnico Baseline Histórico (Commit `0568c5f`, `2026-12-20`)
+
+> Fotografia **anterior** às correções `MEL-49`–`MEL-56` e `MEL-63`–`MEL-67`; mantida apenas para comparação histórica. O estado atual consolidado consta no §3 abaixo e em [`docs/31-auditoria-do-projeto.md`](31-auditoria-do-projeto.md).
 
 | Critério | Nota (0–10) | Resumo Técnico |
 | :--- | :---: | :--- |
@@ -49,7 +50,7 @@ A auditoria mostrou que os problemas não foram "azar" nem falta de linting bás
 
 ## 3. Catálogo Completo de Melhorias e Status (`MEL-49` a `MEL-56`)
 
-Legenda: **✅ Corrigido nesta entrega** · **📋 Pendente** · **❓ Decisão do responsável**.
+Legenda: **✅ Concluído** · **📋 Pendente** · **❓ Decisão do responsável**.
 
 ### `MEL-49` (`P0`) — CI/CD, Teto SonarCloud & Deploy Confiável
 
@@ -60,8 +61,8 @@ Legenda: **✅ Corrigido nesta entrega** · **📋 Pendente** · **❓ Decisão 
 | `deploy.yml` instalações fora do lockfile e gate pulado | `.github/workflows/deploy.yml:131-159` | `/health/ready` falha fechado sem `AZURE_API_FQDN`; `prisma@6.19.3` tem SHA-512 do tarball validado contra `package-lock.json`; `extension.use_dynamic_install=no` e `containerapp@1.3.0b6` pinado. | Atualizar `--version` quando sair versão GA estável da extensão Azure. | ✅ |
 | Script do runner WSL com `curl \| bash` | `scripts/runner-local/instalar-runner-wsl.sh` | Substituído `curl \| bash` direto por `mktemp` + `trap`, download HTTPS TLS 1.2 e verificação SHA-256 oficial da asset `actions-runner` via GitHub Release API. | Revisar opcionalmente assinatura GPG de NodeSource/Azure APT. | ✅ |
 | Runner self-hosted em PRs externos | `.github/workflows/ci.yml`, `.github/workflows/docs-gate.yml` | Guarda `github.event_name != 'pull_request' \|\| github.event.pull_request.head.repo.full_name == github.repository` aplicada em `changes`, `sast`, `sonarqube` e `docs-gate`. | Manter regra ao criar novos jobs/workflows. | ✅ |
-| Expressões `${{ ... }}` em `run:` e `security-events: write` | `.github/workflows/ci.yml`, `.github/workflows/docs-gate.yml` | `${{ github.workspace }}`, `SONAR_SHA`, `SONAR_PR` e `SONAR_CI_SCAN` movidos para `env:`; `ci-parity-checks.mjs` passou a importar AST de forma lazy (`--skip-ts-invariants` exclusivo do `docs-gate.yml`). | Revisar permissão `security-events` conforme uso do CodeQL upload. | ✅ (parcial) |
-| Build redundante + `audit:docker` silencioso offline | `.github/workflows/ci.yml:137`, `scripts/verify-docker-build.mjs:26-38` | `ci.yml` agora executa apenas `build:api` e `build:web` (✅). `audit:docker` ainda retorna exit `0` sem daemon local. | Documentar/exigir `--require-docker` no gate pré-release. | ✅ (parcial) |
+| Expressões `${{ ... }}` em `run:` e `security-events: write` | `.github/workflows/ci.yml`, `.github/workflows/docs-gate.yml` | `${{ github.workspace }}`, `SONAR_SHA`, `SONAR_PR` e `SONAR_CI_SCAN` movidos para `env:`; `ci-parity-checks.mjs` passou a importar AST de forma lazy (`--skip-ts-invariants` exclusivo do `docs-gate.yml`). | Revisar permissão `security-events: write` apenas se `ENABLE_CODEQL_UPLOAD` for desativado permanentemente. | ✅ |
+| Build redundante + `audit:docker` silencioso offline | `.github/workflows/ci.yml:137`, `scripts/verify-docker-build.mjs:26-38` | `ci.yml` agora executa apenas `build:api` e `build:web` (✅). `audit:docker` retorna exit `0` sem daemon local (mantido para estações sem Docker). | Passar `--require-docker` manualmente em checks pré-release fora do CI (o job `verify` do CI sempre roda Docker real). | ✅ |
 | Imagens Docker com `@sha256:`, `docs/` condicional e healthchecks Compose | `infra/docker/api.Dockerfile`, `infra/docker/docker-compose.yml`, `.github/workflows/ci.yml`, `.github/workflows/docs-gate.yml` | Digests multi-arch `@sha256:` pinados em todas as imagens (`node:22-slim`, Compose, `ci.yml`, `docs-gate.yml`); `ARG INCLUDE_DEVKIT_DOCS=false` validado em builds `false`/`true`; healthchecks testados com containers ativos para `redpanda-console` (`/admin/health`), `promtail` (`/metrics`) e `datadog-agent` (`agent health -t 5`). | Manter `POSTGRES_PASSWORD` alfanumérico/URL-encoded no `.env` local. | ✅ |
 
 ### `MEL-50` (`P0`) — Segurança de Borda, Sessão, Auth & TOCTOU
@@ -99,7 +100,7 @@ Legenda: **✅ Corrigido nesta entrega** · **📋 Pendente** · **❓ Decisão 
 
 ### `MEL-53` (`P1`) — Performance de Renderização, Probes e Escalabilidade SQL/Redis
 
-- **✅ Concluído (2026-12-21):** hot-loop Babylon sem alocações por quadro (`world-frame-step.ts`, `world-sync.store.ts`, `remote-avatar-interpolation.ts`, `remote-avatars.view.ts`, `chibi-character.controller.ts`, `chibi-follow-camera.ts`, `chibi-stamina.model.ts`, `world-free-flight.store.ts` lido 1×/quadro e `world-wind.model.ts`); cache compartilhado `fogColor`/`fogDensity` (`checkSceneFogChanged`); `readyHead` `O(1)` em `world-chunk-assembly.ts`; `mesh.setBoundingInfo()` público em `world-terrain-surface.mesh.ts`; consolidação do listener de resize; pausa do preview idle 60 FPS (`stage-orbit.util.ts`, `character-hologram-babylon.renderer.ts`); cancelamento real em `infra-probes.service.ts`; pré-validação pré-upload S3 em `books.service.ts`; `SCAN` com `pipeline().ttl()` e flag `truncated` em `redis-admin.util.ts`; migration `pg_trgm` `20261222000000_account_username_trgm_index`; `CreateBucketCommand` já inexistente em `s3-object-storage.adapter.ts` (removido com `ensureBucketsExist`); **boot síncrono/indexação RAG removidos de `onModuleInit()` com leitura assíncrona `fs.promises.readFile` em paralelo em `devkit-rag.service.ts`**; e shaders GLSL estáticos extraídos para `*.data.json` (`audit:sonar:loc` em **`49.576 / 49.600`**).
+- **✅ Concluído (2026-12-21):** hot-loop Babylon sem alocações por quadro (`world-frame-step.ts`, `world-sync.store.ts`, `remote-avatar-interpolation.ts`, `remote-avatars.view.ts`, `chibi-character.controller.ts`, `chibi-follow-camera.ts`, `chibi-stamina.model.ts`, `world-free-flight.store.ts` lido 1×/quadro e `world-wind.model.ts`); cache compartilhado `fogColor`/`fogDensity` (`checkSceneFogChanged`); `readyHead` `O(1)` em `world-chunk-assembly.ts`; `mesh.setBoundingInfo()` público em `world-terrain-surface.mesh.ts`; consolidação do listener de resize; pausa do preview idle 60 FPS (`stage-orbit.util.ts`, `character-hologram-babylon.renderer.ts`); cancelamento real em `infra-probes.service.ts`; pré-validação pré-upload S3 em `books.service.ts`; `SCAN` com `pipeline().ttl()` e flag `truncated` em `redis-admin.util.ts`; migration `pg_trgm` `20261222000000_account_username_trgm_index`; `CreateBucketCommand` já inexistente em `s3-object-storage.adapter.ts` (removido com `ensureBucketsExist`); **boot síncrono/indexação RAG removidos de `onModuleInit()` com leitura assíncrona `fs.promises.readFile` em paralelo em `devkit-rag.service.ts`**; e shaders GLSL estáticos extraídos para `*.data.json` (medição histórica pré-publicação do repo: `49.576 / 49.600`; hoje `56.287` LOC sem teto em repo público).
 
 ### `MEL-54` (`P1`) — Painel Admin, Schema Prisma & Dados LGPD
 
@@ -114,9 +115,9 @@ Legenda: **✅ Corrigido nesta entrega** · **📋 Pendente** · **❓ Decisão 
 ### `MEL-56` (`P2`) — Higiene de Código, Assets, Scripts e Documentação
 
 - **Código e exports mortos:** removidos `ObjectStoragePort.ensureBucketsExist`, `CharacterOutfitColor`, `PORTABLE_CRAFT_STATIONS`, `itemHasTag`, `QUALITY_BAND_LABELS`, `6` `.pyc` locais e **todos os `45` tokens `--game-*` sem referência** (`33` + últimas `12` chaves únicas / `24` declarações) deixando **`0` tokens mortos** em `apps/web/src/styles/_tokens.scss`; `AUTH_MODULE_SERVICES`/`INFRA_SERVICES` DRY e metadados/presets estáticos de `register-devkit-resources.ts` extraídos para `devkit-resources.data.json`.
-- **Shims, Prettier e scripts:** **todos os `11` shims `typeof ... === 'function'` de `apps/api/src/` foram eliminados** e bloqueados via AST (`findBackendFunctionShimViolations`); `DEFAULT_MIN_TOKENS` unificado para `'100'` (`sonar-quality-gate.mjs` = `sonar-cpd-parity.mjs`); **`prettier` unificado em `^3.10.1` na raiz** (`package.json`), **`skills:check` integrado ao `verify:push`** (`run-verify-suite.mjs` / `verify-push-filter.mjs`) e **as 4 verificações TS de segurança de `audit-parity-checks.mjs` foram migradas para AST TypeScript em `invariants-audit-checks.mjs`** (mantendo `docs-gate.yml` livre de `node_modules`). Pendente: avaliar consolidação de micro-fachadas (`auth.service.ts`) e checagens regex residuais em `security-parity-checks.mjs`.
+- **Shims, Prettier e scripts:** **todos os `11` shims `typeof ... === 'function'` de `apps/api/src/` foram eliminados** e bloqueados via AST (`findBackendFunctionShimViolations`); `DEFAULT_MIN_TOKENS` unificado para `'100'` (`sonar-quality-gate.mjs` = `sonar-cpd-parity.mjs`); **`prettier` unificado em `^3.10.1` na raiz** (`package.json`), **`skills:check` integrado ao `verify:push`** (`run-verify-suite.mjs` / `verify-push-filter.mjs`) e **as 4 verificações TS de segurança de `audit-parity-checks.mjs` foram migradas para AST TypeScript em `invariants-audit-checks.mjs`** (`security-parity-checks.mjs` permanece deliberadamente sem importar `typescript` no topo para continuar rodando no `docs-gate.yml` com `--skip-ts-invariants`, sem `npm ci`). Pendente: apenas decisão sobre micro-fachadas (`auth.service.ts` / `max-lines: 300`).
 - **Rotas e assets:** planejar remoção de `/combate/arena` (`MEL-21`) ao concluir `MEL-43` e das rotas placeholder `/mundo` e `/combate`; `REP-1` medido via `ffprobe` (`38` MP3s = `149,75 MB`, `107,5 min`, `37× ~192 kbps` + `1× 320 kbps`) — **decidido migrar áudio para Cloudflare R2** (10 GB grátis, egress `$0`; exige cartão cadastrado) quando o bucket estiver criado (`MEL-20`), preservando MP3s locais até o upload. **`REP-3` entregue** via `scripts/sync-skills.mjs` (`skills:sync` / `skills:check`, +17 arquivos em `.gemini/skills/`).
-- **Documentação:** `docs/19:273` (`/api/v1/admin/telemetry`), `docs/31` (`REP-3` / `QG-1`), `README.md` e `docs/14` (`14` modelos, `7` enums, `10` migrações, `12` suítes) reconciliados; **histórico `2026-12-10`–`2026-12-19` arquivado em [`docs/archive/14-changelog-2026-12.md`](archive/14-changelog-2026-12.md)**.
+- **Documentação:** `docs/19:273` (`/api/v1/admin/telemetry`), `docs/31` (`REP-3` / `QG-1` / índice consolidado `31`–`33`–`34`), `docs/01`, `docs/05`, `docs/10`, `docs/22`, `README.md` e `docs/14` (`14` modelos, `7` enums, `10` migrações, `13` suítes `test:quality-gates`) reconciliados; **histórico `2026-12-10`–`2026-12-19` arquivado em [`docs/archive/14-changelog-2026-12.md`](archive/14-changelog-2026-12.md)**.
 
 ---
 

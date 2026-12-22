@@ -5,11 +5,18 @@
 > **Severidade:** 🔴 Alta (custo real ou risco de queda) · 🟠 Média · 🟢 Baixa.
 > **Situação:** ✅ Corrigido na `main` · ✔️ Corrigido em PR anterior · ❓ Decisão ou acesso externo do Rodrigo · ℹ️ Mantido de propósito / superado por decisão.
 >
-> **Documentos complementares:** para a auditoria técnica completa de código, concorrência, leaks WebGL, CI/deploy e plano anti-defeitos IA (`MEL-49` a `MEL-56`), consulte [`docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md`](33-auditoria-tecnica-e-prevencao-de-defeitos.md) e [`docs/34-plano-prevencao-defeitos-ia.md`](34-plano-prevencao-defeitos-ia.md). As pendências mais recentes da auditoria de `2026-12-21` (`MEL-63` a `MEL-67`) vivem em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
+> **Documentos complementares:** este é o **índice vivo consolidado** das auditorias do repositório. A tabela abaixo resume os documentos ligados a ela:
+>
+> | Documento | Papel | Estado |
+> | :--- | :--- | :--- |
+> | **`docs/31`** (este arquivo) | Custos, infra, CI/CD, tokens, 74 achados da auditoria externa e índice consolidado | **Vivo** (`2026-12-22`) |
+> | [`docs/33`](33-auditoria-tecnica-e-prevencao-de-defeitos.md) | Registro técnico detalhado de `MEL-49` a `MEL-56` e baseline histórico (`0568c5f`) | Histórico reconciliado |
+> | [`docs/34`](34-plano-prevencao-defeitos-ia.md) | Arquitetura preventiva de 5 camadas, medições de `2026-12-20` e decisões | Histórico reconciliado |
+> | [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) | Fila viva de execução, incluindo **`MEL-63` a `MEL-67`** (`2026-12-21`) | **Vivo** |
 
 ## Resumo
 
-**Reconciliação `2026-12-22`:** **zero** itens de código sem decisão seguem abertos nesta lista. Todos os 8 itens que estavam "em PR aberto" em `2026-12-18` foram mergeados na `main`, todos os achados técnicos corrigíveis sem decisão foram concluídos (incluindo os últimos resíduos corrigidos nesta entrega: `account_delete_fail` e `family_auth` no Redis/LGPD, `inject(DOCUMENT)` em `scenario.store.ts`, desacoplamento de `core/engine-ports` para `app.config.ts`, remoção de `45` `export`s internos sem uso externo e recompactação do `docs/14` de `723,7 KB` para `110,7 KB`). Os itens restantes marcados com `❓` dependem exclusivamente de **decisão de produto/custo** ou de **acesso a painéis externos** (Azure, GitHub Settings, Neon, Upstash, R2/S3).
+**Reconciliação `2026-12-22`:** **zero** itens de código sem decisão seguem abertos nesta lista. Todos os 8 itens que estavam "em PR aberto" em `2026-12-18` foram mergeados na `main`, todos os achados técnicos corrigíveis sem decisão foram encerrados (incluindo `account_delete_fail` e `family_auth` no Redis/LGPD, `inject(DOCUMENT)` em `scenario.store.ts`, desacoplamento de `core/engine-ports` para `app.config.ts`, remoção de `45` `export`s internos sem uso externo e recompactação do `docs/14` de `723,7 KB` para `~109,3 KB`). Os itens restantes marcados com `❓` dependem exclusivamente de **decisão de produto/custo** ou de **acesso a painéis externos** (Azure, GitHub Settings, Neon, Upstash, R2/S3).
 
 | # | Item | Sev. | Economia estimada | Situação |
 | :-- | :-- | :-: | :-- | :-: |
@@ -31,11 +38,11 @@
 | REP-1 | 38 músicas MP3 (`149,75 MB`, `107,5 min`) em `apps/web/public` | 🔴 | Tirar do Git/Pages via Cloudflare R2 (`MEL-20`; exige cartão/bucket) | ❓ R2 (`MEL-20`) |
 | REP-2 | Histórico `.git` com arquivos apagados e 4 packs sem `.idx` local | 🟢 | `size-pack: 425,54 MiB`; `garbage: 283,15 MiB` (sem `.idx` local) | ❓ |
 | REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Fonte única em `.agents/skills/` + `skills:sync` / `skills:check` | ✅ |
-| TOK-1 | `docs/14` havia re-inflado para `723,7 KB` (padding de tabela) | 🟠 | Recompactado para **`110,7 KB`** (`-613 KB`, `~150 mil` tokens por leitura) | ✅ Compactado |
+| TOK-1 | `docs/14` havia re-inflado para `723,7 KB` (padding de tabela) | 🟠 | Recompactado para **`~109,3 KB`** (`-614 KB`, `~150 mil` tokens por leitura) | ✅ Compactado |
 | TOK-2 | Leitura obrigatória de CLAUDE (`15,0 KB`) + AGENTS (`14,0 KB`) + ARCHITECTURE (`27,8 KB`) | 🟠 | ~14 mil tokens por thread | ❓ |
 | TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills `sonarqube-*` globais | 🟢 | Esclarecido no doc 21 §4 | ✅ Esclarecido |
 | TOK-4 | `verify:push` rodava tudo mesmo mudando só uma área | 🟠 | Filtragem por área ativa via `scripts/verify-push-filter.mjs` | ✅ |
-| QG-1 | Teto de 50.000 LOC do SonarCloud Free | 🟠 | Repo e SonarCloud tornados **públicos** (`MEL-49`); `56.270` LOC sem teto | ✅ |
+| QG-1 | Teto de 50.000 LOC do SonarCloud Free | 🟠 | Repo e SonarCloud tornados **públicos** (`MEL-49`); `56.287` LOC sem teto | ✅ |
 
 ## Infraestrutura
 
@@ -100,14 +107,14 @@
 
 ## Tokens e fluxo das threads
 
-- **TOK-1 ✅ `docs/14` recompactado (`2026-12-22`):** havia re-inflado para **`723,7 KB`** por causa de *padding* automático em tabelas Markdown (linhas com até `13.269` caracteres); foi recompactado sem alterar nenhum conteúdo de célula para **`110,7 KB`** (**`-613 KB` / `-84,7%`**, economizando `~150 mil` tokens por leitura). Evitar rodar formatadores que adicionem padding de tabela em `docs/14`. Se voltar a crescer, arquivar entradas antigas em `docs/archive/`.
+- **TOK-1 ✅ `docs/14` recompactado (`2026-12-22`):** havia re-inflado para **`723,7 KB`** por causa de *padding* automático em tabelas Markdown (linhas com até `13.269` caracteres); foi recompactado sem alterar nenhum conteúdo de célula para **`~109,3 KB`** (**`-614 KB` / `-84,9%`**, economizando `~150 mil` tokens por leitura). Evitar rodar formatadores que adicionem padding de tabela em `docs/14`. Se voltar a crescer, arquivar entradas antigas em `docs/archive/`.
 - **TOK-2 ❓ Leitura obrigatória:** `CLAUDE.md` (`15,0 KB`), `AGENTS.md` (`14,0 KB`) e `docs/ARCHITECTURE.md` (`27,8 KB`) somam `~56,8 KB` (`~14 mil` tokens por thread). Enxugar `CLAUDE.md` para índice curto e manter exemplos longos sob demanda aguarda decisão.
 - **TOK-3 ✅ Skills globais:** `sonarqube-clean-code` e `sonarqube-quality-gate` residem no perfil global do agente (`~/.gemini/config/skills/`), conforme esclarecido em [`docs/21 §4`](21-qualidade-de-codigo-sonarqube-e-regras.md#4-skills-preventivas-para-agentes-de-ia).
 - **TOK-4 ✅ `verify:push` filtrado por área:** [`scripts/verify-push-filter.mjs`](../scripts/verify-push-filter.mjs), acoplado a [`scripts/run-verify-suite.mjs`](../scripts/run-verify-suite.mjs), usa [`scripts/ci-changed-areas.mjs`](../scripts/ci-changed-areas.mjs) para rodar apenas as etapas das áreas alteradas (com cache por *tree SHA*).
 
 ## Qualidade
 
-- **QG-1 ✅ Teto do SonarCloud removido:** o repositório (`Digooow/covenant`) e o projeto SonarCloud foram tornados **públicos** (`MEL-49`). Em `2026-12-22`, `npm run audit:sonar:loc` reporta **`56.270` LOC** sem teto de `50.000` (trava opcional via `SONAR_ENFORCE_LOC_BUDGET=true`), e `npm run audit:sonar` está verde (**Quality Gate OK, 0 issues, 0 hotspots, 0% duplicação**).
+- **QG-1 ✅ Teto do SonarCloud removido:** o repositório (`Digooow/covenant`) e o projeto SonarCloud foram tornados **públicos** (`MEL-49`). Em `2026-12-22`, `npm run audit:sonar:loc` reporta **`56.287` LOC** (`ts=56280 mts=7`) sem teto de `50.000` (trava opcional via `SONAR_ENFORCE_LOC_BUDGET=true`), e `npm run audit:sonar` está verde (**Quality Gate OK, 0 issues, 0 hotspots, 0% duplicação**).
 - **Desempenho do mundo:** `MEL-27` (`PerfHUD` + `perf:world`), `MEL-26` (Fases 1–5 do [doc 29](29-plano-desempenho-do-mundo-3d.md)), `MEL-59` (horizonte planetário de `10 km` + curvatura + zero neblina) e otimizações sem perdas (`4fcd7cf`) concluídos; restam `MEL-28` e `MEL-29`.
 
 ## Auditoria externa de 2026-12 (74 achados)

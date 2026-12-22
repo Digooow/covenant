@@ -17,26 +17,30 @@ covenant/ (Monorepo Covenant Engine)
 │   │           ├── home-hub/              # Hub Inicial (/inicio)
 │   │           ├── character-studio/      # Estúdio de Personagem (/personagem) + Holograma 3D + Prática + Bazar
 │   │           ├── books/                 # Biblioteca de Crônicas (/biblioteca) — rascunho, assinatura e leitura
+│   │           ├── combat-arena/          # Protótipo de combate (/combate/arena — MEL-21, substituído por MEL-43)
 │   │           ├── world-sandbox/         # Mundo 3D (/mundo/explorar) — terreno splat, workers, Havok, mapa Atlas, PerfHUD
 │   │           ├── devkit-agent/          # Assistente Devkit IA (/devkit) — LangGraph + RAG + MCP HITL
 │   │           ├── admin-console/         # Ops Console Admin (/admin) — 6 abas (overview, users, database, redis, kafka, telemetry)
 │   │           └── under-construction/    # Pré-visualizações protegidas de /mundo e /combate
 │   │
 │   ├── api/                               # Back-end NestJS 11 (REST + WebSockets + Outbox Workers)
-│   │   ├── prisma/                        # schema.prisma (12 modelos, 5 enums) e 3 migrações (inicial, livros e índices/backoff do Outbox)
+│   │   ├── prisma/                        # schema.prisma (14 modelos, 7 enums) e 10 migrações
 │   │   └── src/
 │   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel
 │   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter
-│   │       └── modules/
+│   │       └── modules/                   # 13 módulos:
 │   │           ├── admin/                 # /api/v1/admin/* (@Roles('ADMIN'), @Scopes('ops:admin'), AdminMfaGuard)
 │   │           ├── auth/                  # BFF Sessão opaca Redis, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth, LGPD
-│   │           ├── books/                 # /api/v1/books — livros de jogadores (Postgres + MinIO/S3 + Outbox)
+│   │           ├── books/                 # /api/v1/books — livros do servidor + moderação (Postgres + MinIO/S3 + Outbox)
 │   │           ├── characters/            # CRUD personagens livres + alocação atômica + vitais
+│   │           ├── combat/                # Protótipo de combate (MEL-21, substituído por MEL-43 no mundo)
 │   │           ├── devkit-agent/          # StateGraph LangGraph + RAG pgvector/FTS + bridge @covenant/mcp
 │   │           ├── events/                # OutboxRelay (atomic lease) + Consumidores Kafka idempotentes
 │   │           ├── health/                # /health/live e /health/ready
+│   │           ├── inventory/             # Inventário real e skills salvas (MEL-46)
 │   │           ├── notifications/         # Adapter SMTP/Resend para OTP cifrado via Kafka
 │   │           ├── system/                # /api/v1/system/bootstrap, telemetria RUM/world-perf/errors e snapshot admin
+│   │           ├── weather/               # /api/v1/world/weather — clima real Open-Meteo/NWS + cache (MEL-62)
 │   │           └── world/                 # WorldGateway (/ws/world), WorldSyncGateway (/ws/world-sync), WorldPresenceStore & WorldLastPositionStore
 │   │
 │   └── mcp/                               # Servidor MCP Devkit (@covenant/mcp, stdio / InMemoryTransport)
@@ -50,8 +54,8 @@ covenant/ (Monorepo Covenant Engine)
 │   └── shared/                            # Contratos únicos (@covenant/shared — Zod v4 + Domínio puro)
 │       └── src/
 │           ├── constants/                 # platform.constants.ts (rotas, cenários e escopos)
-│           ├── domain/                    # 25 módulos puros: book-rules.ts, 9 character-*.ts, 6 soundtrack-*.ts e 9 world-*.ts
-│           ├── schemas/                   # 14 módulos Zod: admin, audio, audio-taxonomy, auth, book, character, devkit-agent, environment, events, health, rbac, telemetry, world-perf, world-sync
+│           ├── domain/                    # 38 módulos puros (book-*, character-*, crafting/items, sky-*, soundtrack-*, world-*)
+│           ├── schemas/                   # 20 módulos Zod (.ts) + audio-taxonomy.data.json (account-privacy, admin, audio*, auth*, book, character, combat, devkit-agent, environment, events, health, inventory, rbac, telemetry, world-perf, world-sync, world-weather)
 │           ├── types/                     # AsyncState e helpers tipados
 │           └── utils/                     # formatUnknownError
 │

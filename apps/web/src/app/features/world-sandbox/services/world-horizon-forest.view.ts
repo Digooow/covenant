@@ -111,24 +111,24 @@ function createRealMask(scene: Scene, mat: ShaderMaterial): RealMask {
     false,
     Texture.NEAREST_SAMPLINGMODE,
   );
-  const window = new Vector4(0, 0, REAL_MASK_SIZE, 0);
+  const maskWindow = new Vector4(0, 0, REAL_MASK_SIZE, 0);
   mat.setTexture('realMask', texture);
-  mat.setVector4('realMaskWindow', window);
+  mat.setVector4('realMaskWindow', maskWindow);
   return {
     texture,
     update: (center, drawn) => {
       const half = REAL_MASK_SIZE / 2;
-      window.x = center.cx - half;
-      window.y = center.cz - half;
+      maskWindow.x = center.cx - half;
+      maskWindow.y = center.cz - half;
       maskData.fill(0);
       for (const key of drawn) {
-        const col = key.cx - window.x;
-        const row = key.cz - window.y;
+        const col = key.cx - maskWindow.x;
+        const row = key.cz - maskWindow.y;
         if (col < 0 || row < 0 || col >= REAL_MASK_SIZE || row >= REAL_MASK_SIZE) continue;
         maskData[row * REAL_MASK_SIZE + col] = 255;
       }
       texture.update(maskData);
-      mat.setVector4('realMaskWindow', window);
+      mat.setVector4('realMaskWindow', maskWindow);
     },
   };
 }

@@ -1,6 +1,6 @@
 # Céu e Clima Reais
 
-> Status: Em implementação (doc e funções puras na `main`; backend e visual em seguida) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-62` (absorve a parte de sol e nuvens do `MEL-60`)
+> Status: Em implementação (doc, funções puras e backend na `main`; visual em seguida) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-62` (absorve a parte de sol e nuvens do `MEL-60`)
 
 ## Resumo
 
@@ -110,7 +110,7 @@ Observações:
 
 #### 4.5 Contrato
 
-`GET /api/world/weather?mapId={mapa}&x={m}&z={m}` (público, com limite de taxa padrão por IP) devolve:
+`GET /api/v1/world/weather?mapId={mapa}&x={m}&z={m}` (público, com limite de taxa padrão por IP) devolve:
 
 ```ts
 // @covenant/shared, schemas/world-weather.schemas.ts
@@ -158,7 +158,7 @@ interface WorldWeatherAlert {
 }
 ```
 
-A grade global grossa vem em `GET /api/world/weather/global` (mesmo formato de amostra, sem alertas, 162 pontos).
+A grade global grossa vem em `GET /api/v1/world/weather/global` (mesmo formato de amostra, sem alertas, 162 pontos).
 
 O cliente pede o clima ao entrar no mundo e a cada 5 minutos, ou quando o jogador muda de célula fina. Nada de clima vai para o Postgres.
 
@@ -295,7 +295,7 @@ Os biomas do mapa vêm do gerador procedural (umidade, aspereza e calor por ruí
 Cada fase é um commit direto na `main`.
 
 1. **Doc e funções puras** (este lote): este doc, `world-earth-map.ts` (mapa ↔ Terra, hora local), `sky-ephemeris.ts` (sol, lua, fase, tempo sideral, chuvas de meteoros), `world-weather-cells.ts` (células), schemas do clima e o catálogo de estrelas, com testes Vitest.
-2. **Backend:** módulo `weather` na API (controller fino, serviço, porta `WeatherSource` com adaptadores Open-Meteo e NWS, cache com Redis opcional, orçamento diário, clima de reserva), variáveis de ambiente e testes Jest.
+2. **Backend (feito em 2026-12-22):** módulo [`weather`](../../apps/api/src/modules/weather/weather.module.ts) na API (controller fino, serviço, porta `WeatherSource` com adaptadores Open-Meteo e NWS, cache com Redis opcional, orçamento diário, clima de reserva), variáveis de ambiente e testes Jest.
 3. **Céu visual:** domo com dispersão atmosférica, sol, lua com fase, estrelas girando pelo tempo sideral, luz e sombras seguindo o sol, exposição de dia e de noite.
 4. **Clima visual:** nuvens pela cobertura real, chuva, neve, granizo, relâmpagos, neblina, vento real no `MEL-57`, funil de tornado por alerta.
 5. **Fase 2:** planetas, eclipses, ciclones (GDACS), sons de chuva e trovão, créditos e HUD.

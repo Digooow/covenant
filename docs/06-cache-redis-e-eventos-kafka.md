@@ -14,6 +14,7 @@ O **Redis 7** atua como camada em memória de baixíssima latência (`< 5ms`) co
 | **Idempotência Kafka** | `idemp:{consumerGroup}:{eventId}` | `SET ... NX EX 86400` (com rollback no `catch`) | `24h` |
 | **Presença de Avatares (`WorldPresenceStore`)** | `world:presence:{mapId}` (accountId -> estado JSON) + `world:presence:{mapId}:seen` (heartbeat ms) | Hash + Sorted Set via Lua atômico (upsert, snapshot com poda, remoção); hash tag `{mapId}` mantém o mesmo slot no Upstash/Cluster | `45s` por heartbeat, escrita coalescida a cada `500ms` |
 | **Última Posição no Mundo (`WorldLastPositionStore`)** | `world:last-position:{mapId}:{accountId}` (JSON `{x,y,z}`) | `SET ... EX` com TTL de `30` dias, gravado a cada `5s` de movimento e na saída do mapa; validado por `WorldVector3Schema` na leitura | Faz o jogador voltar ao ponto onde parou; posição fora da área ou abaixo do terreno cai no ponto de spawn |
+| **Clima real do céu (`WeatherCacheStore`, `MEL-62`)** | `weather:v1:{célula}`, `weather:v1:global:{célula}`, `weather:v1:alerts:nws` (JSON `{fetchedAtMs, value}`) + `weather:v1:budget:{YYYY-MM-DD}` | String JSON `SET ... EX` + Lua `INCRBY` + `EXPIRE` no orçamento | `24h` (fresco por `15min` na célula, `60min` na grade global, `5min` nos alertas; depois servido como `stale`); orçamento zera por dia UTC |
 | **Combate em tempo real (Roadmap `MEL-43`)** | Definido no [GDD do combate](design-de-jogo/combate-em-tempo-real.md) (estado de criaturas e vitais por região do mapa) | Hash | Curto, renovado pelo laço de simulação |
 
 ---

@@ -118,6 +118,8 @@ const ApiEnvSchema = z
         'REDIS_URL deve iniciar com redis:// ou rediss://.',
       ),
     WS_REDIS_ADAPTER: BooleanFalseDefaultSchema,
+    WEATHER_FETCH_ENABLED: BooleanTrueDefaultSchema,
+    WEATHER_CONTACT: z.string().max(200).optional().default(''),
     KAFKA_BROKERS: z.string().min(1),
     KAFKA_SSL: BooleanFalseDefaultSchema,
     KAFKA_SSL_CA_PEM: z.string().optional().default(''),

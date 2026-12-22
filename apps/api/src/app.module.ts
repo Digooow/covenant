@@ -23,6 +23,7 @@ import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { SystemModule } from './modules/system/system.module';
+import { WeatherModule } from './modules/weather/weather.module';
 import { WorldModule } from './modules/world/world.module';
 
 @Module({
@@ -60,6 +61,7 @@ import { WorldModule } from './modules/world/world.module';
     BooksModule,
     ConditionalModule.registerWhen(DevkitAgentModule, isDevkitAgentEnabled),
     WorldModule,
+    WeatherModule,
     EventsModule,
     HealthModule,
     SystemModule,

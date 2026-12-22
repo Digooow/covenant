@@ -72,6 +72,7 @@ describe('WebTelemetryService & W3C Trace Propagation', () => {
       }),
     );
 
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     errorHandler.handleError(new TypeError('Sprite load failed'));
     await Promise.resolve();
     expect(fetchSpy).toHaveBeenCalledWith(

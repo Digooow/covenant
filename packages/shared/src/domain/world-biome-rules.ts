@@ -246,11 +246,12 @@ export function pickCoherentBiome(
   const allowed = new Set(candidates);
   const fits = (biome: RuleBiome): boolean =>
     allowed.has(biome) && biomeRuleViolations(biome, climate, site).length === 0;
-  const priority = PRIORITY_BIOMES.find(fits);
+  const priority = PRIORITY_BIOMES.find((biome) => fits(biome));
   if (priority) return priority;
-  const general = candidates.filter((biome) => !PRIORITY_BIOMES.includes(biome));
+  const priorityBiomes = new Set<RuleBiome>(PRIORITY_BIOMES);
+  const general = candidates.filter((biome) => !priorityBiomes.has(biome));
   const ranked = [...general].sort(
     (a, b) => centerDistance(BIOME_RULES[a], climate) - centerDistance(BIOME_RULES[b], climate),
   );
-  return ranked.find(fits) ?? ranked[0] ?? 'campo';
+  return ranked.find((biome) => fits(biome)) ?? ranked[0] ?? 'campo';
 }

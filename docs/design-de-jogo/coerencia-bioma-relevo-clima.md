@@ -290,7 +290,6 @@ interface BiomeRule {
 export const BIOME_RULES: Readonly<Record<WorldBiome, BiomeRule>>;
 ```
 
-
 ### 11. Biomas fantásticos (reservados)
 
 O mundo é de fantasia: no futuro entram reinos como o dos mortos, o dracônico, o vampírico, o demoníaco, o apocalíptico e o reino de gelo. Eles também seguem leis, só que próprias. As regras de baixo valem para quando entrarem; nenhum existe no código ainda.

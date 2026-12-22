@@ -21,8 +21,7 @@ export function isAutomatedBrowser(nav: { readonly webdriver?: boolean } | undef
 const FULL_DETAIL_ENABLED = true;
 
 export const WORLD_FULL_DETAIL =
-  FULL_DETAIL_ENABLED &&
-  !isAutomatedBrowser(typeof navigator === 'undefined' ? undefined : navigator);
+  FULL_DETAIL_ENABLED && !isAutomatedBrowser(globalThis.navigator as Navigator | undefined);
 
 /** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo. */
 export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 8;

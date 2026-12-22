@@ -4,7 +4,7 @@ import type {
   GameScreenContext,
   WorldTimeOfDay,
 } from '../schemas/audio.schemas';
-import type { WorldTickerEvent } from '../schemas/events.schemas';
+import type { WorldTickerPublicEvent } from '../schemas/events.schemas';
 import { INITIAL_GAME_MUSIC_STATE } from './soundtrack-catalog';
 import { CITY_MUSIC_MAP, resolveOriginRegionId } from './soundtrack-scenarios';
 
@@ -201,7 +201,9 @@ export function mapRouteUrlToScreenContext(url: string): GameScreenContext {
   return 'hub';
 }
 
-export function mapWorldTickerToAudioEvents(event: WorldTickerEvent): readonly GameAudioEvent[] {
+export function mapWorldTickerToAudioEvents(
+  event: WorldTickerPublicEvent,
+): readonly GameAudioEvent[] {
   switch (event.eventType) {
     case 'world.war.started':
       return [{ type: 'war.started', zoneName: event.summary }];

@@ -1,9 +1,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import {
-  type WorldTickerEvent,
-  WorldTickerEventListSchema,
-  WorldTickerEventSchema,
+  type WorldTickerPublicEvent,
+  WorldTickerPublicEventListSchema,
+  WorldTickerPublicEventSchema,
   mapWorldTickerToAudioEvents,
 } from '@covenant/shared';
 import type { Socket } from 'socket.io-client';
@@ -25,14 +25,14 @@ export class WorldTickerStore implements OnDestroy {
   private exitTimer: ReturnType<typeof setTimeout> | null = null;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private readonly eventsSignal = signal<readonly WorldTickerEvent[]>([]);
-  private readonly activeNotificationSignal = signal<WorldTickerEvent | null>(null);
+  private readonly eventsSignal = signal<readonly WorldTickerPublicEvent[]>([]);
+  private readonly activeNotificationSignal = signal<WorldTickerPublicEvent | null>(null);
   private readonly notificationExitingSignal = signal(false);
   private readonly connectedSignal = signal(false);
 
   readonly events = this.eventsSignal.asReadonly();
   readonly connected = this.connectedSignal.asReadonly();
-  readonly latestEvent = computed<WorldTickerEvent | null>(() => this.eventsSignal()[0] ?? null);
+  readonly latestEvent = computed<WorldTickerPublicEvent | null>(() => this.eventsSignal()[0] ?? null);
   readonly activeNotification = this.activeNotificationSignal.asReadonly();
   readonly notificationExiting = this.notificationExitingSignal.asReadonly();
 
@@ -99,7 +99,7 @@ export class WorldTickerStore implements OnDestroy {
   }
 
   handleRecentEvents(raw: unknown): void {
-    const parsed = WorldTickerEventListSchema.safeParse(raw);
+    const parsed = WorldTickerPublicEventListSchema.safeParse(raw);
     if (!parsed.success) {
       return;
     }
@@ -114,7 +114,7 @@ export class WorldTickerStore implements OnDestroy {
   }
 
   handleGlobalEvent(raw: unknown): void {
-    const parsed = WorldTickerEventSchema.safeParse(raw);
+    const parsed = WorldTickerPublicEventSchema.safeParse(raw);
     if (!parsed.success) {
       return;
     }
@@ -135,7 +135,7 @@ export class WorldTickerStore implements OnDestroy {
     this.activeNotificationSignal.set(null);
   }
 
-  private isFreshEvent(event: WorldTickerEvent): boolean {
+  private isFreshEvent(event: WorldTickerPublicEvent): boolean {
     const occurredAtMs = Date.parse(event.occurredAt);
     if (Number.isNaN(occurredAtMs)) {
       return false;
@@ -143,7 +143,7 @@ export class WorldTickerStore implements OnDestroy {
     return Date.now() - occurredAtMs <= RECENT_EVENT_MAX_AGE_MS;
   }
 
-  private showTemporaryNotification(event: WorldTickerEvent): void {
+  private showTemporaryNotification(event: WorldTickerPublicEvent): void {
     this.clearHideTimer();
     this.notificationExitingSignal.set(false);
     this.activeNotificationSignal.set(event);

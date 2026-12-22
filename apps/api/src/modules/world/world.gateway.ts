@@ -6,7 +6,11 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import type { WorldTickerEvent } from '@covenant/shared';
+import {
+  type WorldTickerEvent,
+  type WorldTickerPublicEvent,
+  toPublicWorldTickerEvent,
+} from '@covenant/shared';
 import type { Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
@@ -71,7 +75,7 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server?: Server;
 
-  private readonly recentEvents: WorldTickerEvent[] = [];
+  private readonly recentEvents: WorldTickerPublicEvent[] = [];
   private readonly activeConnectionsByIp = new Map<string, number>();
   private readonly socketIpMap = new Map<string, string>();
   private totalConnections = 0;
@@ -132,7 +136,9 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   broadcastGlobalEvent(event: WorldTickerEvent): void {
-    this.recentEvents.unshift(event);
+    // Sockets anônimos recebem a projeção pública: sem accountId nem traceId.
+    const publicEvent = toPublicWorldTickerEvent(event);
+    this.recentEvents.unshift(publicEvent);
     if (this.recentEvents.length > MAX_RECENT_TICKER_EVENTS) {
       this.recentEvents.length = MAX_RECENT_TICKER_EVENTS;
     }
@@ -141,7 +147,7 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
     // os sockets dela; com o adaptador Redis ligado, um emit global repetiria
     // o evento uma vez por réplica.
     if (this.server) {
-      this.server.local.emit('world:global-event', event);
+      this.server.local.emit('world:global-event', publicEvent);
     }
 
     this.telemetry?.recordWsBroadcast(event.eventType, event.traceId ?? null);

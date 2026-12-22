@@ -37,6 +37,24 @@ export type WorldTickerEvent = z.infer<typeof WorldTickerEventSchema>;
 
 export const WorldTickerEventListSchema = z.array(WorldTickerEventSchema);
 
+/**
+ * O que o ticker manda para sockets anônimos de `/ws/world`: sem o id interno
+ * da conta nem o traceId (o evento de cadastro saía antes da verificação de
+ * e-mail e permitia enumerar contas). `parse` descarta os campos a mais.
+ */
+export const WorldTickerPublicEventSchema = WorldTickerEventSchema.omit({
+  accountId: true,
+  traceId: true,
+});
+
+export type WorldTickerPublicEvent = z.infer<typeof WorldTickerPublicEventSchema>;
+
+export const WorldTickerPublicEventListSchema = z.array(WorldTickerPublicEventSchema);
+
+export function toPublicWorldTickerEvent(event: WorldTickerEvent): WorldTickerPublicEvent {
+  return WorldTickerPublicEventSchema.parse(event);
+}
+
 export const EmailNotificationTemplateSchema = z.enum([
   'welcome',
   'email_verification_otp',

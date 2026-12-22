@@ -8,6 +8,7 @@ import {
 import { checkModuleImportExportParity } from './sonar-ts-module-parity.mjs';
 import {
   checkLocalArraySetPreference,
+  checkNumberNanGlobal,
   collectConstArrayNames,
 } from './sonar-ts-collection-parity.mjs';
 
@@ -289,6 +290,7 @@ function checkTernaryStringsAndGlobals(rel, sourceFile, node, findings) {
   }
 
   checkBrowserGlobalUsage(rel, sourceFile, node, findings);
+  checkNumberNanGlobal(rel, sourceFile, node, findings);
 }
 
 export function checkTypeScriptParity(rel, content) {

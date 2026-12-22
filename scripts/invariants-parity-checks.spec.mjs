@@ -177,4 +177,14 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
       .length,
     2,
   );
+  assert.equal(
+    checkTypeScriptParity('apps/api/src/a.ts', 'const x = ok ? 1 : NaN;').some(
+      (f) => f.rule === 'typescript:S7773',
+    ),
+    true,
+  );
+  assert.equal(
+    checkTypeScriptParity('apps/api/src/a.ts', 'const x = ok ? 1 : Number.NaN;').length,
+    0,
+  );
 });

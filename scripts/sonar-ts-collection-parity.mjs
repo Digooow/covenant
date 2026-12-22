@@ -136,3 +136,29 @@ export function checkLocalArraySetPreference(rel, sourceFile, node, findings) {
     }
   }
 }
+
+/** `typescript:S7773`: prefere `Number.NaN` ao global `NaN`. */
+export function checkNumberNanGlobal(rel, sourceFile, node, findings) {
+  if (!ts.isIdentifier(node) || node.text !== 'NaN') {
+    return;
+  }
+  const parent = node.parent;
+  const isMemberOfNumber =
+    parent &&
+    ts.isPropertyAccessExpression(parent) &&
+    parent.name === node &&
+    ts.isIdentifier(parent.expression) &&
+    parent.expression.text === 'Number';
+  const isDeclarationName =
+    parent && SHADOW_OR_NON_REF_PARENTS.has(parent.kind) && parent.name === node;
+  if (!isMemberOfNumber && !isDeclarationName) {
+    addFinding(
+      findings,
+      'typescript:S7773',
+      rel,
+      sourceFile,
+      node,
+      'Prefer `Number.NaN` over `NaN`.',
+    );
+  }
+}

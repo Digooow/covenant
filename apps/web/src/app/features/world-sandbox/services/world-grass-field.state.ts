@@ -8,7 +8,11 @@ import {
   type WantedTile,
   sectorKeyFor,
 } from './world-grass-rings.view';
-import { syncNearSpeciesFlowers, syncSectorMeshes } from './world-grass-sectors.view';
+import {
+  flowerQuadrantKey,
+  syncNearSpeciesFlowers,
+  syncSectorMeshes,
+} from './world-grass-sectors.view';
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
 
 const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
@@ -40,6 +44,8 @@ export interface GrassFieldState {
   readonly pending: Map<string, () => void>;
   readonly ready: ReadyGrassTile[];
   nearFlowersDirty: boolean;
+  /** Quadrantes de flores do anel perto que ganharam ou perderam tiles desde a última remontagem. */
+  readonly dirtyFlowerQuadrants: Set<string>;
   lastScanX: number;
   lastScanZ: number;
   cachedWanted: { readonly ring: GrassRing; readonly entries: WantedTile[] }[];
@@ -56,7 +62,7 @@ export function storeGrassTile(
   const prev = state.tiles.get(key);
   if (prev) {
     state.sectorTiles.get(prev.sectorKey)?.delete(prev);
-    state.nearTiles.delete(prev);
+    if (state.nearTiles.delete(prev)) state.dirtyFlowerQuadrants.add(flowerQuadrantKey(prev.tile));
   }
   const sectorKey = sectorKeyFor(ring.name, tile, SECTOR_TILES_BY_RING[ring.name]);
   const entry: StoredGrassTile = { ring, tile, sectorKey, scatter };
@@ -69,6 +75,7 @@ export function storeGrassTile(
   if (ring.name === 'near') {
     state.nearTiles.add(entry);
     state.nearFlowersDirty = true;
+    state.dirtyFlowerQuadrants.add(flowerQuadrantKey(tile));
   }
 }
 
@@ -83,6 +90,7 @@ export function dropGrassTile(state: GrassFieldState, key: string): void {
   if (existing.ring.name === 'near') {
     state.nearTiles.delete(existing);
     state.nearFlowersDirty = true;
+    state.dirtyFlowerQuadrants.add(flowerQuadrantKey(existing.tile));
   }
 }
 
@@ -104,7 +112,16 @@ function flushOneSector(state: GrassFieldState, sectorKey: string): void {
   syncSectorMeshes(state.scene, sectorKey, ring, [...members], map);
 }
 
-export function flushDirtySectors(state: GrassFieldState, limit: number): void {
+/**
+ * Remonta até `limit` setores sujos. Com `budgetMs`, para assim que o tempo do quadro estoura
+ * (sempre faz ao menos um): o resto fica para os próximos quadros em vez de virar um pico.
+ */
+export function flushDirtySectors(
+  state: GrassFieldState,
+  limit: number,
+  budgetMs = Number.POSITIVE_INFINITY,
+): void {
+  const startedAt = performance.now();
   let flushedSectors = 0;
   const batchKeys: string[] = [];
   for (const key of state.dirtySectors) {
@@ -112,6 +129,7 @@ export function flushDirtySectors(state: GrassFieldState, limit: number): void {
     batchKeys.push(key);
   }
   for (const sectorKey of batchKeys) {
+    if (flushedSectors > 0 && performance.now() - startedAt >= budgetMs) break;
     flushOneSector(state, sectorKey);
     flushedSectors += 1;
   }
@@ -119,6 +137,14 @@ export function flushDirtySectors(state: GrassFieldState, limit: number): void {
   const flushAll = !Number.isFinite(limit);
   if (state.nearFlowersDirty && near && (flushAll || flushedSectors === 0)) {
     state.nearFlowersDirty = false;
-    syncNearSpeciesFlowers(state.scene, near, [...state.nearTiles], state.nearFlowerMeshes);
+    const quadrants = new Set(state.dirtyFlowerQuadrants);
+    state.dirtyFlowerQuadrants.clear();
+    syncNearSpeciesFlowers(
+      state.scene,
+      near,
+      [...state.nearTiles],
+      state.nearFlowerMeshes,
+      quadrants,
+    );
   }
 }

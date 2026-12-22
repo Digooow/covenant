@@ -75,8 +75,12 @@
             {{ snap.cpu.farTileLastMs }} · col {{ snap.cpu.colliderLastMs }} ms
           </dd>
           <dd>
-            Long Tasks (1m): {{ perf.longTasksLastMin() }} · Pressão: {{ pressureLabel() }} ·
-            Workers: {{ snap.workers.length }}
+            Long Tasks (1m): {{ perf.longTasksLastMin() }} ·
+            <span
+              title="Leitura do sistema operacional para o PC inteiro (outros programas contam), não só do jogo."
+              >Pressão (PC): {{ pressureLabel() }}</span
+            >
+            · Workers: {{ snap.workers.length }}
           </dd>
         </div>
         <div class="perf-hud__card">

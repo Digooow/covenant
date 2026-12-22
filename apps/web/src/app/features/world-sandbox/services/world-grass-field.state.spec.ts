@@ -37,6 +37,7 @@ function createState(rings: readonly GrassRing[] = [ring('near', 0)]): GrassFiel
     pending: new Map(),
     ready: [],
     nearFlowersDirty: false,
+    dirtyFlowerQuadrants: new Set(),
     lastScanX: 0,
     lastScanZ: 0,
     cachedWanted: [],
@@ -131,5 +132,29 @@ describe('Grass field state', () => {
     flushDirtySectors(state, 1);
 
     expect(state.nearFlowersDirty).toBe(true);
+  });
+  it('tracks the flower quadrant of each near tile that comes or goes', () => {
+    const state = createState();
+
+    storeGrassTile(state, ring('near', 0), 'a', { tx: 1, tz: 1 }, SCATTER);
+    storeGrassTile(state, ring('near', 0), 'b', { tx: 7, tz: -1 }, SCATTER);
+    storeGrassTile(state, ring('far', 1), 'f', { tx: 20, tz: 20 }, SCATTER);
+    expect([...state.dirtyFlowerQuadrants]).toEqual(['0,0', '1,-1']);
+
+    state.dirtyFlowerQuadrants.clear();
+    dropGrassTile(state, 'b');
+    expect([...state.dirtyFlowerQuadrants]).toEqual(['1,-1']);
+  });
+
+  it('stops flushing sectors once the frame budget is spent, but always flushes one', () => {
+    const state = createState();
+    for (const key of ['far:0,0', 'far:1,0', 'far:2,0']) state.dirtySectors.add(key);
+    const now = vi.spyOn(performance, 'now');
+    now.mockReturnValueOnce(0).mockReturnValue(10);
+
+    flushDirtySectors(state, 4, 3);
+
+    expect([...state.dirtySectors]).toEqual(['far:1,0', 'far:2,0']);
+    now.mockRestore();
   });
 });

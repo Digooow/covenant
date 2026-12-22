@@ -136,6 +136,14 @@ function attachEngineGpuTimer(engine: Engine): EngineInstrumentation | null {
   }
 }
 
+/**
+ * Média do último segundo (cai para o valor do quadro enquanto o primeiro segundo não fecha).
+ * O `current` é um quadro só: um soluço de 20 ms num jogo a 58 FPS virava "gargalo: CPU".
+ */
+function steadyMs(counter: { readonly current: number; readonly lastSecAverage: number }): number {
+  return counter.lastSecAverage > 0 ? counter.lastSecAverage : counter.current;
+}
+
 function buildSnapshotPayload(
   scene: Scene,
   sceneInst: SceneInstrumentation,
@@ -151,8 +159,8 @@ function buildSnapshotPayload(
     readonly worldBuildMs: number;
   },
 ): WorldPerfSnapshot {
-  const totalCpuMs = roundPerf(sceneInst.frameTimeCounter.current);
-  const gpuNs = engineInst?.gpuFrameTimeCounter.current ?? 0;
+  const totalCpuMs = roundPerf(steadyMs(sceneInst.frameTimeCounter));
+  const gpuNs = engineInst ? steadyMs(engineInst.gpuFrameTimeCounter) : 0;
   const gpuFrameMs = gpuNs > 0 ? roundPerf(gpuNs / 1_000_000) : null;
   const g: WorldStreamerPerfStats = info.ground ?? {
     loadedChunks: 0,
@@ -168,10 +176,10 @@ function buildSnapshotPayload(
     frames: ring.stats(performance.now()),
     cpu: {
       totalMs: totalCpuMs,
-      physicsMs: roundPerf(sceneInst.physicsTimeCounter.current),
+      physicsMs: roundPerf(steadyMs(sceneInst.physicsTimeCounter)),
       logicMs: roundPerf(info.logicMs),
       worldBuildMs: roundPerf(info.worldBuildMs),
-      gpuSubmitMs: roundPerf(sceneInst.renderTimeCounter.current),
+      gpuSubmitMs: roundPerf(steadyMs(sceneInst.renderTimeCounter)),
       chunkLastMs: roundPerf(g.lastChunkMs),
       chunkMaxMs: roundPerf(g.maxChunkMs),
       farTileLastMs: roundPerf(g.lastFarTileMs),

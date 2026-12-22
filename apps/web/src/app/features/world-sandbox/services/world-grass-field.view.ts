@@ -23,6 +23,8 @@ export const GRASS_STREAMING = {
   ASYNC_APPLIES_LITE_PER_FRAME: 3,
   DIRTY_SECTORS_PER_FRAME: 4,
   DIRTY_SECTORS_LITE_PER_FRAME: 1,
+  /** Teto de tempo por quadro para remontar setores de grama na thread principal. */
+  DIRTY_SECTORS_BUDGET_MS: 3,
   PRIME_RADIUS_M: 32,
   CORNER_SHARE: 0.71,
   SECTOR_TILES: 4,
@@ -188,6 +190,7 @@ export function createGrassField(
     pending: new Map(),
     ready: [],
     nearFlowersDirty: false,
+    dirtyFlowerQuadrants: new Set(),
     lastScanX: Number.NaN,
     lastScanZ: Number.NaN,
     cachedWanted: [],
@@ -208,7 +211,9 @@ export function createGrassField(
       for (const key of state.tiles.keys()) {
         if (!state.cachedWantedKeys.has(key)) dropGrassTile(state, key);
       }
-      flushDirtySectors(state, asyncMode ? asyncDirtyLimit : Number.POSITIVE_INFINITY);
+      if (asyncMode) {
+        flushDirtySectors(state, asyncDirtyLimit, GRASS_STREAMING.DIRTY_SECTORS_BUDGET_MS);
+      } else flushDirtySectors(state, Number.POSITIVE_INFINITY);
     },
     tileCount: () => state.tiles.size,
     dispose: () => disposeGrassField(state),

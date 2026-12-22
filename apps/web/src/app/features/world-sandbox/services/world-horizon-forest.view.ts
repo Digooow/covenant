@@ -66,6 +66,7 @@ function applyBatch(mesh: Mesh, batch: FarImpostorBatch, curvaturePadM = 0): voi
   mesh.isVisible = true;
   mesh.isPickable = false;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.doNotSyncBoundingInfo = true;
   mesh.thinInstanceSetBuffer('matrix', batch.matrices, 16, true);
   mesh.thinInstanceSetBuffer('impostorMeta', batch.meta, 4, true);
   mesh.setBoundingInfo(
@@ -75,7 +76,6 @@ function applyBatch(mesh: Mesh, batch: FarImpostorBatch, curvaturePadM = 0): voi
     ),
   );
   mesh.freezeWorldMatrix();
-  mesh.doNotSyncBoundingInfo = true;
 }
 
 export function createHorizonImpostorSystem(scene: Scene, revealM: number): HorizonImpostorSystem {

@@ -39,11 +39,12 @@ function updateLayerMesh(mesh: Mesh, kit: LayerKit, batch: InstanceBatch): void 
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = false;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  // Antes do buffer: sem isso o Babylon recalcula a caixa instância por instância (e a jogamos fora).
+  mesh.doNotSyncBoundingInfo = true;
   mesh.thinInstanceSetBuffer('matrix', batch.matrices, MATRIX_FLOATS, true);
   if (kit.tinted) mesh.thinInstanceSetBuffer('tint', batch.tints, TINT_FLOATS, true);
   mesh.setBoundingInfo(computeBatchBounds(batch.matrices, batch.count, kit.topPadM));
   mesh.freezeWorldMatrix();
-  mesh.doNotSyncBoundingInfo = true;
 }
 
 function createLayerMesh(scene: Scene, name: string, kit: LayerKit, batch: InstanceBatch): Mesh {
@@ -152,14 +153,19 @@ export function syncSectorMeshes(
 
 const FLOWER_QUADRANT_TILES = 6;
 
+/** Quadrante de flores (6×6 tiles do anel perto) de um tile: cada um vira suas próprias malhas. */
+export function flowerQuadrantKey(tile: { readonly tx: number; readonly tz: number }): string {
+  return `${Math.floor(tile.tx / FLOWER_QUADRANT_TILES)},${Math.floor(tile.tz / FLOWER_QUADRANT_TILES)}`;
+}
+
 function groupTilesByFlowerQuadrant(
   nearTiles: readonly StoredGrassTile[],
+  onlyQuadrants: ReadonlySet<string> | null,
 ): Map<string, StoredGrassTile[]> {
   const quadrants = new Map<string, StoredGrassTile[]>();
   for (const entry of nearTiles) {
-    const qx = Math.floor(entry.tile.tx / FLOWER_QUADRANT_TILES);
-    const qz = Math.floor(entry.tile.tz / FLOWER_QUADRANT_TILES);
-    const key = `${qx},${qz}`;
+    const key = flowerQuadrantKey(entry.tile);
+    if (onlyQuadrants && !onlyQuadrants.has(key)) continue;
     const list = quadrants.get(key);
     if (list) list.push(entry);
     else quadrants.set(key, [entry]);
@@ -167,16 +173,21 @@ function groupTilesByFlowerQuadrant(
   return quadrants;
 }
 
+/**
+ * Remonta as flores do anel perto por espécie. Com `onlyQuadrants`, só os quadrantes que mudaram
+ * (andar troca um punhado de tiles; refazer todos os quadrantes travava o quadro na thread principal).
+ */
 export function syncNearSpeciesFlowers(
   scene: Scene,
   near: GrassRing,
   nearTiles: readonly StoredGrassTile[],
   flowerMeshes: Map<string, Mesh>,
+  onlyQuadrants: ReadonlySet<string> | null = null,
 ): void {
   const kits = near.speciesFlowerKits;
   if (!kits) return;
   const activeKeys = new Set<string>();
-  for (const [quadKey, tiles] of groupTilesByFlowerQuadrant(nearTiles)) {
+  for (const [quadKey, tiles] of groupTilesByFlowerQuadrant(nearTiles, onlyQuadrants)) {
     const bySpecies = splitFlowersBySpecies(tiles.map((entry) => entry.scatter.flowers));
     for (let speciesId = 0; speciesId < kits.length; speciesId += 1) {
       const kit = kits[speciesId];
@@ -194,8 +205,18 @@ export function syncNearSpeciesFlowers(
       }
     }
   }
+  disposeStaleFlowerMeshes(flowerMeshes, activeKeys, onlyQuadrants);
+}
+
+/** Descarta as malhas de flores que sumiram; com `onlyQuadrants`, só dentro desses quadrantes. */
+function disposeStaleFlowerMeshes(
+  flowerMeshes: Map<string, Mesh>,
+  activeKeys: ReadonlySet<string>,
+  onlyQuadrants: ReadonlySet<string> | null,
+): void {
   for (const [meshKey, prev] of flowerMeshes) {
     if (activeKeys.has(meshKey)) continue;
+    if (onlyQuadrants && !onlyQuadrants.has(meshKey.slice(0, meshKey.lastIndexOf(':')))) continue;
     prev.dispose();
     flowerMeshes.delete(meshKey);
   }

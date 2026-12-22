@@ -84,6 +84,8 @@ function applyBucketToMesh(
   mesh.isVisible = true;
   mesh.isPickable = false;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
+  mesh.doNotSyncBoundingInfo = true;
   mesh.thinInstanceSetBuffer('matrix', new Float32Array(bucket.matrices), MATRIX_STRIDE, true);
   mesh.setBoundingInfo(
     new BoundingInfo(
@@ -92,7 +94,6 @@ function applyBucketToMesh(
     ),
   );
   mesh.freezeWorldMatrix();
-  mesh.doNotSyncBoundingInfo = true;
   if (castShadows && bucket.castsShadow) cast(mesh);
 }
 

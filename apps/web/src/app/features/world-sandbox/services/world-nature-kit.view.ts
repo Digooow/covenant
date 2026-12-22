@@ -17,7 +17,7 @@ import {
   createPaintedFoliageMaterial,
 } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
-import { fullDetailTreeTier } from './world-full-detail.model';
+import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { attachPlantBend } from './world-plant-bend.plugin';
 import {
@@ -28,11 +28,7 @@ import {
   natureModelUrl,
 } from './world-nature-kit.catalog';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
-import {
-  MEIO_MAX_RING,
-  TREE_FILE_TIER_BY_DETAIL,
-  type TreeFileTier,
-} from './world-scenery-detail.model';
+import { MEIO_MAX_RING, type TreeFileTier } from './world-scenery-detail.model';
 import {
   type NatureKit,
   disposeReplacedMaterials,
@@ -176,9 +172,10 @@ export async function loadNatureKit(
   scene: Scene,
   tier: HardwareTier,
   loadContainer: NatureContainerLoader = loadNatureContainer,
+  full: boolean = WORLD_FULL_DETAIL,
 ): Promise<NatureKit> {
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
-  const byDetail = TREE_FILE_TIER_BY_DETAIL[fullDetailTreeTier(tier)];
+  const byDetail = treeFilesByDetail(tier, full);
   const fileTiers = [...new Set([tier, byDetail.perto, byDetail.meio, byDetail.longe])];
   const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
   const jobs = [...loaded].flatMap(([fileTier, meshes]) =>

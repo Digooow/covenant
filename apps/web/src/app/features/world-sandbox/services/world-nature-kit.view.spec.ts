@@ -94,10 +94,15 @@ describe('Nature kit', () => {
     const tree = (tier: string) =>
       `/assets/game/models/env/arvores/env_arvore_carvalho-anciao-${tier}.glb`;
     const ultraUrls: string[] = [];
-    const ultraKit = await loadNatureKit(scene, 'ultra', (url) => {
-      ultraUrls.push(url);
-      return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
-    });
+    const ultraKit = await loadNatureKit(
+      scene,
+      'ultra',
+      (url) => {
+        ultraUrls.push(url);
+        return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
+      },
+      false,
+    );
     expect(ultraUrls).toEqual(
       expect.arrayContaining([
         tree('ultra'),
@@ -111,10 +116,15 @@ describe('Nature kit', () => {
     expect(ultraKit.meioMaxRing).toBe(1);
 
     const balancedUrls: string[] = [];
-    const balancedKit = await loadNatureKit(scene, 'balanced', (url) => {
-      balancedUrls.push(url);
-      return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
-    });
+    const balancedKit = await loadNatureKit(
+      scene,
+      'balanced',
+      (url) => {
+        balancedUrls.push(url);
+        return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
+      },
+      false,
+    );
     expect(balancedUrls).toEqual(
       expect.arrayContaining([
         tree('ultra'),
@@ -124,6 +134,28 @@ describe('Nature kit', () => {
     );
     expect(balancedKit.close?.tree[0]).not.toBe(balancedKit.tree[0]);
     expect(balancedKit.lod?.rock[0]).toBe(balancedKit.rock[0]);
+    dispose();
+  });
+
+  it('loads only the closest, most faithful tree file at every distance with full detail', async () => {
+    const { scene, dispose } = createTestScene();
+    const tree = (tier: string) =>
+      `/assets/game/models/env/arvores/env_arvore_carvalho-anciao-${tier}.glb`;
+    const urls: string[] = [];
+    const kit = await loadNatureKit(
+      scene,
+      'balanced',
+      (url) => {
+        urls.push(url);
+        return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
+      },
+      true,
+    );
+    expect(urls).toContain(tree('ultra'));
+    expect(urls).not.toContain(tree('lite'));
+    expect(urls).not.toContain(tree('far'));
+    expect(kit.close).toBeUndefined();
+    expect(kit.lod).toBeUndefined();
     dispose();
   });
 

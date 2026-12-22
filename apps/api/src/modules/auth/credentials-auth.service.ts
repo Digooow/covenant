@@ -100,23 +100,11 @@ export class CredentialsAuthService implements OnModuleInit {
     await this.otpService.persistOtpDraft(otpDraft);
     this.sessionIssuer.recordRegistration('password');
 
-    const { rawSid, session } = await this.sessionService.createSession({
-      accountId: result.account.id,
-      username: result.account.username,
+    return this.sessionIssuer.issueAuthenticatedSessionForFamily({
+      account: result.account,
       familyId,
-      state: 'AUTHENTICATED',
-      mfaMethods: [],
-    });
-
-    return {
-      session: this.sessionService.buildAuthSessionResponse(
-        result.account,
-        session.state,
-        session.mfaMethods,
-      ),
-      sessionSid: rawSid,
       refreshToken: rawRefresh,
-    };
+    });
   }
 
   async login(

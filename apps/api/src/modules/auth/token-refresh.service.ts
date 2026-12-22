@@ -134,20 +134,17 @@ export class TokenRefreshService {
   }): Promise<AuthSessionWithCookies> {
     const { account, familyId, tokenHash, nextRawRefresh, previousRawSid } =
       params;
-    const { rawSid, session } = await this.sessionService.createSession({
-      accountId: account.id,
-      username: account.username,
-      role: account.role ?? 'PLAYER',
+    const issued = await this.sessionIssuer.issueAuthenticatedSessionForFamily({
+      account,
       familyId,
-      state: 'AUTHENTICATED',
-      mfaMethods: [],
+      refreshToken: nextRawRefresh,
       continuesFamily: true,
     });
 
     const graceToken = this.crypto.encryptJson({
       accountId: account.id,
       familyId,
-      sessionSid: rawSid,
+      sessionSid: issued.sessionSid,
       refreshToken: nextRawRefresh,
     } satisfies RefreshGraceEnvelope);
     await this.redis.setStringEx(
@@ -157,15 +154,7 @@ export class TokenRefreshService {
     );
     await this.sessionService.revokeByRawSid(previousRawSid);
 
-    return {
-      session: this.sessionService.buildAuthSessionResponse(
-        account,
-        session.state,
-        session.mfaMethods,
-      ),
-      sessionSid: rawSid,
-      refreshToken: nextRawRefresh,
-    };
+    return issued;
   }
 
   async logout(

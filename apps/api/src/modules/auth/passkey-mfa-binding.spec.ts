@@ -150,7 +150,6 @@ function buildHarness() {
   const passkeyService = new PasskeyService(
     new PasskeyRepository(prisma),
     redis,
-    sessionService,
     new AccountSessionIssuer(
       new AuthTokenRepository(prisma),
       crypto,

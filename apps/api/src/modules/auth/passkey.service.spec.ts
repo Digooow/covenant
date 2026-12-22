@@ -91,7 +91,6 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
     const service = new PasskeyService(
       repository,
       redisMock,
-      sessionService,
       new AccountSessionIssuer(
         new AuthTokenRepository(prismaMock),
         crypto,
@@ -169,7 +168,6 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
     const service = new PasskeyService(
       new PasskeyRepository(prismaMock),
       redisMock,
-      sessionService,
       new AccountSessionIssuer(
         new AuthTokenRepository(prismaMock),
         crypto,
@@ -288,7 +286,6 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
     const service = new PasskeyService(
       new PasskeyRepository(prismaMock),
       redisMock,
-      sessionService,
       new AccountSessionIssuer(
         new AuthTokenRepository(prismaMock),
         crypto,

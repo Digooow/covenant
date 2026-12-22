@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
@@ -7,8 +7,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
-  AuthSessionResponse,
-  MfaMethod,
   PasskeyLoginVerifyInput,
   PasskeyRegisterVerifyInput,
   PasskeySummary,
@@ -24,11 +22,11 @@ import { CryptoService } from '../../common/security/crypto.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { RedisService } from '../../infra/redis.service';
 import { webauthnRegistrationKey } from './account-redis-keys';
-import { AccountSessionIssuer } from './account-session-issuer.service';
 import {
-  type PasskeyAssertionRecord,
-  PasskeyRepository,
-} from './passkey.repository';
+  AccountSessionIssuer,
+  type AuthSessionWithCookies,
+} from './account-session-issuer.service';
+import { PasskeyRepository } from './passkey.repository';
 import {
   type PasskeyLoginTarget,
   type WebAuthnRelyingParty,
@@ -39,19 +37,12 @@ import {
   toPasskeySummary,
   verifyPasskeyAssertion,
 } from './passkey-webauthn.util';
-import { SessionService } from './session.service';
 
 const CHALLENGE_TTL_SEC = 120;
 
 interface StoredAuthChallenge {
   readonly challenge: string;
   readonly expectedAccountId: string | null;
-}
-
-interface PasskeyLoginResult {
-  readonly session: AuthSessionResponse;
-  readonly sessionSid: string;
-  readonly refreshToken: string;
 }
 
 @Injectable()
@@ -61,7 +52,6 @@ export class PasskeyService {
   constructor(
     private readonly passkeyRepository: PasskeyRepository,
     private readonly redis: RedisService,
-    private readonly sessionService: SessionService,
     private readonly sessionIssuer: AccountSessionIssuer,
     private readonly config: ConfigService<ApiEnvConfig, true>,
     private readonly crypto: CryptoService,
@@ -215,7 +205,7 @@ export class PasskeyService {
   async verifyLoginAssertion(
     input: PasskeyLoginVerifyInput,
     currentRawSid?: string,
-  ): Promise<PasskeyLoginResult> {
+  ): Promise<AuthSessionWithCookies> {
     const challengeRecord = await this.redis.consumeJson<StoredAuthChallenge>(
       `webauthn_auth:${input.challengeToken}`,
     );
@@ -259,58 +249,10 @@ export class PasskeyService {
       );
     }
 
-    return this.issuePasskeyLoginSession(
-      passkey.account,
-      challengeRecord.expectedAccountId,
+    return this.sessionIssuer.issuePasskeySession({
+      account: passkey.account,
+      expectedAccountId: challengeRecord.expectedAccountId,
       currentRawSid,
-    );
-  }
-
-  private async issuePasskeyLoginSession(
-    account: PasskeyAssertionRecord['account'],
-    expectedAccountId: string | null,
-    currentRawSid?: string,
-  ): Promise<PasskeyLoginResult> {
-    let activeSid: string | undefined;
-    let familyId: string = randomUUID();
-    let mfaMethods: readonly MfaMethod[] = ['passkey'];
-
-    if (currentRawSid && expectedAccountId === account.id) {
-      const promoted = await this.sessionService.promoteVerifiedSession(
-        currentRawSid,
-        account.id,
-      );
-      activeSid = promoted ? (promoted.rawSid ?? currentRawSid) : undefined;
-      if (promoted) {
-        familyId = promoted.familyId;
-        mfaMethods = promoted.mfaMethods;
-      }
-    } else if (currentRawSid) {
-      await this.sessionService.revokeByRawSid(currentRawSid);
-    }
-
-    if (!activeSid) {
-      const created = await this.sessionService.createSession({
-        accountId: account.id,
-        username: account.username,
-        role: account.role ?? 'PLAYER',
-        familyId,
-        state: 'AUTHENTICATED',
-        mfaMethods: ['passkey'],
-      });
-      activeSid = created.rawSid;
-    }
-
-    const refreshToken = await this.sessionIssuer.createRefreshTokenRecord(
-      account.id,
-      familyId,
-    );
-    const session = this.sessionService.buildAuthSessionResponse(
-      account,
-      'AUTHENTICATED',
-      mfaMethods,
-    );
-    this.sessionIssuer.recordLogin('passkey', expectedAccountId !== null);
-    return { session, sessionSid: activeSid, refreshToken };
+    });
   }
 }

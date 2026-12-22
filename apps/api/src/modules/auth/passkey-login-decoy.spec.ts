@@ -9,7 +9,6 @@ import type {
 } from './passkey.repository';
 import { PasskeyService } from './passkey.service';
 import { decoyPasskeyDescriptors } from './passkey-webauthn.util';
-import type { SessionService } from './session.service';
 
 const ENV: Partial<Record<keyof ApiEnvConfig, string>> = {
   APP_ENCRYPTION_KEY: 'f'.repeat(64),
@@ -29,7 +28,6 @@ function buildService(found: PasskeyCredentialDescriptor[]) {
       findPasskeyDescriptorsForLogin: findDescriptors,
     } as unknown as PasskeyRepository,
     { setJsonEx: jest.fn() } as unknown as RedisService,
-    {} as SessionService,
     {} as AccountSessionIssuer,
     config,
     new CryptoService(config),

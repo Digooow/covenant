@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   validateCorsOrigins,
   validateEncryptionKey,
+  validateProductionEndpoints,
   validateS3Env,
   validateUnpooledDatabaseUrl,
 } from './env-refinements.util';
@@ -192,6 +193,7 @@ const ApiEnvSchema = z
     validateCorsOrigins(env.CORS_ORIGINS, ctx);
     validateCookieAndTransportEnv(env, ctx);
     validateEncryptionKey(env, ctx);
+    validateProductionEndpoints(env, ctx);
     validateS3Env(env, ctx);
     validateUnpooledDatabaseUrl(env.DATABASE_URL_UNPOOLED, ctx);
 

@@ -170,4 +170,81 @@ export class AccountSessionIssuer {
       sessionSid: promoted.rawSid ?? rawSid,
     };
   }
+
+  async issueAuthenticatedSessionForFamily(input: {
+    readonly account: SessionAccountRecord;
+    readonly familyId: string;
+    readonly refreshToken: string;
+    readonly mfaMethods?: readonly MfaMethod[];
+    readonly continuesFamily?: boolean;
+  }): Promise<AuthSessionWithCookies> {
+    const { rawSid, session } = await this.sessionService.createSession({
+      accountId: input.account.id,
+      username: input.account.username,
+      role: input.account.role ?? 'PLAYER',
+      familyId: input.familyId,
+      state: 'AUTHENTICATED',
+      mfaMethods: input.mfaMethods ?? [],
+      ...(input.continuesFamily ? { continuesFamily: true } : {}),
+    });
+
+    return {
+      session: this.sessionService.buildAuthSessionResponse(
+        input.account,
+        session.state,
+        session.mfaMethods,
+      ),
+      sessionSid: rawSid,
+      refreshToken: input.refreshToken,
+    };
+  }
+
+  async issuePasskeySession(input: {
+    readonly account: SessionAccountRecord;
+    readonly expectedAccountId: string | null;
+    readonly currentRawSid?: string;
+  }): Promise<AuthSessionWithCookies> {
+    let activeSid: string | undefined;
+    let familyId: string = randomUUID();
+    let mfaMethods: readonly MfaMethod[] = ['passkey'];
+
+    if (input.currentRawSid && input.expectedAccountId === input.account.id) {
+      const promoted = await this.sessionService.promoteVerifiedSession(
+        input.currentRawSid,
+        input.account.id,
+      );
+      if (promoted) {
+        activeSid = promoted.rawSid ?? input.currentRawSid;
+        familyId = promoted.familyId;
+        mfaMethods = promoted.mfaMethods;
+      }
+    } else if (input.currentRawSid) {
+      await this.sessionService.revokeByRawSid(input.currentRawSid);
+    }
+
+    const refreshToken = await this.createRefreshTokenRecord(
+      input.account.id,
+      familyId,
+    );
+    this.recordLogin('passkey', input.expectedAccountId !== null);
+
+    if (activeSid) {
+      return {
+        session: this.sessionService.buildAuthSessionResponse(
+          input.account,
+          'AUTHENTICATED',
+          mfaMethods,
+        ),
+        sessionSid: activeSid,
+        refreshToken,
+      };
+    }
+
+    return this.issueAuthenticatedSessionForFamily({
+      account: input.account,
+      familyId,
+      refreshToken,
+      mfaMethods: ['passkey'],
+    });
+  }
 }

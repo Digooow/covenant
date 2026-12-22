@@ -59,6 +59,11 @@ describe('validateApiEnv', () => {
         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
       COOKIE_SECURE: 'true',
       COOKIE_SAMESITE: 'lax',
+      MAIL_TRANSPORT: 'resend',
+      MAIL_FROM: 'Covenant <onboarding@resend.dev>',
+      RESEND_API_KEY: 're_test_placeholder_key', // gitleaks:allow
+      WEBAUTHN_RP_ID: 'covenant.pages.dev',
+      WEBAUTHN_ORIGIN: 'https://covenant.pages.dev',
       DATABASE_URL:
         'postgres://user:pass@ep-cool-pooler.neon.tech/neondb?sslmode=require',
       DATABASE_URL_UNPOOLED:
@@ -137,5 +142,18 @@ describe('validateApiEnv', () => {
       CORS_ORIGINS: 'https://covenant.pages.dev/',
     });
     expect(trailing.CORS_ORIGINS).toBe('https://covenant.pages.dev/');
+  });
+
+  it('rejects local loopback or .local defaults in production', () => {
+    expect(() =>
+      validateApiEnv({
+        ...validEnv,
+        NODE_ENV: 'production',
+        COOKIE_SECURE: 'true',
+        GOOGLE_CLIENT_ID: 'google-client-id',
+      }),
+    ).toThrow(
+      /CORS_ORIGINS|MAIL_FROM|SMTP_HOST|GOOGLE_REDIRECT_URI|WEBAUTHN_RP_ID|WEBAUTHN_ORIGIN/,
+    );
   });
 });

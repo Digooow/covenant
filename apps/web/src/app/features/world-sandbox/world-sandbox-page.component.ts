@@ -74,7 +74,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('worldCanvas');
   private readonly creatorTools = viewChild(WorldCreatorToolsComponent);
-  private controller: WorldSandboxSceneController | null = null;
+  /** Signal: os effects de look/stamina/movimento rodam de novo quando a montagem termina. */
+  private readonly controllerSignal = signal<WorldSandboxSceneController | null>(null);
   private mountedTier: HardwareTier | null = null;
   /** Signal: o effect de tier roda de novo ao fim da montagem e pega a troca feita durante ela. */
   private readonly mounting = signal(false);
@@ -122,18 +123,17 @@ export class WorldSandboxPageComponent implements OnDestroy {
     });
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;
-      if (canvas && this.canUseWebGl() && !this.controller && !this.mounting()) {
+      if (canvas && this.canUseWebGl() && !untracked(this.controllerSignal) && !this.mounting()) {
         untracked(() => void this.mountScene(canvas));
       }
     });
-    effect(() => this.controller?.setReducedMotion(this.quality.reducedMotion()));
+    effect(() => this.controllerSignal()?.setReducedMotion(this.quality.reducedMotion()));
     effect(() => this.syncLook());
-    effect(() => this.controller?.setStaminaMax(this.baseVitals().staminaMax));
+    effect(() => this.controllerSignal()?.setStaminaMax(this.baseVitals().staminaMax));
     effect(() => {
       const nextTier = this.quality.tier();
-      if (this.mounting() || !this.controller || this.disposed || nextTier === this.mountedTier) {
-        return;
-      }
+      const mounted = untracked(this.controllerSignal);
+      if (this.mounting() || !mounted || this.disposed || nextTier === this.mountedTier) return;
       const canvas = untracked(() => this.canvasRef()?.nativeElement);
       untracked(() => {
         this.resetSceneController();
@@ -143,9 +143,9 @@ export class WorldSandboxPageComponent implements OnDestroy {
   }
 
   onHotbarSlotActivated = (slotIndex: number): void => this.lastActivatedSlot.set(slotIndex);
-  readonly locatePlayer = () => this.controller?.localFeet?.() ?? null;
-  onResetCamera = (): void => this.controller?.resetCamera();
-  onResize = (): void => this.controller?.resize();
+  readonly locatePlayer = () => this.controllerSignal()?.localFeet?.() ?? null;
+  onResetCamera = (): void => this.controllerSignal()?.resetCamera();
+  onResize = (): void => this.controllerSignal()?.resize();
 
   ngOnDestroy(): void {
     this.disposed = true;
@@ -155,18 +155,18 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   private syncLook(): void {
     const charSync = toActiveCharacterSync(this.roster.activeCharacter());
-    this.controller?.setLook(this.look());
+    this.controllerSignal()?.setLook(this.look());
     if (charSync) this.sync.syncAppearance(charSync.id, charSync.lookKey);
   }
   private applySuspension(): void {
     if (this.sceneState() === 'ready')
-      this.controller?.setSuspended(this.session.phase() !== 'playing');
+      this.controllerSignal()?.setSuspended(this.session.phase() !== 'playing');
   }
 
   private resetSceneController(): void {
     this.perf.detachWorld();
-    this.controller?.dispose();
-    this.controller = null;
+    untracked(this.controllerSignal)?.dispose();
+    this.controllerSignal.set(null);
     this.mountedTier = null;
   }
 
@@ -176,8 +176,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   }
 
   private readonly onMounted = (controller: WorldSandboxSceneController, tier: HardwareTier) => {
-    this.controller = controller;
     this.mountedTier = tier;
+    this.controllerSignal.set(controller);
   };
 
   private async mountScene(canvas: HTMLCanvasElement): Promise<void> {
@@ -191,11 +191,11 @@ export class WorldSandboxPageComponent implements OnDestroy {
         freeFlight: this.creatorTools()?.flight,
         tier: this.quality.tier(),
         coarsePointer: this.quality.coarsePointer(),
-        reducedMotion: this.quality.reducedMotion(),
-        look: this.look(),
-        staminaMax: this.baseVitals().staminaMax,
-        suspended: this.session.phase() !== 'playing',
-        charSync: toActiveCharacterSync(this.roster.activeCharacter()),
+        readReducedMotion: this.quality.reducedMotion,
+        readLook: this.look,
+        readStaminaMax: () => this.baseVitals().staminaMax,
+        readSuspended: () => this.session.phase() !== 'playing',
+        readCharSync: () => toActiveCharacterSync(this.roster.activeCharacter()),
         sync: this.sync,
         perf: this.perf,
         isDisposed: () => this.disposed,

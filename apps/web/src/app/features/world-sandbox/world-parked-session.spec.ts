@@ -124,4 +124,47 @@ describe('Mundo minimizado (rota estacionada)', () => {
     });
     fixture.destroy();
   });
+
+  it('applies the reduced motion picked while the world was still mounting', async () => {
+    const reducedMotion = signal(false);
+    const controller = fakeController();
+    let releaseMount!: () => void;
+    const mountGate = new Promise<void>((resolve) => (releaseMount = resolve));
+    const mount = async () => {
+      await mountGate;
+      return controller;
+    };
+    TestBed.configureTestingModule({
+      imports: [WorldSandboxPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: QualityStore,
+          useValue: {
+            tier: () => 'balanced',
+            reducedMotion,
+            coarsePointer: () => false,
+            profile: () => ({ webgl2Supported: true }),
+            downgradeAutoTier: vi.fn(),
+          },
+        },
+        { provide: WORLD_SANDBOX_MOUNTER, useValue: () => Promise.resolve(mount) },
+      ],
+    });
+    vi.spyOn(WorldSyncStore.prototype, 'connect').mockImplementation(() => undefined);
+
+    const fixture = TestBed.createComponent(WorldSandboxPageComponent);
+    fixture.detectChanges();
+    reducedMotion.set(true);
+    fixture.detectChanges();
+    releaseMount();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(controller.setReducedMotion).toHaveBeenLastCalledWith(true);
+    });
+    fixture.destroy();
+  });
 });

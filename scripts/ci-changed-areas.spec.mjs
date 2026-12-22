@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   applyDeployTargetOverride,
@@ -43,11 +45,33 @@ test('shared, scripts, lockfile e workflows rodam tudo', () => {
   }
 });
 
-test('docs não pesam no CI, mas vão com a imagem da API no deploy', () => {
+test('docs e scripts não disparam deploy quando a imagem da API sai sem INCLUDE_DEVKIT_DOCS', () => {
   assert.deepEqual(resolveChangedAreas(['docs/a.md', '.claude/skills/x/SKILL.md']), NONE);
-  assert.deepEqual(resolveChangedAreas(['docs/a.md'], CHANGE_MODE.DEPLOY), API);
-  assert.deepEqual(resolveChangedAreas(['README.md'], CHANGE_MODE.DEPLOY), API);
+  assert.deepEqual(resolveChangedAreas(['docs/a.md'], CHANGE_MODE.DEPLOY), NONE);
+  assert.deepEqual(resolveChangedAreas(['README.md'], CHANGE_MODE.DEPLOY), NONE);
+  assert.deepEqual(resolveChangedAreas(['AGENTS.md'], CHANGE_MODE.DEPLOY), NONE);
   assert.deepEqual(resolveChangedAreas(['.claude/skills/x/SKILL.md'], CHANGE_MODE.DEPLOY), NONE);
+  assert.deepEqual(resolveChangedAreas(['scripts/a.mjs'], CHANGE_MODE.DEPLOY), NONE);
+  assert.deepEqual(resolveChangedAreas(['scripts/a.mjs'], CHANGE_MODE.CI), BOTH);
+});
+
+test('invariante: deploy.yml não embute docs na imagem da API enquanto docs não disparam deploy', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '..');
+  const dockerfile = fs.readFileSync(path.join(repoRoot, 'infra/docker/api.Dockerfile'), 'utf8');
+  const deployWorkflow = fs.readFileSync(
+    path.join(repoRoot, '.github/workflows/deploy.yml'),
+    'utf8',
+  );
+  assert.match(
+    dockerfile,
+    /^ARG INCLUDE_DEVKIT_DOCS=false$/m,
+    'Se INCLUDE_DEVKIT_DOCS deixar de ser false por padrão, restaure a regra docs -> API em scripts/ci-changed-areas.mjs.',
+  );
+  assert.doesNotMatch(
+    deployWorkflow,
+    /INCLUDE_DEVKIT_DOCS\s*=\s*true/,
+    'Se deploy.yml passar INCLUDE_DEVKIT_DOCS=true, restaure a regra docs -> API em scripts/ci-changed-areas.mjs.',
+  );
 });
 
 test('arquivos apenas de teste rodam no CI mas não disparam deploy de produção', () => {

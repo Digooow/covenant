@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   enrichGithubRemoteError,
   extractFailureLogExcerpt,
+  formatRunnerFailureHint,
   parseCiCliOptions,
   selectTargetRun,
 } from './ci-remote-status.mjs';
@@ -133,7 +134,12 @@ test('ci-remote-status — extracts clean error excerpts, selects runs, and enri
 
 test('ci-remote-status & remote-env pass SonarCloud JS/TS parity rules', () => {
   const repoRoot = path.resolve(import.meta.dirname, '..');
-  for (const fileName of ['remote-env.mjs', 'ci-remote-status.mjs', 'sonar-quality-gate.mjs']) {
+  for (const fileName of [
+    'remote-env.mjs',
+    'ci-remote-log.mjs',
+    'ci-remote-status.mjs',
+    'sonar-quality-gate.mjs',
+  ]) {
     const rel = `scripts/${fileName}`;
     const src = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     assert.deepEqual(checkTypeScriptParity(rel, src), []);
@@ -192,4 +198,20 @@ test('sonar-quality-gate — surfaces CE LOC limit error and public visibility h
   );
   assert.equal(ceOtherHint, ' Compute Engine error: Transient error line 2');
   assert.equal(formatSonarCeFailureHint({}, 'private'), '');
+});
+
+test('ci-remote-status — surfaces self-hosted Docker hint only when Docker is unavailable', () => {
+  const missingDockerHint = formatRunnerFailureHint([
+    'bash: line 1: docker: command not found',
+    '##[error]Process completed with exit code 127.',
+  ]);
+  assert.match(missingDockerHint ?? '', /Docker Desktop/);
+  assert.match(missingDockerHint ?? '', /wsl -d Ubuntu -- docker version/);
+
+  const daemonDownHint = formatRunnerFailureHint(
+    'Cannot connect to the Docker daemon at unix:///var/run/docker.sock.',
+  );
+  assert.equal(daemonDownHint, missingDockerHint);
+  assert.equal(formatRunnerFailureHint(['AssertionError: expected 1 to equal 2']), null);
+  assert.equal(formatRunnerFailureHint(''), null);
 });

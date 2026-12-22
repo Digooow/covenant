@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { extractFailureLogExcerpt, formatRunnerFailureHint } from './ci-remote-log.mjs';
 import {
   buildGithubHeaders,
   fetchJson,
@@ -8,23 +9,12 @@ import {
   loadLocalDotEnv,
 } from './remote-env.mjs';
 
+export { extractFailureLogExcerpt, formatRunnerFailureHint } from './ci-remote-log.mjs';
+
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_RUN_LIMIT = 8;
 const MAX_FAILED_LOGS_TO_FETCH = 3;
-const MAX_LOG_EXCERPT_LINES = 45;
 const FAILED_CONCLUSIONS = new Set(['failure', 'timed_out', 'cancelled', 'action_required']);
-const ERROR_LINE_MARKERS = [
-  '##[error]',
-  'Process completed with exit code',
-  'FAIL ',
-  'FAILED',
-  'AssertionError',
-  'ERR!',
-  'Error:',
-  'fatal:',
-  'SyntaxError:',
-  'TypeError:',
-];
 
 function parsePositiveInt(raw, fallback) {
   const parsed = Number.parseInt(raw, 10);
@@ -59,71 +49,6 @@ export function parseCiCliOptions(argv) {
     }
   }
   return options;
-}
-
-function stripAnsiEscapes(rawText) {
-  let cursor = 0;
-  let output = '';
-  while (cursor < rawText.length) {
-    const escIdx = rawText.indexOf('\u001b[', cursor);
-    if (escIdx === -1) {
-      break;
-    }
-    output += rawText.slice(cursor, escIdx);
-    let endIdx = escIdx + 2;
-    while (endIdx < rawText.length) {
-      const code = rawText.codePointAt(endIdx) ?? 0;
-      endIdx += 1;
-      if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
-        break;
-      }
-    }
-    cursor = endIdx;
-  }
-  return cursor === 0 ? rawText : `${output}${rawText.slice(cursor)}`;
-}
-
-function normalizeLogLine(rawLine) {
-  const clean = stripAnsiEscapes(rawLine).trimEnd();
-  if (clean.length > 29 && clean[4] === '-' && clean[10] === 'T' && clean[28] === ' ') {
-    return clean.slice(29);
-  }
-  return clean;
-}
-
-function isErrorLine(line) {
-  return ERROR_LINE_MARKERS.some((marker) => line.includes(marker));
-}
-
-export function extractFailureLogExcerpt(rawLog, maxLines = MAX_LOG_EXCERPT_LINES) {
-  const lines = rawLog
-    .split(/\r?\n/)
-    .map((line) => normalizeLogLine(line))
-    .filter((line) => line.trim().length > 0);
-
-  if (lines.length === 0) {
-    return ['(empty job log)'];
-  }
-
-  let lastErrorIdx = -1;
-  const errorSnippets = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    if (isErrorLine(lines[i])) {
-      lastErrorIdx = i;
-      errorSnippets.push(lines[i]);
-    }
-  }
-
-  if (lastErrorIdx === -1) {
-    return lines.slice(-maxLines);
-  }
-
-  const start = Math.max(0, lastErrorIdx - 18);
-  const end = Math.min(lines.length, lastErrorIdx + 12);
-  const cluster = lines.slice(start, end);
-  const clusterSet = new Set(cluster);
-  const earlierErrors = errorSnippets.filter((line) => !clusterSet.has(line)).slice(0, 8);
-  return [...earlierErrors, ...cluster].slice(-maxLines);
 }
 
 export function selectTargetRun(runs, runIdArg = '') {
@@ -177,8 +102,22 @@ function printFailedCheckRuns(checkRuns) {
   }
 }
 
-async function printFailedJobsWithLogs(repo, failedJobs, headers, includeLogs) {
-  const logJobs = includeLogs ? failedJobs.slice(0, MAX_FAILED_LOGS_TO_FETCH) : [];
+function printJobFailureLog(rawLog) {
+  if (!rawLog) {
+    return;
+  }
+  const excerpt = extractFailureLogExcerpt(rawLog);
+  console.log('  --- Log excerpt ---');
+  for (const line of excerpt) {
+    console.log(`  | ${line}`);
+  }
+  const hint = formatRunnerFailureHint(excerpt);
+  if (hint) {
+    console.log(`  Hint: ${hint}`);
+  }
+}
+
+async function fetchJobLogsMap(repo, logJobs, headers) {
   const logResults = await Promise.allSettled(
     logJobs.map((job) =>
       fetchTextFollowingSafeRedirects(
@@ -190,13 +129,15 @@ async function printFailedJobsWithLogs(repo, failedJobs, headers, includeLogs) {
   const logsByJobId = new Map();
   for (let i = 0; i < logJobs.length; i += 1) {
     const settled = logResults[i];
-    if (settled?.status === 'fulfilled') {
-      logsByJobId.set(logJobs[i].id, settled.value);
-    } else if (settled?.status === 'rejected') {
-      const reasonMsg = settled.reason?.message ?? 'unknown';
-      logsByJobId.set(logJobs[i].id, `(unable to fetch log: ${reasonMsg})`);
-    }
+    const fallback = `(unable to fetch log: ${settled?.reason?.message ?? 'unknown'})`;
+    logsByJobId.set(logJobs[i].id, settled?.status === 'fulfilled' ? settled.value : fallback);
   }
+  return logsByJobId;
+}
+
+async function printFailedJobsWithLogs(repo, failedJobs, headers, includeLogs) {
+  const logJobs = includeLogs ? failedJobs.slice(0, MAX_FAILED_LOGS_TO_FETCH) : [];
+  const logsByJobId = await fetchJobLogsMap(repo, logJobs, headers);
 
   for (const job of failedJobs) {
     console.log(`\n[ci-remote] Failed Job: ${job.name} (id=${job.id}, ${job.conclusion})`);
@@ -207,13 +148,7 @@ async function printFailedJobsWithLogs(repo, failedJobs, headers, includeLogs) {
     for (const step of failedSteps) {
       console.log(`  Failed Step ${step.number}: ${step.name} [${step.conclusion}]`);
     }
-    const rawLog = logsByJobId.get(job.id);
-    if (rawLog) {
-      console.log('  --- Log excerpt ---');
-      for (const line of extractFailureLogExcerpt(rawLog)) {
-        console.log(`  | ${line}`);
-      }
-    }
+    printJobFailureLog(logsByJobId.get(job.id));
   }
 }
 

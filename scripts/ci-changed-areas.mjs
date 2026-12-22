@@ -12,6 +12,7 @@ const NULL_SHA = /^0+$/;
 const WEB_ONLY_PREFIXES = ['apps/web/'];
 const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
 const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/'];
+const DEPLOY_NEUTRAL_PREFIXES = ['scripts/'];
 const TEST_ONLY_PREFIXES = [
   'apps/web/e2e/',
   'apps/api/test/',
@@ -20,7 +21,6 @@ const TEST_ONLY_PREFIXES = [
 ];
 const TEST_ONLY_FILES = new Set(['apps/web/playwright.config.ts']);
 const TEST_FILE_PATTERN = /\.(?:spec|test|e2e)\.ts$/;
-const API_IMAGE_DOCS = new Set(['AGENTS.md', 'README.md']);
 const API_SHARED_WEB_FILES = new Set(['apps/web/src/styles/_tokens.scss']);
 const VALID_DEPLOY_TARGETS = new Set(['auto', 'api', 'web', 'all']);
 
@@ -33,15 +33,15 @@ const isTestOnlyFile = (file) =>
   TEST_ONLY_FILES.has(file) ||
   TEST_FILE_PATTERN.test(file);
 
-const shipsInsideApiImage = (file) => file.startsWith('docs/') || API_IMAGE_DOCS.has(file);
-
 const isSharedWebAssetForApi = (file) => API_SHARED_WEB_FILES.has(file);
 
 function classifyFile(file, mode) {
-  if (mode === CHANGE_MODE.DEPLOY && shipsInsideApiImage(file)) {
-    return { api: true, web: false };
-  }
+  // Imagem da API sai com INCLUDE_DEVKIT_DOCS=false e não copia scripts/:
+  // mudanças só em docs ou scripts não exigem deploy (evita acordar o Neon à toa).
   if (isDocsFile(file)) {
+    return { api: false, web: false };
+  }
+  if (mode === CHANGE_MODE.DEPLOY && startsWithAny(file, DEPLOY_NEUTRAL_PREFIXES)) {
     return { api: false, web: false };
   }
   if (mode === CHANGE_MODE.DEPLOY && isTestOnlyFile(file)) {

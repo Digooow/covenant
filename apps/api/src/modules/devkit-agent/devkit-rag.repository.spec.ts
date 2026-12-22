@@ -126,5 +126,23 @@ describe('DevkitRagRepository.queryPgVectorHybrid', () => {
       ).queryPgVectorHybrid('x', [0.1], 4),
     ).resolves.toEqual([]);
     expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'devkit.rag.query_fallback',
+        detail: expect.stringContaining('no vector extension') as unknown,
+      }),
+      'DevkitRagRepository',
+    );
+  });
+
+  it('orders the vector branch by distance before LIMIT so HNSW can be used', async () => {
+    const { prisma, $queryRaw } = createPrisma(true);
+    $queryRaw.mockResolvedValue([]);
+
+    await new DevkitRagRepository(prisma).queryPgVectorHybrid('x', [0.1], 4);
+
+    const sql = ($queryRaw.mock.calls[0]?.[0] as readonly string[]).join('?');
+    expect(sql).toMatch(/ORDER BY "embeddingVec" <=> \?::vector\s+LIMIT \?/);
+    expect(sql).toMatch(/ORDER BY r\s+LIMIT \?/);
   });
 });

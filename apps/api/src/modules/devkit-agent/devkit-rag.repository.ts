@@ -1,5 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
-import type { DevkitRagSource, DevkitRagStatus } from '@covenant/shared';
+import {
+  type DevkitRagSource,
+  type DevkitRagStatus,
+  formatUnknownError,
+} from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { formatPgVectorLiteral } from './devkit-rag-embedding.util';
@@ -17,6 +21,11 @@ export interface RagChunkEntity {
 }
 
 const MAX_SNIPPET_CHARS = 420;
+/**
+ * Candidatos por ramo (vetor e FTS) antes da fusão RRF. No ramo vetorial o
+ * `ORDER BY distância LIMIT` é o formato que deixa o índice HNSW ser usado.
+ */
+const RRF_CANDIDATES = 12;
 
 export function formatRagSnippet(content: string): string {
   const clean = content.replaceAll(/\s+/g, ' ').trim();
@@ -77,17 +86,22 @@ export class DevkitRagRepository {
           readonly content: string;
           readonly score: number;
         }>
-      >`WITH vec AS (
-           SELECT id, ROW_NUMBER() OVER (ORDER BY "embeddingVec" <=> ${vecLiteral}::vector) AS r
+      >`WITH nearest AS (
+           SELECT id, "embeddingVec" <=> ${vecLiteral}::vector AS distance
            FROM "DevkitKnowledgeChunk"
            WHERE "embeddingVec" IS NOT NULL
-           LIMIT 12
+           ORDER BY "embeddingVec" <=> ${vecLiteral}::vector
+           LIMIT ${RRF_CANDIDATES}
+         ),
+         vec AS (
+           SELECT id, ROW_NUMBER() OVER (ORDER BY distance) AS r FROM nearest
          ),
          fts AS (
            SELECT id, ROW_NUMBER() OVER (ORDER BY ts_rank_cd(to_tsvector('simple', coalesce("title",'') || ' ' || coalesce("section",'') || ' ' || coalesce("content",'')), plainto_tsquery('simple', ${query})) DESC) AS r
            FROM "DevkitKnowledgeChunk"
            WHERE to_tsvector('simple', coalesce("title",'') || ' ' || coalesce("section",'') || ' ' || coalesce("content",'')) @@ plainto_tsquery('simple', ${query})
-           LIMIT 12
+           ORDER BY r
+           LIMIT ${RRF_CANDIDATES}
          )
          SELECT c."sourcePath", c."title", c."section", c."content",
            (COALESCE(1.0 / (60.0 + vec.r), 0) + COALESCE(1.0 / (60.0 + fts.r), 0))::float8 AS score
@@ -106,10 +120,13 @@ export class DevkitRagRepository {
         score: Number(Number(row.score).toFixed(4)),
       }));
     } catch (error) {
+      // Mantém a disponibilidade (cai para o RAG em memória), mas registra a
+      // causa: sem a mensagem, uma falha de SQL ficava invisível.
       this.logger?.warn(
         {
           event: 'devkit.rag.query_fallback',
           reason: error instanceof Error ? error.name : 'unknown_error',
+          detail: formatUnknownError(error),
         },
         'DevkitRagRepository',
       );

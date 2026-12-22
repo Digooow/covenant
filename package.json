@@ -68,9 +68,14 @@
     "verify:push": "node scripts/run-verify-suite.mjs --mode=push"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-sonarjs": "^4.2.2",
     "jscpd": "^5.4.3",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.1",
+    "typescript-eslint": "^8.74.0"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",

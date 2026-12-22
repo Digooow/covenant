@@ -29,6 +29,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "globals": "^14.0.0",
     "tsup": "^9.0.0",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"

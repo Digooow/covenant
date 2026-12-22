@@ -28,7 +28,13 @@ function loadedAt(key: ChunkKey): LoadedChunk {
 
 function setup(options: { readonly flushed?: number } = {}) {
   const queued: QueuedChunk[] = [];
-  const enqueueChunk: WorldGenPool['enqueueChunk'] = (_mapId, key, _priority, onDone, onFailure) => {
+  const enqueueChunk: WorldGenPool['enqueueChunk'] = (
+    _mapId,
+    key,
+    _priority,
+    onDone,
+    onFailure,
+  ) => {
     queued.push({ key, onDone, onFailure });
     return vi.fn();
   };

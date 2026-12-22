@@ -27,8 +27,25 @@ export const WORLD_FULL_DETAIL =
 export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 8;
 
 /**
- * Arquivo de árvore por nível: com o detalhe máximo, perto, meio e longe usam o
- * `-ultra.glb` (o de perto mais fiel, até 80 mil triângulos nas árvores novas).
+ * Malha de cada árvore pelo tamanho dela na tela (detalhe máximo, 2026-12-22): nenhuma árvore
+ * some nem vira cartaz; só a malha fica do tamanho que a tela consegue mostrar. Uma árvore de
+ * 10 m a 60 m ocupa ~180 px de altura: o arquivo de 80 mil triângulos dava ~3,5 triângulos por
+ * pixel ali, e milhares delas até 550 m somavam ~490 milhões por quadro (PerfHUD de 2026-12-22,
+ * 13 a 19 FPS na Arc B580). Com 15 mil triângulos de 60 a 300 m e ~700 além de 300 m, cada
+ * árvore segue com cerca de 1 triângulo por pixel coberto: a imagem é a mesma e a GPU para de
+ * processar triângulos menores que um pixel. `band` espalha a troca (cada árvore troca na sua
+ * distância) e `refocus` é quanto o herói anda antes de reavaliar.
+ */
+export const FULL_DETAIL_TREE_DISTANCE_M = {
+  perto: 60,
+  meio: 300,
+  band: 12,
+  refocus: 8,
+} as const;
+
+/**
+ * Arquivo de árvore por nível: com o detalhe máximo, perto usa o `-ultra.glb` (até 80 mil
+ * triângulos), meio o `-lite.glb` (15 mil) e longe o `-far.glb` (~700), pelas distâncias acima.
  */
 export function treeFilesByDetail(
   tier: HardwareTier,
@@ -39,6 +56,6 @@ export function treeFilesByDetail(
 
 const FULL_TREE_FILES: Readonly<Record<SceneryDetail, TreeFileTier>> = {
   perto: 'ultra',
-  meio: 'ultra',
-  longe: 'ultra',
+  meio: 'lite',
+  longe: 'far',
 };

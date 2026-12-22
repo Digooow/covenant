@@ -137,7 +137,7 @@ describe('Nature kit', () => {
     dispose();
   });
 
-  it('loads only the closest, most faithful tree file at every distance with full detail', async () => {
+  it('loads the close, light and background tree files with full detail', async () => {
     const { scene, dispose } = createTestScene();
     const tree = (tier: string) =>
       `/assets/game/models/env/arvores/env_arvore_carvalho-anciao-${tier}.glb`;
@@ -152,10 +152,10 @@ describe('Nature kit', () => {
       true,
     );
     expect(urls).toContain(tree('ultra'));
-    expect(urls).not.toContain(tree('lite'));
-    expect(urls).not.toContain(tree('far'));
-    expect(kit.close).toBeUndefined();
-    expect(kit.lod).toBeUndefined();
+    expect(urls).toContain(tree('lite'));
+    expect(urls).toContain(tree('far'));
+    expect(kit.close).toBeDefined();
+    expect(kit.lod).toBeDefined();
     dispose();
   });
 

@@ -99,7 +99,7 @@ describe('world-scenery-batcher.view', () => {
     engine.dispose();
   });
 
-  it('draws every tree with the close model at any distance when full detail is on', () => {
+  it('draws each tree with the mesh its size on screen needs when full detail is on', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const close = CreateBox('close-tree', {}, scene);
@@ -124,14 +124,15 @@ describe('world-scenery-batcher.view', () => {
       [
         { ...tree, x: 10, z: 0 },
         { ...tree, x: 200, z: 0 },
+        { ...tree, x: 400, z: 0 },
       ],
       true,
     );
     batcher.setFocus(0, 0);
     batcher.flush(8);
-    expect(treeXsOf(scene, close).sort((a, b) => a - b)).toEqual([10, 200]);
-    expect(treeXsOf(scene, far)).toEqual([]);
-    expect(treeXsOf(scene, meio)).toEqual([]);
+    expect(treeXsOf(scene, close)).toEqual([10]);
+    expect(treeXsOf(scene, meio)).toEqual([200]);
+    expect(treeXsOf(scene, far)).toEqual([400]);
     scene.dispose();
     engine.dispose();
   });

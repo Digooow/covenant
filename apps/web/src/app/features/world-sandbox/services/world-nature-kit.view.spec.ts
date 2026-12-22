@@ -89,10 +89,10 @@ describe('Nature kit', () => {
     expect(NATURE_KIT_CATALOG.bush.some((model) => model.file.includes('arvore_muda'))).toBe(false);
     applyNatureReveal(kit, 124);
     const treeSub = (first(kit.tree).material as MultiMaterial).subMaterials[0] as ShaderMaterial;
-    expect(treeSub['_vectors2']['fadeRange']).toEqual(new Vector2(80, 124));
+    expect(treeSub['_vectors2']['fadeRange']).toEqual(new Vector2(123, 124));
     const rockSub = (first(kit.rock).material as MultiMaterial).subMaterials[0] as PBRMaterial;
     const reveal = rockSub.pluginManager?.getPlugin<NatureRevealPlugin>('NatureReveal');
-    expect([reveal?.startM, reveal?.endM]).toEqual([80, 124]);
+    expect([reveal?.startM, reveal?.endM]).toEqual([123, 124]);
     dispose();
   });
 

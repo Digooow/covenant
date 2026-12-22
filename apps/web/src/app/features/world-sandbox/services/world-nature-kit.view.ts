@@ -17,10 +17,9 @@ import {
   createPaintedFoliageMaterial,
 } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
-import { attachNatureReveal, setNatureRevealRange } from './world-nature-reveal.plugin';
+import { attachNatureReveal } from './world-nature-reveal.plugin';
 import {
   FOLIAGE_BY_MATERIAL,
-  NATURE_FADE_RANGES_M,
   NATURE_KIT_CATALOG,
   type NatureModel,
   TREE_LEAF_SUFFIX,
@@ -37,7 +36,6 @@ import {
   disposeReplacedMaterials,
   disposeUniqueMeshes,
   firstRejection,
-  natureKitGroups,
 } from './world-nature-kit.util';
 
 export {
@@ -203,11 +201,5 @@ export async function loadNatureKit(
     lod: byDetail.longe === byDetail.meio ? undefined : groupFor(byDetail.longe),
     meioMaxRing: MEIO_MAX_RING[tier],
   };
-  for (const [kind, [startM, endM]] of Object.entries(NATURE_FADE_RANGES_M)) {
-    for (const group of natureKitGroups(kit)) {
-      for (const mesh of group[kind as SceneryKind])
-        setNatureRevealRange(mesh.material, startM, endM);
-    }
-  }
   return kit;
 }

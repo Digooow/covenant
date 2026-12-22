@@ -18,34 +18,30 @@ class NatureRevealDefines extends MaterialDefines {
 }
 
 /**
- * Mesmo sorteio por instância e mesmo foco (`focusPos.xz`) da folhagem: o tronco
- * some ou aparece inteiro junto com a copa, sem pontilhado na tela.
+ * Mesmo corte da folhagem: o tronco ou a pedra fica inteiro até o limite seguro
+ * (`natureReveal.y`) e dali em diante o cartaz do horizonte assume, sem dissolver.
  */
 const VERTEX_DEFINITIONS = `
 #ifdef NATURE_REVEAL
-varying vec3 vNatureRevealSeed;
+varying vec2 vNatureRevealSeed;
 #endif
 `;
 
 const VERTEX_MAIN_END = `
 #ifdef NATURE_REVEAL
-  vNatureRevealSeed = vec3(
-    finalWorld[3].xz,
-    fract(sin(dot(finalWorld[3].xz, vec2(27.619, 57.583))) * 43758.5453)
-  );
+  vNatureRevealSeed = finalWorld[3].xz;
 #endif
 `;
 
 const FRAGMENT_DEFINITIONS = `
 #ifdef NATURE_REVEAL
-varying vec3 vNatureRevealSeed;
+varying vec2 vNatureRevealSeed;
 #endif
 `;
 
 const FRAGMENT_MAIN_BEGIN = `
 #ifdef NATURE_REVEAL
-  float natureRevealKeep = 1.0 - smoothstep(natureReveal.x, natureReveal.y, distance(vNatureRevealSeed.xy, natureReveal.zw));
-  if (natureRevealKeep <= 0.001 || vNatureRevealSeed.z > natureRevealKeep) discard;
+  if (distance(vNatureRevealSeed, natureReveal.zw) > natureReveal.y) discard;
 #endif
 `;
 

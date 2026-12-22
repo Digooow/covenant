@@ -1,7 +1,6 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import {
   WORLD_ATMOSPHERE,
-  clampRevealRange,
   treeRevealRange,
   worldHazeDensity,
   worldNatureRadiusChunks,
@@ -48,10 +47,7 @@ describe('World atmosphere', () => {
     }
   });
 
-  it('keeps each fade band width while fitting it inside the reveal limit', () => {
-    expect(treeRevealRange(166)).toEqual([122, 166]);
-    expect(clampRevealRange([110, 148], 106)).toEqual([68, 106]);
-    expect(clampRevealRange([64, 92], 166)).toEqual([64, 92]);
-    expect(clampRevealRange([20, 60], 30)).toEqual([0, 30]);
+  it('cuts real nature at the reveal limit with no fade band', () => {
+    expect(treeRevealRange(166)).toEqual([165, 166]);
   });
 });

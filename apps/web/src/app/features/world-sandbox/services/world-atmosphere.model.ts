@@ -15,7 +15,6 @@ export const WORLD_ATMOSPHERE = {
   /** Folga para o pedaço chegar do worker antes de entrar na vista (andando). */
   REVEAL_SAFETY_M: 14,
   /** Faixa em que árvores e pedras se dissolvem ao entrar ou sair do raio. */
-  REVEAL_BAND_M: 44,
   MIN_REVEAL_M: 48,
 } as const;
 
@@ -52,20 +51,10 @@ export function worldHazeDensity(reachM: number, revealM: number): number {
   );
 }
 
-/** Faixa de dissolução das árvores e pedras, terminando no limite seguro. */
-export function treeRevealRange(revealM: number): readonly [number, number] {
-  return [Math.max(0, revealM - WORLD_ATMOSPHERE.REVEAL_BAND_M), revealM];
-}
-
 /**
- * Encaixa uma faixa de dissolução dentro do limite seguro, mantendo a largura
- * (arbusto de 110–148 m num raio de 106 m vira 68–106 m).
+ * Limite das árvores e pedras de verdade: até `revealM` elas ficam inteiras e
+ * dali em diante o cartaz do horizonte assume, numa troca só, sem dissolver.
  */
-export function clampRevealRange(
-  range: readonly [number, number],
-  revealM: number,
-): readonly [number, number] {
-  const [startM, endM] = range;
-  const end = Math.min(endM, revealM);
-  return [Math.max(0, Math.min(startM, end - (endM - startM))), end];
+export function treeRevealRange(revealM: number): readonly [number, number] {
+  return [Math.max(0, revealM - 1), revealM];
 }

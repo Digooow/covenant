@@ -104,7 +104,7 @@ export function createHorizonImpostorSystem(scene: Scene, revealM: number): Hori
   const curveScratch = new Vector4();
   mat.setTexture('atlasTex', atlas);
   mat.setFloat('alphaCutoff', data.rules.ALPHA_CUTOFF);
-  mat.setVector2('fadeRange', new Vector2(Math.max(0, endM - data.rules.INNER_FADE_WIDTH_M), endM));
+  mat.setVector2('fadeRange', new Vector2(endM, endM));
   mat.setColor3('fogColor', scene.fogColor);
   mat.setColor3('skyTint', Color3.White());
   mat.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);

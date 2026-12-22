@@ -18,7 +18,6 @@ import shapesData from './world-scenery-shapes.data.json';
 const { treeShape: TREE_SHAPE, rockShape: ROCK_SHAPE, colors: SCENERY_COLORS } = shapesData;
 const SPECULAR_MATTE = SCENERY_COLORS.SPECULAR_MATTE;
 /** Plantas miúdas que só aparecem nos pedaços perto. */
-const FAR_SKIP_KINDS = new Set(shapesData.farSkipKinds as readonly SceneryKind[]);
 
 export function flatMaterial(scene: Scene, name: string, hex: number): StandardMaterial {
   const material = new StandardMaterial(name, scene);
@@ -221,7 +220,6 @@ export function accumulatePlacement(
   placement: SceneryPlacement,
   level: PlacementLevel,
 ): void {
-  if (!level.near && FAR_SKIP_KINDS.has(placement.kind)) return;
   if (context.nature) {
     const catalog = natureCatalogFor(context.nature, level.detail);
     const template = pick(catalog[placement.kind], placement.variant);

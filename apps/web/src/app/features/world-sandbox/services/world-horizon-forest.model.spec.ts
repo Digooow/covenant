@@ -45,10 +45,11 @@ describe('world-horizon-forest.model', () => {
     expect(buildFarImpostors(layout, macro, { cx: 0, cz: 0 }, coveredMask, land)).toBeNull();
   });
 
-  it('swaps whole impostors in the fade band instead of stippling them on screen', () => {
+  it('starts impostors exactly where real trees stop, with no fade or stipple', () => {
     const vertex = forestData.vertexShader.join('\n');
     const fragment = forestData.fragmentShader.join('\n');
-    expect(vertex).toContain('if (keep <= 0.001 || instRoll > keep)');
+    expect(vertex).toContain('if (distance(seed, focusPos.xz) < fadeRange.y)');
+    expect(vertex).not.toContain('smoothstep');
     expect(fragment).not.toContain('gl_FragCoord');
   });
 });

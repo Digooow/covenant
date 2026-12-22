@@ -27,13 +27,5 @@
     ["ipeAmarelo", 1],
     ["ipeRoxo", 1],
     ["cerejeira", 1]
-  ],
-  "fadeRangesM": {
-    "grass": [64, 92],
-    "flowers": [64, 92],
-    "tallGrass": [74, 106],
-    "reed": [74, 106],
-    "fern": [78, 110],
-    "bush": [68, 104]
-  }
+  ]
 }

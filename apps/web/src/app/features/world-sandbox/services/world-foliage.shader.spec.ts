@@ -30,14 +30,15 @@ describe('Foliage shader', () => {
     );
   });
 
-  it('culls whole plants in the vertex shader inside the fade band, with no stippled outline', () => {
+  it('keeps every plant whole up to the safe limit, with no fade band or screen dither', () => {
     ensureFoliageShaderRegistered();
 
     const vertex = Effect.ShadersStore[VERTEX_KEY];
     const fragment = Effect.ShadersStore[FRAGMENT_KEY];
-    expect(vertex).toContain('if (distFade <= 0.001 || instRoll > distFade)');
+    expect(vertex).toContain('if (distance(seed, focusPos.xz) > fadeRange.y)');
+    expect(vertex).not.toContain('instRoll');
     expect(vertex).toContain('gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
-    expect(fragment).not.toContain('fadeDither');
+    expect(fragment).not.toContain('gl_FragCoord');
     expect(fragment).not.toContain('vDistFade');
   });
 

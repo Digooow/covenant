@@ -90,10 +90,6 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
 };
 
-export const NATURE_FADE_RANGES_M = natureData.fadeRangesM as unknown as Partial<
-  Record<SceneryKind, readonly [number, number]>
->;
-
 export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {
   const suffix = model.painted ? `-${tier}` : '';
   return `${model.dir}/${model.file}${suffix}.glb`;

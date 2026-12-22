@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Injectable, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Injectable, Injector, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core';
 import {
   WORLD_SYNC_LIMITS,
   WORLD_SYNC_SOCKET_EVENTS,
@@ -9,7 +9,6 @@ import {
   type WorldMapId,
   WorldMoveCorrectionSchema,
   WorldPresenceSnapshotSchema,
-  WorldPongSchema,
   WorldSpawnSchema,
   WorldTeleportedSchema,
   type WorldPlanarPoint,
@@ -27,9 +26,18 @@ import type {
 import {
   NetworkMessageRateWindow,
   type RemoteAvatarEntry,
+  WorldSyncPingLoop,
   attachWorldSyncSocketHandlers,
+  sampleRemoteAvatarsInto,
   upsertRemoteAvatarEntry,
 } from './world-sync-socket.util';
+import {
+  WorldSyncRecoveryController,
+  type WorldSyncFailureStatus,
+  classifyConnectError,
+  classifySyncError,
+  createWorldSyncSessionRefresher,
+} from './world-sync-recovery.util';
 
 export type WorldSyncStatus = 'idle' | 'connecting' | 'online' | 'offline' | 'unauthenticated';
 
@@ -39,6 +47,12 @@ const TELEPORT_REPLY_TIMEOUT_MS = 2_000;
 @Injectable()
 export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly recovery = new WorldSyncRecoveryController({
+    refreshSession: createWorldSyncSessionRefresher(inject(Injector)),
+    reconnect: () => void this.socket?.connect(),
+    giveUp: (status) => this.teardownSocket(status),
+    setStatus: (status) => this.statusSignal.set(status),
+  });
   private socket: Socket | null = null;
   private mapId: WorldMapId | null = null;
   private characterId: string | null = null;
@@ -54,8 +68,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private readonly remotes = new Map<string, RemoteAvatarEntry>();
   private readonly remoteViews: RemoteAvatarView[] = [];
   private readonly messageWindow = new NetworkMessageRateWindow();
-  private latencyMs: number | null = null;
-  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly ping = new WorldSyncPingLoop();
 
   private readonly statusSignal = signal<WorldSyncStatus>('idle');
   private readonly remoteCountSignal = signal(0);
@@ -67,8 +80,10 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   connect(mapId: WorldMapId, characterId?: string | null, lookKey?: string | null): void {
     if (!this.isBrowser || this.socket || this.connecting || this.destroyed) return;
     this.mapId = mapId;
-    this.characterId = characterId ?? null;
-    this.syncedLookKey = this.characterId ? (lookKey ?? null) : null;
+    // Sem personagem no argumento, mantém o que `syncAppearance()` já guardou.
+    const changed = !!characterId && characterId !== this.characterId;
+    this.characterId = characterId ?? this.characterId;
+    if (characterId) this.syncedLookKey = lookKey ?? (changed ? null : this.syncedLookKey);
     this.statusSignal.set('connecting');
     void this.openSocket(mapId);
   }
@@ -103,28 +118,14 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   }
 
   sampleRemoteAvatars(nowMs: number): readonly RemoteAvatarView[] {
-    this.remoteViews.length = 0;
-    for (const entry of this.remotes.values()) {
-      const sample = entry.buffer.sampleInto(nowMs);
-      if (sample) {
-        this.remoteViews.push(
-          Object.assign(entry.view, {
-            position: sample.position,
-            yawRad: sample.yawRad,
-            locomotion: sample.locomotion,
-            appearance: entry.appearance,
-          }),
-        );
-      }
-    }
-    return this.remoteViews;
+    return sampleRemoteAvatarsInto(this.remotes, this.remoteViews, nowMs);
   }
 
   readNetworkMetrics(): WorldPerfNetworkMetrics {
     return {
       remotePlayers: this.remotes.size,
       messagesPerSec: this.messageWindow.count(performance.now()),
-      latencyMs: this.latencyMs,
+      latencyMs: this.ping.latencyMs,
     };
   }
 
@@ -207,44 +208,33 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
 
   handleCorrection(raw: unknown): void {
     const parsed = WorldMoveCorrectionSchema.safeParse(raw);
-    if (parsed.success) {
-      this.pendingCorrection = parsed.data.position;
-    }
+    if (!parsed.success) return;
+    const { mapId } = parsed.data;
+    if (mapId !== undefined && mapId !== this.mapId) return;
+    this.pendingCorrection = parsed.data.position;
   }
 
   handlePong(raw: unknown, nowMs = performance.now()): void {
-    const parsed = WorldPongSchema.safeParse(raw);
-    if (!parsed.success) return;
-    const rttMs = nowMs - parsed.data.clientSentMs;
-    if (rttMs >= 0 && rttMs <= 60_000) this.latencyMs = Math.round(rttMs);
+    this.ping.handlePong(raw, nowMs);
   }
 
   ngOnDestroy(): void {
     this.destroyed = true;
     this.connecting = false;
-    this.stopPingLoop();
-    this.socket?.disconnect();
+    this.teardownSocket('offline');
+  }
+
+  /** Derruba o socket por completo: sem isso `connect()` ficava travado até sair da rota. */
+  private teardownSocket(status: WorldSyncFailureStatus): void {
+    this.recovery.cancel();
+    this.ping.stop();
+    const socket = this.socket;
     this.socket = null;
+    this.spawned = false;
     this.remotes.clear();
-  }
-
-  private emitPing(): void {
-    if (!this.socket?.connected) return;
-    this.socket.emit(WORLD_SYNC_SOCKET_EVENTS.PING, { clientSentMs: performance.now() });
-  }
-
-  private startPingLoop(): void {
-    this.stopPingLoop();
-    this.emitPing();
-    this.pingTimer = setInterval(() => this.emitPing(), WORLD_SYNC_LIMITS.PING_INTERVAL_MS);
-  }
-
-  private stopPingLoop(): void {
-    if (this.pingTimer !== null) {
-      clearInterval(this.pingTimer);
-      this.pingTimer = null;
-    }
-    this.latencyMs = null;
+    this.remoteCountSignal.set(0);
+    if (!this.destroyed) this.statusSignal.set(status);
+    socket?.disconnect();
   }
 
   private async openSocket(mapId: WorldMapId): Promise<void> {
@@ -261,29 +251,31 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
         mapId,
         getCharacterId: () => this.characterId,
         onOnline: () => {
+          this.recovery.markOnline();
           this.statusSignal.set('online');
           this.lastSentMs = Number.NEGATIVE_INFINITY;
-          this.startPingLoop();
+          this.ping.start(socket);
         },
         onDisconnect: () => {
           this.spawned = false;
-          this.stopPingLoop();
+          this.ping.stop();
           if (this.statusSignal() !== 'unauthenticated') this.statusSignal.set('offline');
           this.remotes.clear();
           this.remoteCountSignal.set(0);
         },
         onConnectError: (err, activeSocket) => {
-          if (err?.message === 'UNAUTHENTICATED') {
-            this.stopPingLoop();
-            this.statusSignal.set('unauthenticated');
-            activeSocket.disconnect();
+          const rejection = classifyConnectError(err);
+          if (!rejection) {
+            if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
             return;
           }
-          if (this.statusSignal() === 'connecting') this.statusSignal.set('offline');
+          this.ping.stop();
+          activeSocket.disconnect();
+          this.recovery.handleRejection(rejection);
         },
-        onSyncError: (activeSocket) => {
-          this.stopPingLoop();
-          this.statusSignal.set('unauthenticated');
+        onSyncError: (activeSocket, raw) => {
+          this.ping.stop();
+          this.recovery.handleRejection(classifySyncError(raw));
           activeSocket.disconnect();
         },
         onSpawn: (raw) => this.handleSpawn(raw),

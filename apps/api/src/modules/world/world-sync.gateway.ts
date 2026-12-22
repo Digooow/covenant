@@ -10,6 +10,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import {
+  WORLD_SYNC_ERROR_CODES,
   WORLD_SYNC_SOCKET_EVENTS,
   WorldAppearanceUpdateSchema,
   type WorldAvatarLeft,
@@ -18,8 +19,10 @@ import {
   WorldMoveIntentSchema,
   WorldPingSchema,
   WorldTeleportRequestSchema,
+  type WorldSyncErrorCode,
 } from '@covenant/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
   isAllowedWebSocketOrigin,
   resolveSocketClientIp,
@@ -35,6 +38,14 @@ import {
   dropRevokedWorldSockets,
 } from './world-sync-revocation.util';
 import { WorldConnectionSlotTracker } from './world-sync-connection.util';
+import {
+  createWorldSyncHandshakeMiddleware,
+  logWorldSyncHandshakeFailure,
+} from './world-sync-handshake.util';
+import {
+  SerializedTaskQueue,
+  WorldJoinRateLimiter,
+} from './world-sync-join.util';
 import { WorldSyncService } from './world-sync.service';
 
 const MAX_SYNC_PER_IP = 10;
@@ -82,51 +93,39 @@ export class WorldSyncGateway
     MAX_SYNC_TOTAL,
     MAX_SYNC_PER_IP,
   );
-  private readonly joinChains = new Map<string, Promise<void>>();
+  private readonly joinQueue = new SerializedTaskQueue();
+  private readonly joinLimiter = new WorldJoinRateLimiter();
   private unsubscribeRevocations?: () => void;
 
   constructor(
     private readonly sessionResolver: WorldSocketSessionResolver,
     private readonly worldSync: WorldSyncService,
     private readonly revocations: SessionRevocationNotifier,
+    private readonly logger: StructuredLoggerService,
   ) {}
 
   afterInit(server: Server): void {
     this.unsubscribeRevocations = this.revocations.subscribe((revocation) => {
       dropRevokedWorldSockets(this.server ?? server, revocation);
     });
-    server.use((socket, next) => {
-      void this.authenticateHandshake(socket as WorldSyncSocket)
-        .then((account) => {
-          if (!account) {
-            next(new Error('UNAUTHENTICATED'));
-            return;
-          }
-          (socket as WorldSyncSocket).data.account = account;
-          next();
-        })
-        .catch(() => next(new Error('UNAUTHENTICATED')));
+    const handshake = createWorldSyncHandshakeMiddleware<WorldSyncSocket>({
+      authenticate: (socket) => this.authenticateHandshake(socket),
+      onInfraError: (error) => logWorldSyncHandshakeFailure(this.logger, error),
     });
+    server.use((socket, next) => handshake(socket as WorldSyncSocket, next));
   }
 
   async handleConnection(client: WorldSyncSocket): Promise<void> {
     const ip = resolveSocketClientIp(client);
-    if (!this.reserveConnectionSlot(client.id, ip)) {
-      client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
-        code: 'CONNECTION_LIMIT',
-      });
-      client.disconnect(true);
+    if (!this.slots.reserve(client.id, ip)) {
+      this.rejectConnection(client, WORLD_SYNC_ERROR_CODES.CONNECTION_LIMIT);
       return;
     }
     try {
       const account =
         client.data.account ?? (await this.authenticateHandshake(client));
       if (!account) {
-        this.slots.release(client.id);
-        client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
-          code: 'UNAUTHENTICATED',
-        });
-        client.disconnect(true);
+        this.rejectConnection(client, WORLD_SYNC_ERROR_CODES.UNAUTHENTICATED);
         return;
       }
       client.data.account = account;
@@ -135,8 +134,8 @@ export class WorldSyncGateway
         buildFamilyRoom(account.familyId),
       ]);
     } catch (error) {
-      this.slots.release(client.id);
-      throw error;
+      logWorldSyncHandshakeFailure(this.logger, error);
+      this.rejectConnection(client, WORLD_SYNC_ERROR_CODES.SYNC_UNAVAILABLE);
     }
   }
 
@@ -146,30 +145,25 @@ export class WorldSyncGateway
 
   async handleDisconnect(client: WorldSyncSocket): Promise<void> {
     this.slots.release(client.id);
+    this.joinLimiter.release(client.id);
     const left = await this.worldSync.leave(client.id);
     this.announceLeft(left);
   }
 
   /**
    * Dois `world:join` seguidos no mesmo socket rodam um depois do outro: em
-   * paralelo, os dois entravam em salas de mapa e só um saía.
+   * paralelo, os dois entravam em salas de mapa e só um saía. Acima do
+   * orçamento o join é ignorado, como move/teleport limitados.
    */
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.JOIN)
   async handleJoin(
     @ConnectedSocket() client: WorldSyncSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
-    const previous = this.joinChains.get(client.id) ?? Promise.resolve();
-    const current = previous.then(() => this.joinMap(client, body));
-    const settled = current.catch(() => undefined);
-    this.joinChains.set(client.id, settled);
-    try {
-      await current;
-    } finally {
-      if (this.joinChains.get(client.id) === settled) {
-        this.joinChains.delete(client.id);
-      }
+    if (!this.joinLimiter.tryConsume(client.id, Date.now())) {
+      return;
     }
+    await this.joinQueue.run(client.id, () => this.joinMap(client, body));
   }
 
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.MOVE)
@@ -178,17 +172,13 @@ export class WorldSyncGateway
     @MessageBody() body: unknown,
   ): Promise<void> {
     const parsed = WorldMoveIntentSchema.safeParse(body);
-    if (!parsed.success) {
-      return;
-    }
+    if (!parsed.success) return;
     const outcome = await this.worldSync.move(
       client.id,
       parsed.data,
       Date.now(),
     );
-    if (outcome.kind === 'ignored') {
-      return;
-    }
+    if (outcome.kind === 'ignored') return;
     client
       .to(buildMapRoom(outcome.state.mapId))
       .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
@@ -203,17 +193,13 @@ export class WorldSyncGateway
     @MessageBody() body: unknown,
   ): Promise<void> {
     const parsed = WorldTeleportRequestSchema.safeParse(body);
-    if (!parsed.success) {
-      return;
-    }
+    if (!parsed.success) return;
     const outcome = await this.worldSync.teleport(
       client.id,
       parsed.data,
       Date.now(),
     );
-    if (outcome.kind === 'ignored') {
-      return;
-    }
+    if (outcome.kind === 'ignored') return;
     client
       .to(buildMapRoom(outcome.state.mapId))
       .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
@@ -226,17 +212,13 @@ export class WorldSyncGateway
     @MessageBody() body: unknown,
   ): Promise<void> {
     const parsed = WorldAppearanceUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return;
-    }
+    if (!parsed.success) return;
     const update = await this.worldSync.updateAppearance(
       client.id,
       parsed.data,
       Date.now(),
     );
-    if (!update) {
-      return;
-    }
+    if (!update) return;
     client
       .to(buildMapRoom(update.mapId))
       .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_APPEARANCE, update);
@@ -258,9 +240,7 @@ export class WorldSyncGateway
   private async joinMap(client: WorldSyncSocket, body: unknown): Promise<void> {
     const account = client.data.account;
     const parsed = WorldJoinRequestSchema.safeParse(body);
-    if (!account || !parsed.success) {
-      return;
-    }
+    if (!account || !parsed.success) return;
     const { mapId } = parsed.data;
     const { snapshot, left, spawn, initialState } = await this.worldSync.join(
       client.id,
@@ -294,17 +274,20 @@ export class WorldSyncGateway
     if (!isAllowedWebSocketOrigin(origin)) {
       return Promise.resolve(null);
     }
-    return this.sessionResolver.resolve(cookie).catch(() => null);
+    return this.sessionResolver.resolve(cookie);
   }
 
-  private reserveConnectionSlot(clientId: string, ip: string): boolean {
-    return this.slots.reserve(clientId, ip);
+  private rejectConnection(
+    client: WorldSyncSocket,
+    code: WorldSyncErrorCode,
+  ): void {
+    this.slots.release(client.id);
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, { code });
+    client.disconnect(true);
   }
 
   private announceLeft(left: WorldAvatarLeft | null): void {
-    if (!left || !this.server) {
-      return;
-    }
+    if (!left || !this.server) return;
     this.server
       .to(buildMapRoom(left.mapId))
       .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_LEFT, left);

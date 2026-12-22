@@ -4,6 +4,7 @@ import {
   WORLD_SYNC_SOCKET_EVENTS,
   type WorldAvatarState,
   type WorldMapId,
+  WorldPongSchema,
   getWorldMapLayout,
   nearestImage,
 } from '@covenant/shared';
@@ -47,6 +48,62 @@ export class NetworkMessageRateWindow {
   }
 }
 
+/** RTT acima disso é amostra inválida (aba suspensa, relógio pulou). */
+const MAX_VALID_RTT_MS = 60_000;
+
+/** Ping periódico do world-sync e a latência medida pelo `world:pong`. */
+export class WorldSyncPingLoop {
+  private timer: ReturnType<typeof setInterval> | null = null;
+  latencyMs: number | null = null;
+
+  start(socket: Socket): void {
+    this.stop();
+    const emitPing = (): void => {
+      if (!socket.connected) return;
+      socket.emit(WORLD_SYNC_SOCKET_EVENTS.PING, { clientSentMs: performance.now() });
+    };
+    emitPing();
+    this.timer = setInterval(emitPing, WORLD_SYNC_LIMITS.PING_INTERVAL_MS);
+  }
+
+  stop(): void {
+    if (this.timer !== null) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.latencyMs = null;
+  }
+
+  handlePong(raw: unknown, nowMs: number): void {
+    const parsed = WorldPongSchema.safeParse(raw);
+    if (!parsed.success) return;
+    const rttMs = nowMs - parsed.data.clientSentMs;
+    if (rttMs >= 0 && rttMs <= MAX_VALID_RTT_MS) this.latencyMs = Math.round(rttMs);
+  }
+}
+
+/** Amostra a posição interpolada de cada avatar remoto reaproveitando `views` (sem alocar por frame). */
+export function sampleRemoteAvatarsInto(
+  remotes: ReadonlyMap<string, RemoteAvatarEntry>,
+  views: RemoteAvatarView[],
+  nowMs: number,
+): readonly RemoteAvatarView[] {
+  views.length = 0;
+  for (const entry of remotes.values()) {
+    const sample = entry.buffer.sampleInto(nowMs);
+    if (!sample) continue;
+    views.push(
+      Object.assign(entry.view, {
+        position: sample.position,
+        yawRad: sample.yawRad,
+        locomotion: sample.locomotion,
+        appearance: entry.appearance,
+      }),
+    );
+  }
+  return views;
+}
+
 export function upsertRemoteAvatarEntry(
   remotes: Map<string, RemoteAvatarEntry>,
   state: WorldAvatarState,
@@ -82,7 +139,7 @@ export interface WorldSyncSocketHandlers {
   readonly onOnline: () => void;
   readonly onDisconnect: () => void;
   readonly onConnectError: (err: Error, socket: Socket) => void;
-  readonly onSyncError: (socket: Socket) => void;
+  readonly onSyncError: (socket: Socket, raw: unknown) => void;
   readonly onSpawn: (raw: unknown) => void;
   readonly onSnapshot: (raw: unknown) => void;
   readonly onAvatarState: (raw: unknown) => void;
@@ -107,7 +164,9 @@ export function attachWorldSyncSocketHandlers(
   });
   socket.on('disconnect', () => handlers.onDisconnect());
   socket.on('connect_error', (err: Error) => handlers.onConnectError(err, socket));
-  socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, () => handlers.onSyncError(socket));
+  socket.on(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, (raw: unknown) =>
+    handlers.onSyncError(socket, raw),
+  );
   socket.on(WORLD_SYNC_SOCKET_EVENTS.SPAWN, (raw: unknown) => handlers.onSpawn(raw));
   socket.on(WORLD_SYNC_SOCKET_EVENTS.SNAPSHOT, (raw: unknown) => handlers.onSnapshot(raw));
   socket.on(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, (raw: unknown) => handlers.onAvatarState(raw));

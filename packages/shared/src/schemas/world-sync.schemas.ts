@@ -19,6 +19,24 @@ export const WORLD_SYNC_SOCKET_EVENTS = {
   PONG: 'world:pong',
 } as const;
 
+/**
+ * Códigos de erro do world-sync: `connect_error.message` do handshake e
+ * `code` do evento `world:sync-error`. `SYNC_UNAVAILABLE` é falha transitória
+ * de infraestrutura (Redis/Postgres): o cliente tenta de novo sem renovar a sessão.
+ */
+export const WORLD_SYNC_ERROR_CODES = {
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  SYNC_UNAVAILABLE: 'SYNC_UNAVAILABLE',
+  CONNECTION_LIMIT: 'CONNECTION_LIMIT',
+} as const;
+
+export type WorldSyncErrorCode =
+  (typeof WORLD_SYNC_ERROR_CODES)[keyof typeof WORLD_SYNC_ERROR_CODES];
+
+export const WorldSyncErrorSchema = z.object({
+  code: z.string().max(64),
+});
+
 export const WORLD_SYNC_LIMITS = {
   CLIENT_SEND_RATE_HZ: 10,
   MAX_MOVES_PER_SECOND: 20,
@@ -140,6 +158,8 @@ export const WorldAvatarLeftSchema = z.object({
 export type WorldAvatarLeft = z.infer<typeof WorldAvatarLeftSchema>;
 
 export const WorldMoveCorrectionSchema = z.object({
+  /** Opcional enquanto o servidor não envia; quando vier, o cliente descarta correções de outro mapa. */
+  mapId: WorldMapIdSchema.optional(),
   seq: sequence,
   position: WorldVector3Schema,
 });

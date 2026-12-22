@@ -1,5 +1,6 @@
 import { WORLD_SYNC_SOCKET_EVENTS } from '@covenant/shared';
 import type { Server } from 'socket.io';
+import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { SessionRevocationNotifier } from '../auth/session-revocation.notifier';
 import type { SessionService } from '../auth/session.service';
 import {
@@ -11,6 +12,7 @@ import {
   type WorldSyncSocket,
   buildMapRoom,
 } from './world-sync.gateway';
+import { MAX_WORLD_JOINS_PER_WINDOW } from './world-sync-join.util';
 import type { WorldSyncService } from './world-sync.service';
 
 const ACCOUNT = {
@@ -67,10 +69,12 @@ function createGateway(account: typeof ACCOUNT | null) {
     }),
   };
   const revocations = new SessionRevocationNotifier();
+  const logger = { emitEvent: jest.fn() };
   const gateway = new WorldSyncGateway(
     resolver as unknown as WorldSocketSessionResolver,
     sync as unknown as WorldSyncService,
     revocations,
+    logger as unknown as StructuredLoggerService,
   );
   const serverEmit = jest.fn();
   const disconnectSockets = jest.fn();
@@ -85,6 +89,7 @@ function createGateway(account: typeof ACCOUNT | null) {
     gateway,
     resolver,
     sync,
+    logger,
     serverEmit,
     revocations,
     roomIn,
@@ -440,5 +445,78 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     });
     expect(sync.updateAppearance).not.toHaveBeenCalled();
     expect(roomEmit).not.toHaveBeenCalled();
+  });
+  function captureMiddleware(gateway: WorldSyncGateway) {
+    let middleware:
+      ((socket: WorldSyncSocket, next: (err?: Error) => void) => void) | null =
+      null;
+    gateway.afterInit({
+      use: (
+        fn: (socket: WorldSyncSocket, next: (err?: Error) => void) => void,
+      ) => {
+        middleware = fn;
+      },
+    } as unknown as Server);
+    return (socket: WorldSyncSocket) =>
+      new Promise<Error | undefined>((resolve) => {
+        middleware?.(socket, (err) => resolve(err));
+      });
+  }
+
+  it('turns handshake infra failures into SYNC_UNAVAILABLE (logged) and keeps UNAUTHENTICATED for missing sessions', async () => {
+    const { gateway, resolver, logger } = createGateway(null);
+    const runHandshake = captureMiddleware(gateway);
+
+    const anonymous = createSocket({ cookie: 'c=1' });
+    const denied = await runHandshake(anonymous.typed);
+    expect(denied?.message).toBe('UNAUTHENTICATED');
+    expect(logger.emitEvent).not.toHaveBeenCalled();
+
+    resolver.resolve.mockRejectedValueOnce(new Error('redis caiu'));
+    const broken = createSocket({ cookie: 'c=1' });
+    const unavailable = await runHandshake(broken.typed);
+    expect(unavailable?.message).toBe('SYNC_UNAVAILABLE');
+    expect(broken.socket.data['account']).toBeUndefined();
+    expect(logger.emitEvent).toHaveBeenCalledWith(
+      'warn',
+      expect.stringContaining('redis caiu'),
+      expect.objectContaining({
+        errorCode: 'WORLD_SYNC_HANDSHAKE_UNAVAILABLE',
+      }),
+    );
+  });
+
+  it('rejects the connection with SYNC_UNAVAILABLE and frees the slot when session lookup throws', async () => {
+    const { gateway, resolver, logger } = createGateway(ACCOUNT);
+    resolver.resolve.mockRejectedValueOnce(new Error('postgres fora'));
+    const broken = createSocket({ cookie: 'c=1' });
+
+    await gateway.handleConnection(broken.typed);
+    expect(broken.socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR,
+      { code: 'SYNC_UNAVAILABLE' },
+    );
+    expect(broken.socket.disconnect).toHaveBeenCalledWith(true);
+    expect(logger.emitEvent).toHaveBeenCalledTimes(1);
+
+    const retry = createSocket({ cookie: 'c=1' });
+    await gateway.handleConnection(retry.typed);
+    expect(retry.socket.disconnect).not.toHaveBeenCalled();
+    expect(retry.socket.data['account']).toEqual(ACCOUNT);
+  });
+
+  it('rate-limits world:join per socket and resets the budget on disconnect', async () => {
+    const { gateway, sync } = createGateway(ACCOUNT);
+    const { typed } = createSocket({ cookie: 'c=1' });
+    await gateway.handleConnection(typed);
+
+    for (let attempt = 0; attempt <= MAX_WORLD_JOINS_PER_WINDOW; attempt++) {
+      await gateway.handleJoin(typed, { mapId: 'porto-alvor' });
+    }
+    expect(sync.join).toHaveBeenCalledTimes(MAX_WORLD_JOINS_PER_WINDOW);
+
+    await gateway.handleDisconnect(typed);
+    await gateway.handleJoin(typed, { mapId: 'porto-alvor' });
+    expect(sync.join).toHaveBeenCalledTimes(MAX_WORLD_JOINS_PER_WINDOW + 1);
   });
 });

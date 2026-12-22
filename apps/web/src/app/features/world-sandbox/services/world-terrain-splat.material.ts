@@ -49,8 +49,9 @@ export const TERRAIN_CARPET = {
   FAR_SHARE: 0.84,
   /** Perto da câmera o chão sob a grama escurece como a sombra entre as lâminas, não como pintura. */
   NEAR_SHADE: 0.62,
-  /** A textura de grama do chão entra a partir desta fração do alcance dos tufos, por baixo do fade deles. */
-  GRASS_HANDOFF_SHARE: 0.55,
+  /** A textura de grama do chão entra pela distância da câmera, também por baixo dos tufos 3D. */
+  GRASS_TEXTURE_START_M: 35,
+  GRASS_TEXTURE_END_M: 140,
   SHADE_START_M: 8,
   SHADE_END_M: 36,
   GAIN: 0.94,
@@ -122,7 +123,8 @@ const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
   __SHADE_START__: TERRAIN_CARPET.SHADE_START_M.toFixed(1),
   __SHADE_END__: TERRAIN_CARPET.SHADE_END_M.toFixed(1),
   __NEAR_SHADE__: TERRAIN_CARPET.NEAR_SHADE.toFixed(2),
-  __GRASS_HANDOFF__: TERRAIN_CARPET.GRASS_HANDOFF_SHARE.toFixed(2),
+  __GRASS_TEXTURE_START__: TERRAIN_CARPET.GRASS_TEXTURE_START_M.toFixed(1),
+  __GRASS_TEXTURE_END__: TERRAIN_CARPET.GRASS_TEXTURE_END_M.toFixed(1),
   __CALM_START__: TERRAIN_CALM.START_M,
   __CALM_END__: TERRAIN_CALM.END_M,
   __CALM_MAX__: TERRAIN_CALM.MAX_SHARE,

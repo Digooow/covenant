@@ -123,6 +123,8 @@ describe('Grass material', () => {
     createGrassMaterial(scene, NEAR);
     const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
     expect(vertex).toContain('farSpread');
+    expect(vertex).not.toContain('local.y *= shrink');
+    expect(vertex).toContain('pick >= presence');
     expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(500);
     dispose();
   });

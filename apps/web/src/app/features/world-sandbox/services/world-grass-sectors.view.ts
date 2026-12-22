@@ -27,7 +27,7 @@ function computeBatchBounds(matrices: Float32Array, count: number, topPadM: numb
     if (y > maxY) maxY = y;
     if (z > maxZ) maxZ = z;
   }
-  const padXZ = 2.6;
+  const padXZ = 8;
   return new BoundingInfo(
     new Vector3(minX - padXZ, minY - 0.5, minZ - padXZ),
     new Vector3(maxX + padXZ, maxY + topPadM, maxZ + padXZ),

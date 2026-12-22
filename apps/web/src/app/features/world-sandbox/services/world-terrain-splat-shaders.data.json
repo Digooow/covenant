@@ -87,7 +87,7 @@
     "float terrainReach = smoothstep(__CARPET_UNIFORM__.x * __REACH_START__, __CARPET_UNIFORM__.x, terrainCamDist);",
     "float terrainCarpetMix = terrainCarpetShare * mix(__CARPET_UNIFORM__.y, __CARPET_UNIFORM__.w, terrainReach);",
     "float terrainShadeFade = smoothstep(__SHADE_START__, __SHADE_END__, terrainCamDist);",
-    "float terrainGrassBeyond = smoothstep(__CARPET_UNIFORM__.x * __GRASS_HANDOFF__, __CARPET_UNIFORM__.x, terrainCamDist);",
+    "float terrainGrassBeyond = smoothstep(__GRASS_TEXTURE_START__, __GRASS_TEXTURE_END__, terrainCamDist);",
     "vec3 terrainCarpetTone = terrainCarpetMix > 0.004",
     "  ? terrainGrassFar(vTerrainFlatPos.xz, terrainCarpetColor(vTerrainFlatPos, terrainDry), terrainCamDist, terrainGrassBeyond)",
     "    * mix(__NEAR_SHADE__, 1.0, terrainShadeFade)",

@@ -110,7 +110,7 @@ describe('Terrain splat material', () => {
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainCarpetTone');
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainGrassFar(');
     expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('float terrainValue(');
-    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).not.toContain('__GRASS_HANDOFF__');
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).not.toContain('__GRASS_TEXTURE_START__');
     dispose();
   });
 

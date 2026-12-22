@@ -17,14 +17,35 @@ class NatureRevealDefines extends MaterialDefines {
   NATURE_REVEAL = false;
 }
 
-/** Mesmo pontilhado e mesmo foco (`focusPos.xz`) da folhagem: tronco e copa somem juntos. */
+/**
+ * Mesmo sorteio por instância e mesmo foco (`focusPos.xz`) da folhagem: o tronco
+ * some ou aparece inteiro junto com a copa, sem pontilhado na tela.
+ */
+const VERTEX_DEFINITIONS = `
+#ifdef NATURE_REVEAL
+varying vec3 vNatureRevealSeed;
+#endif
+`;
+
+const VERTEX_MAIN_END = `
+#ifdef NATURE_REVEAL
+  vNatureRevealSeed = vec3(
+    finalWorld[3].xz,
+    fract(sin(dot(finalWorld[3].xz, vec2(27.619, 57.583))) * 43758.5453)
+  );
+#endif
+`;
+
+const FRAGMENT_DEFINITIONS = `
+#ifdef NATURE_REVEAL
+varying vec3 vNatureRevealSeed;
+#endif
+`;
+
 const FRAGMENT_MAIN_BEGIN = `
 #ifdef NATURE_REVEAL
-  float natureRevealKeep = 1.0 - smoothstep(natureReveal.x, natureReveal.y, distance(vPositionW.xz, natureReveal.zw));
-  if (natureRevealKeep < 0.999) {
-    float natureRevealDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (natureRevealDither > natureRevealKeep) discard;
-  }
+  float natureRevealKeep = 1.0 - smoothstep(natureReveal.x, natureReveal.y, distance(vNatureRevealSeed.xy, natureReveal.zw));
+  if (natureRevealKeep <= 0.001 || vNatureRevealSeed.z > natureRevealKeep) discard;
 #endif
 `;
 
@@ -74,8 +95,17 @@ export class NatureRevealPlugin extends MaterialPluginBase {
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
+    if (shaderType === 'vertex') {
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFINITIONS,
+        CUSTOM_VERTEX_MAIN_END: VERTEX_MAIN_END,
+      };
+    }
     if (shaderType !== 'fragment') return null;
-    return { CUSTOM_FRAGMENT_MAIN_BEGIN: FRAGMENT_MAIN_BEGIN };
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFINITIONS,
+      CUSTOM_FRAGMENT_MAIN_BEGIN: FRAGMENT_MAIN_BEGIN,
+    };
   }
 }
 

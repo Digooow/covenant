@@ -104,8 +104,9 @@ describe('Terrain splat material', () => {
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainCarpetMix');
     expect(TERRAIN_CARPET.LAYERS).not.toContain('caminho');
     expect(TERRAIN_CARPET.LAYERS).toContain('terra');
-    expect(TERRAIN_CARPET.NEAR_SHARE).toBeLessThan(TERRAIN_CARPET.FAR_SHARE);
-    expect(TERRAIN_CARPET.NEAR_SHARE).toBeGreaterThanOrEqual(0.75);
+    expect(TERRAIN_CARPET.NEAR_SHARE).toBe(1);
+    expect(TERRAIN_CARPET.FAR_SHARE).toBe(1);
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).not.toContain('terrainStrokeAt');
     expect(TERRAIN_CARPET.NEAR_SHADE).toBeLessThan(1);
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainCarpetTone');
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainGrassFar(');

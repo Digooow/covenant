@@ -45,19 +45,19 @@ const CARPET_UNIFORM = 'terrainCarpet';
 export const TERRAIN_CARPET = {
   LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
   DRY_LAYER: 'grama-seca',
-  NEAR_SHARE: 0.76,
-  FAR_SHARE: 0.84,
+  /** Grama no chão é só cor e ruído: a textura pintada (flores e trevos desenhados) não aparece. */
+  NEAR_SHARE: 1,
+  FAR_SHARE: 1,
   /** Perto da câmera o chão sob a grama escurece como a sombra entre as lâminas, não como pintura. */
   NEAR_SHADE: 0.62,
-  /** A textura de grama do chão entra pela distância da câmera, também por baixo dos tufos 3D. */
-  GRASS_TEXTURE_START_M: 20,
-  GRASS_TEXTURE_END_M: 90,
+  /** Manchas de terra, mato e capim seco valem em qualquer distância (sem faixa). */
+  GRASS_TEXTURE_START_M: 0,
+  GRASS_TEXTURE_END_M: 0.5,
   SHADE_START_M: 8,
   SHADE_END_M: 36,
   GAIN: 0.94,
   DEFAULT_REACH_M: 160,
   REACH_START_SHARE: 0.35,
-  STROKE_TILE_SHARE: 0.42,
 } as const;
 
 const glslVec3 = (hex: string): string => {
@@ -67,8 +67,6 @@ const glslVec3 = (hex: string): string => {
 
 const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
 const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);
-const GRASS_LAYER_INDEX = TERRAIN_LAYERS.indexOf('grama');
-const SOIL_LAYER_INDEX = TERRAIN_LAYERS.indexOf('terra');
 
 class TerrainSplatDefines extends MaterialDefines {
   TERRAIN_SPLAT = false;
@@ -103,9 +101,6 @@ const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
   __CALM_MIP__: TERRAIN_CALM.MIP_BIAS,
   __GRASS_BASE__: glslVec3(GRASS_LOOK.BASE),
   __GRASS_TIP__: glslVec3(GRASS_LOOK.TIP),
-  __GRASS_LAYER__: String(GRASS_LAYER_INDEX),
-  __SOIL_LAYER__: String(SOIL_LAYER_INDEX),
-  __STROKE_TILE__: TERRAIN_CARPET.STROKE_TILE_SHARE.toFixed(2),
   __CARPET_UNIFORM__: CARPET_UNIFORM,
   __ROCK_LAYER__: String(ROCK_LAYER_INDEX),
 });

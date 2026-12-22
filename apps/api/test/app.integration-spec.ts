@@ -251,7 +251,10 @@ describe('Covenant API Integration E2E (Real Postgres + Redis + Kafka)', () => {
       .delete('/api/v1/auth/me')
       .set('Origin', 'http://localhost:4200')
       .set('Cookie', formatCookieHeader(cookieJar))
-      .send({ confirmUsername: accountUsername, password: 'StrongPassword123!' })
+      .send({
+        confirmUsername: accountUsername,
+        password: 'StrongPassword123!',
+      })
       .expect(200);
 
     const deletedAccount = await prisma.account.findUnique({

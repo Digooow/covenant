@@ -8,7 +8,10 @@ import {
 import type { Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { InfraProbesService } from '../../infra/infra-probes.service';
-import { ReadinessCache, areCriticalDependenciesUp } from './readiness-cache.util';
+import {
+  ReadinessCache,
+  areCriticalDependenciesUp,
+} from './readiness-cache.util';
 
 @Public()
 @Controller('health')
@@ -34,9 +37,11 @@ export class HealthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<ReadinessResponse> {
     const dependencies = await this.readiness.get();
-    const allUp = Object.values(dependencies).every(
-      (item) => item.status === 'up',
-    );
+    const allUp =
+      dependencies.postgres.status === 'up' &&
+      dependencies.redis.status === 'up' &&
+      dependencies.kafka.status === 'up' &&
+      dependencies.s3.status === 'up';
     const criticalUp = areCriticalDependenciesUp(dependencies);
 
     const payload = ReadinessResponseSchema.parse({

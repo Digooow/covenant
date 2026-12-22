@@ -123,7 +123,7 @@ describe('CredentialsAuthService login lockout', () => {
     const throttled = errors.filter(
       (error) =>
         error instanceof HttpException &&
-        error.getStatus() === HttpStatus.TOO_MANY_REQUESTS,
+        error.getStatus() === Number(HttpStatus.TOO_MANY_REQUESTS),
     );
     expect(harness.findAuthRecordByEmail).toHaveBeenCalledTimes(
       DOCUMENTED_MAX_FAILURES,

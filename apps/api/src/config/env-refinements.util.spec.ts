@@ -69,7 +69,8 @@ describe('env-refinements.util', () => {
 });
 
 describe('validateEncryptionKey', () => {
-  const strongKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  const strongKey =
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
   it('recusa em produção a chave de exemplo e chaves de pouca variedade', () => {
     expect(
@@ -77,7 +78,8 @@ describe('validateEncryptionKey', () => {
         validateEncryptionKey(
           {
             NODE_ENV: 'production',
-            APP_ENCRYPTION_KEY: 'TROQUE_CHAVE_AES_256_COM_NO_MINIMO_64_HEX_OU_32_CHARS',
+            APP_ENCRYPTION_KEY:
+              'TROQUE_CHAVE_AES_256_COM_NO_MINIMO_64_HEX_OU_32_CHARS',
           },
           ctx,
         ),

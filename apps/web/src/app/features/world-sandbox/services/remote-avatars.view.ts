@@ -61,6 +61,7 @@ interface RemoteLookFailure {
 
 interface RemoteAvatarRegistry {
   readonly assets: CharacterKitAssets;
+  readonly assembleAvatar: typeof createCharacterAvatar;
   readonly avatars: Map<string, RemoteAvatarSlot>;
   readonly pendingKeys: Map<string, string>;
   readonly wantedKeys: Map<string, string>;
@@ -132,7 +133,8 @@ function spawnRemoteAvatar(
 ): void {
   registry.pendingKeys.set(accountId, lookKey);
   const loadout = resolveCharacterKitLoadout(look, REMOTE_AVATAR_LOD);
-  createCharacterAvatar(registry.assets, `remote-${accountId}`, loadout)
+  registry
+    .assembleAvatar(registry.assets, `remote-${accountId}`, loadout)
     .then((avatar) => {
       if (registry.pendingKeys.get(accountId) === lookKey) {
         registry.pendingKeys.delete(accountId);
@@ -238,7 +240,10 @@ function pruneAbsentRemoteAvatars(state: RemoteAvatarStateMaps): void {
   }
 }
 
-export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvatarsView {
+export function createRemoteAvatarsView(
+  assets: CharacterKitAssets,
+  assembleAvatar: typeof createCharacterAvatar = createCharacterAvatar,
+): RemoteAvatarsView {
   const avatars = new Map<string, RemoteAvatarSlot>();
   const pendingKeys = new Map<string, string>();
   const wantedKeys = new Map<string, string>();
@@ -250,7 +255,15 @@ export function createRemoteAvatarsView(assets: CharacterKitAssets): RemoteAvata
   let lastRenderMs: number | null = null;
   let disposed = false;
   const state: RemoteAvatarStateMaps = {
-    registry: { assets, avatars, pendingKeys, wantedKeys, failures, isDisposed: () => disposed },
+    registry: {
+      assets,
+      assembleAvatar,
+      avatars,
+      pendingKeys,
+      wantedKeys,
+      failures,
+      isDisposed: () => disposed,
+    },
     lookCache,
     speeds,
     seen,

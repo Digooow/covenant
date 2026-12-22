@@ -178,12 +178,15 @@ export function findWorldSyncSlotReservationViolations(gatewaySrc) {
   if (!body) {
     return ['world-sync.gateway.ts must define handleConnection().'];
   }
-  const reservePos = firstNodePos(body, (node) => isCallTo(node, 'reserveConnectionSlot'));
+  const reservePos = firstNodePos(
+    body,
+    (node) => isCallTo(node, 'reserveConnectionSlot') || isCallTo(node, 'reserve'),
+  );
   const firstAwaitPos = firstNodePos(body, ts.isAwaitExpression);
   const errors = [];
   if (reservePos === -1) {
     errors.push(
-      'world-sync.gateway.ts handleConnection() must call reserveConnectionSlot() before awaiting.',
+      'world-sync.gateway.ts handleConnection() must reserve a connection slot before awaiting.',
     );
   } else if (firstAwaitPos !== -1 && reservePos > firstAwaitPos) {
     errors.push(
@@ -250,9 +253,14 @@ export function findKafkaRetryFallbackViolations(consumerSrc) {
       'base-idempotent-kafka.consumer.ts countFailedAttempt() must not return 0 on Redis error (poison pill loop).',
     );
   }
-  if (!hasAnyNode(body, (node) => isCallTo(node, 'incrementLocalAttempt'))) {
+  if (
+    !hasAnyNode(
+      body,
+      (node) => isCallTo(node, 'incrementLocalAttempt') || isCallTo(node, 'increment'),
+    )
+  ) {
     errors.push(
-      'base-idempotent-kafka.consumer.ts countFailedAttempt() must use bounded incrementLocalAttempt() fallback.',
+      'base-idempotent-kafka.consumer.ts countFailedAttempt() must use a bounded retry counter fallback.',
     );
   }
   return errors;

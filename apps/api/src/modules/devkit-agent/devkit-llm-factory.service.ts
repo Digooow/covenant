@@ -196,7 +196,10 @@ export class DevkitLlmFactoryService {
    * O embedding de hash vive em outro espaço vetorial: sem este aviso, a busca
    * do RAG piorava em silêncio quando o Gemini falhava.
    */
-  private warnEmbeddingFallback(kind: 'documents' | 'query', error: unknown): void {
+  private warnEmbeddingFallback(
+    kind: 'documents' | 'query',
+    error: unknown,
+  ): void {
     this.logger?.warn(
       {
         event: 'devkit.rag.embedding_fallback',

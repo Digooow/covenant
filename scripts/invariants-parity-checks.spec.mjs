@@ -58,6 +58,18 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
     2,
   );
   assert.equal(
+    findWorldSyncSlotReservationViolations(
+      'class G { async handleConnection(c) {\n  await this.auth();\n  if (!this.slots.reserve(c.id, ip)) return;\n} }',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findWorldSyncSlotReservationViolations(
+      'class G { async handleConnection(c) {\n  if (!this.slots.reserve(c.id, ip)) return;\n  await this.auth();\n} }',
+    ).length,
+    0,
+  );
+  assert.equal(
     findSessionPromotionViolations(
       'class S { async promoteVerifiedSession() {\n  await this.redis.delKeys(k);\n  await this.redis.setJsonEx(n, 1, v);\n} }',
     ).length,

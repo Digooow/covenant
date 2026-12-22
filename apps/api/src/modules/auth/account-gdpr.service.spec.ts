@@ -1,4 +1,7 @@
-import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { WORLD_MAP_IDS } from '@covenant/shared';
 import type { CryptoService } from '../../common/security/crypto.service';
 import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
@@ -204,11 +207,13 @@ describe('Exclusão por HTTP exige reautenticação (confirmAndDeleteAccount)', 
     } = {},
   ) {
     const deleteAccountById = jest.fn().mockResolvedValue(true);
-    const getSessionByRawSid = jest.fn().mockResolvedValue(
-      options.sessionAccountId
-        ? { accountId: options.sessionAccountId, createdAt: RECENT_LOGIN }
-        : null,
-    );
+    const getSessionByRawSid = jest
+      .fn()
+      .mockResolvedValue(
+        options.sessionAccountId
+          ? { accountId: options.sessionAccountId, createdAt: RECENT_LOGIN }
+          : null,
+      );
     const totpRepository = {
       findForTotpDisable: jest.fn().mockResolvedValue({
         id: ACCOUNT_ID,
@@ -238,8 +243,10 @@ describe('Exclusão por HTTP exige reautenticação (confirmAndDeleteAccount)', 
       undefined,
       undefined,
       undefined,
-      options.withTotpRepository === false ? undefined : totpRepository,
     );
+    if (options.withTotpRepository !== false) {
+      Object.assign(service, { totpRepository });
+    }
     return { service, deleteAccountById, getSessionByRawSid };
   }
 });

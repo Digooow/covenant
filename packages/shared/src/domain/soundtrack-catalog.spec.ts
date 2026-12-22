@@ -162,22 +162,18 @@ describe('soundtrack catalog & adaptive music resolver', () => {
     const warEvents = mapWorldTickerToAudioEvents({
       eventId: '550e8400-e29b-41d4-a716-446655440001',
       eventType: 'world.war.started',
-      accountId: '550e8400-e29b-41d4-a716-446655440000',
       username: 'Comandante',
       summary: 'Cerco iniciado em Porto Alvor',
       occurredAt: new Date().toISOString(),
-      traceId: null,
     });
     expect(warEvents).toEqual([{ type: 'war.started', zoneName: 'Cerco iniciado em Porto Alvor' }]);
 
     const nightEvents = mapWorldTickerToAudioEvents({
       eventId: '550e8400-e29b-41d4-a716-446655440002',
       eventType: 'world.time.changed',
-      accountId: '550e8400-e29b-41d4-a716-446655440000',
       username: 'Sistema',
       summary: 'A noite caiu sobre o Vale de Aurel.',
       occurredAt: new Date().toISOString(),
-      traceId: null,
     });
     expect(nightEvents).toEqual([{ type: 'time.changed', timeOfDay: 'night' }]);
   });

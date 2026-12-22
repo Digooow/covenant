@@ -8,7 +8,10 @@ describe('GlobalErrorHandler', () => {
   function setup() {
     const reportUiCrash = vi.fn(() => Promise.resolve(false));
     TestBed.configureTestingModule({
-      providers: [GlobalErrorHandler, { provide: WebTelemetryService, useValue: { reportUiCrash } }],
+      providers: [
+        GlobalErrorHandler,
+        { provide: WebTelemetryService, useValue: { reportUiCrash } },
+      ],
     });
     return { handler: TestBed.inject(GlobalErrorHandler), reportUiCrash };
   }

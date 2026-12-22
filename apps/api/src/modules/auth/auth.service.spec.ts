@@ -649,10 +649,18 @@ describe('OtpService.reserveIssuance (limite por e-mail)', () => {
 
   it('libera um código e segura o próximo pedido dentro da janela de 60 s', async () => {
     const otpService = buildOtpService();
-    expect(await otpService.reserveIssuance('reset', 'kael@example.com')).toBe(true);
-    expect(await otpService.reserveIssuance('reset', 'kael@example.com')).toBe(false);
-    expect(await otpService.reserveIssuance('verify', 'kael@example.com')).toBe(true);
-    expect(await otpService.reserveIssuance('reset', 'outro@example.com')).toBe(true);
+    expect(await otpService.reserveIssuance('reset', 'kael@example.com')).toBe(
+      true,
+    );
+    expect(await otpService.reserveIssuance('reset', 'kael@example.com')).toBe(
+      false,
+    );
+    expect(await otpService.reserveIssuance('verify', 'kael@example.com')).toBe(
+      true,
+    );
+    expect(await otpService.reserveIssuance('reset', 'outro@example.com')).toBe(
+      true,
+    );
   });
 
   it('não reemite código enquanto as tentativas do código atual estão esgotadas', async () => {
@@ -660,8 +668,14 @@ describe('OtpService.reserveIssuance (limite por e-mail)', () => {
     const { code } = await otpService.issueOtp('reset', 'kael@example.com');
     const wrongCode = code === '000000' ? '111111' : '000000';
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      await otpService.verifyAndConsumeOtp('reset', 'kael@example.com', wrongCode);
+      await otpService.verifyAndConsumeOtp(
+        'reset',
+        'kael@example.com',
+        wrongCode,
+      );
     }
-    expect(await otpService.reserveIssuance('reset', 'kael@example.com')).toBe(false);
+    expect(await otpService.reserveIssuance('reset', 'kael@example.com')).toBe(
+      false,
+    );
   });
 });

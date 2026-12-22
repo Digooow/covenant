@@ -1,11 +1,18 @@
-import { DEFAULT_CHARACTER_KIT_LOOK, DEFAULT_WORLD_MAP_ID, seededCharacterKitLook } from '@covenant/shared';
+import {
+  DEFAULT_CHARACTER_KIT_LOOK,
+  DEFAULT_WORLD_MAP_ID,
+  seededCharacterKitLook,
+} from '@covenant/shared';
 import type {
   WorldSandboxSceneController,
   WorldSandboxSceneOptions,
 } from '../../core/engine-ports/world-sandbox.port';
 import type { WorldSyncStore } from './services/world-sync.store';
 import type { ActiveCharacterSync } from './world-sandbox-hud.mappers';
-import { type MountWorldSandboxParams, mountWorldSandboxController } from './world-sandbox-mount.util';
+import {
+  type MountWorldSandboxParams,
+  mountWorldSandboxController,
+} from './world-sandbox-mount.util';
 
 const CHARACTER_ID = '550e8400-e29b-41d4-a716-446655440001';
 

@@ -141,7 +141,8 @@ describe('DevkitRagRepository.queryPgVectorHybrid', () => {
 
     await new DevkitRagRepository(prisma).queryPgVectorHybrid('x', [0.1], 4);
 
-    const sql = ($queryRaw.mock.calls[0]?.[0] as readonly string[]).join('?');
+    const calls = $queryRaw.mock.calls as unknown[][];
+    const sql = (calls[0]?.[0] as readonly string[]).join('?');
     expect(sql).toMatch(/ORDER BY "embeddingVec" <=> \?::vector\s+LIMIT \?/);
     expect(sql).toMatch(/ORDER BY r\s+LIMIT \?/);
   });

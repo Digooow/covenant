@@ -130,7 +130,9 @@ export function buildWorldGenErrorResponse(
   error: unknown,
   startedAt: number,
 ): WorldGenResponse {
-  const message = error instanceof Error ? error.message : String(error);
+  let message = '';
+  if (error instanceof Error) message = error.message;
+  else if (typeof error === 'string') message = error;
   return {
     id: request.id,
     kind: 'error',

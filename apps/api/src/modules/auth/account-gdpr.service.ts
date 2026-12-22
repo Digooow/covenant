@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   Optional,
   ServiceUnavailableException,
@@ -46,6 +47,12 @@ export interface ConfirmedAccountDeletion {
 
 @Injectable()
 export class AccountGdprService {
+  // Opcional só para não quebrar quem monta o serviço à mão; sem ele a
+  // exclusão por HTTP falha fechada (ver confirmAndDeleteAccount).
+  @Optional()
+  @Inject(MfaTotpRepository)
+  private readonly totpRepository?: MfaTotpRepository;
+
   constructor(
     private readonly accountRepository: AccountRepository,
     private readonly redis: RedisService,
@@ -54,9 +61,6 @@ export class AccountGdprService {
     @Optional() private readonly auditTrail?: AuditTrailService,
     @Optional() private readonly s3?: S3ObjectStorageAdapter,
     @Optional() private readonly logger?: StructuredLoggerService,
-    // Opcional só para não quebrar quem monta o serviço à mão; sem ele a
-    // exclusão por HTTP falha fechada (ver confirmAndDeleteAccount).
-    @Optional() private readonly totpRepository?: MfaTotpRepository,
   ) {}
 
   async exportAccountData(

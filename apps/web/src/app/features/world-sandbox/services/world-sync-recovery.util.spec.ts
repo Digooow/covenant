@@ -105,15 +105,15 @@ describe('WorldSyncRecoveryController', () => {
   });
 
   it('ignores a pending refresh or timer after cancel (store destroyed or torn down)', async () => {
-    let resolveRefresh: (value: boolean) => void = () => undefined;
+    const deferred: { resolve?: (value: boolean) => void } = {};
     const { hooks, controller } = createHooks(
       new Promise<boolean>((resolve) => {
-        resolveRefresh = resolve;
+        deferred.resolve = resolve;
       }),
     );
     controller.handleRejection('unauthenticated');
     controller.cancel();
-    resolveRefresh(true);
+    deferred.resolve?.(true);
     await flushPromises();
     vi.runAllTimers();
     expect(hooks.reconnect).not.toHaveBeenCalled();

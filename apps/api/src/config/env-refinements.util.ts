@@ -108,7 +108,8 @@ export function validateUnpooledDatabaseUrl(
 }
 
 /** Textos de exemplo que nunca podem virar a chave real de produção. */
-const PLACEHOLDER_KEY_PATTERN = /TROQUE|CHANGE[_-]?ME|PLACEHOLDER|EXEMPLO|EXAMPLE/i;
+const PLACEHOLDER_KEY_PATTERN =
+  /TROQUE|CHANGE[_-]?ME|PLACEHOLDER|EXEMPLO|EXAMPLE/i;
 /** Abaixo disso a chave é previsível demais (ex.: "aaaa…", "1234…"). */
 const MIN_DISTINCT_KEY_CHARS = 16;
 

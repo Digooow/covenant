@@ -14,7 +14,11 @@ addEventListener('message', (event: MessageEvent<WorldGenRequest>) => {
     postMessage(response, { transfer });
   } catch (error) {
     // Sem o catch a exceção mataria o worker e o job ficaria sem resposta.
-    console.error(`[WorldGenWorker] Falha ao gerar ${request.kind} (job ${request.id}).`, error);
+    console.error('[WorldGenWorker] Falha ao gerar job.', {
+      kind: request.kind,
+      id: request.id,
+      error,
+    });
     postMessage(buildWorldGenErrorResponse(request, error, startedAt));
   }
 });

@@ -20,5 +20,8 @@ export function toRumRouteGroup(route: string): string {
   const path = route.split(/[?#]/, 1)[0] ?? '';
   if (path === ROOT_ROUTE_GROUP || path === '') return ROOT_ROUTE_GROUP;
   const firstSegment = `/${path.split('/').find((segment) => segment.length > 0) ?? ''}`;
-  return KNOWN_ROUTE_GROUPS.find((group) => group === firstSegment) ?? UNKNOWN_ROUTE_GROUP;
+  return (
+    KNOWN_ROUTE_GROUPS.find((group) => group === firstSegment) ??
+    UNKNOWN_ROUTE_GROUP
+  );
 }

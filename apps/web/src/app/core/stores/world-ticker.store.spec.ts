@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { WorldTickerEvent } from '@covenant/shared';
+import type { WorldTickerPublicEvent } from '@covenant/shared';
 import { HudTopbarComponent } from '../../shared/hud/hud-topbar.component';
 import { flushInitialRequests } from '../../testing/test-fixtures.spec-helper';
 import {
@@ -11,15 +11,13 @@ import {
   WorldTickerStore,
 } from './world-ticker.store';
 
-function createTickerEvent(overrides?: Partial<WorldTickerEvent>): WorldTickerEvent {
+function createTickerEvent(overrides?: Partial<WorldTickerPublicEvent>): WorldTickerPublicEvent {
   return {
     eventId: '550e8400-e29b-41d4-a716-446655440001',
     eventType: 'character.created',
-    accountId: '550e8400-e29b-41d4-a716-446655440000',
     username: 'Kael',
     summary: 'Kael forjou Valen em Porto Alvor.',
     occurredAt: new Date().toISOString(),
-    traceId: null,
     ...overrides,
   };
 }

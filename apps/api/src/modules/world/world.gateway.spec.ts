@@ -1,4 +1,7 @@
-import { type WorldTickerEvent, toPublicWorldTickerEvent } from '@covenant/shared';
+import {
+  type WorldTickerEvent,
+  toPublicWorldTickerEvent,
+} from '@covenant/shared';
 import type { Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { WorldGateway, isAllowedWebSocketOrigin } from './world.gateway';
@@ -172,7 +175,8 @@ describe('WorldGateway (WebSocket CORS & connection quota)', () => {
 
     gateway.broadcastGlobalEvent(event);
 
-    const emitted: unknown = localEmit.mock.calls[0]?.[1];
+    const calls = localEmit.mock.calls as unknown[][];
+    const emitted: unknown = calls[0]?.[1];
     expect(emitted).toEqual(toPublicWorldTickerEvent(event));
     expect(emitted).not.toHaveProperty('accountId');
     expect(emitted).not.toHaveProperty('traceId');

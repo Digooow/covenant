@@ -49,7 +49,9 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly recovery = new WorldSyncRecoveryController({
     refreshSession: createWorldSyncSessionRefresher(inject(Injector)),
-    reconnect: () => void this.socket?.connect(),
+    reconnect: () => {
+      this.socket?.connect();
+    },
     giveUp: (status) => this.teardownSocket(status),
     setStatus: (status) => this.statusSignal.set(status),
   });

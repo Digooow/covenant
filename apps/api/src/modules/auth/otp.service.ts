@@ -87,8 +87,9 @@ export class OtpService {
     const emailHash = this.crypto.sha256Hex(normalizedEmail);
     const maxAttempts = this.config.get('OTP_MAX_ATTEMPTS', { infer: true });
     const spentAttempts = Number(
-      (await this.redis.getString(this.attemptsKey(purpose, normalizedEmail))) ??
-        '0',
+      (await this.redis.getString(
+        this.attemptsKey(purpose, normalizedEmail),
+      )) ?? '0',
     );
     // Tentativas esgotadas ainda valem: um código novo chegaria já inútil.
     if (spentAttempts >= maxAttempts) {

@@ -16,7 +16,10 @@ export const CRITICAL_READINESS_DEPENDENCIES = ['postgres', 'redis'] as const;
  * HeadBucket no S3, e a rota é pública.
  */
 export class ReadinessCache {
-  private cached: { readonly atMs: number; readonly checks: ReadinessChecks } | null = null;
+  private cached: {
+    readonly atMs: number;
+    readonly checks: ReadinessChecks;
+  } | null = null;
   private inFlight: Promise<ReadinessChecks> | null = null;
 
   constructor(
@@ -42,5 +45,7 @@ export class ReadinessCache {
 }
 
 export function areCriticalDependenciesUp(checks: ReadinessChecks): boolean {
-  return CRITICAL_READINESS_DEPENDENCIES.every((name) => checks[name].status === 'up');
+  return CRITICAL_READINESS_DEPENDENCIES.every(
+    (name) => checks[name].status === 'up',
+  );
 }

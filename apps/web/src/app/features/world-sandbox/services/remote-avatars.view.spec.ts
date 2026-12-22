@@ -2,14 +2,9 @@ import { DEFAULT_CHARACTER_KIT_LOOK, resolveCharacterKitLoadout } from '@covenan
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import { REMOTE_AVATAR_LOD } from './local-avatar.slot';
-
-const { createCharacterAvatar } = vi.hoisted(() => ({ createCharacterAvatar: vi.fn() }));
-
-vi.mock('../../../core/engine-ports/character-kit/character-avatar.assembler', () => ({
-  createCharacterAvatar,
-}));
-
 import { REMOTE_LOOK_RETRY, createRemoteAvatarsView } from './remote-avatars.view';
+
+const createCharacterAvatar = vi.fn();
 
 const ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
 const REMOTE = {
@@ -25,7 +20,7 @@ function setup() {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   createCharacterAvatar.mockImplementation(() => Promise.reject(new Error('GLB quebrado')));
   const assets = { load: vi.fn(), scene: { isDisposed: false } } as unknown as CharacterKitAssets;
-  const view = createRemoteAvatarsView(assets);
+  const view = createRemoteAvatarsView(assets, createCharacterAvatar);
   const renderAt = async (ms: number) => {
     now.mockReturnValue(ms);
     view.render([REMOTE], false);

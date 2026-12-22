@@ -222,7 +222,15 @@ describe('World generation worker pool', () => {
     const cancelled = vi.fn();
 
     const tile = { tx: 0, tz: 0 };
-    pool.enqueueGrassTile(DEFAULT_WORLD_MAP_ID, tile, 'lite', 'near', 1, () => undefined, onFailure);
+    pool.enqueueGrassTile(
+      DEFAULT_WORLD_MAP_ID,
+      tile,
+      'lite',
+      'near',
+      1,
+      () => undefined,
+      onFailure,
+    );
     const key = { cx: 0, cz: 0 };
     const cancel = pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, key, 1, () => undefined, cancelled);
     cancel();

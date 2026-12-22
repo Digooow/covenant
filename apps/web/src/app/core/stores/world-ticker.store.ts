@@ -32,7 +32,9 @@ export class WorldTickerStore implements OnDestroy {
 
   readonly events = this.eventsSignal.asReadonly();
   readonly connected = this.connectedSignal.asReadonly();
-  readonly latestEvent = computed<WorldTickerPublicEvent | null>(() => this.eventsSignal()[0] ?? null);
+  readonly latestEvent = computed<WorldTickerPublicEvent | null>(
+    () => this.eventsSignal()[0] ?? null,
+  );
   readonly activeNotification = this.activeNotificationSignal.asReadonly();
   readonly notificationExiting = this.notificationExitingSignal.asReadonly();
 

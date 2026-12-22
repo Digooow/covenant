@@ -238,6 +238,7 @@ describe('Devkit Agent LangGraph + @covenant/mcp (e2e)', () => {
         }),
         addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
         getSetMembers: jest.fn().mockResolvedValue([]),
+        removeSetMembers: jest.fn().mockResolvedValue(undefined),
         getJson: jest.fn((key: string) => {
           const raw = sessionStore.get(key);
           return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
@@ -247,6 +248,7 @@ describe('Devkit Agent LangGraph + @covenant/mcp (e2e)', () => {
           return Promise.resolve();
         }),
         acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
+        markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
         incrementByWithTtl: jest.fn((key: string, delta: number) => {
           const next = (budgetCounters.get(key) ?? 0) + delta;
           budgetCounters.set(key, next);

@@ -74,6 +74,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       disconnect,
     }));
     const acquireIdempotencyLock = jest.fn().mockResolvedValue(true);
+    const markIdempotencyDone = jest.fn().mockResolvedValue(undefined);
     const processed: string[] = [];
 
     const consumer = new DummyKafkaConsumer(
@@ -81,7 +82,10 @@ describe('BaseIdempotentKafkaConsumer', () => {
         createConsumer,
         publishDlq: jest.fn(),
       } as unknown as KafkaService,
-      { acquireIdempotencyLock } as unknown as RedisService,
+      {
+        acquireIdempotencyLock,
+        markIdempotencyDone,
+      } as unknown as RedisService,
       { get: jest.fn(() => 'production') } as unknown as ConfigService<
         ApiEnvConfig,
         true
@@ -121,6 +125,10 @@ describe('BaseIdempotentKafkaConsumer', () => {
       },
     });
     expect(processed).toEqual(['ok']);
+    expect(markIdempotencyDone).toHaveBeenCalledWith(
+      'covenant-test-group',
+      eventId,
+    );
 
     await consumer.onModuleDestroy();
     expect(disconnect).toHaveBeenCalledTimes(1);
@@ -137,6 +145,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
     const recordKafkaConsume = jest.fn();
     const acquireIdempotencyLock = jest.fn().mockResolvedValue(true);
     const releaseIdempotencyLock = jest.fn().mockResolvedValue(undefined);
+    const markIdempotencyDone = jest.fn().mockResolvedValue(undefined);
 
     let shouldFail = true;
     const consumer = new DummyKafkaConsumer(
@@ -147,6 +156,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       {
         acquireIdempotencyLock,
         releaseIdempotencyLock,
+        markIdempotencyDone,
         incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
       } as unknown as RedisService,
       { get: jest.fn(() => 'test') } as unknown as ConfigService<
@@ -177,6 +187,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       eventId,
     );
     expect(recordKafkaConsume).not.toHaveBeenCalled();
+    expect(markIdempotencyDone).not.toHaveBeenCalled();
 
     await expect(
       consumer.handleRawMessage('covenant.test.events.v1', raw),
@@ -207,6 +218,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       const redis = {
         acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
         releaseIdempotencyLock: jest.fn().mockResolvedValue(undefined),
+        markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
         incrementCounterWithTtl: jest.fn((key: string) => {
           const next = (attempts.get(key) ?? 0) + 1;
           attempts.set(key, next);
@@ -251,6 +263,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       expect(redis.releaseIdempotencyLock).toHaveBeenCalledTimes(
         KAFKA_MAX_PROCESS_ATTEMPTS - 1,
       );
+      expect(redis.markIdempotencyDone).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the message for redelivery when the DLQ publish itself fails', async () => {
@@ -268,6 +281,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
       expect(redis.releaseIdempotencyLock).toHaveBeenCalledTimes(
         KAFKA_MAX_PROCESS_ATTEMPTS,
       );
+      expect(redis.markIdempotencyDone).not.toHaveBeenCalled();
     });
 
     it('falls back to a bounded local counter and still routes poison pills to DLQ when Redis counter fails', async () => {
@@ -280,6 +294,7 @@ describe('BaseIdempotentKafkaConsumer', () => {
         {
           acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
           releaseIdempotencyLock,
+          markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
           incrementCounterWithTtl: jest
             .fn()
             .mockRejectedValue(new Error('redis down')),
@@ -307,6 +322,72 @@ describe('BaseIdempotentKafkaConsumer', () => {
         'warn',
         expect.stringContaining('local fallback'),
         expect.objectContaining({ errorCode: 'KAFKA_RETRY_COUNTER_FALLBACK' }),
+      );
+    });
+  });
+
+  describe('lease de processamento e marcador concluído', () => {
+    const eventId = '550e8400-e29b-41d4-a716-446655440999';
+    const raw = JSON.stringify({ eventId, traceId: null, payload: 'ok' });
+
+    function leaseConsumer(
+      redis: Partial<Record<keyof RedisService, jest.Mock>>,
+    ) {
+      const logger = new StructuredLoggerService();
+      const emitEvent = jest.spyOn(logger, 'emitEvent').mockImplementation();
+      const onProcess = jest.fn();
+      const consumer = new DummyKafkaConsumer(
+        {
+          createConsumer: jest.fn(),
+          publishDlq: jest.fn(),
+        } as unknown as KafkaService,
+        redis as unknown as RedisService,
+        { get: jest.fn(() => 'test') } as unknown as ConfigService<
+          ApiEnvConfig,
+          true
+        >,
+        logger,
+        onProcess,
+      );
+      return { consumer, emitEvent, onProcess };
+    }
+
+    it('trata como duplicado quando o lease está ocupado ou o evento já foi concluído', async () => {
+      const markIdempotencyDone = jest.fn();
+      const { consumer, onProcess } = leaseConsumer({
+        acquireIdempotencyLock: jest.fn().mockResolvedValue(false),
+        markIdempotencyDone,
+      });
+
+      await expect(
+        consumer.handleRawMessage('covenant.test.events.v1', raw),
+      ).resolves.toBe('duplicate');
+      expect(onProcess).not.toHaveBeenCalled();
+      expect(markIdempotencyDone).not.toHaveBeenCalled();
+    });
+
+    it('grava o marcador só depois do processamento e não relança se a gravação falhar', async () => {
+      const order: string[] = [];
+      const markIdempotencyDone = jest.fn(() => {
+        order.push('done');
+        return Promise.reject(new Error('redis down'));
+      });
+      const { consumer, emitEvent, onProcess } = leaseConsumer({
+        acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
+        markIdempotencyDone,
+      });
+      onProcess.mockImplementation(() => {
+        order.push('process');
+      });
+
+      await expect(
+        consumer.handleRawMessage('covenant.test.events.v1', raw),
+      ).resolves.toBe('processed');
+      expect(order).toEqual(['process', 'done']);
+      expect(emitEvent).toHaveBeenCalledWith(
+        'warn',
+        expect.stringContaining(eventId),
+        expect.objectContaining({ errorCode: 'KAFKA_IDEMPOTENCY_DONE_FAILED' }),
       );
     });
   });

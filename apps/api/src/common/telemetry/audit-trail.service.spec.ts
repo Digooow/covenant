@@ -79,6 +79,7 @@ describe('AuditTrailService', () => {
     const crypto = new CryptoService(configMock);
     const redisMock = {
       getSetMembers: jest.fn().mockResolvedValue([]),
+      removeSetMembers: jest.fn().mockResolvedValue(undefined),
       delKeys: jest.fn().mockResolvedValue(0),
     } as unknown as RedisService;
     const sessionService = new SessionService(redisMock, crypto, configMock);

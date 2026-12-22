@@ -18,6 +18,7 @@ import {
 } from './auth-storage.ports';
 import {
   accountSessionsKey,
+  deleteIndexedSession,
   loadAccountSessions,
   sessionKey,
 } from './session-index.util';
@@ -224,12 +225,11 @@ export class SessionService {
     if (!rawSid || rawSid.length < 20) {
       return;
     }
-    const key = sessionKey(this.crypto.sha256Hex(rawSid));
-    const revoked = this.revocations
-      ? await this.redis.getJson<ActiveRedisSession>(key)
-      : null;
-    await this.redis.delKeys(key);
-    if (revoked) {
+    const revoked = await deleteIndexedSession<ActiveRedisSession>(
+      this.redis,
+      this.crypto.sha256Hex(rawSid),
+    );
+    if (revoked && this.revocations) {
       await this.announceFamilyEndIfLast(revoked);
     }
   }

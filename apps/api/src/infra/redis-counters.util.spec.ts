@@ -1,9 +1,12 @@
 import type Redis from 'ioredis';
 import type { TelemetryMetricsPort } from '../common/telemetry/telemetry.port';
 import {
+  acquireIdempotencyLease,
+  commitIdempotencyDone,
   evalIncrementByWithTtl,
   evalIncrementWithTtl,
   evalThrottle,
+  idempotencyLeaseKey,
   idempotencyLockKey,
   traceRedisOperation,
 } from './redis-counters.util';
@@ -16,6 +19,51 @@ function clientReturning(value: unknown) {
 describe('redis-counters.util', () => {
   it('monta a chave de idempotência por grupo e evento', () => {
     expect(idempotencyLockKey('grp', 'evt')).toBe('idemp:grp:evt');
+    expect(idempotencyLeaseKey('grp', 'evt')).toBe('idemp:lease:grp:evt');
+  });
+
+  it('adquire o lease com Lua sobre as chaves concluído e lease', async () => {
+    const granted = clientReturning(1);
+    await expect(
+      acquireIdempotencyLease(granted.client, 'grp', 'evt', 0),
+    ).resolves.toBe(true);
+    expect(granted.evalMock).toHaveBeenCalledWith(
+      expect.stringContaining("'NX'"),
+      2,
+      'idemp:grp:evt',
+      'idemp:lease:grp:evt',
+      '1',
+    );
+    const denied = clientReturning(0);
+    await expect(
+      acquireIdempotencyLease(denied.client, 'grp', 'evt', 120),
+    ).resolves.toBe(false);
+  });
+
+  it('grava o marcador concluído e apaga o lease numa transação', async () => {
+    const pipeline = {
+      set: jest.fn(),
+      del: jest.fn(),
+      exec: jest.fn().mockResolvedValue([
+        [null, 'OK'],
+        [null, 1],
+      ]),
+    };
+    const client = { multi: jest.fn(() => pipeline) } as unknown as Redis;
+
+    await commitIdempotencyDone(client, 'grp', 'evt');
+
+    expect(pipeline.set).toHaveBeenCalledWith(
+      'idemp:grp:evt',
+      '1',
+      'EX',
+      86_400,
+    );
+    expect(pipeline.del).toHaveBeenCalledWith('idemp:lease:grp:evt');
+    pipeline.exec.mockResolvedValueOnce([[new Error('falhou'), null]]);
+    await expect(commitIdempotencyDone(client, 'grp', 'evt')).rejects.toThrow(
+      'falhou',
+    );
   });
 
   it('executa direto sem telemetria e com span quando há telemetria', async () => {

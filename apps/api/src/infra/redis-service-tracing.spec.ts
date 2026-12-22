@@ -97,7 +97,9 @@ describe('RedisService — spans de telemetria', () => {
     fakeClient.get.mockResolvedValueOnce('{"a":1}');
     fakeClient.set.mockResolvedValue('OK');
     fakeClient.smembers.mockResolvedValueOnce([]);
-    fakeClient.eval.mockResolvedValueOnce([1, 60, 0, 0]);
+    fakeClient.eval
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce([1, 60, 0, 0]);
 
     await service.addToSetWithTtl('s', 'm', 60);
     await service.getSetMembers('s');
@@ -113,7 +115,7 @@ describe('RedisService — spans de telemetria', () => {
       'redis.srem',
       'redis.get',
       'redis.setex',
-      'redis.setnx',
+      'redis.eval.idempotency_acquire',
       'redis.eval.throttle',
     ]);
   });

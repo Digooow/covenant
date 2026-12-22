@@ -33,10 +33,13 @@ import type {
 } from '../modules/auth/auth-storage.ports';
 import { PROMOTE_SESSION_LUA_SCRIPT } from './redis-lua.scripts';
 import {
+  IDEMPOTENCY_LEASE_TTL_SEC,
+  acquireIdempotencyLease,
+  commitIdempotencyDone,
   evalIncrementByWithTtl,
   evalIncrementWithTtl,
   evalThrottle,
-  idempotencyLockKey,
+  idempotencyLeaseKey,
   traceRedisOperation,
 } from './redis-counters.util';
 
@@ -187,23 +190,29 @@ export class RedisService
     await this.setStringEx(key, ttlSeconds, JSON.stringify(value));
   }
 
+  /** Falso se o evento já foi concluído ou se outro consumidor tem o lease. */
   async acquireIdempotencyLock(
     consumerGroup: string,
     eventId: string,
-    ttlSeconds = 86400,
+    leaseTtlSeconds = IDEMPOTENCY_LEASE_TTL_SEC,
   ): Promise<boolean> {
-    return this.setStringNxEx(
-      idempotencyLockKey(consumerGroup, eventId),
-      ttlSeconds,
-      '1',
+    return this.runCommand('eval.idempotency_acquire', (client) =>
+      acquireIdempotencyLease(client, consumerGroup, eventId, leaseTtlSeconds),
     );
   }
 
+  async markIdempotencyDone(group: string, eventId: string): Promise<void> {
+    await this.runCommand('multi.idempotency_done', (client) =>
+      commitIdempotencyDone(client, group, eventId),
+    );
+  }
+
+  /** Solta só o lease: o marcador "concluído" nunca é apagado aqui. */
   async releaseIdempotencyLock(
     consumerGroup: string,
     eventId: string,
   ): Promise<void> {
-    await this.delKeys(idempotencyLockKey(consumerGroup, eventId));
+    await this.delKeys(idempotencyLeaseKey(consumerGroup, eventId));
   }
 
   async incrementCounterWithTtl(

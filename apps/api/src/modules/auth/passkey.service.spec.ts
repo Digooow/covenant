@@ -251,10 +251,18 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
       challenge: 'challenge-123',
       expectedAccountId: null,
     });
+    const getJson = jest.fn((key: string) => {
+      const raw = redisStore.get(key);
+      return Promise.resolve(
+        raw === undefined ? null : (JSON.parse(raw) as unknown),
+      );
+    });
     const redisMock = {
       consumeJson,
       setJsonEx,
+      getJson,
       addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
+      removeSetMembers: jest.fn().mockResolvedValue(undefined),
       delKeys,
     } as unknown as RedisService;
 

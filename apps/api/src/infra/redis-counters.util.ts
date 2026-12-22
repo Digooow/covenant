@@ -1,7 +1,12 @@
 import type Redis from 'ioredis';
 import type { TelemetryMetricsPort } from '../common/telemetry/telemetry.port';
-import { type ThrottleRecord, toThrottleRecord } from './redis-client.util';
 import {
+  type ThrottleRecord,
+  assertPipelineSucceeded,
+  toThrottleRecord,
+} from './redis-client.util';
+import {
+  ACQUIRE_IDEMPOTENCY_LEASE_LUA_SCRIPT,
   INCRBY_WITH_TTL_LUA_SCRIPT,
   INCR_WITH_TTL_LUA_SCRIPT,
   THROTTLE_LUA_SCRIPT,
@@ -9,11 +14,62 @@ import {
 
 const MIN_THROTTLE_TTL_MS = 1000;
 
+/**
+ * Lease curto enquanto um consumidor processa o evento: se o processo cair no
+ * meio, o lease expira e a reentrega volta a processar (at-least-once).
+ */
+export const IDEMPOTENCY_LEASE_TTL_SEC = 120;
+/** Marcador gravado só depois do processamento concluído (ou DLQ). */
+export const IDEMPOTENCY_DONE_TTL_SEC = 86_400;
+
+/** Chave do marcador "concluído" (mesma chave do lock antigo de 24 h). */
 export function idempotencyLockKey(
   consumerGroup: string,
   eventId: string,
 ): string {
   return `idemp:${consumerGroup}:${eventId}`;
+}
+
+export function idempotencyLeaseKey(
+  consumerGroup: string,
+  eventId: string,
+): string {
+  return `idemp:lease:${consumerGroup}:${eventId}`;
+}
+
+export async function acquireIdempotencyLease(
+  client: Redis,
+  consumerGroup: string,
+  eventId: string,
+  leaseTtlSeconds: number,
+): Promise<boolean> {
+  const rawResult = await client.eval(
+    ACQUIRE_IDEMPOTENCY_LEASE_LUA_SCRIPT,
+    2,
+    idempotencyLockKey(consumerGroup, eventId),
+    idempotencyLeaseKey(consumerGroup, eventId),
+    String(Math.max(1, leaseTtlSeconds)),
+  );
+  return Number(rawResult) === 1;
+}
+
+/** MULTI: grava o marcador "concluído" e apaga o lease na mesma transação. */
+export async function commitIdempotencyDone(
+  client: Redis,
+  consumerGroup: string,
+  eventId: string,
+  doneTtlSeconds = IDEMPOTENCY_DONE_TTL_SEC,
+): Promise<void> {
+  const pipeline = client.multi();
+  pipeline.set(
+    idempotencyLockKey(consumerGroup, eventId),
+    '1',
+    'EX',
+    doneTtlSeconds,
+  );
+  pipeline.del(idempotencyLeaseKey(consumerGroup, eventId));
+  const results = await pipeline.exec();
+  assertPipelineSucceeded(results, 'idempotency_done');
 }
 
 export function traceRedisOperation<T>(

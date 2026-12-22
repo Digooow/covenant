@@ -35,6 +35,8 @@ interface FakeRedisClient {
 const pipeline = {
   sadd: jest.fn(),
   expire: jest.fn(),
+  set: jest.fn(),
+  del: jest.fn(),
   exec: jest.fn().mockResolvedValue([]),
 };
 
@@ -289,9 +291,9 @@ describe('RedisService — conjuntos, locks e contadores', () => {
     expect(client.srem).toHaveBeenCalledWith('s', 'sid-1');
   });
 
-  it('usa a mesma chave para adquirir e liberar o lock de idempotência', async () => {
+  it('adquire o lease de forma atômica e o libera sem apagar o marcador concluído', async () => {
     const { service, client } = createService();
-    client.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+    client.eval.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
 
     await expect(
       service.acquireIdempotencyLock('emails', 'evt-1'),
@@ -301,23 +303,52 @@ describe('RedisService — conjuntos, locks e contadores', () => {
     ).resolves.toBe(false);
     await service.releaseIdempotencyLock('emails', 'evt-1');
 
-    expect(client.set).toHaveBeenNthCalledWith(
+    expect(client.eval).toHaveBeenNthCalledWith(
       1,
-      'idemp:emails:evt-1',
-      '1',
-      'EX',
-      86400,
-      'NX',
-    );
-    expect(client.set).toHaveBeenNthCalledWith(
+      expect.stringContaining("redis.call('EXISTS', KEYS[1])"),
       2,
       'idemp:emails:evt-1',
+      'idemp:lease:emails:evt-1',
+      '120',
+    );
+    expect(client.eval).toHaveBeenNthCalledWith(
+      2,
+      expect.any(String),
+      2,
+      'idemp:emails:evt-1',
+      'idemp:lease:emails:evt-1',
+      '60',
+    );
+    expect(client.del).toHaveBeenCalledWith('idemp:lease:emails:evt-1');
+    expect(client.del).not.toHaveBeenCalledWith('idemp:emails:evt-1');
+  });
+
+  it('grava o marcador concluído de 24 h e apaga o lease na mesma transação', async () => {
+    const { service, client } = createService();
+    pipeline.exec.mockResolvedValueOnce([
+      [null, 'OK'],
+      [null, 1],
+    ]);
+
+    await service.markIdempotencyDone('emails', 'evt-1');
+
+    expect(client.multi).toHaveBeenCalled();
+    expect(pipeline.set).toHaveBeenCalledWith(
+      'idemp:emails:evt-1',
       '1',
       'EX',
-      60,
-      'NX',
+      86_400,
     );
-    expect(client.del).toHaveBeenCalledWith('idemp:emails:evt-1');
+    expect(pipeline.del).toHaveBeenCalledWith('idemp:lease:emails:evt-1');
+  });
+
+  it('propaga falha da transação do marcador concluído', async () => {
+    const { service } = createService();
+    pipeline.exec.mockResolvedValueOnce(null);
+
+    await expect(
+      service.markIdempotencyDone('emails', 'evt-1'),
+    ).rejects.toThrow('idempotency_done');
   });
 
   it('incrementa contadores pelo script Lua atômico', async () => {

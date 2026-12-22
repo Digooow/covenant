@@ -95,3 +95,18 @@ redis.call('DEL', KEYS[1])
 redis.call('SREM', KEYS[3], ARGV[3])
 return 1
 `;
+
+/**
+ * KEYS[1] = marcador "concluído" (24 h), KEYS[2] = lease de processamento.
+ * Atômico: nega se o evento já foi concluído ou se outro consumidor detém o
+ * lease; senão grava o lease curto e libera o processamento.
+ */
+export const ACQUIRE_IDEMPOTENCY_LEASE_LUA_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 then
+  return 0
+end
+if redis.call('SET', KEYS[2], '1', 'EX', tonumber(ARGV[1]), 'NX') then
+  return 1
+end
+return 0
+`;

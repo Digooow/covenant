@@ -71,6 +71,7 @@ describe('Covenant API (e2e)', () => {
         }),
         addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
         getSetMembers: jest.fn().mockResolvedValue([]),
+        removeSetMembers: jest.fn().mockResolvedValue(undefined),
         getJson: jest.fn((key: string) => {
           const raw = sessionStore.get(key);
           return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
@@ -80,6 +81,7 @@ describe('Covenant API (e2e)', () => {
           return Promise.resolve();
         }),
         acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
+        markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
         incrementThrottle: jest.fn().mockResolvedValue({
           totalHits: 1,
           timeToExpire: 60,

@@ -82,7 +82,7 @@ function buildSessions() {
       state: 'AUTHENTICATED',
       mfaMethods: [],
     });
-  return { service, published, open, notifier };
+  return { service, published, open, notifier, values, indexes };
 }
 
 describe('SessionService revocation events (world sockets)', () => {
@@ -138,6 +138,33 @@ describe('SessionService revocation events (world sockets)', () => {
         accountId: ACCOUNT_ID,
         keepFamilyId: 'family-a',
       },
+    ]);
+  });
+
+  it('removes the revoked sid from the account index on logout', async () => {
+    const { service, open, indexes } = buildSessions();
+    const kept = await open('family-a');
+    const revoked = await open('family-b');
+
+    await service.revokeByRawSid(revoked.rawSid);
+
+    expect(indexes[`account_sessions:${ACCOUNT_ID}`]).toEqual([
+      kept.session.sidHash,
+    ]);
+  });
+
+  it('prunes index members whose session key already expired', async () => {
+    const { service, open, values, indexes } = buildSessions();
+    const expiredA = await open('family-a');
+    const expiredB = await open('family-a');
+    const alive = await open('family-b');
+    delete values[`sess:${expiredA.session.sidHash}`];
+    delete values[`sess:${expiredB.session.sidHash}`];
+
+    await service.revokeOtherSessionsForAccount(ACCOUNT_ID, 'family-b');
+
+    expect(indexes[`account_sessions:${ACCOUNT_ID}`]).toEqual([
+      alive.session.sidHash,
     ]);
   });
 

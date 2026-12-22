@@ -66,6 +66,7 @@ function createInMemoryRedisMock(kv: Map<string, string>) {
     }),
     addToSetWithTtl: jest.fn().mockResolvedValue(undefined),
     getSetMembers: jest.fn().mockResolvedValue([]),
+    removeSetMembers: jest.fn().mockResolvedValue(undefined),
     getJson: jest.fn((key: string) => {
       const raw = kv.get(key);
       return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
@@ -75,6 +76,7 @@ function createInMemoryRedisMock(kv: Map<string, string>) {
       return Promise.resolve();
     }),
     acquireIdempotencyLock: jest.fn().mockResolvedValue(true),
+    markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
     incrementThrottle: jest.fn().mockResolvedValue({
       totalHits: 1,
       timeToExpire: 60,

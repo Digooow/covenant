@@ -43,6 +43,7 @@ describe('EmailNotificationsConsumerService', () => {
       { publishDlq } as unknown as KafkaService,
       {
         acquireIdempotencyLock,
+        markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
         releaseIdempotencyLock,
         incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
       } as unknown as RedisService,
@@ -132,6 +133,7 @@ describe('EmailNotificationsConsumerService', () => {
       { publishDlq: jest.fn() } as unknown as KafkaService,
       {
         acquireIdempotencyLock,
+        markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
         releaseIdempotencyLock,
         incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
       } as unknown as RedisService,

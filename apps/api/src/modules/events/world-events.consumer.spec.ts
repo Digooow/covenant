@@ -28,7 +28,10 @@ describe('WorldEventsConsumerService idempotency & DLQ', () => {
 
     const consumer = new WorldEventsConsumerService(
       { publishDlq } as unknown as KafkaService,
-      { acquireIdempotencyLock } as unknown as RedisService,
+      {
+        acquireIdempotencyLock,
+        markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
+      } as unknown as RedisService,
       { broadcastGlobalEvent } as unknown as WorldGateway,
       { get: jest.fn(() => 'test') } as unknown as ConfigService<
         ApiEnvConfig,

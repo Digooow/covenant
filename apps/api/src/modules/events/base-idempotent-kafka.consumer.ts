@@ -12,11 +12,10 @@ import type { ApiEnvConfig } from '../../config/env.schema';
 import type { KafkaService } from '../../infra/kafka.service';
 import type { RedisService } from '../../infra/redis.service';
 import { KafkaConsumerBoot } from './kafka-consumer-boot';
+import { KafkaFailedAttemptsCounter } from './kafka-failed-attempts.counter';
 
 /** Falhas de `processEvent` por evento antes de mandá-lo para a DLQ. */
 export const KAFKA_MAX_PROCESS_ATTEMPTS = 5;
-const PROCESS_ATTEMPTS_TTL_SEC = 3600;
-const MAX_LOCAL_ATTEMPT_ENTRIES = 1_000;
 
 export interface IdempotentKafkaEvent {
   readonly eventId: string;
@@ -48,7 +47,7 @@ export abstract class BaseIdempotentKafkaConsumer<
 {
   private consumer: Consumer | null = null;
   private boot: KafkaConsumerBoot | null = null;
-  private readonly localFailedAttempts = new Map<string, number>();
+  private readonly failedAttempts = new KafkaFailedAttemptsCounter();
 
   protected constructor(
     protected readonly kafka: KafkaService,
@@ -135,8 +134,7 @@ export abstract class BaseIdempotentKafkaConsumer<
   }
 
   protected decodePayload(rawValue: string): unknown {
-    const parsed: unknown = JSON.parse(rawValue);
-    return parsed;
+    return JSON.parse(rawValue) as unknown;
   }
 
   protected abstract processEvent(event: TEvent): Promise<void> | void;
@@ -150,18 +148,16 @@ export abstract class BaseIdempotentKafkaConsumer<
       return 'dlq';
     }
 
-    const isFirstDelivery = await this.redis.acquireIdempotencyLock(
+    // Lease curto: se o processo cair no meio, ele expira e a reentrega volta.
+    const leaseAcquired = await this.redis.acquireIdempotencyLock(
       this.options.consumerGroupId,
       event.eventId,
     );
-    if (!isFirstDelivery) {
+    if (!leaseAcquired) {
       this.logger.emitEvent(
         'debug',
         `${this.options.duplicateLogPrefix}: ${event.eventId}`,
-        {
-          context: this.options.contextName,
-          traceId: event.traceId,
-        },
+        { context: this.options.contextName, traceId: event.traceId },
       );
       return 'duplicate';
     }
@@ -180,7 +176,6 @@ export abstract class BaseIdempotentKafkaConsumer<
     rawValue: string,
   ): Promise<TEvent | null> {
     const dlqPayload = this.dlqPayloadFor(rawValue);
-
     let decoded: unknown;
     try {
       decoded = this.decodePayload(rawValue);
@@ -209,10 +204,10 @@ export abstract class BaseIdempotentKafkaConsumer<
   }
 
   /**
-   * Uma mensagem que sempre falha travava a partição: o erro voltava ao
-   * kafkajs, que reentregava o mesmo offset para sempre. Depois de
-   * KAFKA_MAX_PROCESS_ATTEMPTS falhas o evento vai para a DLQ e o lock de
-   * idempotência fica, então reentregas viram `duplicate`.
+   * Uma mensagem que sempre falha travava a partição. Depois de
+   * KAFKA_MAX_PROCESS_ATTEMPTS falhas o evento vai para a DLQ e recebe o
+   * marcador "concluído", então reentregas viram `duplicate`. O marcador só é
+   * gravado depois do sucesso (ou da DLQ); erro transitório solta o lease.
    */
   private async executeWithIdempotencyRollback(
     event: TEvent,
@@ -222,8 +217,6 @@ export abstract class BaseIdempotentKafkaConsumer<
     const attemptKey = `kafka_attempts:${this.options.consumerGroupId}:${event.eventId}`;
     try {
       await this.processEvent(event);
-      this.localFailedAttempts.delete(attemptKey);
-      return 'processed';
     } catch (error) {
       const attempts = await this.countFailedAttempt(event, attemptKey);
       if (attempts < KAFKA_MAX_PROCESS_ATTEMPTS) {
@@ -241,40 +234,43 @@ export abstract class BaseIdempotentKafkaConsumer<
         await this.releaseLock(event);
         throw dlqError;
       }
-      this.localFailedAttempts.delete(attemptKey);
-      return 'dlq';
+      return this.finishEvent(event, attemptKey, 'dlq');
     }
+    return this.finishEvent(event, attemptKey, 'processed');
   }
 
-  private async countFailedAttempt(
+  private async finishEvent(
+    event: TEvent,
+    attemptKey: string,
+    outcome: KafkaConsumeOutcome,
+  ): Promise<KafkaConsumeOutcome> {
+    this.failedAttempts.forget(attemptKey);
+    try {
+      await this.redis.markIdempotencyDone(
+        this.options.consumerGroupId,
+        event.eventId,
+      );
+    } catch (error) {
+      // O efeito já aconteceu: relançar reentregaria e duplicaria. Sem o
+      // marcador, o lease expira e uma reentrega tardia pode reprocessar.
+      this.warnEvent(
+        `Marcador de idempotência não gravado para ${event.eventId}: ${formatUnknownError(error)}`,
+        'KAFKA_IDEMPOTENCY_DONE_FAILED',
+      );
+    }
+    return outcome;
+  }
+
+  private countFailedAttempt(
     event: TEvent,
     attemptKey: string,
   ): Promise<number> {
-    try {
-      const count = await this.redis.incrementCounterWithTtl(
-        attemptKey,
-        PROCESS_ATTEMPTS_TTL_SEC,
-      );
-      this.localFailedAttempts.delete(attemptKey);
-      return count;
-    } catch (error) {
+    return this.failedAttempts.increment(this.redis, attemptKey, (error) =>
       this.warnEvent(
         `Redis retry counter unavailable; using local fallback for ${event.eventId}: ${formatUnknownError(error)}`,
         'KAFKA_RETRY_COUNTER_FALLBACK',
-      );
-      return this.incrementLocalAttempt(attemptKey);
-    }
-  }
-
-  private incrementLocalAttempt(attemptKey: string): number {
-    const next = (this.localFailedAttempts.get(attemptKey) ?? 0) + 1;
-    this.localFailedAttempts.delete(attemptKey);
-    if (this.localFailedAttempts.size >= MAX_LOCAL_ATTEMPT_ENTRIES) {
-      const oldest = this.localFailedAttempts.keys().next().value;
-      if (oldest !== undefined) this.localFailedAttempts.delete(oldest);
-    }
-    this.localFailedAttempts.set(attemptKey, next);
-    return next;
+      ),
+    );
   }
 
   private releaseLock(event: TEvent): Promise<void> {

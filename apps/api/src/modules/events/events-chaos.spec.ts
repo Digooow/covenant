@@ -221,6 +221,8 @@ describe('Events Chaos & Concurrency Resilience', () => {
         return Promise.resolve();
       }),
       incrementCounterWithTtl: jest.fn().mockResolvedValue(1),
+      // Concluído: a chave continua em `locks`, então a reentrega vira duplicate.
+      markIdempotencyDone: jest.fn().mockResolvedValue(undefined),
     } as unknown as RedisService;
 
     let failFirstSend = true;

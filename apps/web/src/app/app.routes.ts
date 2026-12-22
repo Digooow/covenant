@@ -1,5 +1,5 @@
 import { type Route, type Routes } from '@angular/router';
-import { adminGuard, devkitGuard } from './core/guards/admin.guard';
+import { adminGuard, bookModeratorGuard, devkitGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { WORLD_GAME_ROUTE } from './core/stores/world-session.store';
 import type { UnderConstructionModuleId } from './features/under-construction/under-construction.data';
@@ -73,6 +73,15 @@ export const routes: Routes = [
         path: 'escrever',
         title: 'Escrever livro — Covenant',
         loadComponent: loadBookEditor,
+      },
+      {
+        path: 'moderacao',
+        title: 'Moderação de livros — Covenant',
+        canActivate: [bookModeratorGuard],
+        loadComponent: () =>
+          import('./features/books/books-moderation-page.component').then(
+            (m) => m.BooksModerationPageComponent,
+          ),
       },
       {
         path: ':bookId',

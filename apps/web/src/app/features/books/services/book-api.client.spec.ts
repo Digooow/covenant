@@ -127,6 +127,21 @@ describe('BookApiClient', () => {
     await expect(reportP).resolves.toMatchObject({
       message: 'Denúncia registrada para análise da moderação.',
     });
+
+    const queueP = firstValueFrom(client.listModerationQueue(12, 0));
+    const queueReq = httpMock.expectOne('/api/v1/books/moderation/queue?limit=12&offset=0');
+    expect(queueReq.request.method).toBe('GET');
+    queueReq.flush({ items: [], total: 0, limit: 12, offset: 0 });
+    await expect(queueP).resolves.toMatchObject({ total: 0 });
+
+    const modP = firstValueFrom(
+      client.moderateBook(BOOK_ID, { action: 'approve', note: 'Revisado' }),
+    );
+    const modReq = httpMock.expectOne(`/api/v1/books/moderation/${BOOK_ID}`);
+    expect(modReq.request.method).toBe('POST');
+    expect(modReq.request.body).toEqual({ action: 'approve', note: 'Revisado' });
+    modReq.flush(detail);
+    await expect(modP).resolves.toMatchObject({ bookId: BOOK_ID });
   });
 
   it('rejects invalid book detail payloads via Zod', async () => {

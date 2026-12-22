@@ -13,7 +13,7 @@ import {
   flushInitialRequests,
   resetBrowserPreferencesState,
 } from '../../testing/test-fixtures.spec-helper';
-import { devkitGuard } from './admin.guard';
+import { bookModeratorGuard, devkitGuard } from './admin.guard';
 
 async function setupShellWithPolicy(unlockGameFeaturesWithoutLogin: boolean) {
   resetBrowserPreferencesState();
@@ -113,6 +113,35 @@ describe('Shell footer visibility and Devkit dev/admin gating', () => {
     expect(
       TestBed.runInInjectionContext(() => devkitGuard({} as never, { url: '/devkit' } as never)),
     ).toBe(true);
+  });
+
+  it('allows bookModeratorGuard only for MODERATOR and ADMIN roles', async () => {
+    const { router, httpMock } = await setupShellWithPolicy(false);
+    const auth = TestBed.inject(AuthStore);
+
+    for (const [role, expected] of [
+      ['PLAYER', '/inicio'],
+      ['MODERATOR', true],
+      ['ADMIN', true],
+    ] as const) {
+      void auth.restoreSession();
+      flushInitialRequests(httpMock, {
+        authenticated: true,
+        account: createAccountFixture({ role }),
+      });
+      httpMock
+        .match((req) => req.url.startsWith('/api/v1/characters'))
+        .forEach((req) => req.flush({ items: [], total: 0, limit: 20, offset: 0 }));
+
+      const result = TestBed.runInInjectionContext(() =>
+        bookModeratorGuard({} as never, { url: '/biblioteca/moderacao' } as never),
+      );
+      if (expected === true) {
+        expect(result).toBe(true);
+      } else {
+        expect(router.serializeUrl(result as ReturnType<Router['createUrlTree']>)).toBe(expected);
+      }
+    }
   });
 
   it('unlocks Devkit IA in topbar and modules menu when dev policy is active', async () => {

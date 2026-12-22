@@ -27,7 +27,7 @@ const SHELF_TABS: readonly { readonly scope: BookShelfScope; readonly label: str
 })
 export class BooksLibraryPageComponent {
   readonly store = inject(BooksStore);
-  private readonly auth = inject(AuthStore);
+  readonly auth = inject(AuthStore);
   readonly tabs = SHELF_TABS;
 
   readonly page = computed(() => {

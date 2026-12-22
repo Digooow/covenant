@@ -128,4 +128,47 @@ test.describe('Admin, Biblioteca e Voo Livre E2E', () => {
     expect(bff.worldMoves).toHaveLength(movesBefore);
     expect(bff.consoleErrors).toEqual([]);
   });
+
+  test('blocks PLAYER from /biblioteca/moderacao and lets ADMIN approve pending books', async ({
+    page,
+    bff,
+  }) => {
+    await loginAs(page, bff.baseUrl, 'kael@covenant.dev');
+    await page.goto(`${bff.baseUrl}/biblioteca/moderacao`, { waitUntil: 'domcontentloaded' });
+    await expect(page).not.toHaveURL(/\/biblioteca\/moderacao$/);
+
+    await switchToAccount(page, 'admin@covenant.dev', 'WardenAdmin');
+    await page.goto(`${bff.baseUrl}/biblioteca`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'Moderação' }).click();
+    await expect(page).toHaveURL(/\/biblioteca\/moderacao$/);
+    await expect(page.locator('#main-heading')).toContainText('Fila de Moderação');
+    await expect(page.getByText('Crônica da Muralha')).toBeVisible();
+    await expect(page.getByText('2 denúncias')).toBeVisible();
+
+    const screenshotDir = process.env['COV_SCREENSHOT_DIR'];
+    await page.setViewportSize({ width: 1440, height: 900 });
+    if (screenshotDir) {
+      await page.screenshot({
+        path: `${screenshotDir}/books-moderation-1440.png`,
+        fullPage: true,
+      });
+    }
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > globalThis.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    if (screenshotDir) {
+      await page.screenshot({
+        path: `${screenshotDir}/books-moderation-375.png`,
+        fullPage: true,
+      });
+    }
+
+    await page.getByRole('button', { name: 'Aprovar' }).click();
+    await expect(page.getByText('Livro aprovado e publicado na biblioteca.')).toBeVisible();
+    await expect(page.getByText('Nenhum livro aguardando moderação.')).toBeVisible();
+    expect(bff.consoleErrors).toEqual([]);
+  });
 });

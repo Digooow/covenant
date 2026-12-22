@@ -118,48 +118,165 @@ function handleAdminRoute(params: RouteParams): boolean {
   return true;
 }
 
+const MODERATION_SEED_ID = '990e8400-e29b-41d4-a716-446655440099';
+const seededModerationMaps = new WeakSet<Map<string, BookDetail>>();
+
+function buildBookDetail(
+  bookId: string,
+  title: string,
+  content: string,
+  overrides?: Partial<BookDetail>,
+): BookDetail {
+  const now = NOW();
+  return {
+    bookId,
+    title,
+    status: 'DRAFT',
+    moderationStatus: 'NOT_SUBMITTED',
+    moderationNote: null,
+    reportCount: 0,
+    excerpt: content.slice(0, 120),
+    wordCount: content.trim().split(/\s+/).filter(Boolean).length,
+    revision: 1,
+    authorCharacterName: null,
+    isOwner: true,
+    signedAt: null,
+    publishedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    content,
+    contentSha256: 'a'.repeat(64),
+    ...overrides,
+  };
+}
+
+function ensureModerationSeed(books: Map<string, BookDetail>): void {
+  if (seededModerationMaps.has(books)) {
+    return;
+  }
+  seededModerationMaps.add(books);
+  if (!books.has(MODERATION_SEED_ID)) {
+    books.set(
+      MODERATION_SEED_ID,
+      buildBookDetail(
+        MODERATION_SEED_ID,
+        'Crônica da Muralha',
+        'Relato extenso das sentinelas do norte aguardando aprovação da moderação.',
+        {
+          status: 'PUBLISHED',
+          moderationStatus: 'PENDING_REVIEW',
+          reportCount: 2,
+          authorCharacterName: 'Lyra Norte',
+          isOwner: false,
+          signedAt: NOW(),
+        },
+      ),
+    );
+  }
+}
+
+const MODERATION_PATCH_MAP = {
+  approve: { status: 'PUBLISHED', moderationStatus: 'APPROVED', reportCount: 0 },
+  reject: { status: 'PUBLISHED', moderationStatus: 'REJECTED' },
+  archive: { status: 'PUBLISHED', moderationStatus: 'ARCHIVED' },
+  return_to_draft: { status: 'DRAFT', moderationStatus: 'NOT_SUBMITTED' },
+} as const;
+
+function isQueuedForModeration(book: BookDetail): boolean {
+  if (book.status !== 'PUBLISHED') {
+    return false;
+  }
+  return (
+    book.moderationStatus === 'PENDING_REVIEW' ||
+    (book.moderationStatus === 'APPROVED' && book.reportCount > 0)
+  );
+}
+
+async function applyModerationDecision(params: RouteParams, bookId: string): Promise<void> {
+  const { req, res, books, readRequestBody, writeJson } = params;
+  const existing = books.get(bookId);
+  if (!existing) {
+    writeJson(res, 404, { message: 'Livro não encontrado.' });
+    return;
+  }
+  if (existing.status !== 'PUBLISHED') {
+    writeJson(res, 409, { message: 'Este livro não está elegível para essa ação.' });
+    return;
+  }
+  const body = JSON.parse((await readRequestBody(req)) || '{}') as {
+    action?: keyof typeof MODERATION_PATCH_MAP;
+    note?: string;
+  };
+  const patch = body.action ? MODERATION_PATCH_MAP[body.action] : MODERATION_PATCH_MAP.approve;
+  const updated: BookDetail = {
+    ...existing,
+    ...patch,
+    moderationNote: body.note ?? null,
+    updatedAt: NOW(),
+  };
+  books.set(existing.bookId, updated);
+  writeJson(res, 200, updated);
+}
+
+async function handleBooksModerationRoute(params: RouteParams): Promise<boolean> {
+  const { req, res, pathname, searchParams, books, writeJson } = params;
+  if (!pathname.startsWith('/api/v1/books/moderation/')) {
+    return false;
+  }
+  const cookie = req.headers.cookie ?? '';
+  if (!cookie.includes('covenant_session=e2e-admin-1')) {
+    writeJson(res, 403, { message: 'Forbidden' });
+    return true;
+  }
+  if (req.method === 'GET' && pathname === '/api/v1/books/moderation/queue') {
+    ensureModerationSeed(books);
+    const limit = Number(searchParams.get('limit') ?? '12');
+    const offset = Number(searchParams.get('offset') ?? '0');
+    const queue = [...books.values()].filter((book) => isQueuedForModeration(book));
+    writeJson(res, 200, {
+      items: queue.slice(offset, offset + limit),
+      total: queue.length,
+      limit,
+      offset,
+    });
+    return true;
+  }
+  const modMatch = /^\/api\/v1\/books\/moderation\/([^/]+)$/.exec(pathname);
+  if (req.method === 'POST' && modMatch?.[1]) {
+    await applyModerationDecision(params, modMatch[1]);
+    return true;
+  }
+  return false;
+}
+
+async function createE2eBookDraft(params: RouteParams): Promise<void> {
+  const { req, res, books, readRequestBody, writeJson } = params;
+  const body = JSON.parse((await readRequestBody(req)) || '{}') as {
+    title?: string;
+    content?: string;
+  };
+  const bookId = randomUUID();
+  const created = buildBookDetail(bookId, body.title ?? 'Crônica sem título', body.content ?? '');
+  books.set(bookId, created);
+  writeJson(res, 201, created);
+}
+
 async function handleBooksRoute(params: RouteParams): Promise<boolean> {
-  const { req, res, pathname, books, readRequestBody, writeJson } = params;
+  const { req, res, pathname, books, writeJson } = params;
   if (!pathname.startsWith('/api/v1/books')) {
     return false;
   }
+  if (await handleBooksModerationRoute(params)) {
+    return true;
+  }
   if (req.method === 'GET' && (pathname === '/api/v1/books' || pathname === '/api/v1/books/mine')) {
-    const items = [...books.values()].filter((b) =>
-      pathname.endsWith('/mine') ? true : b.status === 'PUBLISHED',
-    );
+    const isMine = pathname.endsWith('/mine');
+    const items = [...books.values()].filter((b) => isMine || b.status === 'PUBLISHED');
     writeJson(res, 200, { items, total: items.length, limit: 20, offset: 0 });
     return true;
   }
   if (req.method === 'POST' && pathname === '/api/v1/books') {
-    const body = JSON.parse((await readRequestBody(req)) || '{}') as {
-      title?: string;
-      content?: string;
-    };
-    const title = body.title ?? 'Crônica sem título';
-    const content = body.content ?? '';
-    const bookId = randomUUID();
-    const now = NOW();
-    const created: BookDetail = {
-      bookId,
-      title,
-      status: 'DRAFT',
-      moderationStatus: 'NOT_SUBMITTED',
-      moderationNote: null,
-      reportCount: 0,
-      excerpt: content.slice(0, 120),
-      wordCount: content.trim().split(/\s+/).filter(Boolean).length,
-      revision: 1,
-      authorCharacterName: null,
-      isOwner: true,
-      signedAt: null,
-      publishedAt: null,
-      createdAt: now,
-      updatedAt: now,
-      content,
-      contentSha256: 'a'.repeat(64),
-    };
-    books.set(bookId, created);
-    writeJson(res, 201, created);
+    await createE2eBookDraft(params);
     return true;
   }
   const idMatch = /^\/api\/v1\/books\/([^/]+)$/.exec(pathname);

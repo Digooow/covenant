@@ -1,0 +1,128 @@
+<section class="books-page" aria-labelledby="main-heading">
+  <a class="cov-btn cov-btn--ghost books-back" routerLink="/biblioteca">← Voltar à biblioteca</a>
+
+  <header class="cov-glass-card books-hero">
+    <div class="books-hero__copy">
+      <span class="cov-badge">MODERAÇÃO</span>
+      <h1 id="main-heading" tabindex="-1" covMainHeading class="books-hero__title">
+        Fila de Moderação
+      </h1>
+      <p class="books-hero__subtitle">
+        Revise livros enviados para publicação e obras denunciadas pela comunidade.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="cov-btn cov-btn--secondary mod-refresh"
+      [disabled]="store.queue().status === 'loading'"
+      (click)="store.loadQueue()"
+    >
+      Atualizar fila
+    </button>
+  </header>
+
+  @if (store.feedback(); as feedback) {
+    <output class="cov-glass-card mod-feedback" aria-live="polite">{{ feedback }}</output>
+  }
+  @if (store.actionError(); as errorMessage) {
+    <p class="cov-glass-card books-error mod-feedback" role="alert">{{ errorMessage }}</p>
+  }
+
+  @switch (store.queue().status) {
+    @case ('loading') {
+      <div class="cov-glass-card books-state" aria-busy="true" aria-label="Carregando fila">
+        <div class="books-skeleton"></div>
+        <div class="books-skeleton"></div>
+        <div class="books-skeleton"></div>
+      </div>
+    }
+    @case ('error') {
+      @if (store.queue(); as state) {
+        @if (state.status === 'error') {
+          <div class="cov-glass-card books-state" role="alert">
+            <p class="books-state__msg">{{ state.message }}</p>
+            <button type="button" class="cov-btn cov-btn--secondary" (click)="store.loadQueue()">
+              Tentar novamente
+            </button>
+          </div>
+        }
+      }
+    }
+    @case ('success') {
+      @if (store.page(); as current) {
+        @if (current.items.length === 0) {
+          <div class="cov-glass-card books-state">
+            <p class="books-state__msg">Nenhum livro aguardando moderação.</p>
+          </div>
+        } @else {
+          <p class="mod-count">{{ current.total }} na fila</p>
+          <ul class="mod-list" aria-label="Livros aguardando moderação">
+            @for (book of current.items; track book.bookId) {
+              <li>
+                <cov-book-moderation-item
+                  [book]="book"
+                  [busy]="store.pendingBookId() === book.bookId"
+                  [anyPending]="store.pendingBookId() !== null"
+                  (actionRequested)="handleAction($event)"
+                />
+              </li>
+            }
+          </ul>
+          @if (store.hasPrevious() || store.hasNext()) {
+            <nav class="mod-pager" aria-label="Paginação da fila de moderação">
+              <button
+                type="button"
+                class="cov-btn cov-btn--ghost mod-refresh"
+                [disabled]="!store.hasPrevious()"
+                (click)="store.paginate(-1)"
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                class="cov-btn cov-btn--ghost mod-refresh"
+                [disabled]="!store.hasNext()"
+                (click)="store.paginate(1)"
+              >
+                Próxima
+              </button>
+            </nav>
+          }
+        }
+      }
+    }
+  }
+
+  <dialog
+    #confirmDialog
+    class="cov-dialog mod-dialog"
+    covDialogLightDismiss
+    aria-labelledby="mod-confirm-title"
+    (close)="onDialogClosed()"
+  >
+    <div class="cov-dialog__card">
+      <header class="cov-dialog__header">
+        <h2 id="mod-confirm-title" class="cov-dialog__title">{{ confirmTitle() }}</h2>
+      </header>
+      <div class="cov-dialog__body">
+        <p class="books-state__msg">{{ confirmDescription() }}</p>
+      </div>
+      <footer class="cov-dialog__footer">
+        <button
+          type="button"
+          class="cov-btn cov-btn--ghost mod-refresh"
+          (click)="cancelConfirm()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="cov-btn cov-btn--danger mod-refresh"
+          (click)="confirmPendingAction()"
+        >
+          Confirmar
+        </button>
+      </footer>
+    </div>
+  </dialog>
+</section>

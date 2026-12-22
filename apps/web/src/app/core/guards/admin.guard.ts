@@ -8,5 +8,8 @@ function guardOrRedirectHome(isAllowed: (auth: AuthStore) => boolean): GuardResu
 
 export const adminGuard: CanActivateFn = () => guardOrRedirectHome((auth) => auth.isAdmin());
 
+export const bookModeratorGuard: CanActivateFn = () =>
+  guardOrRedirectHome((auth) => auth.canModerateBooks());
+
 export const devkitGuard: CanActivateFn = () =>
   guardOrRedirectHome((auth) => auth.canAccessDevkit());

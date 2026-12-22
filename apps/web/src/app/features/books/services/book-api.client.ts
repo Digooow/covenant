@@ -8,6 +8,7 @@ import {
   type CreateBookDraftInput,
   type GenericMessageResponse,
   GenericMessageResponseSchema,
+  type ModerateBookInput,
   type ReportBookInput,
   type SignBookInput,
   type UpdateBookDraftInput,
@@ -65,5 +66,19 @@ export class BookApiClient {
     return this.http
       .post<unknown>(bookUrl(bookId, '/report'), input)
       .pipe(map((raw) => GenericMessageResponseSchema.parse(raw)));
+  }
+
+  listModerationQueue(limit: number, offset: number): Observable<BookListResponse> {
+    return this.http
+      .get<unknown>(`${BOOKS_ENDPOINT}/moderation/queue`, {
+        params: { limit: String(limit), offset: String(offset) },
+      })
+      .pipe(map((raw) => BookListResponseSchema.parse(raw)));
+  }
+
+  moderateBook(bookId: string, input: ModerateBookInput): Observable<BookDetail> {
+    return this.http
+      .post<unknown>(`${BOOKS_ENDPOINT}/moderation/${encodeURIComponent(bookId)}`, input)
+      .pipe(map(parseDetail));
   }
 }

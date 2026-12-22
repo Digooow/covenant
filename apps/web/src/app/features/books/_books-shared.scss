@@ -22,6 +22,7 @@
 
 .books-hero__copy {
   display: grid;
+  justify-items: start;
   gap: var(--game-space-2);
   max-inline-size: 40rem;
 }
@@ -39,6 +40,13 @@
   margin: 0;
   font-size: 0.9375rem;
   color: var(--game-ink-muted);
+}
+
+.books-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--game-space-2);
 }
 
 .books-state {

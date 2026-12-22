@@ -56,6 +56,10 @@ export class AuthStore implements OnDestroy {
   readonly isMfaPending = computed(() => this.sessionState() === 'MFA_PENDING');
   readonly isAuthenticated = computed(() => this.sessionState() === 'AUTHENTICATED');
   readonly isAdmin = computed(() => this.isAuthenticated() && this.account()?.role === 'ADMIN');
+  readonly canModerateBooks = computed(() => {
+    const role = this.account()?.role;
+    return this.isAuthenticated() && (role === 'MODERATOR' || role === 'ADMIN');
+  });
   readonly devFeaturesUnlocked = computed(() => this.accessPolicy.unlockGameFeaturesWithoutLogin);
   readonly canAccessDevkit = computed(() => this.devFeaturesUnlocked() || this.isAdmin());
   readonly canAccessProtectedFeatures = computed(

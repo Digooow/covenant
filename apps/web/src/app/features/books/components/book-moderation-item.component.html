@@ -1,0 +1,76 @@
+<article class="cov-glass-card mod-item" [attr.aria-busy]="busy()">
+  <header class="mod-item__header">
+    <div class="mod-item__heading">
+      <div class="mod-item__badges">
+        <span class="cov-badge">{{ statusLabel() }}</span>
+        @if (book().reportCount > 0) {
+          <span class="mod-item__reports">
+            {{ book().reportCount }} {{ book().reportCount === 1 ? 'denúncia' : 'denúncias' }}
+          </span>
+        }
+      </div>
+      <h2 class="mod-item__title">{{ book().title }}</h2>
+      <p class="mod-item__meta">
+        <span>{{ authorLabel() }}</span>
+        <span>{{ book().wordCount }} palavras</span>
+      </p>
+    </div>
+    <a class="cov-btn cov-btn--ghost mod-item__read" [routerLink]="['/biblioteca', book().bookId]">
+      Ler
+    </a>
+  </header>
+
+  <p class="mod-item__excerpt">{{ book().excerpt }}</p>
+
+  <div class="mod-item__note-field">
+    <label [attr.for]="'mod-note-' + book().bookId" class="mod-item__label">
+      Nota da moderação (opcional)
+    </label>
+    <textarea
+      [id]="'mod-note-' + book().bookId"
+      class="mod-item__textarea"
+      rows="2"
+      [maxLength]="noteMax"
+      [disabled]="controlsDisabled()"
+      [value]="note()"
+      (input)="updateNote($event)"
+      placeholder="Registre o motivo da decisão para histórico e aviso ao autor."
+    ></textarea>
+    <span class="mod-item__counter">{{ note().length }}/{{ noteMax }}</span>
+  </div>
+
+  <div class="mod-item__actions">
+    <button
+      type="button"
+      class="cov-btn cov-btn--primary mod-item__btn"
+      [disabled]="controlsDisabled()"
+      (click)="emitAction('approve')"
+    >
+      Aprovar
+    </button>
+    <button
+      type="button"
+      class="cov-btn cov-btn--secondary mod-item__btn"
+      [disabled]="controlsDisabled()"
+      (click)="emitAction('reject')"
+    >
+      Rejeitar
+    </button>
+    <button
+      type="button"
+      class="cov-btn cov-btn--ghost mod-item__btn"
+      [disabled]="controlsDisabled()"
+      (click)="emitAction('return_to_draft')"
+    >
+      Voltar a rascunho
+    </button>
+    <button
+      type="button"
+      class="cov-btn cov-btn--danger mod-item__btn"
+      [disabled]="controlsDisabled()"
+      (click)="emitAction('archive')"
+    >
+      Arquivar
+    </button>
+  </div>
+</article>

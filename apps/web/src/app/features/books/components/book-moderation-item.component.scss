@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.mod-item {
+  display: grid;
+  gap: var(--game-space-3);
+  min-inline-size: 0;
+  padding: var(--game-space-4);
+}
+
+.mod-item__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--game-space-3);
+  min-inline-size: 0;
+}
+
+.mod-item__heading {
+  display: grid;
+  gap: var(--game-space-2);
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.mod-item__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--game-space-2);
+}
+
+.mod-item__reports {
+  padding: 0.125rem var(--game-space-2);
+  border: 1px solid var(--game-hud-error-ink);
+  border-radius: var(--game-radius-pill);
+  color: var(--game-hud-error-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-item__title {
+  margin: 0;
+  font-family: var(--game-font-serif);
+  font-size: 1.125rem;
+  color: var(--game-ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.mod-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-3);
+  margin: 0;
+  color: var(--game-ink-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-item__read {
+  min-block-size: 2.75rem;
+  flex: 0 0 auto;
+}
+
+.mod-item__excerpt {
+  margin: 0;
+  color: var(--game-ink-primary);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.mod-item__note-field {
+  display: grid;
+  gap: var(--game-space-1);
+  min-inline-size: 0;
+}
+
+.mod-item__label {
+  color: var(--game-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.mod-item__textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--game-space-2);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-sm);
+  background: var(--game-panel-inset-bg);
+  color: var(--game-ink-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.mod-item__textarea:focus-visible {
+  outline: 2px solid var(--game-ring-focus);
+  outline-offset: 2px;
+}
+
+.mod-item__counter {
+  justify-self: end;
+  color: var(--game-ink-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-2);
+}
+
+.mod-item__btn {
+  min-block-size: 2.75rem;
+}
+
+.mod-item__btn:focus-visible,
+.mod-item__read:focus-visible {
+  outline: 2px solid var(--game-ring-focus);
+  outline-offset: 2px;
+}

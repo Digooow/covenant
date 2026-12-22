@@ -1,0 +1,46 @@
+@use './books-shared';
+
+.books-back {
+  justify-self: start;
+  min-block-size: 2.75rem;
+}
+
+.mod-refresh {
+  min-block-size: 2.75rem;
+}
+
+.mod-feedback {
+  display: block;
+  margin: 0;
+  padding: var(--game-space-3) var(--game-space-4);
+}
+
+.mod-count {
+  justify-self: start;
+  margin: 0;
+  padding: var(--game-space-1) var(--game-space-3);
+  border: 1px solid var(--game-border-subtle);
+  border-radius: var(--game-radius-pill);
+  background: var(--game-surface);
+  color: var(--game-ink-primary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-list {
+  display: grid;
+  gap: var(--game-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-pager {
+  display: flex;
+  justify-content: center;
+  gap: var(--game-space-3);
+}
+
+.mod-dialog {
+  inline-size: min(28rem, calc(100% - var(--game-space-4)));
+}

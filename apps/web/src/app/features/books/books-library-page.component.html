@@ -9,7 +9,12 @@
         Escreva, assine com seu personagem e publique livros que passam a existir no mundo.
       </p>
     </div>
-    <a class="cov-btn cov-btn--primary" routerLink="/biblioteca/escrever">Escrever livro</a>
+    <div class="books-hero__actions">
+      @if (auth.canModerateBooks()) {
+        <a class="cov-btn cov-btn--secondary" routerLink="/biblioteca/moderacao">Moderação</a>
+      }
+      <a class="cov-btn cov-btn--primary" routerLink="/biblioteca/escrever">Escrever livro</a>
+    </div>
   </header>
 
   <div class="books-tabs" role="tablist" aria-label="Estantes">

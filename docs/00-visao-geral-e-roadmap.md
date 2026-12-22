@@ -50,7 +50,7 @@ flowchart TB
 | **Tela Inicial (`/`) & Hub (`/inicio`)** | Permitido | Permitido | Recepção e acesso às áreas do jogo |
 | **Estúdio de Personagem — Prévia 3D (`/personagem`)** | Permitido (Rascunho Local) | Permitido (Persistência + Alocação) | Criação livre (*classless*) preservando rascunho até login |
 | **Assistente Devkit IA (`/devkit`)** | Bloqueado (`authGuard` + `devkitGuard`) | Permitido apenas para `ADMIN` (ou modo dev; Opt-in LGPD + HITL) | Execução controlada via LangGraph, orçamento Redis Lua e trilha `AuditLog` |
-| **Biblioteca (`/biblioteca`)** | Bloqueado (`authGuard`) | Permitido (Leitura, rascunho, assinatura e publicação) | Livros persistidos com revisão otimista no Postgres + MinIO/S3 |
+| **Biblioteca (`/biblioteca`, `/biblioteca/moderacao`)** | Bloqueado (`authGuard`) | Permitido (Leitura, rascunho, assinatura e publicação; `/moderacao` restrita a `MODERATOR`/`ADMIN`) | Livros persistidos com revisão otimista no Postgres + MinIO/S3 e fila de moderação |
 | **Exploração 3D (`/mundo/explorar`)** | Bloqueado (`authGuard`) | Ativo (Protótipo compartilhado `/ws/world-sync`) | Mundo persistente _Terras de Porto Alvor_ com terreno 10 km, biomas, Havok e `PerfHUD` |
 | **Ops Console Admin (`/admin`)** | Bloqueado (`authGuard` + `adminGuard`) | Permitido apenas para `ADMIN` (`ops:admin` + MFA) | Painel operacional com 6 abas, trilha `AuditLog` e telemetria RUM/world-perf |
 | **Mundo (`/mundo`) & Combate (`/combate`)** | Bloqueado (`authGuard`) | Em construção (preview de status) | Módulos de gameplay conectados ao estado persistente e `/ws/world` |

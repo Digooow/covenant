@@ -1,6 +1,7 @@
 import { type PlanarPoint } from './world-hex-grid';
 import { type WorldMapLayout, wrappedPlanarDelta } from './world-map-layout';
 import { sampleNaturalHeight, worldSpawnSite } from './world-terrain-field';
+import { sampleGridBiomeWeights } from './world-biome-grid';
 import { isolineDistance, periodicValueNoise } from './world-periodic-noise';
 
 export const WORLD_BIOMES = [
@@ -19,21 +20,6 @@ export type WorldBiome = (typeof WORLD_BIOMES)[number];
 export type BiomeWeights = Readonly<Record<WorldBiome, number>>;
 
 type Climate = readonly [moisture: number, ruggedness: number, heat: number];
-type ClimateNiche = readonly [moisture: number, ruggedness: number, heat: number, reach: number];
-
-export const BIOME_CLIMATE: Readonly<Record<WorldBiome, ClimateNiche>> = {
-  campo: [0.5, 0.4, 0.5, 0.05],
-  campoFlorido: [0.62, 0.3, 0.62, 0.01],
-  floresta: [0.92, 0.5, 0.4, 0.025],
-  bosque: [0.72, 0.5, 0.55, 0],
-  planicie: [0.3, 0.22, 0.45, 0],
-  capimAlto: [0.42, 0.12, 0.72, 0],
-  pantano: [0.98, 0.1, 0.5, -0.02],
-  pedreira: [0.4, 0.95, 0.4, -0.02],
-  deserto: [0.06, 0.5, 0.85, -0.012],
-  vulcanico: [0.15, 0.95, 1, -0.04],
-};
-
 export const BIOME_FIELD = {
   LAYERS: [
     { CELL_M: 900, DETAIL_CELL_M: 300, SALT: 701, DETAIL_SALT: 709 },
@@ -47,6 +33,9 @@ export const BIOME_FIELD = {
   SPAWN_CALM_INNER_M: 80,
   SPAWN_CALM_OUTER_M: 210,
   SPAWN_CALM_WOBBLE_M: 55,
+  /** Campo vulcânico: centro em (aspereza, calor) dos ruídos antigos e faixa de entrada. */
+  VOLCANIC_NICHE: [0.95, 1],
+  VOLCANIC_RAMP: [0.25, 0.6],
 } as const;
 
 export const TRAIL_FIELD = {
@@ -128,37 +117,31 @@ function spawnCalm(layout: WorldMapLayout, point: PlanarPoint): number {
   return 1 - smoothstep(SPAWN_CALM_INNER_M, SPAWN_CALM_OUTER_M, distance);
 }
 
+/** Intensidade do campo vulcânico (0 a 1), independente do clima (pontos quentes). */
+export function sampleVolcanicField(layout: WorldMapLayout, point: PlanarPoint): number {
+  const [, ruggedness, heat] = sampleClimate(layout, point);
+  const [r, h] = BIOME_FIELD.VOLCANIC_NICHE;
+  const closeness = Math.exp(-BIOME_FIELD.SHARPNESS * ((ruggedness - r) ** 2 + (heat - h) ** 2));
+  return smoothstep(BIOME_FIELD.VOLCANIC_RAMP[0], BIOME_FIELD.VOLCANIC_RAMP[1], closeness);
+}
+
+/**
+ * Pesos dos biomas no ponto pelas leis de coerência (relevo → clima → bioma,
+ * docs/design-de-jogo/coerencia-bioma-relevo-clima.md). A borda entre biomas segue o clima
+ * com uma leve distorção de domínio; a praça e a faixa calma em volta continuam `campo`.
+ */
 export function sampleBiomeWeights(layout: WorldMapLayout, point: PlanarPoint): BiomeWeights {
-  const [moisture, ruggedness, heat] = sampleClimate(layout, point);
-  const sharpness = BIOME_FIELD.SHARPNESS;
-  const raw = new Float64Array(WORLD_BIOMES.length);
-  let total = 0;
-  for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
-    const biome = WORLD_BIOMES[i];
-    if (!biome) continue;
-    const [m, r, h, reach] = BIOME_CLIMATE[biome];
-    const dm = moisture - m;
-    const dr = ruggedness - r;
-    const dh = heat - h;
-    const value = Math.exp(-sharpness * (dm * dm + dr * dr + dh * dh - reach));
-    raw[i] = value;
-    total += value;
-  }
-  const invTotal = total > 0 ? 1 / total : 1;
+  const weights = sampleGridBiomeWeights(
+    layout,
+    warpedPoint(layout, point),
+    WORLD_BIOMES,
+    (probe) => sampleVolcanicField(layout, probe),
+  );
   const calm = spawnCalm(layout, point);
+  if (calm <= 0) return weights;
   const invCalm = 1 - calm;
-  const weights: Record<WorldBiome, number> = {
-    campo: (raw[0] ?? 0) * invTotal * invCalm + calm,
-    campoFlorido: (raw[1] ?? 0) * invTotal * invCalm,
-    floresta: (raw[2] ?? 0) * invTotal * invCalm,
-    bosque: (raw[3] ?? 0) * invTotal * invCalm,
-    planicie: (raw[4] ?? 0) * invTotal * invCalm,
-    capimAlto: (raw[5] ?? 0) * invTotal * invCalm,
-    pantano: (raw[6] ?? 0) * invTotal * invCalm,
-    pedreira: (raw[7] ?? 0) * invTotal * invCalm,
-    deserto: (raw[8] ?? 0) * invTotal * invCalm,
-    vulcanico: (raw[9] ?? 0) * invTotal * invCalm,
-  };
+  for (const biome of WORLD_BIOMES) weights[biome] *= invCalm;
+  weights.campo += calm;
   return weights;
 }
 

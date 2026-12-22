@@ -11,14 +11,11 @@ import {
   biomeRuleViolations,
   pickCoherentBiome,
 } from './world-biome-rules';
-import {
-  type ClimateSample,
-  latitudeTemperatureC,
-  sampleWorldClimate,
-} from './world-climate-field';
+import { coherentRuleWeights } from './world-biome-weights';
+import { CLIMATE_FIELD, type ClimateSample, latitudeTemperatureC } from './world-climate-field';
+import { type ClimateSite, sampleClimateSite } from './world-climate-grid';
 import { type PlanarPoint } from './world-hex-grid';
 import { getWorldMapLayout, worldPeriod } from './world-map-layout';
-import { sampleNaturalHeight } from './world-terrain-field';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const period = worldPeriod(layout);
@@ -26,35 +23,44 @@ const ALL_BIOMES = Object.keys(BIOME_RULES) as RuleBiome[];
 const FLAT: BiomeSiteContext = { slopeDeg: 2, volcanic: false, lowWetland: false };
 const TROPICAL: readonly RuleBiome[] = ['selva', 'mangue', 'mataSeca', 'capimAlto'];
 const TREED: readonly RuleBiome[] = ['floresta', 'bosque', 'selva', 'araucaria', 'taiga', 'mangue'];
-const SLOPE_PROBE_M = 3;
 
 function climate(temperatureC: number, moisture: number, extra: Partial<ClimateSample> = {}) {
   return { latDeg: 0, heightM: 20, seaDistanceM: 2_000, temperatureC, moisture, ...extra };
 }
 
-function siteAt(point: PlanarPoint, sample: ClimateSample): BiomeSiteContext {
-  const dx =
-    sampleNaturalHeight(layout, { x: point.x + SLOPE_PROBE_M, z: point.z }) -
-    sampleNaturalHeight(layout, { x: point.x - SLOPE_PROBE_M, z: point.z });
-  const dz =
-    sampleNaturalHeight(layout, { x: point.x, z: point.z + SLOPE_PROBE_M }) -
-    sampleNaturalHeight(layout, { x: point.x, z: point.z - SLOPE_PROBE_M });
-  const slopeDeg = (Math.atan(Math.hypot(dx, dz) / (2 * SLOPE_PROBE_M)) * 180) / Math.PI;
+function siteAt(sample: ClimateSite): BiomeSiteContext {
   return {
-    slopeDeg,
+    slopeDeg: sample.slopeDeg,
     volcanic: false,
     lowWetland: sample.heightM <= 1.5 && sample.moisture >= 0.75,
   };
 }
 
-function landGrid(step: number): { point: PlanarPoint; biome: RuleBiome; sample: ClimateSample }[] {
-  const cells: { point: PlanarPoint; biome: RuleBiome; sample: ClimateSample }[] = [];
+interface GridCell {
+  readonly point: PlanarPoint;
+  readonly sample: ClimateSite;
+  readonly biome: RuleBiome;
+  readonly dominant: RuleBiome;
+}
+
+function dominantRuleBiome(sample: ClimateSite): RuleBiome {
+  let best: RuleBiome = 'campo';
+  let bestWeight = -1;
+  for (const [biome, weight] of coherentRuleWeights({ site: sample, volcanic: 0 })) {
+    if (weight > bestWeight) [best, bestWeight] = [biome, weight];
+  }
+  return best;
+}
+
+function landGrid(step: number): GridCell[] {
+  const cells: GridCell[] = [];
   for (let z = -period.z / 2; z < period.z / 2; z += step) {
     for (let x = -period.x / 2; x < period.x / 2; x += step) {
       const point = { x, z };
-      const sample = sampleWorldClimate(layout, point);
+      const sample = sampleClimateSite(layout, point);
       if (sample.heightM < layout.waterLevelM) continue;
-      cells.push({ point, sample, biome: pickCoherentBiome(sample, siteAt(point, sample)) });
+      const biome = pickCoherentBiome(sample, siteAt(sample));
+      cells.push({ point, sample, biome, dominant: dominantRuleBiome(sample) });
     }
   }
   return cells;
@@ -93,8 +99,8 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
 
   it('sobe uma serra equatorial na ordem selva, mata fria, campo de altitude e gelo', () => {
     const order: RuleBiome[] = [];
-    for (let heightM = 0; heightM <= 2_400; heightM += 100) {
-      const temperatureC = latitudeTemperatureC(0) - heightM * 0.02;
+    for (let heightM = 0; heightM <= 4_000; heightM += 100) {
+      const temperatureC = latitudeTemperatureC(0) - heightM * CLIMATE_FIELD.LAPSE_C_PER_M;
       const pick = pickCoherentBiome(climate(temperatureC, 0.85, { heightM }), FLAT);
       if (order.at(-1) !== pick) order.push(pick);
     }
@@ -107,22 +113,27 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
   it('escolhe um bioma coerente em quase todo o mapa, sem tropical no frio nem mata no gelo', () => {
     const cells = landGrid(160);
     const broken = cells.filter(
-      ({ point, sample, biome }) =>
-        biomeRuleViolations(biome, sample, siteAt(point, sample)).length,
+      ({ sample, biome }) => biomeRuleViolations(biome, sample, siteAt(sample)).length,
+    );
+    const dominantBroken = cells.filter(
+      ({ sample, dominant }) => biomeRuleViolations(dominant, sample, siteAt(sample)).length,
     );
     expect(cells.length).toBeGreaterThan(500);
     expect(broken.length / cells.length).toBeLessThan(0.01);
-    for (const { sample, biome } of cells) {
-      if (sample.temperatureC < 16) expect(TROPICAL).not.toContain(biome);
-      if (sample.temperatureC < -8) expect(TREED).not.toContain(biome);
+    expect(dominantBroken.length / cells.length).toBeLessThan(0.03);
+    for (const { sample, biome, dominant } of cells) {
+      for (const pick of [biome, dominant]) {
+        if (sample.temperatureC < 16) expect(TROPICAL).not.toContain(pick);
+        if (sample.temperatureC < -8) expect(TREED).not.toContain(pick);
+      }
     }
   });
 
   it('nunca põe vizinhos proibidos lado a lado (deserto e pântano, gelo e mata)', () => {
     const step = 120;
     const cells = landGrid(step);
-    const byKey = new Map(cells.map((cell) => [`${cell.point.x}:${cell.point.z}`, cell.biome]));
-    for (const { point, biome } of cells) {
+    const byKey = new Map(cells.map((cell) => [`${cell.point.x}:${cell.point.z}`, cell.dominant]));
+    for (const { point, dominant: biome } of cells) {
       const east = byKey.get(`${point.x + step}:${point.z}`);
       const north = byKey.get(`${point.x}:${point.z + step}`);
       if (east) expect(areForbiddenNeighbors(biome, east)).toBe(false);

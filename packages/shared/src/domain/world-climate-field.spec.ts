@@ -7,9 +7,9 @@ import {
   latitudeTemperatureC,
   prevailingWindFromEast,
   reliefMoistureShift,
-  sampleWorldClimate,
   temperatureAt,
 } from './world-climate-field';
+import { sampleWorldClimate } from './world-climate-grid';
 import { worldPointForEarth } from './world-earth-map';
 import { getWorldMapLayout, worldPeriod } from './world-map-layout';
 import { sampleNaturalHeight } from './world-terrain-field';
@@ -51,7 +51,7 @@ describe('world-climate-field (temperatura e umidade do gerador)', () => {
   it('seca o lado da serra protegido do vento (sombra de chuva)', () => {
     const point = pointAtLatitude(45);
     const ridgeWest: HeightSampler = (probe) =>
-      Math.abs(probe.x - (point.x - 500)) < 200 ? 30 : 0;
+      Math.abs(probe.x - (point.x - 500)) < 200 ? 300 : 0;
     const flat: HeightSampler = () => 0;
     expect(reliefMoistureShift(layout, point, ridgeWest)).toBeCloseTo(-CLIMATE_FIELD.SHADOW_MAX);
     expect(reliefMoistureShift(layout, point, flat)).toBe(0);

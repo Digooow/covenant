@@ -1,4 +1,4 @@
-import { type WorldBiome } from './world-biome-field';
+import type { WorldBiome } from './world-biome-field';
 import { type ClimateSample, latitudeTemperatureC } from './world-climate-field';
 
 /**
@@ -41,25 +41,25 @@ const ANY_MOISTURE: Range = [0, 1];
 const ANY_SLOPE: Range = [0, 90];
 
 export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
-  floresta: { temperatureC: [4, 20], moisture: [0.6, 1], slopeDeg: [0, 35], standIn: 'floresta' },
-  bosque: { temperatureC: [4, 24], moisture: [0.42, 0.75], slopeDeg: [0, 30], standIn: 'bosque' },
-  campo: { temperatureC: [2, 24], moisture: [0.3, 0.65], slopeDeg: [0, 25], standIn: 'campo' },
+  floresta: { temperatureC: [4, 20], moisture: [0.6, 1], slopeDeg: [0, 45], standIn: 'floresta' },
+  bosque: { temperatureC: [4, 24], moisture: [0.42, 0.75], slopeDeg: [0, 40], standIn: 'bosque' },
+  campo: { temperatureC: [2, 24], moisture: [0.3, 0.65], slopeDeg: [0, 32], standIn: 'campo' },
   campoFlorido: {
     temperatureC: [8, 24],
     moisture: [0.45, 0.7],
-    slopeDeg: [0, 20],
+    slopeDeg: [0, 28],
     standIn: 'campoFlorido',
   },
   planicie: {
     temperatureC: [-2, 22],
     moisture: [0.15, 0.4],
-    slopeDeg: [0, 20],
+    slopeDeg: [0, 32],
     standIn: 'planicie',
   },
   capimAlto: {
     temperatureC: [18, 30],
     moisture: [0.3, 0.6],
-    slopeDeg: [0, 25],
+    slopeDeg: [0, 32],
     standIn: 'capimAlto',
   },
   pantano: {
@@ -75,7 +75,7 @@ export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
     slopeDeg: [30, 90],
     standIn: 'pedreira',
   },
-  deserto: { temperatureC: [8, 32], moisture: [0, 0.18], slopeDeg: [0, 30], standIn: 'deserto' },
+  deserto: { temperatureC: [8, 32], moisture: [0, 0.18], slopeDeg: [0, 35], standIn: 'deserto' },
   vulcanico: {
     temperatureC: ANY_TEMPERATURE,
     moisture: ANY_MOISTURE,
@@ -83,25 +83,25 @@ export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
     requires: 'volcanic',
     standIn: 'vulcanico',
   },
-  selva: { temperatureC: [21, 30], moisture: [0.72, 1], slopeDeg: [0, 40], standIn: 'floresta' },
+  selva: { temperatureC: [21, 30], moisture: [0.72, 1], slopeDeg: [0, 45], standIn: 'floresta' },
   mataSeca: {
     temperatureC: [20, 32],
     moisture: [0.2, 0.4],
-    slopeDeg: [0, 25],
+    slopeDeg: [0, 32],
     standIn: 'capimAlto',
   },
   araucaria: {
     temperatureC: [11, 18],
     moisture: [0.6, 1],
-    slopeDeg: [0, 30],
+    slopeDeg: [0, 40],
     standIn: 'floresta',
   },
-  taiga: { temperatureC: [-6, 4], moisture: [0.35, 1], slopeDeg: [0, 35], standIn: 'floresta' },
-  tundra: { temperatureC: [-14, -2], moisture: [0, 1], slopeDeg: [0, 30], standIn: 'planicie' },
+  taiga: { temperatureC: [-6, 4], moisture: [0.35, 1], slopeDeg: [0, 40], standIn: 'floresta' },
+  tundra: { temperatureC: [-14, -2], moisture: [0, 1], slopeDeg: [0, 35], standIn: 'planicie' },
   campoAltitude: {
     temperatureC: [-2, 10],
     moisture: [0.35, 1],
-    slopeDeg: [0, 30],
+    slopeDeg: [0, 35],
     requires: 'highland',
     standIn: 'campo',
   },
@@ -109,7 +109,7 @@ export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
     temperatureC: [-60, -10],
     moisture: ANY_MOISTURE,
     slopeDeg: ANY_SLOPE,
-    standIn: 'pedreira',
+    standIn: 'planicie',
   },
   praia: {
     temperatureC: [-2, 60],
@@ -156,7 +156,14 @@ export const FORBIDDEN_NEIGHBORS: readonly (readonly [RuleBiome, RuleBiome])[] =
   ['capimAlto', 'tundra'],
 ];
 
-export const BIOME_RULE_TOLERANCE = { TEMPERATURE_C: 1.5, MOISTURE: 0.05 } as const;
+/** Faixa de transição aceita em volta de cada limite (a borda macia dos pesos). */
+export const BIOME_RULE_TOLERANCE = {
+  TEMPERATURE_C: 2,
+  MOISTURE: 0.06,
+  SLOPE_DEG: 3,
+  SEA_M: 12,
+  HEIGHT_M: 1,
+} as const;
 
 /** Resfriamento mínimo pela altitude para valer como terra alta (campo de altitude). */
 export const HIGHLAND_COOLING_C = 6;
@@ -198,9 +205,17 @@ export function biomeRuleViolations(
   const checks: readonly (readonly [BiomeRuleViolation, boolean])[] = [
     ['temperatura', outside(climate.temperatureC, rule.temperatureC, tolerance.TEMPERATURE_C)],
     ['umidade', outside(climate.moisture, rule.moisture, tolerance.MOISTURE)],
-    ['inclinacao', outside(site.slopeDeg, rule.slopeDeg)],
-    ['mar', rule.seaDistanceM ? outside(climate.seaDistanceM, rule.seaDistanceM) : false],
-    ['altitude', rule.maxHeightM === undefined ? false : climate.heightM > rule.maxHeightM],
+    ['inclinacao', outside(site.slopeDeg, rule.slopeDeg, tolerance.SLOPE_DEG)],
+    [
+      'mar',
+      rule.seaDistanceM ? outside(climate.seaDistanceM, rule.seaDistanceM, tolerance.SEA_M) : false,
+    ],
+    [
+      'altitude',
+      rule.maxHeightM === undefined
+        ? false
+        : climate.heightM > rule.maxHeightM + tolerance.HEIGHT_M,
+    ],
     ['exigencia', !meetsRequirement(rule, climate, site)],
   ];
   return checks.filter(([, broken]) => broken).map(([name]) => name);
@@ -213,7 +228,7 @@ export function areForbiddenNeighbors(a: RuleBiome, b: RuleBiome): boolean {
 }
 
 /** Ordem de precedência do §10: exigências e costa antes do clima geral. */
-const PRIORITY_BIOMES: readonly RuleBiome[] = [
+export const PRIORITY_BIOMES: readonly RuleBiome[] = [
   'vulcanico',
   'geleira',
   'mangue',
@@ -223,7 +238,8 @@ const PRIORITY_BIOMES: readonly RuleBiome[] = [
   'pantano',
 ];
 
-function centerDistance(rule: BiomeRule, climate: ClimateSample): number {
+/** Distância normalizada do clima do ponto até o centro da faixa do bioma (0 = no centro). */
+export function climateCenterDistance(rule: BiomeRule, climate: ClimateSample): number {
   const [tMin, tMax] = rule.temperatureC;
   const [mMin, mMax] = rule.moisture;
   const dt = (climate.temperatureC - (tMin + tMax) / 2) / Math.max(1, (tMax - tMin) / 2);
@@ -251,7 +267,9 @@ export function pickCoherentBiome(
   const priorityBiomes = new Set<RuleBiome>(PRIORITY_BIOMES);
   const general = candidates.filter((biome) => !priorityBiomes.has(biome));
   const ranked = [...general].sort(
-    (a, b) => centerDistance(BIOME_RULES[a], climate) - centerDistance(BIOME_RULES[b], climate),
+    (a, b) =>
+      climateCenterDistance(BIOME_RULES[a], climate) -
+      climateCenterDistance(BIOME_RULES[b], climate),
   );
   return ranked.find((biome) => fits(biome)) ?? ranked[0] ?? 'campo';
 }

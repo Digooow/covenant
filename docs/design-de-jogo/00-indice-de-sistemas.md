@@ -1,6 +1,6 @@
 # Índice de Sistemas do Jogo
 
-> Atualizado: 2026-12-20. Cada sistema tem um GDD próprio nesta pasta, escrito com a skill `jogo-design-sistema`. Quando um GDD e outro documento do repositório discordarem sobre **como o jogo funciona**, vale o GDD; o resto do repositório deve ser corrigido.
+> Atualizado: 2026-12-22. Cada sistema tem um GDD próprio nesta pasta, escrito com a skill `jogo-design-sistema`. Quando um GDD e outro documento do repositório discordarem sobre **como o jogo funciona**, vale o GDD; o resto do repositório deve ser corrigido.
 
 | Sistema | Camada | Prioridade | Depende de | Status | Doc |
 | :--- | :--- | :---: | :--- | :--- | :--- |
@@ -16,4 +16,5 @@
 | Itens e inventário | Economia | P1 | Raridade, Personagem | Aprovado em direção | [itens-e-inventario.md](itens-e-inventario.md) |
 | Criação e receitas | Economia | P1 | Itens e inventário, Lifeskills, Raridade | Aprovado em direção | [criacao-e-receitas.md](criacao-e-receitas.md) |
 | Vento | Mundo | P1 | Biomas e ecologia, Escala | Em implementação | [vento.md](vento.md) |
+| Céu e clima reais | Mundo | P1 | Vento, Gerador, Biomas e ecologia | Em implementação | [ceu-e-clima-real.md](ceu-e-clima-real.md) |
 | Colisão e física do mundo | Mundo e Gameplay | P1 | Gerador, Escala, Vento, Combate em tempo real | Em implementação | [colisao-e-fisica.md](colisao-e-fisica.md) |

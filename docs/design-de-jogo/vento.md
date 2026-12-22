@@ -153,7 +153,7 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_WIND`).
 2. **Cliente: estado e ligação.** `world-wind.model.ts` (estado por quadro a partir do relógio do servidor), textura de rajada e um ajudante único que aplica os uniforms do vento. Liga no ponto de entrada da grama (`windBend` passa a levar a direção e a força base; o shader da grama ganha a leitura da textura de rajada pela posição da raiz e o tremor) e troca o `FOLIAGE_WIND` por esse estado nas copas. Remove o seno solto que sobrar nas copas.
 3. **Árvores de verdade.** Script do Blender dos pesos de galho e folha (PC do responsável), shader do tronco com a frequência pela altura, e fallback pela altura para modelos sem pesos.
 4. **Partículas e som.** Emissores por bioma perto da câmera, bandeiras da praça, loop de vento e farfalhar ligados à força no ponto da câmera.
-5. **Clima (GDD próprio, depois).** Calmaria, ventania e tempestade por bioma e hora, mudando `s0`; chuva e neve usam o mesmo vento.
+5. **Clima real ([ceu-e-clima-real.md](ceu-e-clima-real.md), `MEL-62`).** A direção base `θ0` e a força base `s0` passam a vir do vento real da região (Open-Meteo); chuva e neve usam o mesmo vento. Sem clima recebido, vale o vento procedural atual.
 
 ### Estado em 2026-12-20
 
@@ -166,4 +166,4 @@ Decisões do responsável (2026-12-20): vento só visual no MVP e calmaria em ce
 
 ## Questões em Aberto
 
-- Clima com tempestades entra junto ou depois? Sugestão: depois, num GDD de clima.
+- Clima com tempestades: respondido em 2026-12-22 pelo GDD [ceu-e-clima-real.md](ceu-e-clima-real.md) (clima da vida real).

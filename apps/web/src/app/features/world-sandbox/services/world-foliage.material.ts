@@ -179,6 +179,7 @@ export function createPaintedFoliageMaterial(
   name: string,
   texture: BaseTexture | null,
   heightM: number,
+  albedoGain = 1,
 ): ShaderMaterial {
   const material = createFoliageMaterial(scene, name, texture, NEUTRAL_PALETTE, heightM);
   material.setVector3(
@@ -191,7 +192,11 @@ export function createPaintedFoliageMaterial(
   );
   material.setVector3(
     'painted',
-    new Vector3(1, PAINTED_TREE_LOOK.SHADE_FLOOR, PAINTED_TREE_LOOK.SUN_GAIN),
+    new Vector3(
+      1,
+      PAINTED_TREE_LOOK.SHADE_FLOOR * albedoGain,
+      PAINTED_TREE_LOOK.SUN_GAIN * albedoGain,
+    ),
   );
   material.setFloat('tintSpread', PAINTED_TREE_LOOK.TINT_SPREAD);
   return material;

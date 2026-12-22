@@ -14,6 +14,8 @@ export interface NatureModel {
   readonly dir: string;
   readonly detail: number;
   readonly painted?: boolean;
+  /** Ganho de brilho da textura do Tripo, para as árvores escuras ficarem no tom das outras. */
+  readonly albedoGain?: number;
   /** Planta baixa que se afasta quando o herói passa (flores, samambaia). */
   readonly bends?: boolean;
 }
@@ -31,20 +33,21 @@ const plantModel = (file: string, heightM: number): NatureModel => ({
   bends: true,
 });
 
-const treeModel = (species: string, heightM: number): NatureModel => ({
+const treeModel = (species: string, heightM: number, albedoGain: number): NatureModel => ({
   file: `env_arvore_${species}`,
   heightM,
   dir: TREE_MODELS_DIR,
   detail: 0,
   painted: true,
+  albedoGain,
 });
 
 type TreeKey = keyof typeof natureData.trees;
 
 const TREES = Object.fromEntries(
-  Object.entries(natureData.trees).map(([key, [species, heightM]]) => [
+  Object.entries(natureData.trees).map(([key, [species, heightM, albedoGain]]) => [
     key,
-    treeModel(String(species), Number(heightM)),
+    treeModel(String(species), Number(heightM), Number(albedoGain ?? 1)),
   ]),
 ) as Record<TreeKey, NatureModel>;
 

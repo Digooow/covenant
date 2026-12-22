@@ -88,4 +88,15 @@ describe('Foliage material', () => {
     expect(tree['_vectors2']['fadeRange']).toEqual(new Vector2(80, 120));
     dispose();
   });
+
+  it('brightens a dark tree texture by its gain so every species sits in the same tone', () => {
+    const { scene, dispose } = createTestScene();
+    const plain = createPaintedFoliageMaterial(scene, 'clara', null, 6);
+    const dark = createPaintedFoliageMaterial(scene, 'escura', null, 6, 1.5);
+    const painted = (material: ShaderMaterial) => material['_vectors3']['painted'];
+    expect(painted(plain).y).toBeCloseTo(PAINTED_TREE_LOOK.SHADE_FLOOR, 5);
+    expect(painted(dark).y).toBeCloseTo(PAINTED_TREE_LOOK.SHADE_FLOOR * 1.5, 5);
+    expect(painted(dark).z).toBeCloseTo(PAINTED_TREE_LOOK.SUN_GAIN * 1.5, 5);
+    dispose();
+  });
 });

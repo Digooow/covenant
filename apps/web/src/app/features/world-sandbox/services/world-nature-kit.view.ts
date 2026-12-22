@@ -75,6 +75,7 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
       `${model.file}-${material.name}`,
       material.albedoTexture,
       model.heightM,
+      model.albedoGain,
     );
     return;
   }

@@ -3,135 +3,98 @@
   "atlas": "/assets/game/textures/env/tex_env_arvores_impostor.webp",
   "species": [
     {
-      "key": "carvalho",
-      "slug": "carvalho",
-      "heightM": 8.4,
+      "key": "carvalhoAnciao",
+      "slug": "carvalho-anciao",
+      "heightM": 10.5,
       "cell": 0,
-      "cellScale": 1.06,
-      "aspect": 0.7575
+      "cellScale": 1.1668,
+      "aspect": 1.1007
     },
     {
-      "key": "jovem",
-      "slug": "jovem-fino",
-      "heightM": 6.4,
+      "key": "glicinia",
+      "slug": "glicinia",
+      "heightM": 7.5,
       "cell": 1,
-      "cellScale": 1.06,
-      "aspect": 0.6921
+      "cellScale": 1.111,
+      "aspect": 1.0481
     },
     {
-      "key": "retorcido",
-      "slug": "retorcido",
-      "heightM": 7.2,
+      "key": "flamboyant",
+      "slug": "flamboyant",
+      "heightM": 9,
       "cell": 2,
-      "cellScale": 1.06,
-      "aspect": 0.7657
+      "cellScale": 1.298,
+      "aspect": 1.2245
     },
     {
-      "key": "raizes",
-      "slug": "raizes",
+      "key": "flamboyantB",
+      "slug": "flamboyant-b",
       "heightM": 8.6,
       "cell": 3,
-      "cellScale": 1.06,
-      "aspect": 0.8881
+      "cellScale": 1.4119,
+      "aspect": 1.332
     },
     {
-      "key": "bordo",
-      "slug": "bordo-misto",
-      "heightM": 7.8,
+      "key": "jacarandaA",
+      "slug": "jacaranda-a",
+      "heightM": 9.4,
       "cell": 4,
       "cellScale": 1.06,
-      "aspect": 0.7818
+      "aspect": 0.9926
     },
     {
-      "key": "ipeAmarelo",
-      "slug": "ipe-amarelo",
-      "heightM": 7.8,
+      "key": "jacarandaB",
+      "slug": "jacaranda-c",
+      "heightM": 9,
       "cell": 5,
       "cellScale": 1.06,
-      "aspect": 0.881
+      "aspect": 0.96
     },
     {
-      "key": "ipeRoxo",
-      "slug": "ipe-roxo",
-      "heightM": 7.6,
+      "key": "cerejeiraFlorida",
+      "slug": "cerejeira-florida",
+      "heightM": 7,
       "cell": 6,
-      "cellScale": 1.06,
-      "aspect": 0.9097
+      "cellScale": 1.1953,
+      "aspect": 1.1276
     },
     {
-      "key": "cerejeira",
-      "slug": "cerejeira",
-      "heightM": 6.8,
+      "key": "ipeAmareloB",
+      "slug": "ipe-amarelo-b",
+      "heightM": 8,
       "cell": 7,
       "cellScale": 1.06,
-      "aspect": 0.9309
-    },
-    {
-      "key": "betula",
-      "slug": "betula",
-      "heightM": 9,
-      "cell": 8,
-      "cellScale": 1.06,
-      "aspect": 0.5751
+      "aspect": 0.999
     },
     {
       "key": "pinheiro",
       "slug": "pinheiro",
       "heightM": 10.2,
-      "cell": 9,
+      "cell": 8,
       "cellScale": 1.06,
       "aspect": 0.5141
     },
     {
-      "key": "salgueiro",
-      "slug": "salgueiro",
-      "heightM": 8.4,
-      "cell": 10,
+      "key": "retorcido",
+      "slug": "retorcido",
+      "heightM": 7.2,
+      "cell": 9,
       "cellScale": 1.06,
-      "aspect": 0.8592
-    },
-    {
-      "key": "acacia",
-      "slug": "acacia",
-      "heightM": 8,
-      "cell": 11,
-      "cellScale": 1.06,
-      "aspect": 0.7972
-    },
-    {
-      "key": "gigante",
-      "slug": "gigante",
-      "heightM": 10.4,
-      "cell": 12,
-      "cellScale": 1.06,
-      "aspect": 0.7812
+      "aspect": 0.7657
     }
   ],
   "treeWeights": [
-    [0, 4],
-    [1, 2],
+    [0, 9],
+    [1, 3],
     [2, 2],
-    [3, 3],
-    [12, 2],
-    [8, 3],
-    [10, 2],
-    [11, 2],
-    [4, 1],
-    [5, 1],
-    [6, 1],
-    [7, 1]
+    [3, 2],
+    [4, 2],
+    [5, 2],
+    [6, 2],
+    [7, 2]
   ],
-  "pineCell": 9,
-  "speciesFallback": {
-    "carvalhoAnciao": "carvalho",
-    "flamboyant": "bordo",
-    "flamboyantB": "bordo",
-    "jacarandaA": "ipeRoxo",
-    "jacarandaB": "ipeRoxo",
-    "cerejeiraFlorida": "cerejeira",
-    "ipeAmareloB": "ipeAmarelo",
-    "glicinia": "ipeRoxo"
-  },
+  "pineCell": 8,
+  "speciesFallback": {},
   "rules": {
     "NEAR_SAMPLES": 5,
     "WIDE_SAMPLES": 28,

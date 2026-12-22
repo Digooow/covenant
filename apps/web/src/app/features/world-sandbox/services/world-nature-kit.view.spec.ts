@@ -92,7 +92,7 @@ describe('Nature kit', () => {
   it('loads one tree file per detail level: best close, lighter mid, far beyond', async () => {
     const { scene, dispose } = createTestScene();
     const tree = (tier: string) =>
-      `/assets/game/models/env/arvores/env_arvore_carvalho-${tier}.glb`;
+      `/assets/game/models/env/arvores/env_arvore_carvalho-anciao-${tier}.glb`;
     const ultraUrls: string[] = [];
     const ultraKit = await loadNatureKit(scene, 'ultra', (url) => {
       ultraUrls.push(url);
@@ -137,9 +137,20 @@ describe('Nature kit', () => {
     expect(colourful.length / NATURE_KIT_CATALOG.tree.length).toBeLessThanOrEqual(1 / 3);
   });
 
+  it('draws the forest only from the new Tripo trees, each with a brightness gain', () => {
+    const oldSpecies =
+      /_(carvalho|jovem-fino|retorcido|raizes|gigante|betula|salgueiro|acacia|bordo-misto|ipe-roxo|ipe-amarelo|cerejeira)$/;
+    const forest = NATURE_KIT_CATALOG.tree.map((model) => model.file);
+    expect(forest.filter((file) => oldSpecies.test(file))).toEqual([]);
+    for (const model of NATURE_KIT_CATALOG.tree) {
+      expect(model.albedoGain).toBeGreaterThanOrEqual(1);
+      expect(model.albedoGain).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('gives every Tripo tree species one file per tier', () => {
     const trees = new Set([...NATURE_KIT_CATALOG.tree, ...NATURE_KIT_CATALOG.pine]);
-    expect(trees.size).toBeGreaterThanOrEqual(13);
+    expect(trees.size).toBeGreaterThanOrEqual(9);
     for (const model of trees) {
       expect(natureModelUrl(model, 'ultra')).toMatch(/\/env_arvore_[a-z-]+-ultra\.glb$/);
       expect(natureModelUrl(model, 'far')).toMatch(/\/env_arvore_[a-z-]+-far\.glb$/);

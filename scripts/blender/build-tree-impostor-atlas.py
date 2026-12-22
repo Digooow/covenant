@@ -1,5 +1,7 @@
-"""Renderiza um atlas RGBA 4x4 (1024x1024) com as silhuetas pintadas das 13 espécies
-de árvores ativas em world-nature-kit.data.json (+ metadata JSON de aspect ratio).
+"""Renderiza um atlas RGBA 4x4 (1024x1024) com as silhuetas pintadas das espécies
+de árvores ativas em world-nature-kit.data.json (as do sorteio da floresta mais o
+pinheiro e o retorcido das árvores mortas), com o mesmo ganho de brilho das árvores 3D. Atualiza no JSON do horizonte
+só grid, atlas, species, treeWeights, pineCell e speciesFallback; o resto (regras, shaders) fica.
 
 Uso (Blender 5.3 headless):
   blender --background --factory-startup --python-exit-code 1 \
@@ -14,7 +16,8 @@ import bpy
 from mathutils import Vector
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-TREES_DIR = os.path.join(
+# COVENANT_TREES_DIR aponta para cópias sem Draco quando o Blender não tem o decodificador.
+TREES_DIR = os.environ.get('COVENANT_TREES_DIR') or os.path.join(
     REPO_ROOT, 'apps', 'web', 'public', 'assets', 'game', 'models', 'env', 'arvores',
 )
 KIT_DATA = os.path.join(
@@ -31,7 +34,7 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_unlit(obj):
+def make_unlit(obj, gain=1.0):
     for slot in obj.material_slots:
         mat = slot.material
         if not mat or not mat.use_nodes:
@@ -42,7 +45,7 @@ def make_unlit(obj):
         if not tex_node or not out_node:
             continue
         emit = tree.nodes.new('ShaderNodeEmission')
-        emit.inputs['Strength'].default_value = 1.0
+        emit.inputs['Strength'].default_value = gain
         tree.links.new(tex_node.outputs['Color'], emit.inputs['Color'])
         alpha_in = tex_node.outputs.get('Alpha')
         if alpha_in:
@@ -74,14 +77,14 @@ def world_bounds(meshes):
     )
 
 
-def render_species(glb_path, out_png):
+def render_species(glb_path, out_png, gain=1.0):
     clear_scene()
     bpy.ops.import_scene.gltf(filepath=glb_path)
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     if not meshes:
         raise RuntimeError(f'Sem malhas em {glb_path}')
     for obj in meshes:
-        make_unlit(obj)
+        make_unlit(obj, gain)
     lo, hi = world_bounds(meshes)
     height = max(hi.z - lo.z, 0.001)
     width = max(hi.x - lo.x, hi.y - lo.y, 0.001)
@@ -102,7 +105,12 @@ def render_species(glb_path, out_png):
     bpy.context.scene.camera = cam_obj
 
     scene = bpy.context.scene
-    scene.render.engine = 'BLENDER_EEVEE'
+    # Sem GPU (nuvem): COVENANT_IMPOSTOR_ENGINE=CYCLES; a cor é só emissão, então o resultado é igual.
+    scene.render.engine = os.environ.get('COVENANT_IMPOSTOR_ENGINE', 'BLENDER_EEVEE')
+    if scene.render.engine == 'CYCLES':
+        scene.cycles.device = 'CPU'
+        scene.cycles.samples = 16
+        scene.cycles.use_denoising = False
     scene.render.resolution_x = CELL_PX
     scene.render.resolution_y = CELL_PX
     scene.render.resolution_percentage = 100
@@ -172,17 +180,26 @@ def main():
     out_json = os.path.abspath(argv[1])
     with open(KIT_DATA, 'r', encoding='utf-8') as f:
         kit = json.load(f)
-    trees = list(kit['trees'].items())
+    active = [key for key, _ in kit['treeWeights']]
+    # Pinheiro para as coníferas e retorcido para os cartazes das árvores mortas.
+    for extra in ('pinheiro', 'retorcido'):
+        if extra not in active:
+            active.append(extra)
+    if len(active) > GRID * GRID:
+        raise RuntimeError(f'{len(active)} espécies não cabem no atlas {GRID}x{GRID}')
+    trees = [(key, kit['trees'][key]) for key in active]
     os.makedirs(os.path.dirname(out_webp), exist_ok=True)
     tmp_dir = os.path.join(os.path.dirname(out_webp), '.tmp-impostors')
     os.makedirs(tmp_dir, exist_ok=True)
     cell_pngs = []
     meta = []
     try:
-        for idx, (key, (slug, height_m)) in enumerate(trees):
+        for idx, (key, entry) in enumerate(trees):
+            slug, height_m = entry[0], entry[1]
+            gain = float(entry[2]) if len(entry) > 2 else 1.0
             glb = os.path.join(TREES_DIR, f'env_arvore_{slug}-balanced.glb')
             png = os.path.join(tmp_dir, f'{idx:02d}-{slug}.png')
-            cell_scale, aspect = render_species(glb, png)
+            cell_scale, aspect = render_species(glb, png, gain)
             cell_pngs.append(png)
             meta.append({
                 'key': key,
@@ -194,8 +211,22 @@ def main():
             })
             print(f'[impostor {idx:02d}] {slug}: cellScale={cell_scale} aspect={aspect}')
         pack_atlas(cell_pngs, out_webp)
+        horizon = {}
+        if os.path.exists(out_json):
+            with open(out_json, 'r', encoding='utf-8') as f:
+                horizon = json.load(f)
+        cell_of = {key: idx for idx, (key, _) in enumerate(trees)}
+        horizon.update({
+            'grid': GRID,
+            'atlas': '/assets/game/textures/env/tex_env_arvores_impostor.webp',
+            'species': meta,
+            'treeWeights': [[cell_of[key], weight] for key, weight in kit['treeWeights']],
+            'pineCell': cell_of['pinheiro'],
+            'speciesFallback': {},
+        })
         with open(out_json, 'w', encoding='utf-8') as f:
-            json.dump({'grid': GRID, 'atlas': '/assets/game/textures/env/tex_env_arvores_impostor.webp', 'species': meta}, f, indent=2)
+            json.dump(horizon, f, indent=2, ensure_ascii=False)
+            f.write('\n')
     finally:
         for p in cell_pngs:
             if os.path.exists(p):

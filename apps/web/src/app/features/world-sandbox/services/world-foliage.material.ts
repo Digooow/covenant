@@ -2,6 +2,7 @@ import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Observer } from '@babylonjs/core/Misc/observable';
@@ -68,6 +69,7 @@ export function createFoliageMaterial(
   material.setVector4('sight', SIGHT_BAND);
   material.setVector2('fadeRange', NO_DISTANCE_FADE);
   material.setColor3('fogColor', scene.fogColor);
+  material.setColor3('skyTint', Color3.White());
   material.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   material.setVector3('painted', Vector3.Zero());
   material.setFloat('tintSpread', 0);

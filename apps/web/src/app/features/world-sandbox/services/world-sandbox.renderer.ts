@@ -28,10 +28,10 @@ import { bindRightButtonGuard } from './right-button-guard';
 import { createStaminaGauge } from './chibi-stamina.model';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
-import { applyWorldHaze, applyWorldLook } from './world-look.view';
+import { applyWorldLook } from './world-look.view';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
-import { applyWorldSky } from './world-sky.view';
+import { attachWorldSky, prepareWorldBackdrop } from './world-sky.controller';
 import {
   worldHazeDensity,
   worldNatureRadiusChunks,
@@ -258,17 +258,18 @@ export async function mountWorldSandboxScene(
 
   try {
     const distances = viewDistancesFor(options);
-    applyWorldSky(scene, {
-      fogStartM: distances.fogStartM,
-      fogEndM: distances.fogEndM,
-      domeDiameterM: distances.skyDomeDiameterM,
-    });
-    applyWorldHaze(scene, hazeDensityFor(options, distances));
+    const legacyDome = prepareWorldBackdrop(scene, distances, hazeDensityFor(options, distances));
     await (deps.enablePhysics ?? enableStageHavokPhysics)(scene);
 
     const world = await assembleWorld(options, engine, scene, deps);
     handles.world = world;
     handles.look = world.look;
+    attachWorldSky({
+      ...world,
+      tier: options.tier,
+      domeDiameterM: distances.skyDomeDiameterM,
+      legacyDome,
+    });
     const playerInput = createPausableInput(
       () => bindWorldPlayerInput(scene, options, world.followCamera, world.character),
       IDLE_CHIBI_INPUT,

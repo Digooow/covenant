@@ -1,6 +1,6 @@
 # Céu e Clima Reais
 
-> Status: Em implementação (doc, funções puras e backend na `main`; visual em seguida) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-62` (absorve a parte de sol e nuvens do `MEL-60`)
+> Status: Em implementação (doc, funções puras, backend e céu visual na `main`; chuva, neve e tornado em seguida) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: P1 · Backlog: `MEL-62` (absorve a parte de sol e nuvens do `MEL-60`)
 
 ## Resumo
 
@@ -175,7 +175,7 @@ O cliente pede o clima ao entrar no mundo e a cada 5 minutos, ou quando o jogado
 | Nublado                                      | nuvens cobrem o céu na fração `cloudCover`                        | sol filtrado: força × (1 − 0,75 × cobertura baixa e média)           | mais cinza                                                  |
 | Neblina (WMO 45, 48) ou visibilidade baixa   | névoa no chão com alcance pela visibilidade                       | difusa                                                               | cinza                                                       |
 
-A noite não é escura a ponto de atrapalhar: a exposição sobe à noite como o olho humano se acostuma (piso de luz definido em `SKY_LIGHT.NIGHT_FLOOR`).
+A noite não é escura a ponto de atrapalhar: há um piso de luz (`SKY_LIGHT.NIGHT_FLOOR`) e a lua cheia ilumina bem mais que a lua nova. Os shaders próprios (grama, copas, floresta do horizonte) recebem a cor da luz do céu (`skyTint`); os materiais padrão recebem pela luz direcional e hemisférica.
 
 #### 5.2 Nuvens
 
@@ -277,7 +277,7 @@ Os biomas do mapa vêm do gerador procedural (umidade, aspereza e calor por ruí
 
 ## Requisitos de Arte/Áudio/UI
 
-- **Arte:** nenhum modelo novo. Lua desenhada por shader (esfera iluminada pelo sol, com manchas de mares por ruído). Partículas de chuva e neve geradas por código, na paleta ATLAS-82.
+- **Arte:** nenhum modelo novo. Lua desenhada por shader (esfera iluminada pelo sol, com manchas de mares por ruído), com disco de 0,9° (1,7× o real, para ler na tela). Partículas de chuva e neve geradas por código, na paleta ATLAS-82.
 - **Áudio (fase 2):** loop de chuva em 3 intensidades, trovão perto e longe, vento forte, CC0 ou autoral.
 - **UI (fase 2):** créditos "Dados de clima: Open-Meteo.com (CC-BY 4.0)" e "Catálogo de estrelas: d3-celestial (BSD-3)"; mais tarde, relógio local e fase da lua no HUD e um mapa do céu com as constelações.
 
@@ -296,13 +296,14 @@ Cada fase é um commit direto na `main`.
 
 1. **Doc e funções puras** (este lote): este doc, `world-earth-map.ts` (mapa ↔ Terra, hora local), `sky-ephemeris.ts` (sol, lua, fase, tempo sideral, chuvas de meteoros), `world-weather-cells.ts` (células), schemas do clima e o catálogo de estrelas, com testes Vitest.
 2. **Backend (feito em 2026-12-22):** módulo [`weather`](../../apps/api/src/modules/weather/weather.module.ts) na API (controller fino, serviço, porta `WeatherSource` com adaptadores Open-Meteo e NWS, cache com Redis opcional, orçamento diário, clima de reserva), variáveis de ambiente e testes Jest.
-3. **Céu visual:** domo com dispersão atmosférica, sol, lua com fase, estrelas girando pelo tempo sideral, luz e sombras seguindo o sol, exposição de dia e de noite.
+3. **Céu visual (feito em 2026-12-22, ver [doc 03 §5](../03-motores-graficos-babylon-e-havok.md#5-céu-real-do-mundo-mel-62)):** domo com dispersão atmosférica, sol, lua com fase, estrelas girando pelo tempo sideral, luz e sombras seguindo o sol, exposição de dia e de noite.
 4. **Clima visual:** nuvens pela cobertura real, chuva, neve, granizo, relâmpagos, neblina, vento real no `MEL-57`, funil de tornado por alerta.
 5. **Fase 2:** planetas, eclipses, ciclones (GDACS), sons de chuva e trovão, créditos e HUD.
 
 ### Para a versão local (PC do responsável)
 
-- Conferir no navegador: dia, pôr do sol, noite (lua, estrelas, Cruzeiro do Sul ao sul), nublado, chuva e neve forçados pelo painel de depuração, em `1440×900` e `375×812`, sem erro de console; medir no `PerfHUD`.
+- Conferir no navegador: dia, pôr do sol, noite (lua, estrelas, Cruzeiro do Sul ao sul), nublado, chuva e neve, forçando com `?ceuHora=2026-12-21T23:00:00Z` e `?clima=rain` na URL de `/mundo/explorar`, em `1440×900` e `375×812`, sem erro de console; medir no `PerfHUD` (o domo faz até 12 × 6 passos de dispersão por pixel no `ultra`).
+- Conferir de noite se a grama, as copas e a floresta do horizonte escurecem junto com o chão (`skyTint`) e se os raios de luz da grama (`light shaft`) não brilham à noite; se brilharem, desligá-los à noite é o próximo ajuste.
 - Conferir que o servidor em produção alcança `api.open-meteo.com` e `api.weather.gov` (a nuvem de desenvolvimento não alcança esses endereços).
 - Definir `WEATHER_CONTACT` (e-mail ou site do projeto) nas variáveis do Azure para o `User-Agent` da NWS, se quiser.
 - Decidir o plano pago da Open-Meteo se o jogo ganhar assinatura ou anúncio.

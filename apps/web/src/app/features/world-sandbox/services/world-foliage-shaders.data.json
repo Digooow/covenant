@@ -31,7 +31,8 @@
     "fogDensity",
     "painted",
     "tintSpread",
-    "planetCurve"
+    "planetCurve",
+    "skyTint"
   ],
   "vertex": [
     "precision highp float;",
@@ -96,6 +97,7 @@
     "uniform vec4 sight;",
     "uniform vec2 fadeRange;",
     "uniform vec3 fogColor;",
+    "uniform vec3 skyTint;",
     "uniform float fogDensity;",
     "uniform vec3 painted;",
     "varying vec3 vTint;",
@@ -132,7 +134,7 @@
     "    float wrapSun = clamp((dot(normal, -sunDirection) + 0.4) / 1.4, 0.0, 1.0);",
     "    float rimSun = pow(clamp(dot(normal, -sunDirection), 0.0, 1.0), 2.5) * smoothstep(0.35, 0.95, vHeight) * 0.16;",
     "    vec3 lit = lifted * vTint * (ambient * painted.y + vec3(1.12, 1.05, 0.9) * (wrapSun * painted.z + rimSun));",
-    "    gl_FragColor = vec4(clamp(mix(lit, fogColor, fogAmount), 0.0, 1.0), 1.0);",
+    "    gl_FragColor = vec4(clamp(mix(lit * skyTint, fogColor, fogAmount), 0.0, 1.0), 1.0);",
     "    return;",
     "  }",
     "  float sun = dot(normal, -sunDirection) * 0.5 + 0.5;",
@@ -142,7 +144,7 @@
     "    : mix(midColor, lightColor, (tone - 0.5) * 2.0);",
     "  float luma = dot(leaf.rgb, vec3(0.3333));",
     "  color *= mix(1.0, 0.75 + luma * 0.9, detail);",
-    "  gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);",
+    "  gl_FragColor = vec4(clamp(mix(color * skyTint, fogColor, fogAmount), 0.0, 1.0), 1.0);",
     "}"
   ]
 }

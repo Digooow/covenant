@@ -1,0 +1,89 @@
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Scene } from '@babylonjs/core/scene';
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyShaderLight, attachWorldSky, prepareWorldBackdrop } from './world-sky.controller';
+import { skyLightState } from './world-sky-light.model';
+
+function setup(clockIso: string) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new Error('sem rede no teste'))),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.activeCamera = new ArcRotateCamera('cam', 0, 1, 10, Vector3.Zero(), scene);
+  const sun = new DirectionalLight('world-sun', new Vector3(0, -1, 0), scene);
+  const hemi = new HemisphericLight('world-hemi', new Vector3(0, 1, 0), scene);
+  const refresh = vi.fn();
+  const legacyDome = prepareWorldBackdrop(
+    scene,
+    { fogStartM: 100, fogEndM: 200, skyDomeDiameterM: 1000 },
+    0,
+  );
+  const sky = attachWorldSky({
+    scene,
+    layout: getWorldMapLayout(DEFAULT_WORLD_MAP_ID),
+    tier: 'balanced',
+    domeDiameterM: 1000,
+    shadows: {
+      cast: vi.fn(),
+      remove: vi.fn(),
+      castTree: vi.fn(),
+      follow: vi.fn(),
+      refresh,
+      dispose: vi.fn(),
+    },
+    legacyDome,
+    clock: () => Date.parse(clockIso),
+  });
+  return { engine, scene, sun, hemi, refresh, legacyDome, sky };
+}
+
+describe('attachWorldSky', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('troca o domo antigo e põe o sol de meio-dia de Joinville a pino', () => {
+    const { engine, scene, sun, refresh, legacyDome } = setup('2026-12-21T15:13:00Z');
+    expect(legacyDome.isDisposed()).toBe(true);
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(sun.direction.y).toBeLessThan(-0.99);
+    expect(sun.intensity).toBeGreaterThan(0.5);
+    expect(refresh).toHaveBeenCalled();
+    expect(scene.getMeshByName('world-sky-real')).not.toBeNull();
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('escurece a luz à noite', () => {
+    const { engine, scene, sun, hemi } = setup('2026-12-22T05:00:00Z');
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(sun.intensity).toBeLessThan(0.5);
+    expect(hemi.intensity).toBeLessThan(0.8);
+    expect(scene.clearColor.r).toBeLessThan(0.1);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('leva o tint e a direção da luz aos shaders próprios', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const material = new ShaderMaterial('m', scene, 'm', {
+      attributes: [],
+      uniforms: ['skyTint', 'sunDirection'],
+    });
+    const setColor = vi.spyOn(material, 'setColor3');
+    const night = { altitudeDeg: -40, azimuthDeg: 0, x: 0, y: -0.64, z: 0.77 };
+    applyShaderLight(scene, skyLightState(night, night, 0, { cloudLow: 0, cloudMid: 0 }));
+    const tint = setColor.mock.calls[0]?.[1] as Color3 | undefined;
+    expect(tint?.b).toBeLessThan(0.3);
+    scene.dispose();
+    engine.dispose();
+  });
+});

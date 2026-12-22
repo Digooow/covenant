@@ -6,6 +6,7 @@ import {
   DEFAULT_WORLD_MAP_ID,
   WORLD_WIND,
   type WorldVector3,
+  type WorldWindState,
   getWorldMapLayout,
   windBaseAt,
   windResponse,
@@ -53,6 +54,8 @@ interface GrassWindScene {
   readonly gust: Vector4;
   readonly bend: Vector2;
   lastSec: number;
+  /** Vento real da região (MEL-62, ceu-e-clima-real.md §5.6); nulo usa o vento procedural. */
+  real: WorldWindState | null;
 }
 
 const WIND_SEED = getWorldMapLayout(DEFAULT_WORLD_MAP_ID).terrainSeed;
@@ -63,7 +66,7 @@ function stateFor(scene: Scene): GrassWindScene {
   if (!state) {
     const gust = new Vector4(0, 0, 1 / WORLD_WIND.GUST_SIZE_M, WORLD_WIND.GUST_GAIN);
     const actors = Array.from({ length: GRASS_WIND.ACTOR_SLOTS * 4 }, () => 0);
-    state = { actors, gust, bend: new Vector2(0, 0), lastSec: 0 };
+    state = { actors, gust, bend: new Vector2(0, 0), lastSec: 0, real: null };
     STATES.set(scene, state);
   }
   return state;
@@ -73,7 +76,7 @@ function stateFor(scene: Scene): GrassWindScene {
 export function stepGrassWind(scene: Scene, nowMs: number): void {
   const state = stateFor(scene);
   const nowSec = nowMs / 1000;
-  const wind = windBaseAt(WIND_SEED, nowSec);
+  const wind = state.real ?? windBaseAt(WIND_SEED, nowSec);
   const dtSec = state.lastSec > 0 ? Math.min(0.25, nowSec - state.lastSec) : 0;
   const front = (wind.speedMps * WORLD_WIND.GUST_FRONT_SHARE * dtSec) / WORLD_WIND.GUST_SIZE_M;
   state.gust.x = (state.gust.x + wind.dirX * front) % GRASS_WIND.GUST_CELLS;
@@ -81,6 +84,11 @@ export function stepGrassWind(scene: Scene, nowMs: number): void {
   const bend = GRASS_WIND.MAX_TIP_BEND_M * windResponse(wind.speedMps);
   state.bend.set(wind.dirX * bend, wind.dirZ * bend);
   state.lastSec = nowSec;
+}
+
+/** Troca a direção e a força base pelo vento real da região (ou volta ao procedural com nulo). */
+export function setRealWind(scene: Scene, wind: WorldWindState | null): void {
+  stateFor(scene).real = wind;
 }
 
 export function applyGrassWind(scene: Scene, material: ShaderMaterial): void {

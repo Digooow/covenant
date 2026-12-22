@@ -11,6 +11,8 @@ export interface WorldShadows {
   readonly remove: (mesh: AbstractMesh) => void;
   readonly castTree: (root: TransformNode) => void;
   readonly follow: (x: number, y: number, z: number) => void;
+  /** Redesenha o mapa de sombras (o sol do céu real andou). */
+  readonly refresh: () => void;
   readonly dispose: () => void;
 }
 
@@ -23,6 +25,7 @@ const NO_SHADOWS: WorldShadows = {
   remove: () => undefined,
   castTree: () => undefined,
   follow: () => undefined,
+  refresh: () => undefined,
   dispose: () => undefined,
 };
 
@@ -137,6 +140,7 @@ export function createWorldShadows(sun: DirectionalLight, tier: HardwareTier): W
       if (added) tracker.markDirty(true);
     },
     follow: tracker.follow,
+    refresh: () => tracker.markDirty(true),
     dispose: () => generator.dispose(),
   };
 }

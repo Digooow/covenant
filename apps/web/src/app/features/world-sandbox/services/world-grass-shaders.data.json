@@ -76,6 +76,7 @@
     "uniform vec3 tipColor;",
     "uniform vec3 sunDirection;",
     "uniform vec3 fogColor;",
+    "uniform vec3 skyTint;",
     "uniform float fogDensity;",
     "uniform vec3 groundColor;",
     "varying vec2 vRoot;",
@@ -115,7 +116,7 @@
     "  color = mix(color, field * light, calm);",
     "  color = mix(color, mix(field * light, groundColor, 0.25), vEdge * (1.0 - petal) * 0.45);",
     "  float fogAmount = 1.0 - exp(-vDist * fogDensity);",
-    "  gl_FragColor = vec4(clamp(mix(color, fogColor, fogAmount), 0.0, 1.0), 1.0);",
+    "  gl_FragColor = vec4(clamp(mix(color * skyTint, fogColor, fogAmount), 0.0, 1.0), 1.0);",
     "}"
   ],
   "shaftVertex": [

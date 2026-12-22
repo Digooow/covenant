@@ -152,6 +152,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'tipColor',
       'sunDirection',
       'fogColor',
+      'skyTint',
       'fogDensity',
       'groundColor',
       'planetCurve',
@@ -162,6 +163,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));
   material.setColor3('tipColor', Color3.FromHexString(GRASS_LOOK.TIP));
   material.setColor3('groundColor', Color3.FromHexString(GRASS_LOOK.GROUND));
+  material.setColor3('skyTint', Color3.White());
   material.setVector4('fade', new Vector4(...options.fade));
   material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);

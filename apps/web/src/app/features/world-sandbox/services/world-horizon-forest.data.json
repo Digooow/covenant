@@ -151,7 +151,8 @@
     "fogColor",
     "fogDensity",
     "alphaCutoff",
-    "planetCurve"
+    "planetCurve",
+    "skyTint"
   ],
   "vertexShader": [
     "precision highp float;",
@@ -191,6 +192,7 @@
     "uniform sampler2D atlasTex;",
     "uniform vec3 cameraPos;",
     "uniform vec3 fogColor;",
+    "uniform vec3 skyTint;",
     "uniform float fogDensity;",
     "uniform float alphaCutoff;",
     "varying vec2 vUv;",
@@ -205,7 +207,7 @@
     "  vec3 col = lifted * vTint * crown * vec3(0.96, 0.98, 0.91);",
     "  float camDist = distance(vWorld, cameraPos);",
     "  float fogAmount = 1.0 - exp(-camDist * fogDensity);",
-    "  gl_FragColor = vec4(clamp(mix(col, fogColor, fogAmount), 0.0, 1.0), 1.0);",
+    "  gl_FragColor = vec4(clamp(mix(col * skyTint, fogColor, fogAmount), 0.0, 1.0), 1.0);",
     "}"
   ]
 }

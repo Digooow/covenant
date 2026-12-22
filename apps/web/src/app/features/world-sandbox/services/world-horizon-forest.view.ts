@@ -5,6 +5,7 @@ import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -100,6 +101,7 @@ export function createHorizonImpostorSystem(scene: Scene, revealM: number): Hori
   mat.setFloat('alphaCutoff', data.rules.ALPHA_CUTOFF);
   mat.setVector2('fadeRange', new Vector2(Math.max(0, endM - data.rules.INNER_FADE_WIDTH_M), endM));
   mat.setColor3('fogColor', scene.fogColor);
+  mat.setColor3('skyTint', Color3.White());
   mat.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   updateShaderPlanetCurve(scene, mat, curveScratch);
   mat.backFaceCulling = false;

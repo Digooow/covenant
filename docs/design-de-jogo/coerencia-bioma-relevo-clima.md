@@ -1,6 +1,6 @@
 # Coerência entre Bioma, Relevo, Clima e Mares
 
-> Status: Em revisão (aguarda o responsável) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: Alta · Backlog: `MEL-45` (gerador v2)
+> Status: Em revisão (escala do mundo aguarda o responsável) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: Alta · Backlog: `MEL-45` (gerador v2)
 
 ## Resumo
 
@@ -63,7 +63,7 @@ Escala do mapa atual: o eixo norte–sul (~10 km) cobre os 180° de latitude, ou
 
 Valores arredondados da média anual por latitude da Terra; entre as linhas, interpolação linear.
 
-- `g` é a queda com a altitude. No mundo real é **6,5 °C a cada 1.000 m**. Enquanto as montanhas do jogo forem mais baixas que as reais, `g` é ampliado (valor de jogo 0,02 °C/m, como já estava no [gerador](gerador-procedural-do-mundo.md) §3) e volta a 0,0065 quando o relevo macro chegar à escala real.
+- `g` é a queda com a altitude. No mundo real é **6,5 °C a cada 1.000 m**. Com os picos de ~1.100 m do relevo macro atual (doc 37), o valor de jogo é 0,012 °C/m (um pico de 1.100 m esfria 13 °C); volta a 0,0065 quando as serras chegarem a 3 ou 4 km (§12).
 - **Linha de árvores** (acima dela não há mata): onde `T < 2 °C`. **Linha de neve permanente:** onde `T < −10 °C`. As duas saem da fórmula, então sobem no equador e descem perto dos polos, como na Terra.
 
 ### 3. Umidade
@@ -93,7 +93,7 @@ Biomas da fase 1 (já no código) e os novos (★). Os ids do código não mudam
 | `planicie` (estepe) | −2 a 22 °C | 0,15 a 0,40 | planícies e planaltos secos, sotavento de serras | `U > 0,5`; encosta forte |
 | `capimAlto` (savana e cerrado) | 18 a 30 °C | 0,30 a 0,60 | planaltos, chapadas, planícies tropicais com estação seca | `T < 16 °C`; neve |
 | `pantano` | −2 a 30 °C | 0,75 a 1 | baixada plana (inclinação < 3°), até 1,5 m acima da água vizinha, várzea, delta, beira de lago | encosta; topo de serra; qualquer lugar com `U < 0,6`; vizinho de deserto |
-| `pedreira` (rochoso) | qualquer acima de −10 °C | qualquer | inclinação > 30°, paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
+| `pedreira` (rochoso) | qualquer acima de −10 °C | qualquer | inclinação > 30° (rocha exposta: acima disso o solo não fica), paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
 | `deserto` | 8 a 32 °C | 0 a 0,18 | cinturão seco subtropical, sotavento de serra, bacias fechadas, interior longe do mar | `U > 0,25`; vizinho de pântano, selva ou mangue; acima da linha de neve |
 | `vulcanico` | qualquer | qualquer | só dentro de campo vulcânico (`V > 0,5`): cone, cratera, caldeira, campo de lava | fora de campo vulcânico; floresta densa sobre lava nova (só a lava velha e úmida ganha mata pioneira) |
 | ★ `selva` (floresta tropical úmida) | 21 a 30 °C | 0,72 a 1 | planícies e encostas tropicais, vales úmidos, barlavento de serras | `T < 18 °C`; acima da linha de árvores; `U < 0,6` |
@@ -290,6 +290,56 @@ interface BiomeRule {
 export const BIOME_RULES: Readonly<Record<WorldBiome, BiomeRule>>;
 ```
 
+
+### 11. Biomas fantásticos (reservados)
+
+O mundo é de fantasia: no futuro entram reinos como o dos mortos, o dracônico, o vampírico, o demoníaco, o apocalíptico e o reino de gelo. Eles também seguem leis, só que próprias. As regras de baixo valem para quando entrarem; nenhum existe no código ainda.
+
+- **Onde nascem:** um **campo de reinos** (ruído muito largo, de 1 a 3 reinos por continente) marca as regiões mágicas. Dentro de um reino, o clima do reino substitui o clima real; fora dele, valem as tabelas §4 a §10.
+- **Fronteira:** entre o reino e o mundo comum há um anel de transição largo (1 a 3 km na escala proposta em §12) onde a magia vai crescendo: plantas comuns adoecem, a cor muda, aparecem as primeiras peças do reino. Nunca há linha reta nem troca brusca.
+- **Coerência própria:** cada reino tem relevo onde pode nascer, clima próprio, vizinhos proibidos e recursos. Os mesmos testes automáticos de §9 valem para eles.
+
+| Reino | Onde nasce (relevo) | Clima próprio | Chão e vida | Nunca vizinho de | Recursos (exemplos) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Reino de gelo | serras, planaltos, calotas; pode nascer em qualquer latitude | −30 a −10 °C dentro, neve eterna | gelo azul, cristais, árvores congeladas | selva, deserto quente, terras de magma (sempre com anel de tundra) | cristal de gelo eterno, núcleo de inverno |
+| Terra dos mortos | planícies frias, pântanos, vales fechados | −5 a 12 °C, névoa permanente | árvores mortas, ossos, lápides, flores pálidas | prado feérico | essência espectral, madeira morta antiga |
+| Terras de magma (vulcânico mágico) | campos vulcânicos, fendas, caldeiras | 35 a 60 °C dentro | lava viva, obsidiana, cinza | reino de gelo, selva, pântano | coração de magma, obsidiana viva |
+| Terra apocalíptica | planícies, crateras, cidades em ruína | instável (tempestades de cinza) | cinza, vidro, árvores carbonizadas, ruínas | prado feérico, florestas intactas (sempre com anel de cinza) | sucata antiga, cristal de radiação |
+| Domínio dracônico | picos, cordilheiras, vulcões, penhascos | segue o relevo (frio no alto, quente nos vulcões) | ninhos em penhascos, rocha queimada, ossadas | — | escama, ovo de dragão (lendário) |
+| Domínio vampírico | florestas temperadas e frias escuras, penhascos com castelos | 0 a 14 °C, céu quase sempre nublado | árvores retorcidas, rosas negras, névoa | deserto, selva, prado feérico | rosa negra, sangue antigo |
+| Domínio demoníaco | fendas, falhas, cânions, vulcões | 30 a 50 °C | rocha negra, rachaduras com fogo, espinhos | prado feérico, reino de gelo | pedra infernal, chifre de demônio |
+| Floresta de cogumelos gigantes | vales úmidos e sombreados | 10 a 25 °C, muito úmido | cogumelos do tamanho de árvores, esporos | deserto, terras de magma | esporo luminoso |
+| Bosque de cristal | serras e cavernas | qualquer | árvores e pedras de cristal | terra apocalíptica | cristal puro |
+| Prado feérico | campos floridos temperados | 12 a 22 °C | flores luminosas, anéis de cogumelos, vaga-lumes | mortos, demoníaco, apocalíptico, vampírico | pó de fada, flor da lua |
+
+No código, cada reino entra como uma linha nova nas regras (`BIOME_RULES`), com a exigência `realm` (só dentro do seu reino) e seus vizinhos proibidos na lista de §9.
+
+### 12. Escala do mundo (proposta, aguarda o responsável)
+
+**Medido em 2026-12-22 no código:** o planeta inteiro tem **~10 × 10 km** (2.304 × 2.672 hexágonos de 2,5 m), com 55% de terra (~55 km²). Varrendo o mapa numa grade de 20 m, a mancha de bioma típica onde o jogador está tem **~0,6 km²** (cerca de 900 m de um lado ao outro) e a maior tem 3,3 km²; há muitas faixas estreitas na borda das manchas. Com as leis deste doc, a mancha típica sobe para ~1,3 km, mas o planeta continua pequeno: o terreno distante já aparece até ~17 km (doc 37), então de uma serra se vê o mundo quase todo.
+
+**Proposta:** aumentar o mundo **20 vezes de cada lado**, para **~200 × 200 km**, e escalar junto todo tamanho medido em metros do gerador (ruídos do clima, sombra de chuva, relevo macro). Os continentes já crescem sozinhos, porque são calculados em fração do mapa.
+
+| Opção | Planeta | Mancha de bioma típica | 1° de latitude | Correndo de polo a polo (8,4 m/s) | Precisão de posição no limite (float32) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Hoje | 10 × 10 km | ~0,9 a 1,3 km | 56 m | 20 min | 0,5 mm |
+| ×4 | 40 × 40 km | ~5 km | 220 m | 1,3 h | 2 mm |
+| ×10 | 100 × 100 km | ~13 km | 560 m | 3,3 h | 4 mm |
+| **×20 (recomendada)** | **200 × 200 km** | **~26 km** | **1,1 km** | **6,6 h** | **8 mm** |
+| ×40 | 400 × 400 km | ~50 km | 2,2 km | 13 h | 16 mm |
+
+Com ×20, a faixa tropical tem ~52 km de largura, o cinturão seco ~15 km e cada calota polar ~26 km. Se a curvatura desenhada seguir o tamanho do planeta, do alto de um pico de 1.000 m a curva esconde o chão a partir de ~8 km, então nem do topo se vê o fim de um bioma de 26 km.
+
+**O que custa:**
+
+1. **Origem flutuante no cliente:** com posições até 100 km da origem, o float32 da placa de vídeo e da física começa a tremer (acima de ~20 km). O Babylon e o Havok precisam desenhar e simular perto da câmera, deslocando a origem quando o jogador anda. É a mudança técnica mais importante e precisa de teste na versão local.
+2. **Limites do servidor:** `WORLD_HALF_EXTENT_M` passa de 40 km para 100 km; o mapa vira ~46 mil × 53 mil hexágonos (o índice cabe em inteiro de 32 bits), com pedaços do mesmo tamanho de hoje.
+3. **Gerador:** os tamanhos em metros sobem ×20 (alcance do mar ~5 a 10 km, sombra de chuva ~30 km, serras mais longas). As serras podem subir para 3 a 4 km e a queda de temperatura volta ao valor real. Praia, restinga e mangue ficam em metros reais.
+4. **Grades:** o clima fica com célula de ~1 km (o mesmo número de células de hoje). Os pesos de bioma e a inclinação passam a ser calculados em ladrilhos perto do jogador, sob demanda, em vez de uma grade do mapa inteiro. A hidrologia vira célula de ~250 m (arquivo de alguns MB) ou por região.
+5. **Céu e estações:** nada muda no código, a latitude já sai do tamanho do mapa. A hora solar muda ~36 min a cada 5 km para leste ou oeste.
+6. **Jogo:** viagens longas pedem montaria, voo ou teleporte entre cidades, e o conteúdo (vilas, pontos de coleta, criaturas) é espalhado pelo gerador.
+7. **Mundo novo:** todas as posições mudam. Antes do lançamento isso não custa nada; depois, seria uma migração.
+
 ## Fórmulas
 
 | Variável | Significado | Unidade | Faixa |
@@ -330,7 +380,7 @@ export const BIOME_RULES: Readonly<Record<WorldBiome, BiomeRule>>;
 
 | Ajuste | Valor | Faixa segura |
 | :--- | ---: | :--- |
-| Queda com altitude `g` | 0,02 °C/m | 0,0065 a 0,03 |
+| Queda com altitude `g` | 0,012 °C/m | 0,0065 a 0,03 |
 | Alcance do mar na umidade | 600 m | 300 a 1.500 m |
 | Busca da sombra de chuva | 1,5 km | 0,8 a 3 km |
 | Força da sombra de chuva | −0,40 | −0,2 a −0,6 |
@@ -362,7 +412,8 @@ Testes automáticos em `@covenant/shared`, com semente fixa, varrendo uma grade 
 
 ## Questões em Aberto
 
-- **Área das faixas de clima (decisão do responsável):** hoje a latitude cresce em linha reta com o norte–sul do mapa, então a faixa polar (acima de 66,5°) ocupa ~26% do mapa e os trópicos ~26%. Na Terra, por ser uma esfera, o polo é ~8% da área e os trópicos ~40%. Opção A: manter (muito gelo e tundra). Opção B (recomendada): mapear a latitude por área igual (`sen φ` cresce em linha reta com o norte–sul), o que deixa polo, temperado e trópico do tamanho da Terra; muda a latitude de cada ponto também para o céu e as estações, que continuam reais, só com outra distribuição.
+- **Decidido em 2026-12-22 (responsável):** a faixa polar grande fica. O mundo é de fantasia e um reino de gelo grande não é problema; a latitude continua em linha reta com o norte–sul do mapa. O problema maior é a escala (§12).
+- **Escala do mundo (§12):** proposta de 200 × 200 km aguarda o responsável.
 - A fase de implementação dos biomas novos (★) exige uma entrada em cada tabela do cliente (catálogo, ecologia, chão, cor do mapa). Proposta: entram com as peças que já existem até o lote de modelos.
 - Biomas de fantasia (cogumelos gigantes, cristal, terra corrompida, prado feérico) seguem fora; quando entrarem, ganham uma linha em §4 com faixa própria e um "nunca".
 
@@ -370,6 +421,6 @@ Testes automáticos em `@covenant/shared`, com semente fixa, varrendo uma grade 
 
 1. **Doc** (este).
 2. **Campos de clima e regras em `@covenant/shared`, sem mudar o visual:** `world-climate-field.ts` (temperatura, umidade, sombra de chuva), `world-biome-rules.ts` (tabela §4 e pares proibidos §9) e um validador que varre o mapa. Os testes medem quantas violações o gerador atual tem.
-3. **Trocar a escolha do bioma** para o clima novo com os 10 biomas atuais, e o relevo por bioma passa a ser só o micro-relevo. Os testes de coerência ficam verdes.
+3. **Trocar a escolha do bioma** para o clima novo com os 10 biomas atuais (rascunho pronto no ramo `biomas-coerentes`, com testes verdes). Fica fora da main até existir chão de gelo e neve, porque sem ele a geleira e a tundra (~36% da terra hoje) apareceriam como estepe seca, e até a escala do §12 ser decidida.
 4. **Biomas novos (★)** nas tabelas do cliente, com as peças existentes.
 5. **Costas e mar** quando o relevo macro aprofundar o mar; **rios e lagos** com a hidrologia.

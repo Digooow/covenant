@@ -106,3 +106,32 @@ export function validateUnpooledDatabaseUrl(
     });
   }
 }
+
+/** Textos de exemplo que nunca podem virar a chave real de produção. */
+const PLACEHOLDER_KEY_PATTERN = /TROQUE|CHANGE[_-]?ME|PLACEHOLDER|EXEMPLO|EXAMPLE/i;
+/** Abaixo disso a chave é previsível demais (ex.: "aaaa…", "1234…"). */
+const MIN_DISTINCT_KEY_CHARS = 16;
+
+/**
+ * Em produção, recusa a chave copiada do `.env.example` ou de baixa entropia:
+ * ela alimenta o HKDF do CryptoService (AES/HMAC de OTP, TOTP e outbox).
+ * Não exige hex, para não derrubar uma chave válida em outro formato.
+ */
+export function validateEncryptionKey(
+  env: { readonly NODE_ENV: string; readonly APP_ENCRYPTION_KEY: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (env.NODE_ENV !== 'production') return;
+  const key = env.APP_ENCRYPTION_KEY;
+  if (
+    PLACEHOLDER_KEY_PATTERN.test(key) ||
+    new Set(key).size < MIN_DISTINCT_KEY_CHARS
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['APP_ENCRYPTION_KEY'],
+      message:
+        'APP_ENCRYPTION_KEY de produção não pode ser o texto de exemplo nem ter pouca variedade de caracteres.',
+    });
+  }
+}

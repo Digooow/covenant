@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import {
+  validateEncryptionKey,
   validateS3Env,
   validateUnpooledDatabaseUrl,
 } from './env-refinements.util';
@@ -64,5 +65,50 @@ describe('env-refinements.util', () => {
         validateUnpooledDatabaseUrl('mysql://db.local:3306/covenant', ctx),
       ),
     ).toEqual(['DATABASE_URL_UNPOOLED']);
+  });
+});
+
+describe('validateEncryptionKey', () => {
+  const strongKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+  it('recusa em produção a chave de exemplo e chaves de pouca variedade', () => {
+    expect(
+      collectIssuePaths((ctx) =>
+        validateEncryptionKey(
+          {
+            NODE_ENV: 'production',
+            APP_ENCRYPTION_KEY: 'TROQUE_CHAVE_AES_256_COM_NO_MINIMO_64_HEX_OU_32_CHARS',
+          },
+          ctx,
+        ),
+      ),
+    ).toEqual(['APP_ENCRYPTION_KEY']);
+    expect(
+      collectIssuePaths((ctx) =>
+        validateEncryptionKey(
+          { NODE_ENV: 'production', APP_ENCRYPTION_KEY: 'a'.repeat(64) },
+          ctx,
+        ),
+      ),
+    ).toEqual(['APP_ENCRYPTION_KEY']);
+  });
+
+  it('aceita uma chave forte em produção e não mexe fora de produção', () => {
+    expect(
+      collectIssuePaths((ctx) =>
+        validateEncryptionKey(
+          { NODE_ENV: 'production', APP_ENCRYPTION_KEY: strongKey },
+          ctx,
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      collectIssuePaths((ctx) =>
+        validateEncryptionKey(
+          { NODE_ENV: 'development', APP_ENCRYPTION_KEY: 'a'.repeat(64) },
+          ctx,
+        ),
+      ),
+    ).toEqual([]);
   });
 });

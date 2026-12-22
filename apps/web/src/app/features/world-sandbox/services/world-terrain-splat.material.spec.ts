@@ -108,6 +108,9 @@ describe('Terrain splat material', () => {
     expect(TERRAIN_CARPET.NEAR_SHARE).toBeGreaterThanOrEqual(0.75);
     expect(TERRAIN_CARPET.NEAR_SHADE).toBeLessThan(1);
     expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainCarpetTone');
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('terrainGrassFar(');
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('float terrainValue(');
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).not.toContain('__GRASS_HANDOFF__');
     dispose();
   });
 

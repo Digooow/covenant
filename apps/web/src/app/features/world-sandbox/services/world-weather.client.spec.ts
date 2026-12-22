@@ -22,6 +22,12 @@ function report(): WorldWeatherReport {
     current: rainy,
     neighbors: weatherNeighborCells(JOINVILLE).map((cell) => fallbackWeatherSample(cell, 0)),
     alerts: [],
+    climate: {
+      rain30dMm: 182.4,
+      freezingStreakDays: 0,
+      days: 30,
+      observedAt: '2026-12-22T00:00:00.000Z',
+    },
   };
 }
 
@@ -43,6 +49,7 @@ describe('startWorldWeatherFeed', () => {
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(feed.current()?.condition).toBe('rain');
+    expect(feed.climate()?.days).toBe(30);
     feed.tick({ x: 0, z: 0 }, 20_000);
     expect(fetchFn).toHaveBeenCalledTimes(1);
     feed.tick({ x: 0, z: 0 }, 6 * 60_000);
@@ -59,6 +66,7 @@ describe('startWorldWeatherFeed', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(feed.current()).toBeNull();
     expect(feed.alerts()).toEqual([]);
+    expect(feed.climate()).toBeNull();
     feed.dispose();
   });
 

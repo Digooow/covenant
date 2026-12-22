@@ -4,10 +4,7 @@ import {
   WorldWeatherGlobalSchema,
   WorldWeatherReportSchema,
 } from '@covenant/shared';
-import type {
-  WeatherCacheEntry,
-  WeatherCacheStore,
-} from './weather-cache.store';
+import { WeatherClimateResolver } from './weather-climate.resolver';
 import { WeatherSampleResolver } from './weather-sample.resolver';
 import type {
   WeatherAlertsSource,
@@ -16,6 +13,8 @@ import type {
 import { WeatherController } from './weather.controller';
 import { WeatherService } from './weather.service';
 import {
+  climateSource,
+  memoryCache,
   rainySample,
   weatherConfig,
   weatherLogger,
@@ -23,21 +22,6 @@ import {
 
 const NOW = Date.parse('2026-12-22T00:00:00Z');
 const PLAZA = { mapId: 'atlas' as const, x: 0, z: 0 };
-
-function memoryCache(budgetOk = true) {
-  const entries = new Map<string, WeatherCacheEntry<unknown>>();
-  const cache = {
-    entries,
-    read: jest.fn((key: string) => Promise.resolve(entries.get(key) ?? null)),
-    write: jest.fn((key: string, value: unknown, at: number) => {
-      entries.set(key, { fetchedAtMs: at, value });
-      return Promise.resolve();
-    }),
-    spendBudget: jest.fn(() => Promise.resolve(budgetOk)),
-    once: jest.fn((_key: string, load: () => Promise<unknown>) => load()),
-  };
-  return cache as typeof cache & WeatherCacheStore;
-}
 
 function pointsOfCall(mock: jest.Mock, index = 0): readonly unknown[] {
   const calls = mock.mock.calls as unknown[][];
@@ -97,14 +81,22 @@ function build(
     weatherLogger(),
     config,
   );
+  const climate = climateSource();
+  const climates = new WeatherClimateResolver(
+    climate,
+    cache,
+    weatherLogger(),
+    config,
+  );
   const service = new WeatherService(
     resolver,
+    climates,
     cache,
     alerts,
     weatherLogger(),
     config,
   );
-  return { cache, source, alerts, service };
+  return { cache, source, alerts, climate, service };
 }
 
 describe('WeatherService', () => {
@@ -116,6 +108,7 @@ describe('WeatherService', () => {
     expect(report.source).toBe('open-meteo');
     expect(report.current.condition).toBe('rain');
     expect(report.neighbors).toHaveLength(8);
+    expect(report.climate?.rain30dMm).toBeCloseTo(182.4, 9);
     expect(source.fetchSamples).toHaveBeenCalledTimes(1);
     expect(pointsOfCall(source.fetchSamples)).toHaveLength(9);
   });

@@ -55,7 +55,7 @@ Na natureza nenhum mato tem a mesma altura nem a mesma cor. Cada instância rece
 
 #### 3.1. Estações (proposta)
 
-Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. **Trocado em 2026-12-22 (decisão do responsável):** as estações seguem o calendário real de cada hemisfério pela latitude mapeada do ponto, e nos trópicos são chuvosa e seca ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md) §2). O ciclo de 7 dias deixa de valer. A cor muda assim:
+Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. **Trocado em 2026-12-22 (decisão do responsável):** as estações seguem o calendário real de cada hemisfério pela latitude mapeada do ponto, e nos trópicos são chuvosa e seca ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md) §2). O ciclo de 7 dias deixa de valer. No código, hoje, cada grupo recebe um tom por estação sobre a cor de verão ([`world-season-tint.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-season-tint.model.ts)); galhos nus e floração entram com a vegetação por estação. A cor muda assim:
 
 | Grupo | Primavera | Verão | Outono | Inverno |
 | :--- | :--- | :--- | :--- | :--- |

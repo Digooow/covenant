@@ -1,6 +1,6 @@
 # Estações e Duração Real do Tempo
 
-> Status: Aprovado (código das estações pendente) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: Alta · Backlog: `MEL-62` (céu e clima reais) e `MEL-45` (gerador v2)
+> Status: Aprovado (estações no código: shared, backend e cor das plantas) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: Alta · Backlog: `MEL-62` (céu e clima reais) e `MEL-45` (gerador v2)
 
 ## Resumo
 
@@ -128,8 +128,9 @@ Nada a corrigir no código já entregue.
 
 1. **Este doc** e os ajustes nos docs ligados (feito em 2026-12-22).
 2. **Shared:** `worldSeasonAt(φ, utcMs, chuva30d?, previousTropical?)` implementado em [`packages/shared/src/domain/world-season.ts`](../../packages/shared/src/domain/world-season.ts) com a estação, o avanço `t`, a mistura tropical e regra de reserva do calendário tropical (primavera/verão = chuvosa, outono/inverno = seca), coberto por 5 testes Vitest (feito em 2026-12-22).
-3. **Backend:** o `WeatherModule` passa a guardar a chuva diária por célula visitada (Redis, 30 dias) para a estação tropical.
-4. **Cliente:** a cor das plantas e do chão lê a estação do ponto (quando a vegetação por estação entrar no `MEL-45`).
+   Depois ganhou `colorWeights` (pesos das quatro estações para a cor, com a troca de ~2 semanas e a faixa tropical; chuvosa pinta como verão e seca como inverno), `seasonTransitionWeights` e `groundSnowFromClimate`.
+3. **Backend (feito em 2026-12-22):** em vez de juntar 30 dias de chuva no Redis, o `WeatherModule` pede o histórico pronto à Open-Meteo ([`open-meteo.climate-source.ts`](../../apps/api/src/modules/weather/open-meteo.climate-source.ts), `past_days=30`, peso ~2,2) e guarda 6 h por célula ([`weather-climate.resolver.ts`](../../apps/api/src/modules/weather/weather-climate.resolver.ts)). Funciona desde o primeiro dia, sem esperar 30 dias de histórico. A resposta de `GET /api/v1/world/weather` ganhou `climate` (chuva de 30 dias e dias seguidos de geada), nulo sem fonte.
+4. **Cliente (feito em 2026-12-22, versão leve):** [`world-season-tint.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-season-tint.model.ts) calcula a estação do ponto da câmera a cada minuto e dá um tom por grupo de planta (caducifólias, ipês, coníferas, gramíneas e a mata do horizonte), que multiplica o `skyTint` já enviado aos shaders próprios. Sem shader novo e sem custo por quadro. Ainda não há galhos nus no inverno nem floração por estação; isso entra com a vegetação por estação do `MEL-45`. A neve no chão espera um sistema de chão próprio (`groundSnowFromClimate` já decide quando).
 
 ## Questões em Aberto
 

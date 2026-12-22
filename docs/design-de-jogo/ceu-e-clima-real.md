@@ -122,6 +122,13 @@ interface WorldWeatherReport {
   readonly current: WorldWeatherSample; // célula do ponto
   readonly neighbors: readonly WorldWeatherSample[]; // as 8 vizinhas, para misturar
   readonly alerts: readonly WorldWeatherAlert[]; // tornado, tempestade severa, ciclone
+  readonly climate: WorldWeatherClimate | null; // últimos 30 dias da célula, para as estações
+}
+interface WorldWeatherClimate {
+  readonly rain30dMm: number; // chuva somada nos 30 dias completos
+  readonly freezingStreakDays: number; // dias seguidos abaixo de 0 °C até ontem
+  readonly days: number; // dias com dado
+  readonly observedAt: string;
 }
 interface WorldWeatherSample {
   readonly latDeg: number;
@@ -157,6 +164,8 @@ interface WorldWeatherAlert {
   readonly headline: string; // texto curto da fonte, só para depuração
 }
 ```
+
+O `climate` vem da mesma Open-Meteo (`daily=precipitation_sum,temperature_2m_min&past_days=30&forecast_days=1`, peso ~2,2 por célula), guardado 6 h por célula; sem fonte ou sem orçamento vem nulo e a estação tropical segue o calendário ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md) §2).
 
 A grade global grossa vem em `GET /api/v1/world/weather/global` (mesmo formato de amostra, sem alertas, 162 pontos).
 

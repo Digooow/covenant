@@ -7,6 +7,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import {
   type HardwareTier,
+  type SeasonWeights,
   type SkySnapshot,
   type WorldMapLayout,
   earthCoordinatesAt,
@@ -14,6 +15,7 @@ import {
   skySnapshotAt,
 } from '@covenant/shared';
 import { applyWorldHaze } from './world-look.view';
+import { createSeasonTracker, seasonGroupFor, seasonTint } from './world-season-tint.model';
 import { createWorldSkyDome } from './world-sky-dome.view';
 import { createWorldSkyEffects } from './world-sky-effects';
 import { readSkyDebugOverrides } from './world-sky-debug';
@@ -100,14 +102,24 @@ function applyLights(scene: Scene, light: SkyLightState, lastDir: Vector3): bool
   return turned;
 }
 
-/** Leva o `skyTint` e a direção da luz aos shaders próprios (grama, copas, horizonte). */
-export function applyShaderLight(scene: Scene, light: SkyLightState): void {
-  const tint = new Color3(...light.skyTint);
+function tintFor(material: ShaderMaterial, sky: Color3, season?: SeasonWeights): Color3 {
+  const group = season ? seasonGroupFor(material.shaderPath, material.name) : null;
+  if (!group || !season) return sky;
+  const [r, g, b] = seasonTint(group, season);
+  return new Color3(sky.r * r, sky.g * g, sky.b * b);
+}
+
+/**
+ * Leva o `skyTint` e a direção da luz aos shaders próprios (grama, copas, horizonte). Com a
+ * estação, o tom de cada grupo de planta multiplica a luz do céu.
+ */
+export function applyShaderLight(scene: Scene, light: SkyLightState, season?: SeasonWeights): void {
+  const sky = new Color3(...light.skyTint);
   const dir = new Vector3(...light.lightDir).normalize();
   for (const material of scene.materials) {
     if (!(material instanceof ShaderMaterial)) continue;
     const uniforms = material.options.uniforms;
-    if (uniforms.includes('skyTint')) material.setColor3('skyTint', tint);
+    if (uniforms.includes('skyTint')) material.setColor3('skyTint', tintFor(material, sky, season));
     if (uniforms.includes('sunDirection')) material.setVector3('sunDirection', dir);
   }
 }
@@ -118,6 +130,7 @@ function moonSkyLight(snapshot: SkySnapshot, light: SkyLightState): number {
 }
 
 interface SkyAstro {
+  readonly latDeg: number;
   readonly snapshot: SkySnapshot;
   readonly light: SkyLightState;
   readonly frameRows: readonly number[];
@@ -132,6 +145,7 @@ function computeAstro(
   const earth = earthCoordinatesAt(layout, { x: eye.x, z: eye.z });
   const snapshot = skySnapshotAt(nowMs, earth);
   return {
+    latDeg: earth.latDeg,
     snapshot,
     light: skyLightState(snapshot.sun, snapshot.moon, snapshot.moonState.illumination, target),
     frameRows: equatorialToLocalMatrix(earth.latDeg, snapshot.localSiderealDeg),
@@ -204,6 +218,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
   options.legacyDome?.dispose();
   const feed = startWorldWeatherFeed(layout);
   const weather = createSkyWeatherState(debug.condition);
+  const seasons = createSeasonTracker();
   const lastShadowDir = new Vector3(0, -1, 0);
   const cloudOffset: [number, number] = [0, 0];
   let astro: SkyAstro | null = null;
@@ -228,7 +243,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
     if (!astro) return;
     if (nowMs - lastTintMs >= SKY_CONTROLLER.TINT_REFRESH_MS) {
       lastTintMs = nowMs;
-      applyShaderLight(scene, astro.light);
+      applyShaderLight(scene, astro.light, seasons.update(astro.latDeg, nowMs, feed.climate()));
     }
     driftClouds(cloudOffset, target, dtSec);
     drawSky(layers, astro, target, { eye, nowMs, cloudOffset });

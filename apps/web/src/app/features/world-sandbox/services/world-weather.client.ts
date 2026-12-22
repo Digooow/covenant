@@ -4,6 +4,7 @@ import {
   WORLD_WEATHER,
   type WorldMapLayout,
   type WorldWeatherAlert,
+  type WorldWeatherClimate,
   type WorldWeatherReport,
   WorldWeatherReportSchema,
   blendWeatherSamples,
@@ -24,6 +25,8 @@ const WEATHER_CLIENT = {
 export interface WorldWeatherFeed {
   readonly current: () => BlendedWeather | null;
   readonly alerts: () => readonly WorldWeatherAlert[];
+  /** Chuva e frio dos últimos 30 dias da célula (nulo sem histórico: vale o calendário). */
+  readonly climate: () => WorldWeatherClimate | null;
   /** Chame com a posição do jogador; busca e remistura no ritmo certo. */
   readonly tick: (point: { readonly x: number; readonly z: number }, nowMs: number) => void;
   readonly dispose: () => void;
@@ -79,6 +82,7 @@ export function startWorldWeatherFeed(
   return {
     current: () => blended,
     alerts: () => report?.alerts ?? [],
+    climate: () => report?.climate ?? null,
     tick: (point, nowMs) => {
       if (disposed || nowMs - lastCheckMs < WEATHER_CLIENT.CELL_CHECK_MS) return;
       lastCheckMs = nowMs;

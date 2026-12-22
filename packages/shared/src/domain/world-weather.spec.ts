@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { WorldWeatherSampleSchema } from '../schemas/world-weather.schemas';
+import {
+  WorldWeatherClimateSchema,
+  WorldWeatherSampleSchema,
+} from '../schemas/world-weather.schemas';
 import {
   WORLD_WEATHER,
   blendWeatherSamples,
@@ -65,5 +68,17 @@ describe('world-weather', () => {
     expect(blend?.condition).toBe('rain');
     expect(blend?.cloudCover).toBeGreaterThan(0.5);
     expect(blendWeatherSamples(JOINVILLE, [])).toBeNull();
+  });
+
+  it('valida o histórico de 30 dias da célula', () => {
+    const climate = {
+      rain30dMm: 182.4,
+      freezingStreakDays: 0,
+      days: WORLD_WEATHER.CLIMATE_PAST_DAYS,
+      observedAt: '2026-12-22T01:00:00.000Z',
+    };
+    expect(WorldWeatherClimateSchema.parse(climate)).toEqual(climate);
+    expect(() => WorldWeatherClimateSchema.parse({ ...climate, rain30dMm: -1 })).toThrow();
+    expect(() => WorldWeatherClimateSchema.parse({ ...climate, extra: 1 })).toThrow();
   });
 });

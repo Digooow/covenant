@@ -70,6 +70,17 @@ export const WorldWeatherCellSchema = z
   .strict();
 export type WorldWeatherCell = z.infer<typeof WorldWeatherCellSchema>;
 
+/** Chuva e frio dos últimos 30 dias da célula, para as estações reais (estacoes-e-duracao-real.md §2). */
+export const WorldWeatherClimateSchema = z
+  .object({
+    rain30dMm: z.number().min(0).max(20_000),
+    freezingStreakDays: z.number().int().min(0).max(31),
+    days: z.number().int().min(0).max(31),
+    observedAt: z.iso.datetime(),
+  })
+  .strict();
+export type WorldWeatherClimate = z.infer<typeof WorldWeatherClimateSchema>;
+
 export const WorldWeatherReportSchema = z
   .object({
     cell: WorldWeatherCellSchema,
@@ -79,6 +90,8 @@ export const WorldWeatherReportSchema = z
     current: WorldWeatherSampleSchema,
     neighbors: z.array(WorldWeatherSampleSchema).max(8),
     alerts: z.array(WorldWeatherAlertSchema).max(32),
+    /** Nulo sem histórico (fonte fora do ar ou orçamento gasto): vale o calendário. */
+    climate: WorldWeatherClimateSchema.nullable(),
   })
   .strict();
 export type WorldWeatherReport = z.infer<typeof WorldWeatherReportSchema>;

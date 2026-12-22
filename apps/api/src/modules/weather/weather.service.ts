@@ -16,6 +16,7 @@ import {
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { WeatherCacheStore } from './weather-cache.store';
+import { WeatherClimateResolver } from './weather-climate.resolver';
 import {
   type ResolvedWeatherSample,
   WeatherSampleResolver,
@@ -58,6 +59,7 @@ export class WeatherService {
 
   constructor(
     private readonly samples: WeatherSampleResolver,
+    private readonly climates: WeatherClimateResolver,
     private readonly cache: WeatherCacheStore,
     @Inject(WEATHER_ALERTS_SOURCE)
     private readonly alertsSource: WeatherAlertsSource,
@@ -74,11 +76,14 @@ export class WeatherService {
     const layout = getWorldMapLayout(query.mapId);
     const earth = earthCoordinatesAt(layout, { x: query.x, z: query.z });
     const cell = weatherCellFor(earth);
-    const resolved = await this.samples.resolve(
-      [cell, ...weatherNeighborCells(earth)],
-      WORLD_WEATHER.CELL_TTL_SEC,
-      nowMs,
-    );
+    const [resolved, climate] = await Promise.all([
+      this.samples.resolve(
+        [cell, ...weatherNeighborCells(earth)],
+        WORLD_WEATHER.CELL_TTL_SEC,
+        nowMs,
+      ),
+      this.climates.resolve(cell, nowMs),
+    ]);
     const [current, ...neighbors] = resolved.map((entry) => entry.sample);
     if (!current) throw new Error('Resolução de clima sem a célula do ponto.');
     return {
@@ -87,6 +92,7 @@ export class WeatherService {
       current,
       neighbors,
       alerts: [...(await this.alertsNear(earth, nowMs))],
+      climate,
     };
   }
 

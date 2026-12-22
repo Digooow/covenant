@@ -86,4 +86,28 @@ describe('attachWorldSky', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('pinta a grama pela estação e deixa os outros shaders só com a luz', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const grass = new ShaderMaterial('grama', scene, 'covenantGrass', {
+      attributes: [],
+      uniforms: ['skyTint'],
+    });
+    const other = new ShaderMaterial('outro', scene, 'm', {
+      attributes: [],
+      uniforms: ['skyTint'],
+    });
+    const grassColor = vi.spyOn(grass, 'setColor3');
+    const otherColor = vi.spyOn(other, 'setColor3');
+    const noon = { altitudeDeg: 80, azimuthDeg: 0, x: 0, y: 0.98, z: 0.17 };
+    const light = skyLightState(noon, noon, 0, { cloudLow: 0, cloudMid: 0 });
+    applyShaderLight(scene, light, { spring: 0, summer: 0, autumn: 0, winter: 1 });
+    const grassTint = grassColor.mock.calls[0]?.[1] as Color3 | undefined;
+    const otherTint = otherColor.mock.calls[0]?.[1] as Color3 | undefined;
+    expect(otherTint?.r).toBeCloseTo(light.skyTint[0], 6);
+    expect(grassTint?.b).toBeLessThan((otherTint?.b ?? 0) * 0.8);
+    scene.dispose();
+    engine.dispose();
+  });
 });

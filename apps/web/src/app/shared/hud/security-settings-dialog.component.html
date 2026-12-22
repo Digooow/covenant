@@ -314,12 +314,49 @@
               <p class="sec-muted">
                 Esta ação é irreversível: sua conta, sessões, Passkeys e personagens salvos serão eliminados permanentemente.
               </p>
-              <div class="sec-inline-form">
+              <p class="sec-muted">
+                Para confirmar, digite seu nome de jogador e sua senha atual. Se a sua conta não tem senha, use o código do app autenticador.
+              </p>
+              <form class="sec-inline-form" (submit)="confirmDeleteAccount($event)">
+                <label for="cov-delete-username" class="visually-hidden">Nome de jogador</label>
+                <input
+                  id="cov-delete-username"
+                  type="text"
+                  autocomplete="username"
+                  maxlength="32"
+                  class="sec-input"
+                  placeholder="Nome de jogador"
+                  [value]="deleteForm().confirmUsername"
+                  (input)="onDeleteFieldChange('confirmUsername', $event)"
+                  required
+                />
+                <label for="cov-delete-password" class="visually-hidden">Senha atual</label>
+                <input
+                  id="cov-delete-password"
+                  type="password"
+                  autocomplete="current-password"
+                  maxlength="128"
+                  class="sec-input"
+                  placeholder="Senha atual"
+                  [value]="deleteForm().password"
+                  (input)="onDeleteFieldChange('password', $event)"
+                />
+                <label for="cov-delete-totp" class="visually-hidden">Código do autenticador</label>
+                <input
+                  id="cov-delete-totp"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  class="sec-input tabular-nums"
+                  placeholder="Código 2FA (se não tiver senha)"
+                  [value]="deleteForm().totpCode"
+                  (input)="onDeleteFieldChange('totpCode', $event)"
+                />
                 <button
-                  type="button"
+                  type="submit"
                   class="cov-btn cov-btn--danger sec-btn"
                   [disabled]="iam.busyAction() !== null"
-                  (click)="confirmDeleteAccount()"
                 >
                   Confirmar exclusão definitiva
                 </button>
@@ -331,7 +368,7 @@
                 >
                   Cancelar
                 </button>
-              </div>
+              </form>
             </div>
           }
         </section>

@@ -29,6 +29,8 @@ import {
   type SessionBootstrapResponse,
   type AccountDataExport,
   type AccountProfile,
+  type DeleteAccountInput,
+  DeleteAccountSchema,
   type VerifyEmailOtpInput,
   VerifyEmailOtpSchema,
 } from '@covenant/shared';
@@ -42,6 +44,7 @@ import { Roles, Scopes } from '../../common/decorators/rbac.decorator';
 import { readSessionCookie } from '../../common/guards/session-auth.guard';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { AccountGdprService } from './account-gdpr.service';
 import { AuthService } from './auth.service';
 import { clearAuthCookies, writeAuthCookies } from './session-cookies.util';
 import { SessionService } from './session.service';
@@ -51,6 +54,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly sessionService: SessionService,
+    private readonly accountGdpr: AccountGdprService,
   ) {}
 
   @Public()
@@ -241,21 +245,22 @@ export class AuthController {
   @Delete('me')
   async deleteMyAccount(
     @CurrentAccount() account: AuthenticatedAccount,
+    @Body(new ZodValidationPipe(DeleteAccountSchema)) body: DeleteAccountInput,
     @Req() req: RequestWithTrace,
     @Res({ passthrough: true }) res: Response,
   ): Promise<GenericMessageResponse> {
     const { sessionCookieName, refreshCookieName } =
       this.sessionService.getCookieNames();
-    const rawSid = readSessionCookie(req, sessionCookieName);
-    const rawRefresh = readSessionCookie(req, refreshCookieName);
-
-    const result = await this.authService.deleteAccount(
-      account.accountId,
-      rawSid,
-      rawRefresh,
-      account.role,
-      req.traceId ?? null,
-    );
+    // Exclusão irreversível: o cookie sozinho não basta, o serviço exige
+    // nome de jogador + senha, TOTP ou login recente.
+    const result = await this.accountGdpr.confirmAndDeleteAccount({
+      accountId: account.accountId,
+      input: body,
+      rawSid: readSessionCookie(req, sessionCookieName),
+      rawRefreshToken: readSessionCookie(req, refreshCookieName),
+      actorRole: account.role,
+      traceId: req.traceId ?? null,
+    });
     clearAuthCookies(res, this.sessionService);
     return GenericMessageResponseSchema.parse(result);
   }

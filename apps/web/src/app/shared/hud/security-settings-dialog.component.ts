@@ -7,10 +7,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { type ActiveSessionFamily, TotpCodeInputSchema } from '@covenant/shared';
+import {
+  type ActiveSessionFamily,
+  DeleteAccountSchema,
+  TotpCodeInputSchema,
+} from '@covenant/shared';
 import { AuthStore } from '../../core/stores/auth.store';
 import { PrivacyConsentStore } from '../../core/stores/privacy-consent.store';
 import { SecurityIamStore } from '../../core/stores/security-iam.store';
+
+type DeleteAccountField = 'confirmUsername' | 'password' | 'totpCode';
+type DeleteAccountForm = Readonly<Record<DeleteAccountField, string>>;
+const EMPTY_DELETE_FORM: DeleteAccountForm = { confirmUsername: '', password: '', totpCode: '' };
 
 @Component({
   selector: 'cov-security-settings-dialog',
@@ -29,6 +37,8 @@ export class SecuritySettingsDialogComponent {
   readonly passkeyLabel = signal('Meu Dispositivo');
   readonly copiedCodes = signal(false);
   readonly confirmingDelete = signal(false);
+  /** Reautenticação da exclusão: nome de jogador + senha atual ou código do autenticador. */
+  readonly deleteForm = signal<DeleteAccountForm>(EMPTY_DELETE_FORM);
 
   constructor() {
     effect(() => {
@@ -42,6 +52,7 @@ export class SecuritySettingsDialogComponent {
         this.disableCredential.set('');
         this.copiedCodes.set(false);
         this.confirmingDelete.set(false);
+        this.deleteForm.set(EMPTY_DELETE_FORM);
         this.iam.openDialog();
         void this.iam.loadSessions();
         dialog.showModal();
@@ -124,10 +135,24 @@ export class SecuritySettingsDialogComponent {
 
   cancelDeleteAccount(): void {
     this.confirmingDelete.set(false);
+    this.deleteForm.set(EMPTY_DELETE_FORM);
   }
 
-  confirmDeleteAccount(): void {
-    void this.iam.deleteAccount();
+  onDeleteFieldChange(field: DeleteAccountField, event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.deleteForm.update((form) => ({ ...form, [field]: value }));
+  }
+
+  confirmDeleteAccount(event: Event): void {
+    event.preventDefault();
+    const { confirmUsername, password, totpCode } = this.deleteForm();
+    const parsed = DeleteAccountSchema.safeParse({
+      confirmUsername,
+      ...(password ? { password } : {}),
+      ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
+    });
+    if (!parsed.success) return;
+    void this.iam.deleteAccount(parsed.data);
   }
 
   onNativeClose(): void {
@@ -138,6 +163,7 @@ export class SecuritySettingsDialogComponent {
     this.totpCode.set('');
     this.disableCredential.set('');
     this.confirmingDelete.set(false);
+    this.deleteForm.set(EMPTY_DELETE_FORM);
     this.iam.closeDialog();
   }
 }

@@ -1,3 +1,4 @@
+import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { WORLD_MAP_IDS } from '@covenant/shared';
 import type { CryptoService } from '../../common/security/crypto.service';
 import type { AuditTrailService } from '../../common/telemetry/audit-trail.service';
@@ -7,7 +8,9 @@ import type { RedisService } from '../../infra/redis.service';
 import type { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
 import { buildLastPositionKey } from '../world/world-last-position.store';
 import { AccountGdprService } from './account-gdpr.service';
+import { REAUTH_MESSAGES } from './account-deletion-reauth.util';
 import { AccountRepository } from './account.repository';
+import type { MfaTotpRepository } from './mfa-totp.repository';
 import type { SessionService } from './session.service';
 
 const ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -135,6 +138,110 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
     expect(harness.delKeys).toHaveBeenCalledTimes(1);
     expect(harness.record).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('Exclusão por HTTP exige reautenticação (confirmAndDeleteAccount)', () => {
+  const RECENT_LOGIN = new Date().toISOString();
+
+  it('não apaga nada quando o nome confirmado não confere', async () => {
+    const harness = buildHarness({ sessionAccountId: ACCOUNT_ID });
+
+    await expect(
+      harness.service.confirmAndDeleteAccount({
+        accountId: ACCOUNT_ID,
+        input: { confirmUsername: 'OutraConta' },
+        rawSid: 'raw-sid-with-enough-length',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(harness.deleteAccountById).not.toHaveBeenCalled();
+  });
+
+  it('apaga uma conta sem senha nem TOTP quando a sessão da própria conta é recente', async () => {
+    const harness = buildHarness({ sessionAccountId: ACCOUNT_ID });
+
+    const result = await harness.service.confirmAndDeleteAccount({
+      accountId: ACCOUNT_ID,
+      input: { confirmUsername: 'kaelnorte' },
+      rawSid: 'raw-sid-with-enough-length',
+    });
+
+    expect(result.message).toContain('LGPD');
+    expect(harness.deleteAccountById).toHaveBeenCalledWith(ACCOUNT_ID);
+    expect(harness.getSessionByRawSid).toHaveBeenCalledWith(
+      'raw-sid-with-enough-length',
+    );
+  });
+
+  it('ignora a sessão recente de outra conta e pede novo login', async () => {
+    const harness = buildHarness({ sessionAccountId: 'outra-conta' });
+
+    await expect(
+      harness.service.confirmAndDeleteAccount({
+        accountId: ACCOUNT_ID,
+        input: { confirmUsername: 'KaelNorte' },
+        rawSid: 'raw-sid-with-enough-length',
+      }),
+    ).rejects.toThrow(REAUTH_MESSAGES.loginAgain);
+    expect(harness.deleteAccountById).not.toHaveBeenCalled();
+  });
+
+  it('falha fechada sem o repositório de reautenticação', async () => {
+    const harness = buildHarness({ withTotpRepository: false });
+
+    await expect(
+      harness.service.confirmAndDeleteAccount({
+        accountId: ACCOUNT_ID,
+        input: { confirmUsername: 'KaelNorte' },
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(harness.deleteAccountById).not.toHaveBeenCalled();
+  });
+
+  function buildHarness(
+    options: {
+      readonly sessionAccountId?: string;
+      readonly withTotpRepository?: boolean;
+    } = {},
+  ) {
+    const deleteAccountById = jest.fn().mockResolvedValue(true);
+    const getSessionByRawSid = jest.fn().mockResolvedValue(
+      options.sessionAccountId
+        ? { accountId: options.sessionAccountId, createdAt: RECENT_LOGIN }
+        : null,
+    );
+    const totpRepository = {
+      findForTotpDisable: jest.fn().mockResolvedValue({
+        id: ACCOUNT_ID,
+        username: 'KaelNorte',
+        email: 'kael@covenant.dev',
+        passwordHash: null,
+        mfaEnabled: false,
+        totpSecretEncrypted: null,
+      }),
+    } as unknown as MfaTotpRepository;
+    const service = new AccountGdprService(
+      {
+        findUnpublishedBookContentKeysByAccount: jest
+          .fn()
+          .mockResolvedValue([]),
+        deleteAccountById,
+      } as unknown as AccountRepository,
+      { delKeys: jest.fn().mockResolvedValue(1) } as unknown as RedisService,
+      {
+        sha256Hex: (value: string) => `sha:${value}`,
+      } as unknown as CryptoService,
+      {
+        getSessionByRawSid,
+        revokeByRawSid: jest.fn().mockResolvedValue(undefined),
+        revokeAllForAccount: jest.fn().mockResolvedValue(undefined),
+      } as unknown as SessionService,
+      undefined,
+      undefined,
+      undefined,
+      options.withTotpRepository === false ? undefined : totpRepository,
+    );
+    return { service, deleteAccountById, getSessionByRawSid };
+  }
 });
 
 function buildHarness() {

@@ -1,8 +1,14 @@
-import { Optional, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import {
   type AccountDataExport,
   AccountDataExportSchema,
   type AccountRole,
+  type DeleteAccountInput,
   WORLD_MAP_IDS,
   formatUnknownError,
 } from '@covenant/shared';
@@ -19,13 +25,24 @@ import {
   totpSetupKey,
   webauthnRegistrationKey,
 } from './account-redis-keys';
+import { verifyAccountDeletionReauth } from './account-deletion-reauth.util';
 import { AccountRepository } from './account.repository';
+import { MfaTotpRepository } from './mfa-totp.repository';
 import { SessionService } from './session.service';
 import { refreshGraceKey } from './refresh-grace.util';
 
 const DAY_MS = 86_400_000;
 
 type LgpdCleanupStep = 'sessions' | 'redis' | 's3';
+
+export interface ConfirmedAccountDeletion {
+  readonly accountId: string;
+  readonly input: DeleteAccountInput;
+  readonly rawSid?: string;
+  readonly rawRefreshToken?: string;
+  readonly actorRole?: AccountRole;
+  readonly traceId?: string | null;
+}
 
 @Injectable()
 export class AccountGdprService {
@@ -37,6 +54,9 @@ export class AccountGdprService {
     @Optional() private readonly auditTrail?: AuditTrailService,
     @Optional() private readonly s3?: S3ObjectStorageAdapter,
     @Optional() private readonly logger?: StructuredLoggerService,
+    // Opcional só para não quebrar quem monta o serviço à mão; sem ele a
+    // exclusão por HTTP falha fechada (ver confirmAndDeleteAccount).
+    @Optional() private readonly totpRepository?: MfaTotpRepository,
   ) {}
 
   async exportAccountData(
@@ -102,6 +122,42 @@ export class AccountGdprService {
     });
 
     return exported;
+  }
+
+  /**
+   * Caminho HTTP da exclusão: só apaga depois de confirmar o nome de jogador e
+   * a reautenticação (senha, TOTP ou login recente), não só o cookie.
+   */
+  async confirmAndDeleteAccount(
+    request: ConfirmedAccountDeletion,
+  ): Promise<{ readonly message: string }> {
+    if (!this.totpRepository) {
+      throw new ServiceUnavailableException(
+        'Exclusão de conta indisponível no momento. Tente novamente mais tarde.',
+      );
+    }
+    const account = await this.totpRepository.findForTotpDisable(
+      request.accountId,
+    );
+    if (!account) {
+      throw new UnauthorizedException('Conta não encontrada.');
+    }
+    const session = await this.sessionService.getSessionByRawSid(
+      request.rawSid,
+    );
+    await verifyAccountDeletionReauth(
+      { redis: this.redis, crypto: this.crypto },
+      account,
+      request.input,
+      session?.accountId === account.id ? session : null,
+    );
+    return this.deleteAccount(
+      account.id,
+      request.rawSid,
+      request.rawRefreshToken,
+      request.actorRole,
+      request.traceId ?? null,
+    );
   }
 
   async deleteAccount(

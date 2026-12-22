@@ -236,8 +236,14 @@ describe('AuthStore & SecurityIamStore', () => {
     });
     expect(auth.isAuthenticated()).toBe(true);
 
-    const deletePromise = iam.deleteAccount();
-    httpMock.expectOne('/api/v1/auth/me').flush({
+    const deletePromise = iam.deleteAccount({
+      confirmUsername: 'kael',
+      password: 'Password1234!',
+    });
+    const deleteReq = httpMock.expectOne('/api/v1/auth/me');
+    expect(deleteReq.request.method).toBe('DELETE');
+    expect(deleteReq.request.body).toEqual({ confirmUsername: 'kael', password: 'Password1234!' });
+    deleteReq.flush({
       message: 'Conta e dados pessoais eliminados permanentemente (LGPD).',
     });
     await Promise.resolve();

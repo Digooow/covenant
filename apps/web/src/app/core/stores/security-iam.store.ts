@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import {
   AccountDataExportSchema,
   ActiveSessionsResponseSchema,
+  type DeleteAccountInput,
   type DisableTotpInput,
   GenericMessageResponseSchema,
   PasskeyChallengeObjectSchema,
@@ -273,9 +274,10 @@ export class SecurityIamStore {
     });
   }
 
-  async deleteAccount(): Promise<void> {
+  /** Exclusão LGPD: a API exige nome de jogador + senha, TOTP ou login recente. */
+  async deleteAccount(input: DeleteAccountInput): Promise<void> {
     await this.runBusyAction('lgpd-delete', async (isCurrent) => {
-      await firstValueFrom(this.http.delete<unknown>('/api/v1/auth/me'));
+      await firstValueFrom(this.http.delete<unknown>('/api/v1/auth/me', { body: input }));
       if (!isCurrent()) return;
       this.closeDialog();
       this.auth.logout();

@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { SixDigitOtpSchema } from './auth-fields.schemas';
 import { AccountProfileSchema } from './auth.schemas';
 import { PasskeySummarySchema } from './auth-mfa.schemas';
 
@@ -80,3 +81,26 @@ export const AccountDataExportSchema = z.object({
 });
 
 export type AccountDataExport = z.infer<typeof AccountDataExportSchema>;
+
+/** Tamanho máximo aceito para o nome de jogador digitado na confirmação. */
+const DELETE_CONFIRM_USERNAME_MAX = 32;
+/** Mesmo teto de senha aceito no login. */
+const DELETE_PASSWORD_MAX = 128;
+
+/**
+ * Corpo de `DELETE /auth/me`: o nome de jogador confirma a intenção e a senha
+ * (ou o código TOTP, para contas sem senha) prova que quem pede é o dono.
+ */
+export const DeleteAccountSchema = z
+  .object({
+    confirmUsername: z
+      .string()
+      .trim()
+      .min(1, 'Digite seu nome de jogador para confirmar a exclusão.')
+      .max(DELETE_CONFIRM_USERNAME_MAX),
+    password: z.string().min(1).max(DELETE_PASSWORD_MAX).optional(),
+    totpCode: SixDigitOtpSchema.optional(),
+  })
+  .strict();
+
+export type DeleteAccountInput = z.infer<typeof DeleteAccountSchema>;

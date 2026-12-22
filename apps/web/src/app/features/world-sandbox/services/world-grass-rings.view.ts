@@ -34,7 +34,7 @@ import {
   type GrassProfile,
   HORIZON_GRASS_PROFILES,
 } from './world-ground-cover.model';
-import { fullDetailTreeTier } from './world-full-detail.model';
+import { WORLD_FULL_DETAIL } from './world-full-detail.model';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 
 export type LayerName = keyof TileScatter;
@@ -224,7 +224,7 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
 
 /** Com o detalhe máximo ligado, a grama usa sempre o perfil ultra, em qualquer aparelho. */
 export function createGrassRings(scene: Scene, deviceTier: HardwareTier): readonly GrassRing[] {
-  const tier = fullDetailTreeTier(deviceTier);
+  const tier: HardwareTier = WORLD_FULL_DETAIL ? 'ultra' : deviceTier;
   const near = GRASS_PROFILES[tier];
   const far = FAR_GRASS_PROFILES[tier];
   const close = CLOSE_GRASS_PROFILES[tier];

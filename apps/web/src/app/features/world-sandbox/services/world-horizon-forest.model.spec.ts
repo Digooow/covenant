@@ -45,6 +45,18 @@ describe('world-horizon-forest.model', () => {
     expect(buildFarImpostors(layout, macro, { cx: 0, cz: 0 }, coveredMask, land)).toBeNull();
   });
 
+  it('adds light flower clumps in flower meadows so a field shows to the horizon', () => {
+    const macro = { tileChunks: 48, cells: 12, radiusTiles: 2 };
+    const openMask = new Uint8Array(macro.cells * macro.cells).fill(1);
+    const land = makePositions(macro.cells, 15);
+    const tiles = [-2, -1, 0, 1, 2].flatMap((cx) => [-2, -1, 0, 1, 2].map((cz) => ({ cx, cz })));
+    const flowers = tiles
+      .map((tile) => buildFarImpostors(layout, macro, tile, openMask, land)?.meta ?? [])
+      .flatMap((meta) => Array.from(meta).filter((value, i) => i % 4 === 2 && value === -1));
+    expect(flowers.length).toBeGreaterThan(0);
+    expect(forestData.fragmentShader.join('\n')).toContain('flowerDots(vUv) > 0.1');
+  });
+
   it('starts impostors exactly where real trees stop, with no fade or stipple', () => {
     const vertex = forestData.vertexShader.join('\n');
     const fragment = forestData.fragmentShader.join('\n');

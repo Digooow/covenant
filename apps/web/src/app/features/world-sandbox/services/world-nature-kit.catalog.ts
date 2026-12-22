@@ -14,6 +14,8 @@ export interface NatureModel {
   readonly dir: string;
   readonly detail: number;
   readonly painted?: boolean;
+  /** Planta baixa que se afasta quando o herói passa (flores, samambaia). */
+  readonly bends?: boolean;
 }
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
@@ -22,6 +24,11 @@ const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): N
   foliage,
   dir: NATURE_MODELS_DIR,
   detail: 0,
+});
+
+const plantModel = (file: string, heightM: number): NatureModel => ({
+  ...natureModel(file, heightM),
+  bends: true,
 });
 
 const treeModel = (species: string, heightM: number): NatureModel => ({
@@ -73,7 +80,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
     natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
     natureModel('env_nature_bush-common-flowers', 1),
   ],
-  fern: [natureModel('env_nature_fern-1', 0.8), natureModel('env_nature_mushroom-common', 0.35)],
+  fern: [plantModel('env_nature_fern-1', 0.8), natureModel('env_nature_mushroom-common', 0.35)],
   grass: [GRASS_TALL, natureModel('env_nature_grass-wispy-tall', 0.6)],
   tallGrass: [
     natureModel('env_nature_grass-common-tall', 0.6, STRAW_PALETTE),
@@ -85,8 +92,8 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
   deadTree: [natureModel('env_nature_twistedtree-1', 4.4, WITHERED_PALETTE)],
   flowers: [
-    natureModel('env_nature_flower-3-group', 0.5),
-    natureModel('env_nature_flower-4-group', 0.5),
+    plantModel('env_nature_flower-3-group', 0.5),
+    plantModel('env_nature_flower-4-group', 0.5),
   ],
 };
 

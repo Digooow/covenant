@@ -152,6 +152,59 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
   growBounds(acc, x, y, z, w, h);
 }
 
+/** Chance de touceira de flores do bioma no ponto, como a cobertura do pedaço. */
+function flowerChanceAt(layout: WorldMapLayout, x: number, z: number): number {
+  const bw = sharpenBiomeWeights(sampleBiomeWeights(layout, { x, z }));
+  const biome = territoryBiome(layout, { x, z }, bw);
+  const eco = BIOME_ECOLOGY[biome];
+  let chance = 0;
+  for (const [kind, odds] of eco.cover) if (kind === 'flowers') chance += odds;
+  return Math.min(1, chance * eco.coverRolls * bw[biome]);
+}
+
+/**
+ * Touceira de flores leve para além do limite das plantas de verdade: um cartaz
+ * com pontinhos de cor, para um campo florido aparecer até o horizonte.
+ */
+function pushFlowers(
+  acc: BuildAcc,
+  spec: CellSpec,
+  cell: { readonly col: number; readonly row: number; readonly chance: number },
+  idx: number,
+): void {
+  const { col, row } = cell;
+  const r = data.rules;
+  const sx = spec.baseSx + col;
+  const sz = spec.baseSz + row;
+  const salt = 400 + idx * 23;
+  const u = tileHash(sx, sz, 7 + salt);
+  const v = tileHash(sx, sz, 11 + salt);
+  const x = spec.originX + (col + u) * spec.stepX;
+  const z = spec.originZ + (row + v) * spec.stepZ;
+  if (tileHash(sx, sz, 13 + salt) >= cell.chance) return;
+  const y = heightAt(spec.positions, spec.cells, col, row, u, v);
+  if (y <= spec.layout.waterLevelM + r.SHORE_MARGIN_M) return;
+  const scale = spec.band.scaleMin + spec.band.scaleSpan * tileHash(sx, sz, 17 + salt);
+  const w = r.FLOWER_WIDTH_M * scale;
+  const h = r.FLOWER_HEIGHT_M * scale;
+  const yaw = tileHash(sx, sz, 19 + salt) * Math.PI;
+  acc.matrices.pushTransformY(x, y, z, Math.cos(yaw), Math.sin(yaw), w, h);
+  acc.meta.push4(tileHash(sx, sz, 29 + salt), 0, -1, 0.9 + 0.2 * tileHash(sx, sz, 31 + salt));
+  growBounds(acc, x, y, z, w, h);
+}
+
+function fillCell(acc: BuildAcc, spec: CellSpec, col: number, row: number): void {
+  for (let i = 0; i < spec.band.samples; i += 1) pushTree(acc, spec, col, row, i);
+  const chance = flowerChanceAt(
+    spec.layout,
+    spec.originX + (col + 0.5) * spec.stepX,
+    spec.originZ + (row + 0.5) * spec.stepZ,
+  );
+  if (chance <= 0) return;
+  const flowers = spec.band.samples * data.rules.FLOWER_SAMPLES_SCALE;
+  for (let i = 0; i < flowers; i += 1) pushFlowers(acc, spec, { col, row, chance }, i);
+}
+
 export function buildFarImpostors(
   layout: WorldMapLayout,
   level: FarTerrainLevel,
@@ -188,7 +241,7 @@ export function buildFarImpostors(
   for (let row = 0; row < cells; row += 1) {
     for (let col = 0; col < cells; col += 1) {
       if (band.skipCovered && openMask[row * cells + col] !== 1) continue;
-      for (let i = 0; i < band.samples; i += 1) pushTree(acc, spec, col, row, i);
+      fillCell(acc, spec, col, row);
     }
   }
   const count = acc.meta.length / 4;

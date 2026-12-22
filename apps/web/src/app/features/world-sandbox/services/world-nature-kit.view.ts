@@ -18,6 +18,7 @@ import {
 } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
+import { attachPlantBend } from './world-plant-bend.plugin';
 import {
   FOLIAGE_BY_MATERIAL,
   NATURE_KIT_CATALOG,
@@ -80,7 +81,7 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
   }
   const palette = foliagePaletteFor(model, material);
   if (!palette || !(material instanceof PBRMaterial)) {
-    brighten(material);
+    brighten(material, model);
     return;
   }
   primitive.material = createFoliageMaterial(
@@ -93,7 +94,7 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
   );
 }
 
-function brighten(material: Material | null): void {
+function brighten(material: Material | null, model: NatureModel): void {
   if (!(material instanceof PBRMaterial)) return;
   material.backFaceCulling = false;
   material.environmentIntensity = 0;
@@ -101,6 +102,7 @@ function brighten(material: Material | null): void {
   material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
   material.emissiveTexture = material.albedoTexture;
   attachNatureReveal(material);
+  if (model.bends) attachPlantBend(material, model.heightM);
   attachPlanetCurvature(material);
 }
 

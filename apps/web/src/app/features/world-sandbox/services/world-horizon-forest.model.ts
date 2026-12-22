@@ -2,28 +2,28 @@ import { type WorldMapLayout, sampleBiomeWeights } from '@covenant/shared';
 import { BIOME_ECOLOGY } from './world-biome-catalog.model';
 import { groveMaskAt, sharpenBiomeWeights, territoryBiome } from './world-biome-ecology.model';
 import { GrowableFloat32 } from './world-float-buffer.util';
-import { type ChunkKey, tileHash } from './world-hex-chunk.model';
+import { type ChunkKey, chunkKeyAt, tileHash } from './world-hex-chunk.model';
 import data from './world-horizon-forest.data.json';
+import {
+  type BuildAcc,
+  CELL_MAP,
+  INV_GRID,
+  SPAN,
+  growBounds,
+  pushOwner,
+} from './world-horizon-impostor-acc.util';
+import { pushRealTiles } from './world-horizon-real-trees.model';
 import { chunkOrigin } from './world-terrain-surface.model';
 import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model';
 
 export interface FarImpostorBatch {
   readonly matrices: Float32Array;
   readonly meta: Float32Array;
+  /** Pedaço dono de cada cartaz (cx, cz, 0, 0): some quando a árvore de verdade dele aparece. */
+  readonly chunks: Float32Array;
   readonly count: number;
   readonly min: readonly [number, number, number];
   readonly max: readonly [number, number, number];
-}
-
-interface BuildAcc {
-  readonly matrices: GrowableFloat32;
-  readonly meta: GrowableFloat32;
-  minX: number;
-  minY: number;
-  minZ: number;
-  maxX: number;
-  maxY: number;
-  maxZ: number;
 }
 
 interface ImpostorBand {
@@ -75,9 +75,6 @@ interface CellSpec {
 const TREE_POOL = data.treeWeights.flatMap(([cell, w]) =>
   Array.from({ length: w ?? 0 }, () => cell ?? 0),
 );
-const CELL_MAP = new Map(data.species.map((s) => [s.cell, s]));
-const INV_GRID = 1 / data.grid;
-const SPAN = INV_GRID - data.rules.CELL_UV_PAD * 2;
 
 function heightAt(
   pos: Float32Array,
@@ -92,15 +89,6 @@ function heightAt(
   const top = h(col, row) * (1 - u) + h(col + 1, row) * u;
   const bot = h(col, row + 1) * (1 - u) + h(col + 1, row + 1) * u;
   return top * (1 - v) + bot * v;
-}
-
-function growBounds(acc: BuildAcc, x: number, y: number, z: number, w: number, h: number): void {
-  acc.minX = Math.min(acc.minX, x - w);
-  acc.maxX = Math.max(acc.maxX, x + w);
-  acc.minY = Math.min(acc.minY, y - 1);
-  acc.maxY = Math.max(acc.maxY, y + h);
-  acc.minZ = Math.min(acc.minZ, z - w);
-  acc.maxZ = Math.max(acc.maxZ, z + w);
 }
 
 function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: number): void {
@@ -149,6 +137,7 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
     SPAN,
     0.9 + 0.2 * tileHash(sx, sz, 163 + salt),
   );
+  pushOwner(acc, chunkKeyAt(spec.layout, x, z));
   growBounds(acc, x, y, z, w, h);
 }
 
@@ -190,11 +179,14 @@ function pushFlowers(
   const yaw = tileHash(sx, sz, 19 + salt) * Math.PI;
   acc.matrices.pushTransformY(x, y, z, Math.cos(yaw), Math.sin(yaw), w, h);
   acc.meta.push4(tileHash(sx, sz, 29 + salt), 0, -1, 0.9 + 0.2 * tileHash(sx, sz, 31 + salt));
+  pushOwner(acc, chunkKeyAt(spec.layout, x, z));
   growBounds(acc, x, y, z, w, h);
 }
 
 function fillCell(acc: BuildAcc, spec: CellSpec, col: number, row: number): void {
-  for (let i = 0; i < spec.band.samples; i += 1) pushTree(acc, spec, col, row, i);
+  if (spec.band.skipCovered) {
+    for (let i = 0; i < spec.band.samples; i += 1) pushTree(acc, spec, col, row, i);
+  }
   const chance = flowerChanceAt(
     spec.layout,
     spec.originX + (col + 0.5) * spec.stepX,
@@ -231,6 +223,7 @@ export function buildFarImpostors(
   const acc: BuildAcc = {
     matrices: new GrowableFloat32(1024),
     meta: new GrowableFloat32(256),
+    chunks: new GrowableFloat32(256),
     minX: Infinity,
     minY: Infinity,
     minZ: Infinity,
@@ -238,6 +231,7 @@ export function buildFarImpostors(
     maxY: -Infinity,
     maxZ: -Infinity,
   };
+  if (!band.skipCovered) pushRealTiles(acc, layout, tile, tileChunks);
   for (let row = 0; row < cells; row += 1) {
     for (let col = 0; col < cells; col += 1) {
       if (band.skipCovered && openMask[row * cells + col] !== 1) continue;
@@ -249,6 +243,7 @@ export function buildFarImpostors(
   return {
     matrices: acc.matrices.toExactFloat32Array(),
     meta: acc.meta.toExactFloat32Array(),
+    chunks: acc.chunks.toExactFloat32Array(),
     count,
     min: [acc.minX, acc.minY, acc.minZ],
     max: [acc.maxX, acc.maxY, acc.maxZ],

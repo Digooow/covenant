@@ -70,4 +70,6 @@ export interface StreamerState {
   /** Pedaço do último quadro sem trabalho: parado nele e sem mudanças, o quadro é pulado. */
   idleCenter: ChunkKey | null;
   readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
+  /** Última cobertura enviada aos cartazes do horizonte (versão do lote e pedaço do herói). */
+  readonly realCoverage: { version: number; cx: number; cz: number };
 }

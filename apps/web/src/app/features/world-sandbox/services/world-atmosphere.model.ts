@@ -50,11 +50,3 @@ export function worldHazeDensity(reachM: number, revealM: number): number {
     densityFor(WORLD_ATMOSPHERE.REVEAL_FOG_SHARE, revealM * WORLD_ATMOSPHERE.REVEAL_HAZE_SPAN),
   );
 }
-
-/**
- * Limite das árvores e pedras de verdade: até `revealM` elas ficam inteiras e
- * dali em diante o cartaz do horizonte assume, numa troca só, sem dissolver.
- */
-export function treeRevealRange(revealM: number): readonly [number, number] {
-  return [Math.max(0, revealM - 1), revealM];
-}

@@ -60,6 +60,9 @@ export interface WorldSceneryBatcher {
   readonly markAllDirty: () => void;
   readonly flush: (maxRegions: number, budgetMs?: number) => number;
   readonly objectCount: () => number;
+  /** Muda quando algum pedaço entra ou sai da tela (para atualizar os cartazes do horizonte). */
+  readonly drawnVersion: () => number;
+  readonly drawnChunks: () => Iterable<ChunkKey>;
   readonly dispose: () => void;
 }
 
@@ -72,6 +75,7 @@ interface BatcherState {
   readonly dirty: Set<string>;
   focus: FocusPoint | null;
   totalObjects: number;
+  drawnVersion: number;
 }
 
 function applyBucketToMesh(
@@ -210,8 +214,17 @@ function rebuildRegion(state: BatcherState, regionKey: string): void {
     }
   }
   syncRegionBuckets(state, regionKey, isNear, existing, buckets);
+  for (const chunk of state.regionChunks.get(regionKey) ?? []) {
+    if (chunk.regionKey !== regionKey || chunk.drawn) continue;
+    chunk.drawn = true;
+    state.drawnVersion += 1;
+  }
   if (existing.meshes.size === 0) state.regions.delete(regionKey);
   else state.regions.set(regionKey, existing);
+}
+
+function* drawnKeys(state: BatcherState): Iterable<ChunkKey> {
+  for (const chunk of state.chunks.values()) if (chunk.drawn) yield chunk.key;
 }
 
 function disposeBatcher(state: BatcherState): void {
@@ -268,6 +281,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     dirty: new Set(),
     focus: null,
     totalObjects: 0,
+    drawnVersion: 0,
   };
   return {
     setChunk: (id, key, placements, near) => setStoredChunk(state, id, key, placements, near),
@@ -279,13 +293,18 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     },
     setFocus: (x, z) => refocus(state, x, z),
     pendingCount: () => state.dirty.size,
-    removeChunk: (id) => dropStoredChunk(state, id),
+    removeChunk: (id) => {
+      if (state.chunks.get(id)?.drawn) state.drawnVersion += 1;
+      dropStoredChunk(state, id);
+    },
     markAllDirty: () => {
       for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
       for (const chunk of state.chunks.values()) state.dirty.add(chunk.regionKey);
     },
     flush: (maxRegions, budgetMs) => flushDirtyRegions(state, maxRegions, budgetMs),
     objectCount: () => Math.max(0, state.totalObjects),
+    drawnVersion: () => state.drawnVersion,
+    drawnChunks: () => drawnKeys(state),
     dispose: () => disposeBatcher(state),
   };
 }

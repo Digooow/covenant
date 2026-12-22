@@ -2,10 +2,12 @@ import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it } from 'vitest';
 import { buildFarImpostors } from './world-horizon-forest.model';
 import { chunkKeyAt } from './world-hex-chunk.model';
+import { type SceneryKind, generateChunkScenery } from './world-scenery.model';
 import forestData from './world-horizon-forest.data.json';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const LEVEL = { tileChunks: 4, cells: 8, radiusTiles: 2 };
+const TREE_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine', 'deadTree']);
 
 function makePositions(cells: number, y: number): Float32Array {
   const stride = cells + 1;
@@ -29,9 +31,46 @@ describe('world-horizon-forest.model', () => {
     expect(first?.count).toBeGreaterThan(0);
     expect(first?.matrices).toEqual(second?.matrices);
     expect(first?.meta.length).toBe((first?.count ?? 0) * 4);
+    expect(first?.chunks.length).toBe((first?.count ?? 0) * 4);
+  });
 
-    const underwater = makePositions(LEVEL.cells, layout.waterLevelM - 5);
-    expect(buildFarImpostors(layout, LEVEL, tile, openMask, underwater)).toBeNull();
+  it('puts each near impostor exactly on a real tree of its own chunk', () => {
+    const forestChunk = chunkKeyAt(layout, 74, 3154);
+    const tile = {
+      cx: Math.floor(forestChunk.cx / LEVEL.tileChunks),
+      cz: Math.floor(forestChunk.cz / LEVEL.tileChunks),
+    };
+    const batch = buildFarImpostors(
+      layout,
+      LEVEL,
+      tile,
+      new Uint8Array(LEVEL.cells * LEVEL.cells).fill(1),
+      makePositions(LEVEL.cells, 12),
+    );
+    const real: { owner: string; x: number; z: number }[] = [];
+    for (let dz = 0; dz < LEVEL.tileChunks; dz += 1) {
+      for (let dx = 0; dx < LEVEL.tileChunks; dx += 1) {
+        const key = { cx: tile.cx * LEVEL.tileChunks + dx, cz: tile.cz * LEVEL.tileChunks + dz };
+        for (const p of generateChunkScenery(layout, key, TREE_KINDS)) {
+          real.push({ owner: `${key.cx}:${key.cz}`, x: p.x, z: p.z });
+        }
+      }
+    }
+    const trees = Array.from({ length: batch?.count ?? 0 }, (_, i) => i).filter(
+      (i) => (batch?.meta[i * 4 + 2] ?? 0) > 0,
+    );
+    expect(real.length).toBeGreaterThan(0);
+    expect(trees).toHaveLength(real.length);
+    for (const i of trees) {
+      const x = batch?.matrices[i * 16 + 12] ?? 0;
+      const z = batch?.matrices[i * 16 + 14] ?? 0;
+      const owner = `${batch?.chunks[i * 4]}:${batch?.chunks[i * 4 + 1]}`;
+      const match = real.some(
+        (tree) =>
+          tree.owner === owner && Math.abs(tree.x - x) < 0.01 && Math.abs(tree.z - z) < 0.01,
+      );
+      expect(match).toBe(true);
+    }
   });
 
   it('generates sparser macro-band impostors covering open cells across the planet', () => {
@@ -57,10 +96,10 @@ describe('world-horizon-forest.model', () => {
     expect(forestData.fragmentShader.join('\n')).toContain('flowerDots(vUv) > 0.1');
   });
 
-  it('starts impostors exactly where real trees stop, with no fade or stipple', () => {
+  it('hides an impostor only where its chunk already shows real trees, with no fade or stipple', () => {
     const vertex = forestData.vertexShader.join('\n');
     const fragment = forestData.fragmentShader.join('\n');
-    expect(vertex).toContain('if (distance(seed, focusPos.xz) < fadeRange.y)');
+    expect(vertex).toContain('texture2D(realMask, (maskCell + 0.5) / realMaskWindow.z).r > 0.5');
     expect(vertex).not.toContain('smoothstep');
     expect(fragment).not.toContain('gl_FragCoord');
   });

@@ -108,6 +108,20 @@ function applyChunkStep(state: StreamerState, center: ChunkKey, startedAt: numbe
   return false;
 }
 
+/**
+ * Avisa os cartazes do horizonte quais pedaços já têm a natureza de verdade na
+ * tela: o cartaz some no mesmo quadro em que a árvore aparece, nunca antes.
+ */
+function syncRealCoverage(state: StreamerState, center: ChunkKey): void {
+  const version = state.batcher.drawnVersion();
+  const last = state.realCoverage;
+  if (last.version === version && last.cx === center.cx && last.cz === center.cz) return;
+  state.far.setRealCoverage(center, state.batcher.drawnChunks());
+  last.version = version;
+  last.cx = center.cx;
+  last.cz = center.cz;
+}
+
 function isSameChunk(a: ChunkKey | null, b: ChunkKey): boolean {
   return a !== null && a.cx === b.cx && a.cz === b.cz;
 }
@@ -165,6 +179,7 @@ export function syncChunksAround(
     !didHeavyWork || hasBudget()
       ? state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME, remainingBudget())
       : 0;
+  syncRealCoverage(state, center);
   const quiet = !didHeavyWork && flushed === 0;
   state.far.follow(center, quiet || hasBudget());
   state.idleCenter = quiet ? center : null;
@@ -188,6 +203,7 @@ export function primeSpawnChunk(state: StreamerState, x: number, z: number): voi
     state.far.markChunkChanged(center);
   }
   state.batcher.flush(1);
+  syncRealCoverage(state, center);
   if (state.pool?.isActive()) enqueueWantedChunks(state, center, state.pool);
   state.far.follow(center);
 }

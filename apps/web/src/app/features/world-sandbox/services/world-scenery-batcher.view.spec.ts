@@ -145,4 +145,27 @@ describe('world-scenery-batcher.view', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('reports a chunk as drawn only once its region is built, and not after removal', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK], true);
+    expect([...batcher.drawnChunks()]).toEqual([]);
+    const before = batcher.drawnVersion();
+    batcher.flush(8);
+    expect([...batcher.drawnChunks()]).toEqual([{ cx: 0, cz: 0 }]);
+    expect(batcher.drawnVersion()).toBeGreaterThan(before);
+    const drawn = batcher.drawnVersion();
+    batcher.removeChunk('0:0');
+    expect([...batcher.drawnChunks()]).toEqual([]);
+    expect(batcher.drawnVersion()).toBeGreaterThan(drawn);
+    scene.dispose();
+    engine.dispose();
+  });
 });

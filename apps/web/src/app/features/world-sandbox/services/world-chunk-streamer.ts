@@ -11,7 +11,6 @@ import {
 import { createWorldFarTerrain } from './world-far-terrain';
 import { WORLD_VIEW_PROFILES, type WorldViewProfile } from './world-view-profile.model';
 import { chunkId, chunkKeyAt, createWantedChunksReader } from './world-hex-chunk.model';
-import { applyNatureReveal } from './world-nature-kit.view';
 import { worldNatureRevealM } from './world-atmosphere.model';
 import {
   type ShadowCaster,
@@ -25,8 +24,7 @@ export type { WorldStreamerPerfStats } from './world-perf-probe';
 export type { WorldChunkStreamer, WorldChunkStreamerOptions } from './world-chunk-streamer.model';
 
 function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
-  const { loaded, pending, readyQueue, batcher, far, perf, context, viewRadiusChunks } = state;
-  const revealM = worldNatureRevealM(context.layout, viewRadiusChunks);
+  const { loaded, pending, readyQueue, batcher, far, perf, context } = state;
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
     update: (x, z, skipSceneryColliders) => syncChunksAround(state, x, z, skipSceneryColliders),
@@ -45,7 +43,6 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       perf.lastColliderMs = 0;
     },
     useNatureKit: (kit) => {
-      applyNatureReveal(kit, revealM);
       context.nature = kit;
       batcher.markAllDirty();
       state.idleCenter = null;
@@ -122,6 +119,7 @@ export function createWorldChunkStreamer(
     headingZ: 1,
     idleCenter: null,
     wantedAround: createWantedChunksReader(radius),
+    realCoverage: { version: -1, cx: Number.NaN, cz: Number.NaN },
   };
   return buildStreamerHandle(state);
 }

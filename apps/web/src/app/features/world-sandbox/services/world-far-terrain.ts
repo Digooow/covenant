@@ -17,12 +17,15 @@ export interface WorldFarTerrain {
   readonly lastRebuildMs: () => number;
   /** Sem tile sujo, pronto para aplicar ou esperando o worker: nada a fazer até algo mudar. */
   readonly isSettled: () => boolean;
+  /** Pedaços com a natureza de verdade já na tela: os cartazes deles somem. */
+  readonly setRealCoverage: (center: ChunkKey, drawn: Iterable<ChunkKey>) => void;
   readonly dispose: () => void;
 }
 
 export interface WorldFarTerrainOptions {
   readonly pool?: WorldGenPool;
   readonly maxAppliesPerFrame?: number;
+  /** Liga os cartazes do horizonte (o número é o limite seguro do streaming). */
   readonly impostorRevealM?: number;
 }
 
@@ -36,9 +39,7 @@ export function createWorldFarTerrain(
 ): WorldFarTerrain {
   const pool = options.pool ?? null;
   const impostors =
-    options.impostorRevealM === undefined
-      ? null
-      : createHorizonImpostorSystem(scene, options.impostorRevealM);
+    options.impostorRevealM === undefined ? null : createHorizonImpostorSystem(scene);
   const context: FarTerrainContext = { scene, layout, material, pool, impostors };
   const maxAppliesPerFrame =
     options.maxAppliesPerFrame ?? (pool ? FAR_TILE_APPLIES_PER_FRAME : Number.POSITIVE_INFINITY);
@@ -71,6 +72,7 @@ export function createWorldFarTerrain(
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),
     lastRebuildMs: () => lastRebuildDurationMs,
     isSettled: () => rings.every((ring) => ring.isSettled()),
+    setRealCoverage: (center, drawn) => impostors?.setRealCoverage(center, drawn),
     dispose: () => {
       for (const ring of rings) ring.dispose();
       impostors?.dispose();

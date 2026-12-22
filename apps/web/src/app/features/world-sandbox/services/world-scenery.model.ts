@@ -164,19 +164,28 @@ function hexRolls(hex: HexContext, ecology: BiomeEcology) {
   );
 }
 
-function hexPlacements(hex: HexContext): SceneryPlacement[] {
+function hexPlacements(
+  hex: HexContext,
+  kinds: ReadonlySet<SceneryKind> | undefined,
+): SceneryPlacement[] {
   const ecology = sharpenBiomeWeights(hex.biomes);
   const biome = territoryBiome(hex.layout, hex.center, ecology);
   const owner: Ownership = { biome, weight: ecology[biome] };
   return hexRolls(hex, BIOME_ECOLOGY[biome]).flatMap((roll) => {
+    if (kinds && !kinds.has(roll.kind)) return [];
     const placement = placementAt(hex, roll, owner);
     return placement ? [placement] : [];
   });
 }
 
+/**
+ * Plantas e pedras do pedaço. Com `kinds`, só esses tipos, nos mesmos lugares
+ * (o cartaz do horizonte usa isso para ficar onde a árvore de verdade vai estar).
+ */
 export function generateChunkScenery(
   layout: WorldMapLayout,
   key: ChunkKey,
+  kinds?: ReadonlySet<SceneryKind>,
 ): readonly SceneryPlacement[] {
   const seedSalt = Math.round(layout.terrainSeed * 1000);
   return chunkHexes(layout, key).flatMap((index) => {
@@ -187,6 +196,6 @@ export function generateChunkScenery(
     if (height <= layout.waterLevelM) return [];
     const center = hexCenter(layout.hexRadiusM, index.col, index.row);
     const biomes = sampleBiomeWeights(layout, center);
-    return hexPlacements({ layout, center, height, random, biomes });
+    return hexPlacements({ layout, center, height, random, biomes }, kinds);
   });
 }

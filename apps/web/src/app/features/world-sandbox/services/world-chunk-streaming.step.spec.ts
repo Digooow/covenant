@@ -38,11 +38,19 @@ function setup(options: { readonly flushed?: number } = {}) {
     queued.push({ key, onDone, onFailure });
     return vi.fn();
   };
-  const far = { follow: vi.fn(), markChunkChanged: vi.fn(), isSettled: vi.fn(() => false) };
+  const far = {
+    follow: vi.fn(),
+    markChunkChanged: vi.fn(),
+    isSettled: vi.fn(() => false),
+    setRealCoverage: vi.fn(),
+  };
+  const drawn = { version: 0 };
   const batcher = {
     flush: vi.fn(() => options.flushed ?? 0),
     setFocus: vi.fn(() => false),
     pendingCount: vi.fn(() => 0),
+    drawnVersion: vi.fn(() => drawn.version),
+    drawnChunks: vi.fn(() => [{ cx: 0, cz: 0 }]),
   };
   const state = {
     context: { layout } as StreamerContext,
@@ -62,11 +70,23 @@ function setup(options: { readonly flushed?: number } = {}) {
     headingZ: 1,
     idleCenter: null as ChunkKey | null,
     wantedAround: (center: ChunkKey) => [center, { cx: center.cx + 1, cz: center.cz }],
+    realCoverage: { version: -1, cx: Number.NaN, cz: Number.NaN },
   } satisfies StreamerState;
-  return { state, queued, far, batcher };
+  return { state, queued, far, batcher, drawn };
 }
 
 describe('world chunk streaming step', () => {
+  it('tells the horizon which chunks already show real trees, only when that changes', () => {
+    const { state, far, drawn } = setup();
+    syncChunksAround(state, 0, 0);
+    expect(far.setRealCoverage).toHaveBeenCalledTimes(1);
+    syncChunksAround(state, 0, 0);
+    expect(far.setRealCoverage).toHaveBeenCalledTimes(1);
+    drawn.version = 1;
+    syncChunksAround(state, 0, 0);
+    expect(far.setRealCoverage).toHaveBeenCalledTimes(2);
+  });
+
   it('asks the workers once for every wanted chunk', () => {
     const { state, queued } = setup();
     const center = chunkKeyAt(layout, 0, 0);

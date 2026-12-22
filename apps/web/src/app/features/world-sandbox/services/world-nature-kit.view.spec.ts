@@ -4,14 +4,8 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { Vector2 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import {
-  NATURE_KIT_CATALOG,
-  applyNatureReveal,
-  loadNatureKit,
-  natureModelUrl,
-} from './world-nature-kit.view';
+import { NATURE_KIT_CATALOG, loadNatureKit, natureModelUrl } from './world-nature-kit.view';
 import { WORLD_SCENERY_RULES } from './world-scenery.model';
 import { TREE_FILE_TIER_BY_DETAIL } from './world-scenery-detail.model';
 import type { NatureRevealPlugin } from './world-nature-reveal.plugin';
@@ -87,12 +81,11 @@ describe('Nature kit', () => {
       NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3 && model.heightM <= 10.5),
     ).toBe(true);
     expect(NATURE_KIT_CATALOG.bush.some((model) => model.file.includes('arvore_muda'))).toBe(false);
-    applyNatureReveal(kit, 124);
     const treeSub = (first(kit.tree).material as MultiMaterial).subMaterials[0] as ShaderMaterial;
-    expect(treeSub['_vectors2']['fadeRange']).toEqual(new Vector2(123, 124));
+    expect(treeSub['_vectors2']['fadeRange'].x).toBeGreaterThan(100_000);
     const rockSub = (first(kit.rock).material as MultiMaterial).subMaterials[0] as PBRMaterial;
     const reveal = rockSub.pluginManager?.getPlugin<NatureRevealPlugin>('NatureReveal');
-    expect([reveal?.startM, reveal?.endM]).toEqual([123, 124]);
+    expect(reveal?.startM).toBeGreaterThan(100_000);
     dispose();
   });
 

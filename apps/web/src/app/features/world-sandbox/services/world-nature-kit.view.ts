@@ -42,7 +42,6 @@ import {
 export {
   type NatureKit,
   type NatureKitTemplates,
-  applyNatureReveal,
   disposeNatureKit,
   warmNatureKitShaders,
 } from './world-nature-kit.util';

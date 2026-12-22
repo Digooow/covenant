@@ -1,7 +1,6 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import {
   WORLD_ATMOSPHERE,
-  treeRevealRange,
   worldHazeDensity,
   worldNatureRadiusChunks,
   worldNatureRevealM,
@@ -45,9 +44,5 @@ describe('World atmosphere', () => {
       expect(fogAt(density, 500)).toBe(0);
       expect(fogAt(density, reachM)).toBe(0);
     }
-  });
-
-  it('cuts real nature at the reveal limit with no fade band', () => {
-    expect(treeRevealRange(166)).toEqual([165, 166]);
   });
 });

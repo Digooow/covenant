@@ -11,6 +11,8 @@ export interface StoredChunkScenery {
   regionKey: string;
   /** Região antiga que segue desenhando o pedaço até a nova ser montada (sem árvore sumindo). */
   leftRegion?: string;
+  /** Já está na tela (a região dele foi montada): o cartaz do horizonte desse pedaço some. */
+  drawn?: boolean;
 }
 
 export interface ChunkRegionIndexState {
@@ -93,9 +95,18 @@ export function setStoredChunk(
   placements: readonly SceneryPlacement[],
   near: boolean,
 ): void {
-  dropStoredChunk(state, id);
   const nextRegion = regionKeyFor(key, near);
-  const stored: StoredChunkScenery = { key, placements, near, regionKey: nextRegion };
+  const prev = state.chunks.get(id);
+  /** Na mesma região, as árvores antigas seguem na tela até ela ser remontada. */
+  const wasDrawn = prev?.drawn === true && prev.regionKey === nextRegion && !prev.leftRegion;
+  dropStoredChunk(state, id);
+  const stored: StoredChunkScenery = {
+    key,
+    placements,
+    near,
+    regionKey: nextRegion,
+    drawn: wasDrawn,
+  };
   state.chunks.set(id, stored);
   addToRegionIndex(state.regionChunks, nextRegion, stored);
   state.totalObjects += placements.length;

@@ -25,6 +25,8 @@ export interface SkyDomeFrame {
   readonly cloudOffsetM: readonly [number, number];
   readonly cameraPos: Vector3;
   readonly flash: number;
+  /** Cor da névoa: o horizonte e tudo abaixo dele ficam iguais ao fundo do terreno (doc 37 §4). */
+  readonly haze: SkyVec3;
 }
 
 export interface WorldSkyDome {
@@ -65,6 +67,7 @@ export function createWorldSkyDome(
       'cloudOffset',
       'cameraPos',
       'flash',
+      'hazeColor',
     ],
     defines: skyQualityDefines(tier),
   });
@@ -84,6 +87,7 @@ export function createWorldSkyDome(
   const moon = new Vector3();
   const clouds = new Vector4();
   const offset = new Vector2();
+  const haze = new Vector3();
   return {
     mesh,
     update: (frame) => {
@@ -94,6 +98,7 @@ export function createWorldSkyDome(
       material.setVector2('cloudOffset', offset.set(...frame.cloudOffsetM));
       material.setVector3('cameraPos', frame.cameraPos);
       material.setFloat('flash', frame.flash);
+      material.setVector3('hazeColor', haze.set(...frame.haze));
     },
   };
 }

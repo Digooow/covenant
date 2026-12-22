@@ -67,7 +67,7 @@ export const WATER_SUBDIVISIONS: Readonly<Record<HardwareTier, number>> = {
 };
 
 export const FAR_TERRAIN_RULES = {
-  SKIRT_DEPTH_M: 3,
+  SKIRT_DEPTH_M: 60,
   FOG_START_SHARE: 0.62,
   CAMERA_REACH_SHARE: 1.6,
   SKY_DOME_SHARE: 0.92,

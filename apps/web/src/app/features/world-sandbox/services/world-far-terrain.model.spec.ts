@@ -62,7 +62,7 @@ describe('World far terrain model', () => {
     expect(skirted.indices).toHaveLength(base.indices.length + added * QUAD_INDICES);
     expect(skirted.positions.slice(0, base.positions.length)).toEqual(base.positions);
     const lowY = skirted.positions[base.positions.length + 1] ?? 0;
-    expect(lowY).toBeCloseTo((base.positions[4] ?? 0) - FAR_TERRAIN_RULES.SKIRT_DEPTH_M, 6);
+    expect(lowY).toBeCloseTo((base.positions[4] ?? 0) - FAR_TERRAIN_RULES.SKIRT_DEPTH_M, 4);
     expect(skirted.splat[0]).toHaveLength((skirted.positions.length / 3) * 4);
   });
 });

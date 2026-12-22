@@ -1,7 +1,8 @@
-import { type BiomeWeights } from './world-biome-field';
+import { type BiomeWeights, sampleBiomeWeights } from './world-biome-field';
 import { type PlanarPoint } from './world-hex-grid';
 import { type WorldMapLayout, wrappedPlanarDelta } from './world-map-layout';
 import { fade, periodicValueNoise } from './world-periodic-noise';
+import { sampleMacroRelief } from './world-macro-relief';
 import { applyBiomeRelief } from './world-relief-field';
 import { sampleNaturalHeight, worldSpawnSite } from './world-terrain-field';
 
@@ -45,10 +46,12 @@ export function sampleSurfaceHeight(
     landWeight > 0
       ? natural + Math.max(-natural * landWeight, detailRelief(layout, point)) * landWeight
       : natural;
-  const shaped =
-    landWeight > 0
-      ? detailed + (applyBiomeRelief(layout, point, detailed, biomes) - detailed) * landWeight
-      : detailed;
+  const weights = landWeight > 0 ? (biomes ?? sampleBiomeWeights(layout, point)) : undefined;
+  const shaped = weights
+    ? detailed +
+      (applyBiomeRelief(layout, point, detailed, weights) - detailed) * landWeight +
+      sampleMacroRelief(layout, point)
+    : detailed;
   const site = worldSpawnSite(layout);
   const delta = wrappedPlanarDelta(layout, site.center, point);
   const distance = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;

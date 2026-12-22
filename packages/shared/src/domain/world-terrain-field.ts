@@ -102,14 +102,29 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function waveCoords(layout: WorldMapLayout, point: PlanarPoint): readonly [number, number] {
+  const period = worldPeriod(layout);
+  return [(TAU * point.x) / period.x, (TAU * point.z) / period.z];
+}
+
+/**
+ * Quanto o ponto está "dentro do continente" (só as ondas largas, sem morros): negativo no mar,
+ * zero na linha da costa, crescendo terra adentro. O relevo grande usa isso para nascer da costa.
+ */
+export function sampleLandness(layout: WorldMapLayout, point: PlanarPoint): number {
+  const [u, v] = waveCoords(layout, point);
+  const phases = phasesForLayout(layout);
+  return (
+    waveSum(CONTINENT_WAVES, phases.continent, u, v) / CONTINENT_SIGMA -
+    WORLD_TERRAIN_SHAPE.SEA_THRESHOLD
+  );
+}
+
 export function sampleNaturalHeight(layout: WorldMapLayout, point: PlanarPoint): number {
   const shape = WORLD_TERRAIN_SHAPE;
-  const period = worldPeriod(layout);
-  const u = (TAU * point.x) / period.x;
-  const v = (TAU * point.z) / period.z;
+  const [u, v] = waveCoords(layout, point);
   const phases = phasesForLayout(layout);
-  const landness =
-    waveSum(CONTINENT_WAVES, phases.continent, u, v) / CONTINENT_SIGMA - shape.SEA_THRESHOLD;
+  const landness = sampleLandness(layout, point);
   if (landness < 0) {
     return Math.max(-shape.MAX_SEA_DEPTH_M, landness * shape.SEA_DEPTH_SCALE_M);
   }

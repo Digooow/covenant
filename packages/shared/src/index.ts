@@ -84,6 +84,8 @@ export * from './domain/world-biome-field';
 export * from './domain/world-biome-rules';
 export * from './domain/world-climate-field';
 export * from './domain/world-relief-field';
+export * from './domain/world-macro-relief';
+export * from './domain/world-landform';
 export * from './domain/world-atlas-map';
 export * from './domain/world-wind';
 export * from './domain/world-earth-map';

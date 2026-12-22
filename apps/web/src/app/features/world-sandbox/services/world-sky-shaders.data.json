@@ -20,6 +20,7 @@
     "uniform vec2 cloudOffset;",
     "uniform vec3 cameraPos;",
     "uniform float flash;",
+    "uniform vec3 hazeColor;",
     "const float PI = 3.14159265;",
     "const float EARTH_R = 6360e3;",
     "const float ATMO_R = 6420e3;",
@@ -126,6 +127,7 @@
     "    radiance += scatter(skyRd, normalize(moonDir), SUN_POWER * moonLight, moonTransmit);",
     "  }",
     "  vec3 color = 1.0 - exp(-radiance * SKY_EXPOSURE) + AIRGLOW;",
+    "  color = mix(color, hazeColor, 1.0 - smoothstep(-0.015, 0.07, rd.y));",
     "  float mu = dot(rd, sun);",
     "  float horizon = smoothstep(-0.01, 0.01, rd.y);",
     "  color += transmit * (smoothstep(SUN_COS - 0.00002, SUN_COS, mu) * 8.0 + smoothstep(SUN_GLOW_COS, 1.0, mu) * 0.6) * horizon;",
@@ -145,7 +147,6 @@
     "    vec3 cloudColor = mix(shadeCloud, litCloud, lightness) + vec3(0.8, 0.85, 1.0) * flash;",
     "    color = mix(color, cloudColor, dens * fade * clouds.w);",
     "  }",
-    "  color = mix(color, color * 0.7 + vec3(0.04), step(rd.y, 0.0) * 0.4);",
     "  gl_FragColor = vec4(color, 1.0);",
     "}"
   ],

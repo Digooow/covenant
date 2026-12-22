@@ -44,6 +44,7 @@ describe('céu real: domo, estrelas e lua', () => {
         cloudOffsetM: [0, 0],
         cameraPos: Vector3.Zero(),
         flash: 0,
+        haze: [0.7, 0.79, 0.89],
       }),
     ).not.toThrow();
   });

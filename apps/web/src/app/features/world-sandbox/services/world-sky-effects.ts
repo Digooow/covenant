@@ -2,10 +2,12 @@ import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier, WorldMapLayout, WorldWeatherAlert } from '@covenant/shared';
+import { type AerialHaze, aerialHaze, hazeChanged } from './world-aerial-haze.model';
 import { applyWorldHaze } from './world-look.view';
 import { createWorldPrecipitation } from './world-precipitation.view';
 import type { SkyLightState } from './world-sky-light.model';
 import type { SkyWeatherTarget } from './world-sky-weather.state';
+import { tintWaterHorizon } from './world-terrain.mesh';
 import { createWorldTornadoes } from './world-tornado.view';
 
 /**
@@ -33,12 +35,16 @@ export interface SkyEffectsFrame {
   readonly alerts: readonly WorldWeatherAlert[];
   readonly light: SkyLightState;
   readonly eye: Vector3;
+  /** Seno da altura do sol (componente y da direção do sol). */
+  readonly sunSin: number;
   readonly nowMs: number;
   readonly dtSec: number;
 }
 
 export interface WorldSkyEffects {
   readonly update: (frame: SkyEffectsFrame) => void;
+  /** Névoa aplicada no último quadro (o domo pinta o horizonte com a mesma cor). */
+  readonly haze: () => AerialHaze | null;
 }
 
 function cameraRight(scene: Scene, out: Vector3): Vector3 {
@@ -48,13 +54,16 @@ function cameraRight(scene: Scene, out: Vector3): Vector3 {
   return Vector3.CrossToRef(Vector3.Up(), forward, out).normalize();
 }
 
-function applyFog(scene: Scene, visibilityM: number, day: number): void {
-  const density = fogDensityForVisibility(visibilityM);
-  applyWorldHaze(scene, density);
-  if (density <= 0) return;
+function weatherFogColor(day: number): readonly [number, number, number] {
   const [dr, dg, db] = SKY_EFFECTS.FOG_DAY_GRAY;
   const [nr, ng, nb] = SKY_EFFECTS.FOG_NIGHT_GRAY;
-  scene.fogColor.set(nr + (dr - nr) * day, ng + (dg - ng) * day, nb + (db - nb) * day);
+  return [nr + (dr - nr) * day, ng + (dg - ng) * day, nb + (db - nb) * day];
+}
+
+function applyHaze(scene: Scene, haze: AerialHaze): void {
+  applyWorldHaze(scene, haze.density);
+  scene.fogColor.set(...haze.color);
+  tintWaterHorizon(scene, haze.color);
 }
 
 export function createWorldSkyEffects(
@@ -65,10 +74,10 @@ export function createWorldSkyEffects(
   const precipitation = createWorldPrecipitation(scene, tier);
   const tornadoes = createWorldTornadoes(scene, layout);
   const right = new Vector3(1, 0, 0);
-  let lastVisibility = Number.POSITIVE_INFINITY;
-  let lastDay = Number.POSITIVE_INFINITY;
+  let applied: AerialHaze | null = null;
   return {
-    update: ({ target, alerts, light, eye, nowMs, dtSec }) => {
+    haze: () => applied,
+    update: ({ target, alerts, light, eye, sunSin, nowMs, dtSec }) => {
       const timeSec = nowMs / 1000;
       const wind = target.wind;
       precipitation.update({
@@ -82,12 +91,15 @@ export function createWorldSkyEffects(
         light: light.day,
       });
       tornadoes.update({ alerts, reference: eye, timeSec, dtSec, light: 0.4 + 0.6 * light.day });
-      const fogChanged =
-        Math.abs(target.visibilityM - lastVisibility) > 25 || Math.abs(light.day - lastDay) > 0.02;
-      if (fogChanged) {
-        lastVisibility = target.visibilityM;
-        lastDay = light.day;
-        applyFog(scene, target.visibilityM, light.day);
+      const haze = aerialHaze({
+        eyeAltitudeM: eye.y,
+        sunSin,
+        weatherDensity: fogDensityForVisibility(target.visibilityM),
+        weatherColor: weatherFogColor(light.day),
+      });
+      if (hazeChanged(applied, haze)) {
+        applied = haze;
+        applyHaze(scene, haze);
       }
       const hemi = scene.getLightByName('world-hemi') as HemisphericLight | null;
       if (hemi) hemi.intensity = light.fillIntensity + target.flash * SKY_EFFECTS.FLASH_FILL;

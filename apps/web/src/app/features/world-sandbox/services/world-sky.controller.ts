@@ -170,6 +170,7 @@ interface SkyDrawFrame {
   readonly eye: Vector3;
   readonly nowMs: number;
   readonly cloudOffset: readonly [number, number];
+  readonly haze: readonly [number, number, number];
 }
 
 function drawSky(
@@ -189,6 +190,7 @@ function drawSky(
     cloudOffsetM: frame.cloudOffset,
     cameraPos: frame.eye,
     flash: target.flash,
+    haze: frame.haze,
   });
   layers.stars.update({
     frameRows: astro.frameRows,
@@ -248,8 +250,17 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
       applyShaderLight(scene, astro.light, seasons.update(astro.latDeg, nowMs, feed.climate()));
     }
     driftClouds(cloudOffset, target, dtSec);
-    drawSky(layers, astro, target, { eye, nowMs, cloudOffset });
-    layers.effects.update({ target, alerts: feed.alerts(), light: astro.light, eye, nowMs, dtSec });
+    const haze = layers.effects.haze()?.color ?? SKY_CONTROLLER.HORIZON_CLEAR;
+    drawSky(layers, astro, target, { eye, nowMs, cloudOffset, haze });
+    layers.effects.update({
+      target,
+      alerts: feed.alerts(),
+      light: astro.light,
+      eye,
+      sunSin: astro.snapshot.sun.y,
+      nowMs,
+      dtSec,
+    });
   });
 
   const dispose = (): void => {

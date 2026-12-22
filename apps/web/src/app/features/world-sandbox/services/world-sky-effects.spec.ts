@@ -92,6 +92,7 @@ describe('efeitos do clima real', () => {
       alerts: [],
       light: LIGHT,
       eye: Vector3.Zero(),
+      sunSin: 0.8,
       nowMs: 0,
       dtSec: 0.016,
     });
@@ -99,6 +100,25 @@ describe('efeitos do clima real', () => {
     expect(scene.getMeshByName('world-snow')?.isVisible).toBe(false);
     expect(scene.fogMode).toBe(Scene.FOGMODE_EXP);
     expect(hemi.intensity).toBeCloseTo(LIGHT.fillIntensity + SKY_EFFECTS.FLASH_FILL, 6);
+  });
+
+  it('mantém a névoa do ar com tempo limpo e a afina no alto (doc 37 §4)', () => {
+    const { scene, effects } = setup();
+    const frame = {
+      target: target(),
+      alerts: [],
+      light: LIGHT,
+      sunSin: 0.8,
+      nowMs: 0,
+      dtSec: 0.016,
+    };
+    effects.update({ ...frame, eye: Vector3.Zero() });
+    expect(scene.fogMode).toBe(Scene.FOGMODE_EXP);
+    const ground = scene.fogDensity;
+    expect(ground).toBeGreaterThan(0);
+    expect(effects.haze()?.color).toEqual([scene.fogColor.r, scene.fogColor.g, scene.fogColor.b]);
+    effects.update({ ...frame, eye: new Vector3(0, 3_500, 0) });
+    expect(scene.fogDensity).toBeLessThan(ground);
   });
 
   it('mostra o funil de tornado no ponto mapeado do alerta e o apaga quando o alerta sai', () => {
@@ -111,7 +131,14 @@ describe('efeitos do clima real', () => {
       expiresAt: '2026-12-22T02:00:00.000Z',
       headline: 'teste',
     };
-    const frame = { target: target(), light: LIGHT, eye: Vector3.Zero(), nowMs: 0, dtSec: 1 };
+    const frame = {
+      target: target(),
+      light: LIGHT,
+      eye: Vector3.Zero(),
+      sunSin: 0.8,
+      nowMs: 0,
+      dtSec: 1,
+    };
     effects.update({ ...frame, alerts: [alert] });
     const funnel = scene.getMeshByName('world-tornado-0');
     expect(funnel?.isVisible).toBe(true);

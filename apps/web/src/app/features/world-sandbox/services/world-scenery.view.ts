@@ -7,6 +7,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
 import { attachPlanetCurvature } from './world-curvature.model';
+import { GrowableFloat32 } from './world-float-buffer.util';
 import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
 import type { SceneryDetail } from './world-scenery-detail.model';
@@ -30,6 +31,7 @@ export function flatMaterial(scene: Scene, name: string, hex: number): StandardM
 function hiddenTemplate(mesh: Mesh, material: StandardMaterial): Mesh {
   mesh.material = material;
   mesh.isVisible = false;
+  mesh.setEnabled(false);
   mesh.isPickable = false;
   return mesh;
 }
@@ -151,7 +153,7 @@ export interface TemplateAccumulator {
   readonly template: Mesh;
   readonly bounds: TemplateBounds;
   readonly castsShadow: boolean;
-  readonly matrices: number[];
+  readonly matrices: GrowableFloat32;
   count: number;
   minX: number;
   minY: number;
@@ -171,7 +173,7 @@ function pushInstance(
   const s = Math.sin(yawRad);
   const [sx, sy, sz] = scale;
   const [px, py, pz] = pos;
-  bucket.matrices.push(sx * c, 0, -sx * s, 0, 0, sy, 0, 0, sz * s, 0, sz * c, 0, px, py, pz, 1);
+  bucket.matrices.pushTransformY(px, py, pz, c, s, sx, sy);
   const padXZ = bucket.bounds.radiusXZ * Math.max(sx, sz);
   const loY = py + bucket.bounds.minY * sy;
   const hiY = py + bucket.bounds.maxY * sy;
@@ -195,7 +197,7 @@ function bucketFor(
     template,
     bounds: boundsForTemplate(template),
     castsShadow,
-    matrices: [],
+    matrices: new GrowableFloat32(256),
     count: 0,
     minX: Number.POSITIVE_INFINITY,
     minY: Number.POSITIVE_INFINITY,

@@ -133,6 +133,11 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly layers: TerrainTextureArray;
   private readonly tileGroups: readonly (readonly [string, number, number, number, number])[];
   private readonly curveScratch = new Vector4();
+  private lastUbo: UniformBuffer | null = null;
+  private lastBuffer: unknown = null;
+  private lastCarpetReachM = Number.NaN;
+  private lastCurveX = Number.NaN;
+  private lastCurveZ = Number.NaN;
   carpetReachM: number = TERRAIN_CARPET.DEFAULT_REACH_M;
 
   constructor(material: StandardMaterial, look: TerrainLook, layers: TerrainTextureArray) {
@@ -196,18 +201,35 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    for (const [name, x, y, z, w] of this.tileGroups) {
-      uniformBuffer.updateFloat4(name, x, y, z, w);
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    if (!sameUbo) {
+      for (const [name, x, y, z, w] of this.tileGroups) {
+        uniformBuffer.updateFloat4(name, x, y, z, w);
+      }
+      this.lastUbo = uniformBuffer;
+      this.lastBuffer = currentBuffer;
+      this.lastCarpetReachM = Number.NaN;
+      this.lastCurveX = Number.NaN;
+      this.lastCurveZ = Number.NaN;
     }
-    uniformBuffer.updateFloat4(
-      CARPET_UNIFORM,
-      this.carpetReachM,
-      TERRAIN_CARPET.NEAR_SHARE,
-      TERRAIN_CARPET.GAIN,
-      TERRAIN_CARPET.FAR_SHARE,
-    );
+    if (!sameUbo || this.lastCarpetReachM !== this.carpetReachM) {
+      uniformBuffer.updateFloat4(
+        CARPET_UNIFORM,
+        this.carpetReachM,
+        TERRAIN_CARPET.NEAR_SHARE,
+        TERRAIN_CARPET.GAIN,
+        TERRAIN_CARPET.FAR_SHARE,
+      );
+      this.lastCarpetReachM = this.carpetReachM;
+    }
     const curve = readSceneCurveVector(this.hostScene, this.curveScratch);
-    uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
+    if (!sameUbo || this.lastCurveX !== curve.x || this.lastCurveZ !== curve.y) {
+      uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
+      this.lastCurveX = curve.x;
+      this.lastCurveZ = curve.y;
+    }
     uniformBuffer.setTexture(TERRAIN_SAMPLER, this.layers.texture);
   }
 

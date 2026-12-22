@@ -83,20 +83,57 @@ function concatBatches(batches: readonly InstanceBatch[]): InstanceBatch | null 
   return { matrices, tints, count: total };
 }
 
+function copyFloats(
+  dst: Float32Array,
+  dstOffset: number,
+  src: Float32Array,
+  srcOffset: number,
+  count: number,
+): void {
+  for (let k = 0; k < count; k += 1) dst[dstOffset + k] = src[srcOffset + k] ?? 0;
+}
+
+function clampSpeciesId(value: number | undefined, maxId: number): number {
+  const id = Math.round(value ?? 0);
+  if (id < 0) return 0;
+  return Math.min(id, maxId);
+}
+
+function scatterBatchIntoSpecies(
+  batch: InstanceBatch,
+  out: Map<number, InstanceBatch>,
+  cursors: Int32Array,
+  maxId: number,
+): void {
+  for (let i = 0; i < batch.count; i += 1) {
+    const tBase = i * TINT_FLOATS;
+    const id = clampSpeciesId(batch.tints[tBase + 3], maxId);
+    const target = out.get(id);
+    if (!target) continue;
+    const cursor = cursors[id] ?? 0;
+    cursors[id] = cursor + 1;
+    copyFloats(
+      target.matrices,
+      cursor * MATRIX_FLOATS,
+      batch.matrices,
+      i * MATRIX_FLOATS,
+      MATRIX_FLOATS,
+    );
+    copyFloats(target.tints, cursor * TINT_FLOATS, batch.tints, tBase, TINT_FLOATS);
+  }
+}
+
 function splitFlowersBySpecies(batches: readonly InstanceBatch[]): Map<number, InstanceBatch> {
   const speciesCount = FLOWER_SPECIES.length;
+  const maxId = speciesCount - 1;
   const counts = new Int32Array(speciesCount);
   for (const batch of batches) {
     for (let i = 0; i < batch.count; i += 1) {
-      const id = Math.max(
-        0,
-        Math.min(speciesCount - 1, Math.round(batch.tints[i * TINT_FLOATS + 3] ?? 0)),
-      );
+      const id = clampSpeciesId(batch.tints[i * TINT_FLOATS + 3], maxId);
       counts[id] = (counts[id] ?? 0) + 1;
     }
   }
   const out = new Map<number, InstanceBatch>();
-  const cursors = new Int32Array(speciesCount);
   for (let id = 0; id < speciesCount; id += 1) {
     const count = counts[id] ?? 0;
     if (count > 0) {
@@ -108,46 +145,48 @@ function splitFlowersBySpecies(batches: readonly InstanceBatch[]): Map<number, I
     }
   }
   if (out.size === 0) return out;
-  for (const batch of batches) {
-    for (let i = 0; i < batch.count; i += 1) {
-      const tBase = i * TINT_FLOATS;
-      const id = Math.max(0, Math.min(speciesCount - 1, Math.round(batch.tints[tBase + 3] ?? 0)));
-      const target = out.get(id);
-      if (!target) continue;
-      const cursor = cursors[id] ?? 0;
-      cursors[id] = cursor + 1;
-      const mBase = i * MATRIX_FLOATS;
-      target.matrices.set(
-        batch.matrices.subarray(mBase, mBase + MATRIX_FLOATS),
-        cursor * MATRIX_FLOATS,
-      );
-      target.tints.set(batch.tints.subarray(tBase, tBase + TINT_FLOATS), cursor * TINT_FLOATS);
-    }
-  }
+  const cursors = new Int32Array(speciesCount);
+  for (const batch of batches) scatterBatchIntoSpecies(batch, out, cursors, maxId);
   return out;
+}
+
+function syncLayerMesh(
+  scene: Scene,
+  sectorKey: string,
+  layer: LayerName,
+  kit: LayerKit,
+  layerBatches: readonly InstanceBatch[],
+  existing: Map<string, Mesh>,
+): void {
+  const merged = concatBatches(layerBatches);
+  const prev = existing.get(layer);
+  if (!merged) {
+    if (prev) {
+      prev.dispose();
+      existing.delete(layer);
+    }
+    return;
+  }
+  if (prev) updateLayerMesh(prev, kit, merged);
+  else existing.set(layer, createLayerMesh(scene, `world-${layer}-${sectorKey}`, kit, merged));
 }
 
 export function syncSectorMeshes(
   scene: Scene,
   sectorKey: string,
   ring: GrassRing,
-  tileList: readonly StoredGrassTile[],
+  tileList: Iterable<StoredGrassTile>,
   existing: Map<string, Mesh>,
+  onlyLayers?: ReadonlySet<LayerName>,
 ): void {
+  const layerBatches: InstanceBatch[] = [];
   for (const layer of Object.keys(ring.kits) as LayerName[]) {
+    if (onlyLayers && !onlyLayers.has(layer)) continue;
     const kit = ring.kits[layer];
     if (!kit) continue;
-    const merged = concatBatches(tileList.map((entry) => entry.scatter[layer]));
-    const prev = existing.get(layer);
-    if (!merged) {
-      if (prev) {
-        prev.dispose();
-        existing.delete(layer);
-      }
-      continue;
-    }
-    if (prev) updateLayerMesh(prev, kit, merged);
-    else existing.set(layer, createLayerMesh(scene, `world-${layer}-${sectorKey}`, kit, merged));
+    layerBatches.length = 0;
+    for (const entry of tileList) layerBatches.push(entry.scatter[layer]);
+    syncLayerMesh(scene, sectorKey, layer, kit, layerBatches, existing);
   }
 }
 
@@ -159,7 +198,7 @@ export function flowerQuadrantKey(tile: { readonly tx: number; readonly tz: numb
 }
 
 function groupTilesByFlowerQuadrant(
-  nearTiles: readonly StoredGrassTile[],
+  nearTiles: Iterable<StoredGrassTile>,
   onlyQuadrants: ReadonlySet<string> | null,
 ): Map<string, StoredGrassTile[]> {
   const quadrants = new Map<string, StoredGrassTile[]>();
@@ -173,6 +212,33 @@ function groupTilesByFlowerQuadrant(
   return quadrants;
 }
 
+function syncFlowerQuadrant(
+  scene: Scene,
+  quadKey: string,
+  tiles: readonly StoredGrassTile[],
+  kits: readonly LayerKit[],
+  flowerMeshes: Map<string, Mesh>,
+  activeKeys: Set<string>,
+): void {
+  const flowerBatches = tiles.map((entry) => entry.scatter.flowers);
+  const bySpecies = splitFlowersBySpecies(flowerBatches);
+  for (let speciesId = 0; speciesId < kits.length; speciesId += 1) {
+    const kit = kits[speciesId];
+    const batch = bySpecies.get(speciesId);
+    if (!kit || !batch?.count) continue;
+    const meshKey = `${quadKey}:${speciesId}`;
+    activeKeys.add(meshKey);
+    const prev = flowerMeshes.get(meshKey);
+    if (prev) updateLayerMesh(prev, kit, batch);
+    else {
+      flowerMeshes.set(
+        meshKey,
+        createLayerMesh(scene, `world-flowers-near-${quadKey}-s${speciesId}`, kit, batch),
+      );
+    }
+  }
+}
+
 /**
  * Remonta as flores do anel perto por espécie. Com `onlyQuadrants`, só os quadrantes que mudaram
  * (andar troca um punhado de tiles; refazer todos os quadrantes travava o quadro na thread principal).
@@ -180,7 +246,7 @@ function groupTilesByFlowerQuadrant(
 export function syncNearSpeciesFlowers(
   scene: Scene,
   near: GrassRing,
-  nearTiles: readonly StoredGrassTile[],
+  nearTiles: Iterable<StoredGrassTile>,
   flowerMeshes: Map<string, Mesh>,
   onlyQuadrants: ReadonlySet<string> | null = null,
 ): void {
@@ -188,22 +254,7 @@ export function syncNearSpeciesFlowers(
   if (!kits) return;
   const activeKeys = new Set<string>();
   for (const [quadKey, tiles] of groupTilesByFlowerQuadrant(nearTiles, onlyQuadrants)) {
-    const bySpecies = splitFlowersBySpecies(tiles.map((entry) => entry.scatter.flowers));
-    for (let speciesId = 0; speciesId < kits.length; speciesId += 1) {
-      const kit = kits[speciesId];
-      const batch = bySpecies.get(speciesId);
-      if (!kit || !batch || batch.count === 0) continue;
-      const meshKey = `${quadKey}:${speciesId}`;
-      activeKeys.add(meshKey);
-      const prev = flowerMeshes.get(meshKey);
-      if (prev) updateLayerMesh(prev, kit, batch);
-      else {
-        flowerMeshes.set(
-          meshKey,
-          createLayerMesh(scene, `world-flowers-near-${quadKey}-s${speciesId}`, kit, batch),
-        );
-      }
-    }
+    syncFlowerQuadrant(scene, quadKey, tiles, kits, flowerMeshes, activeKeys);
   }
   disposeStaleFlowerMeshes(flowerMeshes, activeKeys, onlyQuadrants);
 }

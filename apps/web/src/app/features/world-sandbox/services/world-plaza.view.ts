@@ -39,6 +39,8 @@ function createPlazaDiscs(scene: Scene, origin: WorldVector3): IDisposable[] {
     disc.material = flatMaterial(scene, `world-plaza-${name}-mat`, color);
     disc.isPickable = false;
     disc.receiveShadows = true;
+    disc.freezeWorldMatrix();
+    disc.doNotSyncBoundingInfo = true;
     return { dispose: () => disc.dispose(false, true) };
   });
 }
@@ -55,6 +57,8 @@ function createTrainingBlocks(
     mesh.position.set(origin.x + offset[0], origin.y + offset[1], origin.z + offset[2]);
     mesh.rotation.x = rotationX;
     mesh.material = flatMaterial(scene, `world-${name}-mat`, color);
+    mesh.freezeWorldMatrix();
+    mesh.doNotSyncBoundingInfo = true;
     const body = new PhysicsAggregate(mesh, PhysicsShapeType.BOX, WORLD_STATIC_BODY, scene);
     cast(mesh);
     mesh.receiveShadows = true;

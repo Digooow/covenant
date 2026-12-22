@@ -156,6 +156,7 @@ async function loadTemplate(
   standUpright(merged, model.heightM);
   merged.name = model.file;
   merged.isVisible = false;
+  merged.setEnabled(false);
   merged.isPickable = false;
   for (const mesh of container.meshes) if (!mesh.isDisposed()) mesh.dispose(true);
   for (const node of container.transformNodes) node.dispose();

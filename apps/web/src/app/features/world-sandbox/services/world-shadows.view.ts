@@ -1,6 +1,7 @@
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { HardwareTier } from '@covenant/shared';
@@ -68,6 +69,7 @@ function createShadowRefreshTracker(
   let lastActorZ = Number.NaN;
   let framesSinceRefresh = minFramesBetweenRefresh;
   let dirty = true;
+  const backScratch = new Vector3();
   const refreshIfDue = (force: boolean): void => {
     if (!shadowMap || !dirty) return;
     if (!force && framesSinceRefresh < minFramesBetweenRefresh) return;
@@ -90,8 +92,8 @@ function createShadowRefreshTracker(
         lastSnapX = sx;
         lastSnapY = sy;
         lastSnapZ = sz;
-        const back = sun.direction.scale(WORLD_SHADOW_RULES.LIGHT_DISTANCE_M);
-        sun.position.set(sx - back.x, sy - back.y, sz - back.z);
+        sun.direction.scaleToRef(WORLD_SHADOW_RULES.LIGHT_DISTANCE_M, backScratch);
+        sun.position.set(sx - backScratch.x, sy - backScratch.y, sz - backScratch.z);
         dirty = true;
       } else if (
         Number.isNaN(lastActorX) ||
@@ -133,7 +135,8 @@ export function createWorldShadows(sun: DirectionalLight, tier: HardwareTier): W
     },
     castTree: (root) => {
       let added = false;
-      for (const mesh of root.getChildMeshes(false).filter((mesh) => isOpaque(mesh))) {
+      for (const mesh of root.getChildMeshes(false)) {
+        if (!isOpaque(mesh)) continue;
         generator.addShadowCaster(mesh, false);
         added = true;
       }

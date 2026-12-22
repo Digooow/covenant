@@ -84,6 +84,10 @@ const VERTEX_UPDATE_WORLDPOS = ['#ifdef PLANET_CURVATURE', PLANET_CURVE_GLSL_DRO
 export class PlanetCurvaturePlugin extends MaterialPluginBase {
   private readonly hostScene: Scene;
   private readonly scratch = new Vector4(0, 0, PLANET_CURVATURE.INV_TWO_RADIUS, 0);
+  private lastUbo: UniformBuffer | null = null;
+  private lastBuffer: unknown = null;
+  private lastCurveX = Number.NaN;
+  private lastCurveZ = Number.NaN;
 
   constructor(material: StandardMaterial | PBRMaterial) {
     super(material, PLANET_CURVE_PLUGIN_NAME, PLANET_CURVE_PLUGIN_PRIORITY, {
@@ -113,6 +117,14 @@ export class PlanetCurvaturePlugin extends MaterialPluginBase {
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
     const curve = readSceneCurveVector(this.hostScene, this.scratch);
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    if (sameUbo && this.lastCurveX === curve.x && this.lastCurveZ === curve.y) return;
+    this.lastUbo = uniformBuffer;
+    this.lastBuffer = currentBuffer;
+    this.lastCurveX = curve.x;
+    this.lastCurveZ = curve.y;
     uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
   }
 

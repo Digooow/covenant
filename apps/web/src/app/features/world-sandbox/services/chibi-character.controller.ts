@@ -47,9 +47,12 @@ export class ChibiCharacterController {
   private readonly scratchCmdVel = Vector3.Zero();
   private readonly scratchForward = Vector3.Zero();
   private readonly scratchDesiredPlanar = Vector3.Zero();
-  private readonly scratchPos = { x: 0, y: 0, z: 0 };
-  private readonly scratchVel = { x: 0, y: 0, z: 0 };
-  private readonly scratchFrame: LocalAvatarFrame = {
+  private readonly scratchFrame: {
+    readonly position: { x: number; y: number; z: number };
+    readonly velocity: { x: number; y: number; z: number };
+    yawRad: number;
+    locomotion: AvatarLocomotion;
+  } = {
     position: { x: 0, y: 0, z: 0 },
     velocity: { x: 0, y: 0, z: 0 },
     yawRad: 0,
@@ -162,18 +165,17 @@ export class ChibiCharacterController {
     velocity: WorldVector3,
     locomotion: AvatarLocomotion,
   ): LocalAvatarFrame {
-    this.scratchPos.x = feet.x;
-    this.scratchPos.y = feet.y;
-    this.scratchPos.z = feet.z;
-    this.scratchVel.x = velocity.x;
-    this.scratchVel.y = velocity.y;
-    this.scratchVel.z = velocity.z;
-    return Object.assign(this.scratchFrame, {
-      position: this.scratchPos,
-      velocity: this.scratchVel,
-      yawRad: this.yawRad,
-      locomotion,
-    });
+    const pos = this.scratchFrame.position;
+    pos.x = feet.x;
+    pos.y = feet.y;
+    pos.z = feet.z;
+    const vel = this.scratchFrame.velocity;
+    vel.x = velocity.x;
+    vel.y = velocity.y;
+    vel.z = velocity.z;
+    this.scratchFrame.yawRad = this.yawRad;
+    this.scratchFrame.locomotion = locomotion;
+    return this.scratchFrame;
   }
 
   dispose(): void {

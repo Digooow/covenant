@@ -1,4 +1,5 @@
 import type { PlanarPoint, WorldMapLayout } from '@covenant/shared';
+import { GrowableFloat32 } from './world-float-buffer.util';
 import {
   type GrassProfile,
   type GroundCover,
@@ -30,40 +31,23 @@ export const MATRIX_FLOATS = 16;
 export const TINT_FLOATS = 4;
 
 export class BatchWriter {
-  private readonly matrices: number[] = [];
-  private readonly tints: number[] = [];
+  private readonly matrices = new GrowableFloat32(256);
+  private readonly tints = new GrowableFloat32(64);
 
   add(x: number, y: number, z: number, yaw: number, spread: number, lift: number): void {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
-    this.matrices.push(
-      spread * c,
-      0,
-      -spread * s,
-      0,
-      0,
-      lift,
-      0,
-      0,
-      spread * s,
-      0,
-      spread * c,
-      0,
-      x,
-      y,
-      z,
-      1,
-    );
+    this.matrices.pushTransformY(x, y, z, c, s, spread, lift);
   }
 
   tint(r: number, g: number, b: number, a: number): void {
-    this.tints.push(r, g, b, a);
+    this.tints.push4(r, g, b, a);
   }
 
   build(): InstanceBatch {
     return {
-      matrices: new Float32Array(this.matrices),
-      tints: new Float32Array(this.tints),
+      matrices: this.matrices.toExactFloat32Array(),
+      tints: this.tints.toExactFloat32Array(),
       count: this.matrices.length / MATRIX_FLOATS,
     };
   }
@@ -77,29 +61,34 @@ export function tileSampleGrid(
   const steps = tileM / stepM;
   const originX = tile.tx * tileM;
   const originZ = tile.tz * tileM;
-  const values: number[] = [];
+  const row = steps + 1;
+  const values = new Float32Array(row * row);
   for (let iz = 0; iz <= steps; iz += 1) {
+    const z = originZ + iz * stepM;
+    const base = iz * row;
     for (let ix = 0; ix <= steps; ix += 1) {
-      values.push(sample({ x: originX + ix * stepM, z: originZ + iz * stepM }));
+      values[base + ix] = sample({ x: originX + ix * stepM, z });
     }
   }
-  const row = steps + 1;
   const read = (ix: number, iz: number) =>
-    values[Math.min(steps, iz) * row + Math.min(steps, ix)] ?? 0;
-  const locate = (x: number, z: number) => {
-    const fx = Math.max(0, Math.min(steps, (x - originX) / stepM));
-    const fz = Math.max(0, Math.min(steps, (z - originZ) / stepM));
-    return [Math.floor(fx), Math.floor(fz), fx % 1, fz % 1] as const;
-  };
+    values[Math.min(iz, steps) * row + Math.min(ix, steps)] ?? 0;
   return {
     at: (x, z) => {
-      const [ix, iz, u, v] = locate(x, z);
+      const fx = Math.max(0, Math.min(steps, (x - originX) / stepM));
+      const fz = Math.max(0, Math.min(steps, (z - originZ) / stepM));
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
+      const u = fx - ix;
+      const v = fz - iz;
       const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
       const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
       return top * (1 - v) + bottom * v;
     },
     peak: (x, z) => {
-      const [ix, iz] = locate(x, z);
+      const fx = Math.max(0, Math.min(steps, (x - originX) / stepM));
+      const fz = Math.max(0, Math.min(steps, (z - originZ) / stepM));
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
       return Math.max(read(ix, iz), read(ix + 1, iz), read(ix, iz + 1), read(ix + 1, iz + 1));
     },
   };
@@ -180,13 +169,32 @@ export function cellCount(cell: CellContext, perM2: number, share: number): numb
   return Math.round(area * perM2 * Math.min(1, Math.max(0, share)));
 }
 
-type CoverPeak = Exclude<keyof GroundCover, 'height'>;
-
-const COVER_PEAKS: readonly CoverPeak[] = ['lush', 'dry', 'forest', 'flowers', 'bare', 'soil'];
-
 export interface CellCover {
   readonly cover: GroundCover;
   readonly soil: CornerSoil;
+}
+
+interface MutableCover {
+  lush: number;
+  dry: number;
+  forest: number;
+  flowers: number;
+  bare: number;
+  soil: number;
+  heightSum: number;
+  count: number;
+}
+
+function mergeCornerCover(acc: MutableCover, corner: GroundCover | null): void {
+  if (!corner) return;
+  acc.count += 1;
+  acc.lush = Math.max(acc.lush, corner.lush);
+  acc.dry = Math.max(acc.dry, corner.dry);
+  acc.forest = Math.max(acc.forest, corner.forest);
+  acc.flowers = Math.max(acc.flowers, corner.flowers);
+  acc.bare = Math.max(acc.bare, corner.bare);
+  acc.soil = Math.max(acc.soil, corner.soil);
+  acc.heightSum += corner.height;
 }
 
 export function cellCover(
@@ -197,19 +205,34 @@ export function cellCover(
     GroundCover | null,
   ],
 ): CellCover | null {
-  const present = corners.filter((corner): corner is GroundCover => corner !== null);
-  if (present.length === 0) return null;
-  const peak = (key: CoverPeak) => Math.max(...present.map((corner) => corner[key]));
-  const peaks = Object.fromEntries(COVER_PEAKS.map((key) => [key, peak(key)])) as Record<
-    CoverPeak,
-    number
-  >;
-  if (peaks.soil <= 0) return null;
-  const height = present.reduce((sum, corner) => sum + corner.height, 0) / present.length;
-  const [west, east, northWest, northEast] = corners.map((corner) => corner?.soil ?? 0);
+  const acc: MutableCover = {
+    lush: Number.NEGATIVE_INFINITY,
+    dry: Number.NEGATIVE_INFINITY,
+    forest: Number.NEGATIVE_INFINITY,
+    flowers: Number.NEGATIVE_INFINITY,
+    bare: Number.NEGATIVE_INFINITY,
+    soil: Number.NEGATIVE_INFINITY,
+    heightSum: 0,
+    count: 0,
+  };
+  for (let i = 0; i < 4; i += 1) mergeCornerCover(acc, corners[i] ?? null);
+  if (acc.count === 0 || acc.soil <= 0) return null;
   return {
-    cover: { height, ...peaks },
-    soil: [west ?? 0, east ?? 0, northWest ?? 0, northEast ?? 0],
+    cover: {
+      height: acc.heightSum / acc.count,
+      lush: acc.lush,
+      dry: acc.dry,
+      forest: acc.forest,
+      flowers: acc.flowers,
+      bare: acc.bare,
+      soil: acc.soil,
+    },
+    soil: [
+      corners[0]?.soil ?? 0,
+      corners[1]?.soil ?? 0,
+      corners[2]?.soil ?? 0,
+      corners[3]?.soil ?? 0,
+    ],
   };
 }
 

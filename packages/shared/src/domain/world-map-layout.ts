@@ -64,13 +64,21 @@ export function wrapCoordinate(value: number, period: number): number {
   return ((((value + half) % period) + period) % period) - half;
 }
 
-export function wrapPosition(layout: WorldMapLayout, position: WorldVector3): WorldVector3 {
+export function wrapPositionInto(
+  layout: WorldMapLayout,
+  position: WorldVector3,
+  out: { x: number; y: number; z: number },
+): void {
   const period = worldPeriod(layout);
-  return {
-    x: wrapCoordinate(position.x, period.x),
-    y: position.y,
-    z: wrapCoordinate(position.z, period.z),
-  };
+  out.x = wrapCoordinate(position.x, period.x);
+  out.y = position.y;
+  out.z = wrapCoordinate(position.z, period.z);
+}
+
+export function wrapPosition(layout: WorldMapLayout, position: WorldVector3): WorldVector3 {
+  const out = { x: 0, y: 0, z: 0 };
+  wrapPositionInto(layout, position, out);
+  return out;
 }
 
 export function wrappedPlanarDelta(
@@ -85,11 +93,24 @@ export function wrappedPlanarDelta(
   };
 }
 
+export function nearestImageInto(
+  layout: WorldMapLayout,
+  reference: PlanarPoint,
+  position: WorldVector3,
+  out: { x: number; y: number; z: number },
+): void {
+  const period = worldPeriod(layout);
+  out.x = reference.x + wrapCoordinate(position.x - reference.x, period.x);
+  out.y = position.y;
+  out.z = reference.z + wrapCoordinate(position.z - reference.z, period.z);
+}
+
 export function nearestImage(
   layout: WorldMapLayout,
   reference: PlanarPoint,
   position: WorldVector3,
 ): WorldVector3 {
-  const delta = wrappedPlanarDelta(layout, reference, position);
-  return { x: reference.x + delta.x, y: position.y, z: reference.z + delta.z };
+  const out = { x: 0, y: 0, z: 0 };
+  nearestImageInto(layout, reference, position, out);
+  return out;
 }

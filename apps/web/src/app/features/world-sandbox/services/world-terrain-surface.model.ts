@@ -132,7 +132,8 @@ export function splatWeightsAt(
   const slope = Math.hypot(gradient.dx, gradient.dz);
   const ecology = sharpenBiomeWeights(biomes);
   const rockLine = rockLineAt(ecology);
-  const variation = rules.BIOME_PATCH_FLOOR + surfacePatchNoise(layout, point);
+  const patchNoise = surfacePatchNoise(layout, point);
+  const variation = rules.BIOME_PATCH_FLOOR + patchNoise;
   const weights: Record<TerrainBlendLayer, number> = { ...EMPTY_SPLAT_WEIGHTS };
   let free = 1;
   const claim = (layer: TerrainBlendLayer, share: number) => {
@@ -156,7 +157,7 @@ export function splatWeightsAt(
   claim(
     'terra',
     Math.max(
-      band(surfacePatchNoise(layout, point), rules.DIRT_PATCH_START, rules.DIRT_PATCH_FULL),
+      band(patchNoise, rules.DIRT_PATCH_START, rules.DIRT_PATCH_FULL),
       band(slope, rules.DIRT_SLOPE_START, rules.DIRT_SLOPE_FULL),
     ),
   );

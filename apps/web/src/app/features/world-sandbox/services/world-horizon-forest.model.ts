@@ -1,6 +1,7 @@
 import { type WorldMapLayout, sampleBiomeWeights } from '@covenant/shared';
 import { BIOME_ECOLOGY } from './world-biome-catalog.model';
 import { groveMaskAt, sharpenBiomeWeights, territoryBiome } from './world-biome-ecology.model';
+import { GrowableFloat32 } from './world-float-buffer.util';
 import { type ChunkKey, tileHash } from './world-hex-chunk.model';
 import data from './world-horizon-forest.data.json';
 import { chunkOrigin } from './world-terrain-surface.model';
@@ -15,8 +16,8 @@ export interface FarImpostorBatch {
 }
 
 interface BuildAcc {
-  readonly matrices: number[];
-  readonly meta: number[];
+  readonly matrices: GrowableFloat32;
+  readonly meta: GrowableFloat32;
   minX: number;
   minY: number;
   minZ: number;
@@ -140,9 +141,9 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
   const yaw = tileHash(sx, sz, 149 + salt) * Math.PI;
   const cs = Math.cos(yaw);
   const sn = Math.sin(yaw);
-  acc.matrices.push(w * cs, 0, -w * sn, 0, 0, h, 0, 0, w * sn, 0, w * cs, 0, x, y, z, 1);
+  acc.matrices.pushTransformY(x, y, z, cs, sn, w, h);
   const pad = r.CELL_UV_PAD;
-  acc.meta.push(
+  acc.meta.push4(
     (cell % data.grid) * INV_GRID + pad,
     (data.grid - 1 - Math.floor(cell / data.grid)) * INV_GRID + pad,
     SPAN,
@@ -175,8 +176,8 @@ export function buildFarImpostors(
     baseSz: tile.cz * cells,
   };
   const acc: BuildAcc = {
-    matrices: [],
-    meta: [],
+    matrices: new GrowableFloat32(1024),
+    meta: new GrowableFloat32(256),
     minX: Infinity,
     minY: Infinity,
     minZ: Infinity,
@@ -193,8 +194,8 @@ export function buildFarImpostors(
   const count = acc.meta.length / 4;
   if (count === 0) return null;
   return {
-    matrices: new Float32Array(acc.matrices),
-    meta: new Float32Array(acc.meta),
+    matrices: acc.matrices.toExactFloat32Array(),
+    meta: acc.meta.toExactFloat32Array(),
     count,
     min: [acc.minX, acc.minY, acc.minZ],
     max: [acc.maxX, acc.maxY, acc.maxZ],

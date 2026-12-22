@@ -14,6 +14,15 @@ import {
   placementDetail,
   regionNeedsRefocus,
 } from './world-scenery-focus';
+import {
+  type StoredChunkScenery,
+  dropStoredChunk,
+  isNearRegionKey,
+  moveStoredChunkRegion,
+  regionKeyFor,
+  removeFromRegionIndex,
+  setStoredChunk,
+} from './world-scenery-region-index.util';
 import type { SceneryPlacement } from './world-scenery.model';
 import {
   type PlacementContext,
@@ -23,19 +32,8 @@ import {
 } from './world-scenery.view';
 
 const MATRIX_STRIDE = 16;
-const NEAR_REGION_SPAN_CHUNKS = 2;
-const FAR_REGION_SPAN_CHUNKS = 3;
 const MAX_RECYCLED_PER_TEMPLATE = 2;
 const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
-
-interface StoredChunkScenery {
-  readonly key: ChunkKey;
-  readonly placements: readonly SceneryPlacement[];
-  near: boolean;
-  regionKey: string;
-  /** Região antiga que segue desenhando o pedaço até a nova ser montada (sem árvore sumindo). */
-  leftRegion?: string;
-}
 
 interface RegionMeshEntry {
   readonly mesh: Mesh;
@@ -60,7 +58,7 @@ export interface WorldSceneryBatcher {
   readonly pendingCount: () => number;
   readonly removeChunk: (id: string) => void;
   readonly markAllDirty: () => void;
-  readonly flush: (maxRegions: number) => number;
+  readonly flush: (maxRegions: number, budgetMs?: number) => number;
   readonly objectCount: () => number;
   readonly dispose: () => void;
 }
@@ -68,6 +66,7 @@ export interface WorldSceneryBatcher {
 interface BatcherState {
   readonly context: PlacementContext;
   readonly chunks: Map<string, StoredChunkScenery>;
+  readonly regionChunks: Map<string, Set<StoredChunkScenery>>;
   readonly regions: Map<string, RegionMeshes>;
   readonly recycled: Map<Mesh, Mesh[]>;
   readonly dirty: Set<string>;
@@ -86,7 +85,7 @@ function applyBucketToMesh(
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
   mesh.doNotSyncBoundingInfo = true;
-  mesh.thinInstanceSetBuffer('matrix', new Float32Array(bucket.matrices), MATRIX_STRIDE, true);
+  mesh.thinInstanceSetBuffer('matrix', bucket.matrices.toExactFloat32Array(), MATRIX_STRIDE, true);
   mesh.setBoundingInfo(
     new BoundingInfo(
       new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),
@@ -95,12 +94,6 @@ function applyBucketToMesh(
   );
   mesh.freezeWorldMatrix();
   if (castShadows && bucket.castsShadow) cast(mesh);
-}
-
-/** Região = perto/longe da física + bloco de pedaços; a versão de cada árvore sai da distância. */
-function regionKeyFor(key: ChunkKey, near: boolean): string {
-  const span = near ? NEAR_REGION_SPAN_CHUNKS : FAR_REGION_SPAN_CHUNKS;
-  return `${near ? 'n' : 'f'}:${Math.floor(key.cx / span)}:${Math.floor(key.cz / span)}`;
 }
 
 function meioMaxRingOf(state: BatcherState): number {
@@ -125,16 +118,13 @@ function refocus(state: BatcherState, x: number, z: number): boolean {
   return dirtied;
 }
 
-function isNearRegion(regionKey: string): boolean {
-  return regionKey.startsWith('n:');
-}
-
 function moveChunkRegion(state: BatcherState, chunk: StoredChunkScenery): void {
-  const nextRegion = regionKeyFor(chunk.key, chunk.near);
-  if (nextRegion === chunk.regionKey) return;
-  chunk.leftRegion ??= chunk.regionKey;
-  state.dirty.add(nextRegion);
-  chunk.regionKey = nextRegion;
+  moveStoredChunkRegion(
+    state.regionChunks,
+    state.dirty,
+    chunk,
+    regionKeyFor(chunk.key, chunk.near),
+  );
 }
 
 function releaseRegionMesh(state: BatcherState, template: Mesh, entry: RegionMeshEntry): void {
@@ -168,12 +158,16 @@ function collectRegionBuckets(
   regionKey: string,
 ): Map<Mesh, TemplateAccumulator> {
   const buckets = new Map<Mesh, TemplateAccumulator>();
-  const near = isNearRegion(regionKey);
-  for (const chunk of state.chunks.values()) {
+  const members = state.regionChunks.get(regionKey);
+  if (!members) return buckets;
+  const near = isNearRegionKey(regionKey);
+  for (const chunk of members) {
     if (chunk.regionKey === regionKey && chunk.leftRegion) {
-      state.dirty.add(chunk.leftRegion);
+      const oldRegion = chunk.leftRegion;
       chunk.leftRegion = undefined;
-    } else if (chunk.regionKey !== regionKey && chunk.leftRegion !== regionKey) continue;
+      removeFromRegionIndex(state.regionChunks, oldRegion, chunk);
+      state.dirty.add(oldRegion);
+    }
     for (const placement of chunk.placements) {
       const detail = placementDetail(state.focus, placement, near, meioMaxRingOf(state));
       accumulatePlacement(buckets, state.context, placement, { detail, near });
@@ -205,7 +199,7 @@ function syncRegionBuckets(
 }
 
 function rebuildRegion(state: BatcherState, regionKey: string): void {
-  const isNear = isNearRegion(regionKey);
+  const isNear = isNearRegionKey(regionKey);
   const buckets = collectRegionBuckets(state, regionKey);
   const existing: RegionMeshes = state.regions.get(regionKey) ?? { meshes: new Map() };
   existing.bounds = boundsOfBuckets(buckets.values());
@@ -233,15 +227,42 @@ function disposeBatcher(state: BatcherState): void {
   }
   state.recycled.clear();
   state.regions.clear();
+  state.regionChunks.clear();
   state.chunks.clear();
   state.dirty.clear();
   state.totalObjects = 0;
+}
+
+function flushDirtyRegions(
+  state: BatcherState,
+  maxRegions: number,
+  budgetMs = Number.POSITIVE_INFINITY,
+): number {
+  let flushed = 0;
+  const startedAt = Number.isFinite(budgetMs) ? performance.now() : 0;
+  const overBudget = () =>
+    flushed > 0 && Number.isFinite(budgetMs) && performance.now() - startedAt >= budgetMs;
+  for (const regionKey of state.dirty) {
+    if (flushed >= maxRegions || overBudget()) break;
+    if (!isNearRegionKey(regionKey)) continue;
+    state.dirty.delete(regionKey);
+    rebuildRegion(state, regionKey);
+    flushed += 1;
+  }
+  for (const regionKey of state.dirty) {
+    if (flushed >= maxRegions || overBudget()) break;
+    state.dirty.delete(regionKey);
+    rebuildRegion(state, regionKey);
+    flushed += 1;
+  }
+  return flushed;
 }
 
 export function createWorldSceneryBatcher(context: PlacementContext): WorldSceneryBatcher {
   const state: BatcherState = {
     context,
     chunks: new Map(),
+    regionChunks: new Map(),
     regions: new Map(),
     recycled: new Map(),
     dirty: new Set(),
@@ -249,18 +270,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     totalObjects: 0,
   };
   return {
-    setChunk: (id, key, placements, near) => {
-      const prev = state.chunks.get(id);
-      if (prev) {
-        state.totalObjects -= prev.placements.length;
-        state.dirty.add(prev.regionKey);
-        if (prev.leftRegion) state.dirty.add(prev.leftRegion);
-      }
-      const nextRegion = regionKeyFor(key, near);
-      state.chunks.set(id, { key, placements, near, regionKey: nextRegion });
-      state.totalObjects += placements.length;
-      state.dirty.add(nextRegion);
-    },
+    setChunk: (id, key, placements, near) => setStoredChunk(state, id, key, placements, near),
     setChunkNear: (id, near) => {
       const entry = state.chunks.get(id);
       if (!entry) return;
@@ -269,35 +279,12 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     },
     setFocus: (x, z) => refocus(state, x, z),
     pendingCount: () => state.dirty.size,
-    removeChunk: (id) => {
-      const prev = state.chunks.get(id);
-      if (!prev) return;
-      state.totalObjects -= prev.placements.length;
-      state.dirty.add(prev.regionKey);
-      if (prev.leftRegion) state.dirty.add(prev.leftRegion);
-      state.chunks.delete(id);
-    },
+    removeChunk: (id) => dropStoredChunk(state, id),
     markAllDirty: () => {
       for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
       for (const chunk of state.chunks.values()) state.dirty.add(chunk.regionKey);
     },
-    flush: (maxRegions) => {
-      let flushed = 0;
-      for (const regionKey of state.dirty) {
-        if (flushed >= maxRegions) break;
-        if (!isNearRegion(regionKey)) continue;
-        state.dirty.delete(regionKey);
-        rebuildRegion(state, regionKey);
-        flushed += 1;
-      }
-      for (const regionKey of state.dirty) {
-        if (flushed >= maxRegions) break;
-        state.dirty.delete(regionKey);
-        rebuildRegion(state, regionKey);
-        flushed += 1;
-      }
-      return flushed;
-    },
+    flush: (maxRegions, budgetMs) => flushDirtyRegions(state, maxRegions, budgetMs),
     objectCount: () => Math.max(0, state.totalObjects),
     dispose: () => disposeBatcher(state),
   };

@@ -16,7 +16,12 @@ import {
   ensureFoliageShaderRegistered,
 } from './world-foliage.shader';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
-import { checkSceneFogChanged, createSceneFogCache } from './world-wind.model';
+import {
+  checkSceneFogChanged,
+  createCameraUniformCache,
+  createSceneFogCache,
+  diffCameraUniforms,
+} from './world-wind.model';
 
 export interface FoliagePalette {
   readonly shadow: number;
@@ -75,54 +80,94 @@ export function createFoliageMaterial(
   material.setFloat('tintSpread', 0);
   updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
+  material.freeze();
   registerFoliageTicker(scene, material);
   return material;
 }
 
+const HAS_FOLIAGE_WIND = FOLIAGE_WIND.AMPLITUDE_M > 0.0001;
+
+interface FoliageTickerEntry {
+  readonly material: ShaderMaterial;
+  needsSync: boolean;
+}
+
 interface FoliageSceneTicker {
-  readonly materials: Set<ShaderMaterial>;
+  readonly entries: Set<FoliageTickerEntry>;
   readonly startedAt: number;
   observer: Observer<Scene> | null;
 }
 
 const FOLIAGE_TICKERS = new WeakMap<Scene, FoliageSceneTicker>();
 
+function syncFoliageEntry(
+  scene: Scene,
+  entry: FoliageTickerEntry,
+  ctx: {
+    readonly elapsedSec: number;
+    readonly eye: Vector3 | null;
+    readonly focus: Vector3 | null;
+    readonly curveScratch: Vector4;
+    readonly eyeChanged: boolean;
+    readonly focusChanged: boolean;
+    readonly curveChanged: boolean;
+    readonly fogDirty: boolean;
+    readonly appliedFogDensity: number;
+  },
+): void {
+  const force = entry.needsSync;
+  if (HAS_FOLIAGE_WIND) entry.material.setFloat('time', ctx.elapsedSec);
+  if (force || ctx.curveChanged) {
+    updateShaderPlanetCurve(scene, entry.material, ctx.curveScratch);
+  }
+  if (force || ctx.fogDirty) {
+    entry.material.setColor3('fogColor', scene.fogColor);
+    entry.material.setFloat('fogDensity', ctx.appliedFogDensity);
+  }
+  if (ctx.eye && (force || ctx.eyeChanged)) entry.material.setVector3('cameraPos', ctx.eye);
+  if (ctx.focus && (force || ctx.focusChanged)) entry.material.setVector3('focusPos', ctx.focus);
+  entry.needsSync = false;
+}
+
 function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
   let ticker = FOLIAGE_TICKERS.get(scene);
   if (!ticker) {
-    const materials = new Set<ShaderMaterial>();
+    const entries = new Set<FoliageTickerEntry>();
     const startedAt = performance.now();
     const fog = createSceneFogCache();
+    const camCache = createCameraUniformCache();
     const curveScratch = new Vector4();
-    const created: FoliageSceneTicker = { materials, startedAt, observer: null };
+    let appliedFogDensity = 0;
+    const created: FoliageSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
-      const elapsedSec = (performance.now() - startedAt) / 1000;
+      const elapsedSec = HAS_FOLIAGE_WIND ? (performance.now() - startedAt) / 1000 : 0;
       const camera = scene.activeCamera;
       const eye = camera?.globalPosition ?? null;
       const focus = camera instanceof TargetCamera ? camera.getTarget() : eye;
+      const camDiff = diffCameraUniforms(camCache, eye, focus);
       const fogDensity = checkSceneFogChanged(scene, fog);
-      for (const entry of materials) {
-        entry.setFloat('time', elapsedSec);
-        updateShaderPlanetCurve(scene, entry, curveScratch);
-        if (fogDensity !== null) {
-          entry.setColor3('fogColor', scene.fogColor);
-          entry.setFloat('fogDensity', fogDensity);
-        }
-        if (eye && focus) {
-          entry.setVector3('cameraPos', eye);
-          entry.setVector3('focusPos', focus);
-        }
-      }
+      if (fogDensity !== null) appliedFogDensity = fogDensity;
+      const ctx = {
+        elapsedSec,
+        eye,
+        focus,
+        curveScratch,
+        ...camDiff,
+        fogDirty: fogDensity !== null,
+        appliedFogDensity,
+      };
+      for (const entry of entries) syncFoliageEntry(scene, entry, ctx);
     });
     ticker = created;
     FOLIAGE_TICKERS.set(scene, ticker);
   }
-  ticker.materials.add(material);
+  const entry: FoliageTickerEntry = { material, needsSync: true };
+  ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
     const active = FOLIAGE_TICKERS.get(scene);
     if (!active) return;
-    active.materials.delete(material);
-    if (active.materials.size === 0) {
+    active.entries.delete(entry);
+    if (active.entries.size === 0) {
       if (active.observer) scene.onBeforeRenderObservable.remove(active.observer);
       FOLIAGE_TICKERS.delete(scene);
     }

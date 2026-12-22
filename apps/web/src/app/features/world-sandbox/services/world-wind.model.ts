@@ -36,6 +36,67 @@ export function createSceneFogCache(): SceneFogCache {
   return { r: Number.NaN, g: Number.NaN, b: Number.NaN, density: Number.NaN };
 }
 
+export interface CameraUniformCache {
+  eyeX: number;
+  eyeY: number;
+  eyeZ: number;
+  focusX: number;
+  focusY: number;
+  focusZ: number;
+  curveX: number;
+  curveZ: number;
+}
+
+export function createCameraUniformCache(): CameraUniformCache {
+  return {
+    eyeX: Number.NaN,
+    eyeY: Number.NaN,
+    eyeZ: Number.NaN,
+    focusX: Number.NaN,
+    focusY: Number.NaN,
+    focusZ: Number.NaN,
+    curveX: Number.NaN,
+    curveZ: Number.NaN,
+  };
+}
+
+function sameVec3(x: number, y: number, z: number, point: WorldVector3): boolean {
+  return x === point.x && y === point.y && z === point.z;
+}
+
+export function diffCameraUniforms(
+  cache: CameraUniformCache,
+  eye: WorldVector3 | null | undefined,
+  focus: WorldVector3 | null | undefined,
+): {
+  readonly eyeChanged: boolean;
+  readonly focusChanged: boolean;
+  readonly curveChanged: boolean;
+} {
+  let eyeChanged = false;
+  let curveChanged = false;
+  if (eye) {
+    eyeChanged = !sameVec3(cache.eyeX, cache.eyeY, cache.eyeZ, eye);
+    curveChanged = cache.curveX !== eye.x || cache.curveZ !== eye.z;
+    if (eyeChanged) {
+      cache.eyeX = eye.x;
+      cache.eyeY = eye.y;
+      cache.eyeZ = eye.z;
+    }
+    if (curveChanged) {
+      cache.curveX = eye.x;
+      cache.curveZ = eye.z;
+    }
+  }
+  const focusChanged = Boolean(focus && !sameVec3(cache.focusX, cache.focusY, cache.focusZ, focus));
+  if (focus && focusChanged) {
+    cache.focusX = focus.x;
+    cache.focusY = focus.y;
+    cache.focusZ = focus.z;
+  }
+  return { eyeChanged, focusChanged, curveChanged };
+}
+
 export function checkSceneFogChanged(scene: Scene, cache: SceneFogCache): number | null {
   const density = scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0;
   const fc = scene.fogColor;
@@ -56,6 +117,12 @@ interface GrassWindScene {
   lastSec: number;
   /** Vento real da região (MEL-62, ceu-e-clima-real.md §5.6); nulo usa o vento procedural. */
   real: WorldWindState | null;
+  actorsVersion: number;
+  lastGustX: number;
+  lastGustY: number;
+  lastBendX: number;
+  lastBendY: number;
+  windVersion: number;
 }
 
 const WIND_SEED = getWorldMapLayout(DEFAULT_WORLD_MAP_ID).terrainSeed;
@@ -66,7 +133,19 @@ function stateFor(scene: Scene): GrassWindScene {
   if (!state) {
     const gust = new Vector4(0, 0, 1 / WORLD_WIND.GUST_SIZE_M, WORLD_WIND.GUST_GAIN);
     const actors = Array.from({ length: GRASS_WIND.ACTOR_SLOTS * 4 }, () => 0);
-    state = { actors, gust, bend: new Vector2(0, 0), lastSec: 0, real: null };
+    state = {
+      actors,
+      gust,
+      bend: new Vector2(0, 0),
+      lastSec: 0,
+      real: null,
+      actorsVersion: 1,
+      lastGustX: Number.NaN,
+      lastGustY: Number.NaN,
+      lastBendX: Number.NaN,
+      lastBendY: Number.NaN,
+      windVersion: 1,
+    };
     STATES.set(scene, state);
   }
   return state;
@@ -83,6 +162,18 @@ export function stepGrassWind(scene: Scene, nowMs: number): void {
   state.gust.y = (state.gust.y + wind.dirZ * front) % GRASS_WIND.GUST_CELLS;
   const bend = GRASS_WIND.MAX_TIP_BEND_M * windResponse(wind.speedMps);
   state.bend.set(wind.dirX * bend, wind.dirZ * bend);
+  if (
+    state.gust.x !== state.lastGustX ||
+    state.gust.y !== state.lastGustY ||
+    state.bend.x !== state.lastBendX ||
+    state.bend.y !== state.lastBendY
+  ) {
+    state.lastGustX = state.gust.x;
+    state.lastGustY = state.gust.y;
+    state.lastBendX = state.bend.x;
+    state.lastBendY = state.bend.y;
+    state.windVersion += 1;
+  }
   state.lastSec = nowSec;
 }
 
@@ -91,24 +182,46 @@ export function setRealWind(scene: Scene, wind: WorldWindState | null): void {
   stateFor(scene).real = wind;
 }
 
-export function applyGrassWind(scene: Scene, material: ShaderMaterial): void {
+export function grassWindVersions(scene: Scene): {
+  readonly windVersion: number;
+  readonly actorsVersion: number;
+} {
   const state = stateFor(scene);
-  material.setVector4('windGust', state.gust);
-  material.setArray4('grassActors', state.actors);
-  material.setVector2('windBend', state.bend);
+  return { windVersion: state.windVersion, actorsVersion: state.actorsVersion };
+}
+
+export function applyGrassWind(
+  scene: Scene,
+  material: ShaderMaterial,
+  opts?: { readonly wind?: boolean; readonly actors?: boolean },
+): void {
+  const state = stateFor(scene);
+  if (opts?.wind !== false) {
+    material.setVector4('windGust', state.gust);
+    material.setVector2('windBend', state.bend);
+  }
+  if (opts?.actors !== false) material.setArray4('grassActors', state.actors);
 }
 
 /** Quem dobra a grama: o herói e os vizinhos mais próximos (até 8). */
 export function setGrassActors(scene: Scene, positions: readonly WorldVector3[]): void {
-  const { actors } = stateFor(scene);
-  actors.fill(0);
+  const state = stateFor(scene);
+  const { actors } = state;
   const count = Math.min(positions.length, GRASS_WIND.ACTOR_SLOTS);
-  for (let i = 0; i < count; i += 1) {
-    const p = positions[i];
-    if (!p) continue;
+  let changed = false;
+  for (let i = 0; i < GRASS_WIND.ACTOR_SLOTS; i += 1) {
     const base = i * 4;
-    actors[base] = p.x;
-    actors[base + 1] = p.z;
-    actors[base + 2] = GRASS_WIND.ACTOR_RADIUS_M;
+    const p = i < count ? positions[i] : undefined;
+    const nx = p ? p.x : 0;
+    const nz = p ? p.z : 0;
+    const nr = p ? GRASS_WIND.ACTOR_RADIUS_M : 0;
+    if (actors[base] !== nx || actors[base + 1] !== nz || actors[base + 2] !== nr) {
+      actors[base] = nx;
+      actors[base + 1] = nz;
+      actors[base + 2] = nr;
+      actors[base + 3] = 0;
+      changed = true;
+    }
   }
+  if (changed) state.actorsVersion += 1;
 }

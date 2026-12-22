@@ -50,8 +50,13 @@ export function createFollowingWater(
       new Vector3(half, WATER_BOUNDS_PAD_Y_M, half),
     ),
   );
+  let lastX = Number.NaN;
+  let lastZ = Number.NaN;
   return {
     follow: (x, z) => {
+      if (x === lastX && z === lastZ) return;
+      lastX = x;
+      lastZ = z;
       water.position.x = x;
       water.position.z = z;
     },

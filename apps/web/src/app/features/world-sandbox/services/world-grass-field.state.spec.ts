@@ -46,15 +46,15 @@ function createState(rings: readonly GrassRing[] = [ring('near', 0)]): GrassFiel
 }
 
 describe('Grass field state', () => {
-  it('groups near tiles in sectors of four and far tiles in sectors of two', () => {
+  it('groups near and far tiles in sectors of four', () => {
     const state = createState();
 
     storeGrassTile(state, ring('near', 0), 'n', { tx: 5, tz: -1 }, SCATTER);
     storeGrassTile(state, ring('far', 1), 'f', { tx: 5, tz: -1 }, SCATTER);
 
     expect(state.tiles.get('n')?.sectorKey).toBe('near:1,-1');
-    expect(state.tiles.get('f')?.sectorKey).toBe('far:2,-1');
-    expect([...state.dirtySectors]).toEqual(['near:1,-1', 'far:2,-1']);
+    expect(state.tiles.get('f')?.sectorKey).toBe('far:1,-1');
+    expect([...state.dirtySectors]).toEqual(['near:1,-1', 'far:1,-1']);
   });
 
   it('marks near flowers dirty only for tiles of the near ring', () => {

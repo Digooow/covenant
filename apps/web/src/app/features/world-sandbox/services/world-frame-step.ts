@@ -2,12 +2,15 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import {
+  type CharacterAppearance,
   WORLD_SYNC_LIMITS,
   type WorldMapLayout,
   type WorldVector3,
   nearestImage,
+  nearestImageInto,
   sampleSurfaceHeight,
   wrapPosition,
+  wrapPositionInto,
 } from '@covenant/shared';
 import type { CharacterAvatar } from '../../../core/engine-ports/character-kit/character-avatar.assembler';
 import type {
@@ -80,9 +83,31 @@ function arriveAtTeleport(parts: WorldFrameParts, arrival: WorldVector3): void {
   parts.followCamera.snapTo(feet);
 }
 
+interface MutableVector3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface MutableLocalFrame {
+  readonly position: MutableVector3;
+  readonly velocity: MutableVector3;
+  yawRad: number;
+  locomotion: LocalAvatarFrame['locomotion'];
+}
+
+interface MutableRemoteSlot {
+  accountId: string;
+  username: string;
+  readonly position: MutableVector3;
+  yawRad: number;
+  locomotion: RemoteAvatarView['locomotion'];
+  appearance?: CharacterAppearance;
+}
+
 interface PeerScratch {
-  readonly local: LocalAvatarFrame;
-  readonly pool: RemoteAvatarView[];
+  readonly local: MutableLocalFrame;
+  readonly pool: MutableRemoteSlot[];
   readonly nearby: RemoteAvatarView[];
   readonly actors: WorldVector3[];
 }
@@ -98,7 +123,12 @@ function exchangeWithPeers(
   // MEL-34: em voo livre nada sai; o pouso vira um `world:teleport` autoritativo e os
   // limites anti-teleporte do servidor seguem intactos.
   if (publish) {
-    Object.assign(scratch.local, frame, { position: wrapPosition(layout, frame.position) });
+    wrapPositionInto(layout, frame.position, scratch.local.position);
+    scratch.local.velocity.x = frame.velocity.x;
+    scratch.local.velocity.y = frame.velocity.y;
+    scratch.local.velocity.z = frame.velocity.z;
+    scratch.local.yawRad = frame.yawRad;
+    scratch.local.locomotion = frame.locomotion;
     sync.publishLocalFrame(scratch.local, nowMs);
   }
   const raw = sync.sampleRemoteAvatars(nowMs);
@@ -108,15 +138,27 @@ function exchangeWithPeers(
   for (let i = 0; i < raw.length; i += 1) {
     const view = raw[i];
     if (!view) continue;
-    const pos = nearestImage(layout, frame.position, view.position);
     let slot = scratch.pool[i];
-    if (slot) Object.assign(slot, view, { position: pos });
-    else {
-      slot = { ...view, position: pos };
+    if (!slot) {
+      slot = {
+        accountId: view.accountId,
+        username: view.username,
+        position: { x: 0, y: 0, z: 0 },
+        yawRad: view.yawRad,
+        locomotion: view.locomotion,
+        appearance: view.appearance,
+      };
       scratch.pool[i] = slot;
+    } else {
+      slot.accountId = view.accountId;
+      slot.username = view.username;
+      slot.yawRad = view.yawRad;
+      slot.locomotion = view.locomotion;
+      slot.appearance = view.appearance;
     }
+    nearestImageInto(layout, frame.position, view.position, slot.position);
     scratch.nearby.push(slot);
-    scratch.actors.push(pos);
+    scratch.actors.push(slot.position);
   }
   return scratch.nearby;
 }

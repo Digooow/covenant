@@ -160,9 +160,10 @@ export function syncChunksAround(
     });
   }
   const hasBudget = () => performance.now() - startedAt < WORLD_STREAMING.FRAME_BUDGET_MS;
+  const remainingBudget = () => WORLD_STREAMING.FRAME_BUDGET_MS - (performance.now() - startedAt);
   const flushed =
     !didHeavyWork || hasBudget()
-      ? state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME)
+      ? state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME, remainingBudget())
       : 0;
   const quiet = !didHeavyWork && flushed === 0;
   state.far.follow(center, quiet || hasBudget());

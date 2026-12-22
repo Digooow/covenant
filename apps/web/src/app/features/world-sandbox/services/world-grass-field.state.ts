@@ -4,6 +4,7 @@ import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
 import type { GrassRingName } from './world-gen.protocol';
 import {
   type GrassRing,
+  type LayerName,
   type StoredGrassTile,
   type WantedTile,
   sectorKeyFor,
@@ -18,7 +19,7 @@ import type { TileKey, TileScatter } from './world-grass-scatter.model';
 const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
   close: 2,
   near: 4,
-  far: 2,
+  far: 4,
   horizon: 4,
 };
 
@@ -41,8 +42,10 @@ export interface GrassFieldState {
   readonly sectorRings: Map<string, GrassRing>;
   readonly nearFlowerMeshes: Map<string, Mesh>;
   readonly dirtySectors: Set<string>;
+  dirtyLayers?: Map<string, Set<LayerName>>;
   readonly pending: Map<string, () => void>;
   readonly ready: ReadyGrassTile[];
+  readyHead?: number;
   nearFlowersDirty: boolean;
   /** Quadrantes de flores do anel perto que ganharam ou perderam tiles desde a última remontagem. */
   readonly dirtyFlowerQuadrants: Set<string>;
@@ -50,6 +53,33 @@ export interface GrassFieldState {
   lastScanZ: number;
   cachedWanted: { readonly ring: GrassRing; readonly entries: WantedTile[] }[];
   cachedWantedKeys: Set<string>;
+}
+
+function addActiveLayers(target: Set<LayerName>, scatter?: TileScatter): void {
+  if (!scatter) return;
+  for (const layer of Object.keys(scatter) as LayerName[]) {
+    if ((scatter[layer]?.count ?? 0) > 0) target.add(layer);
+  }
+}
+
+function markSectorLayersDirty(
+  state: GrassFieldState,
+  sectorKey: string,
+  primary: TileScatter,
+  secondary?: TileScatter,
+): void {
+  const alreadyQueuedFull = state.dirtySectors.has(sectorKey) && !state.dirtyLayers?.has(sectorKey);
+  state.dirtySectors.add(sectorKey);
+  if (alreadyQueuedFull) return;
+  if (Object.keys(primary).length === 0 && (!secondary || Object.keys(secondary).length === 0)) {
+    return;
+  }
+  const dirtyMap = state.dirtyLayers ?? new Map<string, Set<LayerName>>();
+  state.dirtyLayers = dirtyMap;
+  const target = dirtyMap.get(sectorKey) ?? new Set<LayerName>();
+  dirtyMap.set(sectorKey, target);
+  addActiveLayers(target, primary);
+  addActiveLayers(target, secondary);
 }
 
 export function storeGrassTile(
@@ -71,7 +101,14 @@ export function storeGrassTile(
   state.sectorTiles.set(sectorKey, members);
   members.add(entry);
   state.sectorRings.set(sectorKey, ring);
-  state.dirtySectors.add(sectorKey);
+  markSectorLayersDirty(
+    state,
+    sectorKey,
+    scatter,
+    prev?.sectorKey === sectorKey ? prev.scatter : undefined,
+  );
+  if (prev && prev.sectorKey !== sectorKey)
+    markSectorLayersDirty(state, prev.sectorKey, prev.scatter);
   if (ring.name === 'near') {
     state.nearTiles.add(entry);
     state.nearFlowersDirty = true;
@@ -86,7 +123,7 @@ export function dropGrassTile(state: GrassFieldState, key: string): void {
   const members = state.sectorTiles.get(existing.sectorKey);
   members?.delete(existing);
   if (members?.size === 0) state.sectorTiles.delete(existing.sectorKey);
-  state.dirtySectors.add(existing.sectorKey);
+  markSectorLayersDirty(state, existing.sectorKey, existing.scatter);
   if (existing.ring.name === 'near') {
     state.nearTiles.delete(existing);
     state.nearFlowersDirty = true;
@@ -96,6 +133,8 @@ export function dropGrassTile(state: GrassFieldState, key: string): void {
 
 function flushOneSector(state: GrassFieldState, sectorKey: string): void {
   state.dirtySectors.delete(sectorKey);
+  const onlyLayers = state.dirtyLayers?.get(sectorKey);
+  state.dirtyLayers?.delete(sectorKey);
   const members = state.sectorTiles.get(sectorKey);
   const ring = state.sectorRings.get(sectorKey);
   const existing = state.sectorMeshes.get(sectorKey);
@@ -109,7 +148,7 @@ function flushOneSector(state: GrassFieldState, sectorKey: string): void {
   }
   const map = existing ?? new Map<string, Mesh>();
   state.sectorMeshes.set(sectorKey, map);
-  syncSectorMeshes(state.scene, sectorKey, ring, [...members], map);
+  syncSectorMeshes(state.scene, sectorKey, ring, members, map, onlyLayers);
 }
 
 /**
@@ -121,15 +160,21 @@ export function flushDirtySectors(
   limit: number,
   budgetMs = Number.POSITIVE_INFINITY,
 ): void {
-  const startedAt = performance.now();
   let flushedSectors = 0;
+  const startedAt = Number.isFinite(budgetMs) ? performance.now() : 0;
   const batchKeys: string[] = [];
   for (const key of state.dirtySectors) {
     if (batchKeys.length >= limit) break;
     batchKeys.push(key);
   }
   for (const sectorKey of batchKeys) {
-    if (flushedSectors > 0 && performance.now() - startedAt >= budgetMs) break;
+    if (
+      flushedSectors > 0 &&
+      Number.isFinite(budgetMs) &&
+      performance.now() - startedAt >= budgetMs
+    ) {
+      break;
+    }
     flushOneSector(state, sectorKey);
     flushedSectors += 1;
   }
@@ -139,12 +184,6 @@ export function flushDirtySectors(
     state.nearFlowersDirty = false;
     const quadrants = new Set(state.dirtyFlowerQuadrants);
     state.dirtyFlowerQuadrants.clear();
-    syncNearSpeciesFlowers(
-      state.scene,
-      near,
-      [...state.nearTiles],
-      state.nearFlowerMeshes,
-      quadrants,
-    );
+    syncNearSpeciesFlowers(state.scene, near, state.nearTiles, state.nearFlowerMeshes, quadrants);
   }
 }

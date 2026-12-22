@@ -197,11 +197,11 @@ Medição pós-`MEL-26` executada via `npm run perf:world -- --mode=standard --u
 
 Após a correção do buffer por região (`44858a6`) somada à expansão de `meioMaxRing.ultra = 2` (`6599386`), à mata fechada (`71.637` objetos em `81` chunks) e à ausência dos `-far.glb` e impostores, o ponto `x=74, z=3154` caiu para **`12,4–17,3 FPS`** (`gpu.frameMs: 53,89–82,49 ms`, `130–171 M` tris, `510–602` draws, `colliderLastMs: 25,94 ms`). Com os 14 `-far.glb` (`600` tris / `256²`), `meio: "lite"` + `longe: "far"` (`meioMaxRing: 1`), `bush` em `farSkipKinds` (`[68, 104]`), culling no _vertex shader_, `REFRESH_RATE.ultra: 2`, streaming orçado para voo rápido (sem pausar `far.follow` nem gerar cilindros em `noclip`/`>2×`), correção de contagem dupla de buffers em `world-perf-probe.ts` e floresta de impostores no horizonte até ~2,8 km (`tex_env_arvores_impostor.webp`, 4 tris/árvore em workers):
 
-| Cenário (`x=74, z=3154`, `ultra`, `1920×914`) | FPS méd. | GPU ms | Triângulos | Draw calls | p99 ms | >50 ms | Colisor |
-| :-------------------------------------------- | :------: | :----: | :--------: | :--------: | :----: | :----: | :-----: |
-| Antes (captura real do usuário)               | 12,4–24,9 | 53,9–82,5 | 130–171 M | 510–602 | 167,6–173,5 | 206–517 | 25,94 ms |
-| Depois — parado sobre o dossel                | **75,1** (`79,4` atual) | **6,95** | **14,75 M** | **282** | **16,4** | **0** | **0 ms** |
-| Depois — voo rápido ×4 (`56 m/s`)             | **66,9** | **5,50** | **13,40 M** | **281** | **29,7** | **0** | **0,6 ms** |
+| Cenário (`x=74, z=3154`, `ultra`, `1920×914`) |        FPS méd.         |  GPU ms   | Triângulos  | Draw calls |   p99 ms    | >50 ms  |  Colisor   |
+| :-------------------------------------------- | :---------------------: | :-------: | :---------: | :--------: | :---------: | :-----: | :--------: |
+| Antes (captura real do usuário)               |        12,4–24,9        | 53,9–82,5 |  130–171 M  |  510–602   | 167,6–173,5 | 206–517 |  25,94 ms  |
+| Depois — parado sobre o dossel                | **75,1** (`79,4` atual) | **6,95**  | **14,75 M** |  **282**   |  **16,4**   |  **0**  |  **0 ms**  |
+| Depois — voo rápido ×4 (`56 m/s`)             |        **66,9**         | **5,50**  | **13,40 M** |  **281**   |  **29,7**   |  **0**  | **0,6 ms** |
 
 ### 7.5. Fim da variação de FPS ao girar a câmera e botão `FPS` no mundo (2026-12-21)
 
@@ -209,39 +209,56 @@ Mesmo com a CPU sobrando (`4–10 ms`), o `ultra` em `1920×1080` variava de `38
 
 1. **Pós-processamento (`world-look.view.ts`):** mantido **`MSAA 4×`** (`ultra`) e **`MSAA 2×`** (`balanced`) reais com `fxaaEnabled: false`. A medição provou que o gargalo **não** era o `MSAA` na GPU dedicada — com as sombras sob demanda e os shaders otimizados, `MSAA 4×` real bateu `5,32 ms` no `pitch_low_horizon` (mais rápido que o passe fullscreen `FXAA`, que ficava em `9,32 ms`, e sem perda de nitidez).
 2. **Sombras sob demanda (`world-shadows.view.ts`):** `shadowMap.refreshRate` trocado de `2` (que gerava dente-de-serra mesmo com a câmera só girando) para `RenderTargetTexture.REFRESHRATE_RENDER_ONCE`, re-renderizando via `resetRefreshCounter()` apenas quando o sol/atores se movem (`>= 0,25 m`, com intervalo mínimo de `REFRESH_RATE[tier]` quadros em movimento) ou quando casters mudam (`cast`/`remove`/`castTree`).
-3. **Shaders de grama, folhagem e terreno:** `WITH_ACTORS` removido dos anéis `far`/`horizon` e *early break* em `r <= 0.0` no loop de `grassActors`; `pow(h, 0.9)` → `h` em `grassFragment`; `if (wind.y > 0.0001)` e fast-path de distância antes de `sightKeep()` em `world-foliage-shaders.data.json`; leitura única com mip bias (`terrainCalm * __CALM_MIP__`) e `terrainCarpetColor(...)` condicionado a `terrainCarpetMix > 0.004` em `world-terrain-splat-shaders.data.json`.
-4. **Acesso ao `PerfHUD` sem cobrir `Voo livre` (`world-session-controls.component.*` + `world-perf-hud.component.scss`):** botão **`FPS`** (com estado ativo dourado e `aria-pressed`) adicionado ao lado de *Minimizar*, *Tela cheia* e *Sair* em `/mundo/explorar`, e `PerfHUD` ancorado no canto superior direito no desktop com fundo sólido `--game-surface-solid` (zero sobreposição com `Vitais` ou `Voo livre`, legível também no mobile).
+3. **Shaders de grama, folhagem e terreno:** `WITH_ACTORS` removido dos anéis `far`/`horizon` e _early break_ em `r <= 0.0` no loop de `grassActors`; `pow(h, 0.9)` → `h` em `grassFragment`; `if (wind.y > 0.0001)` e fast-path de distância antes de `sightKeep()` em `world-foliage-shaders.data.json`; leitura única com mip bias (`terrainCalm * __CALM_MIP__`) e `terrainCarpetColor(...)` condicionado a `terrainCarpetMix > 0.004` em `world-terrain-splat-shaders.data.json`.
+4. **Acesso ao `PerfHUD` sem cobrir `Voo livre` (`world-session-controls.component.*` + `world-perf-hud.component.scss`):** botão **`FPS`** (com estado ativo dourado e `aria-pressed`) adicionado ao lado de _Minimizar_, _Tela cheia_ e _Sair_ em `/mundo/explorar`, e `PerfHUD` ancorado no canto superior direito no desktop com fundo sólido `--game-surface-solid` (zero sobreposição com `Vitais` ou `Voo livre`, legível também no mobile).
 
-| Tier (`1920×1080`, 11 ângulos · Intel Arc B580) | FPS (antes → depois) | `gpuMs` faixa (antes → depois) | `p99` máx (antes → depois) | Quadros `>33 ms` / `>50 ms` |
-| :---------------------------------------------- | :------------------: | :----------------------------: | :------------------------: | :-------------------------: |
-| **`ultra` (`MSAA 4×` real)**                    | 38,1–75,3 → **74,8–75,1** | 11,8–36,8 → **3,73–9,08 ms** | 54,8 → **22,6 ms** | 74/6 → **0/0** |
-| **`balanced` (`MSAA 2×` real)**                 | 52,0–75,3 → **74,8–75,2** | 2,3–13,3 → **3,69–9,27 ms** | 46,7 → **17,7 ms** | 16/0 → **0/0** |
-| **`lite`**                                      | 74,9–75,3 → **74,9–75,3** | 3,7–5,5 → **3,02–5,27 ms** | 16,2 → **15,7 ms** | 0/0 → **0/0** |
+| Tier (`1920×1080`, 11 ângulos · Intel Arc B580) |   FPS (antes → depois)    | `gpuMs` faixa (antes → depois) | `p99` máx (antes → depois) | Quadros `>33 ms` / `>50 ms` |
+| :---------------------------------------------- | :-----------------------: | :----------------------------: | :------------------------: | :-------------------------: |
+| **`ultra` (`MSAA 4×` real)**                    | 38,1–75,3 → **74,8–75,1** |  11,8–36,8 → **3,73–9,08 ms**  |     54,8 → **22,6 ms**     |       74/6 → **0/0**        |
+| **`balanced` (`MSAA 2×` real)**                 | 52,0–75,3 → **74,8–75,2** |  2,3–13,3 → **3,69–9,27 ms**   |     46,7 → **17,7 ms**     |       16/0 → **0/0**        |
+| **`lite`**                                      | 74,9–75,3 → **74,9–75,3** |   3,7–5,5 → **3,02–5,27 ms**   |     16,2 → **15,7 ms**     |        0/0 → **0/0**        |
 
 ### 7.6. Visão planetária (`10 km`), curvatura esférica e horizonte limpo (`MEL-59`, 2026-12-21)
 
 - **Alcance planetário nos 3 tiers (`world-view-profile.model.ts`):** adicionado `MACRO_LEVEL` (`tileChunks: 48`, múltiplo exato de `16` e `4` para evitar frestas; `cells: 12` no `lite`, `24` no `balanced`/`ultra`; `radiusTiles: 2`), garantindo alcance mínimo de **`5,76 km`** (borda externa **`7,2 km`**, `cameraMaxZ = 9.216 m`, `skyDomeDiameterM ≈ 16,96 km`).
-- **Impostores calibrados até a borda (`world-horizon-forest.*`):** bandas `WIDE_SAMPLES: 28` (`scale 1,55–2,30`) e `MACRO_SAMPLES: 20` (`scale 2,8–4,4`) eliminando a queda de densidade (`13×`/`107×`), cor solar natural (`crown: 0,76–1,08`, `vec3(0.96, 0.98, 0.91)`), `INNER_FADE_OFFSET_M: 0`, `planetCurve` no *vertex shader* e *crossfade* suave complementar em `focusPos.xz` (sem *pop* binário `roll > fade`, sincronizado com `NatureRevealPlugin` nos troncos PBR e `covenantFoliage` nas copas).
+- **Impostores calibrados até a borda (`world-horizon-forest.*`):** bandas `WIDE_SAMPLES: 28` (`scale 1,55–2,30`) e `MACRO_SAMPLES: 20` (`scale 2,8–4,4`) eliminando a queda de densidade (`13×`/`107×`), cor solar natural (`crown: 0,76–1,08`, `vec3(0.96, 0.98, 0.91)`), `INNER_FADE_OFFSET_M: 0`, `planetCurve` no _vertex shader_ e _crossfade_ suave complementar em `focusPos.xz` (sem _pop_ binário `roll > fade`, sincronizado com `NatureRevealPlugin` nos troncos PBR e `covenantFoliage` nas copas).
 - **Zero neblina artificial (`world-atmosphere.model.ts` + `world-look.view.ts`):** `HORIZON_FOG_SHARE: 0` e `REVEAL_FOG_SHARE: 0` desativam `scene.fogMode` (`Scene.FOGMODE_NONE`) por completo; névoa atmosférica opcional por bioma/altitude/clima permanece para `MEL-60`.
 - **Grama viva em voo alto (`world-ground-cover.model.ts` + `world-grass-shaders.data.json` + `world-terrain-splat*`):** `calm` reduzido (`0,42` → `0,16` em `80–240 m`), `edgeBlend` (`0,85` → `0,45`), anéis `far`/`horizon` expandidos (`ultra: 185/360 m`, `balanced: 140/260 m`, `lite: 70/120 m`) e `terrainCarpetColor` com variação multi-escala (`widePatch` + `clump` girado).
-- **Curvatura visual compartilhada & `minZ` adaptativo (`world-curvature.model.ts`):** $\Delta y = -\frac{dx^2 + dz^2}{2R}$ (`R = 60 km`: ~`3 mm` a `20 m`, ~`208 m` a `5 km`) aplicada apenas no *vertex shader* a partir de `camera.globalPosition.xz` (física Havok e `wrapPosition` seguem planos) em terreno (`TerrainSplatPlugin` com `vTerrainFlatPos` sem deslize triplanar), água subdividida (`48/64/80` em `world-terrain.mesh.ts`), impostores, folhagem, grama, praça, troncos/rochas PBR e avatares locais/remotos. `BoundingInfo` expandido verticalmente (`curvaturePadM`) contra *frustum culling* falso e `adaptiveCameraMinZ` (`0,35–32 m`, limitado a `0,25 × radius` para nunca cortar o avatar).
+- **Curvatura visual compartilhada & `minZ` adaptativo (`world-curvature.model.ts`):** $\Delta y = -\frac{dx^2 + dz^2}{2R}$ (`R = 60 km`: ~`3 mm` a `20 m`, ~`208 m` a `5 km`) aplicada apenas no _vertex shader_ a partir de `camera.globalPosition.xz` (física Havok e `wrapPosition` seguem planos) em terreno (`TerrainSplatPlugin` com `vTerrainFlatPos` sem deslize triplanar), água subdividida (`48/64/80` em `world-terrain.mesh.ts`), impostores, folhagem, grama, praça, troncos/rochas PBR e avatares locais/remotos. `BoundingInfo` expandido verticalmente (`curvaturePadM`) contra _frustum culling_ falso e `adaptiveCameraMinZ` (`0,35–32 m`, limitado a `0,25 × radius` para nunca cortar o avatar).
 
-| Cenário (`MEL-59`, Intel Arc B580, `1440×900` / `375×812`) | FPS / `p99` | GPU ms | Draw calls | Triângulos | `farTiles` | Erros / Overflow |
-| :-------------------------------------------------------- | :---------: | :----: | :--------: | :--------: | :--------: | :--------------: |
-| `ultra` · praça (chão)                                    | 82 / 67,2*  | 3,50   | 271        | 11,21 M    | 88         | `0` / `false`    |
-| `ultra` · voo livre `364 m` (planeta inteiro)             | **74,1 / 14,8** | **0,63** | **72** | **66,6 k** | **143** | `0` / `false` |
-| `ultra` · floresta densa `x=74, z=3154` (`43 m`)          | **64,1 / 25,1** | **14,47** | **379** | **27,48 M** | **147** | `0` / `false` |
-| `balanced` · praça `1440×900`                             | 77,5 / 30,5 | 6,43   | 268        | 6,46 M     | 96         | `0` / `false`    |
-| `balanced` · mobile `375×812`                             | 76,3 / 24,6 | 6,37   | 178        | 5,34 M     | 97         | `0` / `false`    |
-| `ultra` · `-187, 148`, `112 m` horizonte (v2, sem névoa)   | **70,9 / 65,9*** | **2,76** | **186** | **2,84 M** | **146** | `0` / `false` |
-| `ultra` · `-187, 148`, `112 m` oposto (v2, sem névoa)      | **62,1 / 64,3*** | **7,60** | **202** | **1,75 M** | **146** | `0` / `false` |
-| `lite` · praça `1440×900`                                 | n/d         | n/d    | 198        | 2,27 M     | 59         | `0` / `false`    |
+| Cenário (`MEL-59`, Intel Arc B580, `1440×900` / `375×812`) |   FPS / `p99`    |  GPU ms   | Draw calls | Triângulos  | `farTiles` | Erros / Overflow |
+| :--------------------------------------------------------- | :--------------: | :-------: | :--------: | :---------: | :--------: | :--------------: |
+| `ultra` · praça (chão)                                     |    82 / 67,2*    |   3,50    |    271     |   11,21 M   |     88     |  `0` / `false`   |
+| `ultra` · voo livre `364 m` (planeta inteiro)              | **74,1 / 14,8**  | **0,63**  |   **72**   | **66,6 k**  |  **143**   |  `0` / `false`   |
+| `ultra` · floresta densa `x=74, z=3154` (`43 m`)           | **64,1 / 25,1**  | **14,47** |  **379**   | **27,48 M** |  **147**   |  `0` / `false`   |
+| `balanced` · praça `1440×900`                              |   77,5 / 30,5    |   6,43    |    268     |   6,46 M    |     96     |  `0` / `false`   |
+| `balanced` · mobile `375×812`                              |   76,3 / 24,6    |   6,37    |    178     |   5,34 M    |     97     |  `0` / `false`   |
+| `ultra` · `-187, 148`, `112 m` horizonte (v2, sem névoa)   | **70,9 / 65,9*** | **2,76**  |  **186**   | **2,84 M**  |  **146**   |  `0` / `false`   |
+| `ultra` · `-187, 148`, `112 m` oposto (v2, sem névoa)      | **62,1 / 64,3*** | **7,60**  |  **202**   | **1,75 M**  |  **146**   |  `0` / `false`   |
+| `lite` · praça `1440×900`                                  |       n/d        |    n/d    |    198     |   2,27 M    |     59     |  `0` / `false`   |
 
 _(\*Pico inicial de carga de `81` chunks/`88` tiles logo após abrir a página; em voo contínuo `>33 ms = 0`, `>50 ms = 0`, `Long Tasks = 0`.)_
 
-> **Próximas frentes (`MEL-60`, `MEL-61`, `MEL-28`):** sol, nuvens estilizadas leves, névoa atmosférica real por bioma/altitude e água dinâmica acompanhando a curvatura (`MEL-60`); zoom óptico (binóculos / *Olhos de Águia*) com streaming/LOD direcional e alcance de quilômetros (`MEL-61`); além de `WebGPUEngine` com *compute culling* e texturas `.ktx2` (`MEL-28`).
+> **Próximas frentes (`MEL-60`, `MEL-61`, `MEL-28`):** sol, nuvens estilizadas leves, névoa atmosférica real por bioma/altitude e água dinâmica acompanhando a curvatura (`MEL-60`); zoom óptico (binóculos / _Olhos de Águia_) com streaming/LOD direcional e alcance de quilômetros (`MEL-61`); além de `WebGPUEngine` com _compute culling_ e texturas `.ktx2` (`MEL-28`).
 >
 > **Observação para o próximo ciclo:** o `balanced` ainda estima `301,1 MB` de texturas (praticamente igual aos `299,8 MB` do `ultra`) porque `world-scenery-detail.data.json` carrega `-ultra.glb`, `-lite.glb` e `-far.glb` ao mesmo tempo (`perto: "ultra"`). Reduzir `perto` no `balanced` depende de validação visual (`Regra Zero`). Além disso, vale recalibrar `world-perf-baseline.json` em uma corrida dedicada (`--mode=standard --update-baseline`) sem carga de fundo.
+
+### 7.7. Otimizações sem perdas de CPU, GPU, memória e _draw calls_ (2026-12-21)
+
+Pacote estritamente **sem redução visual** (mesma geometria, texturas, sombras, `MSAA 4×`/`2×`, alcance planetário de `10 km` e densidade de vegetação), aplicado para ampliar a folga de quadro visando gráficos e efeitos futuros:
+
+1. **Shaders GPU matematicamente equivalentes (`world-terrain-splat-shaders.data.json`, `world-foliage-shaders.data.json`, `world-grass-shaders.data.json`, `world-horizon-forest.data.json`):** `pow(x, 4.0)`/`pow(x, 2.5)`/`pow(x, 2.0)` substituídos por multiplicações/raiz direta (eliminando `exp2`/`log2` SFU por pixel); inverso `invTile` pré-calculado em vez de divisões repetidas; soma `terrainRaw` reutilizando `terrainRest` e skip de grupos `vec4` zerados no Top-4 (sem `for` sobre arrays indexados `topLayers[slot]`); `camDistSq` evitando `sqrt()` fora do cone de visão da folhagem; descarte de `sqrt()`/`exp()`/`mix()` quando `fogDensity == 0`; `ndl` único reutilizado em `grassFragment` com ramificação `if (vHead >= 0.5)` (pulando pétalas na grama pura) e `if (calm > 0.0 || edgeMix > 0.0)` (pulando 3 `sin()` perto da câmera); _fast-path_ de calmaria em `grassDisplacement` quando `windBend == 0`.
+2. **Zero uploads redundantes de uniforms e `material.freeze()` (`world-wind.model.ts`, `world-grass.material.ts`, `world-foliage.material.ts`, `world-horizon-forest.view.ts`, `world-terrain-splat.material.ts`, `world-nature-reveal.plugin.ts`, `world-curvature.model.ts`):** `CameraUniformCache`/`diffCameraUniforms` compartilhados com dirty-check por cena (`eye`, `focus`, `planetCurve`, `fog`, `windVersion`, `actorsVersion`); remoção de `setFloat('time')` em materiais que não usam `time` e de `setArray4('grassActors')` em anéis `far`/`horizon` sem `WITH_ACTORS`; guarda `useUbo` evitando reenviar `terrainTilesA..D`/`carpet`/`planetCurve`/`natureReveal` inalterados por submalha; `material.freeze()` nos `ShaderMaterial`s de defines fixos (`grass`, `foliage`, `impostors`, `shafts`).
+3. **Loop de quadro sem alocações, índice de regiões e cena estática (`world-map-layout.ts`, `world-frame-step.ts`, `chibi-character.controller.ts`, `world-shadows.view.ts`, `world-plaza.view.ts`, `world-terrain.mesh.ts`, `world-scenery-batcher.view.ts`, `world-scenery-region-index.util.ts`, `world-nature-kit.view.ts`, `world-scenery.view.ts`):** `wrapPositionInto`/`nearestImageInto` em `@covenant/shared` e mutação direta de `scratchFrame`/`MutableRemoteSlot`; `scaleToRef` e laço sem `.filter()` em sombras; `freezeWorldMatrix()` + `doNotSyncBoundingInfo` na praça; guarda `lastX`/`lastZ` em `water.follow`; templates ocultos com `setEnabled(false)`; índice `regionChunks` (`O(chunks da região)`) em vez de varrer todos os chunks carregados a cada reconstrução e guarda de orçamento `budgetMs` no `flush`.
+4. **Workers, setores `4×4` e zero _boxing_ (`world-float-buffer.util.ts`, `world-grass-batch.model.ts`, `world-scenery.view.ts`, `world-horizon-forest.model.ts`, `world-grass-field.{state,view}.ts`, `world-grass-sectors.view.ts`, `world-terrain-surface.model.ts`):** `GrowableFloat32` compartilhado eliminando arrays `number[]` e devolvendo buffers de tamanho exato para `Transferable`/GPU; `tileSampleGrid` em `Float32Array` sem tuplas em `at`/`peak`; `cellCover` sem `.filter`/`.map`/`.reduce`/`Object.fromEntries`; `surfacePatchNoise` calculado uma vez por vértice; `readyHead` `O(1)` na fila de grama e cópia indexada em `splitFlowersBySpecies` (sem `.subarray()` por flor); setores `far`/`horizon` agrupados em `4×4` tiles, `dirtyLayers` reconstruindo apenas camadas modificadas e teto `DIRTY_BUDGET_MS: 2`.
+
+| Perfil (`perf:world --mode=quick`, Intel Arc B580) |   FPS méd. (antes → depois)    | `cpu.totalMs` (antes → depois) | `gpuSubmitMs` (antes → depois) |  `gpuMs` (antes → depois)   |         `p99` ms (antes → depois)         |  Draw calls / `sceneObjects`  |  Heap JS (MB)   |
+| :------------------------------------------------- | :----------------------------: | :----------------------------: | :----------------------------: | :-------------------------: | :---------------------------------------: | :---------------------------: | :-------------: |
+| **P2** (`balanced`, CPU 2×, 1080p)                 | 28,6 → **40,5** (`72,5` atual) |   23,6 → **13,1** (`−44,5%`)   |   10,5 → **6,9** (`−34,3%`)    | 19,62 → **8,85** (`−54,9%`) |    78,7 → **50,2** (`>50ms`: `59 → 7`)    |   `255 → 246` / `880 → 791`   | `251,8 → 212,0` |
+| **P3** (`ultra`, CPU 1×, 1080p)                    | 65,2 → **70,7** (`82,0` atual) |   11,5 → **6,6** (`−42,6%`)    |    4,7 → **2,8** (`−40,4%`)    |       8,65 → **8,75**       |       31,9 → **27,1** (`0` >50 ms)        | `296 → 268` / `1.181 → 1.025` | `466,2 → 448,5` |
+| **P4** (`ultra`, CPU 1×, 1440p)                    | 60,6 → **73,9** (`76,9` atual) |   14,6 → **5,3** (`−63,7%`)    |    5,7 → **2,1** (`−63,2%`)    |       9,31 → **8,76**       | 36,9 → **21,2** (`0` >33 ms / `0` >50 ms) | `301 → 262` / `1.163 → 1.016` | `482,2 → 431,6` |
+
+- _Nota (`P1`/`M1` em `--mode=quick` de 15 s):_ com `fpsCurrent` já acima das metas (`P1`: `38,8 FPS`, `gpuMs 7,76 ms`, `181` draws; `M1`: `54,3 FPS`, `gpuMs 10,8 ms`, `188` draws), os médias baixas do modo curto vêm do aquecimento inicial dos `10 km` de tiles sob throttling `3×`/`4×`. Próximo salto estrutural sem perda visual: **`MEL-28`** (`WebGPUEngine` + shaders WGSL + _compute culling_ + texturas `.ktx2` reduzindo `~69 MiB` de VRAM crua).
 
 ---
 
@@ -265,13 +282,13 @@ No P1 o alvo é 30 FPS (33 ms), então a soma acima cabe com folga maior. O medi
 
 ### 8.2. Capacidade alvo por tier (a confirmar com medição)
 
-| Conteúdo                                 | `ultra`            | `balanced`       | `lite`                    |
-| :--------------------------------------- | :----------------- | :--------------- | :------------------------ |
-| Jogadores visíveis com animação completa | 100                | 50               | 20 (o resto simplificado) |
-| Monstros ativos perto do jogador         | 60                 | 30               | 15                        |
-| Magias e partículas simultâneas          | 4.000 partículas   | 1.500 partículas | 500 partículas            |
+| Conteúdo                                 | `ultra`                   | `balanced`                | `lite`                    |
+| :--------------------------------------- | :------------------------ | :------------------------ | :------------------------ |
+| Jogadores visíveis com animação completa | 100                       | 50                        | 20 (o resto simplificado) |
+| Monstros ativos perto do jogador         | 60                        | 30                        | 15                        |
+| Magias e partículas simultâneas          | 4.000 partículas          | 1.500 partículas          | 500 partículas            |
 | Alcance do horizonte                     | ~5,76 km (planeta ~10 km) | ~5,76 km (planeta ~10 km) | ~5,76 km (malha leve)     |
-| Texturas de terreno                      | 2048 px por camada | 1024 px          | 512 px                    |
-| Memória de texturas na GPU               | ≤ 1,5 GB           | ≤ 600 MB         | ≤ 250 MB                  |
+| Texturas de terreno                      | 2048 px por camada        | 1024 px                   | 512 px                    |
+| Memória de texturas na GPU               | ≤ 1,5 GB                  | ≤ 600 MB                  | ≤ 250 MB                  |
 
 **Como o plano abre esse espaço:** a geração do mundo sai da thread principal (Fase 3) e libera a maior parte do tempo hoje gasto nela; o desenho em lote (Fase 4) reduz o custo de cada árvore, monstro ou jogador a quase nada; a qualidade adaptativa (Fase 5) deixa o PC forte usar a sobra em texturas maiores, mais densidade e horizonte mais longe, sem prejudicar o PC fraco. Monstros e magias devem nascer já com _instancing_, partículas na GPU e níveis de detalhe (LOD) por distância, e cada sistema novo entra com sua fatia do orçamento acima.

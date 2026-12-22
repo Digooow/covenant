@@ -14,7 +14,10 @@ import {
   GRASS_WIND_GLSL,
   applyGrassWind,
   checkSceneFogChanged,
+  createCameraUniformCache,
   createSceneFogCache,
+  diffCameraUniforms,
+  grassWindVersions,
   stepGrassWind,
 } from './world-wind.model';
 import grassShaders from './world-grass-shaders.data.json';
@@ -52,6 +55,11 @@ const SHAFT_FRAGMENT = grassShaders.shaftFragment.join('\n');
 interface GrassTickerEntry {
   readonly material: ShaderMaterial;
   readonly withFog: boolean;
+  readonly withActors: boolean;
+  readonly usesTime: boolean;
+  needsSync: boolean;
+  windVersion: number;
+  actorsVersion: number;
 }
 
 interface GrassSceneTicker {
@@ -62,39 +70,100 @@ interface GrassSceneTicker {
 
 const GRASS_TICKERS = new WeakMap<Scene, GrassSceneTicker>();
 
-function trackFrame(scene: Scene, material: ShaderMaterial, withFog: boolean): void {
+interface GrassTickerCtx {
+  readonly elapsedSec: number;
+  readonly cameraPos: Vector3 | null;
+  readonly focus: Vector3 | null;
+  readonly curveScratch: Vector4;
+  readonly eyeChanged: boolean;
+  readonly focusChanged: boolean;
+  readonly curveChanged: boolean;
+  readonly fogDensity: number | null;
+  readonly appliedFogDensity: number;
+  readonly windVersion: number;
+  readonly actorsVersion: number;
+}
+
+function syncGrassFogAndWind(
+  scene: Scene,
+  entry: GrassTickerEntry,
+  ctx: GrassTickerCtx,
+  force: boolean,
+): void {
+  const windChanged = force || entry.windVersion !== ctx.windVersion;
+  const actorsChanged = entry.withActors && (force || entry.actorsVersion !== ctx.actorsVersion);
+  if (windChanged || actorsChanged) {
+    applyGrassWind(scene, entry.material, { wind: windChanged, actors: actorsChanged });
+    entry.windVersion = ctx.windVersion;
+    if (actorsChanged) entry.actorsVersion = ctx.actorsVersion;
+  }
+  if (force || ctx.curveChanged) updateShaderPlanetCurve(scene, entry.material, ctx.curveScratch);
+  if (ctx.focus && (force || ctx.focusChanged)) entry.material.setVector3('focusPos', ctx.focus);
+  if (force || ctx.fogDensity !== null) {
+    entry.material.setColor3('fogColor', scene.fogColor);
+    entry.material.setFloat('fogDensity', ctx.appliedFogDensity);
+  }
+}
+
+function syncGrassEntry(scene: Scene, entry: GrassTickerEntry, ctx: GrassTickerCtx): void {
+  const force = entry.needsSync;
+  if (entry.usesTime) entry.material.setFloat('time', ctx.elapsedSec);
+  if (ctx.cameraPos && (force || ctx.eyeChanged)) {
+    entry.material.setVector3('cameraPos', ctx.cameraPos);
+  }
+  if (entry.withFog) syncGrassFogAndWind(scene, entry, ctx, force);
+  entry.needsSync = false;
+}
+
+function trackFrame(
+  scene: Scene,
+  material: ShaderMaterial,
+  opts: { readonly withFog: boolean; readonly withActors: boolean; readonly usesTime: boolean },
+): void {
   let ticker = GRASS_TICKERS.get(scene);
   if (!ticker) {
     const entries = new Set<GrassTickerEntry>();
     const startedAt = performance.now();
     const fog = createSceneFogCache();
+    const camCache = createCameraUniformCache();
     const curveScratch = new Vector4();
+    let appliedFogDensity = 0;
     const created: GrassSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
       const elapsedSec = (performance.now() - startedAt) / 1000;
       const camera = scene.activeCamera;
-      const focus =
-        camera instanceof TargetCamera ? camera.getTarget() : (camera?.globalPosition ?? null);
+      const cameraPos = camera?.globalPosition ?? null;
+      const focus = camera instanceof TargetCamera ? camera.getTarget() : cameraPos;
+      const camDiff = diffCameraUniforms(camCache, cameraPos, focus);
       const fogDensity = checkSceneFogChanged(scene, fog);
+      if (fogDensity !== null) appliedFogDensity = fogDensity;
       stepGrassWind(scene, Date.now());
-      for (const entry of entries) {
-        entry.material.setFloat('time', elapsedSec);
-        if (camera) entry.material.setVector3('cameraPos', camera.globalPosition);
-        if (entry.withFog) {
-          applyGrassWind(scene, entry.material);
-          updateShaderPlanetCurve(scene, entry.material, curveScratch);
-          if (focus) entry.material.setVector3('focusPos', focus);
-          if (fogDensity !== null) {
-            entry.material.setColor3('fogColor', scene.fogColor);
-            entry.material.setFloat('fogDensity', fogDensity);
-          }
-        }
-      }
+      const { windVersion, actorsVersion } = grassWindVersions(scene);
+      const ctx = {
+        elapsedSec,
+        cameraPos,
+        focus,
+        curveScratch,
+        ...camDiff,
+        fogDensity,
+        appliedFogDensity,
+        windVersion,
+        actorsVersion,
+      };
+      for (const entry of entries) syncGrassEntry(scene, entry, ctx);
     });
     ticker = created;
     GRASS_TICKERS.set(scene, ticker);
   }
-  const entry: GrassTickerEntry = { material, withFog };
+  const entry: GrassTickerEntry = {
+    material,
+    withFog: opts.withFog,
+    withActors: opts.withActors,
+    usesTime: opts.usesTime,
+    needsSync: true,
+    windVersion: -1,
+    actorsVersion: -1,
+  };
   ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
     const active = GRASS_TICKERS.get(scene);
@@ -171,7 +240,12 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setVector2('cameraFade', new Vector2(...(options.cameraFade ?? [-2, -1])));
   updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
-  trackFrame(scene, material, true);
+  material.freeze();
+  trackFrame(scene, material, {
+    withFog: true,
+    withActors: options.withActors !== false,
+    usesTime: false,
+  });
   return material;
 }
 
@@ -186,6 +260,7 @@ export function createLightShaftMaterial(scene: Scene): ShaderMaterial {
   material.disableDepthWrite = true;
   material.backFaceCulling = false;
   material.setColor3('shaftColor', Color3.FromHexString(GRASS_LOOK.SHAFT));
-  trackFrame(scene, material, false);
+  material.freeze();
+  trackFrame(scene, material, { withFog: false, withActors: false, usesTime: true });
   return material;
 }

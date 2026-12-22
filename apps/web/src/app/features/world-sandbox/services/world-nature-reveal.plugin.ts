@@ -55,6 +55,12 @@ const FRAGMENT_MAIN_BEGIN = `
  */
 export class NatureRevealPlugin extends MaterialPluginBase {
   private readonly hostScene: Scene;
+  private lastUbo: UniformBuffer | null = null;
+  private lastBuffer: unknown = null;
+  private lastStartM = Number.NaN;
+  private lastEndM = Number.NaN;
+  private lastFocusX = Number.NaN;
+  private lastFocusZ = Number.NaN;
   startM: number = NO_REVEAL_FADE[0];
   endM: number = NO_REVEAL_FADE[1];
 
@@ -85,13 +91,27 @@ export class NatureRevealPlugin extends MaterialPluginBase {
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
     const cam = this.hostScene.activeCamera;
     const focus = cam instanceof TargetCamera ? cam.getTarget() : cam?.globalPosition;
-    uniformBuffer.updateFloat4(
-      REVEAL_UNIFORM,
-      this.startM,
-      this.endM,
-      focus?.x ?? 0,
-      focus?.z ?? 0,
-    );
+    const fx = focus?.x ?? 0;
+    const fz = focus?.z ?? 0;
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    if (
+      sameUbo &&
+      this.lastStartM === this.startM &&
+      this.lastEndM === this.endM &&
+      this.lastFocusX === fx &&
+      this.lastFocusZ === fz
+    ) {
+      return;
+    }
+    this.lastUbo = uniformBuffer;
+    this.lastBuffer = currentBuffer;
+    this.lastStartM = this.startM;
+    this.lastEndM = this.endM;
+    this.lastFocusX = fx;
+    this.lastFocusZ = fz;
+    uniformBuffer.updateFloat4(REVEAL_UNIFORM, this.startM, this.endM, fx, fz);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {

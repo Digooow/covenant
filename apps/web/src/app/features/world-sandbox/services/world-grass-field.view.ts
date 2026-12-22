@@ -53,9 +53,11 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
     ring,
     entries: wantedTiles(ring, x, z, GRASS_STREAMING.CORNER_SHARE),
   }));
-  state.cachedWantedKeys = new Set(
-    state.cachedWanted.flatMap(({ entries }) => entries.map((e) => e.key)),
-  );
+  const wantedKeys = new Set<string>();
+  for (const { entries } of state.cachedWanted) {
+    for (const entry of entries) wantedKeys.add(entry.key);
+  }
+  state.cachedWantedKeys = wantedKeys;
   return true;
 }
 
@@ -65,7 +67,7 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
  */
 export function isGrassSettled(state: GrassFieldState): boolean {
   return (
-    state.ready.length === 0 &&
+    (state.readyHead ?? 0) >= state.ready.length &&
     state.pending.size === 0 &&
     state.tiles.size === state.cachedWantedKeys.size &&
     state.dirtySectors.size === 0 &&
@@ -102,11 +104,19 @@ function updateGrassAsync(state: GrassFieldState, activePool: WorldGenPool): voi
       ? GRASS_STREAMING.ASYNC_APPLIES_LITE_PER_FRAME
       : GRASS_STREAMING.ASYNC_APPLIES_PER_FRAME;
   let applied = 0;
-  while (applied < applyLimit && state.ready.length > 0) {
-    const next = state.ready.shift();
+  let head = state.readyHead ?? 0;
+  while (applied < applyLimit && head < state.ready.length) {
+    const next = state.ready[head];
+    head += 1;
     if (!next || state.tiles.has(next.key) || !state.cachedWantedKeys.has(next.key)) continue;
     storeGrassTile(state, next.ring, next.key, next.tile, next.scatter);
     applied += 1;
+  }
+  if (head >= state.ready.length) {
+    state.ready.length = 0;
+    state.readyHead = 0;
+  } else {
+    state.readyHead = head;
   }
   enqueueGrassTiles(state, activePool);
   for (const [key, cancel] of state.pending) {
@@ -138,6 +148,7 @@ function disposeGrassField(state: GrassFieldState): void {
   for (const cancel of state.pending.values()) cancel();
   state.pending.clear();
   state.ready.length = 0;
+  state.readyHead = 0;
   for (const map of state.sectorMeshes.values()) {
     for (const mesh of map.values()) mesh.dispose();
   }
@@ -149,6 +160,7 @@ function disposeGrassField(state: GrassFieldState): void {
   state.nearFlowerMeshes.clear();
   state.tiles.clear();
   state.dirtySectors.clear();
+  state.dirtyLayers?.clear();
   const materials = state.rings.flatMap((ring) => [
     ...Object.values(ring.kits).map((kit) => kit.material),
     ...(ring.speciesFlowerKits ?? []).map((kit) => kit.material),
@@ -189,6 +201,7 @@ export function createGrassField(
     dirtySectors: new Set(),
     pending: new Map(),
     ready: [],
+    readyHead: 0,
     nearFlowersDirty: false,
     dirtyFlowerQuadrants: new Set(),
     lastScanX: Number.NaN,
@@ -211,9 +224,11 @@ export function createGrassField(
       for (const key of state.tiles.keys()) {
         if (!state.cachedWantedKeys.has(key)) dropGrassTile(state, key);
       }
-      if (asyncMode) {
-        flushDirtySectors(state, asyncDirtyLimit, GRASS_STREAMING.DIRTY_SECTORS_BUDGET_MS);
-      } else flushDirtySectors(state, Number.POSITIVE_INFINITY);
+      flushDirtySectors(
+        state,
+        asyncMode ? asyncDirtyLimit : Number.POSITIVE_INFINITY,
+        asyncMode ? GRASS_STREAMING.DIRTY_SECTORS_BUDGET_MS : Number.POSITIVE_INFINITY,
+      );
     },
     tileCount: () => state.tiles.size,
     dispose: () => disposeGrassField(state),

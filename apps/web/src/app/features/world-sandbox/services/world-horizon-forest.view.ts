@@ -15,7 +15,12 @@ import { Scene } from '@babylonjs/core/scene';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import type { FarImpostorBatch } from './world-far-terrain.model';
 import data from './world-horizon-forest.data.json';
-import { checkSceneFogChanged, createSceneFogCache } from './world-wind.model';
+import {
+  checkSceneFogChanged,
+  createCameraUniformCache,
+  createSceneFogCache,
+  diffCameraUniforms,
+} from './world-wind.model';
 
 const SHADER_NAME = 'covenantHorizonTree';
 
@@ -105,17 +110,18 @@ export function createHorizonImpostorSystem(scene: Scene, revealM: number): Hori
   mat.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   updateShaderPlanetCurve(scene, mat, curveScratch);
   mat.backFaceCulling = false;
+  mat.freeze();
   const quad = buildCrossedQuad();
   const fog = createSceneFogCache();
+  const camCache = createCameraUniformCache();
   const obs = scene.onBeforeRenderObservable.add(() => {
     const cam = scene.activeCamera;
     const eye = cam?.globalPosition;
     const target = cam instanceof TargetCamera ? cam.getTarget() : eye;
-    if (eye && target) {
-      mat.setVector3('cameraPos', eye);
-      mat.setVector3('focusPos', target);
-    }
-    updateShaderPlanetCurve(scene, mat, curveScratch);
+    const diff = diffCameraUniforms(camCache, eye, target);
+    if (eye && diff.eyeChanged) mat.setVector3('cameraPos', eye);
+    if (target && diff.focusChanged) mat.setVector3('focusPos', target);
+    if (diff.curveChanged) updateShaderPlanetCurve(scene, mat, curveScratch);
     const fd = checkSceneFogChanged(scene, fog);
     if (fd !== null) {
       mat.setColor3('fogColor', scene.fogColor);

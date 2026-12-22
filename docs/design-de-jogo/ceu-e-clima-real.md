@@ -212,7 +212,7 @@ Os biomas do mapa vêm do gerador procedural (umidade, aspereza e calor por ruí
 
 - O **clima real manda no céu e na precipitação**. O bioma só muda a aparência: chuva em deserto vira chuva rala e o chão seca rápido; neve só cai se a temperatura real for ≤ 1 °C, em qualquer bioma.
 - A temperatura do jogo (para regras futuras como frio e calor) usa a temperatura real da célula **mais** a correção por altitude do gerador (`T = Treal − g × h`).
-- Questão em aberto (abaixo): o gerador pode passar a escolher os biomas pelo clima real da Terra, para o Saara do jogo cair onde está o Saara.
+- **Decidido em 2026-12-22:** os biomas continuam fictícios e procedurais; a Terra real só escolhe hora, estação, céu e clima ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md)). Nada no céu ou no clima é acelerado: noite, chuva, nuvens e estações duram o tempo real.
 
 ## Fórmulas
 
@@ -311,6 +311,6 @@ Cada fase é um commit direto na `main`.
 
 ## Questões em Aberto
 
-- **Biomas pela Terra?** Sugestão: numa fase futura, o gerador procedural passa a ler a classificação climática real (Köppen) da latitude e longitude mapeadas, para desertos, florestas tropicais e tundras caírem onde estão na Terra. Isso mexe no `MEL-45` e precisa do OK do responsável.
+- **Biomas pela Terra:** descartado em 2026-12-22 pelo responsável ("mar real não vai dar, mas as estações reais sim"). O mundo é fictício; só o tempo é real.
 - **Âncora:** Joinville na praça está bom, ou prefere outro ponto?
 - **Tornado com dano:** fica só visual no MVP. Quando virar regra (arrastar, ferir, destruir construções), precisa de GDD próprio.

@@ -6,7 +6,7 @@
 
 Desenho do script que gera o mundo inteiro sozinho a partir de uma semente: relevo, clima, água, biomas, vegetação por camada, restos naturais, pontos de coleta com raridade e locais de fauna. Não há escultura nem pintura manual do mapa. O resultado é realista (segue as regras ecológicas de [biomas-e-ecologia.md](biomas-e-ecologia.md)), aleatório (cada semente dá um mundo diferente) e igual para todos os jogadores. Ele evolui o gerador que já existe em `@covenant/shared` em vez de substituí-lo.
 
-> **Atualização 2026-12-22:** com o mapa como miniatura da Terra (`MEL-62`), o plano [biomas-pela-terra-real.md](biomas-pela-terra-real.md) propõe tirar continentes, relevo de base, rios grandes e biomas de dados reais, deixando para este gerador o detalhe de perto (colinas, manchas, clareiras e posição das plantas). Enquanto o plano não for aprovado, vale o texto abaixo.
+> **Decisão 2026-12-22:** o mundo continua fictício. Continentes, mares, relevo e biomas seguem deste gerador; a Terra real só escolhe hora, estação, céu e clima de cada ponto ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md), [ceu-e-clima-real.md](ceu-e-clima-real.md)).
 
 ## Visão Geral
 

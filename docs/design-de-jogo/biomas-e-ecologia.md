@@ -51,11 +51,11 @@ Na natureza nenhum mato tem a mesma altura nem a mesma cor. Cada instância rece
 | Luz | planta de sombra é mais escura e azulada; de sol é mais quente | até um degrau |
 | Saúde e idade | 3% a 10% das folhas de capim secas, queimadas ou avermelhadas (o código já faz no gramado) | por espécie |
 | Floração | flores aparecem em manchas e janelas de tempo (§3.1) | — |
-| Estação (opcional) | ciclo de estações do mundo muda a cor das caducifólias e das gramíneas | ver Questões em Aberto |
+| Estação | estação real do hemisfério muda a cor das caducifólias e das gramíneas | ver §3.1 |
 
 #### 3.1. Estações (proposta)
 
-Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. **Em revisão (2026-12-22):** com o céu e o clima reais, o plano [biomas-pela-terra-real.md](biomas-pela-terra-real.md) §6 propõe usar o calendário real por hemisfério; a decisão é do responsável. A cor muda assim:
+Aprovado em 2026-12-19: o mundo tem um ciclo de estações, uma a cada 7 dias reais (28 dias o ano), igual para todos e calculado pela data do servidor. **Trocado em 2026-12-22 (decisão do responsável):** as estações seguem o calendário real de cada hemisfério pela latitude mapeada do ponto, e nos trópicos são chuvosa e seca ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md) §2). O ciclo de 7 dias deixa de valer. A cor muda assim:
 
 | Grupo | Primavera | Verão | Outono | Inverno |
 | :--- | :--- | :--- | :--- | :--- |
@@ -309,6 +309,6 @@ Cada tabela acima vira dado tipado em `@covenant/shared` (proposta: `BIOME_FLORA
 ## Questões em Aberto
 
 - **Decidido em 2026-12-19 (responsável aprovou as recomendações):** fase 1 com os 10 biomas atuais e as referências acima, mais a mata ciliar como faixa (não como bioma). Fase 2: araucária, costa (praia, restinga, mangue), selva, frio.
-- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** o mundo terá estações, uma a cada 7 dias reais, iguais para todos (§3.1).
+- **Decidido em 2026-12-19 (responsável aprovou as recomendações):** o mundo terá estações (§3.1). **Mudado em 2026-12-22:** pelo calendário real de cada hemisfério, não mais uma a cada 7 dias ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md)).
 - **Decidido em 2026-12-19 (responsável aprovou as recomendações):** o deserto passa a ter arbustos espaçados e cactos, como no deserto real (§4.9). O código ainda não tem planta no deserto.
 - Nomes das espécies no jogo: reais (carvalho, ipê) ou inventados com base real? Hoje o código usa nomes reais.

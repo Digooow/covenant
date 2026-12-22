@@ -132,7 +132,7 @@ Gravações no Postgres agrupadas (ao sair da região, a cada N minutos ou ao fe
 | Níveis de raridade | comum, incomum, raro, ultra raro, lendário + único (fixo) |
 | Raridade re-sorteada a cada volta do ponto | sim |
 | Lifeskills da primeira versão | lenhador, mineração, coleta e herbalismo (nova), pesca, caça; cultivo com o `MEL-35` |
-| Estações do mundo | sim, uma a cada 7 dias reais |
+| Estações do mundo | sim, pelo calendário real de cada hemisfério (mudado em 2026-12-22, [estacoes-e-duracao-real.md](estacoes-e-duracao-real.md)) |
 | Deserto com plantas | sim, arbustos espaçados e cactos |
 | Mundo periódico ou esfera | manter o mapa periódico agora |
 | Questões menores dos GDDs (hidrologia em arquivo, só a pesca com minijogo, seiva na coleta, qualidade de 1 a 100) | seguem as recomendações |

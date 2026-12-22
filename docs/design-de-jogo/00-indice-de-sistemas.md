@@ -16,6 +16,6 @@
 | Itens e inventário | Economia | P1 | Raridade, Personagem | Aprovado em direção | [itens-e-inventario.md](itens-e-inventario.md) |
 | Criação e receitas | Economia | P1 | Itens e inventário, Lifeskills, Raridade | Aprovado em direção | [criacao-e-receitas.md](criacao-e-receitas.md) |
 | Vento | Mundo | P1 | Biomas e ecologia, Escala | Em implementação | [vento.md](vento.md) |
-| Biomas pela Terra real | Mundo | Alta | Céu e clima reais, Gerador, Biomas e ecologia | Plano (aguarda OK) | [biomas-pela-terra-real.md](biomas-pela-terra-real.md) |
+| Estações e duração real do tempo | Mundo | Alta | Céu e clima reais, Biomas e ecologia | Aprovado (código pendente) | [estacoes-e-duracao-real.md](estacoes-e-duracao-real.md) |
 | Céu e clima reais | Mundo | P1 | Vento, Gerador, Biomas e ecologia | Em implementação | [ceu-e-clima-real.md](ceu-e-clima-real.md) |
 | Colisão e física do mundo | Mundo e Gameplay | P1 | Gerador, Escala, Vento, Combate em tempo real | Em implementação | [colisao-e-fisica.md](colisao-e-fisica.md) |

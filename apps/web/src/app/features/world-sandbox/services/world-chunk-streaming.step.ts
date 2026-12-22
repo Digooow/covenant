@@ -93,6 +93,7 @@ function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
     isSameChunk(state.idleCenter, center) &&
     state.readyHead.value >= state.readyQueue.length &&
     state.pending.size === 0 &&
+    state.batcher.pendingCount() === 0 &&
     state.far.isSettled()
   );
 }
@@ -105,9 +106,9 @@ export function syncChunksAround(
 ): void {
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
+  state.batcher.setFocus(x, z);
   if (canSkipFrame(state, center)) return;
   const startedAt = performance.now();
-  state.batcher.setFocus(center);
   let didHeavyWork = applyChunkStep(state, center, startedAt);
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
@@ -147,7 +148,7 @@ export function primeSpawnChunk(state: StreamerState, x: number, z: number): voi
   state.lastX = x;
   state.lastZ = z;
   const center = chunkKeyAt(state.context.layout, x, z);
-  state.batcher.setFocus(center);
+  state.batcher.setFocus(x, z);
   const id = chunkId(center);
   if (!state.loaded.has(id)) {
     const payload = generateChunkSyncPayload(state.context.layout, center);

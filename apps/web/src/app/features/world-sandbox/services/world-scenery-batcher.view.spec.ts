@@ -1,9 +1,11 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
 import { describe, expect, it } from 'vitest';
 import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
-import type { SceneryPlacement } from './world-scenery.model';
+import type { NatureKit, NatureKitTemplates } from './world-nature-kit.util';
+import { SCENERY_KINDS, type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 import { createSceneryTemplates } from './world-scenery.view';
 
 const ROCK: SceneryPlacement = {
@@ -15,6 +17,23 @@ const ROCK: SceneryPlacement = {
   yawRad: 0,
   variant: 0,
 };
+
+function kitGroup(template: Mesh): NatureKitTemplates {
+  const group = {} as Record<SceneryKind, readonly Mesh[]>;
+  for (const kind of SCENERY_KINDS) group[kind] = [template];
+  return group;
+}
+
+/** Posição X de cada árvore desenhada com o modelo dado (o lote usa o buffer do modelo). */
+function treeXsOf(scene: Scene, template: Mesh): number[] {
+  const model = template.getVertexBuffer('position')?.getBuffer();
+  return scene.meshes
+    .filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh !== template && mesh.isEnabled())
+    .filter((mesh) => mesh.thinInstanceCount > 0)
+    .filter((mesh) => mesh.getVertexBuffer('position')?.getBuffer() === model)
+    .flatMap((mesh) => mesh.thinInstanceGetWorldMatrices().map((matrix) => matrix.m[12] ?? 0))
+    .map((x) => Math.round(x));
+}
 
 function drawnRocks(scene: Scene): number {
   return scene.meshes
@@ -32,12 +51,12 @@ describe('world-scenery-batcher.view', () => {
       cast: () => undefined,
       nature: null,
     });
-    batcher.setFocus({ cx: 0, cz: 0 });
+    batcher.setFocus(0, 0);
     batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK], true);
     batcher.flush(8);
     expect(drawnRocks(scene)).toBe(1);
 
-    batcher.setFocus({ cx: 3, cz: 0 });
+    batcher.setFocus(300, 0);
     batcher.setChunkNear('0:0', false);
     for (let frame = 0; frame < 4; frame += 1) {
       batcher.flush(1);
@@ -59,7 +78,7 @@ describe('world-scenery-batcher.view', () => {
       cast: () => undefined,
       nature: null,
     });
-    batcher.setFocus({ cx: 0, cz: 0 });
+    batcher.setFocus(0, 0);
     batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK], true);
     batcher.setChunk('9:9', { cx: 9, cz: 9 }, [{ ...ROCK, x: 700 }], false);
     batcher.flush(8);
@@ -76,6 +95,53 @@ describe('world-scenery-batcher.view', () => {
     batcher.dispose();
     expect(rock.getVertexBuffer('position')?.getWrapperBuffer().isDisposed).toBe(false);
     expect(rock.geometry?.getIndexBuffer()?.references).toBeGreaterThan(0);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('picks each tree version by its own distance to the hero', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const close = CreateBox('close-tree', {}, scene);
+    const meio = CreateBox('meio-tree', {}, scene);
+    const far = CreateBox('far-tree', {}, scene);
+    const nature: NatureKit = {
+      ...kitGroup(meio),
+      close: kitGroup(close),
+      lod: kitGroup(far),
+      meioMaxRing: 1,
+    };
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature,
+    });
+    const tree: SceneryPlacement = { ...ROCK, kind: 'tree' };
+    batcher.setChunk(
+      '0:0',
+      { cx: 0, cz: 0 },
+      [
+        { ...tree, x: 10, z: 0 },
+        { ...tree, x: 200, z: 0 },
+      ],
+      true,
+    );
+    batcher.setFocus(0, 0);
+    batcher.flush(8);
+    expect(treeXsOf(scene, close)).toEqual([10]);
+    expect(treeXsOf(scene, far)).toEqual([200]);
+
+    expect(batcher.setFocus(100, 0)).toBe(true);
+    batcher.flush(8);
+    expect(treeXsOf(scene, meio).sort((a, b) => a - b)).toEqual([10, 200]);
+
+    expect(batcher.setFocus(200, 0)).toBe(true);
+    batcher.flush(8);
+    expect(batcher.pendingCount()).toBe(0);
+    expect(treeXsOf(scene, close)).toEqual([200]);
+    expect(treeXsOf(scene, far)).toEqual([10]);
+    expect(batcher.setFocus(201, 0)).toBe(false);
     scene.dispose();
     engine.dispose();
   });

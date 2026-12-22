@@ -27,18 +27,18 @@ Um pedaço (_chunk_) tem cerca de 69 × 60 m. O raio de natureza é 2 pedaços n
 
 ## 3. Regra geral
 
-Cada tipo de objeto tem até quatro níveis. A distância conta em anéis de pedaços a partir do pedaço do herói (anel 0), que é onde a câmera está.
+Cada tipo de objeto tem até quatro níveis. Desde 2026-12-22 a distância conta árvore por árvore, em metros até o herói ([`sceneryDetailAt`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.model.ts), números em `distanceM` no [`.data.json`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.data.json)). Cada árvore tem um sorteio fixo que empurra a troca até 12 m, para a floresta não mudar toda numa linha reta.
 
 | Nível     | Onde                                   | O que muda                                                      |
 | :-------- | :------------------------------------- | :-------------------------------------------------------------- |
-| Perto     | Anel 0 (o pedaço do herói)             | Melhor modelo e textura que o aparelho aguenta; sombra; colisão |
-| Meio      | Anéis 1 a 2 (conforme o tier)          | Modelo do tier do aparelho; sombra só até o anel 1              |
+| Perto     | Até 40 m (+ sorteio)                   | Melhor modelo e textura que o aparelho aguenta; sombra; colisão |
+| Meio      | De 40 m até 104 m (+ sorteio)          | Modelo do tier do aparelho; sombra só até o anel 1              |
 | Longe     | Do fim do meio até o raio da natureza  | Modelo leve, sem sombra, sem grama e plantas miúdas             |
 | Horizonte | Além do raio, sobre o terreno distante | Cartaz (impostor): 2 a 4 triângulos por árvore, em lote         |
 
 Princípios:
 
-1. **Desenho em lote sempre.** Cada nível de cada modelo vira uma malha com _thin instances_ por região ([`world-scenery-batcher.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-batcher.view.ts)); trocar de nível é mudar a região do pedaço, não criar objetos.
+1. **Desenho em lote sempre.** Cada nível de cada modelo vira uma malha com _thin instances_ por região ([`world-scenery-batcher.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-batcher.view.ts)); a região só separa perto/longe da física; quando o herói anda mais de 4 m, só as regiões com árvores ao alcance da troca são remontadas, uma por quadro, sem criar objetos ([`world-scenery-focus.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-focus.ts)).
 2. **Longe ganha quantidade, não qualidade.** O que o nível longe economiza vira raio maior ou mais árvores, nunca um modelo melhor.
 3. **Troca sem salto.** Os níveis vêm do mesmo original do Tripo, então a silhueta é a mesma; a neblina e o dissolve da natureza ([`world-nature-reveal.plugin.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-reveal.plugin.ts)) escondem a borda.
 4. **Arquivos por nível, feitos fora do jogo.** Reduzir malhas no navegador custa tempo de carregamento e estraga a textura pintada; os níveis saem do Blender (`scripts/blender/`), como as árvores de hoje.
@@ -47,11 +47,11 @@ Princípios:
 
 Arquivo de árvore por nível e por tier ([`world-scenery-detail.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.model.ts)):
 
-| Tier do aparelho | Perto (anel 0) | Meio             | Longe (anéis 2+) | Horizonte (`farTiles`) |
-| :--------------- | :------------- | :--------------- | :--------------- | :--------------------- |
-| `lite`           | `-lite`        | `-far` (anel 1)  | `-far`           | impostor (4 tris)      |
-| `balanced`       | `-ultra`       | `-lite` (anel 1) | `-far`           | impostor (4 tris)      |
-| `ultra`          | `-ultra`       | `-lite` (anel 1) | `-far`           | impostor (4 tris)      |
+| Tier do aparelho | Perto (≤ 40 m) | Meio (≤ 104 m) | Longe  | Horizonte (`farTiles`) |
+| :--------------- | :------------- | :------------- | :----- | :--------------------- |
+| `lite`           | `-lite`        | `-far`         | `-far` | impostor (4 tris)      |
+| `balanced`       | `-ultra`       | `-lite`        | `-far` | impostor (4 tris)      |
+| `ultra`          | `-ultra`       | `-lite`        | `-far` | impostor (4 tris)      |
 
 - **Concluído em 2026-12-21:** os 14 modelos `-far.glb` (~600 tris, textura 256² WebP, Draco) foram gerados localmente via [`scripts/blender/build-far-trees.py`](../scripts/blender/build-far-trees.py) e registrados no `asset-manifest.json`; [`world-nature-kit.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-nature-kit.view.ts) agora carrega `byDetail.meio` de forma independente do tier do aparelho; `bush` entra em `farSkipKinds` (`fadeRange [68, 104]`); o descarte por distância da folhagem migrou para o _vertex shader_ ([`world-foliage-shaders.data.json`](../apps/web/src/app/features/world-sandbox/services/world-foliage-shaders.data.json)); `REFRESH_RATE.ultra = 2` em [`world-shadows.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-shadows.view.ts); e o atlas RGBA 4×4 [`tex_env_arvores_impostor.webp`](../apps/web/public/assets/game/textures/env/tex_env_arvores_impostor.webp) ([`scripts/blender/build-tree-impostor-atlas.py`](../scripts/blender/build-tree-impostor-atlas.py)) alimenta os impostores cruzados de 4 triângulos em [`world-horizon-forest.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.model.ts) / [`world-horizon-forest.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.view.ts) cobrindo até ~2,8 km sem lacunas na transição.
 
@@ -80,10 +80,10 @@ Orçamento de triângulos por objeto (alvo para assets novos):
 1. **Árvore de fundo (feito em 2026-12-21, versão local, commit `da7c924`).** Os 14 arquivos `-far.glb` estão no jogo e a tabela de [`world-scenery-detail.data.json`](../apps/web/src/app/features/world-sandbox/services/world-scenery-detail.data.json) usa `far` no nível longe.
 2. **Cartazes no horizonte (feito em 2026-12-21, versão local, commits `da7c924` e `5663e78`).** Atlas assado no Blender (`scripts/blender/build-tree-impostor-atlas.py`) e cartazes sobre o terreno distante até ~2,8 km ([`world-horizon-forest.view.ts`](../apps/web/src/app/features/world-sandbox/services/world-horizon-forest.view.ts)), com neblina clara e horizonte de 10 km.
 3. **Jogadores pela distância.** Outros jogadores trocam para o kit `studio` quando chegam perto do herói e voltam ao `world` quando se afastam, com folga para não ficar trocando na borda.
-4. **Nível por árvore em vez de por pedaço.** Hoje o nível muda quando o herói troca de pedaço. Uma etapa futura separa as árvores de cada região pela distância real até a câmera.
+4. **Nível por árvore (feito em 2026-12-22).** Cada árvore escolhe a versão pela própria distância até o herói, sem esperar a troca de pedaço.
 
 ## 7. O que conferir na máquina local
 
 - Andar pela floresta no `balanced` e no `ultra` olhando as árvores perto do herói: devem estar mais nítidas que antes no `balanced`.
-- Cruzar a borda de um pedaço e ver se alguma árvore pisca ou some por um instante.
+- Andar devagar pela floresta e ver se alguma árvore pisca ou some ao trocar de versão (a troca agora acontece árvore por árvore, a cada 4 m de caminhada).
 - Comparar FPS antes e depois no laboratório de desempenho (`scripts/perf-world-lab.mjs`) nos dois tiers.

@@ -32,7 +32,11 @@ function setup(options: { readonly flushed?: number } = {}) {
     return vi.fn();
   };
   const far = { follow: vi.fn(), markChunkChanged: vi.fn(), isSettled: vi.fn(() => false) };
-  const batcher = { flush: vi.fn(() => options.flushed ?? 0), setFocus: vi.fn() };
+  const batcher = {
+    flush: vi.fn(() => options.flushed ?? 0),
+    setFocus: vi.fn(() => false),
+    pendingCount: vi.fn(() => 0),
+  };
   const state = {
     context: { layout } as StreamerContext,
     pool: { isActive: () => true, enqueueChunk } as unknown as WorldGenPool,

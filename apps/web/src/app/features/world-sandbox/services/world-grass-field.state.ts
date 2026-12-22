@@ -51,7 +51,13 @@ export interface GrassFieldState {
   readonly dirtyFlowerQuadrants: Set<string>;
   lastScanX: number;
   lastScanZ: number;
-  cachedWanted: { readonly ring: GrassRing; readonly entries: WantedTile[] }[];
+  cachedWanted: {
+    readonly ring: GrassRing;
+    readonly entries: WantedTile[];
+    /** Onde o herói estava quando este anel montou a lista (cada anel recalcula no seu passo). */
+    readonly scanX?: number;
+    readonly scanZ?: number;
+  }[];
   cachedWantedKeys: Set<string>;
 }
 

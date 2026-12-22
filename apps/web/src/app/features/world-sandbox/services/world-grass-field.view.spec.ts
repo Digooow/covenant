@@ -2,6 +2,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { GRASS_PROFILES, NEAR_GRID } from './world-ground-cover.model';
+import type { WorldGenPool } from './world-gen.pool';
 import { GRASS_STREAMING, createGrassField, tilesAround } from './world-grass-field.view';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
@@ -66,6 +67,24 @@ describe('Grass field view', () => {
     expect(grassMeshes()).not.toEqual(settledMeshes);
     dispose();
   }, 90_000);
+
+  it('asks the workers for grass only when the wanted tiles change', () => {
+    const { scene, dispose } = createTestScene();
+    const enqueueGrassTile = vi.fn(() => () => undefined);
+    const pool = { isActive: () => true, enqueueGrassTile } as unknown as WorldGenPool;
+    const field = createGrassField(scene, layout, 'lite', pool);
+
+    field.update(-309, 20);
+    const firstAsk = enqueueGrassTile.mock.calls.length;
+    expect(firstAsk).toBeGreaterThan(0);
+    field.update(-309, 20);
+    field.update(-308, 20);
+    expect(enqueueGrassTile).toHaveBeenCalledTimes(firstAsk);
+
+    field.update(-309 + NEAR_GRID.tileM * 4, 20);
+    expect(enqueueGrassTile.mock.calls.length).toBeGreaterThan(firstAsk);
+    dispose();
+  });
 
   it('disposes every tile mesh and material', () => {
     const { scene, dispose } = createTestScene();

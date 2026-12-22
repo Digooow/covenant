@@ -16,7 +16,13 @@ export type {
   WorldGenWorkerStat,
 } from './world-gen.protocol';
 
-const MAX_WORKERS = 4;
+/** Teto de workers em PCs grandes (12+ núcleos): grama, pedaços e horizonte geram em paralelo. */
+const MAX_WORKERS = 8;
+/** Até 11 núcleos, o teto antigo: a thread principal e a GPU do navegador seguem com folga. */
+const MAX_WORKERS_SMALL_PC = 4;
+const LARGE_PC_CORES = 12;
+/** Núcleos deixados livres num PC grande (thread principal, GPU e áudio do navegador, sistema). */
+const LARGE_PC_RESERVED_CORES = 4;
 const BUSY_WINDOW_MS = 1_000;
 const MAX_RECENT_WORK_SAMPLES = 64;
 const MAX_JOB_RETRIES = 2;
@@ -44,7 +50,9 @@ interface WorkerSlot {
 export function resolveWorldGenWorkerCount(cores?: number | null): number {
   const available = cores ?? globalThis.navigator?.hardwareConcurrency ?? 2;
   if (!Number.isFinite(available) || available <= 1) return 1;
-  return Math.max(1, Math.min(Math.floor(available) - 1, MAX_WORKERS));
+  const whole = Math.floor(available);
+  if (whole >= LARGE_PC_CORES) return Math.min(whole - LARGE_PC_RESERVED_CORES, MAX_WORKERS);
+  return Math.max(1, Math.min(whole - 1, MAX_WORKERS_SMALL_PC));
 }
 
 const defaultWorldGenWorkerFactory: WorldGenWorkerFactory = () =>

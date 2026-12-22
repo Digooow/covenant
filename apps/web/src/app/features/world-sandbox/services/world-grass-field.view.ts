@@ -39,7 +39,21 @@ export interface GrassField {
   readonly dispose: () => void;
 }
 
-/** Devolve true quando recalculou os tiles desejados (o jogador andou o bastante). */
+/** Quanto o herói anda antes de um anel recalcular a lista: um quarto do ladrilho dele. */
+const RESCAN_TILE_SHARE = 0.25;
+
+function ringRescanM(ring: GrassRing): number {
+  return Math.max(
+    GRASS_STREAMING.MIN_MOVE_RECOMPUTE_M,
+    ring.profile.grid.tileM * RESCAN_TILE_SHARE,
+  );
+}
+
+/**
+ * Devolve true quando algum anel recalculou os tiles desejados. Cada anel só refaz a lista
+ * quando o herói anda um quarto do ladrilho dele: os anéis de longe (até 1,2 km, centenas de
+ * ladrilhos) não são varridos e ordenados de novo a cada 0,75 m.
+ */
 function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
   if (
     state.cachedWanted.length > 0 &&
@@ -49,10 +63,25 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
   }
   state.lastScanX = x;
   state.lastScanZ = z;
-  state.cachedWanted = state.rings.map((ring) => ({
-    ring,
-    entries: wantedTiles(ring, x, z, GRASS_STREAMING.CORNER_SHARE),
-  }));
+  let changed = false;
+  state.cachedWanted = state.rings.map((ring, index) => {
+    const cached = state.cachedWanted[index];
+    if (
+      cached?.ring === ring &&
+      Math.hypot(x - (cached.scanX ?? Number.NaN), z - (cached.scanZ ?? Number.NaN)) <
+        ringRescanM(ring)
+    ) {
+      return cached;
+    }
+    changed = true;
+    return {
+      ring,
+      entries: wantedTiles(ring, x, z, GRASS_STREAMING.CORNER_SHARE),
+      scanX: x,
+      scanZ: z,
+    };
+  });
+  if (!changed) return false;
   const wantedKeys = new Set<string>();
   for (const { entries } of state.cachedWanted) {
     for (const entry of entries) wantedKeys.add(entry.key);
@@ -101,7 +130,16 @@ function enqueueGrassTiles(state: GrassFieldState, activePool: WorldGenPool): vo
   }
 }
 
-function updateGrassAsync(state: GrassFieldState, activePool: WorldGenPool): void {
+/**
+ * Aplica os ladrilhos que voltaram do worker. Pedir ladrilhos novos e cancelar os que saíram da
+ * janela só muda quando a lista desejada muda (`rescanned`): antes, milhares de ladrilhos eram
+ * conferidos um a um em todo quadro.
+ */
+function updateGrassAsync(
+  state: GrassFieldState,
+  activePool: WorldGenPool,
+  rescanned: boolean,
+): void {
   const applyLimit =
     state.tier === 'lite'
       ? GRASS_STREAMING.ASYNC_APPLIES_LITE_PER_FRAME
@@ -121,12 +159,19 @@ function updateGrassAsync(state: GrassFieldState, activePool: WorldGenPool): voi
   } else {
     state.readyHead = head;
   }
+  if (!rescanned) return;
   enqueueGrassTiles(state, activePool);
   for (const [key, cancel] of state.pending) {
     if (!state.cachedWantedKeys.has(key)) {
       cancel();
       state.pending.delete(key);
     }
+  }
+}
+
+function dropUnwantedTiles(state: GrassFieldState): void {
+  for (const key of state.tiles.keys()) {
+    if (!state.cachedWantedKeys.has(key)) dropGrassTile(state, key);
   }
 }
 
@@ -181,7 +226,7 @@ function primeGrassField(state: GrassFieldState, x: number, z: number, pool?: Wo
     }
     flushDirtySectors(state, Number.POSITIVE_INFINITY);
   }
-  if (pool?.isActive()) updateGrassAsync(state, pool);
+  if (pool?.isActive()) updateGrassAsync(state, pool, true);
 }
 
 export function createGrassField(
@@ -222,11 +267,9 @@ export function createGrassField(
       const rescanned = refreshWanted(state, x, z);
       if (!rescanned && isGrassSettled(state)) return;
       const asyncMode = Boolean(pool?.isActive());
-      if (asyncMode && pool) updateGrassAsync(state, pool);
+      if (asyncMode && pool) updateGrassAsync(state, pool, rescanned);
       else updateGrassSync(state);
-      for (const key of state.tiles.keys()) {
-        if (!state.cachedWantedKeys.has(key)) dropGrassTile(state, key);
-      }
+      if (rescanned) dropUnwantedTiles(state);
       flushDirtySectors(
         state,
         asyncMode ? asyncDirtyLimit : Number.POSITIVE_INFINITY,

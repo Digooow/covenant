@@ -2,12 +2,13 @@ import type { SeasonWeights } from '@covenant/shared';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { createPaintedFoliageMaterial } from './world-foliage.material';
 import type { TreeFileTier } from './world-scenery-detail.model';
+import { buildFallingGeometry, buildLitterGeometry } from './world-tree-extras.model';
 import { type TreeGeometry, fitGeometryHeight, mergeGeometry } from './world-tree-geometry.util';
 import {
   TREE_DETAIL,
@@ -19,7 +20,7 @@ import {
   type CardAmounts,
   type FoliageLook,
   PROCEDURAL_MATERIAL_PREFIX,
-  PROCEDURAL_SWAY_M,
+  PROCEDURAL_CARD_MOTION,
   cardAmountsForLook,
   cardAmountsForSeason,
   speciesFromMaterialName,
@@ -82,17 +83,22 @@ function treeMaterial(
     1,
     true,
   );
-  const amounts = spec.look ? cardAmountsForLook(spec.key, spec.look) : ([1, 0] as const);
+  const amounts = spec.look ? cardAmountsForLook(spec.key, spec.look) : SUMMER;
   if (spec.look) material.metadata = { cardAmounts: amounts } satisfies CardLock;
-  material.setVector3('seasonCards', new Vector3(amounts[0], amounts[1], PROCEDURAL_SWAY_M));
+  material.setVector4('seasonCards', new Vector4(...amounts));
+  material.setVector3('cardMotion', new Vector3(...PROCEDURAL_CARD_MOTION));
   return material;
 }
 
+const SUMMER: CardAmounts = [1, 0, 0.06, 0.15];
+
+/** Copa (folhas e flores), folhas caindo e folhas no chão: um só material, o do atlas. */
 function cardsFor(key: TreeSpeciesKey, skeleton: TreeSkeleton, detail: TreeDetail): TreeGeometry {
-  return mergeGeometry(
-    buildCardGeometry(key, skeleton, detail, 'leaf'),
+  return [
     buildCardGeometry(key, skeleton, detail, 'bloom'),
-  );
+    buildFallingGeometry(key, skeleton),
+    buildLitterGeometry(key, skeleton),
+  ].reduce(mergeGeometry, buildCardGeometry(key, skeleton, detail, 'leaf'));
 }
 
 /** Monta casca + cards num template escondido, como o `loadTemplate` faz com o `.glb`. */
@@ -137,5 +143,5 @@ export function syncCardSeason(material: Material, season?: SeasonWeights): void
   const lock = (material.metadata as Partial<CardLock> | null)?.cardAmounts;
   const amounts = lock ?? (season ? cardAmountsForSeason(key, season) : null);
   if (!amounts) return;
-  material.setVector3('seasonCards', new Vector3(amounts[0], amounts[1], PROCEDURAL_SWAY_M));
+  material.setVector4('seasonCards', new Vector4(...amounts));
 }

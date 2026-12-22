@@ -38,10 +38,13 @@ const SHADER_GROUPS: Readonly<Record<string, SeasonGroup | 'foliage'>> = {
   covenantFoliage: 'foliage',
 };
 
-/** Pelo nome do modelo e do material das copas; o resto das copas é caducifólia. */
+/**
+ * Pelo nome do modelo e do material das copas; o resto das copas é caducifólia. As árvores
+ * procedurais (`arvore-proc-`) fazem a própria estação no shader (folha que amarela e cai).
+ */
 const FOLIAGE_NAME_GROUPS: readonly (readonly [RegExp, SeasonGroup | null])[] = [
   [/twistedtree/i, null],
-  [/^arvore-proc-.*-casca$/, null],
+  [/^arvore-proc-/, null],
   [/pinheiro|leaves_pine|araucaria/i, 'evergreen'],
   [/ipe-/i, 'ipe'],
   [/grass/i, 'grass'],

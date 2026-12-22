@@ -34,11 +34,17 @@ export type CardKind = 'leaf' | 'bloom';
 
 export const TREE_DETAIL = treeData.detail as Readonly<Record<TreeDetailKey, TreeDetail>>;
 export const TREE_MESH_RULES = treeData.rules;
-export const CARD_KIND_CODE: Readonly<Record<CardKind | 'bark', number>> = {
+/** Código do tipo na cor do vértice (o shader decide pela faixa: casca, chão, copa, queda). */
+export const CARD_KIND_CODE = {
   bark: 0,
+  litter: 0.25,
+  litterBloom: 0.3,
   leaf: 0.5,
+  fall: 0.75,
+  fallBloom: 0.8,
   bloom: 1,
-};
+} as const;
+export type CardKindCode = keyof typeof CARD_KIND_CODE;
 
 /** Pega pontos da linha a cada passo, sempre com o primeiro e o último. */
 export function resampleIndices(count: number, keep: number): number[] {
@@ -143,13 +149,13 @@ interface CardSpot {
   readonly seasonRoll: number;
 }
 
-function ellipsoidNormal(skeleton: TreeSkeleton, point: Vec3): Vec3 {
+export function ellipsoidNormal(skeleton: TreeSkeleton, point: Vec3): Vec3 {
   const rel = sub(point, skeleton.crownCenter);
   const r = skeleton.crownRadius;
   return normalize([rel[0] / (r[0] * r[0]), rel[1] / (r[1] * r[1]), rel[2] / (r[2] * r[2])]);
 }
 
-function cellUv(cell: number): readonly [number, number, number] {
+export function cellUv(cell: number): readonly [number, number, number] {
   const grid = TREE_MESH_RULES.atlasGrid;
   const span = 1 / grid;
   return [(cell % grid) * span, 1 - (Math.floor(cell / grid) + 1) * span, span];
@@ -182,9 +188,8 @@ function pushCard(
   const base = geo.positions.length / 3;
   for (const [sx, sy] of corners) {
     const p = add(add(foot, scale(side, sx * half)), scale(lift, sy * spot.sizeM));
-    const n = normalize(
-      lerp(facing, ellipsoidNormal(skeleton, p), TREE_MESH_RULES.sphereNormalShare),
-    );
+    const blended = lerp(facing, ellipsoidNormal(skeleton, p), TREE_MESH_RULES.sphereNormalShare);
+    const n = normalize(add(blended, [0, TREE_MESH_RULES.normalLift, 0]));
     pushVertex(
       geo,
       [p, n],
@@ -198,7 +203,7 @@ function pushCard(
 interface CardPlan {
   readonly key: TreeSpeciesKey;
   readonly kind: CardKind;
-  readonly cell: number;
+  readonly cells: readonly number[];
   readonly grow: number;
   readonly keep: number;
 }
@@ -229,7 +234,8 @@ function pushBranchCards(
     if (rand() >= plan.keep) continue;
     const { at, dir } = sampleAlong(branch.points, start + ((1 - start) * (j + 1)) / count);
     const sizeM = species.leafSizeM * (0.8 + rand() * 0.4) * plan.grow;
-    pushCard(geo, skeleton, { at, dir, sizeM, rand, seasonRoll: rand() }, [plan.cell, plan.kind]);
+    const cell = plan.cells[Math.floor(rand() * plan.cells.length)] ?? 0;
+    pushCard(geo, skeleton, { at, dir, sizeM, rand, seasonRoll: rand() }, [cell, plan.kind]);
   }
 }
 
@@ -241,13 +247,13 @@ export function buildCardGeometry(
   kind: CardKind,
 ): TreeGeometry {
   const species = TREE_SPECIES[key];
-  const cell = kind === 'leaf' ? species.leafCell : species.bloomCell;
-  if (cell < 0) return emptyGeometry();
+  const cells = kind === 'leaf' ? species.leafCells : species.bloomCells;
+  if (cells.length === 0) return emptyGeometry();
   const geo = emptyGeometry();
   const plan: CardPlan = {
     key,
     kind,
-    cell,
+    cells,
     keep: detail.cardKeep,
     grow: Math.min(TREE_MESH_RULES.maxCardGrow, 1 / Math.sqrt(detail.cardKeep)),
   };

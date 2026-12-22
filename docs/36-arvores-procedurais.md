@@ -32,12 +32,14 @@ O template entra em `loadNatureKit` como qualquer árvore do kit, então o lote 
 
 ## 3. Shader (variante `CARDS` do `covenantFoliage`)
 
-A cor de cada vértice leva dados: **r** = sorteio do card, **g** = tipo (0 casca, 0,5 folha, 1 flor), **b** = quanto o ponto balança.
+A cor de cada vértice leva dados: **r** = sorteio do card, **g** = tipo (0 casca, 0,25 folhas no chão, 0,3 flores no chão, 0,5 folha, 0,75 folha caindo, 0,8 flor caindo, 1 flor), **b** = quanto o ponto balança. `seasonCards` (vec4) diz que fração aparece de folhas, flores, folhas caindo e folhas no chão; `cardMotion` (vec3) é o balanço do topo, a velocidade da queda e quanto o vento leva a folha.
 
-- **Luz de volume:** a normal de cada card mistura a do próprio card com a da elipsoide da copa (72%), então a copa clareia e escurece como um volume, não como planos soltos; a normal não vira na face de trás.
+- **Luz de volume:** a normal de cada card mistura a do próprio card com a da elipsoide da copa (72%), puxada um pouco para cima, então a copa clareia e escurece como um volume, não como planos soltos; a normal não vira na face de trás. A parte de baixo da copa recebe mais luz do céu e a luz que atravessa a folha, para não ficar quase preta.
 - **Luz atravessando a folha:** contra o sol, as folhas e flores ganham um brilho amarelado.
 - **Vento:** a árvore balança devagar (até 9 cm no topo) e as folhas tremem, mesmo com o vento geral das copas desligado.
-- **Estação:** `seasonCards` diz que fração das folhas e das flores aparece; cada card some ou aparece inteiro pelo seu sorteio. Carvalho perde as folhas no outono e fica pelado no inverno; o ipê fica sem folhas e cheio de flores no fim do inverno. A casca não recebe o tom da estação.
+- **Estação:** cada card some ou aparece inteiro pelo seu sorteio. O carvalho amarela, fica laranja e vermelho, solta as folhas e forra o chão no outono e fica pelado no inverno; o ipê fica sem folhas e cheio de flores no fim do inverno, soltando flores que cobrem o chão de amarelo. As árvores procedurais não recebem o tom de estação do céu (o shader faz a própria cor de outono).
+- **Folhas caindo:** cada árvore tem 48 folhas (no ipê, metade flores) que soltam das pontas dos raminhos, caem até o chão a ~1,1 m/s girando, o vento leva até ~2,5 m e o ciclo recomeça; nascem e chegam ao chão encolhidas, sem pular. A quantidade segue a estação (quase nenhuma no verão, todas no outono).
+- **Folhas no chão:** 16 manchas deitadas a ~5 cm do chão debaixo da copa, mais juntas perto do tronco. Em terreno inclinado a mancha fica reta (pode afundar de um lado e levantar do outro); a grama ainda nasce por cima, e cobrir a grama debaixo das árvores é trabalho do sistema da grama.
 - **Longe sem afinar:** no WebGL2 o alfa da folha é reforçado conforme o mipmap, para a copa não ficar rala de longe.
 
 Nada some, aparece ou pontilha pela distância.
@@ -59,7 +61,7 @@ Com o detalhe máximo ligado, toda árvore usa a `ultra`.
 
 Geradas por `scripts/arvores/gerar_texturas_arvore_procedural.py` (Python com Pillow e NumPy), sem foto nem banco de imagens, então a licença é do projeto. Os bancos CC0 (ambientCG, Poly Haven) não estavam acessíveis da nuvem.
 
-- `textures/env/tex_env_arvore-folhas_atlas.webp`: 1024², 2×2 células (raminho de carvalho, raminho de ipê, flores de ipê-amarelo, flores de ipê-rosa). O pé de cada raminho fica no meio da borda de baixo da célula; a cor é espalhada no fundo transparente para não haver franja escura.
+- `textures/env/tex_env_arvore-folhas_atlas.webp`: 2048², 4×4 células de 512. Linha 0: raminhos abertos de carvalho e de ipê (dois de cada, com folhas soltas, espaço entre elas e vários tons: verde novo, escuro e azulado). Linha 1: cachos de ipê-amarelo e de ipê-rosa (flores de lado e de frente). Linha 2: folha solta de carvalho verde e de outono, folíolo de ipê e flor de ipê caída. Linha 3: folhas no chão (carvalho no outono e no verão, ipê com flores e ipê). O pé de cada raminho fica no meio da borda de baixo da célula; a cor é espalhada no fundo transparente para não haver franja escura.
 - `textures/env/tex_env_arvore-casca_{carvalho,ipe}.webp`: 512², repetem nos dois eixos.
 
 Para refazer: `python3 -I scripts/arvores/gerar_texturas_arvore_procedural.py`.
@@ -68,6 +70,6 @@ Para refazer: `python3 -I scripts/arvores/gerar_texturas_arvore_procedural.py`.
 
 1. Conferir no navegador (a nuvem não abre o site): forma, luz, vento e FPS, com `?arvores=procedural`.
 2. Escala real: as alturas seguem as vagas de hoje (até 10,5 m vezes 0,88 a 1,32). Subir para 10 a 30 m é o passo do [escala-real-da-natureza.md](design-de-jogo/escala-real-da-natureza.md), junto com densidade e colisões.
-3. Folha caindo animada no outono e neve nos galhos.
+3. Neve nos galhos e folhas no chão que sigam a inclinação do terreno.
 4. Mais espécies (pinheiro, araucária, bétula) e raridades.
 5. Atlas do horizonte com as procedurais, quando elas substituírem as do Tripo.

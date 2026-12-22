@@ -27,19 +27,27 @@ describe('Procedural tree mode and seasons', () => {
     expect(proceduralSlot(1)).toEqual({ key: 'ipe', variant: 1 });
   });
 
-  it('locks summer, winter and flowering looks', () => {
-    expect(cardAmountsForLook('carvalho', 'verao')).toEqual([1, 0]);
-    expect(cardAmountsForLook('carvalho', 'inverno')).toEqual([0, 0]);
+  it('locks summer, autumn, flowering and winter looks', () => {
+    expect(cardAmountsForLook('carvalho', 'verao')[0]).toBe(1);
+    expect(cardAmountsForLook('carvalho', 'outono')[2]).toBe(1);
+    expect(cardAmountsForLook('carvalho', 'inverno').slice(0, 3)).toEqual([0, 0, 0]);
     expect(cardAmountsForLook('ipe', 'flor')[1]).toBe(1);
-    expect(cardAmountsForLook('carvalho', 'flor')).toEqual([0, 0]);
+    expect(cardAmountsForLook('carvalho', 'flor')[1]).toBe(0);
+    expect(readProceduralTreeMode('?arvores=procedural&folhagem=outono')).toEqual({
+      look: 'outono',
+    });
   });
 
   it('drops oak leaves through autumn and winter and makes the ipê bloom bare', () => {
-    expect(cardAmountsForSeason('carvalho', season(0, 1, 0, 0))).toEqual([1, 0]);
-    expect(cardAmountsForSeason('carvalho', season(0, 0, 0, 1))).toEqual([0, 0]);
+    const summer = cardAmountsForSeason('carvalho', season(0, 1, 0, 0));
+    expect(summer[0]).toBe(1);
+    expect(summer[2]).toBeLessThan(0.1);
+    expect(cardAmountsForSeason('carvalho', season(0, 0, 0, 1)).slice(0, 3)).toEqual([0, 0, 0]);
     const autumn = cardAmountsForSeason('carvalho', season(0, 0, 1, 0));
     expect(autumn[0]).toBeGreaterThan(0);
     expect(autumn[0]).toBeLessThan(1);
+    expect(autumn[2]).toBe(1);
+    expect(autumn[3]).toBe(1);
     const ipeWinter = cardAmountsForSeason('ipe', season(0, 0, 0, 1));
     expect(ipeWinter[0]).toBe(0);
     expect(ipeWinter[1]).toBe(1);

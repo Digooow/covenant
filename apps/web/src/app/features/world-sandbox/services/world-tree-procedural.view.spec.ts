@@ -1,7 +1,7 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { CARDS_DEFINE } from './world-foliage.material';
 import { buildProceduralTreeTemplate, syncCardSeason } from './world-tree-procedural.view';
@@ -59,11 +59,11 @@ describe('Procedural tree template', () => {
       { key: 'carvalho', variant: 0, heightM: 8, tier: 'far', look: 'verao' },
       noTexture,
     );
-    const seasonOf = (material: ShaderMaterial): Vector3 => {
-      const spy = vi.spyOn(material, 'setVector3');
+    const seasonOf = (material: ShaderMaterial): Vector4 => {
+      const spy = vi.spyOn(material, 'setVector4');
       syncCardSeason(material, winter);
       const call = spy.mock.calls.find(([name]) => name === 'seasonCards');
-      return (call?.[1] as Vector3 | undefined) ?? new Vector3(-1, -1, -1);
+      return (call?.[1] as Vector4 | undefined) ?? new Vector4(-1, -1, -1, -1);
     };
     const [freeBark] = cardMaterials(free.material);
     const [lockedBark] = cardMaterials(locked.material);

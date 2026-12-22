@@ -763,7 +763,7 @@
       "temporary": false,
       "author": "Covenant (desenhadas por scripts/arvores/gerar_texturas_arvore_procedural.py, sem foto nem banco de imagens)",
       "license": "proprietario",
-      "description": "Texturas das árvores procedurais (doc 36): atlas 1024² de cards com raminho de carvalho, raminho de ipê, flores de ipê-amarelo e de ipê-rosa (fundo transparente, cor espalhada nas bordas para os mipmaps) e duas cascas 512² que repetem nos dois eixos (carvalho e ipê). WebP.",
+      "description": "Texturas das árvores procedurais (doc 36): atlas 2048² com 4×4 células (raminhos de carvalho e de ipê, cachos de ipê-amarelo e de ipê-rosa, folhas soltas e flor caída, manchas de folhas no chão), fundo transparente com a cor espalhada nas bordas para os mipmaps, e duas cascas 512² que repetem nos dois eixos (carvalho e ipê). WebP.",
       "files": [
         "textures/env/tex_env_arvore-casca_carvalho.webp",
         "textures/env/tex_env_arvore-casca_ipe.webp",

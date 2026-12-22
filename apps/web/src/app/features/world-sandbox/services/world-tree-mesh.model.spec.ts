@@ -1,3 +1,4 @@
+import { buildFallingGeometry, buildLitterGeometry } from './world-tree-extras.model';
 import { mergeGeometry, triangleCount } from './world-tree-geometry.util';
 import {
   CARD_KIND_CODE,
@@ -12,13 +13,15 @@ const skeleton = growTreeSkeleton('ipe', 2);
 
 describe('Procedural tree mesh', () => {
   it('keeps every detail level inside its triangle budget', () => {
-    const budgets = { ultra: 16_000, balanced: 7_000, lite: 4_000, far: 1_200 } as const;
+    const budgets = { ultra: 16_000, balanced: 7_000, lite: 4_500, far: 1_500 } as const;
     for (const [tier, budget] of Object.entries(budgets) as [keyof typeof budgets, number][]) {
       const detail = TREE_DETAIL[tier];
       const total =
         triangleCount(buildBarkGeometry('ipe', skeleton, detail)) +
         triangleCount(buildCardGeometry('ipe', skeleton, detail, 'leaf')) +
-        triangleCount(buildCardGeometry('ipe', skeleton, detail, 'bloom'));
+        triangleCount(buildCardGeometry('ipe', skeleton, detail, 'bloom')) +
+        triangleCount(buildFallingGeometry('ipe', skeleton)) +
+        triangleCount(buildLitterGeometry('ipe', skeleton));
       expect(total).toBeLessThan(budget);
     }
   });

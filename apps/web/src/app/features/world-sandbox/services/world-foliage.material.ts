@@ -82,7 +82,8 @@ export function createFoliageMaterial(
   material.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   material.setVector3('painted', Vector3.Zero());
   material.setFloat('tintSpread', 0);
-  material.setVector3('seasonCards', new Vector3(1, 0, 0));
+  material.setVector4('seasonCards', new Vector4(1, 0, 0, 0));
+  material.setVector3('cardMotion', Vector3.Zero());
   updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
   material.freeze();

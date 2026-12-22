@@ -32,6 +32,7 @@ import type {
   KafkaConsumeOutcome,
   TelemetryMetricsPort,
 } from './telemetry.port';
+import { toRumRouteGroup } from './rum-route-group.util';
 
 @Injectable()
 export class OpenTelemetryService
@@ -179,7 +180,7 @@ export class OpenTelemetryService
     this.counters.rumSamplesCount += 1;
     this.instruments.webVitalsHistogram.record(sample.value, {
       'metric.name': sample.name,
-      'http.route': sample.route,
+      'http.route': toRumRouteGroup(sample.route),
       'hardware.tier': sample.tier,
     });
   }

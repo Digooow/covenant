@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configureApiApp } from './app.setup';
 import { StructuredLoggerService } from './common/telemetry/structured-logger.service';
-import { useRedisIoAdapterWhenEnabled } from './infra/redis-io.adapter';
+import { useWebSocketAdapter } from './infra/redis-io.adapter';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
@@ -14,7 +14,7 @@ async function bootstrap(): Promise<void> {
   app.useLogger(logger);
 
   const { port } = configureApiApp(app);
-  if (await useRedisIoAdapterWhenEnabled(app)) {
+  if (await useWebSocketAdapter(app)) {
     logger.emitEvent('info', 'socket.io usando o adaptador Redis', {
       context: 'Bootstrap',
     });

@@ -14,62 +14,22 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
-  normalizeOrigin,
-  parseOriginList,
-} from '../../config/env-refinements.util';
-import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
 } from '../../common/telemetry/telemetry.port';
+import {
+  WEBSOCKET_EDGE_POLICY,
+  type WebSocketEdgePolicy,
+  isAllowedWebSocketOrigin,
+  resolveSocketClientIp,
+} from './websocket-edge-policy';
 
 const MAX_RECENT_TICKER_EVENTS = 12;
 const MAX_CONNECTIONS_PER_IP = 10;
 const MAX_TOTAL_CONNECTIONS = 1000;
 
-export function resolveSocketClientIp(client: Socket): string {
-  const trustProxy = Number(process.env['TRUST_PROXY'] ?? '0');
-  if (trustProxy > 0) {
-    const forwarded = client.handshake.headers['x-forwarded-for'];
-    const rawForwarded = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-    const hops =
-      rawForwarded
-        ?.split(',')
-        .map((ip) => ip.trim())
-        .filter(Boolean) ?? [];
-    if (hops.length > 0) {
-      const trustedIndex = Math.max(0, hops.length - trustProxy);
-      return hops[trustedIndex] ?? client.handshake.address ?? 'unknown';
-    }
-  }
-  return client.handshake.address || 'unknown';
-}
-
-export function isAllowedWebSocketOrigin(
-  origin: string | undefined,
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  if (!origin) {
-    return env['NODE_ENV'] !== 'production';
-  }
-
-  const allowed = parseOriginList(
-    env['CORS_ORIGINS'] ?? 'http://localhost:4200,http://127.0.0.1:4200',
-  );
-
-  return allowed.includes(normalizeOrigin(origin));
-}
-
 @WebSocketGateway({
   namespace: '/ws/world',
-  cors: {
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => {
-      callback(null, isAllowedWebSocketOrigin(origin));
-    },
-    credentials: true,
-  },
 })
 export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
@@ -82,13 +42,25 @@ export class WorldGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   constructor(
     private readonly logger: StructuredLoggerService,
+    @Inject(WEBSOCKET_EDGE_POLICY)
+    private readonly edgePolicy: WebSocketEdgePolicy,
     @Optional()
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
   ) {}
 
   handleConnection(client: Socket): void {
-    const ip = resolveSocketClientIp(client);
+    if (
+      !isAllowedWebSocketOrigin(
+        client.handshake.headers.origin,
+        this.edgePolicy,
+      )
+    ) {
+      client.disconnect(true);
+      return;
+    }
+
+    const ip = resolveSocketClientIp(client, this.edgePolicy.trustProxy);
     const ipCount = this.activeConnectionsByIp.get(ip) ?? 0;
 
     if (

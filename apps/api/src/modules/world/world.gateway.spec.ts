@@ -4,7 +4,14 @@ import {
 } from '@covenant/shared';
 import type { Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
-import { WorldGateway, isAllowedWebSocketOrigin } from './world.gateway';
+import type { WebSocketEdgePolicy } from './websocket-edge-policy';
+import { WorldGateway } from './world.gateway';
+
+const DEFAULT_EDGE_POLICY: WebSocketEdgePolicy = {
+  trustProxy: 0,
+  allowedOrigins: ['http://localhost:4200'],
+  allowMissingOrigin: true,
+};
 
 function createSocketMock(id: string, ip: string) {
   const emit = jest.fn();
@@ -22,34 +29,27 @@ function createSocketMock(id: string, ip: string) {
 }
 
 describe('WorldGateway (WebSocket CORS & connection quota)', () => {
-  it('blocks missing Origin in production and validates CORS_ORIGINS allowlist with trailing-slash normalization', () => {
-    expect(
-      isAllowedWebSocketOrigin(undefined, {
-        NODE_ENV: 'production',
-        CORS_ORIGINS: 'https://covenant.pages.dev',
-      }),
-    ).toBe(false);
+  it('disconnects handshakes from disallowed origins', () => {
+    const logger = new StructuredLoggerService();
+    const gateway = new WorldGateway(logger, {
+      trustProxy: 0,
+      allowedOrigins: ['https://covenant.pages.dev'],
+      allowMissingOrigin: false,
+    });
+    const blocked = {
+      id: 'sock-blocked',
+      handshake: {
+        address: '203.0.113.10',
+        headers: { origin: 'https://evil.example' },
+      },
+      emit: jest.fn(),
+      disconnect: jest.fn(),
+    } as unknown as Socket;
 
-    expect(
-      isAllowedWebSocketOrigin(undefined, {
-        NODE_ENV: 'development',
-        CORS_ORIGINS: 'http://localhost:4200',
-      }),
-    ).toBe(true);
+    gateway.handleConnection(blocked);
 
-    expect(
-      isAllowedWebSocketOrigin('https://covenant.pages.dev/', {
-        NODE_ENV: 'production',
-        CORS_ORIGINS: 'https://covenant.pages.dev',
-      }),
-    ).toBe(true);
-
-    expect(
-      isAllowedWebSocketOrigin('https://evil.example', {
-        NODE_ENV: 'production',
-        CORS_ORIGINS: 'https://covenant.pages.dev',
-      }),
-    ).toBe(false);
+    expect(blocked.disconnect).toHaveBeenCalledWith(true);
+    expect(blocked.emit).not.toHaveBeenCalled();
   });
 
   it('delivers recent events, enforces per-IP connection quota, and frees slots on disconnect', () => {
@@ -58,7 +58,7 @@ describe('WorldGateway (WebSocket CORS & connection quota)', () => {
       .spyOn(logger, 'emitEvent')
       .mockImplementation(() => undefined);
 
-    const gateway = new WorldGateway(logger);
+    const gateway = new WorldGateway(logger, DEFAULT_EDGE_POLICY);
     const sampleEvent: WorldTickerEvent = {
       eventId: '550e8400-e29b-41d4-a716-446655440000',
       eventType: 'character.created',
@@ -105,58 +105,51 @@ describe('WorldGateway (WebSocket CORS & connection quota)', () => {
     expect(replacement.disconnect).not.toHaveBeenCalled();
   });
 
-  it('resolves client IP from the trusted rightmost proxy hop when TRUST_PROXY=1 to block X-Forwarded-For spoofing', () => {
-    const previousTrustProxy = process.env['TRUST_PROXY'];
-    process.env['TRUST_PROXY'] = '1';
-    try {
-      const logger = new StructuredLoggerService();
-      jest.spyOn(logger, 'emitEvent').mockImplementation(() => undefined);
-      const gateway = new WorldGateway(logger);
+  it('resolves client IP from the trusted rightmost proxy hop when trustProxy=1 to block X-Forwarded-For spoofing', () => {
+    const logger = new StructuredLoggerService();
+    jest.spyOn(logger, 'emitEvent').mockImplementation(() => undefined);
+    const gateway = new WorldGateway(logger, {
+      ...DEFAULT_EDGE_POLICY,
+      trustProxy: 1,
+    });
 
-      for (let i = 0; i < 10; i += 1) {
-        const disconnect = jest.fn();
-        const spoofed = {
-          id: `spoof-${i}`,
-          handshake: {
-            address: '10.0.0.5',
-            headers: {
-              'x-forwarded-for': `198.18.0.${i + 1}, 198.51.100.77`,
-            },
-          },
-          emit: jest.fn(),
-          disconnect,
-        } as unknown as Socket;
-        gateway.handleConnection(spoofed);
-        expect(disconnect).not.toHaveBeenCalled();
-      }
-
-      const disconnectEleventh = jest.fn();
-      const eleventh = {
-        id: 'spoof-10',
+    for (let i = 0; i < 10; i += 1) {
+      const disconnect = jest.fn();
+      const spoofed = {
+        id: `spoof-${i}`,
         handshake: {
           address: '10.0.0.5',
           headers: {
-            'x-forwarded-for': '203.0.113.250, 198.51.100.77',
+            'x-forwarded-for': `198.18.0.${i + 1}, 198.51.100.77`,
           },
         },
         emit: jest.fn(),
-        disconnect: disconnectEleventh,
+        disconnect,
       } as unknown as Socket;
-      gateway.handleConnection(eleventh);
-      expect(disconnectEleventh).toHaveBeenCalledWith(true);
-    } finally {
-      if (previousTrustProxy === undefined) {
-        delete process.env['TRUST_PROXY'];
-      } else {
-        process.env['TRUST_PROXY'] = previousTrustProxy;
-      }
+      gateway.handleConnection(spoofed);
+      expect(disconnect).not.toHaveBeenCalled();
     }
+
+    const disconnectEleventh = jest.fn();
+    const eleventh = {
+      id: 'spoof-10',
+      handshake: {
+        address: '10.0.0.5',
+        headers: {
+          'x-forwarded-for': '203.0.113.250, 198.51.100.77',
+        },
+      },
+      emit: jest.fn(),
+      disconnect: disconnectEleventh,
+    } as unknown as Socket;
+    gateway.handleConnection(eleventh);
+    expect(disconnectEleventh).toHaveBeenCalledWith(true);
   });
 
   it('announces a ticker event only to the sockets of this replica', () => {
     const logger = new StructuredLoggerService();
     jest.spyOn(logger, 'emitEvent').mockImplementation(() => undefined);
-    const gateway = new WorldGateway(logger);
+    const gateway = new WorldGateway(logger, DEFAULT_EDGE_POLICY);
     const localEmit = jest.fn();
     const globalEmit = jest.fn();
     gateway.server = {

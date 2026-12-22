@@ -1,4 +1,4 @@
-import { type OnModuleDestroy } from '@nestjs/common';
+import { Inject, type OnModuleDestroy } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -24,9 +24,11 @@ import {
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import {
+  WEBSOCKET_EDGE_POLICY,
+  type WebSocketEdgePolicy,
   isAllowedWebSocketOrigin,
   resolveSocketClientIp,
-} from './world.gateway';
+} from './websocket-edge-policy';
 import { SessionRevocationNotifier } from '../auth/session-revocation.notifier';
 import {
   type WorldSocketIdentity,
@@ -69,15 +71,6 @@ export function buildMapRoom(mapId: WorldMapId): string {
 
 @WebSocketGateway({
   namespace: '/ws/world-sync',
-  cors: {
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => {
-      callback(null, isAllowedWebSocketOrigin(origin));
-    },
-    credentials: true,
-  },
 })
 export class WorldSyncGateway
   implements
@@ -102,6 +95,8 @@ export class WorldSyncGateway
     private readonly worldSync: WorldSyncService,
     private readonly revocations: SessionRevocationNotifier,
     private readonly logger: StructuredLoggerService,
+    @Inject(WEBSOCKET_EDGE_POLICY)
+    private readonly edgePolicy: WebSocketEdgePolicy,
   ) {}
 
   afterInit(server: Server): void {
@@ -116,7 +111,7 @@ export class WorldSyncGateway
   }
 
   async handleConnection(client: WorldSyncSocket): Promise<void> {
-    const ip = resolveSocketClientIp(client);
+    const ip = resolveSocketClientIp(client, this.edgePolicy.trustProxy);
     if (!this.slots.reserve(client.id, ip)) {
       this.rejectConnection(client, WORLD_SYNC_ERROR_CODES.CONNECTION_LIMIT);
       return;
@@ -271,7 +266,7 @@ export class WorldSyncGateway
     client: WorldSyncSocket,
   ): Promise<WorldSocketIdentity | null> {
     const { origin, cookie } = client.handshake.headers;
-    if (!isAllowedWebSocketOrigin(origin)) {
+    if (!isAllowedWebSocketOrigin(origin, this.edgePolicy)) {
       return Promise.resolve(null);
     }
     return this.sessionResolver.resolve(cookie);

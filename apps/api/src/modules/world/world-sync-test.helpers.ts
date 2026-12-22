@@ -1,9 +1,16 @@
 import type { Server } from 'socket.io';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { SessionRevocationNotifier } from '../auth/session-revocation.notifier';
+import type { WebSocketEdgePolicy } from './websocket-edge-policy';
 import type { WorldSocketSessionResolver } from './world-socket-session.resolver';
 import { WorldSyncGateway, type WorldSyncSocket } from './world-sync.gateway';
 import type { WorldSyncService } from './world-sync.service';
+
+const DEFAULT_EDGE_POLICY: WebSocketEdgePolicy = {
+  trustProxy: 0,
+  allowedOrigins: ['http://localhost:4200'],
+  allowMissingOrigin: true,
+};
 
 export const ACCOUNT = {
   accountId: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
@@ -65,6 +72,7 @@ export function createGateway(account: typeof ACCOUNT | null) {
     sync as unknown as WorldSyncService,
     revocations,
     logger as unknown as StructuredLoggerService,
+    DEFAULT_EDGE_POLICY,
   );
   const serverEmit = jest.fn();
   const disconnectSockets = jest.fn();

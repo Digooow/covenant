@@ -64,6 +64,7 @@ As correções acima foram feitas na nuvem só com checagem de sintaxe: nada foi
 5. ~~Dependências: remover `pg`, `@types/pg`, `ts-node` e `tsconfig-paths`, declarar `express` e os pacotes do ESLint e atualizar o lockfile.~~ _(feito em 2026-12-22)_
 6. Travar a origem Azure ao Cloudflare (segredo de borda ou faixa de IPs).
 7. Testar no navegador: excluir conta com senha, com TOTP e com conta Google; multiplayer depois de 15 min parado; mundo com um worker falhando.
+8. Neon sem horas sobrando em dezembro (2026-12-22: 96,7 de 100 CU-h grátis, o responsável escolheu ficar no plano Free): fazer o deploy da API com `72d657c` (o relay do outbox só acorda o Postgres quando um evento é gravado e `/api/v1/world/weather` não conta como uso; antes cada pedido solto mantinha o banco ligado ~13 min). Até 1º de janeiro, juntar os deploys da API num só, porque cada deploy roda `prisma migrate deploy` e o `/health/ready` e liga o banco ~13 min. Trocar o monitor do Better Stack para `/health/live` é opcional: com `minReplicas=1` o readiness quase não toca o banco.
 
 ---
 

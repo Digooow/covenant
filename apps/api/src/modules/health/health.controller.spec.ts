@@ -99,4 +99,54 @@ describe('HealthController', () => {
     expect(result.dependencies.postgres.status).toBe('down');
     await moduleRef.close();
   });
+
+  it('returns 200 degraded when only Kafka or S3 is down', async () => {
+    const optionalDown: ReadinessChecks = {
+      postgres: { status: 'up', latencyMs: 4 },
+      redis: { status: 'up', latencyMs: 1 },
+      kafka: { status: 'down', latencyMs: 1500, detail: 'Kafka unreachable' },
+      s3: { status: 'down', latencyMs: 1500, detail: 'S3 unreachable' },
+    };
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+      providers: [
+        {
+          provide: InfraProbesService,
+          useValue: { checkAll: jest.fn().mockResolvedValue(optionalDown) },
+        },
+      ],
+    }).compile();
+
+    const controller = moduleRef.get(HealthController);
+    const { statusCalls, res } = createMockResponse();
+
+    const result = await controller.getReadiness(res);
+    expect(statusCalls).toEqual([HttpStatus.OK]);
+    expect(result.status).toBe('degraded');
+    await moduleRef.close();
+  });
+
+  it('reuses one probe for calls inside the cache window', async () => {
+    const allUp: ReadinessChecks = {
+      postgres: { status: 'up', latencyMs: 4 },
+      redis: { status: 'up', latencyMs: 1 },
+      kafka: { status: 'up', latencyMs: 11 },
+      s3: { status: 'up', latencyMs: 6 },
+    };
+    const checkAll = jest.fn().mockResolvedValue(allUp);
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+      providers: [{ provide: InfraProbesService, useValue: { checkAll } }],
+    }).compile();
+
+    const controller = moduleRef.get(HealthController);
+    await Promise.all([
+      controller.getReadiness(createMockResponse().res),
+      controller.getReadiness(createMockResponse().res),
+    ]);
+    await controller.getReadiness(createMockResponse().res);
+
+    expect(checkAll).toHaveBeenCalledTimes(1);
+    await moduleRef.close();
+  });
 });

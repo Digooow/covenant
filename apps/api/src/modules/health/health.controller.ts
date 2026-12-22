@@ -8,11 +8,16 @@ import {
 import type { Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { InfraProbesService } from '../../infra/infra-probes.service';
+import { ReadinessCache, areCriticalDependenciesUp } from './readiness-cache.util';
 
 @Public()
 @Controller('health')
 export class HealthController {
-  constructor(private readonly probes: InfraProbesService) {}
+  private readonly readiness: ReadinessCache;
+
+  constructor(private readonly probes: InfraProbesService) {
+    this.readiness = new ReadinessCache(() => this.probes.checkAll());
+  }
 
   @Get('live')
   getLiveness(): LivenessResponse {
@@ -28,14 +33,11 @@ export class HealthController {
   async getReadiness(
     @Res({ passthrough: true }) res: Response,
   ): Promise<ReadinessResponse> {
-    const dependencies = await this.probes.checkAll();
-    const depList = [
-      dependencies.postgres,
-      dependencies.redis,
-      dependencies.kafka,
-      dependencies.s3,
-    ];
-    const allUp = depList.every((item) => item.status === 'up');
+    const dependencies = await this.readiness.get();
+    const allUp = Object.values(dependencies).every(
+      (item) => item.status === 'up',
+    );
+    const criticalUp = areCriticalDependenciesUp(dependencies);
 
     const payload = ReadinessResponseSchema.parse({
       status: allUp ? 'ok' : 'degraded',
@@ -45,7 +47,7 @@ export class HealthController {
       dependencies,
     });
 
-    res.status(allUp ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
+    res.status(criticalUp ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
     return payload;
   }
 }

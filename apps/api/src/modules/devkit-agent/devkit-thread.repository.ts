@@ -10,7 +10,7 @@ import {
 import { DevkitThreadStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma.service';
 
-export const DEVKIT_THREAD_SUMMARY_SELECT = {
+const DEVKIT_THREAD_SUMMARY_SELECT = {
   id: true,
   title: true,
   status: true,
@@ -24,7 +24,7 @@ export const DEVKIT_THREAD_SUMMARY_SELECT = {
   updatedAt: true,
 } as const;
 
-export const DEVKIT_THREAD_DETAIL_SELECT = {
+const DEVKIT_THREAD_DETAIL_SELECT = {
   ...DEVKIT_THREAD_SUMMARY_SELECT,
   messages: true,
 } as const;
@@ -66,7 +66,7 @@ export interface ClaimedDevkitThread {
 }
 
 /** Piso > AI_TIMEOUT_MS (120s) + MCP_TOOL_TIMEOUT_MS (120s) + margem de persistência. */
-export const DEVKIT_DEFAULT_CLAIM_LEASE_MS = 300_000;
+const DEVKIT_DEFAULT_CLAIM_LEASE_MS = 300_000;
 const STALE_CLAIM_CONFLICT_MSG =
   'A reserva desta thread expirou ou foi assumida por outra execução.';
 

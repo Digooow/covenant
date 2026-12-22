@@ -22,6 +22,7 @@ import { combatMatchKey } from '../combat/combat-match.store';
 import { devkitBudgetKey } from '../devkit-agent/devkit-agent-security.service';
 import { buildLastPositionKey } from '../world/world-last-position.store';
 import {
+  accountDeleteFailKey,
   mfaFailKey,
   totpSetupKey,
   webauthnRegistrationKey,
@@ -241,6 +242,7 @@ export class AccountGdprService {
       totpSetupKey(accountId),
       webauthnRegistrationKey(accountId),
       mfaFailKey(accountId),
+      accountDeleteFailKey(accountId),
       combatMatchKey(accountId),
       // O orçamento do Devkit vive 24 h: a chave de ontem ainda pode existir.
       devkitBudgetKey(accountId, new Date(now)),

@@ -8,9 +8,9 @@ import { OTP_STORE, type OtpStore } from './auth-storage.ports';
 export type OtpPurpose = 'verify' | 'reset';
 
 /** Intervalo mínimo entre dois códigos para o mesmo (finalidade, e-mail). */
-export const OTP_ISSUE_COOLDOWN_SEC = 60;
+const OTP_ISSUE_COOLDOWN_SEC = 60;
 /** Teto de códigos por (finalidade, e-mail) a cada 24 h. */
-export const OTP_DAILY_ISSUE_CAP = 10;
+const OTP_DAILY_ISSUE_CAP = 10;
 const OTP_DAILY_WINDOW_SEC = 86_400;
 
 interface StoredOtpRecord {

@@ -95,10 +95,4 @@ export type WorldSandboxMounter = (
 
 export const WORLD_SANDBOX_MOUNTER = new InjectionToken<() => Promise<WorldSandboxMounter>>(
   'WORLD_SANDBOX_MOUNTER',
-  {
-    providedIn: 'root',
-    factory: () => async () =>
-      (await import('../../features/world-sandbox/services/world-sandbox.renderer'))
-        .mountWorldSandboxScene,
-  },
 );

@@ -4,7 +4,7 @@ import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPi
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 
-export const WORLD_LOOK = {
+const WORLD_LOOK = {
   MSAA_SAMPLES: { ultra: 4, balanced: 2, lite: 1 },
   EXPOSURE: 1.04,
   CONTRAST: 1.1,

@@ -21,7 +21,7 @@ export const CHARACTER_ATTRIBUTES_SELECT = {
   handling: true,
 } as const;
 
-export const CHARACTER_WITH_ATTRIBUTES_SELECT = {
+const CHARACTER_WITH_ATTRIBUTES_SELECT = {
   id: true,
   accountId: true,
   name: true,

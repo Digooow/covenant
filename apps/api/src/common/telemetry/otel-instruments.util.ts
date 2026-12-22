@@ -90,7 +90,7 @@ export function pushLatencySample(buffer: number[], value: number): void {
   buffer.push(normalized);
 }
 
-export function computeLatencyPercentile(
+function computeLatencyPercentile(
   samples: readonly number[],
   p: number,
 ): number {
@@ -105,7 +105,7 @@ export function computeLatencyPercentile(
   return Number((sorted[idx] ?? 0).toFixed(2));
 }
 
-export function buildAiTelemetrySnapshot(params: {
+function buildAiTelemetrySnapshot(params: {
   readonly runsCount: number;
   readonly ragRetrievalsCount: number;
   readonly mcpCallsCount: number;

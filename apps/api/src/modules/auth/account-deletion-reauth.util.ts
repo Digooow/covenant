@@ -3,9 +3,12 @@ import type { DeleteAccountInput } from '@covenant/shared';
 import * as argon2 from 'argon2';
 import type { CryptoService } from '../../common/security/crypto.service';
 import type { RedisService } from '../../infra/redis.service';
+import { accountDeleteFailKey } from './account-redis-keys';
 import { reserveMfaAttempt } from './mfa-lockout.util';
 import type { TotpDisableAccountRecord } from './mfa-totp.repository';
 import { findMatchingTotpStep } from './totp-crypto.util';
+
+export { accountDeleteFailKey } from './account-redis-keys';
 
 /** Contas sem senha nem TOTP só excluem com login feito há menos que isto. */
 export const ACCOUNT_DELETE_RECENT_LOGIN_MS = 10 * 60_000;
@@ -46,10 +49,6 @@ export interface DeletionReauthDeps {
 export interface DeletionReauthSession {
   /** Último login real da família da sessão (não muda no refresh). */
   readonly authenticatedAt?: string | null;
-}
-
-export function accountDeleteFailKey(accountId: string): string {
-  return `account_delete_fail:${accountId}`;
 }
 
 /**

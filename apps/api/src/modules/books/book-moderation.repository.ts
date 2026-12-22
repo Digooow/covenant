@@ -14,7 +14,7 @@ import {
   type BookPagination,
 } from './book-record.types';
 
-export const BOOK_REPORTED_ACTION = 'book.reported';
+const BOOK_REPORTED_ACTION = 'book.reported';
 
 export type BookReportResult = {
   readonly status: 'applied' | 'not_found' | 'own_book' | 'duplicate';

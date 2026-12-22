@@ -27,7 +27,7 @@ export const PLANET_CURVATURE = {
 } as const;
 
 export const PLANET_CURVE_PLUGIN_NAME = 'PlanetCurvature';
-export const PLANET_CURVE_PLUGIN_PRIORITY = 190;
+const PLANET_CURVE_PLUGIN_PRIORITY = 190;
 export const PLANET_CURVE_UNIFORM = 'planetCurve';
 
 export const PLANET_CURVE_GLSL_DROP = [

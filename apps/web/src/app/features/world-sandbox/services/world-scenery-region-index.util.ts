@@ -30,7 +30,7 @@ export function isNearRegionKey(regionKey: string): boolean {
   return regionKey.startsWith('n:');
 }
 
-export function addToRegionIndex(
+function addToRegionIndex(
   index: Map<string, Set<StoredChunkScenery>>,
   regionKey: string,
   chunk: StoredChunkScenery,

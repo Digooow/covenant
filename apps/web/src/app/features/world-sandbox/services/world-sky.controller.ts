@@ -27,7 +27,7 @@ import { startWorldWeatherFeed } from './world-weather.client';
 import { setRealWind } from './world-wind.model';
 
 /** Céu real no mundo (MEL-62): liga relógio, astronomia, clima, luz e domo a cada quadro. */
-export const SKY_CONTROLLER = {
+const SKY_CONTROLLER = {
   ASTRO_REFRESH_MS: 1_000,
   TINT_REFRESH_MS: 500,
   SHADOW_TURN_DEG: 0.25,

@@ -1,14 +1,14 @@
 import type { ReadinessChecks } from '../../infra/infra-probes.service';
 
 /** Tempo em que um resultado de readiness é reaproveitado entre chamadas. */
-export const READINESS_CACHE_TTL_MS = 5_000;
+const READINESS_CACHE_TTL_MS = 5_000;
 
 /**
  * Sem tráfego de jogo, Postgres e Redis são o que derruba a API; Kafka (só
  * e-mails e ticker) e S3 (só livros) entram como "degradado", com 200, para
  * não tirar o jogo inteiro de rotação.
  */
-export const CRITICAL_READINESS_DEPENDENCIES = ['postgres', 'redis'] as const;
+const CRITICAL_READINESS_DEPENDENCIES = ['postgres', 'redis'] as const;
 
 /**
  * Guarda o último resultado por alguns segundos e divide uma única sondagem

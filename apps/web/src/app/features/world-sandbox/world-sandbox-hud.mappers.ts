@@ -95,7 +95,7 @@ export function applyPostMountState(
   controller.setSuspended(state.suspended);
 }
 
-export function attachSandboxPerf(
+function attachSandboxPerf(
   perf: Pick<WorldPerfStore, 'attachWorld'>,
   controller: WorldSandboxSceneController,
 ): void {

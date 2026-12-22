@@ -19,6 +19,7 @@ import {
 import {
   accountSessionsKey,
   deleteIndexedSession,
+  familyAuthKey,
   loadAccountSessions,
   readFamilyAuthentication,
   recordFamilyAuthentication,
@@ -256,9 +257,17 @@ export class SessionService {
   async revokeAllForAccount(accountId: string): Promise<void> {
     const indexKey = accountSessionsKey(accountId);
     const sidHashes = await this.redis.getSetMembers(indexKey);
+    const sessions = await Promise.all(
+      sidHashes.map((sidHash) =>
+        this.redis.getJson<ActiveRedisSession>(sessionKey(sidHash)),
+      ),
+    );
     const keysToDelete = sidHashes.map((sidHash) => sessionKey(sidHash));
+    for (const session of sessions) {
+      if (session?.familyId) keysToDelete.push(familyAuthKey(session.familyId));
+    }
     keysToDelete.push(indexKey);
-    await this.redis.delKeys(...keysToDelete);
+    await this.redis.delKeys(...new Set(keysToDelete));
     this.revocations?.publish({ kind: 'account', accountId });
   }
 
@@ -267,7 +276,7 @@ export class SessionService {
     currentFamilyId: string,
   ): Promise<number> {
     const indexKey = accountSessionsKey(accountId);
-    const keysToDelete: string[] = [];
+    const keysToDelete = new Set<string>();
     const membersToRemove: string[] = [];
     let revokedCount = 0;
 
@@ -280,7 +289,8 @@ export class SessionService {
         continue;
       }
       if (session.familyId !== currentFamilyId) {
-        keysToDelete.push(sessionKey(sidHash));
+        keysToDelete.add(sessionKey(sidHash));
+        keysToDelete.add(familyAuthKey(session.familyId));
         membersToRemove.push(sidHash);
         revokedCount += 1;
       }
@@ -299,7 +309,7 @@ export class SessionService {
   /**
    * A rotação (refresh, promoção de MFA) cria a sessão nova antes de apagar a
    * antiga, então a família continua viva e nada é anunciado. No logout não
-   * sobra sessão da família, e as conexões dela precisam cair.
+   * sobra sessão da família: apaga `family_auth` e derruba as conexões dela.
    */
   private async announceFamilyEndIfLast(
     revoked: ActiveRedisSession,
@@ -314,6 +324,7 @@ export class SessionService {
     if (familyAlive) {
       return;
     }
+    await this.redis.delKeys(familyAuthKey(revoked.familyId));
     this.revocations?.publish({
       kind: 'family',
       accountId: revoked.accountId,

@@ -8,7 +8,7 @@ import type { HardwareTier } from '@covenant/shared';
 import skyShaders from './world-sky-shaders.data.json';
 
 /** Domo do céu real (MEL-62): dispersão atmosférica, disco do sol e nuvens pela cobertura real. */
-export const SKY_DOME = {
+const SKY_DOME = {
   SHADER: 'covenantSkyDome',
   SEGMENTS: 40,
 } as const;

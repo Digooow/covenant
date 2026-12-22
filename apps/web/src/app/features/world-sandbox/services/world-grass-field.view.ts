@@ -65,7 +65,7 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
  * Tudo assentado: nada na fila, nada no worker, os tiles carregados são exatamente os desejados
  * e nenhum setor espera remontagem. Nesse estado o update inteiro não faria nada.
  */
-export function isGrassSettled(state: GrassFieldState): boolean {
+function isGrassSettled(state: GrassFieldState): boolean {
   return (
     (state.readyHead ?? 0) >= state.ready.length &&
     state.pending.size === 0 &&

@@ -28,7 +28,7 @@ import {
 const ALERTS_CACHE_KEY = 'alerts:nws';
 const GLOBAL_KEY_PREFIX = 'global:';
 /** Até onde um alerta interessa ao jogador: ~3.000 km (o horizonte cobre o mapa todo). */
-export const WEATHER_ALERT_REACH_KM = 3_000;
+const WEATHER_ALERT_REACH_KM = 3_000;
 const MS_PER_SECOND = 1_000;
 const EARTH_RADIUS_KM = 6_371;
 const DEG = Math.PI / 180;

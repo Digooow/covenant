@@ -8,6 +8,8 @@ import {
 } from '@angular/core';
 import { RouteReuseStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
+import { CHARACTER_HOLOGRAM_MOUNTER } from './core/engine-ports/avatar-stage.port';
+import { WORLD_SANDBOX_MOUNTER } from './core/engine-ports/world-sandbox.port';
 import { WorldSessionReuseStrategy } from './core/routing/world-session-reuse.strategy';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { telemetryTraceInterceptor } from './core/interceptors/telemetry-trace.interceptor';
@@ -29,6 +31,18 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     { provide: RouteReuseStrategy, useClass: WorldSessionReuseStrategy },
+    {
+      provide: CHARACTER_HOLOGRAM_MOUNTER,
+      useValue: async () =>
+        (await import('./features/character-studio/services/character-hologram-babylon.renderer'))
+          .mountCharacterHologramScene,
+    },
+    {
+      provide: WORLD_SANDBOX_MOUNTER,
+      useValue: async () =>
+        (await import('./features/world-sandbox/services/world-sandbox.renderer'))
+          .mountWorldSandboxScene,
+    },
     provideHttpClient(withInterceptors([telemetryTraceInterceptor, authInterceptor])),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => {

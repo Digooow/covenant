@@ -4,10 +4,10 @@ const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const BACKUP_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export const TOTP_STEP_SEC = 30;
-export const TOTP_DIGITS = 6;
+const TOTP_DIGITS = 6;
 export const BACKUP_CODE_COUNT = 8;
-export const TOTP_ISSUER = 'Covenant';
-export const TOTP_WINDOW_OFFSETS = [-1, 0, 1] as const;
+const TOTP_ISSUER = 'Covenant';
+const TOTP_WINDOW_OFFSETS = [-1, 0, 1] as const;
 
 export function encodeBase32(bytes: Buffer): string {
   let bits = 0;

@@ -3,7 +3,7 @@ import type { CharacterAttributes, InventoryEntry } from '@covenant/shared';
 import { PrismaService } from '../../infra/prisma.service';
 import { CHARACTER_ATTRIBUTES_SELECT } from '../characters/character.repository';
 
-export const INVENTORY_ITEM_SELECT = {
+const INVENTORY_ITEM_SELECT = {
   id: true,
   itemKey: true,
   quantity: true,

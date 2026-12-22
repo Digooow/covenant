@@ -1,8 +1,6 @@
 export const REFRESH_GRACE_TTL_SEC = 10;
 /** Esperas entre leituras da chave de graça (~600 ms no total) quando o Redis é remoto. */
-export const REFRESH_GRACE_POLL_DELAYS_MS: readonly number[] = [
-  40, 80, 160, 320,
-];
+const REFRESH_GRACE_POLL_DELAYS_MS: readonly number[] = [40, 80, 160, 320];
 const MIN_REFRESH_TOKEN_LENGTH = 20;
 
 export interface RefreshGraceEnvelope {

@@ -1,8 +1,8 @@
 import { CHARACTER_MAX_PER_ACCOUNT } from '@covenant/shared';
 import type { Prisma } from '@prisma/client';
 
-export const MAX_OAUTH_ACCOUNTS_FOR_EXPORT = 10;
-export const MAX_PASSKEYS_FOR_EXPORT = 50;
+const MAX_OAUTH_ACCOUNTS_FOR_EXPORT = 10;
+const MAX_PASSKEYS_FOR_EXPORT = 50;
 
 export function buildAccountExportSelect<
   TSession extends Prisma.AccountSelect,

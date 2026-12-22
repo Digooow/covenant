@@ -13,7 +13,7 @@ const OPEN_METEO_HOST = 'api.open-meteo.com';
 const OPEN_METEO_URL = `https://${OPEN_METEO_HOST}/v1/forecast`;
 
 /** Variáveis da condição atual pedidas à Open-Meteo (12 = peso 1,2 por ponto). */
-export const OPEN_METEO_CURRENT_FIELDS = [
+const OPEN_METEO_CURRENT_FIELDS = [
   'temperature_2m',
   'weather_code',
   'cloud_cover',

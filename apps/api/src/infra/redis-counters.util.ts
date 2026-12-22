@@ -20,7 +20,7 @@ const MIN_THROTTLE_TTL_MS = 1000;
  */
 export const IDEMPOTENCY_LEASE_TTL_SEC = 120;
 /** Marcador gravado só depois do processamento concluído (ou DLQ). */
-export const IDEMPOTENCY_DONE_TTL_SEC = 86_400;
+const IDEMPOTENCY_DONE_TTL_SEC = 86_400;
 
 /** Chave do marcador "concluído" (mesma chave do lock antigo de 24 h). */
 export function idempotencyLockKey(

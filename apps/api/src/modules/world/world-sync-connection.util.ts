@@ -126,7 +126,7 @@ export function claimLastPositionSaveSlot(
   return true;
 }
 
-export async function persistWorldPresenceCoalesced(params: {
+async function persistWorldPresenceCoalesced(params: {
   readonly presence: WorldPresenceStore;
   readonly multiReplicaEnabled: boolean;
   readonly connectionId: string;
@@ -160,7 +160,7 @@ export async function saveLastPositionSafe(params: {
     .catch((error: unknown) => params.onError('last-position save', error));
 }
 
-export async function saveLastPositionCoalesced(params: {
+async function saveLastPositionCoalesced(params: {
   readonly save: (
     mapId: WorldMapId,
     accountId: string,

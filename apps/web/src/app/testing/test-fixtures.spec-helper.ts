@@ -1,5 +1,7 @@
 import type { HttpTestingController } from '@angular/common/http/testing';
 import type { AudioDeckHandle } from '../core/audio/music-player.service';
+import { CHARACTER_HOLOGRAM_MOUNTER } from '../core/engine-ports/avatar-stage.port';
+import { WORLD_SANDBOX_MOUNTER } from '../core/engine-ports/world-sandbox.port';
 import {
   type AccountProfile,
   CHARACTER_INITIAL_PRESETS,
@@ -119,6 +121,16 @@ export function createCharacterSheetFixture(overrides?: Partial<CharacterSheet>)
     ...overrides,
   };
 }
+
+export const UNUSED_HOLOGRAM_MOUNTER_PROVIDER = {
+  provide: CHARACTER_HOLOGRAM_MOUNTER,
+  useValue: () => Promise.reject(new Error('not used')),
+};
+
+export const UNUSED_WORLD_MOUNTER_PROVIDER = {
+  provide: WORLD_SANDBOX_MOUNTER,
+  useValue: () => Promise.reject(new Error('not used')),
+};
 
 export function createSilentAudioDeck(): AudioDeckHandle {
   return {

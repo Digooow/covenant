@@ -19,7 +19,7 @@ import skyShaders from './world-sky-shaders.data.json';
  * mapeada do centro do alerta. Só visual: não arrasta nem fere. O funil vai do chão à base das
  * nuvens baixas (escala visual do céu, não da miniatura).
  */
-export const TORNADO = {
+const TORNADO = {
   SHADER: 'covenantTornadoFunnel',
   MAX_FUNNELS: 4,
   HEIGHT_M: 1_600,

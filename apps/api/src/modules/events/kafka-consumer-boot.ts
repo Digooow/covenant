@@ -1,7 +1,7 @@
 /** Espera antes da segunda tentativa de iniciar o consumer. */
-export const KAFKA_CONSUMER_BOOT_INITIAL_DELAY_MS = 1_000;
+const KAFKA_CONSUMER_BOOT_INITIAL_DELAY_MS = 1_000;
 /** Teto da espera entre tentativas (a espera dobra a cada falha). */
-export const KAFKA_CONSUMER_BOOT_MAX_DELAY_MS = 30_000;
+const KAFKA_CONSUMER_BOOT_MAX_DELAY_MS = 30_000;
 
 export interface KafkaConsumerBootOptions {
   /** Conecta, assina o tópico e roda o consumer. Lança se o broker falhar. */

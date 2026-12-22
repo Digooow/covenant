@@ -20,7 +20,7 @@ export {
 } from './resources/register-devkit-resources.js';
 
 export const MCP_SERVER_NAME = 'covenant-devkit';
-export const MCP_SERVER_VERSION = '0.1.0';
+const MCP_SERVER_VERSION = '0.1.0';
 
 export function createCovenantMcpServer(repoRoot = findRepoRoot()): McpServer {
   const server = new McpServer({

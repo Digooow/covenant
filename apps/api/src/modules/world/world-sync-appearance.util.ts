@@ -18,7 +18,7 @@ import type { WorldSyncConnection } from './world-sync.types';
 
 export type WorldSyncErrorLogger = (operation: string, error: unknown) => void;
 
-export async function safeResolveAppearance(
+async function safeResolveAppearance(
   characters: CharacterRepository,
   accountId: string,
   characterId: string | undefined,
@@ -96,7 +96,7 @@ export async function applyWorldAppearanceUpdate(params: {
   };
 }
 
-export async function readSafeLastPosition(
+async function readSafeLastPosition(
   lastPositions: WorldLastPositionStore,
   mapId: WorldMapId,
   accountId: string,

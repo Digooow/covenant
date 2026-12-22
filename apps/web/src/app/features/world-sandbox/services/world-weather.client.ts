@@ -16,7 +16,7 @@ import {
  * célula do jogador a cada 5 min ou quando ele muda de célula, e mistura as 9 amostras pela
  * posição. Sem resposta, fica com o último clima (ou nenhum, e o céu usa o padrão).
  */
-export const WEATHER_CLIENT = {
+const WEATHER_CLIENT = {
   ENDPOINT: '/api/v1/world/weather',
   CELL_CHECK_MS: 10_000,
 } as const;

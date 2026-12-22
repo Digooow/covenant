@@ -9,7 +9,7 @@ import { type SkyStar, equatorialUnitVector, skyStarCatalog } from '@covenant/sh
 import skyShaders from './world-sky-shaders.data.json';
 
 /** Estrelas reais (MEL-62): ~5.000 pontos que giram com o tempo sideral e a latitude. */
-export const SKY_STARS = {
+const SKY_STARS = {
   SHADER: 'covenantSkyStars',
   FAINTEST_MAG: 6.5,
   BRIGHTEST_MAG: -1.5,

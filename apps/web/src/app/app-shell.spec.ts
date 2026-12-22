@@ -15,6 +15,7 @@ import { ScenarioStore } from './core/stores/scenario.store';
 import { TitleScreenComponent } from './features/title-screen/title-screen.component';
 import { UnderConstructionComponent } from './features/under-construction/under-construction.component';
 import {
+  UNUSED_HOLOGRAM_MOUNTER_PROVIDER,
   createAccountFixture,
   createCharacterSheetFixture,
   createSilentAudioDeck,
@@ -29,6 +30,12 @@ function mountShellApp() {
   return fixture;
 }
 
+async function visit(fixture: ReturnType<typeof TestBed.createComponent<App>>, url: string) {
+  await TestBed.inject(Router).navigateByUrl(url);
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
+
 function setInputValue(input: HTMLInputElement, value: string): void {
   input.value = value;
   input.dispatchEvent(new Event('input'));
@@ -39,7 +46,12 @@ describe('Covenant Shell', () => {
     resetBrowserPreferencesState();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        UNUSED_HOLOGRAM_MOUNTER_PROVIDER,
+      ],
     }).compileComponents();
   });
 
@@ -48,15 +60,12 @@ describe('Covenant Shell', () => {
   });
 
   it('renders Start Screen without HUD topbar on / and mounts HUD on /inicio', async () => {
-    const router = TestBed.inject(Router);
     const httpMock = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     flushInitialRequests(httpMock);
 
-    await router.navigateByUrl('/');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await visit(fixture, '/');
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.hud-topbar')).toBeNull();
@@ -65,9 +74,7 @@ describe('Covenant Shell', () => {
       'Ao minimizar: Parar',
     );
 
-    await router.navigateByUrl('/inicio');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await visit(fixture, '/inicio');
 
     expect(compiled.querySelector('.hud-topbar')).not.toBeNull();
     expect(compiled.querySelector('.hud-brand')?.getAttribute('href')).toBe('/inicio');
@@ -110,9 +117,7 @@ describe('Covenant Shell', () => {
     const router = TestBed.inject(Router);
     const fixture = mountShellApp();
 
-    await router.navigateByUrl('/personagem');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await visit(fixture, '/personagem');
 
     expect(router.url).toBe('/personagem');
     const compiled = fixture.nativeElement as HTMLElement;
@@ -128,11 +133,8 @@ describe('Covenant Shell', () => {
   });
 
   it('manages scenarios, auto-rotation, and hardware quality from the topbar Settings menu', async () => {
-    const router = TestBed.inject(Router);
     const fixture = mountShellApp();
-    await router.navigateByUrl('/inicio');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await visit(fixture, '/inicio');
 
     const compiled = fixture.nativeElement as HTMLElement;
     const scenarioStore = TestBed.inject(ScenarioStore);
@@ -191,9 +193,7 @@ describe('Covenant Shell', () => {
 
     const fixture = mountShellApp();
 
-    await router.navigateByUrl('/inicio');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await visit(fixture, '/inicio');
 
     const compiled = fixture.nativeElement as HTMLElement;
     const ucFixture = TestBed.createComponent(UnderConstructionComponent);
@@ -411,9 +411,7 @@ describe('Covenant Shell', () => {
     fixture.detectChanges();
     flushInitialRequests(TestBed.inject(HttpTestingController));
 
-    await router.navigateByUrl('/combate');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await visit(fixture, '/combate');
 
     expect(router.url).toBe('/combate');
     const compiled = fixture.nativeElement as HTMLElement;

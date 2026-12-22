@@ -1,127 +1,122 @@
 # 31 — Auditoria do Projeto (custos, gargalos, tokens e infraestrutura)
 
-> Auditoria feita em 2026-12-10, depois do susto com os minutos do GitHub Actions. Objetivo: achar tudo que gasta dinheiro, tempo ou tokens à toa e corrigir o que der sem risco. Cada item tem severidade, evidência, economia estimada e situação.
+> Auditoria original feita em `2026-12-10` (depois do susto com os minutos do GitHub Actions), revista em `2026-12-18` (inclusão dos 74 achados da auditoria externa) e **reconciliada integralmente em `2026-12-22`** contra a `main`. Cada item traz severidade, evidência atual, economia estimada e situação real.
 >
 > **Severidade:** 🔴 Alta (custo real ou risco de queda) · 🟠 Média · 🟢 Baixa.
-> **Situação:** ✅ Corrigido neste PR · ✔️ Já corrigido antes · ❓ Decisão do Rodrigo · 📋 Pendente (dá para fazer depois, sem decisão).
+> **Situação:** ✅ Corrigido na `main` · ✔️ Corrigido em PR anterior · ❓ Decisão ou acesso externo do Rodrigo · ℹ️ Mantido de propósito / superado por decisão.
 >
-> **Atualização de 2026-12-20:** para a auditoria técnica completa de código, concorrência, leaks WebGL, CI/deploy, código morto e plano de prevenção (`MEL-49` a `MEL-56`), consulte [`docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md`](33-auditoria-tecnica-e-prevencao-de-defeitos.md). Os itens da tabela abaixo referentes aos PRs `#70`, `#74–#77`, `disconnectSockets`, `FOR UPDATE` e `assets/krita-imagens/` já foram incorporados ou superados na `main` (reconciliação listada em `MEL-56`).
->
-> **Atualização de 2026-12-18:** CI-3 e o tamanho do `docs/14` (TOK-1) foram revistos contra a `main`, e a seção [Auditoria externa de 2026-12](#auditoria-externa-de-2026-12-74-achados) traz o status dos 74 achados da auditoria de código feita com o Antigravity.
+> **Documentos complementares:** para a auditoria técnica completa de código, concorrência, leaks WebGL, CI/deploy e plano anti-defeitos IA (`MEL-49` a `MEL-56`), consulte [`docs/33-auditoria-tecnica-e-prevencao-de-defeitos.md`](33-auditoria-tecnica-e-prevencao-de-defeitos.md) e [`docs/34-plano-prevencao-defeitos-ia.md`](34-plano-prevencao-defeitos-ia.md). As pendências mais recentes da auditoria de `2026-12-21` (`MEL-63` a `MEL-67`) vivem em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
 
 ## Resumo
+
+**Reconciliação `2026-12-22`:** **zero** itens de código sem decisão seguem abertos nesta lista. Todos os 8 itens que estavam "em PR aberto" em `2026-12-18` foram mergeados na `main`, todos os achados técnicos corrigíveis sem decisão foram concluídos (incluindo os últimos resíduos corrigidos nesta entrega: `account_delete_fail` e `family_auth` no Redis/LGPD, `inject(DOCUMENT)` em `scenario.store.ts`, desacoplamento de `core/engine-ports` para `app.config.ts`, remoção de `45` `export`s internos sem uso externo e recompactação do `docs/14` de `723,7 KB` para `110,7 KB`). Os itens restantes marcados com `❓` dependem exclusivamente de **decisão de produto/custo** ou de **acesso a painéis externos** (Azure, GitHub Settings, Neon, Upstash, R2/S3).
 
 | # | Item | Sev. | Economia estimada | Situação |
 | :-- | :-- | :-: | :-- | :-: |
 | INF-1 | Outbox consulta o Postgres a cada 750 ms, 24h por dia | 🔴 | Neon dormindo quando ninguém joga; evita estourar 100 CU-h do plano grátis | ✅ |
 | INF-2 | Container App da Azure com `minReplicas=1` | 🔴 | Até ~US$ 10–35/mês do crédito de estudante | ❓ |
 | INF-3 | Sem alertas de cota/gasto em nenhum serviço | 🔴 | Evita repetir o caso dos minutos do Actions | ❓ |
-| INF-4 | Sonda `/health/ready` toca Postgres e Redis | 🔴 | Monitor Better Stack (3 min) impedia o Neon de dormir: ~100% do mês ligado | ✅ (código) |
+| INF-4 | Sonda `/health/ready` toca Postgres e Redis | 🔴 | Better Stack trocado para `/health/live` (`2026-12-21`) + código ocioso | ✅ (falta conferir Azure) |
 | INF-5 | Presença do mundo grava no Redis a cada 500 ms por jogador | 🟠 | Cota grátis do Upstash (500 mil/mês) dá ~70 h de jogador andando | ❓ |
-| INF-6 | Imagem Docker da API levava 150 MB de música | 🟠 | Imagem ~150 MB menor: push, pull e partida a frio mais rápidos | ✅ |
+| INF-6 | Imagem Docker da API levava 150 MB de música e 21 MB de modelos | 🟠 | Imagem ~171 MB menor (`apps/web/public` inteiro fora do build Docker) | ✅ |
 | INF-7 | Deploy da API reconstruía a imagem sem cache | 🟢 | ~1 min por deploy da API | ✅ |
 | INF-8 | ACR sem limpeza de imagens antigas | 🟠 | Armazenamento do ACR cresce a cada deploy | ❓ |
-| INF-9 | `S3_ENABLED=false` em produção (livros dão 503) | 🟠 | Funcionalidade, não custo | ❓ |
+| INF-9 | `S3_ENABLED=false` em produção (livros dão 503) | 🟠 | Funcionalidade (`MEL-20`), depende de bucket R2/S3 e segredos | ❓ |
 | CI-1 | CI duplicado, sem cache, docs rodando CI inteiro | 🔴 | ~25–30% dos minutos | ✔️ PR 34 |
 | CI-2 | CodeQL em todo push de PR (~3,3 min) | 🟠 | ~400 min/mês | ❓ |
-| CI-3 | Deploy não espera o CI | 🟠 | Evita publicar código quebrado | ✔️ `workflow_run` + PR 72 |
-| CI-4 | Pushes diretos na `main` | 🟠 | 48 de 57 pushes na `main` falharam no CI | ❓ |
-| CI-5 | `npm ci` repetido em 3–4 jobs (~50 s cada) | 🟢 | ~2–3 min por PR | 📋 |
-| CI-6 | SBOM e testes unitários de todas as áreas em todo PR | 🟢 | ~0,5–1 min por PR | 📋 |
-| REP-1 | 38 músicas MP3 (`37× ~192 kbps`, `1× 320 kbps` = `149,75 MB`) | 🔴 | Tirar do Git/Pages via Cloudflare R2 (10 GB grátis, egress `$0`; exige cartão) | ➡️ R2 (`MEL-20`) |
-| REP-2 | Histórico do Git com 69 MB de arquivos já apagados | 🟢 | Clone mais rápido | ❓ |
-| REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Menos edição em 3 lugares | ✅ `scripts/sync-skills.mjs` (`skills:sync` / `skills:check`) |
-| TOK-1 | `docs/14` com ~95 KB após compactação das tabelas (antes 665 KB; ~106 KB em 2026-12-18); histórico anual ainda extenso | 🟠 | ~140 mil tokens economizados vs. antes; ainda pode ser enxugado para resumo | ✅ Compactado |
-| TOK-2 | Leitura obrigatória de CLAUDE (14,7 KB) + AGENTS (14,0 KB) + ARCHITECTURE (27,6 KB) | 🟠 | ~14 mil tokens por thread | ❓ |
-| TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills `sonarqube-*` (existem no nível global do agente, não no repo) | 🟢 | Documentação esclarecida no doc 21 | ✅ Esclarecido |
-| TOK-4 | `verify:push` roda tudo (build, Playwright, Docker) em todo push | 🟠 | Vários minutos por push nas threads | 📋 |
-| QG-1 | Sonar Free: 44.803 linhas de 47.500 do teto local (`**/*.html` já excluído; medido em 2026-12-10) | 🟠 | Sobravam 2.697 linhas; medir de novo | ❓ |
+| CI-3 | Deploy não espera o CI | 🟠 | Publica apenas após `CI` verde de `push` na `main` do próprio repo | ✔️ `workflow_run` + PR 72 + `MEL-63` |
+| CI-4 | Pushes diretos na `main` | 🟠 | Branch protection / fluxo sempre via PR | ❓ |
+| CI-5 | `npm ci` repetido em 2 jobs (`verify` e `integration-e2e`) | 🟢 | Já usa `cache: 'npm'`; cache de `node_modules` exige medição | ❓ |
+| CI-6 | SBOM e testes unitários de todas as áreas em todo PR | 🟢 | ~0,5–1 min por PR (exige aprovação para reduzir cobertura/SBOM no PR) | ❓ |
+| REP-1 | 38 músicas MP3 (`149,75 MB`, `107,5 min`) em `apps/web/public` | 🔴 | Tirar do Git/Pages via Cloudflare R2 (`MEL-20`; exige cartão/bucket) | ❓ R2 (`MEL-20`) |
+| REP-2 | Histórico `.git` com arquivos apagados e 4 packs sem `.idx` local | 🟢 | `size-pack: 425,54 MiB`; `garbage: 283,15 MiB` (sem `.idx` local) | ❓ |
+| REP-3 | Skills triplicadas em `.claude/`, `.agents/`, `.gemini/` | 🟢 | Fonte única em `.agents/skills/` + `skills:sync` / `skills:check` | ✅ |
+| TOK-1 | `docs/14` havia re-inflado para `723,7 KB` (padding de tabela) | 🟠 | Recompactado para **`110,7 KB`** (`-613 KB`, `~150 mil` tokens por leitura) | ✅ Compactado |
+| TOK-2 | Leitura obrigatória de CLAUDE (`15,0 KB`) + AGENTS (`14,0 KB`) + ARCHITECTURE (`27,8 KB`) | 🟠 | ~14 mil tokens por thread | ❓ |
+| TOK-3 | AGENTS/ARCHITECTURE/doc 21 citam skills `sonarqube-*` globais | 🟢 | Esclarecido no doc 21 §4 | ✅ Esclarecido |
+| TOK-4 | `verify:push` rodava tudo mesmo mudando só uma área | 🟠 | Filtragem por área ativa via `scripts/verify-push-filter.mjs` | ✅ |
+| QG-1 | Teto de 50.000 LOC do SonarCloud Free | 🟠 | Repo e SonarCloud tornados **públicos** (`MEL-49`); `56.270` LOC sem teto | ✅ |
 
 ## Infraestrutura
 
 ### INF-1 — Outbox acordando o banco 24h por dia 🔴 ✅
 
-- **Evidência:** `OutboxRelayService` consultava `OutboxEvent` a cada 750 ms mesmo sem ninguém usando o site (~3,4 milhões de consultas por mês). O Neon só desliga o computador depois de 5 min sem atividade, então nunca desligava. O plano grátis do Neon dá 100 CU-h por mês (~400 h a 0,25 CU); um mês tem 730 h, então o banco seria suspenso perto do dia 17 até o mês seguinte. Também mantinha a réplica da Azure acima do limite de "ociosa" (0,01 vCPU), cobrando na tarifa ativa.
-- **Correção:** `OutboxPollSchedule` mantém 750 ms enquanto há tráfego (janela de 60 s após qualquer requisição HTTP, fora `/health`) e, sem tráfego, dobra o intervalo até 10 min. O `OutboxActivityMiddleware` acorda o relay na hora quando chega uma requisição, então o e-mail de OTP continua saindo em menos de 1 s.
-- **Correção 2 (`MEL-42`, 2026-12-16):** o teto de 10 min ainda deixava o Neon ligado cerca de metade do tempo (acorda, fica 5 min ativo, dorme 5 min, acorda de novo). Agora o relay entra em repouso depois de ~6 min de buscas vazias e só volta com tráfego real. O middleware virou o `ApiActivityMiddleware` (em `common/middleware`), que marca o `AppActivityTracker` compartilhado.
-- **Falta:** conferir no painel do Neon (Usage → Compute) se as horas caem nos dias seguintes. Se a Azure sondar `/health/ready`, ver INF-4.
+- **Evidência:** `OutboxRelayService` consultava `OutboxEvent` a cada 750 ms mesmo sem ninguém usando o site (~3,4 milhões de consultas/mês), impedindo o *scale-to-zero* do Neon (5 min sem atividade).
+- **Correção:** `OutboxPollSchedule` mantém 750 ms com tráfego e entra em repouso após ~6 min de buscas vazias (`MEL-42`, `2026-12-16`), acordando imediatamente pelo `AppActivityTracker` compartilhado (`ApiActivityMiddleware` em `common/middleware`, fora de `/health`).
+- **Acompanhamento (`MEL-42`):** monitorar no painel do Neon (`Usage → Compute`) após a troca do Better Stack para `/health/live`; leitura de `2026-12-21` já confirmou suspensão automática após fechar o jogo (`9h23m` e `2h48m` seguidas em `idle`).
 
 ### INF-2 — Azure Container Apps sempre ligado 🔴 ❓
 
-- **Evidência:** `docs/10` registra `minReplicas=1`. A Azure dá 180 mil vCPU-s e 360 mil GiB-s grátis por mês; uma réplica de 0,5 vCPU / 1 GiB ligada o mês todo usa ~1,3 milhão vCPU-s e ~2,6 milhões GiB-s. Parada (ociosa) custa por volta de US$ 10/mês; em tarifa ativa (Kafka e polling deixam a CPU acima de 0,01) chega perto de US$ 35/mês, tirado dos US$ 100 do Azure for Students.
-- **Opções:** (a) `minReplicas=0`: custo quase zero sem jogadores, mas a primeira visita espera a API subir (~10–20 s) e o Kafka reconecta; (b) manter 1 e reduzir CPU/memória ao mínimo; (c) manter como está.
-- **Precisa:** o Rodrigo conferir em Azure → Cost Management quanto do crédito já foi e o tamanho da réplica.
+- **Evidência:** `docs/10` registra `minReplicas=1`. Uma réplica de 0,5 vCPU / 1 GiB ligada o mês todo excede a cota grátis mensal da Azure (US$ 10–35/mês do crédito de estudante).
+- **Opções:** (a) `minReplicas=0` (cold start de ~10–20 s); (b) manter 1 e reduzir CPU/memória ao mínimo; (c) manter como está.
+- **Precisa:** decisão e verificação em Azure → Cost Management.
 
 ### INF-3 — Nenhum alerta de cota 🔴 ❓
 
-- **Evidência:** o gasto do Actions só foi notado com 90% da cota. Não há alerta configurado em nenhum painel (não é algo que o código veja).
-- **Recomendação (10 min no navegador):** GitHub → Billing → limite de gasto US$ 0 e e-mail em 75%/90%; Azure → Cost Management → Budget com alerta em 50% e 80% do crédito; Neon, Upstash e Aiven → e-mails de uso; Resend → alerta de cota.
+- **Evidência:** não há alerta configurado via código em nenhum painel externo.
+- **Recomendação (10 min no navegador):** GitHub → Billing (limite US$ 0 e e-mail em 75%/90%); Azure → Cost Management → Budget (50% e 80%); Neon, Upstash e Aiven → e-mails de uso; Resend → alerta de cota.
 
-### INF-4 — Sonda de prontidão mantendo o Neon acordado 🔴 ✅ (código)
+### INF-4 — Sonda de prontidão mantendo o Neon acordado 🔴 ✅
 
-- **Evidência:** `/health/ready` roda `SELECT 1` no Postgres e `PING` no Redis. Se a Azure estiver sondando esse caminho a cada 10 s, o Neon nunca dorme e são ~260 mil comandos Redis por mês (metade da cota grátis do Upstash).
-- **Achado (`MEL-42`, 2026-12-16):** o monitor do Better Stack ([doc 22 §3.1](22-observabilidade-em-producao-uso-e-painel-admin.md#31-decisões-de-infraestrutura-aplicadas-mel-08-infra)) chama `/health/ready` a cada 3 min. Como o Neon só suspende após 5 min sem consultas, esse `SELECT 1` mantinha o banco ligado o mês inteiro, sozinho: é a fonte dominante do alerta de 80,2 CU-h.
-- **Correção no código:** `InfraProbesService.checkPostgres()` só roda o `SELECT 1` quando houve tráfego real nos últimos 4 min (`DATABASE_WARM_WINDOW_MS`, abaixo dos 5 min do Neon) ou quando a última sonda falhou. Fora disso, repete o último resultado saudável com `detail: 'idle: scale-to-zero, last probe up'`. A própria sonda não conta como tráfego, então um monitor externo não consegue manter o banco acordado. Logo após o boot a sonda é real, o que mantém o teste de fumaça do `deploy.yml`. Redis e Kafka continuam sondados a cada chamada.
-- **Recomendação que continua valendo:** apontar o Better Stack e as sondas da Azure (se existirem) para `/health/live`, que não toca em nada. Precisa de acesso aos painéis.
+- **Correção no código (`MEL-42`, `2026-12-16`):** `InfraProbesService.checkPostgres()` só roda `SELECT 1` com tráfego real nos últimos 4 min (`DATABASE_WARM_WINDOW_MS`) ou após falha; fora disso retorna `idle: scale-to-zero, last probe up`.
+- **Correção externa (`2026-12-21`):** monitor do **Better Stack** trocado para `https://covenant-game.pages.dev/health/live`.
+- **Resta (opcional):** conferir nos painéis da Azure se existe alguma sonda interna apontando para `/health/ready` e movê-la para `/health/live`.
 
 ### INF-5 — Presença do mundo no Redis a cada 500 ms 🟠 ❓
 
-- **Evidência:** `WORLD_SYNC_LIMITS.PRESENCE_PERSIST_INTERVAL_MS = 500`. Cada jogador andando grava pelo menos 2 vezes por segundo (7.200+/h). Com 500 mil comandos grátis por mês, isso cobre ~70 h de um jogador andando, menos com vários.
-- **Opções:** subir para 2 s (o TTL de presença é 45 s, então não muda a sensação), ou ativar o pay-as-you-go do Upstash (US$ 0,20 a cada 100 mil comandos). Mexe no jogo multiplayer, por isso fica para decisão.
+- **Evidência:** `WORLD_SYNC_LIMITS.PRESENCE_PERSIST_INTERVAL_MS = 500` (`packages/shared/src/schemas/world-sync.schemas.ts`). Cada jogador andando grava ≥2×/s (`7.200+/h`); nos 500 mil comandos grátis/mês do Upstash, dá ~70 h de um jogador andando.
+- **Opções:** subir para `2000` ms (TTL de presença é 45 s) ou ativar pay-as-you-go no Upstash (US$ 0,20 / 100 mil comandos). Aguarda decisão de produto/custo.
 
-### INF-6 — Música dentro da imagem da API 🟠 ✅
+### INF-6 — Música e modelos 3D dentro da imagem da API 🟠 ✅
 
-- **Evidência:** o `api.Dockerfile` copia `apps/web/public/assets/game`, que tem 150 MB de MP3. A API só usa modelos e texturas (Devkit/MCP), nunca o áudio.
-- **Correção:** `.dockerignore` exclui `apps/web/public/assets/game/audio`. Teste em `scripts/ci-workflow-budget.spec.mjs`.
-- **Complemento (2026-12-17):** os modelos 3D e as texturas (~21 MB) também saíram da imagem, junto com toda a pasta `apps/web/public`. O `DevkitAgentModule`, único que lia esses arquivos, agora só sobe com `DEVKIT_AGENT_ENABLED=true`.
+- **Correção:** `.dockerignore` exclui `apps/web/public/assets/game/audio` (~150 MB) e toda a pasta `apps/web/public` (incluindo ~21 MB de modelos/texturas); `DevkitAgentModule` só sobe com `DEVKIT_AGENT_ENABLED=true`. Teste em `scripts/ci-workflow-budget.spec.mjs`.
 
 ### INF-7 — Deploy sem cache de camadas 🟢 ✅
 
-- **Evidência:** o passo "Build & Push" do deploy levava ~110 s, reconstruindo tudo, embora o CI já guarde cache das camadas.
-- **Correção:** o deploy usa `docker/build-push-action` com `cache-from: type=gha,scope=api-image`, o mesmo cache do CI.
+- **Correção:** `deploy.yml` usa `docker/build-push-action` com `cache-from: type=gha,scope=api-image`.
 
 ### INF-8 — ACR acumulando imagens 🟠 ❓
 
-- Cada deploy envia `covenant-api:<sha>` e `:latest`, sem limpeza. Recomendação: tarefa de limpeza do ACR (`az acr run --cmd "acr purge --filter 'covenant-api:.*' --ago 14d --keep 5"` agendada). Precisa de acesso à Azure.
+- Cada deploy envia `covenant-api:<sha>` e `:latest`. Recomendação: tarefa agendada `az acr run --cmd "acr purge --filter 'covenant-api:.*' --ago 14d --keep 5"`. Precisa de acesso à Azure.
 
 ### INF-9 — Armazenamento de arquivos desligado 🟠 ❓
 
-- Produção roda com `S3_ENABLED=false`, então a Biblioteca de livros responde 503. Ligar o Cloudflare R2 (10 GB grátis, sem custo de saída) resolve; precisa de conta e segredos.
+- Produção roda com `S3_ENABLED=false`, deixando `/api/v1/books` em `503`. Ligar Cloudflare R2 (`10 GB` grátis, egress `$0`) resolve (`MEL-20`). Depende de conta, cartão e segredos.
 
 ## CI/CD
 
-- **CI-1 ✔️:** PR 34 cortou execução dupla, cancela execuções antigas, ignora mudanças só de docs, cacheia o Docker e só testa/publica a área mexida.
-- **CI-2 ❓ CodeQL:** ~3,3 min por execução e foi o 2º maior gasto (447 min em 8 dias). Opção: rodar só quando o PR abre ou muda código de `apps/`/`packages/` e uma vez por semana.
-- **CI-3 ✔️ Deploy sem esperar CI:** o `deploy.yml` agora dispara por `workflow_run` e só publica quando o CI da `main` termina com sucesso (ou por `workflow_dispatch`). Desde o PR 72, o CI do merge na `main` roda os gates completos em vez de pular os testes já feitos no PR.
-- **CI-4 ❓ Pushes diretos na `main`:** os commits grandes feitos direto na `main` rodam o CI inteiro e o deploy, e foram a maior parte das falhas. Opção: sempre via PR (ou proteção de branch).
-- **CI-5 📋:** cachear `node_modules` pelo hash do `package-lock.json` e pular o `npm ci` quando bater (~1,2 GB; ganho real precisa ser medido).
-- **CI-6 📋:** gerar o SBOM só na `main`/semanal e pular os testes unitários da área que não mudou.
+- **CI-1 ✔️:** PR 34 cortou execução dupla, cancela runs antigos, ignora mudanças só de docs, cacheia Docker e detecta áreas alteradas.
+- **CI-2 ❓ CodeQL:** roda em todo `push`/`pull_request` no job `sast` (~3,3 min/run). Reduzir frequência (ex.: abertura de PR + semanal) altera o rigor de segurança e depende de decisão do Rodrigo.
+- **CI-3 ✔️ Deploy esperando CI:** `deploy.yml` dispara por `workflow_run` somente após `CI Verification` verde de `push` na `main` do próprio repositório (`MEL-63`, `5903238`), ou via `workflow_dispatch`.
+- **CI-4 ❓ Pushes diretos na `main`:** exige branch protection / fluxo obrigatório via PR no GitHub Settings.
+- **CI-5 ❓ Cache de `node_modules`:** `ci.yml` já usa `cache: 'npm'` e executa `npm ci` apenas em 2 jobs (`verify` e `integration-e2e`). Trocar por cache direto de `node_modules` pode trazer instabilidade; só fazer após medição.
+- **CI-6 ❓ SBOM e suíte unitária em todo PR:** gerar SBOM só na `main`/semanal ou pular testes de áreas intocadas economiza ~0,5–1 min/PR, mas reduz cobertura preventiva no PR; aguarda decisão do Rodrigo.
 
 ## Repositório e assets
 
-- **REP-1 ➡️ Cloudflare R2 (`MEL-20`):** medição real via `ffprobe` (`2026-12-21`) mostra **38 faixas = `149,75 MB` / `107,5 min`** (`37× ~192 kbps` e `1× 320 kbps`, `mus_screen_title-theme.mp3`). Em vez de Git LFS (não reduz download do jogador), a direção aprovada é servir via **Cloudflare R2** (10 GB grátis, `1M` Class A, `10M` Class B, egress `$0`; exige cartão cadastrado) com domínio customizado + cache CDN, mantendo os MP3s locais até a criação do bucket e upload.
-- **REP-2 ❓ Histórico:** `.git` tem 231 MB, 69 MB deles de arquivos já apagados (ex.: `espadachim01.png` com 11 MB). Limpar exige reescrever o histórico (destrutivo); não recomendo agora. Para o futuro, Git LFS para áudio e artes grandes.
-- **REP-3 ✅ Skills sincronizadas por script:** `scripts/sync-skills.mjs` (`npm run skills:sync` / `npm run skills:check`) adota `.agents/skills/` como fonte única e espelha para `.claude/skills/` e `.gemini/skills/` (corrigindo os 17 arquivos ausentes em `.gemini/skills/`, ignorando `__pycache__`/`.pyc`).
+- **REP-1 ❓ Cloudflare R2 (`MEL-20`):** medição real via `ffprobe` (`2026-12-21`) mostra **38 faixas MP3 = `149,75 MB` / `107,5 min`** (`37× ~192 kbps` e `1× 320 kbps`, `mus_screen_title-theme.mp3`); `apps/web/public` totaliza **`178,77 MB`**. Decisão tomada: migrar áudio para **Cloudflare R2** (`10 GB` grátis, egress `$0`; exige cartão), mantendo MP3s locais até criação do bucket e upload.
+- **REP-2 ❓ Histórico `.git`:** `git count-objects -vH` em `2026-12-22` mostra `size-pack: 425,54 MiB` e `garbage: 4` packs sem `.idx` (`283,15 MiB` locais, fora do remoto). Reescrever histórico é destrutivo; limpeza dos arquivos órfãos locais (`git gc`) só deve ser feita se o Rodrigo pedir.
+- **REP-3 ✅ Skills sincronizadas por script:** `scripts/sync-skills.mjs` (`npm run skills:sync` / `npm run skills:check`, integrado ao `verify:push`) adota `.agents/skills/` como fonte única e espelha para `.claude/skills/` e `.gemini/skills/`.
 
 ## Tokens e fluxo das threads
 
-- **TOK-1 ✅ `docs/14` compactado:** tinha crescido até `664,7 KB` devido ao padding de tabelas; foi compactado para `~95 KB` mantendo o changelog íntegro (em 2026-12-18 está com `~106 KB`). Se continuar crescendo, mover o histórico de 2026 para `docs/14-arquivo-2026.md` reduz para ~10 KB.
-- **TOK-2 ❓ Leitura obrigatória:** `CLAUDE.md` (`14,7 KB`, carregado automaticamente), `AGENTS.md` (`14,0 KB`) e `ARCHITECTURE.md` (`27,6 KB`) somam `~56 KB` (`~14 mil` tokens por thread). Proposta: `CLAUDE.md` curto como índice, `AGENTS.md` como único livro de regras e exemplos longos lidos só sob demanda.
-- **TOK-3 ✅ Skills globais:** `sonarqube-clean-code` e `sonarqube-quality-gate` residem no perfil global do agente (`~/.gemini/config/skills/`), não em `.agents/skills/` do repositório; o [doc 21 §4](21-qualidade-de-codigo-sonarqube-e-regras.md#4-skills-preventivas-para-agentes-de-ia) já esclarece essa distinção.
-- **TOK-4 📋 `verify:push` pesado:** todo push roda build web, Playwright, auditoria de UI e build Docker, mesmo mudando só a API ou só docs, e o CI repete tudo. Proposta: usar o mesmo `scripts/ci-changed-areas.mjs` no pre-push para rodar só a área mexida.
+- **TOK-1 ✅ `docs/14` recompactado (`2026-12-22`):** havia re-inflado para **`723,7 KB`** por causa de *padding* automático em tabelas Markdown (linhas com até `13.269` caracteres); foi recompactado sem alterar nenhum conteúdo de célula para **`110,7 KB`** (**`-613 KB` / `-84,7%`**, economizando `~150 mil` tokens por leitura). Evitar rodar formatadores que adicionem padding de tabela em `docs/14`. Se voltar a crescer, arquivar entradas antigas em `docs/archive/`.
+- **TOK-2 ❓ Leitura obrigatória:** `CLAUDE.md` (`15,0 KB`), `AGENTS.md` (`14,0 KB`) e `docs/ARCHITECTURE.md` (`27,8 KB`) somam `~56,8 KB` (`~14 mil` tokens por thread). Enxugar `CLAUDE.md` para índice curto e manter exemplos longos sob demanda aguarda decisão.
+- **TOK-3 ✅ Skills globais:** `sonarqube-clean-code` e `sonarqube-quality-gate` residem no perfil global do agente (`~/.gemini/config/skills/`), conforme esclarecido em [`docs/21 §4`](21-qualidade-de-codigo-sonarqube-e-regras.md#4-skills-preventivas-para-agentes-de-ia).
+- **TOK-4 ✅ `verify:push` filtrado por área:** [`scripts/verify-push-filter.mjs`](../scripts/verify-push-filter.mjs), acoplado a [`scripts/run-verify-suite.mjs`](../scripts/run-verify-suite.mjs), usa [`scripts/ci-changed-areas.mjs`](../scripts/ci-changed-areas.mjs) para rodar apenas as etapas das áreas alteradas (com cache por *tree SHA*).
 
 ## Qualidade
 
-- **QG-1 ❓ Teto do Sonar:** em 2026-12-20 (`docs/33`/`docs/34`), `npm run audit:sonar:loc` chegou a **`49.598 / 49.600`** antes da remoção dos shims e código morto (`ensureBucketsExist`), muito acima dos `44.803 / 47.500` de 2026-12-10. Opções com prós/contras em [`docs/34-plano-prevencao-defeitos-ia.md`](34-plano-prevencao-defeitos-ia.md#5-decisões-do-responsável).
-- **Desempenho do mundo:** `MEL-27` (laboratório `PerfHUD` + `perf:world`) e `MEL-26` (Fases 1–5 do [doc 29](29-plano-desempenho-do-mundo-3d.md)) concluídos em `2026-12-13` (restam `MEL-28` e `MEL-29`).
+- **QG-1 ✅ Teto do SonarCloud removido:** o repositório (`Digooow/covenant`) e o projeto SonarCloud foram tornados **públicos** (`MEL-49`). Em `2026-12-22`, `npm run audit:sonar:loc` reporta **`56.270` LOC** sem teto de `50.000` (trava opcional via `SONAR_ENFORCE_LOC_BUDGET=true`), e `npm run audit:sonar` está verde (**Quality Gate OK, 0 issues, 0 hotspots, 0% duplicação**).
+- **Desempenho do mundo:** `MEL-27` (`PerfHUD` + `perf:world`), `MEL-26` (Fases 1–5 do [doc 29](29-plano-desempenho-do-mundo-3d.md)), `MEL-59` (horizonte planetário de `10 km` + curvatura + zero neblina) e otimizações sem perdas (`4fcd7cf`) concluídos; restam `MEL-28` e `MEL-29`.
 
 ## Auditoria externa de 2026-12 (74 achados)
 
-> Auditoria de código feita com o Antigravity e conferida contra a `main` em 2026-12-18, às 01:00 UTC (commit `8bb7bf9`, merge do #72). Nessa hora os PRs #70 e #73 a #77 ainda estavam abertos; quando forem mergeados, os itens da tabela "Em PR aberto" passam para "Corrigido na `main`". A gravidade é a leitura de 2026-12-18, não a da auditoria.
+> Auditoria original conferida em `2026-12-18` (commit `8bb7bf9`) e **re-auditada em `2026-12-22` contra a `main`**. Os 8 itens que estavam em PR aberto foram incorporados, e todos os itens de código corrigíveis sem decisão foram encerrados.
 
-**Resumo:** 20 corrigidos na `main`, 8 em PR aberto, 35 abertos e 11 errados, desatualizados ou mantidos de propósito. Os 6 críticos já estão na `main`: bypass do 2FA (#60), proxy WebSocket (#65), ordem do limitador de taxa (#62), stores sem limpeza no logout (#63), vazamento de VRAM (#66) e CI pulado no merge (#72).
+**Resumo atualizado (`2026-12-22`):** **54** corrigidos na `main` (20 anteriores + 8 dos ex-PRs abertos + 26 dos antigos abertos), **1** em aberto por decisão de assets/R2 (`REP-1`), **1** em aberto por decisão de dependências offline dos scripts Blender, **1** em acompanhamento de refatoração estrutural (`MEL-41`, sem fragmentar artificialmente), **1** aguardando decisão sobre `pickBiome`/`hexCorner`/`hexNeighbor` (API de domínio `@covenant/shared`) e **16** errados, desatualizados ou mantidos de propósito (11 anteriores + 5 reconciliados). Zero críticos e zero altos em aberto.
 
-### Corrigido na `main` (20)
+### Corrigido na `main` — lote original (20)
 
 | Achado | Gravidade | Onde |
 | :-- | :-: | :-- |
@@ -146,76 +141,81 @@
 | `cycleScenario`, `scenarios` e `cyclePreference` sem uso | Baixa | #69 |
 | `CHARACTER_STARTING_LEVEL`, `CHILLING_TRACK_IDS` e `BATTLE_TRACK_IDS` sem uso | Baixa | #69 |
 
-### Em PR aberto (8)
+### Incorporados dos antigos PRs abertos (8/8 ✅)
 
-| Achado | Gravidade | PR |
+| Achado | Gravidade | Situação na `main` (`2026-12-22`) |
 | :-- | :-: | :-- |
-| Enumeração de contas e passkeys em `passkeys/login/options` | Média | #70 (ID falso fixo por e-mail) |
-| Falta `@@unique([accountId, provider])` e o `P2002` vira 500 | Média | #74 (o Neon não tem duplicados, conferido em 2026-12-17) |
-| Índices faltando em `RefreshToken`, `OutboxEvent` e `Book.authorCharacterId` | Média | #74 |
-| WebSocket sem Redis adapter para várias réplicas | Média | #75 (desligado por padrão) |
-| Rota duplicada `/api/v1/system/telemetry`, com guarda mais fraca e sem MFA | Média | #76 |
-| Devkit com indexação RAG no boot da API de produção | Média | #77 (desliga por padrão; o código do RAG não muda) |
-| Tópico Kafka `WORLD_PRESENCE` publicado sem consumidor | Baixa | #76 |
-| 20 MB de modelos 3D dentro da imagem Docker da API | Baixa | #77 |
+| Enumeração de contas e passkeys em `passkeys/login/options` | Média | ✅ `passkey-webauthn.util.ts` + `passkey-login-decoy.spec.ts` |
+| Falta `@@unique([accountId, provider])` e o `P2002` vira 500 | Média | ✅ `schema.prisma` + `account-oauth.repository.ts` |
+| Índices faltando em `RefreshToken`, `OutboxEvent` e `Book.authorCharacterId` | Média | ✅ Todos presentes em `schema.prisma` |
+| WebSocket sem Redis adapter para várias réplicas | Média | ✅ `WS_REDIS_ADAPTER` + `redis-io.adapter.ts` (`MEL-18`) |
+| Rota duplicada `/api/v1/system/telemetry` | Média | ✅ Removida (`0` ocorrências em `apps/api/src`) |
+| Devkit com indexação RAG no boot da API de produção | Média | ✅ `DEVKIT_AGENT_ENABLED=false` por padrão + fora de `onModuleInit` (`MEL-53`) |
+| Tópico Kafka `WORLD_PRESENCE` publicado sem consumidor | Baixa | ✅ Removido (`0` ocorrências do tópico; restam apenas nomes de `errorCode`) |
+| 20 MB de modelos 3D dentro da imagem Docker da API | Baixa | ✅ `apps/web/public` inteiro excluído do build Docker (`INF-6`) |
 
-### Ainda aberto (35)
+### Reconciliação dos 35 itens antes abertos (2026-12-22)
 
-| Achado | Gravidade | Evidência |
-| :-- | :-: | :-- |
-| Sockets do mundo não caem no logout, na redefinição de senha nem na exclusão LGPD | Alta | Nenhum `disconnectSockets` em `apps/api/src/modules` |
-| HUD do sandbox: `I`, `J` e `1`–`6` agem com o mundo minimizado; o ledger chama `showModal` fora do DOM | Alta | `sandbox-hud.component.ts`, `hud-ledger-dialog.component.ts` |
-| Corrida entre `unlinkGoogle` e `deletePasskey` pode deixar a conta sem nenhum método de login | Média | `google-account-linker.service.ts`; `passkey.repository.ts` não confere nada |
-| Boot da API cai se o Kafka oscilar; `producerConnected` nunca volta a `false` | Média | `kafka.service.ts` |
-| LGPD não limpa chaves auxiliares do Redis; falha do Redis depois do delete deixa sessões e não grava o `AuditLog` | Média | `account-gdpr.service.ts` |
-| Corrida no limite de rascunhos de livro | Média | `book.repository.ts` (sem `FOR UPDATE`) |
-| `/health/ready` abre uma conexão Kafka Admin a cada sonda | Média | `infra-probes.service.ts` chama `kafka.service.ts` |
-| 183 MB de binários no Git sem LFS (157 MB de MP3) | Média | `apps/web/public`, sem `.gitattributes` (ver REP-1 e REP-2) |
-| E2E da API e Playwright rodam sobre BFF mockado; 6 arquivos citados seguem sem spec | Média | `redis.service`, `prisma.service`, `google-oidc.verifier`, `admin.repository`, `devkit-rag.repository`, renderer do holograma |
-| Consumer group único `covenant-world-ticker` (só pesa com 2 ou mais réplicas) | Baixa | `world-events.consumer.ts` |
-| Dois `world:join` concorrentes | Baixa | `world-sync.gateway.ts` |
-| `EngineInstrumentation` e timer de 250 ms sempre ligados | Baixa | `world-perf.store.ts`, `world-perf-probe.ts` |
-| Jobs cancelados ficam na fila do pool de geração | Baixa | `world-gen.pool.ts` |
-| Streamer de chunks e grama varrem tudo a cada quadro | Baixa | `world-chunk-streamer.ts` |
-| Havok liga no estúdio em tela cheia sem nenhum corpo físico | Baixa | `character-avatar-preview.component.ts` |
-| Arquivos acima de 300 linhas (6 na API, vários na web) | Baixa | Parte em #78 e #83 (`MEL-41`) |
-| `core/engine-ports` importa renderers de `features/` | Baixa | `avatar-stage.port.ts`, `world-sandbox.port.ts` (import dinâmico) |
-| APIs privadas do Babylon | Baixa | `world-far-terrain.ts`, `world-perf-probe.ts` |
-| `catch {}` sem log no OAuth | Baixa | `google-oauth.controller.ts`, `google-oidc.verifier.ts` |
-| `isTypingTarget` copiado 3 vezes | Baixa | launcher do Atlas, `chibi-keyboard-input.ts`, HUD do sandbox |
-| Stores usando `document` global | Baixa | `privacy-consent.store.ts`, `quality.store.ts` |
-| `getOverviewStats` dispara 14 queries | Baixa | `admin.repository.ts` |
-| Busca de usuários com `ILIKE '%q%'` sem índice trigram | Baixa | `admin.repository.ts` |
-| Scripts Blender `.mjs` importam pacotes não declarados | Baixa | `hero-reorder-joints.mjs`, `hero-tripo-rig-pack.mjs` |
-| `instalar-runner-wsl.sh` baixa e executa script com `curl` direto no `bash` | Baixa | `scripts/runner-local/` |
-| `assets/krita-imagens/` citado, mas inexistente | Baixa | Docs corrigidos no PR de alinhamento dos docs; `ci.yml`, `docs-gate.yml` e `ci-changed-areas.mjs` ficam com o PR que apaga a pasta |
-| `docs/10` contradiz o código (`/health/live` no deploy, timeout de 15 s, 3 tópicos) | Baixa | Corrigido no PR de alinhamento dos docs |
-| `docs/31` desatualizado (CI-3, contagem de linhas) | Baixa | Atualizado neste PR |
-| `AuthService.purgeExpiredTokensAndEvents` só usado em spec | Baixa | `auth.service.ts` |
-| `CharacterAvatar.animate` sem chamada | Baixa | `character-avatar.assembler.ts` |
-| Picking `selectable` sem nenhuma malha marcada | Baixa | `chibi-follow-camera.ts` |
-| `buildTerrainSurface`, `tileHeightGrid` e `groundCoverAt` só usados em testes | Baixa | `world-sandbox` |
-| ~24 exports usados só no próprio arquivo | Baixa | `world-sandbox`, stores, `shared` |
-| `pickBiome`, `hexCorner` e `hexNeighbor` só usados em testes | Baixa | `packages/shared/src/domain` |
-| Versões diferentes do Prettier | Baixa | API `3.4.2`, web `3.8.1` |
+| Achado | Gravidade | Situação | Evidência verificada |
+| :-- | :-: | :-: | :-- |
+| Sockets do mundo não caem no logout, reset de senha ou LGPD | Alta | ✅ | `dropRevokedWorldSockets` em `world-sync-revocation.util.ts` / `world-sync.gateway.ts` |
+| HUD do sandbox: `I`, `J`, `1–6` fora do DOM e `showModal` desconectado | Alta | ✅ | `this.host.nativeElement.isConnected` (`sandbox-hud.component.ts`) e `dialog.isConnected` (`hud-ledger-dialog.component.ts`) |
+| Corrida entre `unlinkGoogle` e `deletePasskey` | Média | ✅ | `lockAccountLoginMethods` com `SELECT ... FOR UPDATE` (`account-login-methods.ts`) |
+| Boot da API cai se Kafka oscilar / `producerConnected` fixo | Média | ✅ | `KafkaProducerLink` (`kafka-producer-link.ts`) + `catch` não-fatal em `KafkaService.onModuleInit` |
+| LGPD: chaves auxiliares do Redis e falha do Redis pós-delete | Média | ✅ | `runCleanupStep` mantém `AuditLog`; **`2026-12-22`:** adicionados `account_delete_fail` em `account-gdpr.service.ts` e limpeza de `family_auth:*` em `SessionService` (logout, `revokeOtherSessionsForAccount`, `revokeAllForAccount`) |
+| Corrida no limite de rascunhos de livro | Média | ℹ️ Superado | `MEL-54` (`20261223000000_server_owned_books_and_moderation`): sem teto editorial de rascunhos; livros publicados pertencem ao servidor |
+| `/health/ready` abre conexão Kafka Admin a cada sonda | Média | ✅ | Cache `15 s` (`up`) / `5 s` (`down`) + coalescência `kafkaInFlight` em `infra-probes.service.ts` |
+| 183 MB de binários no Git sem LFS | Média | ❓ R2 (`MEL-20`) | Hoje `178,77 MB` em `apps/web/public` (`38` MP3s = `149,75 MB`); decisão aprovada por Cloudflare R2 (`REP-1`) |
+| E2E mockados + 6 arquivos citados sem spec | Média | ✅ | Os 6 specs existem (`infra/redis.service.spec.ts`, `infra/prisma.service.spec.ts`, `auth/google-oidc.verifier.spec.ts`, `admin/admin.repository.spec.ts`, `devkit-agent/devkit-rag.repository.spec.ts`, `character-hologram-babylon.renderer.spec.ts`) e `ci.yml` roda `invariants.integration-spec.ts` + `real-bff.e2e.ts` contra Postgres/Redis/Kafka/S3 reais |
+| Consumer group único `covenant-world-ticker` | Baixa | ✅ | `worldTickerConsumerGroupId()` com `hostname()` e `commitOffsets: false` (`world-events.consumer.ts`) |
+| Dois `world:join` concorrentes | Baixa | ✅ | `SerializedTaskQueue` + `WorldJoinRateLimiter` (`world-sync-join.util.ts`, `world-sync.gateway.ts`) |
+| `EngineInstrumentation` e timer de 250 ms sempre ligados | Baixa | ✅ | `setCapturing(active)` (`world-perf-probe.ts`) e `startPolling()` (`world-perf.store.ts`) só ligam com `PerfHUD` aberto |
+| Jobs cancelados ficam na fila do pool de geração | Baixa | ✅ | `splice` imediato no cancel + `while (next?.cancelled)` no `dispatch` (`world-gen.pool.ts`) |
+| Streamer de chunks e grama varrem tudo a cada quadro | Baixa | ✅ | `canSkipFrame()` (`world-chunk-streaming.step.ts`), `isGrassSettled()` e `MIN_MOVE_RECOMPUTE_M` (`world-grass-field.view.ts`) |
+| Havok liga no estúdio em tela cheia sem corpo físico | Baixa | ✅ | `0` referências a Havok/física em `apps/web/src/app/features/character-studio/` |
+| Arquivos acima de 300 linhas | Baixa | ℹ️ Acompanhar (`MEL-41`) | Hoje apenas **4** na API (`315–324` linhas) e **7** na web (`301–320` linhas); não fatiar artificialmente contra [`docs/33 §1.3`](33-auditoria-tecnica-e-prevencao-de-defeitos.md#1-por-que-o-código-foi-gerado-com-esses-defeitos-causa-raiz-sistêmica) |
+| `core/engine-ports` importa renderers de `features/` | Baixa | ✅ | **`2026-12-22`:** factories dinâmicas movidas de `avatar-stage.port.ts` e `world-sandbox.port.ts` para `app.config.ts` (`0` imports de `features/` em `core/engine-ports`) |
+| APIs privadas do Babylon | Baixa | ✅ | Zero APIs privadas em `world-far-terrain.ts` e `world-perf-probe.ts` (restam apenas 3 chamadas ao hook protegido oficial `MaterialPluginBase._enable`) |
+| `catch {}` sem log no OAuth | Baixa | ✅ | `0` ocorrências em `google-oauth.controller.ts` e `google-oidc.verifier.ts` |
+| `isTypingTarget` copiado 3 vezes | Baixa | ✅ | Centralizado em `apps/web/src/app/shared/dom/typing-target.util.ts` |
+| Stores usando `document` global | Baixa | ✅ | `privacy-consent.store.ts` e `quality.store.ts` limpos; **`2026-12-22`:** `scenario.store.ts` migrado para `inject(DOCUMENT)` com teste |
+| `getOverviewStats` dispara 14 queries | Baixa | ✅ | Consolidado em 1 `COUNT ... FILTER` + `fetchDailySignups()` (`admin.repository.ts`) |
+| Busca de usuários com `ILIKE '%q%'` sem índice trigram | Baixa | ✅ | Migration `20261222000000_account_username_trgm_index/migration.sql` |
+| Scripts Blender `.mjs` importam pacotes não declarados | Baixa | ❓ Decisão | `hero-reorder-joints.mjs` e `hero-tripo-rig-pack.mjs` usam `@gltf-transform/*`, `draco3dgltf` e `meshoptimizer` (ferramentas offline fora do `package.json` de runtime); aguarda decisão sobre `package.json` isolado |
+| `instalar-runner-wsl.sh` usa `curl \| bash` | Baixa | ✅ | Substituído por `mktemp` + `trap` + TLS 1.2 + verificação SHA-256 (`MEL-49`) |
+| `assets/krita-imagens/` citado, mas inexistente | Baixa | ✅ | `0` ocorrências fora deste documento |
+| `docs/10` contradiz o código (`/health/live`, timeout, tópicos) | Baixa | ✅ | Sem menções a `WORLD_PRESENCE`, `4 tópicos` ou `3 tópicos`; `/health/live` e `/health/ready` documentados |
+| `docs/31` desatualizado | Baixa | ✅ | Reconciliado integralmente em `2026-12-22` |
+| `AuthService.purgeExpiredTokensAndEvents` só usado em spec | Baixa | ✅ | Movido para `SessionManagementService` e agendado via `runPurgeIfDue()` com lock Redis |
+| `CharacterAvatar.animate` sem chamada | Baixa | ✅ | Removido (`0` ocorrências em `apps/web/src`) |
+| Picking `selectable` sem nenhuma malha marcada | Baixa | ℹ️ De propósito | Contrato testado em `world-right-click-reset.spec.ts` para NPCs/itens interativos futuros (`MEL-43`/`MEL-47`) |
+| `buildTerrainSurface`, `tileHeightGrid` e `groundCoverAt` só usados em testes | Baixa | ✅ | `buildTerrainSurface` e `tileHeightGrid` removidos; `groundCoverAt` movido para helper local em `world-ground-cover.model.spec.ts` |
+| Exports usados só no próprio arquivo | Baixa | ✅ | **`2026-12-22`:** `45` `export`s internos sem referência externa removidos em `apps/api`, `apps/web` e `apps/mcp` (`familyAuthKey` passou a ser importado por `session.service.ts`) |
+| `pickBiome`, `hexCorner` e `hexNeighbor` só usados em testes | Baixa | ℹ️ API de domínio | Primitivas geométricas/bioma de `@covenant/shared` cobertas por testes unitários (`world-biome-field.spec.ts`, `world-hex-grid.spec.ts`) e reservadas para o gerador v2 (`MEL-45`) |
+| Versões diferentes do Prettier | Baixa | ✅ | `prettier` unificado em `^3.10.1` na raiz `package.json` |
 
-### Errado, desatualizado ou mantido de propósito (11)
+### Errado, desatualizado ou mantido de propósito (11 originais)
 
 | Achado | Situação | Por quê |
 | :-- | :-: | :-- |
-| `secure: true` fixo nos cookies | De propósito | O #68 mudou e o #71 voltou: o gate `MEL-16` exige o literal e `localhost` aceita cookie `Secure` |
-| `process.env` lido fora do `ConfigService` | Errado hoje | Nenhuma leitura fora de `apps/api/src/config` |
+| `secure: true` fixo nos cookies | De propósito | Decisão `MEL-50` / `MEL-16`: literal `secure: true` em `session-cookies.util.ts`; `COOKIE_SECURE=true` alinhado em `.env.example`, Compose e `run-real-bff-e2e.mjs` |
+| `process.env` lido fora do `ConfigService` | Errado hoje | Nenhuma leitura fora de `apps/api/src/config` (inclusive WebSocket em `MEL-66`) |
 | `testcontainers` sem uso | Errado | `apps/api/test/integration-containers.helper.ts` importa direto |
 | `tslib` sem uso | Errado | `apps/web/tsconfig.json` tem `importHelpers: true` |
 | Ciclo `character-kit` ↔ `character-kit-choices` | Exagerado | Um lado é `import type`, que some no build |
-| Referências velhas no `ShadowGenerator` da praça | Duvidoso | O `dispose` do Babylon tira a malha das listas de sombra; `recycled` é limpo em `world-scenery-batcher.view.ts` |
-| Falta índice em `nextRetryAt` | Contestado | O índice parcial `idx_outbox_pending` com `LIMIT` já serve (ver #74) |
-| Scripts Blender órfãos | Exagerado | São ferramentas manuais citadas em `docs/14` e `docs/28` |
-| Regras triplicadas em `.agents/`, `.claude/` e `.gemini/` | De propósito | Uma pasta por ferramenta de IA (ver REP-3) |
+| Referências velhas no `ShadowGenerator` da praça | Resolvido/ok | `removeShadow` adicionado em `world-plaza.view.ts` (`MEL-52`); `recycled` é limpo em `world-scenery-batcher.view.ts` |
+| Falta índice em `nextRetryAt` | Contestado | O índice composto/parcial de `OutboxEvent` com `LIMIT` já atende |
+| Scripts Blender órfãos | Exagerado | Ferramentas manuais citadas em `docs/14` e `docs/28` |
+| Regras triplicadas em `.agents/`, `.claude/` e `.gemini/` | De propósito | Uma pasta por ferramenta de IA, sincronizadas via `scripts/sync-skills.mjs` (`REP-3`) |
 | Hooks de áudio e `canEditBook`/`canSignBook`/`canPublishBook` sem uso | De propósito | API planejada, mantida no #69 |
-| `world-sandbox/services` fragmentado | Decisão | Hoje tem 101 arquivos; os splits contra o teto de linhas aumentaram esse número |
+| `world-sandbox/services` fragmentado | Decisão | Splits anteriores contra o teto de linhas aumentaram a contagem de arquivos (ver `docs/33 §1.3`) |
 
-### Próximos passos
+### Próximos passos (o que realmente resta)
 
-- **Dá para corrigir sem decisão:** derrubar os sockets do mundo no logout, na redefinição de senha e na exclusão LGPD; proteger os atalhos do HUD do sandbox; travar a `Account` com `FOR UPDATE` ao remover passkey ou desvincular o Google; travar o limite de rascunhos de livro; não derrubar o boot quando o Kafka oscila e reconectar o producer; limpar as chaves auxiliares na exclusão LGPD; cache curto no `/health/ready`; tirar da fila os jobs cancelados do pool de geração; limpar o código morto listado acima.
-- **❓ Precisam de decisão do Rodrigo:** timer de GPU do `PerfHUD` (alimenta a telemetria da sessão), consumer group do world ticker (depende do #75), MP3 fora do Git (REP-1 e REP-2) e dependências novas para os scripts Blender.
+- **Código sem decisão nesta auditoria:** **0 pendências.** As pendências de código/schema/infra mais novas (`MEL-63` a `MEL-67`, auditoria de `2026-12-21`) são rastreadas em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
+- **❓ Dependem de decisão ou acesso externo do Rodrigo:**
+  1. **Azure / Billing (`INF-2`, `INF-3`, `INF-8`):** `minReplicas=0` vs. manter `1`, alertas de orçamento/cota em todos os serviços e `acr purge` agendado.
+  2. **Cloudflare R2 (`INF-9`, `REP-1`, `MEL-20`):** habilitar bucket R2 (`S3_ENABLED=true` para livros) e migrar os 38 MP3s (`149,75 MB`).
+  3. **Upstash (`INF-5`):** subir `PRESENCE_PERSIST_INTERVAL_MS` de `500 ms` para `2000 ms` ou ativar pay-as-you-go.
+  4. **GitHub Actions / Settings (`CI-2`, `CI-4`, `CI-5`, `CI-6`):** proteção da `main`, frequência do CodeQL e se vale otimizar `npm ci`/SBOM no PR.
+  5. **Higiene opcional (`REP-2`, `TOK-2`, Blender `.mjs`):** limpeza local de packs `.git` sem `.idx`, enxugamento de `CLAUDE.md`/`AGENTS.md`/`ARCHITECTURE.md` e se deseja `scripts/blender/package.json` isolado para `@gltf-transform/*`.

@@ -1,7 +1,7 @@
 import { formatUnknownError } from '@covenant/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
-export function toJsonToolResult(payload: unknown): CallToolResult {
+function toJsonToolResult(payload: unknown): CallToolResult {
   const text = JSON.stringify(payload, null, 2);
   return {
     content: [{ type: 'text', text }],
@@ -12,7 +12,7 @@ export function toJsonToolResult(payload: unknown): CallToolResult {
   };
 }
 
-export function toToolErrorResult(error: unknown): CallToolResult {
+function toToolErrorResult(error: unknown): CallToolResult {
   const message = formatUnknownError(error);
   return {
     isError: true,

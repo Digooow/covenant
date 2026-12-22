@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -83,6 +83,7 @@ const STORAGE_AUTO_KEY = 'covenant_cenario_auto';
 @Injectable({ providedIn: 'root' })
 export class ScenarioStore implements OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly doc = inject(DOCUMENT);
   private readonly quality = inject(QualityStore);
   private readonly privacy = inject(PrivacyConsentStore);
   private readonly router = inject(Router, { optional: true });
@@ -121,7 +122,7 @@ export class ScenarioStore implements OnDestroy {
       });
 
     if (this.isBrowser) {
-      document.addEventListener('visibilitychange', this.onVisibilityChange);
+      this.doc.addEventListener('visibilitychange', this.onVisibilityChange);
       this.syncRotationTimer();
     }
   }
@@ -172,7 +173,7 @@ export class ScenarioStore implements OnDestroy {
   }
 
   private advanceNextScenario(): void {
-    if (this.isBrowser && document.hidden) {
+    if (this.isBrowser && this.doc.hidden) {
       return;
     }
     const ids = CONCRETE_SCENARIOS.map((item) => item.id);
@@ -192,7 +193,7 @@ export class ScenarioStore implements OnDestroy {
       !this.isBrowser ||
       !this.autoEnabledSignal() ||
       this.activeScenarioSignal() === 'contextual' ||
-      document.hidden ||
+      this.doc.hidden ||
       CONCRETE_SCENARIOS.length <= 1
     ) {
       return;
@@ -267,7 +268,7 @@ export class ScenarioStore implements OnDestroy {
       clearTimeout(this.cleanupTimer);
     }
     if (this.isBrowser) {
-      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      this.doc.removeEventListener('visibilitychange', this.onVisibilityChange);
     }
   }
 }

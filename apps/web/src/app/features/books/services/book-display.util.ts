@@ -1,12 +1,12 @@
 import type { BookModerationStatus, BookStatus } from '@covenant/shared';
 
-export const BOOK_STATUS_LABELS: Readonly<Record<BookStatus, string>> = {
+const BOOK_STATUS_LABELS: Readonly<Record<BookStatus, string>> = {
   DRAFT: 'Rascunho',
   SIGNED: 'Assinado',
   PUBLISHED: 'Publicado',
 };
 
-export const BOOK_MODERATION_LABELS: Readonly<Record<BookModerationStatus, string>> = {
+const BOOK_MODERATION_LABELS: Readonly<Record<BookModerationStatus, string>> = {
   NOT_SUBMITTED: 'Rascunho privado',
   PENDING_REVIEW: 'Aguardando moderação',
   APPROVED: 'Publicado',

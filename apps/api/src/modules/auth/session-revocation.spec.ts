@@ -86,24 +86,26 @@ function buildSessions() {
 }
 
 describe('SessionService revocation events (world sockets)', () => {
-  it('announces the family on logout, when no session of it is left', async () => {
-    const { service, published, open } = buildSessions();
+  it('announces the family and deletes family_auth on logout, when no session of it is left', async () => {
+    const { service, published, open, values } = buildSessions();
     const { rawSid } = await open('family-a');
 
     await service.revokeByRawSid(rawSid);
 
+    expect(values['family_auth:family-a']).toBeUndefined();
     expect(published).toEqual([
       { kind: 'family', accountId: ACCOUNT_ID, familyId: 'family-a' },
     ]);
   });
 
-  it('stays quiet on refresh rotation, because the new session of the family already exists', async () => {
-    const { service, published, open } = buildSessions();
+  it('stays quiet and keeps family_auth on refresh rotation, because the new session of the family already exists', async () => {
+    const { service, published, open, values } = buildSessions();
     const previous = await open('family-a');
     await open('family-a');
 
     await service.revokeByRawSid(previous.rawSid);
 
+    expect(values['family_auth:family-a']).toBeDefined();
     expect(published).toEqual([]);
   });
 
@@ -114,17 +116,20 @@ describe('SessionService revocation events (world sockets)', () => {
     expect(published).toEqual([]);
   });
 
-  it('announces the whole account on password reset, refresh reuse and LGPD deletion', async () => {
-    const { service, published, open } = buildSessions();
+  it('announces the whole account and deletes family_auth on password reset, refresh reuse and LGPD deletion', async () => {
+    const { service, published, open, values } = buildSessions();
     await open('family-a');
+    await open('family-b');
 
     await service.revokeAllForAccount(ACCOUNT_ID);
 
+    expect(values['family_auth:family-a']).toBeUndefined();
+    expect(values['family_auth:family-b']).toBeUndefined();
     expect(published).toEqual([{ kind: 'account', accountId: ACCOUNT_ID }]);
   });
 
-  it('announces the other families when the user ends the other devices', async () => {
-    const { service, published, open } = buildSessions();
+  it('announces the other families and deletes only their family_auth when the user ends the other devices', async () => {
+    const { service, published, open, values } = buildSessions();
     await open('family-a');
     await open('family-b');
 
@@ -132,6 +137,8 @@ describe('SessionService revocation events (world sockets)', () => {
       service.revokeOtherSessionsForAccount(ACCOUNT_ID, 'family-a'),
     ).resolves.toBe(1);
 
+    expect(values['family_auth:family-a']).toBeDefined();
+    expect(values['family_auth:family-b']).toBeUndefined();
     expect(published).toEqual([
       {
         kind: 'other-families',

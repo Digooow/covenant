@@ -6,6 +6,7 @@ import { CHARACTER_HOLOGRAM_MOUNTER } from '../../core/engine-ports/avatar-stage
 import { AuthStore } from '../../core/stores/auth.store';
 import { QualityStore } from '../../core/stores/quality.store';
 import {
+  UNUSED_HOLOGRAM_MOUNTER_PROVIDER,
   createAccountFixture,
   createCharacterSheetFixture,
 } from '../../testing/test-fixtures.spec-helper';
@@ -17,7 +18,12 @@ describe('CharacterStudioPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CharacterStudioPageComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        UNUSED_HOLOGRAM_MOUNTER_PROVIDER,
+      ],
     }).compileComponents();
   });
 

@@ -9,7 +9,7 @@ const LOG_CONTEXT = 'GoogleOidcVerifier';
 const GOOGLE_JWKS_CACHE_KEY = 'google:oidc:jwks:v3';
 const GOOGLE_JWKS_CACHE_TTL_SEC = 3600;
 
-export const GoogleJwkKeySchema = z.object({
+const GoogleJwkKeySchema = z.object({
   kid: z.string().min(1),
   kty: z.literal('RSA'),
   alg: z.string().optional(),
@@ -45,7 +45,7 @@ export type GoogleJwkEntry = z.infer<typeof GoogleJwkKeySchema>;
  * nas chaves conhecidas (rotação do Google). Nonce, audience, expiração ou
  * assinatura inválida são problemas do token e não mudam com chaves novas.
  */
-export class GoogleJwkNotFoundError extends UnauthorizedException {
+class GoogleJwkNotFoundError extends UnauthorizedException {
   constructor() {
     super('Chave pública JWK do Google não encontrada.');
   }

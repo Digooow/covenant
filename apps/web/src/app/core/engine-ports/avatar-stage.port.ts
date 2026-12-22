@@ -47,9 +47,4 @@ export type CharacterHologramMounter = (
 
 export const CHARACTER_HOLOGRAM_MOUNTER = new InjectionToken<
   () => Promise<CharacterHologramMounter>
->('CHARACTER_HOLOGRAM_MOUNTER', {
-  providedIn: 'root',
-  factory: () => async () =>
-    (await import('../../features/character-studio/services/character-hologram-babylon.renderer'))
-      .mountCharacterHologramScene,
-});
+>('CHARACTER_HOLOGRAM_MOUNTER');

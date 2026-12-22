@@ -13,3 +13,7 @@ export function webauthnRegistrationKey(accountId: string): string {
 export function mfaFailKey(accountId: string): string {
   return `mfa_fail:${accountId}`;
 }
+
+export function accountDeleteFailKey(accountId: string): string {
+  return `account_delete_fail:${accountId}`;
+}

@@ -100,6 +100,7 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
         `totp_setup:${ACCOUNT_ID}`,
         `webauthn_reg:${ACCOUNT_ID}`,
         `mfa_fail:${ACCOUNT_ID}`,
+        `account_delete_fail:${ACCOUNT_ID}`,
         `combat:match:${ACCOUNT_ID}`,
       ]),
     );

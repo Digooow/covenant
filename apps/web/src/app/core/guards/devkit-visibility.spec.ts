@@ -7,6 +7,8 @@ import { routes } from '../../app.routes';
 import { AUTH_ACCESS_POLICY } from '../config/auth-access-policy';
 import { AuthStore } from '../stores/auth.store';
 import {
+  UNUSED_HOLOGRAM_MOUNTER_PROVIDER,
+  UNUSED_WORLD_MOUNTER_PROVIDER,
   createAccountFixture,
   flushInitialRequests,
   resetBrowserPreferencesState,
@@ -22,6 +24,8 @@ async function setupShellWithPolicy(unlockGameFeaturesWithoutLogin: boolean) {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: AUTH_ACCESS_POLICY, useValue: { unlockGameFeaturesWithoutLogin } },
+      UNUSED_HOLOGRAM_MOUNTER_PROVIDER,
+      UNUSED_WORLD_MOUNTER_PROVIDER,
     ],
   }).compileComponents();
 

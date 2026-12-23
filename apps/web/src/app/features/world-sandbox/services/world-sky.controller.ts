@@ -15,6 +15,7 @@ import {
   skySnapshotAt,
 } from '@covenant/shared';
 import { applyWorldHaze } from './world-look.view';
+import { dimNatureGlow } from './world-night-glow.model';
 import { createSeasonTracker, seasonGroupFor, seasonTint } from './world-season-tint.model';
 import { syncCardSeason } from './world-tree-procedural.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
@@ -118,7 +119,10 @@ export function applyShaderLight(scene: Scene, light: SkyLightState, season?: Se
   const sky = new Color3(...light.skyTint);
   const dir = new Vector3(...light.lightDir).normalize();
   for (const material of scene.materials) {
-    if (!(material instanceof ShaderMaterial)) continue;
+    if (!(material instanceof ShaderMaterial)) {
+      dimNatureGlow(material, sky);
+      continue;
+    }
     const uniforms = material.options.uniforms;
     if (uniforms.includes('skyTint')) material.setColor3('skyTint', tintFor(material, sky, season));
     if (uniforms.includes('sunDirection')) material.setVector3('sunDirection', dir);

@@ -14,6 +14,20 @@ export const WORLD_STATIC_BODY = { mass: 0, friction: 0.8, restitution: 0 } as c
 const WATER_MIN_SIZE_M = 420;
 const WATER_DEFAULT_SUBDIVISIONS = 64;
 const WATER_BOUNDS_PAD_Y_M = 5;
+/**
+ * Distância máxima entre vértices da água. A curvatura do planeta é aplicada por vértice; entre
+ * vértices a água vira uma corda reta, que fica abaixo da curva em lado²/(8·raio). Com lado de
+ * ~580 m (água de 47 km com 80 divisões) a água descia ~0,7 m e o fundo do mar raso (até 0,75 m)
+ * aparecia por cima, em discos. Com 120 m a água fica a menos de 3 cm da curva.
+ */
+const WATER_MAX_CELL_M = 120;
+const WATER_MAX_SUBDIVISIONS = 512;
+
+/** Divisões da água: as do aparelho, ou mais quando a água é grande, para não descolar da curva. */
+export function waterSubdivisionsFor(sizeM: number, tierSubdivisions: number): number {
+  const needed = Math.ceil(sizeM / WATER_MAX_CELL_M);
+  return Math.min(WATER_MAX_SUBDIVISIONS, Math.max(tierSubdivisions, needed));
+}
 const WATER_STYLE = {
   SPECULAR_POWER: 48,
   ALPHA: 0.82,
@@ -59,7 +73,11 @@ export function createFollowingWater(
   const size = Math.max(WATER_MIN_SIZE_M, sizeM);
   const half = size / 2;
   const maxDropM = curvatureDropAt(Math.hypot(half, half));
-  const water = CreateGround('world-water', { width: size, height: size, subdivisions }, scene);
+  const water = CreateGround(
+    'world-water',
+    { width: size, height: size, subdivisions: waterSubdivisionsFor(size, subdivisions) },
+    scene,
+  );
   water.position.y = layout.waterLevelM;
   const material = new StandardMaterial(WATER_MATERIAL_NAME, scene);
   material.diffuseColor = color3FromHexInt(TERRAIN_COLORS.WATER);

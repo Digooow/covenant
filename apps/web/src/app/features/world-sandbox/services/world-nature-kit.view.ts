@@ -48,6 +48,7 @@ export {
   disposeNatureKit,
   warmNatureKitShaders,
 } from './world-nature-kit.util';
+import { markNatureGlow } from './world-night-glow.model';
 export { NATURE_KIT_CATALOG, natureModelUrl } from './world-nature-kit.catalog';
 
 const NATURE_LOOK = {
@@ -102,7 +103,7 @@ function brighten(material: Material | null, model: NatureModel): void {
   material.backFaceCulling = false;
   material.environmentIntensity = 0;
   material.directIntensity = NATURE_LOOK.DIRECT_INTENSITY;
-  material.emissiveColor = color3FromHexInt(NATURE_LOOK.EMISSIVE);
+  markNatureGlow(material, color3FromHexInt(NATURE_LOOK.EMISSIVE));
   material.emissiveTexture = material.albedoTexture;
   attachNatureReveal(material);
   if (model.bends) attachPlantBend(material, model.heightM);

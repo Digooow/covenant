@@ -1,10 +1,9 @@
 import treeData from './world-tree-procedural.data.json';
 import { type TreeGeometry, emptyGeometry, pushVertex } from './world-tree-geometry.util';
 import {
-  TREE_SPECIES,
   type TreeBranch,
+  type TreeProfile,
   type TreeSkeleton,
-  type TreeSpeciesKey,
   polylineLength,
   sampleAlong,
 } from './world-tree-skeleton.model';
@@ -115,15 +114,12 @@ function pushTube(
 }
 
 /** Tronco e galhos até o nível que o detalhe pede. */
-export function buildBarkGeometry(
-  key: TreeSpeciesKey,
-  skeleton: TreeSkeleton,
-  detail: TreeDetail,
-): TreeGeometry {
-  const species = TREE_SPECIES[key];
+export function buildBarkGeometry(skeleton: TreeSkeleton, detail: TreeDetail): TreeGeometry {
+  const species = skeleton.species;
+  const maxLevel = Math.min(detail.barkMaxLevel, species.barkMaxLevel ?? detail.barkMaxLevel);
   const geo = emptyGeometry();
   for (const branch of skeleton.branches) {
-    if (branch.level > detail.barkMaxLevel) continue;
+    if (branch.level > maxLevel) continue;
     const params = species.levels[branch.level];
     if (!params) continue;
     const radial = Math.max(
@@ -201,7 +197,7 @@ function pushCard(
 }
 
 interface CardPlan {
-  readonly key: TreeSpeciesKey;
+  readonly species: TreeProfile;
   readonly kind: CardKind;
   readonly cells: readonly number[];
   readonly grow: number;
@@ -210,7 +206,7 @@ interface CardPlan {
 
 /** Quantos cards e de que fração em diante, por raminho: os do nível de baixo enchem o miolo. */
 function cardSlots(plan: CardPlan, level: number, deepest: number): readonly [number, number] {
-  const species = TREE_SPECIES[plan.key];
+  const species = plan.species;
   if (level === deepest) {
     const perTwig = plan.kind === 'leaf' ? species.leavesPerTwig : species.bloomsPerTwig;
     return [perTwig, TREE_MESH_RULES.leafStartT];
@@ -225,7 +221,7 @@ function pushBranchCards(
   plan: CardPlan,
   [branch, index]: readonly [TreeBranch, number],
 ): void {
-  const species = TREE_SPECIES[plan.key];
+  const species = plan.species;
   const [count, start] = cardSlots(plan, branch.level, species.levels.length - 1);
   for (let j = 0; j < count; j += 1) {
     const rand = seededRandom(
@@ -241,17 +237,16 @@ function pushBranchCards(
 
 /** Folhas (ou flores) nos raminhos; menos detalhe = menos cards, maiores, nos mesmos lugares. */
 export function buildCardGeometry(
-  key: TreeSpeciesKey,
   skeleton: TreeSkeleton,
   detail: TreeDetail,
   kind: CardKind,
 ): TreeGeometry {
-  const species = TREE_SPECIES[key];
+  const species = skeleton.species;
   const cells = kind === 'leaf' ? species.leafCells : species.bloomCells;
   if (cells.length === 0) return emptyGeometry();
   const geo = emptyGeometry();
   const plan: CardPlan = {
-    key,
+    species,
     kind,
     cells,
     keep: detail.cardKeep,

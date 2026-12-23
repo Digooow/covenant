@@ -11,6 +11,7 @@ import {
 import { IDLE_CHIBI_INPUT, mergeChibiInputs } from './services/chibi-locomotion.model';
 import { chunkId, chunkKeyAt, chunksAround, tileHash } from './services/world-hex-chunk.model';
 import { generateChunkScenery } from './services/world-scenery.model';
+import { ROOTED_KINDS, SCENERY_ROOTING } from './services/world-scenery-rooting.model';
 import { WorldSyncStore } from './services/world-sync.store';
 import {
   TOUCH_STICK_RULES,
@@ -46,7 +47,11 @@ describe('World hex chunks', () => {
     for (const item of generateChunkScenery(layout, spawnKey)) {
       expect(isInsidePlaza(layout, item)).toBe(false);
       expect(item.y).toBeGreaterThan(layout.waterLevelM);
-      expect(item.y).toBeCloseTo(sampleSurfaceHeight(layout, item), 6);
+      const ground = sampleSurfaceHeight(layout, item);
+      // Árvores descem até o ponto mais baixo em volta do tronco (raiz no chão em encosta).
+      expect(item.y).toBeLessThanOrEqual(ground + 1e-6);
+      expect(item.y).toBeGreaterThanOrEqual(ground - SCENERY_ROOTING.MAX_SINK_M - 1e-6);
+      if (!ROOTED_KINDS.has(item.kind)) expect(item.y).toBeCloseTo(ground, 6);
     }
   });
 

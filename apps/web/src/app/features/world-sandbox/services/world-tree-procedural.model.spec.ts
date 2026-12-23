@@ -1,7 +1,6 @@
 import {
   cardAmountsForLook,
   cardAmountsForSeason,
-  proceduralSlot,
   readProceduralTreeMode,
   speciesFromMaterialName,
 } from './world-tree-procedural.model';
@@ -20,11 +19,6 @@ describe('Procedural tree mode and seasons', () => {
     expect(readProceduralTreeMode('?arvores=procedural')).toEqual({ look: null });
     expect(readProceduralTreeMode('?arvores=procedural&folhagem=flor')).toEqual({ look: 'flor' });
     expect(readProceduralTreeMode('?arvores=procedural&folhagem=x')).toEqual({ look: null });
-  });
-
-  it('alternates oak and ipê across the draw slots, each with its own variant', () => {
-    expect(proceduralSlot(0)).toEqual({ key: 'carvalho', variant: 0 });
-    expect(proceduralSlot(1)).toEqual({ key: 'ipe', variant: 1 });
   });
 
   it('locks summer, autumn, flowering and winter looks', () => {

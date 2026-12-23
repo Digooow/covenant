@@ -35,6 +35,13 @@ describe('Procedural tree skeleton', () => {
     expect(skeleton.crownRadius[0]).toBeGreaterThan(skeleton.heightM * 0.25);
   });
 
+  it('plants the trunk below the ground so a big tree stands on a slope', () => {
+    const skeleton = growTreeSkeleton('carvalho', 0, 30);
+    const trunk = skeleton.branches.find((branch) => branch.level === 0);
+    const base = trunk?.points[0] ?? [0, 0, 0];
+    expect(base[1]).toBeLessThan(-(trunk?.radii[0] ?? 0));
+  });
+
   it('thins every branch toward its tip', () => {
     for (const branch of growTreeSkeleton('ipe').branches) {
       expect(branch.radii.at(-1) ?? 0).toBeLessThan(branch.radii[0] ?? 0);

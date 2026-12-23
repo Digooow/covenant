@@ -8,6 +8,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { createPaintedFoliageMaterial } from './world-foliage.material';
 import type { TreeFileTier } from './world-scenery-detail.model';
+import { type AgeClass, treeProfile } from './world-tree-age.model';
 import { buildFallingGeometry, buildLitterGeometry } from './world-tree-extras.model';
 import { type TreeGeometry, fitGeometryHeight, mergeGeometry } from './world-tree-geometry.util';
 import {
@@ -46,6 +47,8 @@ const loadTreeTexture: TreeTextureLoader = (url, scene) =>
 
 export interface ProceduralTreeSpec {
   readonly key: TreeSpeciesKey;
+  /** Fase da vida (broto a gigante); sem ela, a forma adulta da espécie. */
+  readonly age?: AgeClass;
   readonly variant: number;
   readonly heightM: number;
   readonly tier: TreeFileTier;
@@ -93,14 +96,14 @@ function treeMaterial(
 const SUMMER: CardAmounts = [1, 0, 0.06, 0.15];
 
 /** Copa (folhas e flores), folhas caindo e folhas no chão: um só material, o do atlas. */
-function cardsFor(key: TreeSpeciesKey, skeleton: TreeSkeleton, detail: TreeDetail): TreeGeometry {
+function cardsFor(skeleton: TreeSkeleton, detail: TreeDetail): TreeGeometry {
   return [
-    buildCardGeometry(key, skeleton, detail, 'bloom'),
-    buildFallingGeometry(key, skeleton),
-    buildLitterGeometry(key, skeleton),
+    buildCardGeometry(skeleton, detail, 'bloom'),
+    buildFallingGeometry(skeleton),
+    buildLitterGeometry(skeleton),
   ].reduce(
     (merged, part) => mergeGeometry(merged, part),
-    buildCardGeometry(key, skeleton, detail, 'leaf'),
+    buildCardGeometry(skeleton, detail, 'leaf'),
   );
 }
 
@@ -110,13 +113,14 @@ export function buildProceduralTreeTemplate(
   spec: ProceduralTreeSpec,
   loader: TreeTextureLoader = loadTreeTexture,
 ): Mesh {
-  const skeleton = growTreeSkeleton(spec.key, spec.variant, spec.heightM);
+  const profile = spec.age ? treeProfile(spec.key, spec.age) : undefined;
+  const skeleton = growTreeSkeleton(spec.key, spec.variant, spec.heightM, profile);
   const detail = TREE_DETAIL[spec.tier];
-  const tag = `${PROCEDURAL_MATERIAL_PREFIX}-${spec.key}-${spec.variant}-${spec.tier}`;
-  const barkGeometry = buildBarkGeometry(spec.key, skeleton, detail);
-  const cardGeometry = cardsFor(spec.key, skeleton, detail);
-  const reference =
-    spec.tier === 'ultra' ? undefined : [cardsFor(spec.key, skeleton, TREE_DETAIL.ultra)];
+  const ageTag = spec.age?.key ?? 'adulta';
+  const tag = `${PROCEDURAL_MATERIAL_PREFIX}-${spec.key}-${ageTag}-${spec.variant}-${spec.tier}`;
+  const barkGeometry = buildBarkGeometry(skeleton, detail);
+  const cardGeometry = cardsFor(skeleton, detail);
+  const reference = spec.tier === 'ultra' ? undefined : [cardsFor(skeleton, TREE_DETAIL.ultra)];
   fitGeometryHeight([barkGeometry, cardGeometry], spec.heightM, reference);
   const bark = meshFrom(scene, `${tag}-casca`, barkGeometry);
   const cards = meshFrom(scene, `${tag}-folhas`, cardGeometry);

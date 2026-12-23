@@ -29,9 +29,10 @@ import {
 } from './world-nature-kit.catalog';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 import { MEIO_MAX_RING, type TreeFileTier } from './world-scenery-detail.model';
+import { distinctTreeSlots, weightedTreeSlots } from './world-tree-age.model';
 import {
+  type FoliageLook,
   type ProceduralTreeMode,
-  proceduralSlot,
   readProceduralTreeMode,
 } from './world-tree-procedural.model';
 import { buildProceduralTreeTemplate } from './world-tree-procedural.view';
@@ -174,24 +175,29 @@ function catalogFrom(pick: (model: NatureModel) => Mesh): Record<SceneryKind, re
   return group;
 }
 
-/** Vagas do sorteio de árvores trocadas pela procedural no modo de teste (doc 36). */
-function proceduralTreeSlots(): Map<NatureModel, number> {
-  return new Map([...new Set(NATURE_KIT_CATALOG.tree)].map((model, slot) => [model, slot]));
-}
-
-function addProceduralTrees(
+/**
+ * Modo de teste das árvores procedurais (doc 36 §6): a lista do sorteio vira broto, muda,
+ * jovem, adulta, alta, velha, emergente e gigante na proporção natural, cada fase com
+ * forma própria, para cada versão de distância usada.
+ */
+function proceduralTreeLists(
   scene: Scene,
-  loaded: ReadonlyMap<TreeFileTier, Map<NatureModel, Mesh>>,
-  swapped: ReadonlyMap<NatureModel, number>,
-  procedural: ProceduralTreeMode | null,
-): void {
-  const look = procedural?.look ?? null;
-  for (const [tier, meshes] of loaded) {
-    for (const [model, slot] of swapped) {
-      const spec = { ...proceduralSlot(slot), heightM: model.heightM, tier, look };
-      meshes.set(model, buildProceduralTreeTemplate(scene, spec));
-    }
-  }
+  tiers: readonly TreeFileTier[],
+  look: FoliageLook | null,
+): Map<TreeFileTier, Mesh[]> {
+  const distinct = distinctTreeSlots();
+  const weighted = weightedTreeSlots(distinct);
+  return new Map(
+    tiers.map((tier) => {
+      const built = new Map(
+        distinct.map((slot) => [
+          slot,
+          buildProceduralTreeTemplate(scene, { ...slot, heightM: slot.age.heightM, tier, look }),
+        ]),
+      );
+      return [tier, weighted.map((slot) => built.get(slot) as Mesh)];
+    }),
+  );
 }
 
 /** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */
@@ -202,7 +208,7 @@ export async function loadNatureKit(
   full: boolean = WORLD_FULL_DETAIL,
   procedural: ProceduralTreeMode | null = readProceduralTreeMode(globalThis.location?.search ?? ''),
 ): Promise<NatureKit> {
-  const swapped = procedural ? proceduralTreeSlots() : new Map<NatureModel, number>();
+  const swapped = new Set(procedural ? NATURE_KIT_CATALOG.tree : []);
   const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())].filter(
     (model) => !swapped.has(model),
   );
@@ -221,11 +227,14 @@ export async function loadNatureKit(
     for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
   }
-  addProceduralTrees(scene, loaded, swapped, procedural);
+  const treeTiers = [...new Set([byDetail.perto, byDetail.meio, byDetail.longe])];
+  const trees = procedural ? proceduralTreeLists(scene, treeTiers, procedural.look) : null;
   const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;
   const groupFor = (fileTier: TreeFileTier) => {
     const meshes = loaded.get(fileTier);
-    return catalogFrom((model) => (meshes?.get(model) ?? tierBase.get(model)) as Mesh);
+    const group = catalogFrom((model) => (meshes?.get(model) ?? tierBase.get(model)) as Mesh);
+    const swappedTrees = trees?.get(fileTier);
+    return swappedTrees ? { ...group, tree: swappedTrees } : group;
   };
   const kit: NatureKit = {
     ...groupFor(byDetail.meio),

@@ -5,7 +5,7 @@ import {
   TREE_MESH_RULES,
   cellUv,
 } from './world-tree-mesh.model';
-import { TREE_SPECIES, type TreeSkeleton, type TreeSpeciesKey } from './world-tree-skeleton.model';
+import type { TreeSkeleton } from './world-tree-skeleton.model';
 import { UP, type Vec3, seededRandom } from './world-tree-vec.util';
 
 /**
@@ -66,13 +66,16 @@ function pushFallingLeaf(
 }
 
 /** Folhas (e flores, no ipê) que soltam das pontas dos raminhos e caem até o chão. */
-export function buildFallingGeometry(key: TreeSpeciesKey, skeleton: TreeSkeleton): TreeGeometry {
-  const species = TREE_SPECIES[key];
+export function buildFallingGeometry(skeleton: TreeSkeleton): TreeGeometry {
+  const species = skeleton.species;
   const geo = emptyGeometry();
   const tips = twigTips(skeleton);
   if (tips.length === 0) return geo;
   const rand = seededRandom(species.seed * 613 + 11);
-  for (let i = 0; i < TREE_MESH_RULES.fallingLeaves; i += 1) {
+  const reach = Math.max(skeleton.crownRadius[0], skeleton.crownRadius[2]);
+  const scaleBy = Math.min(Math.max(reach / TREE_MESH_RULES.litterRefReachM, 0.1), 4);
+  const count = Math.round(TREE_MESH_RULES.fallingLeaves * scaleBy);
+  for (let i = 0; i < count; i += 1) {
     const at = tips[Math.floor(rand() * tips.length)] ?? UP;
     const flower = species.fallBloomCells.length > 0 && rand() < 0.5;
     const cell = pickCell(flower ? species.fallBloomCells : species.fallCells, rand);
@@ -108,13 +111,19 @@ function pushLitterPatch(
   pushFloorQuadIndices(geo, base);
 }
 
-/** Manchas de folhas caídas debaixo da copa, mais juntas perto do tronco. */
-export function buildLitterGeometry(key: TreeSpeciesKey, skeleton: TreeSkeleton): TreeGeometry {
-  const species = TREE_SPECIES[key];
+/**
+ * Manchas de folhas caídas debaixo da copa, mais juntas perto do tronco. A quantidade segue
+ * o tamanho da copa: quase nada debaixo de uma muda, bem mais debaixo de uma gigante.
+ */
+export function buildLitterGeometry(skeleton: TreeSkeleton): TreeGeometry {
+  const species = skeleton.species;
   const geo = emptyGeometry();
   const rand = seededRandom(species.seed * 389 + 5);
   const reach = Math.max(skeleton.crownRadius[0], skeleton.crownRadius[2]);
-  for (let i = 0; i < TREE_MESH_RULES.litterCards; i += 1) {
+  const rules = TREE_MESH_RULES;
+  const count = Math.round(rules.litterCards * Math.min(reach / rules.litterRefReachM, 4));
+  const patchM = Math.min(rules.litterSizeM, reach * 0.9);
+  for (let i = 0; i < count; i += 1) {
     const flower = species.litterBloomCells.length > 0 && i % 2 === 1;
     const cells = flower ? species.litterBloomCells : species.litterCells;
     const radius = reach * TREE_MESH_RULES.litterReach * Math.sqrt(rand());
@@ -122,7 +131,7 @@ export function buildLitterGeometry(key: TreeSpeciesKey, skeleton: TreeSkeleton)
     const spot: readonly [number, number, number] = [
       skeleton.crownCenter[0] * 0.5 + Math.cos(theta) * radius,
       skeleton.crownCenter[2] * 0.5 + Math.sin(theta) * radius,
-      TREE_MESH_RULES.litterSizeM * (0.75 + rand() * 0.5),
+      patchM * (0.75 + rand() * 0.5),
     ];
     pushLitterPatch(geo, spot, [pickCell(cells, rand), flower ? 'litterBloom' : 'litter'], rand);
   }

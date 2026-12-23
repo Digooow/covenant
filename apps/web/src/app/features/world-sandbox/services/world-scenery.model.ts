@@ -27,6 +27,7 @@ import {
   type SceneryKind,
 } from './world-biome-catalog.model';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
+import { ROOTED_KINDS, rootedHeight } from './world-scenery-rooting.model';
 import {
   bareFloorFromHeight,
   splatWeightsAt,
@@ -51,7 +52,8 @@ export const WORLD_SCENERY_RULES = {
   JITTER_M: 0.8,
   COVER_SPREAD_M: 2.2,
   TRAIL_CLEARANCE: 0.2,
-  VARIANT_COUNT: 24,
+  /** Vagas do sorteio de modelo; 1.200 deixa uma árvore gigante ser rara (doc 36 §6). */
+  VARIANT_COUNT: 1200,
 } as const;
 
 const SCALE_RANGES = rulesData.scaleRanges as unknown as Readonly<
@@ -159,15 +161,17 @@ function placementAt(hex: HexContext, roll: PropRoll, owner: Ownership): Scenery
   if (sampleTrailWeight(layout, point, hex.biomes) > WORLD_SCENERY_RULES.TRAIL_CLEARANCE) {
     return null;
   }
-  const y = sampleSurfaceHeight(layout, point);
-  if (!survivesEcology(hex, roll, point, y, owner)) return null;
+  const groundY = sampleSurfaceHeight(layout, point);
+  if (!survivesEcology(hex, roll, point, groundY, owner)) return null;
   const { kind, salt } = roll;
+  const scale = lerp(SCALE_RANGES[kind], random(SCENERY_SALTS.SCALE + salt));
+  const rooted = ROOTED_KINDS.has(kind);
   return {
     kind,
     x: point.x,
-    y,
+    y: rooted ? rootedHeight(layout, point, groundY, scale) : groundY,
     z: point.z,
-    scale: lerp(SCALE_RANGES[kind], random(SCENERY_SALTS.SCALE + salt)),
+    scale,
     yawRad: random(SCENERY_SALTS.YAW + salt) * TAU,
     variant: Math.floor(random(SCENERY_SALTS.VARIANT + salt) * WORLD_SCENERY_RULES.VARIANT_COUNT),
   };

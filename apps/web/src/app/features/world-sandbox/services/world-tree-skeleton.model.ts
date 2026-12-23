@@ -24,8 +24,20 @@ export type TreeSpeciesKey = keyof typeof treeData.species;
 export type TreeLevelParams = (typeof treeData.species.ipe.levels)[number];
 export type TreeSpecies = typeof treeData.species.ipe;
 
+/** Espécie já ajustada à fase da vida (broto a gigante); `barkMaxLevel` limita a casca. */
+export type TreeProfile = TreeSpecies & {
+  readonly key: TreeSpeciesKey;
+  readonly barkMaxLevel?: number;
+};
+
 export const TREE_SPECIES = treeData.species as Readonly<Record<TreeSpeciesKey, TreeSpecies>>;
 export const TREE_SPECIES_KEYS = Object.keys(treeData.species) as TreeSpeciesKey[];
+
+/**
+ * Quanto o tronco entra no chão, em raios: numa encosta de até ~40° a base do lado de baixo
+ * continua enterrada, e a árvore grande não fica de pé no ar.
+ */
+export const TRUNK_SINK_RADII = treeData.rules.trunkSinkRadii;
 
 export interface TreeBranch {
   readonly level: number;
@@ -35,6 +47,8 @@ export interface TreeBranch {
 
 export interface TreeSkeleton {
   readonly heightM: number;
+  /** Perfil usado para crescer: a malha lê dele as folhas, a casca e a semente. */
+  readonly species: TreeProfile;
   readonly branches: readonly TreeBranch[];
   /** Centro e meio-eixos da copa (elipsoide): dão a luz de volume às folhas. */
   readonly crownCenter: Vec3;
@@ -42,7 +56,7 @@ export interface TreeSkeleton {
 }
 
 interface GrowCtx {
-  readonly species: TreeSpecies;
+  readonly species: TreeProfile;
   readonly rand: () => number;
   readonly branches: TreeBranch[];
 }
@@ -157,25 +171,32 @@ function crownOf(
 }
 
 /**
- * Gera o esqueleto inteiro da espécie; `variant` muda a semente (cada árvore diferente) e
- * `heightM` troca a altura final, com tudo na mesma proporção.
+ * Gera o esqueleto inteiro da espécie; `variant` muda a semente (cada árvore diferente),
+ * `heightM` troca a altura final e `profile` traz a forma da fase da vida (muda, gigante).
  */
-export function growTreeSkeleton(key: TreeSpeciesKey, variant = 0, heightM?: number): TreeSkeleton {
-  const species = TREE_SPECIES[key];
+export function growTreeSkeleton(
+  key: TreeSpeciesKey,
+  variant = 0,
+  heightM?: number,
+  profile?: TreeProfile,
+): TreeSkeleton {
+  const species: TreeProfile = profile ?? { ...TREE_SPECIES[key], key };
   const targetM = heightM ?? species.heightM;
   const rand = seededRandom((species.seed * 2654435761 + variant * 40503) >>> 0);
   const ctx: GrowCtx = { species, rand, branches: [] };
   const trunk = species.levels[0];
   const lean = normalize(add(UP, scale(randomUnit(rand), 0.06)));
+  const radiusM = species.heightM * species.trunkRadius;
+  const sinkM = radiusM * TRUNK_SINK_RADII;
   grow(ctx, {
     level: 0,
-    origin: [0, 0, 0],
+    origin: [0, -sinkM, 0],
     dir: lean,
-    lengthM: species.heightM * (trunk?.lengthRatio ?? 0.6),
-    radiusM: species.heightM * species.trunkRadius,
+    lengthM: species.heightM * (trunk?.lengthRatio ?? 0.6) + sinkM,
+    radiusM,
   });
   const branches = fitHeight(ctx.branches, targetM);
-  return { heightM: targetM, branches, ...crownOf(branches, species.crownFlatten) };
+  return { heightM: targetM, species, branches, ...crownOf(branches, species.crownFlatten) };
 }
 
 /** Comprimento total de uma linha (para a textura da casca não esticar). */

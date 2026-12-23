@@ -17,17 +17,17 @@ describe('Procedural tree mesh', () => {
     for (const [tier, budget] of Object.entries(budgets) as [keyof typeof budgets, number][]) {
       const detail = TREE_DETAIL[tier];
       const total =
-        triangleCount(buildBarkGeometry('ipe', skeleton, detail)) +
-        triangleCount(buildCardGeometry('ipe', skeleton, detail, 'leaf')) +
-        triangleCount(buildCardGeometry('ipe', skeleton, detail, 'bloom')) +
-        triangleCount(buildFallingGeometry('ipe', skeleton)) +
-        triangleCount(buildLitterGeometry('ipe', skeleton));
+        triangleCount(buildBarkGeometry(skeleton, detail)) +
+        triangleCount(buildCardGeometry(skeleton, detail, 'leaf')) +
+        triangleCount(buildCardGeometry(skeleton, detail, 'bloom')) +
+        triangleCount(buildFallingGeometry(skeleton)) +
+        triangleCount(buildLitterGeometry(skeleton));
       expect(total).toBeLessThan(budget);
     }
   });
 
   it('writes matching vertex streams and valid indices', () => {
-    const geo = buildCardGeometry('ipe', skeleton, TREE_DETAIL.ultra, 'leaf');
+    const geo = buildCardGeometry(skeleton, TREE_DETAIL.ultra, 'leaf');
     const vertices = geo.positions.length / 3;
     expect(geo.normals).toHaveLength(vertices * 3);
     expect(geo.uvs).toHaveLength(vertices * 2);
@@ -37,30 +37,20 @@ describe('Procedural tree mesh', () => {
 
   it('tags bark, leaves and blooms in the vertex colour for the shader', () => {
     const kindOf = (colors: readonly number[]) => new Set(colors.filter((_, i) => i % 4 === 1));
-    expect(kindOf(buildBarkGeometry('ipe', skeleton, TREE_DETAIL.far).colors)).toEqual(
+    expect(kindOf(buildBarkGeometry(skeleton, TREE_DETAIL.far).colors)).toEqual(
       new Set([CARD_KIND_CODE.bark]),
     );
-    expect(kindOf(buildCardGeometry('ipe', skeleton, TREE_DETAIL.far, 'leaf').colors)).toEqual(
+    expect(kindOf(buildCardGeometry(skeleton, TREE_DETAIL.far, 'leaf').colors)).toEqual(
       new Set([CARD_KIND_CODE.leaf]),
     );
-    expect(kindOf(buildCardGeometry('ipe', skeleton, TREE_DETAIL.far, 'bloom').colors)).toEqual(
+    expect(kindOf(buildCardGeometry(skeleton, TREE_DETAIL.far, 'bloom').colors)).toEqual(
       new Set([CARD_KIND_CODE.bloom]),
     );
   });
 
   it('keeps the far cards in the same places as the near ones (same silhouette)', () => {
-    const near = buildCardGeometry(
-      'carvalho',
-      growTreeSkeleton('carvalho'),
-      TREE_DETAIL.ultra,
-      'leaf',
-    );
-    const far = buildCardGeometry(
-      'carvalho',
-      growTreeSkeleton('carvalho'),
-      TREE_DETAIL.far,
-      'leaf',
-    );
+    const near = buildCardGeometry(growTreeSkeleton('carvalho'), TREE_DETAIL.ultra, 'leaf');
+    const far = buildCardGeometry(growTreeSkeleton('carvalho'), TREE_DETAIL.far, 'leaf');
     const seasonRolls = (colors: readonly number[]) => colors.filter((_, i) => i % 4 === 0);
     const nearRolls = new Set(seasonRolls(near.colors));
     expect(far.positions.length).toBeLessThan(near.positions.length);
@@ -69,7 +59,7 @@ describe('Procedural tree mesh', () => {
 
   it('gives the oak no flower cards', () => {
     const oak = growTreeSkeleton('carvalho');
-    expect(triangleCount(buildCardGeometry('carvalho', oak, TREE_DETAIL.ultra, 'bloom'))).toBe(0);
+    expect(triangleCount(buildCardGeometry(oak, TREE_DETAIL.ultra, 'bloom'))).toBe(0);
   });
 
   it('resamples a polyline keeping both ends', () => {

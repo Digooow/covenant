@@ -24,6 +24,7 @@ import {
   disposeSceneryTemplates,
 } from './world-scenery.view';
 import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
+import { refitSceneryColliders } from './world-scenery-collider-refit';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 
 export type { WorldStreamerPerfStats } from './world-perf-probe';
@@ -53,6 +54,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
     },
     useNatureKit: (kit) => {
       context.nature = kit;
+      refitSceneryColliders(state, kit);
       batcher.markAllDirty();
       state.idleCenter = null;
     },

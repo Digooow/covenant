@@ -7,66 +7,104 @@ import {
   PhysicsShapeCylinder,
 } from '@babylonjs/core/Physics/v2/physicsShape';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
+import {
+  type SceneryFootprint,
+  type SolidCollider,
+  rockCollider,
+  trunkCollider,
+} from './world-scenery-footprint.model';
+import { type FootprintLookup, SOLID_SCENERY_SHAPES } from './world-scenery-footprint.view';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 
-type ColliderSize = readonly [radiusM: number, heightM: number];
+const footprintOf = (radiusM: number, heightM: number): SceneryFootprint => ({
+  offsetX: 0,
+  offsetZ: 0,
+  radiusM,
+  heightM,
+});
 
-const SCENERY_COLLIDER_SIZES: Partial<Record<SceneryKind, ColliderSize>> = {
-  tree: [0.28, 2.2],
-  pine: [0.32, 2.2],
-  deadTree: [0.3, 2.2],
-  rock: [0.42, 0.8],
-  boulder: [0.45, 0.85],
+/** Sem o kit da natureza (modelos simples do começo), o tamanho dos primitivos. */
+const FALLBACK_FOOTPRINTS: Readonly<Partial<Record<SceneryKind, SceneryFootprint>>> = {
+  tree: footprintOf(0.28, 2.2),
+  pine: footprintOf(0.32, 2.2),
+  deadTree: footprintOf(0.3, 2.2),
+  rock: footprintOf(0.42, 0.8),
+  boulder: footprintOf(0.45, 0.85),
 };
 
-const UNIT_SHAPES_BY_SCENE = new WeakMap<Scene, Map<SceneryKind, PhysicsShapeCylinder>>();
+const NO_FOOTPRINTS: FootprintLookup = () => undefined;
 
-function sharedUnitCylinder(scene: Scene, kind: SceneryKind): PhysicsShapeCylinder {
-  let cache = UNIT_SHAPES_BY_SCENE.get(scene);
-  if (!cache) {
-    cache = new Map();
-    UNIT_SHAPES_BY_SCENE.set(scene, cache);
-    scene.onDisposeObservable.addOnce(() => {
-      for (const shape of cache?.values() ?? []) shape.dispose();
-      cache?.clear();
-      UNIT_SHAPES_BY_SCENE.delete(scene);
-    });
-  }
-  const existing = cache.get(kind);
+/** Raio arredondado a 2 cm e altura a 10 cm: dezenas de formas por cena, não milhares. */
+const SHAPE_STEP = { RADIUS_M: 0.02, HEIGHT_M: 0.1 } as const;
+
+const SHAPES_BY_SCENE = new WeakMap<Scene, Map<string, PhysicsShapeCylinder>>();
+
+function shapeCacheOf(scene: Scene): Map<string, PhysicsShapeCylinder> {
+  const existing = SHAPES_BY_SCENE.get(scene);
   if (existing) return existing;
-  const [radiusM, heightM] = SCENERY_COLLIDER_SIZES[kind] ?? [0.3, 1];
+  const cache = new Map<string, PhysicsShapeCylinder>();
+  SHAPES_BY_SCENE.set(scene, cache);
+  scene.onDisposeObservable.addOnce(() => {
+    for (const shape of cache.values()) shape.dispose();
+    cache.clear();
+    SHAPES_BY_SCENE.delete(scene);
+  });
+  return cache;
+}
+
+function sharedCylinder(scene: Scene, radiusM: number, heightM: number): PhysicsShapeCylinder {
+  const r = Math.max(1, Math.round(radiusM / SHAPE_STEP.RADIUS_M));
+  const h = Math.max(1, Math.round(heightM / SHAPE_STEP.HEIGHT_M));
+  const key = `${r}:${h}`;
+  const cache = shapeCacheOf(scene);
+  const cached = cache.get(key);
+  if (cached) return cached;
   const created = new PhysicsShapeCylinder(
     Vector3.Zero(),
-    new Vector3(0, heightM, 0),
-    radiusM,
+    new Vector3(0, h * SHAPE_STEP.HEIGHT_M, 0),
+    r * SHAPE_STEP.RADIUS_M,
     scene,
   );
-  cache.set(kind, created);
+  cache.set(key, created);
   return created;
 }
 
 export function solidPlacements(placements: readonly SceneryPlacement[]): SceneryPlacement[] {
-  return placements.filter((placement) => SCENERY_COLLIDER_SIZES[placement.kind] !== undefined);
+  return placements.filter((placement) => SOLID_SCENERY_SHAPES[placement.kind] !== undefined);
+}
+
+/** Cilindro de cada sólido: tronco pela pegada do modelo, pedra baixa sem corpo. */
+export function sceneryCollidersOf(
+  placements: readonly SceneryPlacement[],
+  lookup: FootprintLookup = NO_FOOTPRINTS,
+): SolidCollider[] {
+  const colliders: SolidCollider[] = [];
+  for (const placement of placements) {
+    const shape = SOLID_SCENERY_SHAPES[placement.kind];
+    const footprint = lookup(placement) ?? FALLBACK_FOOTPRINTS[placement.kind];
+    if (!shape || !footprint) continue;
+    const collider =
+      shape === 'trunk' ? trunkCollider(placement, footprint) : rockCollider(placement, footprint);
+    if (collider) colliders.push(collider);
+  }
+  return colliders;
 }
 
 export function buildSceneryColliders(
   scene: Scene,
   placements: readonly SceneryPlacement[],
   name: string,
+  lookup: FootprintLookup = NO_FOOTPRINTS,
 ): IDisposable[] {
   if (!scene.getPhysicsEngine()) return [];
-  const solids = solidPlacements(placements);
-  if (solids.length === 0) return [];
+  const colliders = sceneryCollidersOf(placements, lookup);
+  if (colliders.length === 0) return [];
   const container = new PhysicsShapeContainer(scene);
   const pos = new Vector3();
-  const scale = new Vector3();
-  for (const placement of solids) {
-    const unitShape = sharedUnitCylinder(scene, placement.kind);
-    const s = placement.scale;
-    pos.set(placement.x, placement.y, placement.z);
-    scale.set(s, s, s);
-    container.addChild(unitShape, pos, undefined, scale);
+  for (const collider of colliders) {
+    pos.set(collider.x, collider.y, collider.z);
+    container.addChild(sharedCylinder(scene, collider.radiusM, collider.heightM), pos);
   }
   container.material = {
     friction: WORLD_STATIC_BODY.friction,

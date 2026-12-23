@@ -1,6 +1,6 @@
 # Colisão e Física do Mundo
 
-> Status: Em implementação (dobra da grama feita em 2026-12-20; o resto depende do `MEL-44`, `MEL-45` e `MEL-43`) · Atualizado: 2026-12-20 · Camada: Mundo e Gameplay · Prioridade: P1 · Backlog: `MEL-58`
+> Status: Em implementação (dobra da grama feita em 2026-12-20; colisor do tronco e da pedra pela malha do modelo em 2026-12-23; o resto depende do `MEL-45` e `MEL-43`) · Atualizado: 2026-12-23 · Camada: Mundo e Gameplay · Prioridade: P1 · Backlog: `MEL-58`
 
 ## Resumo
 
@@ -14,7 +14,7 @@ Pedido do responsável em 2026-12-20: o vento e a colisão é que vão mover os 
 | :--- | :--- | :--- |
 | Herói com cápsula do Havok (`PhysicsCharacterController`, 1,75 m × 0,3 m, degrau de 0,35 m) | `chibi-character.controller.ts` | funciona |
 | Terreno com `PhysicsShapeHeightField` por pedaço, só nos pedaços perto (raio ≤ 1) | `world-chunk-assembly.ts` | funciona |
-| Árvores e rochas como cilindros estáticos agrupados por pedaço (`[0,28 m × 2,2 m]` para árvore), **vezes a escala do modelo** | `world-scenery-colliders.ts` | funciona, mas não serve para a escala real (ver Incoerências) |
+| Árvores e rochas como cilindros estáticos agrupados por pedaço, no lugar e na grossura do tronco medidos na malha do modelo (desde 2026-12-23) | `world-scenery-colliders.ts`, `world-scenery-footprint.*.ts` | funciona |
 | Outros jogadores | `remote-avatars.view.ts` | sem corpo, atravessáveis |
 | Grama, flores, arbustos | shaders | sem colisão; a grama está parada desde 2026-12-20, com o gancho `windBend` para o vento |
 | Servidor | `resolveAuthoritativeMove` em `world-movement-rules.ts` | só confere velocidade e limites do mapa; **não sabe que árvores e rochas existem** |
@@ -180,6 +180,11 @@ Constantes tipadas em `@covenant/shared` (proposta: `WORLD_COLLISION`).
 4. **Servidor contra obstáculos.** Depois que o gerador v2 (`MEL-45`) puser as posições no shared: cache de círculos por hexágono, correção no `resolveAuthoritativeMove`, conferência de altura, testes Jest do gateway.
 5. **Combate e mundo que muda.** Linha de visão da flecha, criaturas contornando troncos, colisor refeito quando o `resource:state` muda (`MEL-47`) e caixas das construções (`MEL-35`).
 
+### Estado em 2026-12-23
+
+- **Feito (fase 2, cliente):** o colisor do tronco não usa mais o cilindro fixo de 0,28 m na origem. Os modelos do Tripo são centrados pela caixa da copa, então o tronco pode ficar até 0,8 m fora da origem (jacarandá, árvore seca) e ser bem mais grosso (carvalho-ancião, ~1 m de raio a 1,2 m do chão): dava para atravessar o tronco desenhado. Agora cada modelo é cortado na altura do corpo do herói (0,9, 1,2 e 1,5 m; pedra a 20% e 40% da altura), e o centro e o raio medidos viram um cilindro girado e escalado igual à instância, até 3 m de altura, começando 0,5 m abaixo do pé. Pedra até 0,35 m não tem corpo. A medida é feita uma vez por template quando o kit da natureza chega; sem o kit valem os tamanhos dos primitivos. O raio sai da malha que aparece, não da fórmula do DAP: quando a escala real (`MEL-44`) trocar os modelos, o colisor acompanha sozinho.
+- **Pendente:** a mesma pegada no `@covenant/shared` para o servidor (fase 4), pedra grande como caixa ou casco (hoje cilindro pela mediana do corte) e árvore caída como cápsula.
+
 ### Estado em 2026-12-20
 
 Decisões do responsável (2026-12-20): jogadores não se bloqueiam, flechas e magias param em troncos, rochas e construções, e criatura e herói se empurram de leve com separação mínima de 0,8 m no servidor.
@@ -191,7 +196,7 @@ Decisões do responsável (2026-12-20): jogadores não se bloqueiam, flechas e m
 
 | # | Onde | O problema | Como fica |
 | :---: | :--- | :--- | :--- |
-| 1 | `world-scenery-colliders.ts` × [escala §7](escala-real-da-natureza.md) | O código escala o cilindro inteiro pela escala do modelo (`0,28 × 2,2 m` vezes `s`); com árvores de 20 m isso daria um tronco de colisão de mais de 5 m de raio e 40 m de altura. A escala pede raio pelo DAP e 3 m de altura. | Vale a escala; fase 2 deste plano. |
+| 1 | `world-scenery-colliders.ts` × [escala §7](escala-real-da-natureza.md) | O código escalava o cilindro inteiro pela escala do modelo (`0,28 × 2,2 m` vezes `s`), na origem do modelo. | Resolvido em 2026-12-23: raio e centro medidos na malha, altura fixa de 3 m (ver Estado). |
 | 2 | [doc 29 §2](../29-plano-desempenho-do-mundo-3d.md) e [doc 11](../11-performance-hardware-gates-e-mobile.md) | Ainda citam colisor de malha (`MESH`) por pedaço. O código usa `PhysicsShapeHeightField` desde o `MEL-26` (o doc 03 já está certo). | Texto histórico de diagnóstico; o estado atual está no doc 03 §4. |
 | 3 | [doc 30 §8.3](../30-guia-de-estilo-do-mundo.md) | Ainda fala em "fase de vento diferente por instância", que era o balanço próprio retirado da grama em 2026-12-20 (o §8.4 já foi corrigido). | Com o vento global, a variação por instância vira só rigidez por espécie; corrigir o §8.3 na fase 2 do [vento](vento.md). |
 | 4 | [combate-em-tempo-real.md](combate-em-tempo-real.md) | O acerto à distância não considera obstáculos: a Arqueira acerta através de troncos. | Proposta de linha de visão (§6.4), depende do OK do responsável. |

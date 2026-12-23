@@ -222,7 +222,9 @@ function disposeGrassField(state: GrassFieldState): void {
   state.tiles.clear();
   state.dirtySectors.clear();
   state.dirtyLayers?.clear();
-  drainSectorPool(state.rings.flatMap((ring) => Object.values(ring.kits)));
+  drainSectorPool(
+    state.rings.flatMap((ring) => [...Object.values(ring.kits), ...(ring.speciesFlowerKits ?? [])]),
+  );
   const materials = state.rings.flatMap((ring) => [
     ...Object.values(ring.kits).map((kit) => kit.material),
     ...(ring.speciesFlowerKits ?? []).map((kit) => kit.material),

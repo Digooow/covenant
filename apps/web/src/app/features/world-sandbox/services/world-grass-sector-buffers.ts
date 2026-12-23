@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { attachKitGeometry, disposeKitGeometry } from './world-grass-kit-geometry';
 import type { LayerKit } from './world-grass-rings.view';
 import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
 
@@ -74,11 +75,12 @@ export function releaseSectorMesh(mesh: Mesh, kit: LayerKit | undefined): void {
 }
 
 /** Descarta as malhas guardadas das camadas (ao desmontar o campo de grama). */
-export function drainSectorPool(kits: Iterable<LayerKit>): void {
+export function drainSectorPool(kits: readonly LayerKit[]): void {
   for (const kit of kits) {
     for (const mesh of SECTOR_POOL.get(kit) ?? []) mesh.dispose();
     SECTOR_POOL.delete(kit);
   }
+  disposeKitGeometry(kits);
 }
 
 export function acquireSectorMesh(scene: Scene, name: string, kit: LayerKit): Mesh {
@@ -89,7 +91,7 @@ export function acquireSectorMesh(scene: Scene, name: string, kit: LayerKit): Me
     return pooled;
   }
   const mesh = new Mesh(name, scene);
-  kit.data.applyToMesh(mesh);
+  attachKitGeometry(mesh, scene, kit);
   mesh.material = kit.material;
   return mesh;
 }

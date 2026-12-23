@@ -80,4 +80,24 @@ describe('Grass sector buffers', () => {
     expect(reused.isDisposed()).toBe(true);
     dispose();
   });
+
+  it('shares one tuft geometry per layer on the GPU while each sector keeps its own instances', () => {
+    const { scene, kit, dispose } = setup();
+    const first = acquireSectorMesh(scene, 'world-grass-a', kit);
+    const second = acquireSectorMesh(scene, 'world-grass-b', kit);
+    fillSectorMesh(first, kit, [batch(4)], 4);
+    fillSectorMesh(second, kit, [batch(7, 30)], 7);
+    const positions = (mesh: typeof first) => mesh.getVertexBuffer('position')?.getWrapperBuffer();
+    expect(positions(first)).toBeDefined();
+    expect(positions(first)).toBe(positions(second));
+    expect(first.getTotalVertices()).toBe(second.getTotalVertices());
+    expect(first.getTotalIndices()).toBe(36);
+    expect(first.thinInstanceCount).toBe(4);
+    expect(second.thinInstanceCount).toBe(7);
+    first.dispose();
+    expect(positions(second)?.isDisposed).toBe(false);
+    second.dispose();
+    drainSectorPool([kit]);
+    dispose();
+  });
 });

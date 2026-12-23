@@ -34,7 +34,7 @@ function landPoint(fits: (landness: number) => boolean): { x: number; z: number 
 }
 
 function coastPoint(): { x: number; z: number } {
-  return landPoint((landness) => landness > 0 && landness < 0.02);
+  return landPoint((landness) => landness > 0 && landness < 0.006);
 }
 
 describe('World terrain surface', () => {

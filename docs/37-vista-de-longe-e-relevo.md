@@ -141,3 +141,15 @@ Prints do responsável voando a 5.209 m no site publicado: névoa esbranquiçada
 | Degraus quadrados nas bordas      | Peso de cada camada do chão interpolado em células de 9 a 35 m                                                                                                              | A partir de 30 m da câmera, cada peso é refeito por pixel com contraste e um limiar que varia com ruído de 9, 31 e 95 m (`terrainEdge`)                    |
 
 Não visto no navegador na nuvem (o navegador de testes não baixa aqui). Teste pedido pelo responsável, sempre: voar, subir e ir subindo, conferindo de perto, de longe, com zoom mínimo, zoom máximo e voando.
+
+## 9. Oceano visto do alto (2026-12-23)
+
+Print do responsável a 15.740 m: mar azul-ciano chapado e granulado, pontinhos de chão sobre a água e faixas largas de areia na costa.
+
+| Defeito                                | Causa                                                                                                                                                                                         | Correção                                                                                                                                                                             |
+| :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mar granulado e pontinhos sobre a água | O fundo do mar ficava no máximo 0,75 m abaixo da água: de longe a placa de vídeo não separa as duas superfícies (briga de profundidade) e o terreno distante, em células de 35 m, fura a água | Plataforma rasa perto da costa (como antes) e oceano de até 40 m longe dela (`OPEN_SEA_DEPTH_M` em [`world-terrain-field.ts`](../packages/shared/src/domain/world-terrain-field.ts)) |
+| Ciano chapado                          | Azul da água multiplicado pela luz do sol e do céu                                                                                                                                            | Azul mais escuro (`0x0d4a63`)                                                                                                                                                        |
+| Faixas largas de areia                 | Faixa da costa de 0,03 a 0,09 em `sampleLandness`, centenas de metros                                                                                                                         | Faixa de 0,008 a 0,025                                                                                                                                                               |
+
+A água nova (cor pela profundidade, ondas pelo vento, espuma) e o fundo do mar detalhado, com rios e lagos, são da tarefa do céu realista ([doc 38](38-ceu-atmosfera-nuvens-e-agua.md), `MEL-72` e `MEL-73`).

@@ -34,22 +34,25 @@ describe('world-terrain-field (relevo contínuo)', () => {
     }
   });
 
-  it('keeps seas shallow and quantizes hex tops to the height step', () => {
+  it('keeps the shore shallow, the open sea deep and quantizes hex tops to the height step', () => {
     let land = 0;
     let sea = 0;
+    let deepest = 0;
     for (let col = 0; col < layout.columns; col += 97) {
       for (let row = 0; row < layout.rows; row += 89) {
         const height = hexTerrainHeight(layout, col, row);
         expect(height).toBeGreaterThanOrEqual(
-          -WORLD_TERRAIN_SHAPE.MAX_SEA_DEPTH_M - layout.heightStepM,
+          -WORLD_TERRAIN_SHAPE.OPEN_SEA_DEPTH_M - layout.heightStepM,
         );
         expect((height / layout.heightStepM) % 1).toBeCloseTo(0, 6);
+        deepest = Math.min(deepest, height);
         if (height > layout.waterLevelM) land += 1;
         else sea += 1;
       }
     }
     expect(land).toBeGreaterThan(sea / 2);
     expect(sea).toBeGreaterThan(0);
+    expect(deepest).toBeLessThan(-20);
   });
 
   it('finds a dry, flat spawn plaza', () => {

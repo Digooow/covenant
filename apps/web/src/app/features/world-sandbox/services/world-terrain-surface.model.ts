@@ -60,8 +60,8 @@ const SPLAT_RULES = {
   SAND_TOP_M: 0.55,
   SAND_FADE_M: 0.45,
   /** Areia só na faixa da costa (`sampleLandness`), não nas baixadas planas terra adentro. */
-  SAND_COAST_START: 0.03,
-  SAND_COAST_FULL: 0.09,
+  SAND_COAST_START: 0.008,
+  SAND_COAST_FULL: 0.025,
   /** Serra com mata até ~35°; rocha pura só acima de ~48° ou acima da linha de rocha. */
   ROCK_SLOPE_START: 0.7,
   ROCK_SLOPE_FULL: 1.1,

@@ -40,7 +40,7 @@ const WATER_STYLE = {
 const WATER_MATERIAL_NAME = 'world-water-mat';
 
 const TERRAIN_COLORS = {
-  WATER: 0x15647e,
+  WATER: 0x0d4a63,
   WATER_GLINT: 0x9ad7ff,
 } as const;
 

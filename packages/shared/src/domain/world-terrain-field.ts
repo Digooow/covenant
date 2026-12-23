@@ -35,6 +35,10 @@ export const WORLD_TERRAIN_SHAPE = {
   LAND_RELIEF_M: 4,
   SEA_DEPTH_SCALE_M: 3,
   MAX_SEA_DEPTH_M: 0.75,
+  /** Mar fundo longe da costa (doc 37 §9): a plataforma rasa vira oceano de até 40 m. */
+  OPEN_SEA_DEPTH_M: 40,
+  OPEN_SEA_START: 0.04,
+  OPEN_SEA_FULL: 0.45,
   SHORE_LIFT_M: 0.25,
   HILL_BLEND: 1,
   SAND_MAX_HEIGHT_M: 0.75,
@@ -126,7 +130,9 @@ export function sampleNaturalHeight(layout: WorldMapLayout, point: PlanarPoint):
   const phases = phasesForLayout(layout);
   const landness = sampleLandness(layout, point);
   if (landness < 0) {
-    return Math.max(-shape.MAX_SEA_DEPTH_M, landness * shape.SEA_DEPTH_SCALE_M);
+    const shallow = Math.max(-shape.MAX_SEA_DEPTH_M, landness * shape.SEA_DEPTH_SCALE_M);
+    const open = smoothstep(shape.OPEN_SEA_START, shape.OPEN_SEA_FULL, -landness);
+    return Math.min(shallow, -shape.OPEN_SEA_DEPTH_M * open);
   }
   const hills = waveSum(HILL_WAVES, phases.hill, u, v);
   const inland = smoothstep(0, shape.HILL_BLEND, landness);

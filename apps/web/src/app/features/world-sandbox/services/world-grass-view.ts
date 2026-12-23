@@ -1,0 +1,29 @@
+import type { GrassFieldState } from './world-grass-field.state';
+import type { WorldLoadCount } from './world-load-gate.model';
+import { type WorldViewWedge, isRectInView } from './world-view-wedge.model';
+
+type GrassViewState = Pick<GrassFieldState, 'cachedWanted' | 'tiles' | 'dirtySectors'>;
+
+/**
+ * Tiles de grama na tela já desenhados (guardados e com o setor remontado). A
+ * borda de cada anel, onde a grama nasce aos poucos, fica de fora: lá ela entra
+ * com transição de propósito.
+ */
+export function grassReadinessInView(state: GrassViewState, view: WorldViewWedge): WorldLoadCount {
+  let total = 0;
+  let done = 0;
+  for (const { ring, entries } of state.cachedWanted) {
+    const { tileM } = ring.profile.grid;
+    const limitM = ring.profile.radiusM - tileM;
+    for (const entry of entries) {
+      if (entry.distance > limitM) continue;
+      const minX = entry.tile.tx * tileM;
+      const minZ = entry.tile.tz * tileM;
+      if (!isRectInView(view, { minX, minZ, maxX: minX + tileM, maxZ: minZ + tileM })) continue;
+      total += 1;
+      const stored = state.tiles.get(entry.key);
+      if (stored && !state.dirtySectors.has(stored.sectorKey)) done += 1;
+    }
+  }
+  return { done, total };
+}

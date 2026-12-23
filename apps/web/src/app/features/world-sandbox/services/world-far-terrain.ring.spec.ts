@@ -84,6 +84,11 @@ describe('FarTerrainRing', () => {
     for (const entry of queued) answer(entry);
     expect(ring.step(2).applied).toBe(2);
     expect(ring.count()).toBe(2);
+    expect(ring.unsettledTiles()).toHaveLength(7);
+    expect(ring.unsettledTiles().every((tile) => !tile.hasMesh)).toBe(true);
+    expect(ring.tileChunks).toBe(4);
+    ring.step(Number.POSITIVE_INFINITY);
+    expect(ring.unsettledTiles()).toEqual([]);
     dispose();
   });
 

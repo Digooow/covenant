@@ -87,6 +87,22 @@ export class FarTerrainRing {
     return true;
   }
 
+  /** Tiles com malha velha ou faltando: sujos, no worker ou prontos para aplicar. */
+  unsettledTiles(): readonly { readonly key: ChunkKey; readonly hasMesh: boolean }[] {
+    const waiting = new Set<string>(this.dirty);
+    for (const ready of this.ready) waiting.add(ready.id);
+    const tiles: { key: ChunkKey; hasMesh: boolean }[] = [];
+    for (const [id, tile] of this.tiles) {
+      if (waiting.has(id) || tile.cancelPending)
+        tiles.push({ key: tile.key, hasMesh: !!tile.mesh });
+    }
+    return tiles;
+  }
+
+  get tileChunks(): number {
+    return this.level.tileChunks;
+  }
+
   markChunkChanged(chunk: ChunkKey): void {
     const id = chunkId(farTileKeyAt(this.level, chunk));
     if (this.tiles.has(id)) this.dirty.add(id);

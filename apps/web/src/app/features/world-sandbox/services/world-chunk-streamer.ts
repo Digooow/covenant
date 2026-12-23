@@ -1,7 +1,11 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, worldSpawnPosition } from '@covenant/shared';
 import { type StreamerContext, releaseChunk } from './world-chunk-assembly';
-import { isAreaAroundLoaded, readChunkReadiness } from './world-chunk-readiness';
+import {
+  isAreaAroundLoaded,
+  readChunkReadiness,
+  readChunkReadinessInView,
+} from './world-chunk-readiness';
 import { primeSpawnChunk, syncChunksAround } from './world-chunk-streaming.step';
 import {
   type StreamerState,
@@ -29,7 +33,8 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
     update: (x, z, skipSceneryColliders) => syncChunksAround(state, x, z, skipSceneryColliders),
-    readiness: (x, z) => readChunkReadiness(state, x, z),
+    readiness: (x, z, view) =>
+      view ? readChunkReadinessInView(state, x, z, view) : readChunkReadiness(state, x, z),
     isAreaLoaded: (x, z) => isAreaAroundLoaded(state, x, z),
     loadedCount: () => loaded.size,
     farTileCount: far.tileCount,

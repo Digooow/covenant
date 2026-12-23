@@ -33,9 +33,11 @@ import {
   type WorldGroundReadiness,
   type WorldLoadStep,
   holdIfOutrun,
+  holdIfViewDefective,
   stepWorldLoad,
 } from './world-load-step';
 import { createPeerScratch, exchangeWithPeers } from './world-peer-exchange';
+import type { WorldViewWedge } from './world-view-wedge.model';
 export { attachWorldFpsWatchdog } from './world-fps-watchdog';
 import type { WorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
@@ -51,8 +53,8 @@ export interface WorldGround {
   /** Monta já o pedaço (malha + colisor) sob um ponto, para um pouso longe não cair no vazio. */
   readonly primeAt?: (x: number, z: number) => void;
   readonly follow: (x: number, z: number, skipSceneryColliders?: boolean) => void;
-  /** O que falta em volta do ponto: chão, colisores, horizonte, natureza e grama. */
-  readonly readiness?: (x: number, z: number) => WorldGroundReadiness;
+  /** O que falta em volta do ponto: chão, colisores, horizonte, natureza e grama (com `view`, só o visível). */
+  readonly readiness?: (x: number, z: number, view?: WorldViewWedge) => WorldGroundReadiness;
   /** Pedaço do ponto e o anel em volta já montados. */
   readonly isAreaLoaded?: (x: number, z: number) => boolean;
   readonly perfStats?: () => WorldStreamerPerfStats;
@@ -188,6 +190,7 @@ function steerOrHold(
 ): LocalAvatarFrame {
   const flying = flight?.active === true;
   holdIfOutrun(parts, flying, nowMs);
+  holdIfViewDefective(parts, flying, nowMs);
   const loadState = stepWorldLoad(parts, flying, nowMs);
   if (loadState === 'holding') return parts.character.holdFrame();
   if (loadState === 'released') playerInput.reset();

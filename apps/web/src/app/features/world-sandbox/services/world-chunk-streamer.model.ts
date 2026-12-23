@@ -14,6 +14,7 @@ import type { WorldStreamerPerfStats } from './world-perf-probe';
 import type { ShadowRemover } from './world-scenery.view';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
 import type { WorldViewProfile } from './world-view-profile.model';
+import type { WorldViewWedge } from './world-view-wedge.model';
 
 /** Orçamentos e raios do streaming de pedaços do mundo (constantes, tipos e estado). */
 export const WORLD_STREAMING = {
@@ -33,8 +34,8 @@ export const WORLD_STREAMING = {
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
   readonly update: (x: number, z: number, skipSceneryColliders?: boolean) => void;
-  /** O que falta em volta do ponto (tela de carregamento). */
-  readonly readiness: (x: number, z: number) => WorldChunkReadiness;
+  /** O que falta em volta do ponto (tela de carregamento); com `view`, só o que está na tela. */
+  readonly readiness: (x: number, z: number, view?: WorldViewWedge) => WorldChunkReadiness;
   /** Pedaço do ponto e o anel em volta já montados. */
   readonly isAreaLoaded: (x: number, z: number) => boolean;
   readonly loadedCount: () => number;

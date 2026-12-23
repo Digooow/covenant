@@ -15,6 +15,8 @@ import {
 } from './world-grass-rings.view';
 import { drainSectorPool } from './world-grass-sector-buffers';
 import { scatterGrassTile } from './world-grass-scatter.model';
+import { grassReadinessInView } from './world-grass-view';
+import type { WorldViewWedge } from './world-view-wedge.model';
 
 export { tilesAround } from './world-grass-rings.view';
 
@@ -37,8 +39,8 @@ export interface GrassField {
   readonly prime?: (x: number, z: number) => void;
   readonly update: (x: number, z: number) => void;
   readonly tileCount: () => number;
-  /** Tiles de grama queridos já na tela; `done === total` só com tudo assentado. */
-  readonly readiness?: () => { readonly done: number; readonly total: number };
+  /** Tiles de grama queridos já na tela; `done === total` só com tudo assentado. Com `view`, só os visíveis. */
+  readonly readiness?: (view?: WorldViewWedge) => { readonly done: number; readonly total: number };
   readonly dispose: () => void;
 }
 
@@ -289,7 +291,7 @@ export function createGrassField(
       );
     },
     tileCount: () => state.tiles.size,
-    readiness: () => grassReadiness(state),
+    readiness: (view) => (view ? grassReadinessInView(state, view) : grassReadiness(state)),
     dispose: () => disposeGrassField(state),
   };
 }

@@ -2,7 +2,16 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorldFrameParts } from './world-frame-step';
 import { WORLD_LOAD_LIMITS, createWorldLoadGate } from './world-load-gate.model';
-import { WORLD_PRELOAD, holdIfOutrun, stepWorldLoad } from './world-load-step';
+import {
+  WORLD_PRELOAD,
+  WORLD_VIEW_WATCH,
+  createViewWatch,
+  holdIfOutrun,
+  holdIfViewDefective,
+  isViewClear,
+  stepWorldLoad,
+} from './world-load-step';
+import { createViewWedge } from './world-view-wedge.model';
 
 const READY = { done: 1, total: 1 };
 
@@ -84,5 +93,77 @@ describe('world load step', () => {
     runUntilReleased(loaded.parts, true);
     holdIfOutrun(loaded.parts, true, 300);
     expect(loaded.gate.holding()).toBe(false);
+  });
+
+  describe('view watch', () => {
+    const view = createViewWedge({
+      position: { x: 0, z: 0 },
+      forward: { x: 0, y: 0, z: 1 },
+      fovRad: 1,
+      aspect: 1,
+    });
+
+    function watchedParts(clear: () => boolean) {
+      const gate = createWorldLoadGate({ automated: false, startedAtMs: 0 });
+      const readiness = vi.fn(() => ({
+        terrain: clear() ? READY : { done: 3, total: 4 },
+        colliders: READY,
+        horizon: true,
+        sceneryPending: 0,
+        grass: READY,
+      }));
+      const parts = {
+        character: { feetPosition: () => new Vector3(0, 0, 0) },
+        ground: { readiness },
+        load: {
+          gate: { ...gate, holding: vi.fn(() => false), hold: vi.fn() },
+          view: () => view,
+          viewWatch: createViewWatch(),
+        },
+      } as unknown as WorldFrameParts;
+      return { parts, readiness, hold: parts.load?.gate.hold };
+    }
+
+    function runFrames(parts: WorldFrameParts, frames: number, msPerFrame: number): void {
+      for (let frame = 1; frame <= frames; frame += 1) {
+        holdIfViewDefective(parts, false, frame * msPerFrame);
+      }
+    }
+
+    it('opens the loading screen when something raw stays on screen past the grace time', () => {
+      const { parts, hold, readiness } = watchedParts(() => false);
+      runFrames(parts, WORLD_VIEW_WATCH.CHECK_EVERY_FRAMES * 8, 16);
+      expect(hold).toHaveBeenCalledWith('viagem', expect.any(Number));
+      expect(readiness).toHaveBeenCalledWith(0, 0, view);
+    });
+
+    it('does not flash the loading screen for a defect that clears at once', () => {
+      let frame = 0;
+      const { parts, hold } = watchedParts(() => frame % 12 !== 0);
+      for (frame = 1; frame <= 200; frame += 1) holdIfViewDefective(parts, false, frame * 16);
+      expect(hold).not.toHaveBeenCalled();
+    });
+
+    it('lets a far tile swap pass on foot but not in flight, and never a hole', () => {
+      const swap = {
+        terrain: READY,
+        colliders: READY,
+        horizon: false,
+        horizonWhole: true,
+        sceneryPending: 0,
+        grass: READY,
+      };
+      expect(isViewClear(swap, false)).toBe(true);
+      expect(isViewClear(swap, true)).toBe(false);
+      expect(isViewClear({ ...swap, horizonWhole: false }, false)).toBe(false);
+    });
+
+    it('rests for a while after a loading screen that gave up', () => {
+      const { parts, hold } = watchedParts(() => false);
+      const gate = parts.load?.gate as unknown as { lastGiveUpMs: () => number };
+      gate.lastGiveUpMs = () => 0;
+      runFrames(parts, 60, 16);
+      expect(hold).not.toHaveBeenCalled();
+    });
   });
 });

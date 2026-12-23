@@ -72,9 +72,9 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
     warmShaders: () => {
       if (state.kit && !state.disposed && !scene.isDisposed) warmNatureKitShaders(scene, state.kit);
     },
-    readiness: (x, z) => ({
-      ...streamer.readiness(x, z),
-      grass: grass.readiness?.() ?? { done: 1, total: 1 },
+    readiness: (x, z, view) => ({
+      ...streamer.readiness(x, z, view),
+      grass: grass.readiness?.(view) ?? { done: 1, total: 1 },
     }),
     isAreaLoaded: streamer.isAreaLoaded,
     follow: (x, z, skipSceneryColliders) => {

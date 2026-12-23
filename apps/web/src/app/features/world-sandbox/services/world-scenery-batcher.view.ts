@@ -63,6 +63,8 @@ export interface WorldSceneryBatcher {
   /** Muda quando algum pedaço entra ou sai da tela (para atualizar os cartazes do horizonte). */
   readonly drawnVersion: () => number;
   readonly drawnChunks: () => Iterable<ChunkKey>;
+  /** Natureza do pedaço já na tela (pedaço sem nada guardado conta como pronto). */
+  readonly isChunkDrawn: (id: string) => boolean;
   readonly dispose: () => void;
 }
 
@@ -305,6 +307,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     objectCount: () => Math.max(0, state.totalObjects),
     drawnVersion: () => state.drawnVersion,
     drawnChunks: () => drawnKeys(state),
+    isChunkDrawn: (id) => state.chunks.get(id)?.drawn ?? true,
     dispose: () => disposeBatcher(state),
   };
 }

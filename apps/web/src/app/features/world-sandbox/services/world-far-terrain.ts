@@ -17,9 +17,18 @@ export interface WorldFarTerrain {
   readonly lastRebuildMs: () => number;
   /** Sem tile sujo, pronto para aplicar ou esperando o worker: nada a fazer até algo mudar. */
   readonly isSettled: () => boolean;
+  /** Tiles ainda por montar ou trocar, com o tamanho de cada um em pedaços. */
+  readonly unsettledTiles: () => readonly FarUnsettledTile[];
   /** Pedaços com a natureza de verdade já na tela: os cartazes deles somem. */
   readonly setRealCoverage: (center: ChunkKey, drawn: Iterable<ChunkKey>) => void;
   readonly dispose: () => void;
+}
+
+export interface FarUnsettledTile {
+  readonly tile: ChunkKey;
+  readonly tileChunks: number;
+  /** Ainda sem malha nenhuma: buraco no chão até chegar. */
+  readonly hasMesh: boolean;
 }
 
 export interface WorldFarTerrainOptions {
@@ -72,6 +81,12 @@ export function createWorldFarTerrain(
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),
     lastRebuildMs: () => lastRebuildDurationMs,
     isSettled: () => rings.every((ring) => ring.isSettled()),
+    unsettledTiles: () =>
+      rings.flatMap((ring) =>
+        ring
+          .unsettledTiles()
+          .map(({ key, hasMesh }) => ({ tile: key, tileChunks: ring.tileChunks, hasMesh })),
+      ),
     setRealCoverage: (center, drawn) => impostors?.setRealCoverage(center, drawn),
     dispose: () => {
       for (const ring of rings) ring.dispose();

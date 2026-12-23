@@ -2,6 +2,7 @@ import type { WorldChunkReadiness } from './world-chunk-readiness';
 import type { WorldFrameParts } from './world-frame-step';
 import type { WorldLoadCount, WorldLoadGate, WorldLoadReadiness } from './world-load-gate.model';
 import type { WorldSceneReadiness } from './world-scene-readiness';
+import type { WorldViewWedge } from './world-view-wedge.model';
 
 export interface WorldGroundReadiness extends WorldChunkReadiness {
   readonly grass: WorldLoadCount;
@@ -12,7 +13,32 @@ export interface WorldLoadStep {
   readonly gate: WorldLoadGate;
   readonly sceneReadiness: () => WorldSceneReadiness;
   readonly positionSettled: () => boolean;
+  /** Leque do que a câmera enxerga agora (sem câmera, `null`). */
+  readonly view?: () => WorldViewWedge | null;
+  readonly viewWatch?: WorldViewWatch;
 }
+
+/** Vigia do que está na tela durante o jogo (quadros contados e desde quando há defeito). */
+export interface WorldViewWatch {
+  frame: number;
+  defectSinceMs: number | null;
+}
+
+export function createViewWatch(): WorldViewWatch {
+  return { frame: 0, defectSinceMs: null };
+}
+
+export const WORLD_VIEW_WATCH = {
+  /** A vigia lê a tela a cada tantos quadros (o custo fica perto de zero). */
+  CHECK_EVERY_FRAMES: 6,
+  /**
+   * Defeito precisa durar isto para abrir o carregamento: um pedaço que chega no
+   * quadro seguinte não pisca a tela, um buraco que fica, sim.
+   */
+  DEFECT_GRACE_MS: 300,
+  /** Depois de um carregamento que soltou sem terminar, a vigia descansa (não prende em laço). */
+  AFTER_GIVE_UP_MS: 30_000,
+} as const;
 
 export const WORLD_PRELOAD = {
   /** Com a tela na frente, cada quadro gasta até isto montando o mapa (o orçamento normal é 2,5 ms). */
@@ -23,6 +49,10 @@ export const WORLD_PRELOAD = {
 } as const;
 
 const READY: WorldLoadCount = { done: 1, total: 1 };
+
+function isDone(count: WorldLoadCount): boolean {
+  return count.done >= count.total;
+}
 
 const GROUND_WITHOUT_READINESS: WorldGroundReadiness = {
   terrain: READY,
@@ -47,7 +77,9 @@ function readWorldLoad(
   z: number,
   flying: boolean,
 ): WorldLoadReadiness {
-  const ground = parts.ground.readiness?.(x, z) ?? GROUND_WITHOUT_READINESS;
+  // Na viagem (voo rápido, pulo longe, algo cru na tela) basta o que está na tela ficar pronto.
+  const view = load.gate.reason() === 'viagem' ? (load.view?.() ?? undefined) : undefined;
+  const ground = parts.ground.readiness?.(x, z, view) ?? GROUND_WITHOUT_READINESS;
   // Voando, o herói não pisa no chão e os colisores de pedras e troncos ficam desligados.
   const colliders = flying ? READY : ground.colliders;
   return {
@@ -86,4 +118,45 @@ export function holdIfOutrun(parts: WorldFrameParts, flying: boolean, nowMs: num
   if (!flying || !load || load.gate.holding()) return;
   const { x, z } = parts.character.feetPosition();
   if (parts.ground.isAreaLoaded?.(x, z) === false) load.gate.hold('viagem', nowMs);
+}
+
+/** Tudo que está na tela pronto: pedaços, natureza, terreno distante, grama e (andando) chão firme. */
+export function isViewClear(ground: WorldGroundReadiness, flying: boolean): boolean {
+  return (
+    isDone(ground.terrain) &&
+    (flying || isDone(ground.colliders)) &&
+    // Andando, só buraco no terreno distante conta; voando alto, troca de tile também aparece.
+    (flying ? ground.horizon : (ground.horizonWhole ?? ground.horizon)) &&
+    ground.sceneryPending === 0 &&
+    isDone(ground.grass)
+  );
+}
+
+/**
+ * Algo ainda cru na tela (pedaço sem montar, árvore sem desenhar, buraco ou
+ * sobreposição no terreno distante, grama faltando) por mais que um instante:
+ * abre o carregamento em vez de mostrar o cenário com defeito.
+ */
+export function holdIfViewDefective(parts: WorldFrameParts, flying: boolean, nowMs: number): void {
+  const load = parts.load;
+  const watch = load?.viewWatch;
+  if (!load || !watch || !parts.ground.readiness) return;
+  if (load.gate.holding()) {
+    watch.defectSinceMs = null;
+    return;
+  }
+  watch.frame += 1;
+  if (watch.frame % WORLD_VIEW_WATCH.CHECK_EVERY_FRAMES !== 0) return;
+  if (nowMs - load.gate.lastGiveUpMs() < WORLD_VIEW_WATCH.AFTER_GIVE_UP_MS) return;
+  const view = load.view?.();
+  if (!view) return;
+  const { x, z } = parts.character.feetPosition();
+  if (isViewClear(parts.ground.readiness(x, z, view), flying)) {
+    watch.defectSinceMs = null;
+    return;
+  }
+  watch.defectSinceMs ??= nowMs;
+  if (nowMs - watch.defectSinceMs < WORLD_VIEW_WATCH.DEFECT_GRACE_MS) return;
+  watch.defectSinceMs = null;
+  load.gate.hold('viagem', nowMs);
 }

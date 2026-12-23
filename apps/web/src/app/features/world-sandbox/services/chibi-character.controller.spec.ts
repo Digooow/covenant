@@ -1,6 +1,6 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHIBI_MOVEMENT, IDLE_CHIBI_INPUT } from './chibi-locomotion.model';
 
 const { controllerSpy } = vi.hoisted(() => ({
@@ -70,7 +70,15 @@ vi.mock('@babylonjs/core/Physics/v2/characterController', () => ({
   },
 }));
 
-import { ChibiCharacterController } from './chibi-character.controller';
+type ControllerModule = typeof import('./chibi-character.controller');
+let ChibiCharacterController: ControllerModule['ChibiCharacterController'];
+
+// Outra spec do mesmo processo pode ter carregado o controle com a física de verdade:
+// recarrega o módulo para ele pegar o simulador acima.
+beforeAll(async () => {
+  vi.resetModules();
+  ({ ChibiCharacterController } = await import('./chibi-character.controller'));
+});
 
 const IDLE = IDLE_CHIBI_INPUT;
 

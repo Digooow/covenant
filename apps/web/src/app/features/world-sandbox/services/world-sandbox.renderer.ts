@@ -33,6 +33,8 @@ import { bindWorldSceneSuspension, createPausableInput } from './world-session-s
 import { createWorldGround } from './world-sandbox-ground';
 import { isAutomatedBrowser } from './world-full-detail.model';
 import { type WorldLoadGate, createWorldLoadGate } from './world-load-gate.model';
+import { createViewWatch } from './world-load-step';
+import { createCameraViewReader } from './world-camera-view';
 import { bindWorldPlayerInput, createWorldFollowCamera } from './world-player-input';
 import { createSceneReadinessReader } from './world-scene-readiness';
 import {
@@ -184,6 +186,8 @@ async function assembleWorld(
       gate,
       sceneReadiness: createSceneReadinessReader(scene),
       positionSettled: () => options.sync.spawnSettled?.() ?? true,
+      view: createCameraViewReader(scene),
+      viewWatch: createViewWatch(),
     },
   };
 }

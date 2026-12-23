@@ -78,6 +78,8 @@ describe('world load gate', () => {
     expect(stalled.tick(stuck, 0)).toBe('holding');
     expect(stalled.tick(stuck, WORLD_LOAD_LIMITS.STALL_MS + 1)).toBe('released');
     expect(warn).toHaveBeenCalledWith('[WorldLoad] Liberado sem terminar: shaders.');
+    expect(stalled.lastGiveUpMs()).toBe(WORLD_LOAD_LIMITS.STALL_MS + 1);
+    expect(mountedGate().lastGiveUpMs()).toBe(Number.NEGATIVE_INFINITY);
 
     const automated = createWorldLoadGate({ automated: true, startedAtMs: 0 });
     let moving = 0;

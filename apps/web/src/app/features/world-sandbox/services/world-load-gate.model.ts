@@ -62,6 +62,9 @@ export interface WorldLoadGate {
   /** `'released'` só no quadro em que solta; `'holding'` enquanto segura; `'idle'` fora do carregamento. */
   readonly tick: (readiness: WorldLoadReadiness, nowMs: number) => 'holding' | 'released' | 'idle';
   readonly progress: () => WorldLoadProgress;
+  readonly reason: () => WorldLoadReason;
+  /** Quando o último carregamento soltou sem terminar (travou ou bateu no teto). */
+  readonly lastGiveUpMs: () => number;
 }
 
 export interface WorldLoadGateOptions {
@@ -103,6 +106,7 @@ interface GateState {
   stableTicks: number;
   sceneryPeak: number;
   signature: string;
+  gaveUpAtMs: number;
   counts: Record<WorldLoadStageId, WorldLoadCount>;
   readonly mounted: Set<WorldMountStage>;
 }
@@ -182,6 +186,7 @@ function shouldRelease(
   const settled = state.stableTicks >= WORLD_LOAD_LIMITS.SETTLE_TICKS;
   if (!settled && hasGivenUp(state, nowMs, automated)) {
     console.warn(`[WorldLoad] Liberado sem terminar: ${stalledStages(state)}.`);
+    state.gaveUpAtMs = nowMs;
     return true;
   }
   return settled;
@@ -208,6 +213,7 @@ export function createWorldLoadGate(options: WorldLoadGateOptions): WorldLoadGat
     stableTicks: 0,
     sceneryPeak: 0,
     signature: '',
+    gaveUpAtMs: Number.NEGATIVE_INFINITY,
     counts: initialCounts(mounted),
     mounted,
   };
@@ -245,5 +251,7 @@ export function createWorldLoadGate(options: WorldLoadGateOptions): WorldLoadGat
       return released ? 'released' : 'holding';
     },
     progress: () => toProgress(state),
+    reason: () => state.reason,
+    lastGiveUpMs: () => state.gaveUpAtMs,
   };
 }

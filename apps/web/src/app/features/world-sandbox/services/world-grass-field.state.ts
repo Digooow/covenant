@@ -15,6 +15,7 @@ import {
   syncSectorMeshes,
 } from './world-grass-sectors.view';
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
+import { releaseSectorMesh } from './world-grass-sector-buffers';
 
 const SECTOR_TILES_BY_RING: Readonly<Record<GrassRingName, number>> = {
   close: 2,
@@ -146,7 +147,9 @@ function flushOneSector(state: GrassFieldState, sectorKey: string): void {
   const existing = state.sectorMeshes.get(sectorKey);
   if (!members || members.size === 0 || !ring) {
     if (existing) {
-      for (const mesh of existing.values()) mesh.dispose();
+      for (const [layer, mesh] of existing) {
+        releaseSectorMesh(mesh, ring?.kits?.[layer as keyof GrassRing['kits']]);
+      }
     }
     state.sectorMeshes.delete(sectorKey);
     state.sectorRings.delete(sectorKey);

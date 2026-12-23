@@ -57,7 +57,10 @@ describe('Grass field view', () => {
       previous = field.tileCount();
       field.update(-309, 20);
     }
-    const grassMeshes = () => scene.meshes.filter((mesh) => mesh.name.startsWith('world-grass-'));
+    const grassMeshes = () =>
+      scene.meshes
+        .filter((mesh) => mesh.name.startsWith('world-grass-') && mesh.isEnabled())
+        .map((mesh) => mesh.name);
     const settledMeshes = grassMeshes();
     field.update(-309, 20);
     field.update(-309.1, 20);

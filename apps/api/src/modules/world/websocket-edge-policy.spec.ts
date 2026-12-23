@@ -22,6 +22,7 @@ describe('websocket-edge-policy', () => {
       TRUST_PROXY: 2,
       CORS_ORIGINS: 'https://covenant.pages.dev/, https://app.example',
       NODE_ENV: 'production',
+      ORIGIN_SHARED_SECRET: '',
     };
     const config = {
       get: (key: string) => values[key],
@@ -31,6 +32,7 @@ describe('websocket-edge-policy', () => {
       trustProxy: 2,
       allowedOrigins: ['https://covenant.pages.dev', 'https://app.example'],
       allowMissingOrigin: false,
+      originSecret: '',
     });
   });
 

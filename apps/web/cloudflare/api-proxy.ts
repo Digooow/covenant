@@ -1,11 +1,16 @@
 export interface PagesProxyEnv {
   readonly API_ORIGIN?: string;
+  /** Mesmo valor de `ORIGIN_SHARED_SECRET` na API; a origem recusa quem não o traz. */
+  readonly ORIGIN_SHARED_SECRET?: string;
 }
 
 export interface PagesFunctionContext {
   readonly request: Request;
   readonly env: PagesProxyEnv;
 }
+
+/** Mesmo nome que `ORIGIN_SECRET_HEADER` em `apps/api`. */
+const ORIGIN_SECRET_HEADER = 'x-covenant-origin-secret';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -82,9 +87,18 @@ function isWebSocketUpgrade(request: Request): boolean {
  * `Upgrade` e `Connection` são justamente o pedido de troca de protocolo: sem
  * eles o upstream responde como HTTP e o Socket.IO cai para long-polling.
  */
-function buildUpstreamHeaders(request: Request, incomingUrl: URL, websocket: boolean): Headers {
+function buildUpstreamHeaders(
+  request: Request,
+  incomingUrl: URL,
+  websocket: boolean,
+  originSecret: string | undefined,
+): Headers {
   const upstreamHeaders = new Headers(request.headers);
   upstreamHeaders.delete('host');
+  upstreamHeaders.delete(ORIGIN_SECRET_HEADER);
+  if (originSecret) {
+    upstreamHeaders.set(ORIGIN_SECRET_HEADER, originSecret);
+  }
   for (const header of HOP_BY_HOP_HEADERS) {
     upstreamHeaders.delete(header);
   }
@@ -158,7 +172,12 @@ export async function proxyToApiOrigin(context: PagesFunctionContext): Promise<R
   const incomingUrl = new URL(request.url);
   const targetUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, upstreamBase);
   const websocket = isWebSocketUpgrade(request);
-  const upstreamHeaders = buildUpstreamHeaders(request, incomingUrl, websocket);
+  const upstreamHeaders = buildUpstreamHeaders(
+    request,
+    incomingUrl,
+    websocket,
+    env.ORIGIN_SHARED_SECRET?.trim(),
+  );
 
   if (websocket) {
     try {

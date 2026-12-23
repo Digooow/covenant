@@ -24,7 +24,7 @@ import {
 } from '../../common/decorators/current-account.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles, Scopes } from '../../common/decorators/rbac.decorator';
-import { readSessionCookie } from '../../common/guards/session-auth.guard';
+import { readSessionCookie } from '../../common/http/session-cookie.util';
 import type { RequestWithTrace } from '../../common/middleware/correlation.middleware';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';

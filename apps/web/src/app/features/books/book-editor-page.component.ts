@@ -8,7 +8,12 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { BOOK_TITLE_MAX_LENGTH, CreateBookDraftSchema, countBookWords } from '@covenant/shared';
+import {
+  BOOK_TITLE_MAX_LENGTH,
+  CreateBookDraftSchema,
+  canEditBook,
+  countBookWords,
+} from '@covenant/shared';
 import { AuthStore } from '../../core/stores/auth.store';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { BookSignPanelComponent } from './components/book-sign-panel.component';
@@ -42,7 +47,7 @@ export class BookEditorPageComponent {
   readonly isLoading = computed(() => this.store.book().status === 'loading');
   readonly savedDraft = computed(() => {
     const book = this.store.activeBook();
-    return book?.status === 'DRAFT' ? book : null;
+    return book && canEditBook(book.status) ? book : null;
   });
   readonly hasUnsavedChanges = computed(() => {
     const book = this.store.activeBook();

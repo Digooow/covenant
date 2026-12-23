@@ -14,6 +14,7 @@ import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
 } from './common/telemetry/telemetry.port';
+import { createOriginLockMiddleware } from './common/security/origin-lock.util';
 import type { ApiEnvConfig } from './config/env.schema';
 
 export function configureApiApp(app: INestApplication): {
@@ -58,6 +59,11 @@ export function configureApiApp(app: INestApplication): {
     next();
   });
 
+  app.use(
+    createOriginLockMiddleware(
+      config.get('ORIGIN_SHARED_SECRET', { infer: true }),
+    ),
+  );
   app.use('/api/v1/books', express.json({ limit: BOOK_JSON_BODY_LIMIT }));
   app.use(express.json({ limit: '64kb' }));
   app.use(cookieParser());

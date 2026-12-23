@@ -224,14 +224,8 @@ export class GameAudioDirectorStore {
   setTimeOfDay(timeOfDay: WorldTimeOfDay): void {
     this.dispatch({ type: 'time.changed', timeOfDay });
   }
-  setSubterraneanLayer(inSubterraneanLayer: boolean): void {
-    this.dispatch({ type: 'layer.changed', inSubterraneanLayer });
-  }
   enterPvp(): void {
     this.dispatch({ type: 'pvp.entered' });
-  }
-  exitPvp(): void {
-    this.dispatch({ type: 'pvp.exited' });
   }
   notifyAttackedByPlayer(attackerName?: string): void {
     this.dispatch({ type: 'player.attacked', attackerName });

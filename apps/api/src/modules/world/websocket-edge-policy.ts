@@ -10,6 +10,8 @@ export interface WebSocketEdgePolicy {
   readonly trustProxy: number;
   readonly allowedOrigins: readonly string[];
   readonly allowMissingOrigin: boolean;
+  /** Segredo do proxy do Cloudflare; vazio = sem trava no handshake. */
+  readonly originSecret: string;
 }
 
 export const WEBSOCKET_EDGE_POLICY = Symbol('WEBSOCKET_EDGE_POLICY');
@@ -24,6 +26,7 @@ export function createWebSocketEdgePolicy(
     ),
     allowMissingOrigin:
       config.get('NODE_ENV', { infer: true }) !== 'production',
+    originSecret: config.get('ORIGIN_SHARED_SECRET', { infer: true }),
   };
 }
 

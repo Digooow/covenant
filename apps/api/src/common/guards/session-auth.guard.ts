@@ -2,32 +2,26 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SessionService } from '../../modules/auth/session.service';
 import { ALLOW_MFA_PENDING_KEY } from '../decorators/allow-mfa-pending.decorator';
 import type { RequestWithAccount } from '../decorators/current-account.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-
-export function readSessionCookie(
-  req: RequestWithAccount,
-  cookieName: string,
-): string | undefined {
-  const cookies: unknown = req.cookies;
-  if (typeof cookies !== 'object' || cookies === null) {
-    return undefined;
-  }
-  const value = (cookies as Record<string, unknown>)[cookieName];
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
+import { readSessionCookie } from '../http/session-cookie.util';
+import {
+  SESSION_LOOKUP,
+  type SessionLookupPort,
+} from '../auth/session-lookup.port';
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly sessionService: SessionService,
+    @Inject(SESSION_LOOKUP)
+    private readonly sessionService: SessionLookupPort,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

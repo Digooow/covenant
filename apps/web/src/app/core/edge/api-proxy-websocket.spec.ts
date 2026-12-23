@@ -55,6 +55,26 @@ describe('Cloudflare Pages proxy (handshake WebSocket)', () => {
     expect(upstream.sent()?.headers.get('keep-alive')).toBeNull();
   });
 
+  it('sends the origin secret to the API and never forwards a client copy', async () => {
+    const upstream = captureUpstream();
+
+    await proxyToApiOrigin({
+      env: { API_ORIGIN, ORIGIN_SHARED_SECRET: 'segredo-do-proxy' },
+      request: new Request('https://covenant.test/api/v1/books', {
+        headers: { 'x-covenant-origin-secret': 'forjado' },
+      }),
+    });
+    expect(upstream.sent()?.headers.get('x-covenant-origin-secret')).toBe('segredo-do-proxy');
+
+    await proxyToApiOrigin({
+      env: { API_ORIGIN },
+      request: new Request('https://covenant.test/api/v1/books', {
+        headers: { 'x-covenant-origin-secret': 'forjado' },
+      }),
+    });
+    expect(upstream.sent()?.headers.get('x-covenant-origin-secret')).toBeNull();
+  });
+
   it('only rewrites Location redirects matching the exact upstream origin', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(

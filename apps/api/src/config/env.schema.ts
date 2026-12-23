@@ -72,6 +72,10 @@ const ApiEnvSchema = z
       .default('development'),
     API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    // Segredo que o proxy do Cloudflare manda à origem; vazio = trava desligada.
+    ORIGIN_SHARED_SECRET: z
+      .union([z.literal(''), z.string().min(32)])
+      .default(''),
     CORS_ORIGINS: z
       .string()
       .min(1)

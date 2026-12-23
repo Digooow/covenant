@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ReportBookSchema } from '@covenant/shared';
+import { ReportBookSchema, canEditBook, canPublishBook } from '@covenant/shared';
 import { AuthStore } from '../../core/stores/auth.store';
 import { CovMainHeadingDirective } from '../../shared/directives/main-heading.directive';
 import { formatBookStatusLabel, splitBookParagraphs } from './services/book-display.util';
@@ -35,11 +35,11 @@ export class BookReaderPageComponent {
   });
   readonly canEdit = computed(() => {
     const book = this.store.activeBook();
-    return book?.isOwner === true && book.status === 'DRAFT';
+    return book?.isOwner === true && canEditBook(book.status);
   });
   readonly canPublish = computed(() => {
     const book = this.store.activeBook();
-    return book?.isOwner === true && book.status === 'SIGNED';
+    return book?.isOwner === true && canPublishBook(book.status);
   });
   readonly canReport = computed(() => {
     const book = this.store.activeBook();

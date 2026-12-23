@@ -10,6 +10,7 @@ const DEFAULT_EDGE_POLICY: WebSocketEdgePolicy = {
   trustProxy: 0,
   allowedOrigins: ['http://localhost:4200'],
   allowMissingOrigin: true,
+  originSecret: '',
 };
 
 export const ACCOUNT = {

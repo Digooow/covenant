@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SESSION_LOOKUP } from '../../common/auth/session-lookup.port';
 import { RedisService } from '../../infra/redis.service';
 import { AccountRecoveryService } from './account-recovery.service';
 import { AuthOutboxPublisher } from './auth-outbox-publisher.service';
@@ -57,8 +58,9 @@ const AUTH_MODULE_SERVICES = [
   providers: [
     { provide: SESSION_REPOSITORY, useExisting: RedisService },
     { provide: OTP_STORE, useExisting: RedisService },
+    { provide: SESSION_LOOKUP, useExisting: SessionService },
     ...AUTH_MODULE_SERVICES,
   ],
-  exports: AUTH_MODULE_SERVICES,
+  exports: [...AUTH_MODULE_SERVICES, SESSION_LOOKUP],
 })
 export class AuthModule {}

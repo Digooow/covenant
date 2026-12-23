@@ -14,7 +14,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { StructuredLoggerService } from '../telemetry/structured-logger.service';
 import { CsrfOriginGuard } from './csrf-origin.guard';
 import { RedisThrottlerStorage } from './redis-throttler.storage';
-import { SessionAuthGuard, readSessionCookie } from './session-auth.guard';
+import { readSessionCookie } from '../http/session-cookie.util';
+import { SessionAuthGuard } from './session-auth.guard';
 import { AccountThrottlerGuard } from './account-throttler.guard';
 
 function createHttpContext(req: unknown): ExecutionContext {

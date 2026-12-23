@@ -325,7 +325,7 @@ jobs:
           POSTGRES_PASSWORD: ci_ephemeral_password
           POSTGRES_DB: covenant_ci
         ports:
-          - 5432:5432
+          - 127.0.0.1:5432:5432
         options: >-
           --health-cmd "pg_isready -U ci -d covenant_ci"
           --health-interval 5s
@@ -335,7 +335,7 @@ jobs:
       redis:
         image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
-          - 6379:6379
+          - 127.0.0.1:6379:6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s
@@ -360,7 +360,7 @@ jobs:
           KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
           KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
         ports:
-          - 19092:19092
+          - 127.0.0.1:19092:19092
         options: >-
           --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:19092 || exit 1"
           --health-interval 10s
@@ -396,7 +396,7 @@ jobs:
       - name: Start ephemeral S3-compatible storage (pgsty/silo)
         run: |
           docker rm -f covenant-ci-s3 >/dev/null 2>&1 || true
-          docker run -d --name covenant-ci-s3 -p 9000:9000 \
+          docker run -d --name covenant-ci-s3 -p 127.0.0.1:9000:9000 \
             -e MINIO_ROOT_USER=ci_minio_admin \
             -e MINIO_ROOT_PASSWORD=ci_minio_ephemeral_secret \
             pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329 server /data

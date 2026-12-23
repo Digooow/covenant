@@ -11,6 +11,7 @@ const DEFAULT_EDGE_POLICY: WebSocketEdgePolicy = {
   trustProxy: 0,
   allowedOrigins: ['http://localhost:4200'],
   allowMissingOrigin: true,
+  originSecret: '',
 };
 
 function createSocketMock(id: string, ip: string) {
@@ -35,6 +36,7 @@ describe('WorldGateway (WebSocket CORS & connection quota)', () => {
       trustProxy: 0,
       allowedOrigins: ['https://covenant.pages.dev'],
       allowMissingOrigin: false,
+      originSecret: '',
     });
     const blocked = {
       id: 'sock-blocked',

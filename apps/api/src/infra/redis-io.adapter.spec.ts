@@ -10,6 +10,7 @@ const EDGE_POLICY: WebSocketEdgePolicy = {
   trustProxy: 0,
   allowedOrigins: ['https://covenant.pages.dev'],
   allowMissingOrigin: false,
+  originSecret: '',
 };
 
 class FakeRedisAdapter extends Adapter {}

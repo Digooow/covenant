@@ -12,10 +12,13 @@ import type { Socket } from 'socket.io-client';
 import type { RemoteAvatarView } from '../../../core/engine-ports/world-sandbox.port';
 import { RemoteAvatarBuffer } from './remote-avatar-interpolation';
 
+/** Visão reaproveitada a cada quadro: os campos mudam, o objeto não. */
+type MutableRemoteAvatarView = { -readonly [K in keyof RemoteAvatarView]: RemoteAvatarView[K] };
+
 export interface RemoteAvatarEntry {
   readonly username: string;
   readonly buffer: RemoteAvatarBuffer;
-  readonly view: RemoteAvatarView;
+  readonly view: MutableRemoteAvatarView;
   appearance?: CharacterAppearance;
 }
 
@@ -92,14 +95,12 @@ export function sampleRemoteAvatarsInto(
   for (const entry of remotes.values()) {
     const sample = entry.buffer.sampleInto(nowMs);
     if (!sample) continue;
-    views.push(
-      Object.assign(entry.view, {
-        position: sample.position,
-        yawRad: sample.yawRad,
-        locomotion: sample.locomotion,
-        appearance: entry.appearance,
-      }),
-    );
+    const view = entry.view;
+    view.position = sample.position;
+    view.yawRad = sample.yawRad;
+    view.locomotion = sample.locomotion;
+    view.appearance = entry.appearance;
+    views.push(view);
   }
   return views;
 }

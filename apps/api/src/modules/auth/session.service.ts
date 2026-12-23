@@ -25,6 +25,10 @@ import {
   recordFamilyAuthentication,
   sessionKey,
 } from './session-index.util';
+import {
+  type SessionCookieNames,
+  resolveSessionCookieNames,
+} from './session-cookie-names.util';
 import { SessionRevocationNotifier } from './session-revocation.notifier';
 
 export interface SessionAccountRecord {
@@ -35,9 +39,6 @@ export interface SessionAccountRecord {
   readonly mfaEnabled: boolean;
   readonly role?: AccountRole;
   readonly passwordHash: string | null;
-  readonly lastMapId: string;
-  readonly lastX: number;
-  readonly lastY: number;
   readonly createdAt: Date;
 }
 
@@ -64,38 +65,8 @@ export class SessionService {
     @Optional() private readonly revocations?: SessionRevocationNotifier,
   ) {}
 
-  getCookieNames(): {
-    readonly sessionCookieName: string;
-    readonly refreshCookieName: string;
-    readonly oauthBindCookieName: string;
-    readonly sameSite: 'lax' | 'strict' | 'none';
-    readonly domain?: string;
-  } {
-    const rawSecure = this.config.get('COOKIE_SECURE', { infer: true });
-    const rawSameSite = this.config.get('COOKIE_SAMESITE', { infer: true });
-    const sameSite =
-      rawSameSite === 'none' || rawSameSite === 'strict' ? rawSameSite : 'lax';
-    const rawDomain = (
-      this.config.get('COOKIE_DOMAIN', { infer: true }) ?? ''
-    ).trim();
-    const secure = rawSecure || sameSite === 'none';
-    const domain = rawDomain.length > 0 ? rawDomain : undefined;
-
-    const useHostPrefix = secure && !domain && sameSite !== 'none';
-
-    return {
-      sessionCookieName: useHostPrefix
-        ? '__Host-covenant_session'
-        : 'covenant_session',
-      refreshCookieName: secure
-        ? '__Secure-covenant_refresh'
-        : 'covenant_refresh',
-      oauthBindCookieName: secure
-        ? '__Secure-covenant_oauth_bind'
-        : 'covenant_oauth_bind',
-      sameSite,
-      ...(domain ? { domain } : {}),
-    };
+  getCookieNames(): SessionCookieNames {
+    return resolveSessionCookieNames(this.config);
   }
 
   getSessionTtlSec(): number {
@@ -177,9 +148,6 @@ export class SessionService {
       mfaEnabled: row.mfaEnabled,
       hasPassword: row.passwordHash !== null,
       role: row.role ?? 'PLAYER',
-      lastMapId: row.lastMapId,
-      lastX: row.lastX,
-      lastY: row.lastY,
       createdAt: row.createdAt.toISOString(),
     });
   }

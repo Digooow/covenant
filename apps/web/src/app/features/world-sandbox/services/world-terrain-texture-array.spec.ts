@@ -79,4 +79,35 @@ describe('Terrain texture array', () => {
     await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
     expect(uploads[0]?.every((value) => value === uploads[0]?.[0])).toBe(true);
   });
+
+  it('closes the decoded bitmaps when another layer fails to decode', async () => {
+    const close = vi.fn();
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob()) })),
+    );
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => {
+        calls += 1;
+        return calls === 2
+          ? Promise.reject(new Error('webp quebrado'))
+          : Promise.resolve({ close });
+      }),
+    );
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return { drawImage: vi.fn(), getImageData: vi.fn() };
+        }
+      },
+    );
+    const layers = createTerrainTextureArray(scene, PAINTED_TERRAIN_LOOK, SIZE, (target) =>
+      createFakeArrayTexture(target, uploads),
+    );
+    await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
+    expect(close).toHaveBeenCalledTimes(TERRAIN_LAYERS.length - 1);
+  });
 });

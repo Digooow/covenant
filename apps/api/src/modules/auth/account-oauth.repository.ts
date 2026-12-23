@@ -42,9 +42,6 @@ export interface CreatedGoogleAccountRecord {
   readonly emailVerifiedAt: Date | null;
   readonly mfaEnabled: boolean;
   readonly role?: AccountRole;
-  readonly lastMapId: string;
-  readonly lastX: number;
-  readonly lastY: number;
   readonly createdAt: Date;
 }
 

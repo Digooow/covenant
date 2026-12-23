@@ -58,9 +58,6 @@ function createAccountRow(overrides: Record<string, unknown> = {}) {
     emailVerifiedAt: new Date(),
     mfaEnabled: false,
     passwordHash: 'hash',
-    lastMapId: 'covenant-haven',
-    lastX: 400,
-    lastY: 320,
     createdAt: new Date('2026-11-18T10:00:00.000Z'),
     ...overrides,
   };

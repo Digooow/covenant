@@ -36,9 +36,6 @@ describe('AccountRepository (Prisma isolation, P2002/P2025, OutboxStatus & take 
       emailVerifiedAt: null,
       mfaEnabled: false,
       passwordHash: 'argon2-hash',
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
       createdAt: now,
     };
 

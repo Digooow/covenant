@@ -1,6 +1,7 @@
 import { proxyToApiOrigin } from '../../../../cloudflare/api-proxy';
 
 const API_ORIGIN = 'https://api.covenant.test';
+const PROXY_SECRET = 'p'.repeat(32);
 const EDGE_URL = 'https://covenant.test/socket.io/?EIO=4&transport=websocket';
 
 function captureUpstream(): { readonly sent: () => Request | undefined } {
@@ -59,12 +60,12 @@ describe('Cloudflare Pages proxy (handshake WebSocket)', () => {
     const upstream = captureUpstream();
 
     await proxyToApiOrigin({
-      env: { API_ORIGIN, ORIGIN_SHARED_SECRET: 'segredo-do-proxy' },
+      env: { API_ORIGIN, ORIGIN_SHARED_SECRET: PROXY_SECRET },
       request: new Request('https://covenant.test/api/v1/books', {
         headers: { 'x-covenant-origin-secret': 'forjado' },
       }),
     });
-    expect(upstream.sent()?.headers.get('x-covenant-origin-secret')).toBe('segredo-do-proxy');
+    expect(upstream.sent()?.headers.get('x-covenant-origin-secret')).toBe(PROXY_SECRET);
 
     await proxyToApiOrigin({
       env: { API_ORIGIN },

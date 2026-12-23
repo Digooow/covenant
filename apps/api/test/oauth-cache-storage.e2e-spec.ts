@@ -28,9 +28,6 @@ interface StoredAccount {
   readonly role: 'PLAYER' | 'MODERATOR' | 'ADMIN';
   readonly passwordHash: string | null;
   readonly totpSecretEncrypted: string | null;
-  readonly lastMapId: string;
-  readonly lastX: number;
-  readonly lastY: number;
   readonly createdAt: Date;
 }
 
@@ -113,9 +110,6 @@ function createInMemoryPrismaMock() {
             mfaEnabled: false,
             role: 'PLAYER',
             totpSecretEncrypted: null,
-            lastMapId: 'covenant-haven',
-            lastX: 400,
-            lastY: 320,
             createdAt: new Date(),
           };
           accounts.set(row.id, row);

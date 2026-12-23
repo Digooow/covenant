@@ -80,9 +80,6 @@ describe('AccountOAuthRepository (jest-mock-extended)', () => {
       email: 'elena@covenant.dev',
       emailVerifiedAt: new Date(),
       mfaEnabled: false,
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
       createdAt: new Date(),
     };
     prisma.account.create.mockResolvedValueOnce(createdRow as never);

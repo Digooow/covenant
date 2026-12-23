@@ -82,9 +82,6 @@ export const AccountProfileSchema = z.object({
   mfaEnabled: z.boolean(),
   hasPassword: z.boolean(),
   role: AccountRoleSchema.default('PLAYER'),
-  lastMapId: z.string().min(1),
-  lastX: z.number().int(),
-  lastY: z.number().int(),
   createdAt: z.iso.datetime(),
 });
 

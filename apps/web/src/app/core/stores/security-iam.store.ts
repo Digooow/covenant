@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import {
   AccountDataExportSchema,
@@ -13,8 +12,8 @@ import {
   TotpEnableResponseSchema,
   TotpSetupResponseSchema,
 } from '@covenant/shared';
-import { firstValueFrom } from 'rxjs';
 import { extractApiErrorMessage } from '../http/api-error.util';
+import { SecurityIamApiClient } from '../http/security-iam-api.client';
 import { downloadAccountExport } from './account-export-download.util';
 import { buildGoogleOAuthStartUrl } from './auth-cross-tab-sync.service';
 import { createAccountEpoch, resetOnAccountChange } from './account-scope.util';
@@ -32,7 +31,7 @@ export type { ActiveSessionsState, SecurityOverviewState, TotpSetupUiState };
 
 @Injectable({ providedIn: 'root' })
 export class SecurityIamStore {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(SecurityIamApiClient);
   private readonly auth = inject(AuthStore);
   private readonly epoch = createAccountEpoch();
 
@@ -75,7 +74,7 @@ export class SecurityIamStore {
     const epoch = this.epoch.current();
     this.overviewSignal.set({ status: 'loading' });
     try {
-      const res = await firstValueFrom(this.http.get<unknown>('/api/v1/auth/security/overview'));
+      const res = await this.api.getOverview();
       if (!this.epoch.isCurrent(epoch)) return;
       const parsed = SecurityOverviewResponseSchema.safeParse(res);
       this.overviewSignal.set(
@@ -98,7 +97,7 @@ export class SecurityIamStore {
     this.busyActionSignal.set('totp-setup');
     this.totpStateSignal.set({ status: 'loading' });
     try {
-      const res = await firstValueFrom(this.http.post<unknown>('/api/v1/auth/mfa/totp/setup', {}));
+      const res = await this.api.startTotpSetup();
       if (!this.epoch.isCurrent(epoch)) return;
       const parsed = TotpSetupResponseSchema.safeParse(res);
       this.totpStateSignal.set(
@@ -119,9 +118,7 @@ export class SecurityIamStore {
 
   async confirmTotpEnable(code: string): Promise<void> {
     await this.runBusyAction('totp-enable', async (isCurrent) => {
-      const res = await firstValueFrom(
-        this.http.post<unknown>('/api/v1/auth/mfa/totp/enable', { code }),
-      );
+      const res = await this.api.enableTotp(code);
       if (!isCurrent()) return;
       const parsed = TotpEnableResponseSchema.safeParse(res);
       if (!parsed.success) {
@@ -137,9 +134,7 @@ export class SecurityIamStore {
 
   async disableTotp(input: DisableTotpInput): Promise<void> {
     await this.runBusyAction('totp-disable', async (isCurrent) => {
-      const res = await firstValueFrom(
-        this.http.post<unknown>('/api/v1/auth/mfa/totp/disable', input),
-      );
+      const res = await this.api.disableTotp(input);
       if (!isCurrent()) return;
       const parsed = GenericMessageResponseSchema.safeParse(res);
       this.feedbackSignal.set({
@@ -158,9 +153,7 @@ export class SecurityIamStore {
     this.busyActionSignal.set('passkey-add');
     this.feedbackSignal.set(null);
     try {
-      const rawOptions = await firstValueFrom(
-        this.http.post<unknown>('/api/v1/auth/passkeys/register/options', {}),
-      );
+      const rawOptions = await this.api.passkeyRegistrationOptions();
       if (!this.epoch.isCurrent(epoch)) return;
       const parsedOptions = PasskeyChallengeObjectSchema.safeParse(rawOptions);
       if (!parsedOptions.success || !isPasskeyCreationOptions(parsedOptions.data)) {
@@ -171,12 +164,7 @@ export class SecurityIamStore {
       const attestation = await startRegistration({ optionsJSON: parsedOptions.data });
       if (!this.epoch.isCurrent(epoch)) return;
       const saved = PasskeySummarySchema.safeParse(
-        await firstValueFrom(
-          this.http.post<unknown>('/api/v1/auth/passkeys/register/verify', {
-            label: label?.trim() || undefined,
-            response: attestation,
-          }),
-        ),
+        await this.api.verifyPasskeyRegistration(label?.trim() || undefined, attestation),
       );
       if (!this.epoch.isCurrent(epoch)) return;
       this.feedbackSignal.set({
@@ -198,7 +186,7 @@ export class SecurityIamStore {
 
   async removePasskey(id: string): Promise<void> {
     await this.runBusyAction(`passkey-del-${id}`, async (isCurrent) => {
-      await firstValueFrom(this.http.delete(`/api/v1/auth/passkeys/${encodeURIComponent(id)}`));
+      await this.api.removePasskey(id);
       if (!isCurrent()) return;
       this.feedbackSignal.set({ tone: 'ok', text: 'Passkey removida.' });
       await this.loadOverview();
@@ -211,7 +199,7 @@ export class SecurityIamStore {
 
   async unlinkGoogle(): Promise<void> {
     await this.runBusyAction('google-unlink', async (isCurrent) => {
-      await firstValueFrom(this.http.delete('/api/v1/auth/google'));
+      await this.api.unlinkGoogle();
       if (!isCurrent()) return;
       this.feedbackSignal.set({ tone: 'ok', text: 'Conta Google desvinculada.' });
       await this.loadOverview();
@@ -222,7 +210,7 @@ export class SecurityIamStore {
     const epoch = this.epoch.current();
     this.sessionsSignal.set({ status: 'loading' });
     try {
-      const res = await firstValueFrom(this.http.get<unknown>('/api/v1/auth/sessions'));
+      const res = await this.api.listSessions();
       if (!this.epoch.isCurrent(epoch)) return;
       const parsed = ActiveSessionsResponseSchema.safeParse(res);
       this.sessionsSignal.set(
@@ -241,9 +229,7 @@ export class SecurityIamStore {
 
   async revokeOtherSessions(): Promise<void> {
     await this.runBusyAction('sessions-revoke-others', async (isCurrent) => {
-      const res = await firstValueFrom(
-        this.http.post<unknown>('/api/v1/auth/sessions/revoke-others', {}),
-      );
+      const res = await this.api.revokeOtherSessions();
       if (!isCurrent()) return;
       const parsed = RevokeOtherSessionsResponseSchema.safeParse(res);
       this.feedbackSignal.set({
@@ -256,7 +242,7 @@ export class SecurityIamStore {
 
   async exportAccountData(): Promise<void> {
     await this.runBusyAction('lgpd-export', async (isCurrent) => {
-      const res = await firstValueFrom(this.http.get<unknown>('/api/v1/auth/me/export'));
+      const res = await this.api.exportAccountData();
       if (!isCurrent()) return;
       const parsed = AccountDataExportSchema.safeParse(res);
       if (!parsed.success) {
@@ -277,7 +263,7 @@ export class SecurityIamStore {
   /** Exclusão LGPD: a API exige nome de jogador + senha, TOTP ou login recente. */
   async deleteAccount(input: DeleteAccountInput): Promise<void> {
     await this.runBusyAction('lgpd-delete', async (isCurrent) => {
-      await firstValueFrom(this.http.delete<unknown>('/api/v1/auth/me', { body: input }));
+      await this.api.deleteAccount(input);
       if (!isCurrent()) return;
       this.closeDialog();
       this.auth.logout();

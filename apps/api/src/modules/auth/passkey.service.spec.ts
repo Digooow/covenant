@@ -209,9 +209,6 @@ describe('PasskeyService (WebAuthn FIDO2 registration & login assertions)', () =
       mfaEnabled: false,
       role: 'PLAYER' as const,
       passwordHash: null,
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
       createdAt: new Date(),
     };
 

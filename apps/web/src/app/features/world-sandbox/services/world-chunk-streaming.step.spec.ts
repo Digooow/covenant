@@ -97,6 +97,16 @@ describe('world chunk streaming step', () => {
     expect(state.pending.size).toBe(1);
   });
 
+  it('skips the wanted-chunk scan while the hero stays on the same chunk', () => {
+    const { state } = setup();
+    const wanted = vi.fn(state.wantedAround);
+    const tracked = { ...state, wantedAround: wanted };
+    syncChunksAround(tracked, 0, 0);
+    syncChunksAround(tracked, 0, 0);
+    syncChunksAround(tracked, 0, 0);
+    expect(wanted).toHaveBeenCalledTimes(1);
+  });
+
   it('queues a finished worker chunk for the next frame', () => {
     const { state, queued } = setup();
     const center = chunkKeyAt(layout, 0, 0);

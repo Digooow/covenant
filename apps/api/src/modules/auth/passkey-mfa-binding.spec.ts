@@ -117,9 +117,6 @@ function accountRow(id: string, username: string) {
     mfaEnabled: true,
     role: 'PLAYER' as const,
     passwordHash: 'argon2-hash',
-    lastMapId: 'covenant-haven',
-    lastX: 0,
-    lastY: 0,
     createdAt: new Date('2026-12-01T00:00:00.000Z'),
   };
 }

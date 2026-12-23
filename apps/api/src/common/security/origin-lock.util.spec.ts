@@ -5,7 +5,7 @@ import {
   hasValidOriginSecret,
 } from './origin-lock.util';
 
-const SECRET = 'segredo-compartilhado-com-o-cloudflare-0123456789';
+const SECRET = 's'.repeat(48);
 
 function run(path: string, header?: string) {
   const status = jest.fn().mockReturnThis();

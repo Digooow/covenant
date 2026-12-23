@@ -53,9 +53,6 @@ export function createAccountFixture(overrides?: Partial<AccountProfile>): Accou
     mfaEnabled: false,
     hasPassword: true,
     role: 'PLAYER',
-    lastMapId: 'covenant-haven',
-    lastX: 400,
-    lastY: 320,
     createdAt: new Date().toISOString(),
     ...overrides,
   };

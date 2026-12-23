@@ -11,9 +11,6 @@ export const ACCOUNT_PROFILE_SELECT = {
   emailVerifiedAt: true,
   mfaEnabled: true,
   role: true,
-  lastMapId: true,
-  lastX: true,
-  lastY: true,
   createdAt: true,
 } as const;
 

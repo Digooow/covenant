@@ -46,9 +46,6 @@ describe('MfaTotpService (RFC 6238, AES-256-GCM, 8 backup codes & anti-replay)',
       mfaEnabled: false,
       totpSecretEncrypted: null as string | null,
       passwordHash: 'hash',
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
       createdAt: new Date(),
     };
     const backupCodesDb: Array<{

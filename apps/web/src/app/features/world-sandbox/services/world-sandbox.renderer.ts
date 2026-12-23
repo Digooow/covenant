@@ -246,7 +246,7 @@ export async function mountWorldSandboxScene(
     handles.playerInput = playerInput;
     let reducedMotion = options.reducedMotion;
     const perfProbe = attachWorldPerfProbe(handles, world);
-    attachWorldFpsWatchdog(engine, scene, options.onAutoDowngrade);
+    attachWorldFpsWatchdog(engine, scene, options.onAutoDowngrade, world.load);
     const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion, perfProbe);
 
     engine.onContextLostObservable.add(() => options.onContextLost());

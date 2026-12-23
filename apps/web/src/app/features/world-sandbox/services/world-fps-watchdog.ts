@@ -117,10 +117,15 @@ export function createWorldFpsWatchdog(options: WorldFpsWatchdogOptions): WorldF
   };
 }
 
+/**
+ * Só mede depois que o mundo abre: durante o carregamento o FPS é baixo por
+ * natureza e rebaixaria o tier (remontando tudo) antes de o jogador entrar.
+ */
 export function attachWorldFpsWatchdog(
   engine: Engine,
   scene: Scene,
   onAutoDowngrade?: () => void,
+  load?: { readonly gate: { readonly holding: () => boolean } },
 ): void {
   const watchdog = createWorldFpsWatchdog({
     baseScalingLevel: engine.getHardwareScalingLevel(),
@@ -128,9 +133,18 @@ export function attachWorldFpsWatchdog(
     onDowngradeTier: onAutoDowngrade,
   });
   let lastTickMs = performance.now();
+  let wasLoading = true;
   const observer = scene.onAfterRenderObservable.add(() => {
     const now = performance.now();
-    watchdog.recordFrame(now - lastTickMs, now);
+    const loading = load?.gate.holding() ?? false;
+    if (loading) {
+      wasLoading = true;
+    } else if (wasLoading) {
+      wasLoading = false;
+      watchdog.reset(now);
+    } else {
+      watchdog.recordFrame(now - lastTickMs, now);
+    }
     lastTickMs = now;
   });
   scene.onDisposeObservable.addOnce(() => scene.onAfterRenderObservable.remove(observer));

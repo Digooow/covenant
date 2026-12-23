@@ -121,9 +121,6 @@ describe('shared schemas boundary validation', () => {
         emailVerifiedAt: null,
         mfaEnabled: true,
         hasPassword: true,
-        lastMapId: 'covenant-haven',
-        lastX: 400,
-        lastY: 320,
         createdAt: new Date().toISOString(),
       },
     });
@@ -221,9 +218,6 @@ describe('shared schemas boundary validation', () => {
           emailVerifiedAt: null,
           mfaEnabled: false,
           hasPassword: true,
-          lastMapId: 'covenant-haven',
-          lastX: 400,
-          lastY: 320,
           createdAt: new Date().toISOString(),
         },
         oauthProviders: [

@@ -38,7 +38,15 @@ function releaseDueChunkRetries(state: StreamerState): boolean {
   return released;
 }
 
-function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: WorldGenPool): void {
+function enqueueWantedChunks(
+  state: StreamerState,
+  center: ChunkKey,
+  pool: WorldGenPool,
+  force: boolean,
+): void {
+  // Sem isso, cada quadro com pedaço pendente montava a string de todos os
+  // pedaços do raio só para descobrir que já estavam pedidos.
+  if (!force && isSameChunk(state.enqueuedCenter ?? null, center)) return;
   for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
     if (state.loaded.has(id) || state.pending.has(id) || state.failedRetryAt.has(id)) continue;
@@ -62,11 +70,17 @@ function enqueueWantedChunks(state: StreamerState, center: ChunkKey, pool: World
     );
     state.pending.set(id, cancel);
   }
+  state.enqueuedCenter = center;
 }
 
-function applyChunkStep(state: StreamerState, center: ChunkKey, startedAt: number): boolean {
+function applyChunkStep(
+  state: StreamerState,
+  center: ChunkKey,
+  startedAt: number,
+  retryDue: boolean,
+): boolean {
   if (state.pool?.isActive()) {
-    enqueueWantedChunks(state, center, state.pool);
+    enqueueWantedChunks(state, center, state.pool, retryDue);
     const applyLimit =
       state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS
         ? WORLD_STREAMING.WARMUP_APPLIES_PER_FRAME
@@ -149,7 +163,7 @@ export function syncChunksAround(
   const retryDue = releaseDueChunkRetries(state);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();
-  let didHeavyWork = applyChunkStep(state, center, startedAt);
+  let didHeavyWork = applyChunkStep(state, center, startedAt, retryDue);
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
     pending: state.pending,
@@ -204,6 +218,6 @@ export function primeSpawnChunk(state: StreamerState, x: number, z: number): voi
   }
   state.batcher.flush(1);
   syncRealCoverage(state, center);
-  if (state.pool?.isActive()) enqueueWantedChunks(state, center, state.pool);
+  if (state.pool?.isActive()) enqueueWantedChunks(state, center, state.pool, true);
   state.far.follow(center);
 }

@@ -29,7 +29,7 @@ async function decodeBlobsIntoPacked(blobs: readonly Blob[], size: number): Prom
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas 2D indisponível para montar as texturas do terreno.');
-  const bitmaps = await Promise.all(
+  const settled = await Promise.allSettled(
     blobs.map((blob) =>
       createImageBitmap(blob, {
         resizeWidth: size,
@@ -38,7 +38,13 @@ async function decodeBlobsIntoPacked(blobs: readonly Blob[], size: number): Prom
       }),
     ),
   );
+  const bitmaps = settled.map((result) =>
+    result.status === 'fulfilled' ? result.value : undefined,
+  );
+  const failure = settled.find((result) => result.status === 'rejected');
   try {
+    // Uma camada que não decodificou não pode deixar as outras abertas na GPU.
+    if (failure) throw failure.reason;
     for (let index = 0; index < bitmaps.length; index += 1) {
       const bitmap = bitmaps[index];
       if (!bitmap) continue;

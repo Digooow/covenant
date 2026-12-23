@@ -93,8 +93,11 @@ export class FarTerrainRing {
   }
 
   follow(chunk: ChunkKey): void {
+    // Chamado todo quadro: compara números antes de montar chave ou string.
+    const cx = Math.floor(chunk.cx / this.level.tileChunks);
+    const cz = Math.floor(chunk.cz / this.level.tileChunks);
+    if (this.center?.cx === cx && this.center.cz === cz) return;
     const next = farTileKeyAt(this.level, chunk);
-    if (this.center && chunkId(this.center) === chunkId(next)) return;
     this.center = next;
     const wanted = new Map(
       chunksAround(next, this.level.radiusTiles).map((key) => [chunkId(key), key]),

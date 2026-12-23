@@ -14,8 +14,8 @@
     </h1>
 
     <p class="hub-hero__subtitle">
-      Forje um aventureiro sem amarras de classe, evolua habilidades pela prática, negocie no
-      Bazar e desbrave as terras vivas de Covenant.
+      Forje um aventureiro sem amarras de classe, evolua habilidades pela prática, negocie no Bazar
+      e desbrave as terras vivas de Covenant.
     </p>
 
     <div class="hub-hero__actions">
@@ -36,9 +36,6 @@
     <section class="cov-panel-card hub-summary" aria-labelledby="hub-char-heading">
       <div class="hub-summary__head">
         <h2 id="hub-char-heading" class="hub-summary__title">Personagem Ativo &amp; Aventura</h2>
-        @if (auth.account(); as account) {
-          <span class="cov-chip tabular-nums">{{ account.lastMapId }}</span>
-        }
       </div>
 
       @if (!auth.isAuthenticated()) {
@@ -161,11 +158,7 @@
         @case ('error') {
           <div class="hub-summary__alert" role="alert">
             <p class="hub-summary__note">Serviços remotos indisponíveis no momento.</p>
-            <button
-              type="button"
-              class="cov-btn cov-btn--secondary"
-              (click)="retrySystemStatus()"
-            >
+            <button type="button" class="cov-btn cov-btn--secondary" (click)="retrySystemStatus()">
               Verificar novamente
             </button>
           </div>

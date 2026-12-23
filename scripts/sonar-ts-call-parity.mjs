@@ -1,31 +1,11 @@
 import ts from 'typescript';
-
-const ARRAY_CALLBACK_METHODS = new Set([
-  'map',
-  'filter',
-  'flatMap',
-  'forEach',
-  'some',
-  'every',
-  'find',
-  'findIndex',
-  'findLast',
-  'findLastIndex',
-  'reduce',
-  'reduceRight',
-]);
-const COERCION_FUNCTIONS = new Set(['String', 'Number', 'BigInt', 'Boolean', 'Symbol']);
-const IDENTITY_PREDICATE_METHODS = new Set([
-  'filter',
-  'some',
-  'every',
-  'find',
-  'findIndex',
-  'findLast',
-  'findLastIndex',
-]);
-const REGEX_ESCAPED_CLASSES = new Set('dDsSwWbBpPk0123456789');
-const REGEX_META_CHARS = new Set(['.', '*', '+', '?', '^', '$', '[', ']', '(', ')', '|']);
+import {
+  ARRAY_CALLBACK_METHODS,
+  COERCION_FUNCTIONS,
+  IDENTITY_PREDICATE_METHODS,
+  REGEX_ESCAPED_CLASSES,
+  REGEX_META_CHARS,
+} from './sonar-ts-call-parity.constants.mjs';
 
 export function addFinding(findings, rule, rel, sourceFile, node, message) {
   const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;

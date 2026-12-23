@@ -47,9 +47,6 @@ function createAccountPayload(role: 'PLAYER' | 'ADMIN' = 'PLAYER') {
     mfaEnabled: role === 'ADMIN',
     hasPassword: true,
     role,
-    lastMapId: 'covenant-haven',
-    lastX: 400,
-    lastY: 320,
     createdAt: new Date().toISOString(),
   };
 }

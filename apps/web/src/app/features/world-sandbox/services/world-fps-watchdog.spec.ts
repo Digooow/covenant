@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { WORLD_WATCHDOG_RULES, createWorldFpsWatchdog } from './world-fps-watchdog';
+import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { Scene } from '@babylonjs/core/scene';
+import {
+  WORLD_WATCHDOG_RULES,
+  attachWorldFpsWatchdog,
+  createWorldFpsWatchdog,
+} from './world-fps-watchdog';
 
 function feedWindow(
   watchdog: ReturnType<typeof createWorldFpsWatchdog>,
@@ -60,5 +66,39 @@ describe('WorldFpsWatchdog', () => {
       WORLD_WATCHDOG_RULES.WINDOW_MS + 100,
     );
     expect(watchdog.currentScalingLevel()).toBeLessThan(1.4);
+  });
+
+  it('does not measure while the world is still loading', () => {
+    let afterRender: () => void = () => undefined;
+    const scene = {
+      onAfterRenderObservable: {
+        add: (fn: () => void) => {
+          afterRender = fn;
+          return {};
+        },
+        remove: vi.fn(),
+      },
+      onDisposeObservable: { addOnce: vi.fn() },
+    } as unknown as Scene;
+    const engine = {
+      getHardwareScalingLevel: () => 1,
+      setHardwareScalingLevel: vi.fn(),
+    };
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    let loading = true;
+    attachWorldFpsWatchdog(engine as unknown as Engine, scene, vi.fn(), {
+      gate: { holding: () => loading },
+    });
+
+    const loadEnd = WORLD_WATCHDOG_RULES.WARMUP_MS + 3 * WORLD_WATCHDOG_RULES.WINDOW_MS;
+    for (; now < loadEnd; now += 60) afterRender();
+    expect(engine.setHardwareScalingLevel).not.toHaveBeenCalled();
+
+    loading = false;
+    const measureEnd = now + WORLD_WATCHDOG_RULES.WARMUP_MS + 2 * WORLD_WATCHDOG_RULES.WINDOW_MS;
+    for (; now < measureEnd; now += 60) afterRender();
+    expect(engine.setHardwareScalingLevel).toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });

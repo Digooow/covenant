@@ -94,7 +94,7 @@ describe('World terrain surface', () => {
     expect(splatWeightsAt(layout, coast, 0.1, FLAT, onlyBiome('campo')).areia).toBe(1);
     const inland = landPoint((landness) => landness > 0.3);
     expect(splatWeightsAt(layout, inland, 0.1, FLAT, onlyBiome('campo')).areia).toBe(0);
-    expect(splatWeightsAt(layout, far, 3, { dx: 1.2, dz: 0 }).rocha).toBe(1);
+    expect(splatWeightsAt(layout, far, 3, { dx: 1.6, dz: 0 }).rocha).toBe(1);
     expect(splatWeightsAt(layout, spawn, spawn.y, FLAT).caminho).toBe(1);
     const weights = Object.values(splatWeightsAt(layout, far, 3, { dx: 0.4, dz: 0.1 }));
     const total = weights.reduce((sum, weight) => sum + weight, 0);

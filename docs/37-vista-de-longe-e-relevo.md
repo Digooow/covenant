@@ -153,3 +153,16 @@ Print do responsável a 15.740 m: mar azul-ciano chapado e granulado, pontinhos 
 | Faixas largas de areia                 | Faixa da costa de 0,03 a 0,09 em `sampleLandness`, centenas de metros                                                                                                                         | Faixa de 0,008 a 0,025                                                                                                                                                               |
 
 A água nova (cor pela profundidade, ondas pelo vento, espuma) e o fundo do mar detalhado, com rios e lagos, são da tarefa do céu realista ([doc 38](38-ceu-atmosfera-nuvens-e-agua.md), `MEL-72` e `MEL-73`).
+
+## 10. Meta: a arte da tela inicial (2026-12-23)
+
+O responsável escolheu a arte da tela inicial como a vista que quer no jogo: vale com rio largo, cordilheiras com mata nas encostas e neve no alto, cachoeiras, nuvens volumosas, luz dourada e horizonte azulado em camadas. O que falta, em ordem do que mais muda a cena:
+
+| #   | O que falta                                                         | Dono                                                               | Estado                                                                                                                             |
+| :-- | :------------------------------------------------------------------ | :----------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Serras verdes até alto e brancas no topo (hoje viravam pedra cinza) | Vista                                                              | 1ª leva: mata até ~45°, rocha pura acima de ~56°, neve acima de ~820 m com borda irregular e sem neve nos paredões (`terrainSnow`) |
+| 2   | Ar em camadas e luz dourada                                         | Céu (névoa pela atmosfera, `MEL-68`/`MEL-69`) e Vista (tom da luz) | A fazer                                                                                                                            |
+| 3   | Rio largo no vale, cor da água pela profundidade, cachoeiras        | Céu (`MEL-72`/`MEL-73`)                                            | Mar sem granulado feito pela Vista (§9)                                                                                            |
+| 4   | Forma realista das cordilheiras (cristas, paredões, erosão)         | Biomas e relevo                                                    | A fazer                                                                                                                            |
+| 5   | Nuvens volumosas                                                    | Céu (`MEL-71`)                                                     | A fazer                                                                                                                            |
+| 6   | Mata densa nas encostas (árvores, não só cor)                       | Biomas e relevo (densidade da mata por bioma)                      | Em andamento                                                                                                                       |

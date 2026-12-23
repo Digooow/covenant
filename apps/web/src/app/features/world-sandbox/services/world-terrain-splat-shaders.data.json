@@ -41,6 +41,12 @@
     "  tone = mix(tone, soil, dirt * 0.55);",
     "  return mix(carpet, tone, beyond);",
     "}",
+    "float terrainSnow(vec3 position, float slope) {",
+    "  vec2 p = position.xz;",
+    "  float line = 820.0 + (terrainValue(p / 260.0 + 9.1) - 0.5) * 160.0 + (terrainValue(p / 37.0 + 2.9) - 0.5) * 40.0;",
+    "  float cover = smoothstep(line, line + 110.0, position.y);",
+    "  return cover * (1.0 - smoothstep(1.15, 1.7, slope));",
+    "}",
     "vec4 terrainEdge(vec4 w, vec2 p, float salt, float camDist) {",
     "  float amount = smoothstep(30.0, 300.0, camDist);",
     "  if (amount <= 0.0) return w;",
@@ -185,6 +191,8 @@
     "baseColor.rgb = mix(baseColor.rgb, vec3(dot(baseColor.rgb, vec3(0.3333))), terrainFarMix * 0.14);",
     "vec4 terrainBiomeFar = vec4(vSplatBEdge.z + vSplatBEdge.w, vSplatCEdge.x + vSplatCEdge.y, vSplatEdge.z, vSplatCEdge.z) * terrainInvRaw;",
     "baseColor.rgb *= terrainLandscape(vTerrainFlatPos, 1.0 - terrainUp.y, terrainCamDist, terrainBiomeFar);",
+    "float terrainSlopeRun = length(terrainUp.xz) / max(terrainUp.y, 0.05);",
+    "baseColor.rgb = mix(baseColor.rgb, vec3(0.92, 0.94, 0.98), terrainSnow(vTerrainFlatPos, terrainSlopeRun));",
     "#endif"
   ]
 }

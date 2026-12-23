@@ -200,6 +200,14 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     checkTypeScriptParity('apps/web/src/a.ts', 'const out = items.map(formatSkillLabel);'),
     'typescript:S7727',
   );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'const all = parts.reduce(mergeGeometry, first);'),
+    'typescript:S7727',
+  );
+  assertHasRule(
+    checkTypeScriptParity('apps/web/src/a.ts', 'const at = items.findIndex(isReady);'),
+    'typescript:S7727',
+  );
 
   assertHasRule(
     checkTypeScriptParity(

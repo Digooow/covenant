@@ -98,7 +98,10 @@ function cardsFor(key: TreeSpeciesKey, skeleton: TreeSkeleton, detail: TreeDetai
     buildCardGeometry(key, skeleton, detail, 'bloom'),
     buildFallingGeometry(key, skeleton),
     buildLitterGeometry(key, skeleton),
-  ].reduce(mergeGeometry, buildCardGeometry(key, skeleton, detail, 'leaf'));
+  ].reduce(
+    (merged, part) => mergeGeometry(merged, part),
+    buildCardGeometry(key, skeleton, detail, 'leaf'),
+  );
 }
 
 /** Monta casca + cards num template escondido, como o `loadTemplate` faz com o `.glb`. */

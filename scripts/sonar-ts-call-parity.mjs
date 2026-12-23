@@ -8,6 +8,11 @@ const ARRAY_CALLBACK_METHODS = new Set([
   'some',
   'every',
   'find',
+  'findIndex',
+  'findLast',
+  'findLastIndex',
+  'reduce',
+  'reduceRight',
 ]);
 const COERCION_FUNCTIONS = new Set(['String', 'Number', 'BigInt', 'Boolean', 'Symbol']);
 const IDENTITY_PREDICATE_METHODS = new Set([

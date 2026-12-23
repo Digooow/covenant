@@ -9,6 +9,7 @@ import {
   unloadDistantChunks,
   updateHeading,
 } from './world-chunk-assembly';
+import { prefetchAhead, takePrefetched } from './world-chunk-prefetch';
 import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
@@ -50,6 +51,12 @@ function enqueueWantedChunks(
   for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
     if (state.loaded.has(id) || state.pending.has(id) || state.failedRetryAt.has(id)) continue;
+    if (state.prefetch.pending.has(id)) continue;
+    const early = takePrefetched(state.prefetch, id);
+    if (early) {
+      state.readyQueue.push(early);
+      continue;
+    }
     const priority = chunkPriority(center, key, { x: state.headingX, z: state.headingZ });
     const cancel = pool.enqueueChunk(
       state.context.layout.mapId,
@@ -73,38 +80,44 @@ function enqueueWantedChunks(
   state.enqueuedCenter = center;
 }
 
+/** Monta até o limite do quadro os pedaços que os workers já entregaram. */
+function applyPooledChunks(state: StreamerState, center: ChunkKey, startedAt: number): boolean {
+  const applyLimit =
+    state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS
+      ? WORLD_STREAMING.WARMUP_APPLIES_PER_FRAME
+      : WORLD_STREAMING.BUILDS_PER_FRAME;
+  const unloadLimit = state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS;
+  let appliedAny = false;
+  for (let i = 0; i < applyLimit; i += 1) {
+    if (i > 0 && performance.now() - startedAt >= WORLD_STREAMING.FRAME_BUDGET_MS) break;
+    const applied = applyReadyChunk({
+      context: state.context,
+      batcher: state.batcher,
+      loaded: state.loaded,
+      readyQueue: state.readyQueue,
+      readyHeadRef: state.readyHead,
+      perf: state.perf,
+      center,
+      unloadLimit,
+      activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
+      onFarChanged: (key) => state.far.markChunkChanged(key),
+    });
+    if (!applied) break;
+    appliedAny = true;
+  }
+  return appliedAny;
+}
+
 function applyChunkStep(
   state: StreamerState,
   center: ChunkKey,
   startedAt: number,
-  retryDue: boolean,
+  flags: { readonly retryDue: boolean; readonly fast: boolean },
 ): boolean {
   if (state.pool?.isActive()) {
-    enqueueWantedChunks(state, center, state.pool, retryDue);
-    const applyLimit =
-      state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS
-        ? WORLD_STREAMING.WARMUP_APPLIES_PER_FRAME
-        : WORLD_STREAMING.BUILDS_PER_FRAME;
-    const unloadLimit = state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS;
-    let appliedAny = false;
-    for (let i = 0; i < applyLimit; i += 1) {
-      if (i > 0 && performance.now() - startedAt >= WORLD_STREAMING.FRAME_BUDGET_MS) break;
-      const applied = applyReadyChunk({
-        context: state.context,
-        batcher: state.batcher,
-        loaded: state.loaded,
-        readyQueue: state.readyQueue,
-        readyHeadRef: state.readyHead,
-        perf: state.perf,
-        center,
-        unloadLimit,
-        activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
-        onFarChanged: (key) => state.far.markChunkChanged(key),
-      });
-      if (!applied) break;
-      appliedAny = true;
-    }
-    return appliedAny;
+    enqueueWantedChunks(state, center, state.pool, flags.retryDue);
+    if (flags.fast) prefetchAhead(state, center, state.pool);
+    return applyPooledChunks(state, center, startedAt);
   }
   for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
@@ -163,7 +176,10 @@ export function syncChunksAround(
   const retryDue = releaseDueChunkRetries(state);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();
-  let didHeavyWork = applyChunkStep(state, center, startedAt, retryDue);
+  let didHeavyWork = applyChunkStep(state, center, startedAt, {
+    retryDue,
+    fast: skipSceneryColliders,
+  });
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
     pending: state.pending,

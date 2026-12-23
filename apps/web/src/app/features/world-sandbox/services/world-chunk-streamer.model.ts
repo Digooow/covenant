@@ -5,6 +5,7 @@ import type {
   StreamerContext,
   StreamerPerfCounters,
 } from './world-chunk-assembly';
+import type { ChunkPrefetch } from './world-chunk-prefetch';
 import type { WorldChunkReadiness } from './world-chunk-readiness';
 import type { WorldFarTerrain } from './world-far-terrain';
 import type { WorldGenPool } from './world-gen.pool';
@@ -83,4 +84,6 @@ export interface StreamerState {
   readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
   /** Última cobertura enviada aos cartazes do horizonte (versão do lote e pedaço do herói). */
   readonly realCoverage: { version: number; cx: number; cz: number };
+  /** Pedaços gerados antes da hora no voo rápido (pedidos e resultados guardados). */
+  readonly prefetch: ChunkPrefetch;
 }

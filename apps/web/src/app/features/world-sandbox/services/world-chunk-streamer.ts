@@ -6,6 +6,7 @@ import {
   readChunkReadiness,
   readChunkReadinessInView,
 } from './world-chunk-readiness';
+import { cancelPrefetch, createChunkPrefetch } from './world-chunk-prefetch';
 import { primeSpawnChunk, syncChunksAround } from './world-chunk-streaming.step';
 import {
   type StreamerState,
@@ -59,6 +60,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
     dispose: () => {
       for (const cancel of pending.values()) cancel();
       pending.clear();
+      cancelPrefetch(state.prefetch);
       state.failedRetryAt.clear();
       readyQueue.length = 0;
       state.readyHead.value = 0;
@@ -127,6 +129,7 @@ export function createWorldChunkStreamer(
     headingZ: 1,
     idleCenter: null,
     wantedAround: createWantedChunksReader(radius),
+    prefetch: createChunkPrefetch(),
     realCoverage: { version: -1, cx: Number.NaN, cz: Number.NaN },
   };
   return buildStreamerHandle(state);

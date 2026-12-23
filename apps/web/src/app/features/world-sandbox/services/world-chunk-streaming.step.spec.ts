@@ -1,10 +1,12 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import type { LoadedChunk, ReadyChunkPayload, StreamerContext } from './world-chunk-assembly';
+import { createChunkPrefetch } from './world-chunk-prefetch';
 import { primeSpawnChunk, syncChunksAround } from './world-chunk-streaming.step';
 import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
+import { worldChunkSize } from './world-view-profile.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
@@ -71,6 +73,7 @@ function setup(options: { readonly flushed?: number } = {}) {
     idleCenter: null as ChunkKey | null,
     wantedAround: (center: ChunkKey) => [center, { cx: center.cx + 1, cz: center.cz }],
     realCoverage: { version: -1, cx: Number.NaN, cz: Number.NaN },
+    prefetch: createChunkPrefetch(),
   } satisfies StreamerState;
   return { state, queued, far, batcher, drawn };
 }
@@ -186,5 +189,32 @@ describe('world chunk streaming step', () => {
     expect(state.lastZ).toBe(20);
     expect(batcher.flush).toHaveBeenCalledWith(1);
     expect(far.follow).toHaveBeenCalledWith(center);
+  });
+
+  it('in fast flight asks early for chunks ahead and builds them from the early result', () => {
+    const { state, queued } = setup();
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(state, 0, 0, true);
+    const early = queued.find((entry) => entry.key.cz - center.cz > 1);
+    if (!early) throw new Error('expected an early request');
+    early.onDone({ surface: {}, heightField: {}, scenery: [] } as unknown as WorldGenChunkResult);
+    expect(state.readyQueue).toHaveLength(0);
+    const size = worldChunkSize(layout);
+    const x = (early.key.cx + 0.5) * size.x;
+    const z = (early.key.cz + 0.5) * size.z;
+    expect(chunkKeyAt(layout, x, z)).toEqual(early.key);
+    state.loaded.clear();
+    const asked = queued.length;
+    const handed: string[] = [];
+    state.readyQueue.push = (...items: ReadyChunkPayload[]) => {
+      handed.push(...items.map((item) => item.id));
+      return 0;
+    };
+    syncChunksAround(state, x, z, true);
+    expect(
+      queued.some((entry, index) => index >= asked && chunkId(entry.key) === chunkId(early.key)),
+    ).toBe(false);
+    expect(handed).toContain(chunkId(early.key));
   });
 });

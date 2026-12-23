@@ -130,7 +130,13 @@
     "skyTint",
     "fogDensity",
     "alphaCutoff",
-    "planetCurve"
+    "planetCurve",
+    "atmoCam",
+    "atmoExtR",
+    "atmoExtM",
+    "atmoInSun",
+    "atmoInAway",
+    "atmoSun"
   ],
   "vertexShader": [
     "precision highp float;",
@@ -184,6 +190,7 @@
     "uniform float alphaCutoff;",
     "varying vec2 vUv;",
     "varying vec3 vWorld;",
+    "__ATMO_FOG_GLSL__",
     "varying float vLocalY;",
     "varying float vTint;",
     "varying vec3 vFlower;",
@@ -204,11 +211,7 @@
     "    float crown = mix(0.76, 1.08, smoothstep(0.08, 0.85, vLocalY));",
     "    col = lifted * vTint * crown * vec3(0.96, 0.98, 0.91) * skyTint;",
     "  }",
-    "  if (fogDensity > 0.0) {",
-    "    float camDist = distance(vWorld, cameraPos);",
-    "    float fogAmount = 1.0 - exp(-camDist * fogDensity);",
-    "    col = mix(col, fogColor, fogAmount);",
-    "  }",
+    "  col = atmoFogFlat(col, vWorld);",
     "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);",
     "}"
   ]

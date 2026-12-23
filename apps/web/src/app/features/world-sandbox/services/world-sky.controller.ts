@@ -14,10 +14,12 @@ import {
   equatorialToLocalMatrix,
   skySnapshotAt,
 } from '@covenant/shared';
+import { enableAtmosphereFog } from './world-atmosphere-fog.plugin';
 import { applyWorldHaze } from './world-look.view';
 import { dimNatureGlow } from './world-night-glow.model';
 import { createSeasonTracker, seasonGroupFor, seasonTint } from './world-season-tint.model';
 import { syncCardSeason } from './world-tree-procedural.view';
+import { type SkyLightDirs, createSkyAtmosphere } from './world-sky-atmosphere';
 import { createWorldSkyDome } from './world-sky-dome.view';
 import { createWorldSkyEffects } from './world-sky-effects';
 import { readSkyDebugOverrides } from './world-sky-debug';
@@ -78,6 +80,7 @@ export function prepareWorldBackdrop(
     domeDiameterM: range.skyDomeDiameterM,
   });
   applyWorldHaze(scene, hazeDensity);
+  enableAtmosphereFog(scene);
   return dome;
 }
 
@@ -160,8 +163,10 @@ function computeAstro(
 
 function createSkyLayers(options: WorldSkyOptions) {
   const { scene, domeDiameterM } = options;
+  const atmosphere = createSkyAtmosphere(scene, options.tier);
   return {
-    dome: createWorldSkyDome(scene, domeDiameterM, options.tier),
+    atmosphere,
+    dome: createWorldSkyDome(scene, domeDiameterM, options.tier, atmosphere.luts),
     stars: createWorldSkyStars(scene, domeDiameterM * SKY_CONTROLLER.STAR_RADIUS_SHARE),
     moon: createWorldSkyMoon(scene, domeDiameterM * SKY_CONTROLLER.MOON_RADIUS_SHARE),
     effects: createWorldSkyEffects(scene, options.tier, options.layout),
@@ -174,7 +179,15 @@ interface SkyDrawFrame {
   readonly eye: Vector3;
   readonly nowMs: number;
   readonly cloudOffset: readonly [number, number];
-  readonly haze: readonly [number, number, number];
+}
+
+function lightDirs(astro: SkyAstro): SkyLightDirs {
+  const { snapshot, light } = astro;
+  return {
+    sunDir: [snapshot.sun.x, snapshot.sun.y, snapshot.sun.z],
+    moonDir: [snapshot.moon.x, snapshot.moon.y, snapshot.moon.z],
+    moonPower: moonSkyLight(snapshot, light),
+  };
 }
 
 function drawSky(
@@ -183,18 +196,17 @@ function drawSky(
   target: SkyWeatherTarget,
   frame: SkyDrawFrame,
 ): void {
-  const { snapshot, light } = astro;
-  const sunDir = [snapshot.sun.x, snapshot.sun.y, snapshot.sun.z] as const;
-  const moonDir = [snapshot.moon.x, snapshot.moon.y, snapshot.moon.z] as const;
+  const { light } = astro;
+  const dirs = lightDirs(astro);
+  const { sunDir, moonDir } = dirs;
+  layers.atmosphere.follow(frame.eye, dirs);
   layers.dome.update({
     sunDir,
-    moonDir,
-    moonLight: moonSkyLight(snapshot, light),
+    moonLight: dirs.moonPower,
     clouds: [target.cloudLow, target.cloudMid, target.cloudHigh, 1],
     cloudOffsetM: frame.cloudOffset,
     cameraPos: frame.eye,
     flash: target.flash,
-    haze: frame.haze,
   });
   layers.stars.update({
     frameRows: astro.frameRows,
@@ -252,24 +264,17 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
     if (nowMs - lastTintMs >= SKY_CONTROLLER.TINT_REFRESH_MS) {
       lastTintMs = nowMs;
       applyShaderLight(scene, astro.light, seasons.update(astro.latDeg, nowMs, feed.climate()));
+      layers.atmosphere.refreshAir(eye, lightDirs(astro), layers.effects.weather());
     }
     driftClouds(cloudOffset, target, dtSec);
-    const haze = layers.effects.haze()?.color ?? SKY_CONTROLLER.HORIZON_CLEAR;
-    drawSky(layers, astro, target, { eye, nowMs, cloudOffset, haze });
-    layers.effects.update({
-      target,
-      alerts: feed.alerts(),
-      light: astro.light,
-      eye,
-      sunSin: astro.snapshot.sun.y,
-      nowMs,
-      dtSec,
-    });
+    drawSky(layers, astro, target, { eye, nowMs, cloudOffset });
+    layers.effects.update({ target, alerts: feed.alerts(), light: astro.light, eye, nowMs, dtSec });
   });
 
   const dispose = (): void => {
     scene.onBeforeRenderObservable.remove(observer);
     feed.dispose();
+    layers.atmosphere.dispose();
     setRealWind(scene, null);
   };
   scene.onDisposeObservable.addOnce(dispose);

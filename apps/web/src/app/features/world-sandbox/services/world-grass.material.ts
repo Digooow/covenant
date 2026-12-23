@@ -9,6 +9,11 @@ import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
+import {
+  ATMOSPHERE_FOG_GLSL,
+  ATMOSPHERE_FOG_TOKEN,
+  ATMOSPHERE_FOG_UNIFORMS,
+} from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import {
   GRASS_WIND_GLSL,
@@ -51,7 +56,9 @@ const GRASS_VERTEX = grassShaders.grassVertex
   .join('\n')
   .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL)
   .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
-const GRASS_FRAGMENT = grassShaders.grassFragment.join('\n');
+const GRASS_FRAGMENT = grassShaders.grassFragment
+  .join('\n')
+  .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL);
 const SHAFT_VERTEX = grassShaders.shaftVertex.join('\n');
 const SHAFT_FRAGMENT = grassShaders.shaftFragment.join('\n');
 
@@ -261,6 +268,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'planetCurve',
       'pixelSpan',
       'bladeWidth',
+      ...ATMOSPHERE_FOG_UNIFORMS,
     ],
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;

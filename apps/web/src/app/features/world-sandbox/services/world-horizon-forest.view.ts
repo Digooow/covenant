@@ -13,6 +13,7 @@ import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
+import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import type { FarImpostorBatch } from './world-far-terrain.model';
 import type { ChunkKey } from './world-hex-chunk.model';
@@ -141,7 +142,11 @@ function registerHorizonShaders(): void {
       .join('\n')
       .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
   }
-  if (!Effect.ShadersStore[fs]) Effect.ShadersStore[fs] = data.fragmentShader.join('\n');
+  if (!Effect.ShadersStore[fs]) {
+    Effect.ShadersStore[fs] = data.fragmentShader
+      .join('\n')
+      .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL);
+  }
 }
 
 export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem {

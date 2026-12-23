@@ -5,7 +5,12 @@ import {
   PhysicsCharacterController,
 } from '@babylonjs/core/Physics/v2/characterController';
 import type { Scene } from '@babylonjs/core/scene';
-import type { AvatarLocomotion, WorldVector3 } from '@covenant/shared';
+import {
+  type AvatarLocomotion,
+  type WorldVector3,
+  FLIGHT_CEILING,
+  ceilingLimitedClimb,
+} from '@covenant/shared';
 import type { LocalAvatarFrame } from '../../../core/engine-ports/world-sandbox.port';
 import {
   CHIBI_MOVEMENT,
@@ -168,10 +173,14 @@ export class ChibiCharacterController {
    * com noclip a cápsula anda direto e só para acima do plano de morte.
    */
   fly(dtSec: number, velocity: WorldVector3, noclip: boolean): LocalAvatarFrame {
-    this.scratchCmdVel.set(velocity.x, velocity.y, velocity.z);
+    const climb = ceilingLimitedClimb(this.controller.getPosition().y, velocity.y);
+    this.scratchCmdVel.set(velocity.x, climb, velocity.z);
     if (noclip) {
       this.scratchCmdVel.scaleInPlace(dtSec).addInPlace(this.controller.getPosition());
-      this.scratchCmdVel.y = Math.max(this.scratchCmdVel.y, FLIGHT_FLOOR_Y);
+      this.scratchCmdVel.y = Math.min(
+        FLIGHT_CEILING.CEILING_M,
+        Math.max(this.scratchCmdVel.y, FLIGHT_FLOOR_Y),
+      );
       this.controller.setPosition(this.scratchCmdVel);
       this.controller.setVelocity(NO_EXTERNAL_GRAVITY);
     } else {

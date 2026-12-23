@@ -182,4 +182,11 @@ describe('ChibiCharacterController', () => {
     expect(ctrl.feetPosition().y).toBeCloseTo(8, 4);
     expect(ctrl.feetPosition().z).toBeCloseTo(9, 4);
   });
+
+  it('stops free flight at the atmosphere ceiling (MEL-70)', () => {
+    const ctrl = new ChibiCharacterController({} as Scene, new Vector3(0, 11_990, 0));
+    const frame = ctrl.fly(10, { x: 0, y: 500, z: 0 }, true);
+    expect(frame.position.y).toBeLessThanOrEqual(12_000);
+    expect(frame.velocity.y).toBe(500);
+  });
 });

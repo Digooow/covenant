@@ -1,6 +1,7 @@
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP } from './world-curvature.model';
 import foliageShaders from './world-foliage-shaders.data.json';
 
@@ -17,7 +18,8 @@ const FOLIAGE_VERTEX = foliageShaders.vertex
   .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
 const FOLIAGE_FRAGMENT = foliageShaders.fragment
   .join('\n')
-  .replace('__SHADOW_LIFT_GAMMA__', String(PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA));
+  .replace('__SHADOW_LIFT_GAMMA__', String(PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA))
+  .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL);
 
 export const FOLIAGE_SHADER_NAME = 'covenantFoliage';
 

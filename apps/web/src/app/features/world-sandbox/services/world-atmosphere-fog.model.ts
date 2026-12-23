@@ -95,12 +95,6 @@ export function atmosphereFogCamera(x: number, y: number, z: number): FogVec4 {
   return [x, y, z, PLANET_CURVATURE.INV_TWO_RADIUS];
 }
 
-/** Cor média do horizonte (para a água refletir o mesmo ar até ter o reflexo novo). */
-export function atmosphereHorizonAverage(uniforms: AtmosphereFogUniforms): AirVec3 {
-  const { inSun: a, inAway: b } = uniforms;
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-}
-
 /** Mesma conta do shader (`atmoFogFlat`), para testes: cor final de um ponto visto da câmera. */
 export function atmosphereFogApply(
   color: AirVec3,

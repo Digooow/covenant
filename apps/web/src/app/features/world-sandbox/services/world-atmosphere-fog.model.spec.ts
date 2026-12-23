@@ -6,7 +6,6 @@ import {
   atmosphereFogApply,
   atmosphereFogCamera,
   atmosphereFogUniforms,
-  atmosphereHorizonAverage,
   fogColumn,
   weatherShare,
 } from './world-atmosphere-fog.model';
@@ -68,10 +67,10 @@ describe('perspectiva aérea pela atmosfera (MEL-69)', () => {
     expect(seen[0]).toBeCloseTo(CLEAR.weatherColor[0], 1);
   });
 
-  it('guarda o fator da curvatura e a cor média do horizonte', () => {
+  it('guarda o fator da curvatura e o horizonte azulado ao meio-dia', () => {
     expect(atmosphereFogCamera(1, 2, 3)).toEqual([1, 2, 3, PLANET_CURVATURE.INV_TWO_RADIUS]);
-    const avg = atmosphereHorizonAverage(atmosphereFogUniforms(CLEAR));
-    expect(avg[2]).toBeGreaterThan(avg[0]);
+    const noon = atmosphereFogUniforms(CLEAR);
+    expect(noon.inAway[2]).toBeGreaterThan(noon.inAway[0]);
   });
 
   it('à noite o ar distante fica escuro', () => {

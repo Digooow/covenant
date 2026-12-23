@@ -1,16 +1,12 @@
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
-import {
-  atmosphereFogCamera,
-  atmosphereFogUniforms,
-  atmosphereHorizonAverage,
-} from './world-atmosphere-fog.model';
+import { atmosphereFogCamera, atmosphereFogUniforms } from './world-atmosphere-fog.model';
 import { enableAtmosphereFog, pushAtmosphereFog } from './world-atmosphere-fog.plugin';
 import { type AtmosphereLuts, createAtmosphereLuts } from './world-atmosphere-luts.view';
 import type { SkyVec3 } from './world-sky-dome.view';
 import type { WeatherFog } from './world-sky-effects';
-import { tintWaterHorizon } from './world-terrain.mesh';
+import { connectWaterSky } from './world-water.view';
 
 /**
  * Liga a atmosfera redonda ao céu (MEL-68/MEL-69): a cada quadro a tabela do céu segue a
@@ -55,7 +51,7 @@ export function createSkyAtmosphere(scene: Scene, tier: HardwareTier): SkyAtmosp
       });
       fog.setAir(uniforms);
       pushAtmosphereFog(scene, fog);
-      tintWaterHorizon(scene, atmosphereHorizonAverage(uniforms));
+      connectWaterSky(scene, luts);
     },
     dispose: () => luts.dispose(),
   };

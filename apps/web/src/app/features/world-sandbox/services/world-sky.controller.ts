@@ -29,6 +29,7 @@ import { createWorldSkyStars } from './world-sky-stars.view';
 import { type SkyWeatherTarget, createSkyWeatherState } from './world-sky-weather.state';
 import { applyWorldSky } from './world-sky.view';
 import type { WorldShadows } from './world-shadows.view';
+import { setWaterWind } from './world-water.view';
 import { startWorldWeatherFeed } from './world-weather.client';
 import { setRealWind } from './world-wind.model';
 
@@ -255,6 +256,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
     feed.tick(eye, nowMs);
     const target = weather.step(feed.current(), dtSec, nowMs);
     setRealWind(scene, target.wind);
+    setWaterWind(scene, target.wind);
     if (nowMs - lastAstroMs >= SKY_CONTROLLER.ASTRO_REFRESH_MS) {
       lastAstroMs = nowMs;
       astro = computeAstro(layout, eye, nowMs, target);

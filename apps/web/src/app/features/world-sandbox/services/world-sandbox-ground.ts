@@ -24,7 +24,7 @@ import {
   TERRAIN_TEXTURE_SIZES,
   setTerrainCarpetReach,
 } from './world-terrain-splat.material';
-import { createFollowingWater } from './world-terrain.mesh';
+import { createFollowingWater } from './world-water.view';
 
 export type WorldGround = WorldFrameParts['ground'];
 

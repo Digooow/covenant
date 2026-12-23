@@ -1,6 +1,6 @@
 # Coerência entre Bioma, Relevo, Clima e Mares
 
-> Status: Em revisão (escala do mundo aguarda o responsável) · Atualizado: 2026-12-22 · Camada: Mundo · Prioridade: Alta · Backlog: `MEL-45` (gerador v2)
+> Status: Aprovado (planeta de 200 × 200 km escolhido em 2026-12-23) · Atualizado: 2026-12-23 · Camada: Mundo · Prioridade: Alta · Backlog: `MEL-45` (gerador v2)
 
 ## Resumo
 
@@ -87,13 +87,13 @@ Biomas da fase 1 (já no código) e os novos (★). Os ids do código não mudam
 | Bioma | Temperatura `T` | Umidade `U` | Altitude e relevo onde aparece | Nunca aparece |
 | :--- | :--- | :--- | :--- | :--- |
 | `floresta` (temperada e mista) | 4 a 20 °C | 0,60 a 1 | planícies, colinas, encostas até a linha de árvores, vales úmidos | acima da linha de árvores; com `U < 0,45`; sobre lava nova; em duna |
-| `bosque` (mata aberta) | 4 a 24 °C | 0,42 a 0,75 | colinas, bordas de mata, terraços de rio | acima da linha de árvores; `U < 0,35` |
-| `campo` | 2 a 24 °C | 0,30 a 0,65 | planícies, colinas suaves, planaltos | inclinação > 25°; `U < 0,25` |
-| `campoFlorido` | 8 a 24 °C | 0,45 a 0,70 | clareiras e planícies abertas, encostas de sol | inclinação > 20°; frio < 8 °C |
+| `bosque` (mata aberta) | 4 a 22 °C | 0,55 a 0,80 | colinas, bordas de mata, terraços de rio | acima da linha de árvores; `U < 0,35` |
+| `campo` | 2 a 24 °C | 0,25 a 0,45 | planícies, colinas, planaltos | inclinação > 40°; `U < 0,2` |
+| `campoFlorido` | 10 a 24 °C | 0,45 a 0,60 | clareiras e planícies abertas, encostas de sol (entre o campo seco e o bosque) | inclinação > 35°; frio < 10 °C |
 | `planicie` (estepe) | −2 a 22 °C | 0,15 a 0,40 | planícies e planaltos secos, sotavento de serras | `U > 0,5`; encosta forte |
 | `capimAlto` (savana e cerrado) | 18 a 30 °C | 0,30 a 0,60 | planaltos, chapadas, planícies tropicais com estação seca | `T < 16 °C`; neve |
 | `pantano` | −2 a 30 °C | 0,75 a 1 | baixada plana (inclinação < 3°), até 1,5 m acima da água vizinha, várzea, delta, beira de lago | encosta; topo de serra; qualquer lugar com `U < 0,6`; vizinho de deserto |
-| `pedreira` (rochoso) | qualquer acima de −10 °C | qualquer | inclinação > 30° (rocha exposta: acima disso o solo não fica), paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
+| `pedreira` (rochoso) | qualquer acima de −10 °C | qualquer | inclinação > 40° (rocha exposta: acima disso o solo não fica; mata ainda cobre encostas de até ~50°), paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
 | `deserto` | 8 a 32 °C | 0 a 0,18 | cinturão seco subtropical, sotavento de serra, bacias fechadas, interior longe do mar | `U > 0,25`; vizinho de pântano, selva ou mangue; acima da linha de neve |
 | `vulcanico` | qualquer | qualquer | só dentro de campo vulcânico (`V > 0,5`): cone, cratera, caldeira, campo de lava | fora de campo vulcânico; floresta densa sobre lava nova (só a lava velha e úmida ganha mata pioneira) |
 | ★ `selva` (floresta tropical úmida) | 21 a 30 °C | 0,72 a 1 | planícies e encostas tropicais, vales úmidos, barlavento de serras | `T < 18 °C`; acima da linha de árvores; `U < 0,6` |
@@ -269,7 +269,7 @@ para cada ponto:
   se V > 0,5 (campo vulcânico) → vulcanico (borda: idade da lava decide)
   se T < −10 → geleira
   se faixa costeira e forma permite → praia / restinga / mangue (§8)
-  se s > 30° → pedreira
+  se s > 40° → pedreira
   se baixada plana, junto à água e U ≥ 0,75 → pantano
   senão → bioma de terra mais perto do centro da faixa (T, U) da tabela §4,
           só entre os permitidos para a forma do relevo (§7)
@@ -313,7 +313,7 @@ O mundo é de fantasia: no futuro entram reinos como o dos mortos, o dracônico,
 
 No código, cada reino entra como uma linha nova nas regras (`BIOME_RULES`), com a exigência `realm` (só dentro do seu reino) e seus vizinhos proibidos na lista de §9.
 
-### 12. Escala do mundo (proposta, aguarda o responsável)
+### 12. Escala do mundo (decidido em 2026-12-23: 200 × 200 km)
 
 **Medido em 2026-12-22 no código:** o planeta inteiro tem **~10 × 10 km** (2.304 × 2.672 hexágonos de 2,5 m), com 55% de terra (~55 km²). Varrendo o mapa numa grade de 20 m, a mancha de bioma típica onde o jogador está tem **~0,6 km²** (cerca de 900 m de um lado ao outro) e a maior tem 3,3 km²; há muitas faixas estreitas na borda das manchas. Com as leis deste doc, a mancha típica sobe para ~1,3 km, mas o planeta continua pequeno: o terreno distante já aparece até ~17 km (doc 37), então de uma serra se vê o mundo quase todo.
 
@@ -383,7 +383,7 @@ Com ×20, a faixa tropical tem ~52 km de largura, o cinturão seco ~15 km e cada
 | Alcance do mar na umidade | 600 m | 300 a 1.500 m |
 | Busca da sombra de chuva | 1,5 km | 0,8 a 3 km |
 | Força da sombra de chuva | −0,40 | −0,2 a −0,6 |
-| Inclinação mínima da pedreira | 30° | 25° a 40° |
+| Inclinação mínima da pedreira | 40° | 30° a 45° |
 | Inclinação máxima do pântano | 3° | 1° a 5° |
 | Faixa da praia | 30 m | 15 a 60 m |
 | Faixa da restinga | 30 a 120 m do mar | até 400 m |
@@ -412,7 +412,7 @@ Testes automáticos em `@covenant/shared`, com semente fixa, varrendo uma grade 
 ## Questões em Aberto
 
 - **Decidido em 2026-12-22 (responsável):** a faixa polar grande fica. O mundo é de fantasia e um reino de gelo grande não é problema; a latitude continua em linha reta com o norte–sul do mapa. O problema maior é a escala (§12).
-- **Escala do mundo (§12):** proposta de 200 × 200 km aguarda o responsável.
+- **Decidido em 2026-12-23 (responsável):** planeta de 200 × 200 km (§12).
 - A fase de implementação dos biomas novos (★) exige uma entrada em cada tabela do cliente (catálogo, ecologia, chão, cor do mapa). Proposta: entram com as peças que já existem até o lote de modelos.
 - Biomas de fantasia (cogumelos gigantes, cristal, terra corrompida, prado feérico) seguem fora; quando entrarem, ganham uma linha em §4 com faixa própria e um "nunca".
 
@@ -420,6 +420,7 @@ Testes automáticos em `@covenant/shared`, com semente fixa, varrendo uma grade 
 
 1. **Doc** (este).
 2. **Campos de clima e regras em `@covenant/shared`, sem mudar o visual:** `world-climate-field.ts` (temperatura, umidade, sombra de chuva), `world-biome-rules.ts` (tabela §4 e pares proibidos §9) e um validador que varre o mapa. Os testes medem quantas violações o gerador atual tem.
-3. **Trocar a escolha do bioma** para o clima novo com os 10 biomas atuais (rascunho pronto no ramo `biomas-coerentes`, com testes verdes). Fica fora da main até existir chão de gelo e neve, porque sem ele a geleira e a tundra (~36% da terra hoje) apareceriam como estepe seca, e até a escala do §12 ser decidida.
+3. **Trocar a escolha do bioma** (feito em 2026-12-23): os pesos dos biomas saem das regras (`world-biome-weights.ts`), lidos de ladrilhos calculados perto de quem pergunta (`world-biome-grid.ts`, célula de 32 m no mapa de 10 km e 250 m no de 200 km). Todos os tamanhos horizontais do clima são fração da volta do planeta, então crescem sozinhos quando o mapa crescer; num planeta de 200 km de teste o trecho típico de um bioma ao andar é ~18 km. Até o cliente ganhar chão de gelo, a geleira aparece com o chão da pedreira e a tundra com o da planície; `samplePermanentSnow` já diz onde fica a neve eterna.
 4. **Biomas novos (★)** nas tabelas do cliente, com as peças existentes.
-5. **Costas e mar** quando o relevo macro aprofundar o mar; **rios e lagos** com a hidrologia.
+5. **Troca do tamanho do mapa para 200 km:** grade do mapa, limites do servidor e origem flutuante do cliente (o Babylon 9 tem `useLargeWorldRendering`), junto com o relevo macro e o céu (doc 38).
+6. **Costas e mar** quando o relevo macro aprofundar o mar; **rios e lagos** com a hidrologia.

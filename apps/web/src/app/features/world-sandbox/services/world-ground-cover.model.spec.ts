@@ -1,7 +1,9 @@
 import {
   DEFAULT_WORLD_MAP_ID,
   type PlanarPoint,
+  type WorldBiome,
   type WorldMapLayout,
+  findBiomeSite,
   getWorldMapLayout,
   sampleBiomeWeights,
   sampleSurfaceHeight,
@@ -25,11 +27,18 @@ function groundCoverAt(layout: WorldMapLayout, point: PlanarPoint): GroundCover 
 }
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+/** Os biomas saem do clima e do relevo, então o teste procura um lugar de cada um. */
+function siteOf(biome: WorldBiome, minShare: number): PlanarPoint {
+  const site = findBiomeSite(layout, biome, { minShare, marginM: 40 });
+  if (!site) throw new Error(`nenhum lugar de ${biome} no mapa`);
+  return site;
+}
+
 const MEADOW_POINT = { x: -60, z: 90 };
-const QUARRY_POINT = { x: 250, z: -560 };
-const DESERT_POINT = { x: 697, z: -1474 };
-const FOREST_POINT = { x: -52, z: -395 };
-const FLOWER_POINT = { x: -309, z: 20 };
+const QUARRY_POINT = siteOf('pedreira', 0.95);
+const DESERT_POINT = siteOf('deserto', 0.95);
+const FOREST_POINT = siteOf('floresta', 0.9);
+const FLOWER_POINT = siteOf('campoFlorido', 0.6);
 
 describe('Ground cover model', () => {
   it('gives the richest grass to ultra and the lightest to lite', () => {

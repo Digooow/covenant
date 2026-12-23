@@ -7,7 +7,7 @@ import {
   dominantBiome,
   pickBiome,
   sampleBiomeWeights,
-  sampleClimate,
+  sampleVolcanicField,
   sampleTrailWeight,
 } from './world-biome-field';
 import { getWorldMapLayout, worldPeriod } from './world-map-layout';
@@ -43,8 +43,12 @@ describe('world-biome-field (biomas determinísticos)', () => {
     }
   });
 
-  it('keeps the climate inside the unit square', () => {
-    for (const value of sampleClimate(layout, { x: 123, z: 456 })) {
+  it('keeps the volcanic field between 0 and 1', () => {
+    for (const point of [
+      { x: 123, z: 456 },
+      { x: -2_222, z: 3_333 },
+    ]) {
+      const value = sampleVolcanicField(layout, point);
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThanOrEqual(1);
     }

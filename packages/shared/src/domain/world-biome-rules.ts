@@ -41,25 +41,25 @@ const ANY_MOISTURE: Range = [0, 1];
 const ANY_SLOPE: Range = [0, 90];
 
 export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
-  floresta: { temperatureC: [4, 20], moisture: [0.6, 1], slopeDeg: [0, 45], standIn: 'floresta' },
-  bosque: { temperatureC: [4, 24], moisture: [0.42, 0.75], slopeDeg: [0, 40], standIn: 'bosque' },
-  campo: { temperatureC: [2, 24], moisture: [0.3, 0.65], slopeDeg: [0, 32], standIn: 'campo' },
+  floresta: { temperatureC: [4, 20], moisture: [0.6, 1], slopeDeg: [0, 50], standIn: 'floresta' },
+  bosque: { temperatureC: [4, 22], moisture: [0.55, 0.8], slopeDeg: [0, 45], standIn: 'bosque' },
+  campo: { temperatureC: [2, 24], moisture: [0.25, 0.45], slopeDeg: [0, 40], standIn: 'campo' },
   campoFlorido: {
-    temperatureC: [8, 24],
-    moisture: [0.45, 0.7],
-    slopeDeg: [0, 28],
+    temperatureC: [10, 24],
+    moisture: [0.45, 0.6],
+    slopeDeg: [0, 35],
     standIn: 'campoFlorido',
   },
   planicie: {
     temperatureC: [-2, 22],
     moisture: [0.15, 0.4],
-    slopeDeg: [0, 32],
+    slopeDeg: [0, 40],
     standIn: 'planicie',
   },
   capimAlto: {
     temperatureC: [18, 30],
     moisture: [0.3, 0.6],
-    slopeDeg: [0, 32],
+    slopeDeg: [0, 40],
     standIn: 'capimAlto',
   },
   pantano: {
@@ -72,10 +72,10 @@ export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
   pedreira: {
     temperatureC: [-6, 60],
     moisture: ANY_MOISTURE,
-    slopeDeg: [30, 90],
+    slopeDeg: [40, 90],
     standIn: 'pedreira',
   },
-  deserto: { temperatureC: [8, 32], moisture: [0, 0.18], slopeDeg: [0, 35], standIn: 'deserto' },
+  deserto: { temperatureC: [8, 32], moisture: [0, 0.18], slopeDeg: [0, 42], standIn: 'deserto' },
   vulcanico: {
     temperatureC: ANY_TEMPERATURE,
     moisture: ANY_MOISTURE,
@@ -83,25 +83,25 @@ export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
     requires: 'volcanic',
     standIn: 'vulcanico',
   },
-  selva: { temperatureC: [21, 30], moisture: [0.72, 1], slopeDeg: [0, 45], standIn: 'floresta' },
+  selva: { temperatureC: [21, 30], moisture: [0.72, 1], slopeDeg: [0, 50], standIn: 'floresta' },
   mataSeca: {
     temperatureC: [20, 32],
     moisture: [0.2, 0.4],
-    slopeDeg: [0, 32],
+    slopeDeg: [0, 40],
     standIn: 'capimAlto',
   },
   araucaria: {
     temperatureC: [11, 18],
     moisture: [0.6, 1],
-    slopeDeg: [0, 40],
+    slopeDeg: [0, 45],
     standIn: 'floresta',
   },
-  taiga: { temperatureC: [-6, 4], moisture: [0.35, 1], slopeDeg: [0, 40], standIn: 'floresta' },
-  tundra: { temperatureC: [-14, -2], moisture: [0, 1], slopeDeg: [0, 35], standIn: 'planicie' },
+  taiga: { temperatureC: [-6, 4], moisture: [0.35, 1], slopeDeg: [0, 45], standIn: 'floresta' },
+  tundra: { temperatureC: [-14, -2], moisture: [0, 1], slopeDeg: [0, 42], standIn: 'planicie' },
   campoAltitude: {
     temperatureC: [-2, 10],
     moisture: [0.35, 1],
-    slopeDeg: [0, 35],
+    slopeDeg: [0, 42],
     requires: 'highland',
     standIn: 'campo',
   },
@@ -109,7 +109,7 @@ export const BIOME_RULES: Readonly<Record<RuleBiome, BiomeRule>> = {
     temperatureC: [-60, -10],
     moisture: ANY_MOISTURE,
     slopeDeg: ANY_SLOPE,
-    standIn: 'planicie',
+    standIn: 'pedreira',
   },
   praia: {
     temperatureC: [-2, 60],

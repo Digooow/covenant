@@ -95,13 +95,22 @@ const RULE_BIOMES = Object.keys(BIOME_RULES) as RuleBiome[];
 
 /** Pesos por bioma das regras (antes do `standIn`), normalizados para somar 1. */
 export function coherentRuleWeights(inputs: BiomeWeightInputs): Map<RuleBiome, number> {
-  const weights = new Map<RuleBiome, number>();
-  let total = 0;
+  const shares = new Map<RuleBiome, number>();
+  let priority = 0;
   for (const biome of RULE_BIOMES) {
     const share = ruleBiomeShare(biome, inputs);
     if (share <= 0) continue;
-    const boost = PRIORITY_BIOMES.includes(biome) ? BIOME_WEIGHT_SHAPE.PRIORITY_BOOST : 1;
+    shares.set(biome, share);
+    if (PRIORITY_BIOMES.includes(biome)) priority = Math.max(priority, share);
+  }
+  const yieldShare = (1 - priority) ** 2;
+  const weights = new Map<RuleBiome, number>();
+  let total = 0;
+  for (const [biome, share] of shares) {
+    const isPriority = PRIORITY_BIOMES.includes(biome);
+    const boost = isPriority ? BIOME_WEIGHT_SHAPE.PRIORITY_BOOST : yieldShare;
     const value = share * boost * centerAffinity(BIOME_RULES[biome], inputs.site);
+    if (value <= 0) continue;
     weights.set(biome, value);
     total += value;
   }

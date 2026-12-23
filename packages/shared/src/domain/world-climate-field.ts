@@ -1,6 +1,6 @@
 import { earthCoordinatesAt } from './world-earth-map';
 import { type PlanarPoint } from './world-hex-grid';
-import { type WorldMapLayout } from './world-map-layout';
+import { type WorldMapLayout, worldPeriod } from './world-map-layout';
 import { periodicValueNoise } from './world-periodic-noise';
 
 /**
@@ -37,18 +37,19 @@ export const CLIMATE_FIELD = {
   LAPSE_C_PER_M: 0.012,
   TREE_LINE_C: 2,
   SNOW_LINE_C: -10,
-  MOISTURE_NOISE: { CELL_M: 3_000, DETAIL_CELL_M: 900, SALT: 3_101, DETAIL_SALT: 3_109 },
+  /** Tamanhos horizontais em fração da volta norte–sul do planeta: crescem com o mapa (§12). */
+  MOISTURE_NOISE: { CELL_SHARE: 0.3, DETAIL_CELL_SHARE: 0.09, SALT: 3_101, DETAIL_SALT: 3_109 },
   MOISTURE_NOISE_SPAN: [0.25, 0.75],
   DETAIL_SHARE: 0.3,
   SEA_BONUS: 0.25,
-  SEA_REACH_M: 600,
-  SHADOW_PROBE_M: 1_500,
+  SEA_REACH_SHARE: 0.06,
+  SHADOW_PROBE_SHARE: 0.15,
   SHADOW_STEPS: 6,
   SHADOW_MAX: 0.4,
   SHADOW_FULL_RISE_M: 150,
   WINDWARD_MAX: 0.15,
   WINDWARD_FULL_RISE_M: 30,
-  GRID_CELL_M: 64,
+  COARSE_CELLS: 160,
   EASTERLY_MAX_LAT_DEG: 30,
   POLAR_EASTERLY_MIN_LAT_DEG: 60,
 } as const;
@@ -68,6 +69,16 @@ function clamp01(value: number): number {
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = clamp01((value - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+/** Volta norte–sul do planeta em metros (do polo sul ao polo norte e de volta à costura). */
+export function planetSpanM(layout: WorldMapLayout): number {
+  return worldPeriod(layout).z;
+}
+
+/** Lado da célula da grade grossa do clima. */
+export function coarseCellM(layout: WorldMapLayout): number {
+  return planetSpanM(layout) / CLIMATE_FIELD.COARSE_CELLS;
 }
 
 export function latitudeTemperatureC(latDeg: number): number {
@@ -104,8 +115,14 @@ export function prevailingWindFromEast(latDeg: number): 1 | -1 {
 
 export function baseMoisture(layout: WorldMapLayout, point: PlanarPoint): number {
   const { MOISTURE_NOISE: noise, MOISTURE_NOISE_SPAN: span, DETAIL_SHARE } = CLIMATE_FIELD;
-  const broad = periodicValueNoise(layout, point, noise.CELL_M, noise.SALT);
-  const detail = periodicValueNoise(layout, point, noise.DETAIL_CELL_M, noise.DETAIL_SALT);
+  const planet = planetSpanM(layout);
+  const broad = periodicValueNoise(layout, point, noise.CELL_SHARE * planet, noise.SALT);
+  const detail = periodicValueNoise(
+    layout,
+    point,
+    noise.DETAIL_CELL_SHARE * planet,
+    noise.DETAIL_SALT,
+  );
   const mixed = broad * (1 - DETAIL_SHARE) + detail * DETAIL_SHARE;
   return span[0] + mixed * (span[1] - span[0]);
 }
@@ -128,9 +145,10 @@ export function reliefMoistureShift(
   const here = heightAt(point);
   let barrier = 0;
   for (let step = 1; step <= field.SHADOW_STEPS; step += 1) {
-    const offset = (upwind * field.SHADOW_PROBE_M * step) / field.SHADOW_STEPS;
+    const offset =
+      (upwind * field.SHADOW_PROBE_SHARE * planetSpanM(layout) * step) / field.SHADOW_STEPS;
     barrier = Math.max(barrier, heightAt({ x: point.x + offset, z: point.z }) - here);
   }
-  const ahead = heightAt({ x: point.x - upwind * field.GRID_CELL_M, z: point.z });
+  const ahead = heightAt({ x: point.x - upwind * coarseCellM(layout), z: point.z });
   return shiftFromRise(barrier, ahead - here);
 }

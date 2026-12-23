@@ -2,6 +2,7 @@ import { earthCoordinatesAt } from './world-earth-map';
 import {
   CLIMATE_FIELD,
   type ClimateSample,
+  coarseCellM,
   type HeightSampler,
   baseMoisture,
   latitudeMoistureShift,
@@ -29,10 +30,12 @@ interface ClimateGrid {
   readonly cellsZ: number;
   readonly cellM: number;
   readonly heightM: Float32Array;
-  readonly slopeDeg: Float32Array;
   readonly seaDistanceM: Float32Array;
   readonly moisture: Float32Array;
 }
+
+/** Passo do cálculo da inclinação no seletor de biomas (metros). */
+export const CLIMATE_SITE = { SLOPE_PROBE_M: 24 } as const;
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -82,15 +85,9 @@ function gridIndex(grid: Pick<ClimateGrid, 'cellsX' | 'cellsZ'>, i: number, j: n
   return wrapCell(j, grid.cellsZ) * grid.cellsX + wrapCell(i, grid.cellsX);
 }
 
-function gridSlopeDeg(grid: ClimateGrid, i: number, j: number): number {
-  const h = (di: number, dj: number): number => grid.heightM[gridIndex(grid, i + di, j + dj)] ?? 0;
-  const rise = Math.hypot(h(1, 0) - h(-1, 0), h(0, 1) - h(0, -1)) / (2 * grid.cellM);
-  return (Math.atan(rise) * 180) / Math.PI;
-}
-
 function gridReliefShift(grid: ClimateGrid, i: number, j: number, upwind: 1 | -1): number {
   const here = grid.heightM[gridIndex(grid, i, j)] ?? 0;
-  const reach = Math.ceil(CLIMATE_FIELD.SHADOW_PROBE_M / grid.cellM);
+  const reach = Math.ceil(CLIMATE_FIELD.SHADOW_PROBE_SHARE * CLIMATE_FIELD.COARSE_CELLS);
   let barrier = 0;
   for (let step = 1; step <= reach; step += 1) {
     barrier = Math.max(barrier, (grid.heightM[gridIndex(grid, i + upwind * step, j)] ?? 0) - here);
@@ -101,15 +98,14 @@ function gridReliefShift(grid: ClimateGrid, i: number, j: number, upwind: 1 | -1
 
 function emptyGrid(layout: WorldMapLayout): ClimateGrid {
   const period = worldPeriod(layout);
-  const cellsX = Math.max(1, Math.round(period.x / CLIMATE_FIELD.GRID_CELL_M));
-  const cellsZ = Math.max(1, Math.round(period.z / CLIMATE_FIELD.GRID_CELL_M));
+  const cellsZ = CLIMATE_FIELD.COARSE_CELLS;
+  const cellsX = Math.max(1, Math.round(period.x / coarseCellM(layout)));
   const size = cellsX * cellsZ;
   return {
     cellsX,
     cellsZ,
     cellM: period.x / cellsX,
     heightM: new Float32Array(size),
-    slopeDeg: new Float32Array(size),
     seaDistanceM: new Float32Array(size),
     moisture: new Float32Array(size),
   };
@@ -136,11 +132,10 @@ function buildClimateGrid(layout: WorldMapLayout, heightAt: HeightSampler): Clim
     const j = Math.floor(index / cellsX);
     const sea = grid.seaDistanceM[index] ?? Infinity;
     const lat = earthCoordinatesAt(layout, center).latDeg;
-    grid.slopeDeg[index] = gridSlopeDeg(grid, i, j);
     grid.moisture[index] = clamp01(
       baseMoisture(layout, center) +
         latitudeMoistureShift(lat) +
-        CLIMATE_FIELD.SEA_BONUS * Math.exp(-sea / CLIMATE_FIELD.SEA_REACH_M) +
+        CLIMATE_FIELD.SEA_BONUS * Math.exp(-sea / (CLIMATE_FIELD.SEA_REACH_SHARE * period.z)) +
         gridReliefShift(grid, i, j, prevailingWindFromEast(lat)),
     );
   });
@@ -205,20 +200,33 @@ export function sampleWorldClimate(
   };
 }
 
-/** Clima e inclinação só pela grade do relevo macro: o caminho barato do seletor de biomas. */
-export function sampleClimateSite(layout: WorldMapLayout, point: PlanarPoint): ClimateSite {
-  const grid = climateGridFor(layout, defaultSamplerFor(layout));
-  const period = worldPeriod(layout);
-  const gx = (point.x / period.x) * grid.cellsX - 0.5;
-  const gz = (point.z / period.z) * grid.cellsZ - 0.5;
-  const latDeg = earthCoordinatesAt(layout, point).latDeg;
-  const heightM = bilinear(grid, grid.heightM, gx, gz);
+function macroSlopeDeg(layout: WorldMapLayout, point: PlanarPoint, probeM: number): number {
+  const east = sampleMacroHeight(layout, { x: point.x + probeM, z: point.z });
+  const west = sampleMacroHeight(layout, { x: point.x - probeM, z: point.z });
+  const north = sampleMacroHeight(layout, { x: point.x, z: point.z + probeM });
+  const south = sampleMacroHeight(layout, { x: point.x, z: point.z - probeM });
+  return (Math.atan(Math.hypot(east - west, north - south) / (2 * probeM)) * 180) / Math.PI;
+}
+
+/**
+ * Clima do ponto para o seletor de biomas: altura e inclinação do relevo macro no próprio
+ * ponto, chuva e mar pela grade grossa.
+ */
+export function sampleClimateSite(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  slopeProbeM: number = CLIMATE_SITE.SLOPE_PROBE_M,
+): ClimateSite {
   return {
-    latDeg,
-    heightM,
-    temperatureC: temperatureAt(latDeg, heightM),
-    moisture: bilinear(grid, grid.moisture, gx, gz),
-    seaDistanceM: bilinear(grid, grid.seaDistanceM, gx, gz),
-    slopeDeg: bilinear(grid, grid.slopeDeg, gx, gz),
+    ...sampleWorldClimate(layout, point),
+    slopeDeg: macroSlopeDeg(layout, point, slopeProbeM),
   };
+}
+
+/** Neve e gelo permanentes (0 a 1) onde a média anual fica abaixo da linha de neve (§2). */
+export function samplePermanentSnow(layout: WorldMapLayout, point: PlanarPoint): number {
+  const { temperatureC } = sampleWorldClimate(layout, point);
+  const line = CLIMATE_FIELD.SNOW_LINE_C;
+  const t = Math.min(1, Math.max(0, (line + 2 - temperatureC) / 4));
+  return t * t * (3 - 2 * t);
 }

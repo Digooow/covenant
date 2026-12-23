@@ -1,5 +1,5 @@
 import { type PlanarPoint } from './world-hex-grid';
-import { type WorldMapLayout, wrappedPlanarDelta } from './world-map-layout';
+import { type WorldMapLayout, worldPeriod, wrappedPlanarDelta } from './world-map-layout';
 import { sampleNaturalHeight, worldSpawnSite } from './world-terrain-field';
 import { sampleGridBiomeWeights } from './world-biome-grid';
 import { isolineDistance, periodicValueNoise } from './world-periodic-noise';
@@ -19,23 +19,31 @@ export const WORLD_BIOMES = [
 export type WorldBiome = (typeof WORLD_BIOMES)[number];
 export type BiomeWeights = Readonly<Record<WorldBiome, number>>;
 
-type Climate = readonly [moisture: number, ruggedness: number, heat: number];
 export const BIOME_FIELD = {
-  LAYERS: [
-    { CELL_M: 900, DETAIL_CELL_M: 300, SALT: 701, DETAIL_SALT: 709 },
-    { CELL_M: 1_050, DETAIL_CELL_M: 330, SALT: 811, DETAIL_SALT: 821 },
-    { CELL_M: 980, DETAIL_CELL_M: 310, SALT: 1_301, DETAIL_SALT: 1_309 },
-  ],
-  WARP: { CELL_M: 380, AMPLITUDE_M: 110, SALT_X: 907, SALT_Z: 919 },
-  DETAIL_SHARE: 0.25,
-  CONTRAST: 2.2,
-  SHARPNESS: 55,
+  /** Distorção da borda dos biomas: uma onda que cresce com o planeta e outra local fixa. */
+  WARP: {
+    CELL_SHARE: 0.038,
+    AMPLITUDE_SHARE: 0.011,
+    LOCAL_CELL_M: 380,
+    LOCAL_AMPLITUDE_M: 110,
+    SALT_X: 907,
+    SALT_Z: 919,
+    LOCAL_SALT_X: 929,
+    LOCAL_SALT_Z: 937,
+  },
   SPAWN_CALM_INNER_M: 80,
   SPAWN_CALM_OUTER_M: 210,
   SPAWN_CALM_WOBBLE_M: 55,
-  /** Campo vulcânico: centro em (aspereza, calor) dos ruídos antigos e faixa de entrada. */
-  VOLCANIC_NICHE: [0.95, 1],
-  VOLCANIC_RAMP: [0.25, 0.6],
+  SPAWN_CALM_WOBBLE_CELL_M: 190,
+  /** Campos vulcânicos (pontos quentes), em fração da volta do planeta. */
+  VOLCANIC: {
+    CELL_SHARE: 0.1,
+    DETAIL_CELL_SHARE: 0.031,
+    SALT: 1_301,
+    DETAIL_SALT: 1_309,
+    DETAIL_SHARE: 0.3,
+    RAMP: [0.77, 0.83],
+  },
 } as const;
 
 export const TRAIL_FIELD = {
@@ -80,49 +88,46 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 }
 
 function warpedPoint(layout: WorldMapLayout, point: PlanarPoint): PlanarPoint {
-  const { CELL_M, AMPLITUDE_M, SALT_X, SALT_Z } = BIOME_FIELD.WARP;
+  const warp = BIOME_FIELD.WARP;
+  const planet = worldPeriod(layout).z;
+  const cell = warp.CELL_SHARE * planet;
+  const amplitude = warp.AMPLITUDE_SHARE * planet;
+  const shift = (cellM: number, salt: number, amplitudeM: number): number =>
+    (periodicValueNoise(layout, point, cellM, salt) - 0.5) * 2 * amplitudeM;
   return {
-    x: point.x + (periodicValueNoise(layout, point, CELL_M, SALT_X) - 0.5) * 2 * AMPLITUDE_M,
-    z: point.z + (periodicValueNoise(layout, point, CELL_M, SALT_Z) - 0.5) * 2 * AMPLITUDE_M,
+    x:
+      point.x +
+      shift(cell, warp.SALT_X, amplitude) +
+      shift(warp.LOCAL_CELL_M, warp.LOCAL_SALT_X, warp.LOCAL_AMPLITUDE_M),
+    z:
+      point.z +
+      shift(cell, warp.SALT_Z, amplitude) +
+      shift(warp.LOCAL_CELL_M, warp.LOCAL_SALT_Z, warp.LOCAL_AMPLITUDE_M),
   };
-}
-
-function climateValue(
-  layout: WorldMapLayout,
-  point: PlanarPoint,
-  layer: (typeof BIOME_FIELD.LAYERS)[number],
-): number {
-  const share = BIOME_FIELD.DETAIL_SHARE;
-  const broad = periodicValueNoise(layout, point, layer.CELL_M, layer.SALT);
-  const detail = periodicValueNoise(layout, point, layer.DETAIL_CELL_M, layer.DETAIL_SALT);
-  const mixed = broad * (1 - share) + detail * share;
-  return clamp01(0.5 + (mixed - 0.5) * BIOME_FIELD.CONTRAST);
-}
-
-export function sampleClimate(layout: WorldMapLayout, point: PlanarPoint): Climate {
-  const warped = warpedPoint(layout, point);
-  const layers = BIOME_FIELD.LAYERS;
-  return [
-    climateValue(layout, warped, layers[0]),
-    climateValue(layout, warped, layers[1]),
-    climateValue(layout, warped, layers[2]),
-  ];
 }
 
 function spawnCalm(layout: WorldMapLayout, point: PlanarPoint): number {
   const { SPAWN_CALM_INNER_M, SPAWN_CALM_OUTER_M, SPAWN_CALM_WOBBLE_M, WARP } = BIOME_FIELD;
   const delta = wrappedPlanarDelta(layout, worldSpawnSite(layout).center, point);
-  const wobble = (periodicValueNoise(layout, point, WARP.CELL_M / 2, WARP.SALT_X) - 0.5) * 2;
+  const wobbleCell = BIOME_FIELD.SPAWN_CALM_WOBBLE_CELL_M;
+  const wobble = (periodicValueNoise(layout, point, wobbleCell, WARP.SALT_X) - 0.5) * 2;
   const distance = Math.hypot(delta.x, delta.z) + wobble * SPAWN_CALM_WOBBLE_M;
   return 1 - smoothstep(SPAWN_CALM_INNER_M, SPAWN_CALM_OUTER_M, distance);
 }
 
 /** Intensidade do campo vulcânico (0 a 1), independente do clima (pontos quentes). */
 export function sampleVolcanicField(layout: WorldMapLayout, point: PlanarPoint): number {
-  const [, ruggedness, heat] = sampleClimate(layout, point);
-  const [r, h] = BIOME_FIELD.VOLCANIC_NICHE;
-  const closeness = Math.exp(-BIOME_FIELD.SHARPNESS * ((ruggedness - r) ** 2 + (heat - h) ** 2));
-  return smoothstep(BIOME_FIELD.VOLCANIC_RAMP[0], BIOME_FIELD.VOLCANIC_RAMP[1], closeness);
+  const volcanic = BIOME_FIELD.VOLCANIC;
+  const planet = worldPeriod(layout).z;
+  const broad = periodicValueNoise(layout, point, volcanic.CELL_SHARE * planet, volcanic.SALT);
+  const detail = periodicValueNoise(
+    layout,
+    point,
+    volcanic.DETAIL_CELL_SHARE * planet,
+    volcanic.DETAIL_SALT,
+  );
+  const mixed = broad * (1 - volcanic.DETAIL_SHARE) + detail * volcanic.DETAIL_SHARE;
+  return smoothstep(volcanic.RAMP[0], volcanic.RAMP[1], mixed);
 }
 
 /**

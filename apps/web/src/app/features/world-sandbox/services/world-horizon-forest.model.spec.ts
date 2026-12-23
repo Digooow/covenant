@@ -1,4 +1,9 @@
-import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, sampleBiomeWeights } from '@covenant/shared';
+import {
+  DEFAULT_WORLD_MAP_ID,
+  findBiomeSite,
+  getWorldMapLayout,
+  sampleBiomeWeights,
+} from '@covenant/shared';
 import { describe, expect, it } from 'vitest';
 import { buildFarImpostors } from './world-horizon-forest.model';
 import { chunkKeyAt } from './world-hex-chunk.model';
@@ -88,7 +93,16 @@ describe('world-horizon-forest.model', () => {
     const macro = { tileChunks: 48, cells: 12, radiusTiles: 2 };
     const openMask = new Uint8Array(macro.cells * macro.cells).fill(1);
     const land = makePositions(macro.cells, 15);
-    const tiles = [-2, -1, 0, 1, 2].flatMap((cx) => [-2, -1, 0, 1, 2].map((cz) => ({ cx, cz })));
+    const meadow = findBiomeSite(layout, 'campoFlorido', { minShare: 0.6 }) ?? { x: 0, z: 0 };
+    const chunk = chunkKeyAt(layout, meadow.x, meadow.z);
+    const center = {
+      cx: Math.floor(chunk.cx / macro.tileChunks),
+      cz: Math.floor(chunk.cz / macro.tileChunks),
+    };
+    const steps = [-1, 0, 1];
+    const tiles = steps.flatMap((dx) =>
+      steps.map((dz) => ({ cx: center.cx + dx, cz: center.cz + dz })),
+    );
     const flowers = tiles
       .map((tile) => buildFarImpostors(layout, macro, tile, openMask, land)?.meta ?? [])
       .flatMap((meta) => Array.from(meta).filter((value, i) => i % 4 === 2 && value === -1));

@@ -1,6 +1,9 @@
 import {
   DEFAULT_WORLD_MAP_ID,
+  type PlanarPoint,
+  type WorldBiome,
   dominantBiome,
+  findBiomeSite,
   getWorldMapLayout,
   isInsidePlaza,
   sampleBiomeWeights,
@@ -17,9 +20,22 @@ import {
 } from './world-terrain-surface.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
-const FOREST_POINT = { x: -52, z: -395 };
-const DESERT_POINT = { x: 697, z: -1474 };
-const QUARRY_POINT = { x: 250, z: -560 };
+const PURE_SHARE = 0.95;
+/** Um pedaço de chão tem ~70 m; a folga cobre o pedaço inteiro. */
+const CHUNK_MARGIN_M = 80;
+
+/** Os biomas saem do clima e do relevo, então o teste procura um lugar de cada um. */
+function siteOf(biome: WorldBiome): PlanarPoint {
+  const site = findBiomeSite(layout, biome, { minShare: PURE_SHARE, marginM: CHUNK_MARGIN_M });
+  if (!site) throw new Error(`nenhum lugar de ${biome} no mapa`);
+  return site;
+}
+
+const FOREST_POINT = siteOf('floresta');
+const DESERT_POINT = siteOf('deserto');
+const QUARRY_POINT = siteOf('pedreira');
+/** Os pesos dos biomas são interpolados numa grade, então a trilha varia milésimos no ponto. */
+const TRAIL_EPSILON = 1e-3;
 const TALL_KINDS = new Set(['tree', 'pine', 'deadTree']);
 
 function sceneryAround(point: { x: number; z: number }) {
@@ -43,7 +59,7 @@ describe('World scenery by biome', () => {
   it('keeps trails clear of scenery', () => {
     for (const item of sceneryAround(FOREST_POINT)) {
       expect(sampleTrailWeight(layout, item)).toBeLessThanOrEqual(
-        WORLD_SCENERY_RULES.TRAIL_CLEARANCE,
+        WORLD_SCENERY_RULES.TRAIL_CLEARANCE + TRAIL_EPSILON,
       );
     }
   });

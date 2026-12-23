@@ -141,3 +141,65 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
     }
   });
 });
+
+describe('world-biome-rules no planeta de 200 × 200 km (§12)', () => {
+  const planet = { ...layout, columns: 46_080, rows: 53_440 };
+  const span = worldPeriod(planet);
+
+  function dominantAt(point: PlanarPoint): { biome: RuleBiome; sample: ClimateSite } {
+    const sample = sampleClimateSite(planet, point, 128);
+    let biome: RuleBiome = 'campo';
+    let best = -1;
+    for (const [entry, weight] of coherentRuleWeights({ site: sample, volcanic: 0 })) {
+      if (weight > best) [biome, best] = [entry, weight];
+    }
+    return { biome, sample };
+  }
+
+  it('mede 20 vezes o mapa atual de cada lado', () => {
+    expect(span.x / period.x).toBeCloseTo(20, 1);
+    expect(span.z / period.z).toBeCloseTo(20, 1);
+  });
+
+  interface RowScan {
+    readonly runs: number[];
+    readonly land: number;
+    readonly broken: number;
+  }
+
+  function scanRow(z: number, stepM: number): RowScan {
+    const runs: number[] = [];
+    let land = 0;
+    let broken = 0;
+    let previous: RuleBiome | undefined;
+    let run = 0;
+    const close = (): void => {
+      if (run > 0) runs.push(run);
+      run = 0;
+    };
+    for (let x = -span.x / 2; x < span.x / 2; x += stepM) {
+      const { biome, sample } = dominantAt({ x, z });
+      const isSea = sample.heightM < planet.waterLevelM;
+      if (isSea || biome !== previous) close();
+      previous = isSea ? undefined : biome;
+      if (isSea) continue;
+      land += 1;
+      run += stepM;
+      if (biomeRuleViolations(biome, sample, siteAt(sample)).length) broken += 1;
+    }
+    close();
+    return { runs, land, broken };
+  }
+
+  it('faz biomas de muitos quilômetros e continua coerente', () => {
+    const scans = [-60_000, -20_000, 15_000, 45_000].map((z) => scanRow(z, 1_000));
+    const runs = scans.flatMap((scan) => scan.runs);
+    const land = scans.reduce((sum, scan) => sum + scan.land, 0);
+    const broken = scans.reduce((sum, scan) => sum + scan.broken, 0);
+    const covered = runs.reduce((sum, value) => sum + value, 0);
+    const weighted = runs.reduce((sum, value) => sum + value * value, 0) / covered;
+    expect(land).toBeGreaterThan(200);
+    expect(broken / land).toBeLessThan(0.03);
+    expect(weighted).toBeGreaterThan(8_000);
+  });
+});

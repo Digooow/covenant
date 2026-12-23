@@ -3,13 +3,14 @@ import { DEFAULT_WORLD_MAP_ID } from '../schemas/world-sync.schemas';
 import {
   CLIMATE_FIELD,
   type HeightSampler,
+  coarseCellM,
   latitudeMoistureShift,
   latitudeTemperatureC,
   prevailingWindFromEast,
   reliefMoistureShift,
   temperatureAt,
 } from './world-climate-field';
-import { sampleWorldClimate } from './world-climate-grid';
+import { samplePermanentSnow, sampleWorldClimate } from './world-climate-grid';
 import { worldPointForEarth } from './world-earth-map';
 import { getWorldMapLayout, worldPeriod } from './world-map-layout';
 import { sampleNaturalHeight } from './world-terrain-field';
@@ -65,7 +66,7 @@ describe('world-climate-field (temperatura e umidade do gerador)', () => {
     const sea = samples.find((point) => sampleNaturalHeight(layout, point) < -0.3);
     expect(sea).toBeDefined();
     if (!sea) return;
-    expect(sampleWorldClimate(layout, sea).seaDistanceM).toBeLessThan(CLIMATE_FIELD.GRID_CELL_M);
+    expect(sampleWorldClimate(layout, sea).seaDistanceM).toBeLessThan(coarseCellM(layout));
     const inland = samples
       .map((point) => sampleWorldClimate(layout, point).seaDistanceM)
       .reduce((max, value) => Math.max(max, value), 0);
@@ -84,5 +85,12 @@ describe('world-climate-field (temperatura e umidade do gerador)', () => {
     const equator = sampleWorldClimate(layout, pointAtLatitude(0, 300));
     const pole = sampleWorldClimate(layout, pointAtLatitude(-85, 300));
     expect(equator.temperatureC).toBeGreaterThan(pole.temperatureC + 30);
+  });
+});
+
+describe('samplePermanentSnow (neve eterna)', () => {
+  it('cobre o polo e deixa o equador sem neve', () => {
+    expect(samplePermanentSnow(layout, pointAtLatitude(-88, 200))).toBeGreaterThan(0.9);
+    expect(samplePermanentSnow(layout, pointAtLatitude(2, 200))).toBe(0);
   });
 });

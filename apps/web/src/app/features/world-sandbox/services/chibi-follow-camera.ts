@@ -9,7 +9,17 @@ import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
 import { bindCanvasSecondaryClick } from '../../../core/engine-ports/canvas-pointer.util';
 import { cameraHeadingFromAlpha, shortestAngleDelta } from './chibi-locomotion.model';
+import {
+  CAMERA_CLEARANCE,
+  type GroundHeightSampler,
+  type OrbitPose,
+  type OrbitZoomState,
+  radiusClearingGround,
+  trackUserZoom,
+} from './world-camera-clearance.model';
 import { PLANET_CURVATURE, adaptiveCameraMinZ } from './world-curvature.model';
+
+export type { GroundHeightSampler, OrbitPose } from './world-camera-clearance.model';
 
 export const WORLD_FOLLOW_CAMERA = {
   TARGET_HEIGHT_M: 1.1,
@@ -18,8 +28,10 @@ export const WORLD_FOLLOW_CAMERA = {
   FOV_DEG: 45,
   MIN_RADIUS_M: 2,
   MAX_RADIUS_M: 30,
-  MIN_BETA_RAD: 0.1,
-  MAX_BETA_RAD: 1.55,
+  /** Quase de cima para baixo até quase de baixo para cima: a câmera gira solta na vertical. */
+  MIN_BETA_RAD: 0.02,
+  MAX_BETA_RAD: Math.PI - 0.03,
+  HORIZON_BETA_RAD: Math.PI / 2,
   FOLLOW_RATE_PER_SEC: 12,
   GROUND_CLEARANCE_M: 0.6,
   DRAG_SENSIBILITY: 2500,
@@ -27,24 +39,15 @@ export const WORLD_FOLLOW_CAMERA = {
 
 export const CAMERA_ROTATE_BUTTON = { MOUSE: 2, MOUSE_ALTERNATE: 1, TOUCH: 0 } as const;
 
+/**
+ * No mouse o giro vem de `bindMouseOrbitDrag` (botão direito ou do meio), não do Babylon: o input
+ * de ponteiro dele perde o primeiro arraste com pointer lock. Por isso o mapa do desktop só tem zoom.
+ */
 export function worldCameraInputMap(coarsePointer: boolean): InputMapEntry<ArcRotateInteraction>[] {
   const zoom: InputMapEntry<ArcRotateInteraction> = { source: 'wheel', interaction: 'zoom' };
   if (coarsePointer)
     return [{ source: 'pointer', button: CAMERA_ROTATE_BUTTON.TOUCH, interaction: 'rotate' }, zoom];
-  return [
-    { source: 'pointer', button: CAMERA_ROTATE_BUTTON.MOUSE, interaction: 'rotate' },
-    { source: 'pointer', button: CAMERA_ROTATE_BUTTON.MOUSE_ALTERNATE, interaction: 'rotate' },
-    zoom,
-  ];
-}
-
-export type GroundHeightSampler = (x: number, z: number) => number;
-
-export interface OrbitPose {
-  readonly alpha: number;
-  readonly beta: number;
-  readonly radius: number;
-  readonly target: { readonly x: number; readonly y: number; readonly z: number };
+  return [zoom];
 }
 
 export function betaClearingGround(pose: OrbitPose, groundHeightAt: GroundHeightSampler): number {
@@ -63,6 +66,53 @@ export function alphaBehindYaw(currentAlpha: number, yawRad: number): number {
   return currentAlpha + shortestAngleDelta(currentAlpha, behind);
 }
 
+const GROUND_CLEARANCE_LIMITS = {
+  clearanceM: WORLD_FOLLOW_CAMERA.GROUND_CLEARANCE_M,
+  minRadiusM: CAMERA_CLEARANCE.MIN_RADIUS_M,
+} as const;
+
+export interface OrbitCameraState {
+  alpha: number;
+  beta: number;
+  radius: number;
+  readonly target: OrbitPose['target'];
+}
+
+export interface MutableOrbitPose {
+  alpha: number;
+  beta: number;
+  radius: number;
+  target: OrbitPose['target'];
+}
+
+/**
+ * Acima da linha do personagem a câmera sobe com o relevo; olhando para cima, ou com uma encosta
+ * no caminho, ela se aproxima do personagem. O zoom do jogador fica em `zoom.desiredRadius`.
+ */
+export function clearOrbitFromGround(
+  camera: OrbitCameraState,
+  zoom: OrbitZoomState,
+  pose: MutableOrbitPose,
+  groundHeightAt: GroundHeightSampler,
+): void {
+  pose.alpha = camera.alpha;
+  pose.target = camera.target;
+  pose.radius = trackUserZoom(
+    zoom,
+    camera.radius,
+    WORLD_FOLLOW_CAMERA.MIN_RADIUS_M,
+    WORLD_FOLLOW_CAMERA.MAX_RADIUS_M,
+  );
+  pose.beta = camera.beta;
+  if (pose.beta <= WORLD_FOLLOW_CAMERA.HORIZON_BETA_RAD) {
+    pose.beta = betaClearingGround(pose, groundHeightAt);
+    camera.beta = pose.beta;
+  }
+  const radius = radiusClearingGround(pose, groundHeightAt, GROUND_CLEARANCE_LIMITS);
+  camera.radius = radius;
+  zoom.appliedRadius = radius;
+}
+
 export interface ChibiFollowCamera {
   readonly camera: ArcRotateCamera;
   readonly heading: () => number;
@@ -79,7 +129,7 @@ function configureOrbitControls(
   camera.fov = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
   camera.minZ = PLANET_CURVATURE.MIN_CAMERA_NEAR_M;
   camera.maxZ = 200;
-  camera.lowerRadiusLimit = WORLD_FOLLOW_CAMERA.MIN_RADIUS_M;
+  camera.lowerRadiusLimit = CAMERA_CLEARANCE.MIN_RADIUS_M;
   camera.upperRadiusLimit = WORLD_FOLLOW_CAMERA.MAX_RADIUS_M;
   camera.lowerBetaLimit = WORLD_FOLLOW_CAMERA.MIN_BETA_RAD;
   camera.upperBetaLimit = WORLD_FOLLOW_CAMERA.MAX_BETA_RAD;
@@ -110,12 +160,13 @@ export function createChibiFollowCamera(
 
   const desired = target.clone();
   const lerpedTarget = target.clone();
-  const orbitPose = {
+  const orbitPose: MutableOrbitPose = {
     alpha: camera.alpha,
     beta: camera.beta,
     radius: camera.radius,
     target: camera.target,
   };
+  const zoom: OrbitZoomState = { desiredRadius: camera.radius, appliedRadius: camera.radius };
   camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   camera.angularSensibilityY = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   return {
@@ -126,11 +177,7 @@ export function createChibiFollowCamera(
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
       camera.setTarget(lerpedTarget, false, false, true);
-      orbitPose.alpha = camera.alpha;
-      orbitPose.beta = camera.beta;
-      orbitPose.radius = camera.radius;
-      orbitPose.target = camera.target;
-      camera.beta = betaClearingGround(orbitPose, groundHeightAt);
+      clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt);
       const horizontal = camera.radius * Math.sin(camera.beta);
       const eyeX = camera.target.x + horizontal * Math.cos(camera.alpha);
       const eyeZ = camera.target.z + horizontal * Math.sin(camera.alpha);

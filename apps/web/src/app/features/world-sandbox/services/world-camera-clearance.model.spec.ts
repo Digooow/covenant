@@ -1,0 +1,93 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import {
+  type MutableOrbitPose,
+  type OrbitCameraState,
+  WORLD_FOLLOW_CAMERA,
+  clearOrbitFromGround,
+} from './chibi-follow-camera';
+import {
+  CAMERA_CLEARANCE,
+  type OrbitZoomState,
+  radiusClearingGround,
+  trackUserZoom,
+} from './world-camera-clearance.model';
+
+const LIMITS = {
+  clearanceM: WORLD_FOLLOW_CAMERA.GROUND_CLEARANCE_M,
+  minRadiusM: CAMERA_CLEARANCE.MIN_RADIUS_M,
+} as const;
+const FLAT = () => 0;
+const TARGET = { x: 0, y: WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, z: 0 };
+
+function eyeHeight(beta: number, radius: number): number {
+  return TARGET.y + radius * Math.cos(beta);
+}
+
+function orbitCamera(beta: number, radius: number): OrbitCameraState {
+  return { alpha: -Math.PI / 2, beta, radius, target: new Vector3(TARGET.x, TARGET.y, TARGET.z) };
+}
+
+function freshPose(camera: OrbitCameraState): MutableOrbitPose {
+  return { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target };
+}
+
+describe('World camera ground clearance', () => {
+  it('lets the camera look almost straight up and almost straight down', () => {
+    expect(WORLD_FOLLOW_CAMERA.MAX_BETA_RAD).toBeGreaterThan(Math.PI - 0.1);
+    expect(WORLD_FOLLOW_CAMERA.MIN_BETA_RAD).toBeLessThan(0.05);
+  });
+
+  it('keeps the full distance when nothing is in the way', () => {
+    const pose = { alpha: 0, beta: 1, radius: 9, target: TARGET };
+    expect(radiusClearingGround(pose, FLAT, LIMITS)).toBe(9);
+  });
+
+  it('pulls the camera toward the character when it looks up from below the horizon', () => {
+    const beta = 2.4;
+    const pose = { alpha: 0, beta, radius: 9, target: TARGET };
+    const radius = radiusClearingGround(pose, FLAT, LIMITS);
+    expect(radius).toBeLessThan(1.5);
+    expect(eyeHeight(beta, radius)).toBeGreaterThanOrEqual(LIMITS.clearanceM - 1e-6);
+  });
+
+  it('stops in front of a slope that rises between the character and the camera', () => {
+    const ridge = (x: number) => (x > 4 ? 10 : 0);
+    const pose = { alpha: 0, beta: 1.4, radius: 12, target: TARGET };
+    const radius = radiusClearingGround(pose, ridge, LIMITS);
+    expect(radius * Math.sin(1.4)).toBeLessThanOrEqual(4.01);
+    expect(radius).toBeGreaterThan(3);
+  });
+
+  it('remembers the player zoom while the ground shortens the camera', () => {
+    const state: OrbitZoomState = { desiredRadius: 9, appliedRadius: 1 };
+    expect(trackUserZoom(state, 1, 2, 30)).toBe(9);
+    expect(trackUserZoom(state, 1.5, 2, 30)).toBe(9.5);
+    expect(trackUserZoom(state, 100, 2, 30)).toBe(30);
+  });
+
+  it('looks up close to the character and goes back out when looking down again', () => {
+    const camera = orbitCamera(2.6, 9);
+    const zoom: OrbitZoomState = { desiredRadius: 9, appliedRadius: 9 };
+    const pose = freshPose(camera);
+
+    clearOrbitFromGround(camera, zoom, pose, FLAT);
+    expect(camera.beta).toBeCloseTo(2.6);
+    expect(camera.radius).toBeLessThan(1);
+    expect(eyeHeight(camera.beta, camera.radius)).toBeGreaterThanOrEqual(
+      WORLD_FOLLOW_CAMERA.GROUND_CLEARANCE_M - 1e-6,
+    );
+
+    camera.beta = 1;
+    clearOrbitFromGround(camera, zoom, pose, FLAT);
+    expect(camera.radius).toBeCloseTo(9);
+  });
+
+  it('still rises above high ground behind it when looking from above', () => {
+    const camera = orbitCamera(1.45, 9);
+    const zoom: OrbitZoomState = { desiredRadius: 9, appliedRadius: 9 };
+    const hillBehind = (_x: number, z: number) => Math.max(0, -z - 3) * 0.3;
+    clearOrbitFromGround(camera, zoom, freshPose(camera), hillBehind);
+    expect(camera.beta).toBeLessThan(1.45);
+    expect(camera.radius).toBeGreaterThan(8.5);
+  });
+});

@@ -181,20 +181,10 @@ describe('Chibi locomotion model', () => {
     expect(betaClearingGround(pose, () => 50)).toBe(WORLD_FOLLOW_CAMERA.MIN_BETA_RAD);
   });
 
-  it('rotates the camera with the right mouse button and leaves the left one free', () => {
+  it('leaves mouse rotation to the orbit drag and keeps touch rotation in Babylon', () => {
     const desktop = worldCameraInputMap(false);
-    expect(desktop).toContainEqual({
-      source: 'pointer',
-      button: CAMERA_ROTATE_BUTTON.MOUSE,
-      interaction: 'rotate',
-    });
-    expect(desktop).toContainEqual({
-      source: 'pointer',
-      button: CAMERA_ROTATE_BUTTON.MOUSE_ALTERNATE,
-      interaction: 'rotate',
-    });
-    expect(desktop.some((entry) => entry.source === 'pointer' && entry.button === 0)).toBe(false);
-    expect(desktop.some((entry) => entry.interaction === 'pan')).toBe(false);
+    expect(desktop.some((entry) => entry.source === 'pointer')).toBe(false);
+    expect(desktop).toContainEqual({ source: 'wheel', interaction: 'zoom' });
     expect(worldCameraInputMap(true)).toContainEqual({
       source: 'pointer',
       button: CAMERA_ROTATE_BUTTON.TOUCH,

@@ -6,12 +6,14 @@ import type { ChibiCharacterController } from './chibi-character.controller';
 import {
   type ChibiFollowCamera,
   type GroundHeightSampler,
+  WORLD_FOLLOW_CAMERA,
   bindWorldRightClickReset,
   createChibiFollowCamera,
 } from './chibi-follow-camera';
 import { bindChibiKeyboardInput } from './chibi-keyboard-input';
 import { type ChibiInputState, mergeChibiInputs } from './chibi-locomotion.model';
 import { bindClickToMove, withClickToMove } from './click-to-move';
+import { bindMouseOrbitDrag } from './mouse-orbit-drag';
 import { bindRightButtonGuard } from './right-button-guard';
 
 function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
@@ -53,6 +55,9 @@ export function bindWorldPlayerInput(
     groundHeightSampler(layout),
   );
   const releaseRightButton = bindRightButtonGuard(options.canvas, clickToMove.cancel);
+  const releaseOrbitDrag = options.coarsePointer
+    ? () => undefined
+    : bindMouseOrbitDrag(options.canvas, followCamera.camera, WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY);
   const unbindRightClickReset = bindWorldRightClickReset({
     scene,
     canvas: options.canvas,
@@ -71,6 +76,7 @@ export function bindWorldPlayerInput(
       keyboard.dispose();
       clickToMove.dispose();
       releaseRightButton();
+      releaseOrbitDrag();
       unbindRightClickReset();
     },
   };

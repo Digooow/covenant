@@ -122,8 +122,18 @@ export function roadWeightAt(
   layout: WorldMapLayout,
   point: PlanarPoint,
   biomes: BiomeWeights = sampleBiomeWeights(layout, point),
+  trailWeight: number = sampleTrailWeight(layout, point, biomes),
 ): number {
-  return Math.max(pathWeight(layout, point), sampleTrailWeight(layout, point, biomes));
+  return Math.max(pathWeight(layout, point), trailWeight);
+}
+
+/**
+ * Parte de rocha que a altura sozinha já garante no ponto. Areia, trilha e
+ * inclinação só podem somar mais chão nu, então isto é um piso de `splatWeightsAt`.
+ */
+export function bareFloorFromHeight(height: number, biomes: BiomeWeights): number {
+  const rockLine = rockLineAt(sharpenBiomeWeights(biomes));
+  return band(height, rockLine, rockLine + SPLAT_RULES.ROCK_HEIGHT_SPAN_M);
 }
 
 export function splatWeightsAt(
@@ -132,6 +142,7 @@ export function splatWeightsAt(
   height: number,
   gradient: SurfaceGradient,
   biomes: BiomeWeights = sampleBiomeWeights(layout, point),
+  trailWeight?: number,
 ): TerrainSplatWeights {
   const rules = SPLAT_RULES;
   const slope = Math.hypot(gradient.dx, gradient.dz);
@@ -157,7 +168,7 @@ export function splatWeightsAt(
       band(height, rockLine, rockLine + rules.ROCK_HEIGHT_SPAN_M),
     ),
   );
-  claim('caminho', roadWeightAt(layout, point, biomes));
+  claim('caminho', roadWeightAt(layout, point, biomes, trailWeight));
   claim('chao-pedras', band(slope, rules.STONY_SLOPE_START, rules.STONY_SLOPE_FULL));
   for (const [layer, share] of blendBiomeFloor(ecology)) claim(layer, share * variation);
   for (const [layer, share] of blendBareGround(ecology)) claim(layer, share);

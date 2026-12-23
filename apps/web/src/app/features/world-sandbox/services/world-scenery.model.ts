@@ -12,6 +12,7 @@ import {
   wrapIndex,
 } from '@covenant/shared';
 import {
+  bareFloorDecides,
   bareShare,
   groveMaskAt,
   fitsSubstrate,
@@ -26,7 +27,11 @@ import {
   type SceneryKind,
 } from './world-biome-catalog.model';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
-import { splatWeightsAt, surfaceGradientAt } from './world-terrain-surface.model';
+import {
+  bareFloorFromHeight,
+  splatWeightsAt,
+  surfaceGradientAt,
+} from './world-terrain-surface.model';
 import rulesData from './world-scenery-rules.data.json';
 
 export { SCENERY_KINDS, type SceneryKind } from './world-biome-catalog.model';
@@ -120,6 +125,30 @@ function survivesEcology(
   if (hex.random(SCENERY_SALTS.FITNESS + roll.salt) >= stand) return false;
   return fitsSubstrate(roll.kind, () =>
     bareShare(splatWeightsAt(layout, point, surfaceY, surfaceGradientAt(layout, point), biomes)),
+  );
+}
+
+/**
+ * O chão do ponto aceita esse tipo (fora da praça, longe da trilha, solo certo)?
+ * O cartaz do horizonte usa a mesma regra da planta de verdade, para não pôr
+ * árvore na rocha de longe que some quando o herói chega perto.
+ */
+export function groundFitsKind(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  kind: SceneryKind,
+  biomes: BiomeWeights,
+): boolean {
+  if (isInsidePlaza(layout, point)) return false;
+  const y = sampleSurfaceHeight(layout, point);
+  const floor = bareFloorFromHeight(y, biomes);
+  const decided = bareFloorDecides(floor);
+  if (decided && !fitsSubstrate(kind, () => floor)) return false;
+  const trail = sampleTrailWeight(layout, point, biomes);
+  if (trail > WORLD_SCENERY_RULES.TRAIL_CLEARANCE) return false;
+  if (decided) return true;
+  return fitsSubstrate(kind, () =>
+    bareShare(splatWeightsAt(layout, point, y, surfaceGradientAt(layout, point), biomes, trail)),
   );
 }
 

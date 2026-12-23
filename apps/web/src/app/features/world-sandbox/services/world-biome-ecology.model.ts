@@ -26,16 +26,24 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
+const RAISED_SCRATCH = new Float64Array(WORLD_BIOMES.length);
+
+/** Laço simples, sem listas temporárias: roda milhões de vezes ao gerar o mundo. */
 export function sharpenBiomeWeights(weights: BiomeWeights): BiomeWeights {
   const { SHARPEN_POWER, SHARPEN_CUTOFF } = ECOLOGY_RULES;
-  const raised = WORLD_BIOMES.map((biome) => {
-    const value = weights[biome] ** SHARPEN_POWER;
-    return value < SHARPEN_CUTOFF ? 0 : value;
-  });
-  const total = raised.reduce((sum, value) => sum + value, 0) || 1;
-  return Object.fromEntries(
-    WORLD_BIOMES.map((biome, index) => [biome, (raised[index] ?? 0) / total]),
-  ) as BiomeWeights;
+  let total = 0;
+  for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
+    const value = weights[WORLD_BIOMES[i] as WorldBiome] ** SHARPEN_POWER;
+    const kept = value < SHARPEN_CUTOFF ? 0 : value;
+    RAISED_SCRATCH[i] = kept;
+    total += kept;
+  }
+  const divisor = total || 1;
+  const sharpened = {} as Record<WorldBiome, number>;
+  for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
+    sharpened[WORLD_BIOMES[i] as WorldBiome] = (RAISED_SCRATCH[i] ?? 0) / divisor;
+  }
+  return sharpened;
 }
 
 export function territoryBiome(
@@ -117,4 +125,14 @@ export function fitsSubstrate(kind: SceneryKind, readBare: () => number): boolea
   const bare = readBare();
   if (substrate === 'soil') return 1 - bare >= ECOLOGY_RULES.SOIL_MIN_FOR_PLANTS;
   return bare >= ECOLOGY_RULES.BARE_MIN_FOR_STONES;
+}
+
+/**
+ * Com esse piso de chão nu, todo tipo já está decidido: planta não cabe e pedra
+ * cabe. Serve para pular a conta da inclinação, que só aumentaria o chão nu.
+ */
+export function bareFloorDecides(floor: number): boolean {
+  return (
+    floor > 1 - ECOLOGY_RULES.SOIL_MIN_FOR_PLANTS && floor >= ECOLOGY_RULES.BARE_MIN_FOR_STONES
+  );
 }

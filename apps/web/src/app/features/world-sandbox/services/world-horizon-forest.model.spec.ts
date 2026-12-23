@@ -1,8 +1,8 @@
-import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, sampleBiomeWeights } from '@covenant/shared';
 import { describe, expect, it } from 'vitest';
 import { buildFarImpostors } from './world-horizon-forest.model';
 import { chunkKeyAt } from './world-hex-chunk.model';
-import { type SceneryKind, generateChunkScenery } from './world-scenery.model';
+import { type SceneryKind, generateChunkScenery, groundFitsKind } from './world-scenery.model';
 import forestData from './world-horizon-forest.data.json';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
@@ -102,5 +102,25 @@ describe('world-horizon-forest.model', () => {
     expect(vertex).toContain('texture2D(realMask, (maskCell + 0.5) / realMaskWindow.z).r > 0.5');
     expect(vertex).not.toContain('smoothstep');
     expect(fragment).not.toContain('gl_FragCoord');
+  });
+
+  it('puts no far tree or flower card on rock or bare ground, the same rule as the real plants', () => {
+    const wide = { tileChunks: 16, cells: 16, radiusTiles: 2 };
+    const openMask = new Uint8Array(wide.cells * wide.cells).fill(1);
+    const land = makePositions(wide.cells, 15);
+    let cards = 0;
+    for (const tile of [-1, 0].flatMap((cx) => [-1, 0].map((cz) => ({ cx, cz })))) {
+      const batch = buildFarImpostors(layout, wide, tile, openMask, land);
+      for (let i = 0; i < (batch?.count ?? 0); i += 1) {
+        const point = {
+          x: batch?.matrices[i * 16 + 12] ?? 0,
+          z: batch?.matrices[i * 16 + 14] ?? 0,
+        };
+        const kind = (batch?.meta[i * 4 + 2] ?? 0) > 0 ? 'pine' : 'flowers';
+        expect(groundFitsKind(layout, point, kind, sampleBiomeWeights(layout, point))).toBe(true);
+        cards += 1;
+      }
+    }
+    expect(cards).toBeGreaterThan(0);
   });
 });

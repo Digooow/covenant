@@ -13,6 +13,7 @@ import {
   pushOwner,
 } from './world-horizon-impostor-acc.util';
 import { pushRealTiles } from './world-horizon-real-trees.model';
+import { groundFitsKind } from './world-scenery.model';
 import { chunkOrigin } from './world-terrain-surface.model';
 import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model';
 
@@ -110,7 +111,8 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
   const z = spec.originZ + (row + v) * spec.stepZ;
   const y = heightAt(spec.positions, spec.cells, col, row, u, v);
   if (y <= spec.layout.waterLevelM + r.SHORE_MARGIN_M) return;
-  const bw = sharpenBiomeWeights(sampleBiomeWeights(spec.layout, { x, z }));
+  const raw = sampleBiomeWeights(spec.layout, { x, z });
+  const bw = sharpenBiomeWeights(raw);
   const biome = territoryBiome(spec.layout, { x, z }, bw);
   const eco = BIOME_ECOLOGY[biome];
   let treeChance = 0;
@@ -125,6 +127,7 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
     return;
   }
   const isPine = pineChance > 0 && tileHash(sx, sz, 97 + salt) < pineChance / treeChance;
+  if (!groundFitsKind(spec.layout, { x, z }, isPine ? 'pine' : 'tree', raw)) return;
   const cell = isPine
     ? data.pineCell
     : (TREE_POOL[Math.floor(tileHash(sx, sz, 113 + salt) * TREE_POOL.length)] ?? 0);
@@ -181,6 +184,11 @@ function pushFlowers(
   if (tileHash(sx, sz, 13 + salt) >= cell.chance) return;
   const y = heightAt(spec.positions, spec.cells, col, row, u, v);
   if (y <= spec.layout.waterLevelM + r.SHORE_MARGIN_M) return;
+  if (
+    !groundFitsKind(spec.layout, { x, z }, 'flowers', sampleBiomeWeights(spec.layout, { x, z }))
+  ) {
+    return;
+  }
   const scale = spec.band.scaleMin + spec.band.scaleSpan * tileHash(sx, sz, 17 + salt);
   const w = r.FLOWER_WIDTH_M * scale;
   const h = r.FLOWER_HEIGHT_M * scale;
@@ -195,11 +203,9 @@ function fillCell(acc: BuildAcc, spec: CellSpec, col: number, row: number): void
   if (spec.band.skipCovered) {
     for (let i = 0; i < spec.band.samples; i += 1) pushTree(acc, spec, col, row, i);
   }
-  const chance = flowerChanceAt(
-    spec.layout,
-    spec.originX + (col + 0.5) * spec.stepX,
-    spec.originZ + (row + 0.5) * spec.stepZ,
-  );
+  const cx = spec.originX + (col + 0.5) * spec.stepX;
+  const cz = spec.originZ + (row + 0.5) * spec.stepZ;
+  const chance = flowerChanceAt(spec.layout, cx, cz);
   if (chance <= 0) return;
   const flowers = spec.band.samples * data.rules.FLOWER_SAMPLES_SCALE;
   for (let i = 0; i < flowers; i += 1) pushFlowers(acc, spec, { col, row, chance }, i);

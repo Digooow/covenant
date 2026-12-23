@@ -137,13 +137,53 @@ function cutDepth(
   return 1 - smoothstep(halfWidthM, halfWidthM + wallM, distance);
 }
 
-function volcanoLift(layout: WorldMapLayout, point: PlanarPoint): number {
-  const { CELL_M, SALT, RADIUS_M, HEIGHT_M, CRATER_M, CRATER_DEPTH_M } = RELIEF_FIELD.VOLCANO;
+interface VolcanoGrid {
+  readonly cellsX: number;
+  readonly cellsZ: number;
+  readonly sizeX: number;
+  readonly sizeZ: number;
+  /** Deslocamento sorteado do centro de cada célula (x, z), NaN até a primeira leitura. */
+  readonly offsets: Float64Array;
+}
+
+const VOLCANO_GRIDS = new WeakMap<WorldMapLayout, VolcanoGrid>();
+
+function volcanoGrid(layout: WorldMapLayout): VolcanoGrid {
+  const cached = VOLCANO_GRIDS.get(layout);
+  if (cached) return cached;
+  const { CELL_M } = RELIEF_FIELD.VOLCANO;
   const period = worldPeriod(layout);
   const cellsX = Math.max(1, Math.round(period.x / CELL_M));
   const cellsZ = Math.max(1, Math.round(period.z / CELL_M));
-  const sizeX = period.x / cellsX;
-  const sizeZ = period.z / cellsZ;
+  const grid: VolcanoGrid = {
+    cellsX,
+    cellsZ,
+    sizeX: period.x / cellsX,
+    sizeZ: period.z / cellsZ,
+    offsets: new Float64Array(cellsX * cellsZ * 2).fill(Number.NaN),
+  };
+  VOLCANO_GRIDS.set(layout, grid);
+  return grid;
+}
+
+/** O sorteio de cada célula é fixo: guardado na primeira vez, igual a recalcular. */
+function volcanoOffsets(layout: WorldMapLayout, grid: VolcanoGrid, i: number, j: number) {
+  const { SALT } = RELIEF_FIELD.VOLCANO;
+  const wi = wrapCell(i, grid.cellsX);
+  const wj = wrapCell(j, grid.cellsZ);
+  const slot = (wj * grid.cellsX + wi) * 2;
+  if (Number.isNaN(grid.offsets[slot])) {
+    const jitter = { x: wi * grid.sizeX, z: wj * grid.sizeZ };
+    grid.offsets[slot] = periodicValueNoise(layout, jitter, grid.sizeX, SALT);
+    grid.offsets[slot + 1] = periodicValueNoise(layout, jitter, grid.sizeX, SALT + 1);
+  }
+  return slot;
+}
+
+function volcanoLift(layout: WorldMapLayout, point: PlanarPoint): number {
+  const { RADIUS_M, HEIGHT_M, CRATER_M, CRATER_DEPTH_M } = RELIEF_FIELD.VOLCANO;
+  const grid = volcanoGrid(layout);
+  const { sizeX, sizeZ, offsets } = grid;
   const baseI = Math.floor(point.x / sizeX);
   const baseJ = Math.floor(point.z / sizeZ);
   let lift = 0;
@@ -151,9 +191,9 @@ function volcanoLift(layout: WorldMapLayout, point: PlanarPoint): number {
     for (let dj = -1; dj <= 1; dj += 1) {
       const i = baseI + di;
       const j = baseJ + dj;
-      const jitter = { x: wrapCell(i, cellsX) * sizeX, z: wrapCell(j, cellsZ) * sizeZ };
-      const cx = (i + 0.2 + 0.6 * periodicValueNoise(layout, jitter, sizeX, SALT)) * sizeX;
-      const cz = (j + 0.2 + 0.6 * periodicValueNoise(layout, jitter, sizeX, SALT + 1)) * sizeZ;
+      const slot = volcanoOffsets(layout, grid, i, j);
+      const cx = (i + 0.2 + 0.6 * (offsets[slot] ?? 0)) * sizeX;
+      const cz = (j + 0.2 + 0.6 * (offsets[slot + 1] ?? 0)) * sizeZ;
       const distance = Math.hypot(point.x - cx, point.z - cz);
       const cone = clamp01(1 - distance / RADIUS_M) ** 1.6 * HEIGHT_M;
       const crater = (1 - smoothstep(CRATER_M * 0.4, CRATER_M, distance)) * CRATER_DEPTH_M;

@@ -5,12 +5,12 @@
  */
 export const AERIAL_HAZE = {
   /** Visibilidade com tempo limpo ao nível do chão (m), na definição de 2% de contraste. */
-  CLEAR_VISIBILITY_M: 22_000,
+  CLEAR_VISIBILITY_M: 60_000,
   CONTRAST: 0.02,
   /** Escala de altura da névoa (m): a densidade do ar cai e^-1 a cada 1,5 km. */
   SCALE_HEIGHT_M: 1_500,
   /** Piso do afinamento pela altitude: o horizonte nunca fica seco contra o céu. */
-  MIN_ALTITUDE_SHARE: 0.4,
+  MIN_ALTITUDE_SHARE: 0.1,
   /** Sol abaixo disso (seno da altura) é noite; acima de `DAY_SIN` é dia cheio. */
   NIGHT_SIN: -0.18,
   DAY_SIN: 0.26,
@@ -22,8 +22,8 @@ export const AERIAL_HAZE = {
 type Rgb = readonly [number, number, number];
 
 const HAZE_COLORS = {
-  DAY: [0.7, 0.79, 0.89],
-  LOW_SUN: [0.88, 0.72, 0.6],
+  DAY: [0.6, 0.71, 0.86],
+  LOW_SUN: [0.84, 0.68, 0.56],
   NIGHT: [0.05, 0.06, 0.09],
 } as const satisfies Record<string, Rgb>;
 

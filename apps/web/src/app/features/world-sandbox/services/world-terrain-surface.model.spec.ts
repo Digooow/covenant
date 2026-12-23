@@ -4,6 +4,7 @@ import {
   WORLD_BIOMES,
   type WorldBiome,
   getWorldMapLayout,
+  sampleLandness,
   sampleSurfaceHeight,
   worldPeriod,
   worldSpawnPosition,
@@ -23,6 +24,18 @@ const onlyBiome = (biome: WorldBiome) =>
     WorldBiome,
     number
   >;
+
+function landPoint(fits: (landness: number) => boolean): { x: number; z: number } {
+  for (let step = 0; step < 4_000; step += 1) {
+    const point = { x: spawn.x + step * 5, z: spawn.z };
+    if (fits(sampleLandness(layout, point))) return point;
+  }
+  throw new Error('nenhum ponto assim a leste da praça');
+}
+
+function coastPoint(): { x: number; z: number } {
+  return landPoint((landness) => landness > 0 && landness < 0.02);
+}
 
 describe('World terrain surface', () => {
   it('builds an upward-facing grid sampled from the smooth surface', () => {
@@ -77,8 +90,11 @@ describe('World terrain surface', () => {
 
   it('paints shores with sand, steep slopes with rock and the plaza with a path', () => {
     const far = { x: spawn.x + 400, z: spawn.z + 400 };
-    expect(splatWeightsAt(layout, far, 0.1, FLAT, onlyBiome('campo')).areia).toBe(1);
-    expect(splatWeightsAt(layout, far, 3, { dx: 1, dz: 0 }).rocha).toBe(1);
+    const coast = coastPoint();
+    expect(splatWeightsAt(layout, coast, 0.1, FLAT, onlyBiome('campo')).areia).toBe(1);
+    const inland = landPoint((landness) => landness > 0.3);
+    expect(splatWeightsAt(layout, inland, 0.1, FLAT, onlyBiome('campo')).areia).toBe(0);
+    expect(splatWeightsAt(layout, far, 3, { dx: 1.2, dz: 0 }).rocha).toBe(1);
     expect(splatWeightsAt(layout, spawn, spawn.y, FLAT).caminho).toBe(1);
     const weights = Object.values(splatWeightsAt(layout, far, 3, { dx: 0.4, dz: 0.1 }));
     const total = weights.reduce((sum, weight) => sum + weight, 0);

@@ -110,7 +110,7 @@ const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
   __WEIGHT_ASSIGN__: TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
     ['x', 'y', 'z', 'w'].map(
       (lane, index) =>
-        `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}.${lane};`,
+        `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}Edge.${lane};`,
     ),
   ).join('\n'),
   __CARPET_SUM__: CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + '),

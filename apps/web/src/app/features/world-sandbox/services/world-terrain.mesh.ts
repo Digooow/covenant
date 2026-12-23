@@ -30,21 +30,21 @@ export function waterSubdivisionsFor(sizeM: number, tierSubdivisions: number): n
 }
 const WATER_STYLE = {
   SPECULAR_POWER: 48,
-  ALPHA: 0.82,
+  ALPHA: 0.93,
   /** Reflexo do céu pelo ângulo (doc 37 §3, fase C): forte rente ao horizonte, fraco olhando para baixo. */
   SKY_FRESNEL_BIAS: 0.04,
-  SKY_FRESNEL_POWER: 2.2,
-  SKY_REFLECTION_SHARE: 0.9,
+  SKY_FRESNEL_POWER: 3,
+  SKY_REFLECTION_SHARE: 0.55,
 } as const;
 
 const WATER_MATERIAL_NAME = 'world-water-mat';
 
 const TERRAIN_COLORS = {
-  WATER: 0x1f8197,
+  WATER: 0x15647e,
   WATER_GLINT: 0x9ad7ff,
 } as const;
 
-const DEFAULT_WATER_SKY: readonly [number, number, number] = [0.7, 0.79, 0.89];
+const DEFAULT_WATER_SKY: readonly [number, number, number] = [0.6, 0.71, 0.86];
 
 function skyReflection(water: StandardMaterial, sky: readonly [number, number, number]): void {
   const share = WATER_STYLE.SKY_REFLECTION_SHARE;

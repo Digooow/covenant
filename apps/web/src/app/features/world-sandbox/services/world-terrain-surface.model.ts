@@ -6,6 +6,7 @@ import {
   hexRowSpacing,
   periodicValueNoise,
   sampleBiomeWeights,
+  sampleLandness,
   sampleSurfaceHeight,
   sampleTrailWeight,
   surfacePatchNoise,
@@ -58,17 +59,21 @@ export const TERRAIN_GRID = {
 const SPLAT_RULES = {
   SAND_TOP_M: 0.55,
   SAND_FADE_M: 0.45,
-  ROCK_SLOPE_START: 0.5,
-  ROCK_SLOPE_FULL: 0.85,
-  ROCK_HEIGHT_SPAN_M: 4,
+  /** Areia só na faixa da costa (`sampleLandness`), não nas baixadas planas terra adentro. */
+  SAND_COAST_START: 0.03,
+  SAND_COAST_FULL: 0.09,
+  /** Serra com mata até ~35°; rocha pura só acima de ~48° ou acima da linha de rocha. */
+  ROCK_SLOPE_START: 0.7,
+  ROCK_SLOPE_FULL: 1.1,
+  ROCK_HEIGHT_SPAN_M: 160,
   DIRT_PATCH_START: 0.7,
   DIRT_PATCH_FULL: 0.84,
-  DIRT_SLOPE_START: 0.3,
-  DIRT_SLOPE_FULL: 0.48,
+  DIRT_SLOPE_START: 0.45,
+  DIRT_SLOPE_FULL: 0.65,
   PATH_INNER_M: 0.5,
   PATH_OUTER_M: 3.5,
-  STONY_SLOPE_START: 0.36,
-  STONY_SLOPE_FULL: 0.5,
+  STONY_SLOPE_START: 0.55,
+  STONY_SLOPE_FULL: 0.75,
   FLOWER_PATCH_START: 0.66,
   FLOWER_PATCH_FULL: 0.8,
   FLOWER_PATCH_CELL_M: 17,
@@ -141,7 +146,9 @@ export function splatWeightsAt(
     weights[layer] += taken;
     free -= taken;
   };
-  const shore = 1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M);
+  const coast =
+    1 - band(sampleLandness(layout, point), rules.SAND_COAST_START, rules.SAND_COAST_FULL);
+  const shore = (1 - band(height, rules.SAND_TOP_M, rules.SAND_TOP_M + rules.SAND_FADE_M)) * coast;
   claim('areia', shore * (1 - ecology.pantano));
   claim(
     'rocha',

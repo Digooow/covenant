@@ -32,15 +32,15 @@
     ]
   },
   "rockLineM": {
-    "campo": 26,
-    "campoFlorido": 26,
-    "floresta": 26,
-    "bosque": 26,
-    "planicie": 26,
-    "capimAlto": 26,
-    "pantano": 26,
-    "pedreira": 9,
-    "deserto": 9,
-    "vulcanico": 9
+    "campo": 720,
+    "campoFlorido": 720,
+    "floresta": 720,
+    "bosque": 720,
+    "planicie": 720,
+    "capimAlto": 720,
+    "pantano": 720,
+    "pedreira": 380,
+    "deserto": 380,
+    "vulcanico": 380
   }
 }

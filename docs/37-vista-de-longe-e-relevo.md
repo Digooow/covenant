@@ -45,8 +45,8 @@ O mundo é um toro de ~10 × 10 km (2.304 × 2.672 hexágonos de 2,5 m). A curva
 > **2026-12-23:** a névoa desta seção vai ser trocada pela perspectiva aérea da atmosfera redonda ([doc 38](38-ceu-atmosfera-nuvens-e-agua.md) §6, `MEL-69`); o mar fundo, rios e lagos da fase E estão no `MEL-73`.
 
 - **Onde:** [`world-aerial-haze.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-aerial-haze.model.ts) calcula densidade e cor; [`world-sky-effects.ts`](../apps/web/src/app/features/world-sandbox/services/world-sky-effects.ts) aplica a cada quadro.
-- **Densidade:** com tempo limpo, visibilidade de ~22 km ao nível do chão (2% de contraste, a definição meteorológica). Ao subir, o ar fica mais fino: a densidade cai pela média da coluna de ar até a câmera (escala de altura de 1,5 km), com piso para o horizonte nunca ficar seco. Com neblina, chuva ou neve de verdade, vale a mais densa das duas.
-- **Cor:** a do horizonte do céu na hora (dia azulado, sol baixo quente, noite escura), misturada com o cinza da neblina quando é o clima que manda.
+- **Densidade:** com tempo limpo, visibilidade de ~60 km ao nível do chão (2% de contraste, a definição meteorológica; era 22 km e lavava a vista de branco nos prints a 5,2 km de 2026-12-23). Ao subir, o ar fica mais fino: a densidade cai pela média da coluna de ar até a câmera (escala de altura de 1,5 km), com piso de 10%. Com neblina, chuva ou neve de verdade, vale a mais densa das duas.
+- **Cor:** a do horizonte do céu na hora (dia azul, não leitoso; sol baixo quente; noite escura), misturada com o cinza da neblina quando é o clima que manda.
 - **Céu:** o domo recebe a mesma cor e pinta a faixa do horizonte e tudo abaixo dele com ela. Assim a borda do terreno some no céu sem linha e sem o marrom de antes.
 - **Todos os materiais juntos:** é a mesma neblina exponencial que grama, copas, cartazes do horizonte, terreno e água já aplicam.
 
@@ -126,3 +126,18 @@ Quando o mapa inteiro estiver bonito, a placa de vídeo vai pesar. A proposta, p
 ## 7. O que não foi visto na nuvem
 
 A nuvem não abre o jogo no navegador. Ficam para conferir no PC: a vista do alto de uma serra, a névoa no nascer e no pôr do sol, a costa com falésia, a praça plana em Joinville e o FPS com o relevo novo.
+
+## 8. Correções da vista de cima (2026-12-23)
+
+Prints do responsável voando a 5.209 m no site publicado: névoa esbranquiçada, serras cinza chapadas, manchas azul-claras e amarelas em blocos e bordas em degrau entre areia e grama.
+
+| Defeito                           | Causa                                                                                                                                                                       | Correção                                                                                                                                                   |
+| :-------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Névoa branca lavando tudo         | Visibilidade de 22 km e piso de 40% na altitude, cor clara                                                                                                                  | 60 km, piso de 10%, azul mais fundo (§4)                                                                                                                   |
+| Serras cinza chapadas             | Linha de rocha de 26 m (9 m nos biomas rochosos), feita para os morros antigos de 26 m; rocha a partir de 27°                                                               | Linha de rocha a 720 m (380 m nos rochosos) subindo em 160 m; mata até ~35°, rocha pura acima de ~48°; tom de pedra com estratos e variação de longe       |
+| Parede clara entre o chão e o céu | O domo do céu põe o horizonte em 0°, mas do alto o horizonte do planeta curvo (raio de 60 km) desce: ~8,7° a 686 m e ~23° a 5,2 km; o buraco era pintado com a cor da névoa | O domo desce o horizonte pela altura da câmera e pinta a cor da névoa só abaixo dele, na direção do `MEL-68` ([doc 38](38-ceu-atmosfera-nuvens-e-agua.md)) |
+| Manchas amarelas em blocos        | Areia em toda baixada abaixo de ~1 m, inclusive terra adentro                                                                                                               | Areia só na faixa da costa (`sampleLandness` de 0,03 a 0,09)                                                                                               |
+| Manchas azul-claras               | Mar raso meio transparente mostrando a areia do fundo e reflexo do céu forte                                                                                                | Água mais opaca (0,93), azul mais fundo e reflexo do céu em 55%                                                                                            |
+| Degraus quadrados nas bordas      | Peso de cada camada do chão interpolado em células de 9 a 35 m                                                                                                              | A partir de 30 m da câmera, cada peso é refeito por pixel com contraste e um limiar que varia com ruído de 9, 31 e 95 m (`terrainEdge`)                    |
+
+Não visto no navegador na nuvem (o navegador de testes não baixa aqui). Teste pedido pelo responsável, sempre: voar, subir e ir subindo, conferindo de perto, de longe, com zoom mínimo, zoom máximo e voando.

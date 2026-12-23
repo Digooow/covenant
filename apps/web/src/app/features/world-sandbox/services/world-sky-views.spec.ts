@@ -3,7 +3,7 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createAtmosphereLuts } from './world-atmosphere-luts.view';
-import { createWorldSkyDome, skyQualityDefines } from './world-sky-dome.view';
+import { createWorldSkyDome } from './world-sky-dome.view';
 import { SKY_MOON, createWorldSkyMoon } from './world-sky-moon.view';
 import {
   createWorldSkyStars,
@@ -28,11 +28,6 @@ describe('céu real: domo, estrelas e lua', () => {
     return created;
   }
 
-  it('escolhe a qualidade do domo pelo nível de hardware', () => {
-    expect(skyQualityDefines('ultra')).toContain('#define CLOUD_OCTAVES 5');
-    expect(skyQualityDefines('lite')).toContain('#define CLOUD_OCTAVES 3');
-  });
-
   it('cria o domo e passa o quadro aos uniforms', () => {
     const created = scene();
     const dome = createWorldSkyDome(
@@ -42,16 +37,8 @@ describe('céu real: domo, estrelas e lua', () => {
       createAtmosphereLuts(created, 'balanced'),
     );
     expect(dome.mesh.infiniteDistance).toBe(true);
-    expect(() =>
-      dome.update({
-        sunDir: [0, 1, 0],
-        moonLight: 0,
-        clouds: [0.2, 0.1, 0.1, 1],
-        cloudOffsetM: [0, 0],
-        cameraPos: Vector3.Zero(),
-        flash: 0,
-      }),
-    ).not.toThrow();
+    expect(() => dome.update({ sunDir: [0, 1, 0], cameraPos: Vector3.Zero() })).not.toThrow();
+    expect(dome.mesh.material?.getClassName()).toBe('ShaderMaterial');
   });
 
   it('dá cor e brilho às estrelas pela cor B−V e pela magnitude', () => {

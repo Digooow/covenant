@@ -20,6 +20,7 @@ import { dimNatureGlow } from './world-night-glow.model';
 import { createSeasonTracker, seasonGroupFor, seasonTint } from './world-season-tint.model';
 import { syncCardSeason } from './world-tree-procedural.view';
 import { type SkyLightDirs, createSkyAtmosphere } from './world-sky-atmosphere';
+import { createWorldClouds } from './world-clouds.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
 import { createWorldSkyEffects } from './world-sky-effects';
 import { readSkyDebugOverrides } from './world-sky-debug';
@@ -40,11 +41,9 @@ const SKY_CONTROLLER = {
   SHADOW_TURN_DEG: 0.25,
   STAR_RADIUS_SHARE: 0.46,
   MOON_RADIUS_SHARE: 0.44,
-  CLOUD_WIND_GAIN: 2.5,
   MOON_SKY_SHARE: 0.015,
   MOON_VEIL_SHARE: 0.9,
   MAX_FRAME_SEC: 0.25,
-  DEFAULT_CLOUD_WIND: { dirX: 1, dirZ: 0, speedMps: 4 },
   HORIZON_CLEAR: [0.7, 0.78, 0.86],
 } as const;
 
@@ -168,6 +167,7 @@ function createSkyLayers(options: WorldSkyOptions) {
   return {
     atmosphere,
     dome: createWorldSkyDome(scene, domeDiameterM, options.tier, atmosphere.luts),
+    clouds: createWorldClouds(scene, options.tier, atmosphere.luts),
     stars: createWorldSkyStars(scene, domeDiameterM * SKY_CONTROLLER.STAR_RADIUS_SHARE),
     moon: createWorldSkyMoon(scene, domeDiameterM * SKY_CONTROLLER.MOON_RADIUS_SHARE),
     effects: createWorldSkyEffects(scene, options.tier, options.layout),
@@ -179,7 +179,6 @@ type SkyLayers = ReturnType<typeof createSkyLayers>;
 interface SkyDrawFrame {
   readonly eye: Vector3;
   readonly nowMs: number;
-  readonly cloudOffset: readonly [number, number];
 }
 
 function lightDirs(astro: SkyAstro): SkyLightDirs {
@@ -201,12 +200,11 @@ function drawSky(
   const dirs = lightDirs(astro);
   const { sunDir, moonDir } = dirs;
   layers.atmosphere.follow(frame.eye, dirs);
-  layers.dome.update({
-    sunDir,
-    moonLight: dirs.moonPower,
-    clouds: [target.cloudLow, target.cloudMid, target.cloudHigh, 1],
-    cloudOffsetM: frame.cloudOffset,
-    cameraPos: frame.eye,
+  layers.dome.update({ sunDir, cameraPos: frame.eye });
+  layers.clouds.update({
+    eye: frame.eye,
+    nowMs: frame.nowMs,
+    cover: { low: target.cloudLow, mid: target.cloudMid, high: target.cloudHigh },
     flash: target.flash,
   });
   layers.stars.update({
@@ -223,13 +221,6 @@ function drawSky(
   });
 }
 
-function driftClouds(offset: [number, number], target: SkyWeatherTarget, dtSec: number): void {
-  const wind = target.wind ?? SKY_CONTROLLER.DEFAULT_CLOUD_WIND;
-  const drift = wind.speedMps * SKY_CONTROLLER.CLOUD_WIND_GAIN * dtSec;
-  offset[0] -= wind.dirX * drift;
-  offset[1] -= wind.dirZ * drift;
-}
-
 export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
   const { scene, layout } = options;
   const clock = options.clock ?? (() => Date.now());
@@ -241,7 +232,6 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
   const weather = createSkyWeatherState(debug.condition);
   const seasons = createSeasonTracker();
   const lastShadowDir = new Vector3(0, -1, 0);
-  const cloudOffset: [number, number] = [0, 0];
   let astro: SkyAstro | null = null;
   let lastAstroMs = Number.NEGATIVE_INFINITY;
   let lastTintMs = Number.NEGATIVE_INFINITY;
@@ -268,8 +258,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
       applyShaderLight(scene, astro.light, seasons.update(astro.latDeg, nowMs, feed.climate()));
       layers.atmosphere.refreshAir(eye, lightDirs(astro), layers.effects.weather());
     }
-    driftClouds(cloudOffset, target, dtSec);
-    drawSky(layers, astro, target, { eye, nowMs, cloudOffset });
+    drawSky(layers, astro, target, { eye, nowMs });
     layers.effects.update({ target, alerts: feed.alerts(), light: astro.light, eye, nowMs, dtSec });
   });
 
@@ -277,6 +266,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
     scene.onBeforeRenderObservable.remove(observer);
     feed.dispose();
     layers.atmosphere.dispose();
+    layers.clouds.dispose();
     setRealWind(scene, null);
   };
   scene.onDisposeObservable.addOnce(dispose);

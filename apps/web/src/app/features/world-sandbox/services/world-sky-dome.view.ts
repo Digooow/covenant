@@ -1,6 +1,6 @@
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Scene } from '@babylonjs/core/scene';
@@ -11,7 +11,8 @@ import skyShaders from './world-sky-shaders.data.json';
 
 /**
  * Domo do céu real (MEL-62): a cor vem da tabela da atmosfera redonda (MEL-68), calculada da
- * altura real da câmera; disco do sol pela transmitância e nuvens pela cobertura real.
+ * altura real da câmera e disco do sol pela transmitância. As nuvens são elementos do mundo
+ * (MEL-71, `world-clouds.view.ts`), fora do domo.
  */
 const SKY_DOME = {
   SHADER: 'covenantSkyDome',
@@ -22,13 +23,7 @@ export type SkyVec3 = readonly [number, number, number];
 
 export interface SkyDomeFrame {
   readonly sunDir: SkyVec3;
-  /** Luar no céu: fração iluminada × lua acima do horizonte × noite. */
-  readonly moonLight: number;
-  /** Nuvens baixas, médias, altas (0 a 1) e opacidade geral. */
-  readonly clouds: readonly [number, number, number, number];
-  readonly cloudOffsetM: readonly [number, number];
   readonly cameraPos: Vector3;
-  readonly flash: number;
 }
 
 export interface WorldSkyDome {
@@ -45,10 +40,6 @@ function registerShaders(tier: HardwareTier): void {
     .replace('__ATMO_HEADER__', atmosphereGlslHeader(tier));
 }
 
-export function skyQualityDefines(tier: HardwareTier): string[] {
-  return [`#define CLOUD_OCTAVES ${skyShaders.quality[tier].octaves}`];
-}
-
 export function createWorldSkyDome(
   scene: Scene,
   diameterM: number,
@@ -58,17 +49,8 @@ export function createWorldSkyDome(
   registerShaders(tier);
   const material = new ShaderMaterial('world-sky-real-mat', scene, SKY_DOME.SHADER, {
     attributes: ['position'],
-    uniforms: [
-      'worldViewProjection',
-      'sunDir',
-      'moonLight',
-      'clouds',
-      'cloudOffset',
-      'cameraPos',
-      'flash',
-    ],
+    uniforms: ['worldViewProjection', 'sunDir', 'cameraPos'],
     samplers: ['skyViewLut', 'transmittanceLut'],
-    defines: skyQualityDefines(tier),
   });
   material.setTexture('skyViewLut', luts.skyView);
   material.setTexture('transmittanceLut', luts.transmittance);
@@ -85,17 +67,11 @@ export function createWorldSkyDome(
   mesh.applyFog = false;
   mesh.alwaysSelectAsActiveMesh = true;
   const sun = new Vector3();
-  const clouds = new Vector4();
-  const offset = new Vector2();
   return {
     mesh,
     update: (frame) => {
       material.setVector3('sunDir', sun.set(...frame.sunDir));
-      material.setFloat('moonLight', frame.moonLight);
-      material.setVector4('clouds', clouds.set(...frame.clouds));
-      material.setVector2('cloudOffset', offset.set(...frame.cloudOffsetM));
       material.setVector3('cameraPos', frame.cameraPos);
-      material.setFloat('flash', frame.flash);
     },
   };
 }

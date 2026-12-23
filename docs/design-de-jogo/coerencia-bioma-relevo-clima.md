@@ -166,6 +166,33 @@ Cada espécie tem uma faixa de temperatura e umidade e só nasce nos biomas da s
 
 **Achado:** a leva do Tripo de 22/12 marcou como `floresta` peças tropicais (bromélia, helicônia, costela-de-adão, samambaia-açu) ao lado de abeto e faia, que são de clima frio. Pela regra acima elas vão para `selva` (e `araucaria`); o abeto vai para `taiga`. Nenhum modelo precisa ser refeito, só a etiqueta de bioma.
 
+#### 6.1. Altura e densidade da mata (pedido de 2026-12-23)
+
+Nenhuma mata tem árvores todas da mesma altura nem a mesma densidade. Cada bioma com árvores mistura **tipos de mancha**, escolhidos por um ruído largo (centenas de metros a poucos km, crescendo com o planeta), e dentro de cada mancha cada planta tem idade e altura próprias, de **muda de 0,5 m** a **gigante de até ~100 m** (referências reais: angelim-vermelho de 88 m na Amazônia, sequoias de 115 m).
+
+| Tipo de mancha | Como é | Altura das árvores | Densidade |
+| :--- | :--- | :--- | :--- |
+| Mata fechada | dossel contínuo, sombra, sub-bosque de sombra | dossel 15 a 35 m, emergentes até 50 m | 300 a 800 árvores/ha |
+| Mata aberta | copas separadas, luz no chão, arbustos e flores | 8 a 25 m | 60 a 200/ha |
+| **Mata de gigantes** | poucas árvores enormes, cujas copas (30 a 60 m de diâmetro) cobrem uma área longa; embaixo, arbustos, mudas, samambaias, relevo, pedras e riachos. O número muda de mancha para mancha | gigantes de 50 a 100 m | poucas por hectare, quase nada de árvore média |
+| Capoeira (mata jovem) | muitas árvores finas e baixas depois de clareira, queda ou fogo | 2 a 10 m | 800 a 2.000/ha |
+| Clareira | sem árvore alta, mudas de 0,5 a 3 m, flores, tronco caído | 0,5 a 3 m | — |
+
+| Bioma | Mistura de manchas (proposta) | Árvore mais alta possível |
+| :--- | :--- | :--- |
+| `selva` | fechada 50%, gigantes 15%, capoeira 15%, aberta 10%, clareira 10% | ~90 m (sumaúma, angelim) |
+| `floresta` | fechada 45%, aberta 20%, gigantes 10%, capoeira 15%, clareira 10% | ~60 m (carvalho velho, abeto gigante) |
+| `araucaria` | aberta 40%, fechada 30%, gigantes 15% (araucárias milenares), clareira 15% | ~45 m |
+| `taiga` | fechada 55%, aberta 25%, capoeira 15%, clareira 5% | ~40 m |
+| `bosque` | aberta 60%, gigantes 10%, capoeira 15%, clareira 15% | ~45 m |
+| `mangue` | fechada 70%, aberta 30% | ~25 m |
+| `capimAlto`, `mataSeca` | aberta 70%, capoeira 20%, gigantes 10% (baobá, barriguda, sumaúma isolada) | ~30 m |
+| `campo`, `campoFlorido` | capões (ilhas de árvores) raros, árvores isoladas, 1 gigante solitária às vezes | ~35 m |
+
+- **Mata de morro:** a mata sobe os morros e as serras até a linha de árvores e encostas de ~50°, com árvores altas acompanhando a encosta, de modo que de longe o morro inteiro fica coberto de copas em degraus. Nas encostas úmidas (barlavento, vales) as árvores são as mais altas do bioma; perto do topo e nas cristas secas, mais baixas e abertas.
+- Uma árvore gigante faz sombra numa área grande: a sombra que ela grava (gerador §7) é que tira as outras árvores altas debaixo da copa e deixa só as plantas de sombra.
+- As formas e as alturas das árvores (copas gigantes incluídas) são da tarefa das árvores procedurais; este doc só diz quantas, de que tamanho e onde.
+
 ### 7. Relevo × bioma
 
 Cada forma do relevo (lista enviada em 22/12) com os biomas que combinam com ela. A forma vem do relevo macro; o bioma vem do clima naquele ponto; esta tabela é a checagem cruzada.

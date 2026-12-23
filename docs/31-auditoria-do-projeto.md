@@ -219,7 +219,7 @@
 
 ### Próximos passos (o que realmente resta)
 
-- **Código sem decisão nesta auditoria:** **0 pendências.** Em `2026-12-23` foram fechados também os resíduos da auditoria de 21/12 que ainda eram código: trava da origem (desligada até o segredo ser configurado), guard global sem importar `modules/auth`, serviços do CI publicados só em `127.0.0.1`, contrato `AccountProfile` sem as colunas da era 2D, vigia de FPS fora do carregamento e alocações por quadro do streaming e dos avatares remotos. As pendências de código/schema/infra mais novas (`MEL-63` a `MEL-67`, auditoria de `2026-12-21`) são rastreadas em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
+- **Código sem decisão nesta auditoria:** **0 pendências.** Em `2026-12-23` foram fechados também os resíduos da auditoria de 21/12 que ainda eram código: trava da origem (desligada até o segredo ser configurado), guard global sem importar `modules/auth`, contrato `AccountProfile` sem as colunas da era 2D, vigia de FPS fora do carregamento e alocações por quadro do streaming e dos avatares remotos. As pendências de código/schema/infra mais novas (`MEL-63` a `MEL-67`, auditoria de `2026-12-21`) são rastreadas em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
 - **❓ Dependem de decisão ou acesso externo do Rodrigo:**
   1. **Azure / Billing (`INF-2`, `INF-3`, `INF-8`):** `minReplicas=0` vs. manter `1`, alertas de orçamento/cota em todos os serviços e `acr purge` agendado.
   2. **Cloudflare R2 (`INF-9`, `REP-1`, `MEL-20`):** habilitar bucket R2 (`S3_ENABLED=true` para livros) e migrar os 38 MP3s (`149,75 MB`).

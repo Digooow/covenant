@@ -1,4 +1,21 @@
-import { expect, test } from './bff-e2e-fixture';
+import type { Page } from '@playwright/test';
+import { type BffE2eHarness, expect, test } from './bff-e2e-fixture';
+
+/** Entra no mundo pelo Hub com login pelo teclado e espera a sincronização com o servidor. */
+async function enterWorldAs(page: Page, bff: BffE2eHarness, email: string): Promise<void> {
+  await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Apenas essenciais' }).click();
+  const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });
+  await worldCta.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#cov-auth-email').fill(email);
+  await page.locator('#cov-auth-password').fill('Password1234!');
+  await page.locator('.visitor-dialog__btn-primary').click();
+  await expect(page).toHaveURL(/\/mundo\/explorar$/);
+  await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado', {
+    timeout: 20_000,
+  });
+}
 
 test.describe('Covenant Real Browser E2E Journeys', () => {
   test('starts on Press Start screen, enters Home Hub, authenticates via BFF, and unlocks Arena & Guildas', async ({
@@ -256,7 +273,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     expect(bff.consoleErrors).toEqual([]);
   });
 
-  test('authenticates into /mundo/explorar, connects to /ws/world-sync, moves avatar, and sees peers on desktop and mobile', async ({
+  test('authenticates into /mundo/explorar, connects to /ws/world-sync, moves avatar, and sees peers on desktop', async ({
     page,
     bff,
   }) => {
@@ -337,6 +354,20 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
       )
       .toBeGreaterThan(0.2);
     await page.keyboard.up('KeyW');
+    expect(bff.consoleErrors).toEqual([]);
+  });
+
+  // Separado da jornada de desktop: os dois juntos encostavam no limite de 2 min sob WebGL por
+  // software no runner do CI e caíam quando o PC estava ocupado com outro job.
+  test('opens and closes the PerfHUD in the world on mobile without horizontal overflow', async ({
+    page,
+    bff,
+  }) => {
+    test.setTimeout(120_000);
+    await enterWorldAs(page, bff, 'kael@covenant.dev');
+    const canvas = page.locator('canvas.world-sandbox__canvas');
+    await expect(canvas).toBeVisible();
+    await canvas.click();
 
     await page.keyboard.press('Control+Shift+KeyP');
     await expect(page.locator('.perf-hud')).toBeVisible();
@@ -358,19 +389,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     bff,
   }) => {
     test.setTimeout(120_000);
-    await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Apenas essenciais' }).click();
-    const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });
-    await worldCta.focus();
-    await page.keyboard.press('Enter');
-    await page.locator('#cov-auth-email').fill('admin@covenant.dev');
-    await page.locator('#cov-auth-password').fill('Password1234!');
-    await page.locator('.visitor-dialog__btn-primary').click();
-
-    await expect(page).toHaveURL(/\/mundo\/explorar$/);
-    await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado', {
-      timeout: 20_000,
-    });
+    await enterWorldAs(page, bff, 'admin@covenant.dev');
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await canvas.click();
     await page.keyboard.press('KeyM');

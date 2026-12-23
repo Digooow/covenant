@@ -10,30 +10,33 @@ export const SKY_LIGHT = {
   NIGHT_ALT: -12,
   HORIZON_ALT: -1,
   DAY_ALT: 8,
-  GOLDEN_ALT: 14,
+  /** Até esta altura o sol ainda tinge a luz de dourado (manhã e fim de tarde longos). */
+  GOLDEN_ALT: 24,
   /** Piso de luz à noite sem lua (o jogador ainda enxerga o chão). */
   NIGHT_FLOOR: 0.14,
   MOON_GAIN: 0.22,
   MOON_KEY: 0.3,
   CLOUD_SUN_DIM: 0.75,
   CLOUD_AMBIENT_DIM: 0.3,
-  KEY_INTENSITY: 0.8,
-  FILL_INTENSITY: 0.8,
-  NIGHT_FILL_SHARE: 0.55,
+  /** Sol mais forte que o céu: encosta virada para o sol clara, a do outro lado azulada. */
+  KEY_INTENSITY: 1.0,
+  FILL_INTENSITY: 0.62,
+  /** Parte do céu que fica à noite (o céu mais fraco de dia não pode apagar a noite). */
+  NIGHT_FILL_SHARE: 0.7,
 } as const;
 
 type Rgb = readonly [number, number, number];
 
 const COLORS = {
-  NOON_SUN: [1, 0.96, 0.88],
-  GOLDEN_SUN: [1, 0.62, 0.32],
+  NOON_SUN: [1, 0.93, 0.8],
+  GOLDEN_SUN: [1, 0.66, 0.36],
   MOON: [0.62, 0.72, 1],
   DAY_TINT: [1, 1, 1],
-  GOLDEN_TINT: [1, 0.86, 0.72],
+  GOLDEN_TINT: [1, 0.88, 0.74],
   NIGHT_TINT: [0.5, 0.6, 0.95],
-  DAY_SKY_FILL: [0.9, 0.94, 0.97],
+  DAY_SKY_FILL: [0.8, 0.88, 1],
   NIGHT_SKY_FILL: [0.42, 0.5, 0.78],
-  DAY_GROUND: [0.62, 0.66, 0.7],
+  DAY_GROUND: [0.66, 0.62, 0.56],
   NIGHT_GROUND: [0.18, 0.2, 0.28],
 } as const satisfies Record<string, Rgb>;
 

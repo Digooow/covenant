@@ -161,8 +161,21 @@ O responsável escolheu a arte da tela inicial como a vista que quer no jogo: va
 | #   | O que falta                                                         | Dono                                                               | Estado                                                                                                                             |
 | :-- | :------------------------------------------------------------------ | :----------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Serras verdes até alto e brancas no topo (hoje viravam pedra cinza) | Vista                                                              | 1ª leva: mata até ~45°, rocha pura acima de ~56°, neve acima de ~820 m com borda irregular e sem neve nos paredões (`terrainSnow`) |
-| 2   | Ar em camadas e luz dourada                                         | Céu (névoa pela atmosfera, `MEL-68`/`MEL-69`) e Vista (tom da luz) | A fazer                                                                                                                            |
+| 2   | Ar em camadas e luz dourada                                         | Céu (névoa pela atmosfera, `MEL-68`/`MEL-69`) e Vista (tom da luz) | Tom da luz feito pela Vista (§11); névoa em camadas a fazer pelo Céu                                                               |
 | 3   | Rio largo no vale, cor da água pela profundidade, cachoeiras        | Céu (`MEL-72`/`MEL-73`)                                            | Mar sem granulado feito pela Vista (§9)                                                                                            |
 | 4   | Forma realista das cordilheiras (cristas, paredões, erosão)         | Biomas e relevo                                                    | A fazer                                                                                                                            |
 | 5   | Nuvens volumosas                                                    | Céu (`MEL-71`)                                                     | A fazer                                                                                                                            |
 | 6   | Mata densa nas encostas (árvores, não só cor)                       | Biomas e relevo (densidade da mata por bioma)                      | Em andamento                                                                                                                       |
+
+## 11. Luz dourada e sombra de longe (2026-12-23)
+
+**Luz (feito):** em `world-sky-light.model.ts`, o sol ficou mais forte que o céu (1,0 contra 0,62), mais quente ao meio-dia e dourado até 24° de altura (antes 14°), e a luz do céu ficou azulada. A encosta virada para o sol fica clara e quente, e a do outro lado fica azulada e mais escura, como na arte. A noite sem lua continua com a mesma luz de antes (`NIGHT_FILL_SHARE` 0,7). O realce dourado da correção de cor subiu de 25 para 32.
+
+**Sombra de longe (plano, fase F):** a sombra de hoje cobre só 36 m em volta do jogador, então a serra não faz sombra no vale. O plano é um segundo sol só para o terreno de longe:
+
+- `world-sun-far`: mesma direção, cor e força do sol, aceso só nos blocos do terreno distante (`includedOnlyMeshes`); o sol de hoje deixa de acender esses blocos.
+- Um mapa de sombra próprio de 4096 px cobrindo ±6 km em volta da câmera (cerca de 3 m por pixel), com só o terreno projetando sombra, redesenhado quando a câmera anda 500 m ou o sol vira 2°.
+- Custo por quadro: só a leitura do mapa no terreno de longe; o redesenho é raro.
+- Risco 1: a curvatura do planeta. Ela abaixa o chão no vertex shader (cerca de 300 m a 6 km da câmera), mas o mapa de sombra desenha o terreno reto. Sem levar a curvatura para o mapa de sombra (um `shadowDepthWrapper` com a mesma queda), o chão de longe ficaria todo na sombra. E a queda muda quando a câmera anda (cerca de 50 m a 6 km para 500 m andados), então a conta tem que ser feita no espaço reto, antes da curvatura.
+- Risco 2: a emenda entre o chão perto (±500 m, que segue com a sombra de 36 m) e o de longe.
+- Por isso não subiu sem teste no jogo: precisa ser visto voando antes de ligar.

@@ -53,4 +53,18 @@ describe('skyLightState', () => {
     const golden = skyLightState(at(3, 270), at(-10), 0, CLEAR);
     expect(golden.keyColor[2]).toBeLessThan(0.6);
   });
+
+  it('mantém o sol dourado no meio da manhã e a sombra azulada', () => {
+    const morning = skyLightState(at(16, 90), at(-10), 0, CLEAR);
+    expect(morning.keyColor[2]).toBeLessThan(0.7);
+    expect(morning.fillColor[2]).toBeGreaterThan(morning.fillColor[0]);
+    const noon = skyLightState(at(60), at(-10), 0, CLEAR);
+    expect(noon.keyIntensity).toBeGreaterThan(noon.fillIntensity);
+  });
+
+  it('não deixa a noite sem lua mais escura que um terço do céu de dia', () => {
+    const night = skyLightState(at(-40), at(-20), 0, CLEAR);
+    const noon = skyLightState(at(60), at(-20), 0, CLEAR);
+    expect(night.fillIntensity).toBeGreaterThan(noon.fillIntensity * 0.7);
+  });
 });

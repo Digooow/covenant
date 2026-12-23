@@ -42,6 +42,8 @@ O mundo é um toro de ~10 × 10 km (2.304 × 2.672 hexágonos de 2,5 m). A curva
 
 ## 4. Atmosfera (fase A)
 
+> **2026-12-23:** a névoa desta seção vai ser trocada pela perspectiva aérea da atmosfera redonda ([doc 38](38-ceu-atmosfera-nuvens-e-agua.md) §6, `MEL-69`); o mar fundo, rios e lagos da fase E estão no `MEL-73`.
+
 - **Onde:** [`world-aerial-haze.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-aerial-haze.model.ts) calcula densidade e cor; [`world-sky-effects.ts`](../apps/web/src/app/features/world-sandbox/services/world-sky-effects.ts) aplica a cada quadro.
 - **Densidade:** com tempo limpo, visibilidade de ~22 km ao nível do chão (2% de contraste, a definição meteorológica). Ao subir, o ar fica mais fino: a densidade cai pela média da coluna de ar até a câmera (escala de altura de 1,5 km), com piso para o horizonte nunca ficar seco. Com neblina, chuva ou neve de verdade, vale a mais densa das duas.
 - **Cor:** a do horizonte do céu na hora (dia azulado, sol baixo quente, noite escura), misturada com o cinza da neblina quando é o clima que manda.

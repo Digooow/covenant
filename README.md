@@ -145,3 +145,4 @@ covenant/
 - [Níveis de Detalhe por Distância (LOD)](docs/35-niveis-de-detalhe-por-distancia.md)
 - [Árvores Procedurais: Tronco em Malha e Folhas em Cards](docs/36-arvores-procedurais.md)
 - [Vista de Longe e Relevo do Planeta](docs/37-vista-de-longe-e-relevo.md)
+- [Céu Realista, Atmosfera Redonda, Nuvens e Água do Planeta](docs/38-ceu-atmosfera-nuvens-e-agua.md)

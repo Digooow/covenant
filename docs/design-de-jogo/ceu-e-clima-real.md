@@ -188,6 +188,8 @@ A noite não é escura a ponto de atrapalhar: há um piso de luz (`SKY_LIGHT.NIG
 
 #### 5.2 Nuvens
 
+> **2026-12-23:** o responsável pediu que as nuvens deixem o domo e virem elementos do mundo; a proposta está no [doc 38](../38-ceu-atmosfera-nuvens-e-agua.md) §8 (`MEL-71`). O céu também passa para uma atmosfera redonda (`MEL-68`). Até lá vale o texto abaixo.
+
 - Uma camada de nuvens desenhada no próprio domo do céu (sem malha nova): a altura sobe de 1.500 m (nuvens baixas) a 8.000 m (cirros), com ruído que se repete e anda com o **vento real**.
 - A fração do céu coberta é a `cloudCover` da célula; baixas, médias e altas mudam a espessura e o tipo (baixa = cúmulos cheios, média = camadas, alta = cirros finos).
 - Iluminação: o lado voltado para o sol clareia, o de baixo escurece; no pôr do sol pegam a cor do céu.

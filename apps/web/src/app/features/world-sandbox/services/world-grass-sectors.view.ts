@@ -1,86 +1,19 @@
-import '@babylonjs/core/Meshes/thinInstanceMesh';
-import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { FLOWER_SPECIES } from './world-flower-species.model';
+import {
+  acquireSectorMesh,
+  countInstances,
+  fillSectorMesh,
+  releaseSectorMesh,
+} from './world-grass-sector-buffers';
 import type { GrassRing, LayerKit, LayerName, StoredGrassTile } from './world-grass-rings.view';
 import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
 
-function computeBatchBounds(matrices: Float32Array, count: number, topPadM: number): BoundingInfo {
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let minZ = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  let maxZ = Number.NEGATIVE_INFINITY;
-  for (let i = 0; i < count; i += 1) {
-    const base = i * MATRIX_FLOATS;
-    const x = matrices[base + 12] ?? 0;
-    const y = matrices[base + 13] ?? 0;
-    const z = matrices[base + 14] ?? 0;
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (z < minZ) minZ = z;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-    if (z > maxZ) maxZ = z;
-  }
-  const padXZ = 4;
-  return new BoundingInfo(
-    new Vector3(minX - padXZ, minY - 0.5, minZ - padXZ),
-    new Vector3(maxX + padXZ, maxY + topPadM, maxZ + padXZ),
-  );
-}
-
-function updateLayerMesh(mesh: Mesh, kit: LayerKit, batch: InstanceBatch): void {
-  mesh.isVisible = true;
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = false;
-  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
-  // Antes do buffer: sem isso o Babylon recalcula a caixa instância por instância (e a jogamos fora).
-  mesh.doNotSyncBoundingInfo = true;
-  mesh.thinInstanceSetBuffer('matrix', batch.matrices, MATRIX_FLOATS, true);
-  if (kit.tinted) mesh.thinInstanceSetBuffer('tint', batch.tints, TINT_FLOATS, true);
-  mesh.setBoundingInfo(computeBatchBounds(batch.matrices, batch.count, kit.topPadM));
-  mesh.freezeWorldMatrix();
-}
-
 function createLayerMesh(scene: Scene, name: string, kit: LayerKit, batch: InstanceBatch): Mesh {
-  const mesh = new Mesh(name, scene);
-  kit.data.applyToMesh(mesh);
-  mesh.material = kit.material;
-  updateLayerMesh(mesh, kit, batch);
+  const mesh = acquireSectorMesh(scene, name, kit);
+  fillSectorMesh(mesh, kit, [batch], batch.count);
   return mesh;
-}
-
-function concatBatches(batches: readonly InstanceBatch[]): InstanceBatch | null {
-  let total = 0;
-  let nonEmptyCount = 0;
-  let single: InstanceBatch | null = null;
-  for (const batch of batches) {
-    if (batch.count <= 0) continue;
-    total += batch.count;
-    nonEmptyCount += 1;
-    single = batch;
-  }
-  if (total === 0) return null;
-  if (nonEmptyCount === 1 && single) return single;
-  const matrices = new Float32Array(total * MATRIX_FLOATS);
-  const tints = new Float32Array(total * TINT_FLOATS);
-  let mOffset = 0;
-  let tOffset = 0;
-  for (const batch of batches) {
-    if (batch.count === 0) continue;
-    matrices.set(batch.matrices, mOffset);
-    mOffset += batch.matrices.length;
-    if (batch.tints.length > 0) {
-      tints.set(batch.tints, tOffset);
-      tOffset += batch.tints.length;
-    }
-  }
-  return { matrices, tints, count: total };
 }
 
 function copyFloats(
@@ -158,17 +91,22 @@ function syncLayerMesh(
   layerBatches: readonly InstanceBatch[],
   existing: Map<string, Mesh>,
 ): void {
-  const merged = concatBatches(layerBatches);
+  const total = countInstances(layerBatches);
   const prev = existing.get(layer);
-  if (!merged) {
+  if (total === 0) {
     if (prev) {
-      prev.dispose();
+      releaseSectorMesh(prev, kit);
       existing.delete(layer);
     }
     return;
   }
-  if (prev) updateLayerMesh(prev, kit, merged);
-  else existing.set(layer, createLayerMesh(scene, `world-${layer}-${sectorKey}`, kit, merged));
+  if (prev) {
+    fillSectorMesh(prev, kit, layerBatches, total);
+    return;
+  }
+  const mesh = acquireSectorMesh(scene, `world-${layer}-${sectorKey}`, kit);
+  fillSectorMesh(mesh, kit, layerBatches, total);
+  existing.set(layer, mesh);
 }
 
 export function syncSectorMeshes(
@@ -229,7 +167,7 @@ function syncFlowerQuadrant(
     const meshKey = `${quadKey}:${speciesId}`;
     activeKeys.add(meshKey);
     const prev = flowerMeshes.get(meshKey);
-    if (prev) updateLayerMesh(prev, kit, batch);
+    if (prev) fillSectorMesh(prev, kit, [batch], batch.count);
     else {
       flowerMeshes.set(
         meshKey,

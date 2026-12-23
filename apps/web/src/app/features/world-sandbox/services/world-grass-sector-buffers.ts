@@ -1,0 +1,155 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { LayerKit } from './world-grass-rings.view';
+import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
+
+/**
+ * Buffers e malhas reaproveitados dos setores de grama (só motor): remontar um setor reescreve o
+ * buffer que a malha já tem e um setor que esvazia guarda a malha para o próximo, em vez de
+ * alocar arrays de vários MB e buffers novos na GPU a cada passo do herói.
+ */
+export function computeBatchBounds(
+  matrices: Float32Array,
+  count: number,
+  topPadM: number,
+): BoundingInfo {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < count; i += 1) {
+    const base = i * MATRIX_FLOATS;
+    const x = matrices[base + 12] ?? 0;
+    const y = matrices[base + 13] ?? 0;
+    const z = matrices[base + 14] ?? 0;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+  const padXZ = 4;
+  return new BoundingInfo(
+    new Vector3(minX - padXZ, minY - 0.5, minZ - padXZ),
+    new Vector3(maxX + padXZ, maxY + topPadM, maxZ + padXZ),
+  );
+}
+
+/** Folga ao crescer o buffer de um setor: andar troca alguns ladrilhos e o total varia pouco. */
+const SECTOR_BUFFER_HEADROOM = 1.25;
+
+/** Buffers de instâncias de cada setor, reaproveitados enquanto couberem. */
+interface SectorBuffers {
+  readonly matrices: Float32Array;
+  readonly tints: Float32Array;
+  readonly capacity: number;
+}
+
+const SECTOR_BUFFERS = new WeakMap<Mesh, SectorBuffers>();
+
+/** Malhas de setores que esvaziaram, prontas para o próximo setor da mesma camada. */
+const MAX_POOLED_PER_KIT = 6;
+const SECTOR_POOL = new WeakMap<LayerKit, Mesh[]>();
+
+/**
+ * Guarda a malha de um setor que esvaziou (com o buffer dela) em vez de descartar: andando, um
+ * setor sai por trás e outro entra pela frente, e a malha guardada vira a do novo sem alocar nada.
+ */
+export function releaseSectorMesh(mesh: Mesh, kit: LayerKit | undefined): void {
+  const pool = kit ? (SECTOR_POOL.get(kit) ?? []) : [];
+  if (!kit || pool.length >= MAX_POOLED_PER_KIT || mesh.isDisposed()) {
+    mesh.dispose();
+    return;
+  }
+  mesh.setEnabled(false);
+  pool.push(mesh);
+  SECTOR_POOL.set(kit, pool);
+}
+
+/** Descarta as malhas guardadas das camadas (ao desmontar o campo de grama). */
+export function drainSectorPool(kits: Iterable<LayerKit>): void {
+  for (const kit of kits) {
+    for (const mesh of SECTOR_POOL.get(kit) ?? []) mesh.dispose();
+    SECTOR_POOL.delete(kit);
+  }
+}
+
+export function acquireSectorMesh(scene: Scene, name: string, kit: LayerKit): Mesh {
+  const pooled = SECTOR_POOL.get(kit)?.pop();
+  if (pooled && !pooled.isDisposed()) {
+    pooled.name = name;
+    pooled.setEnabled(true);
+    return pooled;
+  }
+  const mesh = new Mesh(name, scene);
+  kit.data.applyToMesh(mesh);
+  mesh.material = kit.material;
+  return mesh;
+}
+
+export function countInstances(batches: readonly InstanceBatch[]): number {
+  let total = 0;
+  for (const batch of batches) total += Math.max(0, batch.count);
+  return total;
+}
+
+function concatInto(target: SectorBuffers, batches: readonly InstanceBatch[]): void {
+  let mOffset = 0;
+  let tOffset = 0;
+  for (const batch of batches) {
+    if (batch.count <= 0) continue;
+    target.matrices.set(batch.matrices.subarray(0, batch.count * MATRIX_FLOATS), mOffset);
+    mOffset += batch.count * MATRIX_FLOATS;
+    if (target.tints.length > 0 && batch.tints.length > 0) {
+      target.tints.set(batch.tints.subarray(0, batch.count * TINT_FLOATS), tOffset);
+    }
+    tOffset += batch.count * TINT_FLOATS;
+  }
+}
+
+/**
+ * Remonta a camada de um setor no próprio buffer da malha quando cabe: só copia e reenvia os
+ * dados (`thinInstanceBufferUpdated`). Antes cada remontagem alocava arrays novos de vários MB e
+ * um buffer novo na GPU, o que pesava no coletor de lixo e no driver enquanto o herói andava.
+ */
+export function fillSectorMesh(
+  mesh: Mesh,
+  kit: LayerKit,
+  batches: readonly InstanceBatch[],
+  total: number,
+): void {
+  const current = SECTOR_BUFFERS.get(mesh);
+  if (current !== undefined && current.capacity >= total) {
+    concatInto(current, batches);
+    mesh.thinInstanceCount = total;
+    mesh.thinInstanceBufferUpdated('matrix');
+    if (kit.tinted) mesh.thinInstanceBufferUpdated('tint');
+    mesh.setBoundingInfo(computeBatchBounds(current.matrices, total, kit.topPadM));
+    return;
+  }
+  const capacity = Math.ceil(total * SECTOR_BUFFER_HEADROOM);
+  const fresh: SectorBuffers = {
+    matrices: new Float32Array(capacity * MATRIX_FLOATS),
+    tints: new Float32Array(kit.tinted ? capacity * TINT_FLOATS : 0),
+    capacity,
+  };
+  concatInto(fresh, batches);
+  SECTOR_BUFFERS.set(mesh, fresh);
+  mesh.isVisible = true;
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = false;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.doNotSyncBoundingInfo = true;
+  mesh.thinInstanceSetBuffer('matrix', fresh.matrices, MATRIX_FLOATS, false);
+  if (kit.tinted) mesh.thinInstanceSetBuffer('tint', fresh.tints, TINT_FLOATS, false);
+  mesh.thinInstanceCount = total;
+  mesh.setBoundingInfo(computeBatchBounds(fresh.matrices, total, kit.topPadM));
+  mesh.freezeWorldMatrix();
+}

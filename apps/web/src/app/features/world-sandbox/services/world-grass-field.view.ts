@@ -13,6 +13,7 @@ import {
   createGrassRings,
   wantedTiles,
 } from './world-grass-rings.view';
+import { drainSectorPool } from './world-grass-sector-buffers';
 import { scatterGrassTile } from './world-grass-scatter.model';
 
 export { tilesAround } from './world-grass-rings.view';
@@ -219,6 +220,7 @@ function disposeGrassField(state: GrassFieldState): void {
   state.tiles.clear();
   state.dirtySectors.clear();
   state.dirtyLayers?.clear();
+  drainSectorPool(state.rings.flatMap((ring) => Object.values(ring.kits)));
   const materials = state.rings.flatMap((ring) => [
     ...Object.values(ring.kits).map((kit) => kit.material),
     ...(ring.speciesFlowerKits ?? []).map((kit) => kit.material),

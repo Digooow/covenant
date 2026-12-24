@@ -68,6 +68,10 @@ describe('nuvens como elementos do mundo (MEL-71)', () => {
     expect(clouds.mesh.thinInstanceCount).toBe(0);
     clouds.update({ ...frame, nowMs: frame.nowMs + 10, cover: { low: 0.9, mid: 0.6, high: 0.5 } });
     expect(clouds.mesh.thinInstanceCount).toBeGreaterThan(0);
+    const share = clouds.precipitationShare(frame.eye, frame.nowMs + 10);
+    expect(share).toBeGreaterThanOrEqual(0);
+    expect(share).toBeLessThanOrEqual(1);
+    expect(clouds.precipitationShare(new Vector3(0, 11_000, 0), frame.nowMs + 10)).toBe(0);
     const material = clouds.mesh.material as ShaderMaterial;
     expect(material.cullBackFaces).toBe(false);
     expect(material.options.uniforms).toContain('atmoCam');

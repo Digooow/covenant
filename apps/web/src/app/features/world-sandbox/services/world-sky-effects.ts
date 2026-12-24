@@ -35,6 +35,8 @@ export interface SkyEffectsFrame {
   readonly eye: Vector3;
   readonly nowMs: number;
   readonly dtSec: number;
+  /** Parte da chuva real que cai aqui: só embaixo de nuvem que chove (MEL-71). Padrão 1. */
+  readonly precipitationShare?: number;
 }
 
 /** Neblina do clima: densidade no chão (1/m, 0 com tempo limpo) e cinza ajustado ao dia. */
@@ -73,7 +75,7 @@ export function createWorldSkyEffects(
   let weather: WeatherFog = { density: 0, color: weatherFogColor(1) };
   return {
     weather: () => weather,
-    update: ({ target, alerts, light, eye, nowMs, dtSec }) => {
+    update: ({ target, alerts, light, eye, nowMs, dtSec, precipitationShare = 1 }) => {
       const timeSec = nowMs / 1000;
       const wind = target.wind;
       precipitation.update({
@@ -82,8 +84,8 @@ export function createWorldSkyEffects(
         windX: wind ? wind.dirX * wind.speedMps : 0,
         windZ: wind ? wind.dirZ * wind.speedMps : 0,
         timeSec,
-        rainMmH: target.precipitationMmH,
-        snowCmH: target.snowfallCmH,
+        rainMmH: target.precipitationMmH * precipitationShare,
+        snowCmH: target.snowfallCmH * precipitationShare,
         light: light.day,
       });
       tornadoes.update({ alerts, reference: eye, timeSec, dtSec, light: 0.4 + 0.6 * light.day });

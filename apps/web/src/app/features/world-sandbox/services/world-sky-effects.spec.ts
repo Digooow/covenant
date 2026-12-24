@@ -101,6 +101,20 @@ describe('efeitos do clima real', () => {
     expect(hemi.intensity).toBeCloseTo(LIGHT.fillIntensity + SKY_EFFECTS.FLASH_FILL, 6);
   });
 
+  it('fora de uma nuvem que chove não cai chuva, mesmo com chuva na previsão (MEL-71)', () => {
+    const { scene, effects } = setup();
+    effects.update({
+      target: target(),
+      alerts: [],
+      light: LIGHT,
+      eye: Vector3.Zero(),
+      nowMs: 0,
+      dtSec: 0.016,
+      precipitationShare: 0,
+    });
+    expect(scene.getMeshByName('world-rain')?.isVisible).toBe(false);
+  });
+
   it('com tempo limpo não põe neblina do clima e deixa a névoa padrão desligada (MEL-69)', () => {
     const { scene, effects } = setup();
     effects.update({

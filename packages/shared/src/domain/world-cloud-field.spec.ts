@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_FIELD, cloudDriftAt, cloudsInRegion } from './world-cloud-field';
+import {
+  CLOUD_FIELD,
+  type WorldCloud,
+  cloudDriftAt,
+  cloudsInRegion,
+  precipitationShareAt,
+} from './world-cloud-field';
 
 const COVER = { low: 0.5, mid: 0.2, high: 0.3 };
 const NOON = Date.UTC(2026, 11, 23, 15, 0, 0);
@@ -64,5 +70,38 @@ describe('campo de nuvens (MEL-71)', () => {
       cover: COVER,
     });
     expect(later).not.toEqual(before);
+  });
+
+  it('com céu fechado guarda nuvens de todas as camadas e para todos os lados', () => {
+    const full = { low: 1, mid: 1, high: 1 };
+    const clouds = cloudsInRegion({ centerX: 0, centerZ: 0, timeMs: NOON, cover: full });
+    const drift = cloudDriftAt(NOON);
+    const layers = new Set(clouds.map((cloud) => cloud.layer));
+    const north = clouds.filter((cloud) => cloud.frameZ > -drift.z).length;
+    const south = clouds.length - north;
+    expect(layers).toEqual(new Set(['low', 'mid', 'high']));
+    expect(clouds.length).toBeLessThanOrEqual(CLOUD_FIELD.MAX_CLOUDS);
+    expect(Math.min(north, south) / Math.max(north, south)).toBeGreaterThan(0.7);
+  });
+
+  it('só chove embaixo de nuvem baixa ou média e abaixo da base dela', () => {
+    const rainy: WorldCloud = {
+      frameX: 0,
+      frameZ: 0,
+      baseM: 1_500,
+      topM: 2_800,
+      radiusXM: 800,
+      radiusZM: 600,
+      layer: 'low',
+      seed: 0.3,
+      life: 1,
+    };
+    const cirrus: WorldCloud = { ...rainy, layer: 'high', baseM: 8_000, topM: 8_300 };
+    expect(precipitationShareAt([rainy], 0, 0, 20)).toBe(1);
+    expect(precipitationShareAt([rainy], 0, 0, 2_000)).toBe(0);
+    expect(precipitationShareAt([rainy], 900, 0, 20)).toBe(0);
+    expect(precipitationShareAt([rainy], 600, 0, 20)).toBeGreaterThan(0);
+    expect(precipitationShareAt([rainy], 600, 0, 20)).toBeLessThan(1);
+    expect(precipitationShareAt([cirrus], 0, 0, 20)).toBe(0);
   });
 });

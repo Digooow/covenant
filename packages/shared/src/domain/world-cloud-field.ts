@@ -141,33 +141,88 @@ export interface CloudRegionQuery {
   readonly radiusM?: number;
 }
 
-/** Nuvens em volta de um ponto, das baixas às altas, com a cobertura real de cada camada. */
+/** Parte do teto de nuvens de cada camada (as baixas são menores e mais numerosas). */
+const LAYER_BUDGET: Readonly<Record<CloudLayer, number>> = { low: 0.55, mid: 0.28, high: 0.17 };
+
+interface LayerSearch {
+  readonly rule: LayerRule;
+  readonly layerIndex: number;
+  readonly frameX: number;
+  readonly frameZ: number;
+  readonly radius: number;
+  readonly cover: number;
+  readonly timeS: number;
+}
+
+/** Nuvens de uma camada dentro do círculo, das mais perto para as mais longe, até a cota. */
+function layerClouds(search: LayerSearch): WorldCloud[] {
+  const { rule, frameX, frameZ } = search;
+  const span = Math.ceil(search.radius / rule.cellM);
+  const ox = Math.floor(frameX / rule.cellM);
+  const oz = Math.floor(frameZ / rule.cellM);
+  const found: { cloud: WorldCloud; distance: number }[] = [];
+  for (let dz = -span; dz <= span; dz += 1) {
+    for (let dx = -span; dx <= span; dx += 1) {
+      if (dx * dx + dz * dz > (span + 1) * (span + 1)) continue;
+      const cloud = cloudInCell({ ...search, cx: ox + dx, cz: oz + dz });
+      if (cloud) {
+        const distance = (cloud.frameX - frameX) ** 2 + (cloud.frameZ - frameZ) ** 2;
+        found.push({ cloud, distance });
+      }
+    }
+  }
+  const quota = Math.round(CLOUD_FIELD.MAX_CLOUDS * LAYER_BUDGET[rule.layer]);
+  found.sort((a, b) => a.distance - b.distance);
+  return found.slice(0, quota).map((item) => item.cloud);
+}
+
+/**
+ * Nuvens em volta de um ponto, das baixas às altas, com a cobertura real de cada camada. Cada
+ * camada tem a sua cota do teto e guarda as mais perto, para nenhum lado ficar sem nuvem.
+ */
 export function cloudsInRegion(query: CloudRegionQuery): WorldCloud[] {
   const drift = cloudDriftAt(query.timeMs);
   const frameX = query.centerX - drift.x;
   const frameZ = query.centerZ - drift.z;
   const radius = query.radiusM ?? CLOUD_FIELD.REGION_RADIUS_M;
-  const clouds: WorldCloud[] = [];
-  LAYER_RULES.forEach((rule, layerIndex) => {
+  return LAYER_RULES.flatMap((rule, layerIndex) => {
     const cover = Math.min(1, Math.max(0, query.cover[rule.layer]));
-    if (cover <= 0) return;
-    const span = Math.ceil(radius / rule.cellM);
-    const ox = Math.floor(frameX / rule.cellM);
-    const oz = Math.floor(frameZ / rule.cellM);
-    for (let dz = -span; dz <= span; dz += 1) {
-      for (let dx = -span; dx <= span; dx += 1) {
-        if (clouds.length >= CLOUD_FIELD.MAX_CLOUDS) return;
-        const cloud = cloudInCell({
-          rule,
-          layerIndex,
-          cx: ox + dx,
-          cz: oz + dz,
-          cover,
-          timeS: query.timeMs / 1000,
-        });
-        if (cloud) clouds.push(cloud);
-      }
-    }
+    if (cover <= 0) return [];
+    return layerClouds({
+      rule,
+      layerIndex,
+      frameX,
+      frameZ,
+      radius,
+      cover,
+      timeS: query.timeMs / 1000,
+    });
   });
-  return clouds;
+}
+
+/** Camadas que chovem: as baixas (cúmulo, nimbo) e as médias grossas. */
+const RAINY_LAYERS: ReadonlySet<CloudLayer> = new Set<CloudLayer>(['low', 'mid']);
+
+/**
+ * Quanto da chuva real cai neste ponto (0 a 1): só embaixo de uma nuvem que chove, mais forte
+ * no miolo e no meio da vida dela. Acima da base da nuvem não chove em volta de quem voa.
+ * `frameX/frameZ` estão no referencial das nuvens (posição no mundo menos `cloudDriftAt`).
+ */
+export function precipitationShareAt(
+  clouds: readonly WorldCloud[],
+  frameX: number,
+  frameZ: number,
+  altitudeM: number,
+): number {
+  let share = 0;
+  for (const cloud of clouds) {
+    if (!RAINY_LAYERS.has(cloud.layer) || altitudeM >= cloud.baseM) continue;
+    const dx = (frameX - cloud.frameX) / cloud.radiusXM;
+    const dz = (frameZ - cloud.frameZ) / cloud.radiusZM;
+    const reach = Math.sqrt(dx * dx + dz * dz);
+    if (reach >= 1) continue;
+    const core = 1 - Math.max(0, (reach - 0.55) / 0.45);
+    share = Math.max(share, core * core * Math.min(1, cloud.life * 1.6));
+  }
+  return share;
 }

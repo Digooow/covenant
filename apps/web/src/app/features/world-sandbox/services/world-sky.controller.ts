@@ -259,7 +259,15 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
       layers.atmosphere.refreshAir(eye, lightDirs(astro), layers.effects.weather());
     }
     drawSky(layers, astro, target, { eye, nowMs });
-    layers.effects.update({ target, alerts: feed.alerts(), light: astro.light, eye, nowMs, dtSec });
+    layers.effects.update({
+      target,
+      alerts: feed.alerts(),
+      light: astro.light,
+      eye,
+      nowMs,
+      dtSec,
+      precipitationShare: layers.clouds.precipitationShare(eye, nowMs),
+    });
   });
 
   const dispose = (): void => {

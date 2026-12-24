@@ -14,6 +14,7 @@ import {
   type WorldCloud,
   cloudDriftAt,
   cloudsInRegion,
+  precipitationShareAt,
 } from '@covenant/shared';
 import type { AtmosphereLuts } from './world-atmosphere-luts.view';
 import {
@@ -107,6 +108,8 @@ export interface CloudsFrame {
 export interface WorldClouds {
   readonly mesh: Mesh;
   readonly update: (frame: CloudsFrame) => void;
+  /** Quanto da chuva real cai onde a câmera está: só embaixo de nuvem que chove (0 a 1). */
+  readonly precipitationShare: (eye: Vector3, nowMs: number) => number;
   readonly dispose: () => void;
 }
 
@@ -176,8 +179,13 @@ export function createWorldClouds(
   });
   let lastRefreshMs = Number.NEGATIVE_INFINITY;
   let lastCover: CloudCover | null = null;
+  let current: readonly WorldCloud[] = [];
   return {
     mesh,
+    precipitationShare: (eye, nowMs) => {
+      const offset = cloudDriftAt(nowMs);
+      return precipitationShareAt(current, eye.x - offset.x, eye.z - offset.z, eye.y);
+    },
     update: ({ eye, nowMs, cover, flash }) => {
       const offset = cloudDriftAt(nowMs);
       material.setVector2('cloudDrift', drift.set(offset.x, offset.z));
@@ -190,6 +198,7 @@ export function createWorldClouds(
         eye.x - offset.x,
         eye.z - offset.z,
       );
+      current = clouds;
       const buffers = cloudInstanceBuffers(clouds);
       mesh.thinInstanceSetBuffer('matrix', buffers.matrices, 16, false);
       mesh.thinInstanceSetBuffer('cloudData', buffers.data, 4, false);

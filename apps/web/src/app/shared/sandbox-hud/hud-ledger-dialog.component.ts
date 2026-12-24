@@ -16,6 +16,14 @@ const CATEGORY_LABELS: Readonly<Record<HudInventoryItem['category'], string>> = 
   outfit: 'Traje',
   survival: 'Sobrevivência',
   tool: 'Ferramenta',
+  materialBruto: 'Material bruto',
+  materialRefinado: 'Material refinado',
+  ferramenta: 'Ferramenta',
+  arma: 'Arma',
+  vestimenta: 'Vestimenta',
+  consumivel: 'Consumível',
+  semente: 'Semente',
+  especial: 'Especial',
 };
 
 const LEDGER_TABS: ReadonlyArray<readonly [HudLedgerTab, string]> = [

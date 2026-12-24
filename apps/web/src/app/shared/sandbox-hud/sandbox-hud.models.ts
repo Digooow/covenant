@@ -1,4 +1,4 @@
-import type { CharacterStarterItem, CharacterVitalsState } from '@covenant/shared';
+import type { CharacterStarterItem, CharacterVitalsState, ItemCategory } from '@covenant/shared';
 
 export const HUD_HOTBAR_SLOT_COUNT = 8;
 export const HUD_SURVIVAL_WARNING_THRESHOLD = 30;
@@ -6,7 +6,8 @@ export const HUD_SURVIVAL_WARNING_THRESHOLD = 30;
 export type HudLedgerTab = 'inventory' | 'journal';
 export type HudVitalTone = 'hp' | 'stamina' | 'mana';
 export type HudSurvivalTone = 'hunger' | 'thirst' | 'fatigue';
-export type HudItemCategory = CharacterStarterItem['category'];
+/** Categorias do kit da ficha (modo solo) e do inventário salvo no servidor. */
+export type HudItemCategory = CharacterStarterItem['category'] | ItemCategory;
 
 export interface HudInventoryItem {
   readonly key: string;

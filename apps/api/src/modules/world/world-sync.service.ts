@@ -28,11 +28,13 @@ import {
   readWorldJoinInputs,
 } from './world-sync-appearance.util';
 import {
+  connectionPositionOf,
   createWorldSyncConnection,
   flushMovePersistence,
   hasAnotherConnectionOnMap,
   isWorldConnectionRateLimited,
   leaveWorldPresence,
+  markTeleportedConnection,
   persistWorldPresence,
   saveLastPositionSafe,
 } from './world-sync-connection.util';
@@ -40,12 +42,14 @@ import { WorldLastPositionStore } from './world-last-position.store';
 import { WorldPresenceStore } from './world-presence.store';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
 import type {
+  WorldConnectionPosition,
   WorldMoveOutcome,
   WorldSyncConnection,
   WorldTeleportOutcome,
 } from './world-sync.types';
 
 export type {
+  WorldConnectionPosition,
   WorldMoveOutcome,
   WorldTeleportOutcome,
 } from './world-sync.types';
@@ -205,16 +209,13 @@ export class WorldSyncService {
       nowMs,
     );
     const { seq, position } = connection.anchor;
-    connection.lastYawRad = 0;
-    connection.lastLocomotion = 'idle';
+    markTeleportedConnection(connection, nowMs);
     const state = avatarStateOf(
       connection.account,
       { mapId: request.mapId, seq, position, yawRad: 0, locomotion: 'idle' },
       nowMs,
       connection.appearance,
     );
-    connection.lastPersistMs = nowMs;
-    connection.lastPositionSavedMs = nowMs;
     await this.persistPresence(connectionId, state, nowMs);
     await saveLastPositionSafe({
       save: this.persistLastPosition,
@@ -258,8 +259,13 @@ export class WorldSyncService {
       mapId,
       nowMs,
       hasLocalOther,
-      onError: (operation, error) => this.logPresenceFailure(operation, error),
+      onError: this.onPresenceError,
     });
+  }
+
+  /** Posição autoritativa da conexão, para checagens de alcance (criação, coleta). */
+  positionOf(connectionId: string): WorldConnectionPosition | null {
+    return connectionPositionOf(this.connections.get(connectionId));
   }
 
   updateAppearance(
@@ -279,7 +285,14 @@ export class WorldSyncService {
   }
 
   private readonly onPresenceError = (operation: string, error: unknown) =>
-    this.logPresenceFailure(operation, error);
+    this.logger.emitEvent(
+      'warn',
+      `World presence ${operation} failed: ${formatUnknownError(error)}`,
+      {
+        context: WorldSyncService.name,
+        errorCode: 'WORLD_PRESENCE_REDIS_ERROR',
+      },
+    );
   private readonly persistLastPosition = (
     mapId: WorldMapId,
     accountId: string,
@@ -299,16 +312,5 @@ export class WorldSyncService {
       nowMs,
       onError: this.onPresenceError,
     });
-  }
-
-  private logPresenceFailure(operation: string, error: unknown): void {
-    this.logger.emitEvent(
-      'warn',
-      `World presence ${operation} failed: ${formatUnknownError(error)}`,
-      {
-        context: WorldSyncService.name,
-        errorCode: 'WORLD_PRESENCE_REDIS_ERROR',
-      },
-    );
   }
 }

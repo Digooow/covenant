@@ -22,12 +22,15 @@ export interface InventoryEntry {
   /** `null` para itens empilháveis, que não têm durabilidade. */
   readonly durability: number | null;
   readonly slotIndex: number;
+  /** Personagem que criou o item único (assinatura do artesão). */
+  readonly creatorCharacterId?: string | null;
 }
 
 export interface InventoryGrant {
   readonly itemKey: string;
   readonly quantity: number;
   readonly quality: number;
+  readonly creatorCharacterId?: string | null;
 }
 
 export type InventoryAddResult =
@@ -95,6 +98,7 @@ export function addItemToInventory(
       quality,
       durability: stackable ? null : item.durabilityMax,
       slotIndex,
+      creatorCharacterId: stackable ? null : (grant.creatorCharacterId ?? null),
     });
     remaining -= amount;
   }

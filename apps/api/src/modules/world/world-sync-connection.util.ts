@@ -9,7 +9,10 @@ import {
 } from '@covenant/shared';
 import type { WorldPresenceStore } from './world-presence.store';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
-import type { WorldSyncConnection } from './world-sync.types';
+import type {
+  WorldConnectionPosition,
+  WorldSyncConnection,
+} from './world-sync.types';
 
 export const WORLD_RATE_WINDOW_MS = 1_000;
 export const APPEARANCE_SYNC_COOLDOWN_MS = 1_500;
@@ -272,4 +275,27 @@ export async function leaveWorldPresence(params: {
   return params.hasLocalOther || !removedLastInRedis
     ? null
     : { accountId: params.accountId, mapId: params.mapId };
+}
+
+export function connectionPositionOf(
+  connection: WorldSyncConnection | undefined,
+): WorldConnectionPosition | null {
+  if (!connection) return null;
+  return {
+    accountId: connection.account.accountId,
+    mapId: connection.mapId,
+    layout: connection.layout,
+    position: { ...connection.anchor.position },
+  };
+}
+
+/** Teleporte para parado e já grava presença e última posição no mesmo instante. */
+export function markTeleportedConnection(
+  connection: WorldSyncConnection,
+  nowMs: number,
+): void {
+  connection.lastYawRad = 0;
+  connection.lastLocomotion = 'idle';
+  connection.lastPersistMs = nowMs;
+  connection.lastPositionSavedMs = nowMs;
 }

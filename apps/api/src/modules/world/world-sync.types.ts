@@ -7,6 +7,7 @@ import type {
   WorldMapLayout,
   WorldMoveCorrection,
   WorldTeleported,
+  WorldVector3,
 } from '@covenant/shared';
 import type { WorldSocketAccount } from './world-socket-session.resolver';
 
@@ -41,3 +42,10 @@ export type WorldTeleportOutcome =
       readonly state: WorldAvatarState;
       readonly arrival: WorldTeleported;
     };
+
+export interface WorldConnectionPosition {
+  readonly accountId: string;
+  readonly mapId: WorldMapId;
+  readonly layout: WorldMapLayout;
+  readonly position: WorldVector3;
+}

@@ -1,4 +1,5 @@
 import {
+  type CharacterInventoryResponse,
   type CharacterKitLook,
   type CharacterSheet,
   type CharacterVitalsState,
@@ -66,6 +67,22 @@ export function toHudInventoryItems(
     category: i.category,
     quantity: i.quantity,
     weightKg: i.weightKg,
+  }));
+}
+
+/**
+ * Mochila salva no servidor no formato do HUD. O HUD soma o peso por linha,
+ * então cada linha leva o peso da pilha inteira.
+ */
+export function toHudInventoryFromServer(
+  inventory: CharacterInventoryResponse,
+): readonly HudInventoryItem[] {
+  return inventory.items.map((item) => ({
+    key: item.id,
+    name: item.name,
+    category: item.category,
+    quantity: item.quantity,
+    weightKg: Number((item.weightKg * item.quantity).toFixed(3)),
   }));
 }
 

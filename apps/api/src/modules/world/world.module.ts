@@ -28,6 +28,6 @@ import { WorldGateway } from './world.gateway';
     WorldLastPositionStore,
     WorldSocketSessionResolver,
   ],
-  exports: [WorldGateway, WEBSOCKET_EDGE_POLICY],
+  exports: [WorldGateway, WorldSyncService, WEBSOCKET_EDGE_POLICY],
 })
 export class WorldModule {}

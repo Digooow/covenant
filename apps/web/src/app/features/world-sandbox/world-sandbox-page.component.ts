@@ -33,11 +33,11 @@ import {
   type LiveStamina,
   SYNC_STATUS_LABELS,
   toActiveCharacterSync,
-  toHudInventoryItems,
   toHudVitals,
   withLiveStamina,
   worldJournalEntries,
 } from './world-sandbox-hud.mappers';
+import { injectHudInventoryItems } from './world-sandbox-hud-inventory';
 import { createWorldLoadingState, mountWorldSandboxController } from './world-sandbox-mount.util';
 import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
 import { WorldCreatorToolsComponent } from './free-flight/world-creator-tools.component';
@@ -102,9 +102,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private readonly baseVitals = computed(() => toHudVitals(this.roster.activeCharacter()?.vitals));
   private readonly liveStamina = signal<LiveStamina | null>(null);
   readonly hudVitals = computed(() => withLiveStamina(this.baseVitals(), this.liveStamina()));
-  readonly hudItems = computed(() =>
-    toHudInventoryItems(this.roster.activeCharacter()?.starterKit),
-  );
+  readonly hudItems = injectHudInventoryItems();
   readonly hudJournal = computed(() =>
     worldJournalEntries({
       active: this.roster.activeCharacter(),

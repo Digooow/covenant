@@ -102,6 +102,7 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
         `mfa_fail:${ACCOUNT_ID}`,
         `account_delete_fail:${ACCOUNT_ID}`,
         `combat:match:${ACCOUNT_ID}`,
+        `craft:pending:${ACCOUNT_ID}`,
       ]),
     );
     expect(

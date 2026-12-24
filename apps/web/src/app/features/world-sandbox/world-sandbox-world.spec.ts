@@ -20,7 +20,11 @@ import {
   stickToMoveInput,
 } from './services/world-touch-input.store';
 import { WorldTouchControlsComponent } from './touch-controls/world-touch-controls.component';
-import { DEFAULT_SANDBOX_VITALS, toHudVitals } from './world-sandbox-hud.mappers';
+import {
+  DEFAULT_SANDBOX_VITALS,
+  toHudInventoryFromServer,
+  toHudVitals,
+} from './world-sandbox-hud.mappers';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
@@ -182,5 +186,41 @@ describe('WorldSyncStore spawn', () => {
 describe('World sandbox HUD mappers', () => {
   it('falls back to default vitals without an active character', () => {
     expect(toHudVitals(undefined)).toBe(DEFAULT_SANDBOX_VITALS);
+  });
+
+  it('maps the saved backpack with the whole stack weight per line', () => {
+    const items = toHudInventoryFromServer({
+      characterId: '660e8400-e29b-41d4-a716-446655440000',
+      slotCount: 40,
+      loadKg: 4.5,
+      capacityKg: 45,
+      version: 2,
+      items: [
+        {
+          id: '880e8400-e29b-41d4-a716-446655440000',
+          itemKey: 'pedra',
+          name: 'Pedra',
+          category: 'materialBruto',
+          rarity: 'comum',
+          quantity: 3,
+          quality: 25,
+          qualityBand: 'bom',
+          durability: null,
+          durabilityMax: 0,
+          weightKg: 1.5,
+          slotIndex: 0,
+          equippedSlot: null,
+        },
+      ],
+    });
+    expect(items).toEqual([
+      {
+        key: '880e8400-e29b-41d4-a716-446655440000',
+        name: 'Pedra',
+        category: 'materialBruto',
+        quantity: 3,
+        weightKg: 4.5,
+      },
+    ]);
   });
 });

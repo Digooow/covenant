@@ -20,6 +20,7 @@ export * from './domain/soundtrack-scenarios';
 export * from './domain/soundtrack-selection';
 export * from './schemas/character.schemas';
 export * from './schemas/inventory.schemas';
+export * from './schemas/crafting.schemas';
 export * from './schemas/devkit-agent.schemas';
 export * from './domain/book-moderation';
 export * from './domain/book-rules';

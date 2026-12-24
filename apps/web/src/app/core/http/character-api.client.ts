@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
   type AllocateAttributesInput,
+  type CharacterInventoryResponse,
+  CharacterInventoryResponseSchema,
   type CharacterListResponse,
   CharacterListResponseSchema,
   type CharacterSheet,
@@ -54,5 +56,12 @@ export class CharacterApiClient {
     return this.http
       .patch<unknown>(`/api/v1/characters/${encodeURIComponent(characterId)}/appearance`, input)
       .pipe(map((raw) => CharacterSheetSchema.parse(raw)));
+  }
+
+  /** Mochila salva no servidor (o kit inicial é entregue na primeira leitura). */
+  getInventory(characterId: string): Observable<CharacterInventoryResponse> {
+    return this.http
+      .get<unknown>(`/api/v1/characters/${encodeURIComponent(characterId)}/inventory`)
+      .pipe(map((raw) => CharacterInventoryResponseSchema.parse(raw)));
   }
 }

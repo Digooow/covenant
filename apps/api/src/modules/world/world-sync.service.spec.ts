@@ -123,6 +123,17 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     expect(presence.upsert).toHaveBeenCalledTimes(1);
   });
 
+  it('exposes the authoritative position of a joined connection for reach checks', async () => {
+    const { service } = createService();
+    expect(service.positionOf('socket-1')).toBeNull();
+    const { spawn } = await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    expect(service.positionOf('socket-1')).toMatchObject({
+      accountId: ACCOUNT.accountId,
+      mapId: MAP_ID,
+      position: spawn.position,
+    });
+  });
+
   it('ignores moves before join, for another map, and replayed sequences', async () => {
     const { service } = createService();
     expect(await service.move('socket-1', buildIntent(1, 0), 0)).toEqual({

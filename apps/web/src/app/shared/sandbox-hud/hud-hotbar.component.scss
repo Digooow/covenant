@@ -65,15 +65,19 @@
   box-shadow: var(--game-hud-slot-active-glow);
 }
 
-.hud-slot[data-category='outfit'] {
+.hud-slot[data-category='outfit'],
+.hud-slot[data-category='vestimenta'] {
   --hud-slot-accent: var(--game-sapphire);
 }
 
-.hud-slot[data-category='survival'] {
+.hud-slot[data-category='survival'],
+.hud-slot[data-category='consumivel'] {
   --hud-slot-accent: var(--game-emerald);
 }
 
-.hud-slot[data-category='tool'] {
+.hud-slot[data-category='tool'],
+.hud-slot[data-category='ferramenta'],
+.hud-slot[data-category='arma'] {
   --hud-slot-accent: var(--game-amber);
 }
 

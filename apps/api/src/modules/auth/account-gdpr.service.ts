@@ -19,6 +19,7 @@ import { StructuredLoggerService } from '../../common/telemetry/structured-logge
 import { RedisService } from '../../infra/redis.service';
 import { S3ObjectStorageAdapter } from '../../infra/s3-object-storage.adapter';
 import { combatMatchKey } from '../combat/combat-match.store';
+import { craftPendingKey } from '../crafting/crafting-pending.store';
 import { devkitBudgetKey } from '../devkit-agent/devkit-agent-security.service';
 import { buildLastPositionKey } from '../world/world-last-position.store';
 import {
@@ -244,6 +245,7 @@ export class AccountGdprService {
       mfaFailKey(accountId),
       accountDeleteFailKey(accountId),
       combatMatchKey(accountId),
+      craftPendingKey(accountId),
       // O orçamento do Devkit vive 24 h: a chave de ontem ainda pode existir.
       devkitBudgetKey(accountId, new Date(now)),
       devkitBudgetKey(accountId, new Date(now - DAY_MS)),

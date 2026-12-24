@@ -82,6 +82,8 @@ Coincide com a tabela de ferramenta mínima de [lifeskills-e-coleta.md](lifeskil
 4. No fim de cada vez: tira os materiais, cria o item, aplica XP (`applySkillTrainingAction`) e grava no Postgres imediatamente (regra de [itens-e-inventario.md](itens-e-inventario.md) §9).
 5. Eventos: `craft:progress`, `craft:done` (item, qualidade, obra-prima), `craft:cancelled`.
 
+> **Como está no código (2026-12-24, `MEL-46`):** primeira versão em duas fases, sem estado no processo. `craft:start` confere receita, alcance (posição autoritativa da conexão; fogueira e bancada simples são portáteis, as outras ficam num anel de 10 m em volta da praça) e materiais, e guarda a fila no Redis. Os materiais saem só no `craft:collect`, depois do tempo da fila, sempre os de maior qualidade (o cliente ainda não escolhe entradas). Se algo sumiu da mochila nesse meio tempo, a fila é descartada sem criar nada. A sorte e a obra-prima são sorteadas por item da fila; a mochila, a assinatura dos itens únicos e o XP (com cascata para as skills pai) entram numa transação só, protegida pela versão do inventário. Ainda não existem `craft:progress`, a interrupção por afastamento ou combate e o bônus das estações de jogador.
+
 ## Fórmulas
 
 | Variável | Significado | Unidade | Faixa |

@@ -8,9 +8,11 @@ import {
   WORLD_RATE_WINDOW_MS,
   claimLastPositionSaveSlot,
   claimPresencePersistSlot,
+  connectionPositionOf,
   createWorldSyncConnection,
   hasAnotherConnectionOnMap,
   isWorldConnectionRateLimited,
+  markTeleportedConnection,
 } from './world-sync-connection.util';
 
 const account: WorldSocketAccount = {
@@ -78,5 +80,29 @@ describe('world-sync-connection.util', () => {
     expect(hasAnotherConnectionOnMap(connections, 'acc-1', mapId)).toBe(true);
     expect(hasAnotherConnectionOnMap(connections, 'acc-2', mapId)).toBe(false);
     expect(hasAnotherConnectionOnMap([], 'acc-1', mapId)).toBe(false);
+  });
+
+  it('expõe a posição autoritativa como cópia, ou null sem conexão', () => {
+    const connection = connectionAt(0);
+    const where = connectionPositionOf(connection);
+    expect(where).toMatchObject({
+      accountId: 'acc-1',
+      mapId,
+      position: { x: 1, y: 0, z: 2 },
+    });
+    if (where) (where.position as { x: number }).x = 99;
+    expect(connection.anchor.position.x).toBe(1);
+    expect(connectionPositionOf(undefined)).toBeNull();
+  });
+
+  it('marca o teleporte como parado e já gravado', () => {
+    const connection = connectionAt(0);
+    connection.lastLocomotion = 'run';
+    connection.lastYawRad = 1.2;
+    markTeleportedConnection(connection, 900);
+    expect(connection.lastLocomotion).toBe('idle');
+    expect(connection.lastYawRad).toBe(0);
+    expect(connection.lastPersistMs).toBe(900);
+    expect(connection.lastPositionSavedMs).toBe(900);
   });
 });

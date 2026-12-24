@@ -108,6 +108,19 @@ describe('CharacterApiClient', () => {
     await patchPromise;
   });
 
+  it('reads the saved inventory with encoded id and validates the response', async () => {
+    const promise = firstValueFrom(client.getInventory('a/b'));
+    httpMock.expectOne('/api/v1/characters/a%2Fb/inventory').flush({
+      characterId: '660e8400-e29b-41d4-a716-446655440000',
+      slotCount: 40,
+      loadKg: 0,
+      capacityKg: 45,
+      version: 0,
+      items: [],
+    });
+    await expect(promise).resolves.toMatchObject({ slotCount: 40, items: [] });
+  });
+
   it('creates character and rejects malformed payloads at Zod boundary', async () => {
     const sheet = sampleSheet();
     const input = {

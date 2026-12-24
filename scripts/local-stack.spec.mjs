@@ -4,6 +4,7 @@ import {
   LOCAL_PORTS,
   buildLocalEnv,
   fillEnvTemplate,
+  findBusyPorts,
   isLocalDatabaseUrl,
   needsShell,
   parseEnvFile,
@@ -36,26 +37,35 @@ describe('local-stack', () => {
     assert.equal(isLocalDatabaseUrl('não é url'), false);
   });
 
-  it('aponta API e Prisma para o Docker mesmo com Neon no .env', () => {
+  it('aponta API e Prisma para o Docker sem senha, mesmo com Neon e outra senha no .env', () => {
     const env = buildLocalEnv(
       new Map([
-        ['POSTGRES_USER', 'covenant'],
-        ['POSTGRES_PASSWORD', 's@nha'],
-        ['POSTGRES_DB', 'covenant'],
+        ['POSTGRES_PASSWORD', 'outra'],
         ['DATABASE_URL', 'postgresql://ep-x.sa-east-1.aws.neon.tech/db'],
       ]),
     );
     assert.equal(
       env.DATABASE_URL,
-      `postgresql://covenant:s%40nha@127.0.0.1:${LOCAL_PORTS.POSTGRES_PORT}/covenant?schema=public`,
+      `postgresql://covenant@127.0.0.1:${LOCAL_PORTS.POSTGRES_PORT}/covenant?schema=public`,
     );
     assert.equal(env.DATABASE_URL_UNPOOLED, env.DATABASE_URL);
+    assert.equal(env.POSTGRES_USER, 'covenant');
+    assert.equal(env.POSTGRES_DB, 'covenant');
     assert.equal(env.REDIS_URL, `redis://127.0.0.1:${LOCAL_PORTS.REDIS_PORT}`);
     assert.equal(env.API_PORT, String(LOCAL_PORTS.API_PORT));
   });
 
-  it('não usa as portas que o CI ocupa no runner do mesmo PC', () => {
-    const ciPorts = new Set([3000, 4200, 5432, 6379, 9000, 19092]);
+  it('aponta só as portas ocupadas dos serviços que ainda não estão de pé', async () => {
+    const taken = new Set([LOCAL_PORTS.POSTGRES_PORT, LOCAL_PORTS.REDIS_PORT]);
+    const probe = (port) => Promise.resolve(taken.has(port));
+    assert.deepEqual(await findBusyPorts(['postgres', 'mailpit'], probe), [
+      LOCAL_PORTS.POSTGRES_PORT,
+    ]);
+    assert.deepEqual(await findBusyPorts([], probe), []);
+  });
+
+  it('não usa as portas do CI no runner do mesmo PC nem a do Postgres do infra:up', () => {
+    const ciPorts = new Set([3000, 4200, 5432, 5433, 6379, 9000, 19092]);
     const clashes = Object.values(LOCAL_PORTS).filter((port) => ciPorts.has(port));
     assert.deepEqual(clashes, []);
   });

@@ -9,6 +9,7 @@
   "scripts": {
     "local": "node scripts/local-stack.mjs",
     "local:down": "node scripts/local-stack.mjs down",
+    "local:reset": "node scripts/local-stack.mjs reset",
     "infra:up": "docker compose --env-file .env -f infra/docker/docker-compose.yml up -d",
     "infra:down": "docker compose --env-file .env -f infra/docker/docker-compose.yml down",
     "infra:datadog:up": "docker compose --env-file .env -f infra/docker/docker-compose.yml --profile datadog up -d",

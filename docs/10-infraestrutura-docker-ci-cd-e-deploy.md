@@ -9,15 +9,16 @@ Para jogar e testar sem gastar o Neon nem esperar deploy, [`scripts/local-stack.
 ```bash
 npm ci            # uma vez, ou depois de mudar dependências
 npm run local     # Docker + migrações + API (:3100) + web (:4300); Ctrl+C para a API e a web
-npm run local:down  # para os contêineres (os dados do Postgres ficam no volume pg_data)
+npm run local:down  # para os contêineres (os dados ficam nos volumes covenant-local_*)
+npm run local:reset # apaga só os contêineres e volumes do modo local
 ```
 
 - Cria o `.env` a partir do `.env.example` se ele não existir, trocando cada `TROQUE_*` por um segredo local aleatório.
-- Sobe só o necessário para o jogo (`postgres`, `redis`, `redpanda`, `minio` + `minio-init`, `mailpit`), sem a pilha de observabilidade, e espera os `healthcheck`.
-- **Nunca toca no Neon:** a API e o Prisma recebem `DATABASE_URL`/`DATABASE_URL_UNPOOLED` montadas com `127.0.0.1:5433` e os dados `POSTGRES_*` do `.env`, por variável de ambiente (que vence `.env` e `.env.local`). Se o `.env` apontar para um banco remoto, o script avisa e ignora.
+- Sobe só o necessário para o jogo (`postgres`, `redis`, `redpanda`, `minio` + `minio-init`, `mailpit`), sem a pilha de observabilidade, e espera os `healthcheck`. Usa projeto Compose próprio (`covenant-local`) com [`docker-compose.local.yml`](../infra/docker/docker-compose.local.yml): contêineres `covenant-local-*` e volumes `covenant-local_*`, separados do `npm run infra:up`. O Postgres desse projeto é criado com `POSTGRES_HOST_AUTH_METHOD=trust` (porta só em `127.0.0.1`), então a URL vai sem senha e nenhum `.env` ou cópia do repo (worktree) dá `P1000`; antes era o volume de um `infra:up` antigo, criado com outra senha. Antes de subir, o script confere se outro programa ocupa as portas dos serviços parados e para com o comando `docker ps --filter publish=<porta>` para achar quem é.
+- **Nunca toca no Neon:** a API e o Prisma recebem `DATABASE_URL`/`DATABASE_URL_UNPOOLED` montadas com `covenant@127.0.0.1:5434/covenant`, por variável de ambiente (que vence `.env` e `.env.local`). Se o `.env` apontar para um banco remoto, o script avisa e ignora.
 - Roda `build:shared`, `build:mcp`, `prisma generate` e `prisma migrate deploy` no Postgres local, depois `nest start --watch` e `ng serve --proxy-config proxy.local.json` ([`apps/web/proxy.local.json`](../apps/web/proxy.local.json)).
-- Portas próprias, fora das que o CI ocupa no runner do mesmo PC (`3000`, `4200`, `5432`, `6379`, `9000`, `19092`): Postgres `5433`, Redis `6380`, Redpanda `19093/18083`, MinIO `9010/9011`, Mailpit `1026` (SMTP) e `8026` (e-mails em <http://127.0.0.1:8026>), API `3100` e web `4300`. Abra o jogo em <http://127.0.0.1:4300>. Testes em [`scripts/local-stack.spec.mjs`](../scripts/local-stack.spec.mjs) (`npm run test:quality-gates`).
-- Precisa do Docker Desktop aberto (no Windows ele não abre sozinho depois de reiniciar); sem ele o script para com o aviso.
+- Portas próprias, fora das que o CI ocupa no runner do mesmo PC (`3000`, `4200`, `5432`, `6379`, `9000`, `19092`): Postgres `5434` (fora da `5433` do `infra:up`), Redis `6380`, Redpanda `19093/18083`, MinIO `9010/9011`, Mailpit `1026` (SMTP) e `8026` (e-mails em <http://127.0.0.1:8026>), API `3100` e web `4300`. Abra o jogo em <http://127.0.0.1:4300>. Testes em [`scripts/local-stack.spec.mjs`](../scripts/local-stack.spec.mjs) (`npm run test:quality-gates`).
+- Precisa do Docker Desktop aberto (no Windows ele não abre sozinho depois de reiniciar); sem ele o script para com o aviso. No Windows o `docker.exe` roda sem shell (`needsShell`), porque o cmd quebrava o caminho em `C:\Program Files`.
 
 1. Copie `.env.example` para `.env` na raiz do repositório (arquivo ignorado pelo Git — **nunca versione senhas reais** nem deixe segredos hardcoded no YAML).
 2. Suba toda a infraestrutura distribuída com verificações de saúde (`healthcheck`) em um único comando:

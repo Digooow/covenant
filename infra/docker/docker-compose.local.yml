@@ -1,0 +1,20 @@
+# Nomes próprios para o `npm run local` (scripts/local-stack.mjs, projeto Compose `covenant-local`).
+# Junto com o projeto separado, os volumes viram `covenant-local_*`: o banco do modo local não
+# divide dados nem senha com o `npm run infra:up` (projeto `docker`) nem com outra cópia do repo.
+# O Postgres local aceita conexão sem senha (`trust`, gravado no pg_hba só ao criar o volume):
+# a porta fica presa em 127.0.0.1 e a senha do `.env` muda a cada cópia do repo.
+services:
+  postgres:
+    container_name: covenant-local-postgres
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+  redis:
+    container_name: covenant-local-redis
+  redpanda:
+    container_name: covenant-local-redpanda
+  minio:
+    container_name: covenant-local-minio
+  minio-init:
+    container_name: covenant-local-minio-init
+  mailpit:
+    container_name: covenant-local-mailpit

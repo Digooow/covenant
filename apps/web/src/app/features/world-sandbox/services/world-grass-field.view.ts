@@ -11,6 +11,7 @@ import {
   type GrassRing,
   type WantedTile,
   createGrassRings,
+  isWantedTile,
   wantedTiles,
 } from './world-grass-rings.view';
 import { drainSectorPool } from './world-grass-sector-buffers';
@@ -76,7 +77,7 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
       Math.hypot(x - (cached.scanX ?? Number.NaN), z - (cached.scanZ ?? Number.NaN)) <
         ringRescanM(ring)
     ) {
-      return cached;
+      return cached.fresh === false ? cached : { ...cached, fresh: false };
     }
     changed = true;
     return {
@@ -84,6 +85,7 @@ function refreshWanted(state: GrassFieldState, x: number, z: number): boolean {
       entries: wantedTiles(ring, x, z, GRASS_STREAMING.CORNER_SHARE),
       scanX: x,
       scanZ: z,
+      fresh: true,
     };
   });
   if (!changed) return false;
@@ -117,9 +119,24 @@ function grassReadiness(state: GrassFieldState): { done: number; total: number }
   return { done: Math.min(shown, Math.max(0, total - 1)), total: Math.max(total, 1) };
 }
 
+/**
+ * Pede aos workers os ladrilhos que faltam só nos anéis que remontaram a lista neste quadro: voando
+ * rápido, os anéis de ladrilho pequeno remontam quase todo quadro, e antes os milhares de
+ * ladrilhos dos anéis parados também eram conferidos um a um (~22% do quadro no x32).
+ */
 function enqueueGrassTiles(state: GrassFieldState, activePool: WorldGenPool): void {
-  for (const { ring, entries } of state.cachedWanted) {
+  const scans = (state.enqueuedScans ??= new Map());
+  for (const { ring, entries, fresh, scanX, scanZ } of state.cachedWanted) {
+    if (fresh === false) continue;
+    const before = scans.get(ring);
+    if (scanX !== undefined && scanZ !== undefined) scans.set(ring, { x: scanX, z: scanZ });
     for (const entry of entries) {
+      if (
+        before &&
+        isWantedTile(ring, entry.tile, before.x, before.z, GRASS_STREAMING.CORNER_SHARE)
+      ) {
+        continue;
+      }
       if (state.tiles.has(entry.key) || state.pending.has(entry.key)) continue;
       const priority = GRASS_STREAMING.GRASS_PRIORITY_BASE + ring.ringIndex * 40 + entry.distance;
       const cancel = activePool.enqueueGrassTile(

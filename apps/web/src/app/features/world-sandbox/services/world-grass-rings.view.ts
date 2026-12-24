@@ -264,6 +264,29 @@ export function wantedTiles(
     .map((entry) => ({ ...entry, key: `${ring.name}:${entry.key}` }));
 }
 
+/**
+ * O ladrilho estaria na lista de `wantedTiles(ring, x, z, cornerShare)`? Mesma conta, sem montar a
+ * lista: serve para pedir aos workers só os ladrilhos que entraram desde a última varredura.
+ */
+export function isWantedTile(
+  ring: GrassRing,
+  tile: TileKey,
+  x: number,
+  z: number,
+  cornerShare: number,
+): boolean {
+  const { tileM } = ring.profile.grid;
+  const radiusM = ring.profile.radiusM;
+  if (tile.tx < Math.floor((x - radiusM) / tileM) || tile.tx > Math.floor((x + radiusM) / tileM)) {
+    return false;
+  }
+  if (tile.tz < Math.floor((z - radiusM) / tileM) || tile.tz > Math.floor((z + radiusM) / tileM)) {
+    return false;
+  }
+  const distance = Math.hypot((tile.tx + 0.5) * tileM - x, (tile.tz + 0.5) * tileM - z);
+  return distance <= radiusM + tileM && distance + tileM * cornerShare >= ring.innerM;
+}
+
 export function sectorKeyFor(ringName: GrassRingName, tile: TileKey, sectorTiles: number): string {
   return `${ringName}:${Math.floor(tile.tx / sectorTiles)},${Math.floor(tile.tz / sectorTiles)}`;
 }

@@ -7,12 +7,13 @@ import {
 } from './world-atlas-map.model';
 
 addEventListener('message', (event: MessageEvent<AtlasMapPaintRequest>) => {
-  const { mapId, view, fromPixel } = event.data;
+  const { mapId, view, fromPixel, toPixel } = event.data;
   const raster = new AtlasMapRaster(getWorldMapLayout(mapId), view);
   raster.skipTo(fromPixel);
-  while (!raster.done) {
+  const end = Math.min(toPixel ?? raster.totalPixels, raster.totalPixels);
+  while (raster.paintedPixels < end) {
     const start = raster.paintedPixels;
-    raster.paintPixels(ATLAS_MAP_CONFIG.WORKER_SLICE_PIXELS);
+    raster.paintPixels(Math.min(ATLAS_MAP_CONFIG.WORKER_SLICE_PIXELS, end - start));
     const rgba = raster.rgba.slice(
       start * ATLAS_MAP_CONFIG.RGBA_STRIDE,
       raster.paintedPixels * ATLAS_MAP_CONFIG.RGBA_STRIDE,

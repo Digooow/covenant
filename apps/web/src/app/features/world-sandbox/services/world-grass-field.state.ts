@@ -58,8 +58,12 @@ export interface GrassFieldState {
     /** Onde o herói estava quando este anel montou a lista (cada anel recalcula no seu passo). */
     readonly scanX?: number;
     readonly scanZ?: number;
+    /** Falso quando a lista é a mesma do quadro anterior: nada novo a pedir aos workers. */
+    readonly fresh?: boolean;
   }[];
   cachedWantedKeys: Set<string>;
+  /** Onde cada anel estava na última vez que pediu ladrilhos aos workers. */
+  enqueuedScans?: Map<GrassRing, { readonly x: number; readonly z: number }>;
 }
 
 function addActiveLayers(target: Set<LayerName>, scatter?: TileScatter): void {

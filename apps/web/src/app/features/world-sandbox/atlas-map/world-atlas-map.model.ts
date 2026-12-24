@@ -37,6 +37,8 @@ export interface AtlasMapPaintRequest {
   readonly mapId: WorldMapId;
   readonly view: AtlasMapView;
   readonly fromPixel: number;
+  /** Fim (exclusivo) da faixa deste worker; sem ele, até o último pixel. */
+  readonly toPixel?: number;
 }
 
 export interface AtlasMapPaintSlice {
@@ -97,6 +99,8 @@ export type AtlasMapClock = () => number;
 export class AtlasMapRaster {
   readonly rgba: Uint8ClampedArray<ArrayBuffer>;
   private painted = 0;
+  /** Pixels que chegaram dos workers, em faixas fora de ordem. */
+  private absorbed = 0;
   private readonly total: number;
 
   constructor(
@@ -108,11 +112,20 @@ export class AtlasMapRaster {
   }
 
   get progress(): number {
-    return this.painted / this.total;
+    return Math.min(1, (this.painted + this.absorbed) / this.total);
   }
 
   get done(): boolean {
-    return this.painted >= this.total;
+    return this.painted + this.absorbed >= this.total;
+  }
+
+  get totalPixels(): number {
+    return this.total;
+  }
+
+  /** Esquece as faixas recebidas pela metade: elas são pintadas de novo a partir de `paintedPixels`. */
+  discardAbsorbed(): void {
+    this.absorbed = 0;
   }
 
   get paintedPixels(): number {
@@ -137,7 +150,7 @@ export class AtlasMapRaster {
 
   absorb(slice: AtlasMapPaintSlice): void {
     this.rgba.set(slice.rgba, slice.start * ATLAS_MAP_CONFIG.RGBA_STRIDE);
-    this.skipTo(slice.start + slice.rgba.length / ATLAS_MAP_CONFIG.RGBA_STRIDE);
+    this.absorbed += slice.rgba.length / ATLAS_MAP_CONFIG.RGBA_STRIDE;
   }
 
   paint(budgetMs: number, clock: AtlasMapClock = () => performance.now()): void {

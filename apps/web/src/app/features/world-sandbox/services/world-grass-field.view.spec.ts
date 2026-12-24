@@ -89,6 +89,26 @@ describe('Grass field view', () => {
     dispose();
   });
 
+  it('never asks the workers again for a tile still waiting on them while flying', () => {
+    const { scene, dispose } = createTestScene();
+    const waiting = new Set<string>();
+    let repeats = 0;
+    const enqueueGrassTile = vi.fn(
+      (_map: unknown, tile: { tx: number; tz: number }, _tier: unknown, ring: string) => {
+        const key = `${ring}:${tile.tx},${tile.tz}`;
+        if (waiting.has(key)) repeats += 1;
+        waiting.add(key);
+        return () => waiting.delete(key);
+      },
+    );
+    const pool = { isActive: () => true, enqueueGrassTile } as unknown as WorldGenPool;
+    const field = createGrassField(scene, layout, 'lite', pool);
+    for (let step = 0; step < 30; step += 1) field.update(-309 + step * 7, 20);
+    expect(enqueueGrassTile.mock.calls.length).toBeGreaterThan(0);
+    expect(repeats).toBe(0);
+    dispose();
+  });
+
   it('disposes every tile mesh and material', () => {
     const { scene, dispose } = createTestScene();
     const field = createGrassField(scene, layout, 'ultra');

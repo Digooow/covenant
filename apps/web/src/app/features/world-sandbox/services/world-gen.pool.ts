@@ -5,6 +5,13 @@ import type {
   WorldGenResponse,
   WorldGenWorkerFactory,
 } from './world-gen.protocol';
+import {
+  type JobQueueState,
+  type QueuedJob,
+  cancelPoolJob,
+  insertByPriority,
+  shiftLiveJob,
+} from './world-gen.queue';
 
 export type {
   WorldGenChunkResult,
@@ -28,17 +35,6 @@ const MAX_RECENT_WORK_SAMPLES = 64;
 const MAX_JOB_RETRIES = 2;
 const NO_WORKERS_REASON = 'nenhum worker de geração disponível';
 const noopFailure: WorldGenFailureHandler = () => undefined;
-
-interface QueuedJob {
-  readonly id: number;
-  readonly request: WorldGenRequest;
-  readonly priority: number;
-  readonly onResponse: (response: WorldGenResponse) => void;
-  readonly onFailure: WorldGenFailureHandler;
-  /** Cancelado pelo consumidor ou já encerrado (resposta ou falha entregue). */
-  cancelled: boolean;
-  retries: number;
-}
 
 interface WorkerSlot {
   readonly id: string;
@@ -70,14 +66,6 @@ function pruneWorkSamples(slot: WorkerSlot, nowMs: number): number {
   return Number(total.toFixed(1));
 }
 
-function insertByPriority(queue: QueuedJob[], job: QueuedJob): void {
-  let idx = queue.length;
-  while (idx > 0 && (queue[idx - 1]?.priority ?? 0) > job.priority) {
-    idx -= 1;
-  }
-  queue.splice(idx, 0, job);
-}
-
 function spawnWorkerSlots(
   spawnWorker: WorldGenWorkerFactory,
   workerCount: number,
@@ -106,9 +94,8 @@ function spawnWorkerSlots(
   return slots;
 }
 
-interface PoolHandleState {
+interface PoolHandleState extends JobQueueState {
   readonly slots: WorkerSlot[];
-  readonly queue: QueuedJob[];
   nextId: number;
   disposed: boolean;
   readonly dispatch: () => void;
@@ -137,11 +124,7 @@ function enqueuePoolJob(
     insertByPriority(state.queue, job);
     state.dispatch();
   }
-  return () => {
-    job.cancelled = true;
-    const queuedAt = state.queue.indexOf(job);
-    if (queuedAt >= 0) state.queue.splice(queuedAt, 1);
-  };
+  return () => cancelPoolJob(state, job);
 }
 
 function failPoolJob(state: PoolHandleState, job: QueuedJob, reason: string): void {
@@ -152,7 +135,11 @@ function failPoolJob(state: PoolHandleState, job: QueuedJob, reason: string): vo
 
 function failQueuedJobs(state: PoolHandleState, reason: string): void {
   const queued = state.queue.splice(0, state.queue.length);
-  for (const job of queued) failPoolJob(state, job, reason);
+  state.cancelledInQueue = 0;
+  for (const job of queued) {
+    job.queued = false;
+    failPoolJob(state, job, reason);
+  }
 }
 
 function handleWorkerMessage(
@@ -202,6 +189,7 @@ function handleWorkerCrash(state: PoolHandleState, slot: WorkerSlot, event: Erro
 function disposePoolState(state: PoolHandleState): void {
   state.disposed = true;
   state.queue.length = 0;
+  state.cancelledInQueue = 0;
   for (const slot of state.slots) {
     slot.activeJob = null;
     slot.worker.terminate();
@@ -221,7 +209,7 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
       const now = performance.now();
       return state.slots.map((slot) => ({ id: slot.id, busyMs: pruneWorkSamples(slot, now) }));
     },
-    queuedJobs: () => state.queue.length,
+    queuedJobs: () => state.queue.length - state.cancelledInQueue,
     // A resposta do worker já tem o formato do resultado; só filtramos pelo tipo do job.
     enqueueChunk: (mapId, key, priority, onDone, onFailure) =>
       enqueuePoolJob(
@@ -264,14 +252,14 @@ export function createWorldGenPool(
   const state = {
     slots: [] as WorkerSlot[],
     queue: [] as QueuedJob[],
+    cancelledInQueue: 0,
     nextId: 1,
     disposed: false,
     dispatch: (): void => {
       if (state.disposed) return;
       for (const slot of state.slots) {
         if (slot.activeJob) continue;
-        let next = state.queue.shift();
-        while (next?.cancelled) next = state.queue.shift();
+        const next = shiftLiveJob(state);
         if (!next) return;
         slot.activeJob = next;
         const transfer =

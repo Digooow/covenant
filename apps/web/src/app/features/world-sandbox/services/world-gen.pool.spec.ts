@@ -138,6 +138,27 @@ describe('World generation worker pool', () => {
     pool.dispose();
   });
 
+  it('cancels thousands of queued jobs and keeps only the live ones counted', () => {
+    const worker = new FakeWorker();
+    const pool = createWorldGenPool(() => worker as unknown as Worker, 1);
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 0, cz: 0 }, 0, () => undefined);
+    const cancels = Array.from({ length: 3000 }, (_, cx) =>
+      pool.enqueueChunk(
+        DEFAULT_WORLD_MAP_ID,
+        { cx: cx + 1, cz: 0 },
+        10 + (cx % 7),
+        () => undefined,
+      ),
+    );
+    const done: number[] = [];
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: -2, cz: 0 }, 50, () => done.push(-2));
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: -1, cz: 0 }, 5, () => done.push(-1));
+    expect(pool.queuedJobs()).toBe(3002);
+    for (const cancel of cancels) cancel();
+    expect(pool.queuedJobs()).toBe(2);
+    pool.dispose();
+  });
+
   it('stops re-enqueuing a crashing job after maxRetries so remaining workers survive', () => {
     const workers: Array<FakeWorker & { triggerError: () => void }> = [];
     const pool = createWorldGenPool(() => {

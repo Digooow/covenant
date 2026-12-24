@@ -242,7 +242,12 @@ describe('AtlasMapPainter', () => {
     });
     const flush = () => queued.splice(0).forEach((callback) => callback(0));
     painter.start(raster, frames);
-    expect(worker.requests[0]).toEqual({ mapId: layout.mapId, view: raster.view, fromPixel: 0 });
+    expect(worker.requests[0]).toEqual({
+      mapId: layout.mapId,
+      view: raster.view,
+      fromPixel: 0,
+      toPixel: 4,
+    });
     const half = new Uint8ClampedArray(2 * ATLAS_MAP_CONFIG.RGBA_STRIDE).fill(9);
     worker.dispatchEvent(new MessageEvent('message', { data: { start: 0, rgba: half } }));
     expect(raster.progress).toBe(0.5);
@@ -252,6 +257,37 @@ describe('AtlasMapPainter', () => {
     expect(worker.terminate).toHaveBeenCalled();
     flush();
     expect(frames).toHaveBeenCalledTimes(3);
+    painter.stop();
+    vi.restoreAllMocks();
+  });
+
+  it('splits the map into bands painted by several workers at once, in any order', () => {
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 1);
+    const workers = [0, 1, 2, 3].map(() => new FakeWorker());
+    let spawned = 0;
+    const painter = new AtlasMapPainter(() => workers[spawned++] as unknown as Worker, 4);
+    const raster = new AtlasMapRaster(layout, { ...nearbyAtlasView(spawn), pixels: 128 });
+    painter.start(raster, vi.fn());
+    const bands = workers.map(
+      (worker) => worker.requests[0] as { fromPixel: number; toPixel: number },
+    );
+    expect(bands.map((band) => [band.fromPixel, band.toPixel])).toEqual([
+      [0, 4096],
+      [4096, 8192],
+      [8192, 12288],
+      [12288, 16384],
+    ]);
+    for (const index of [2, 0, 3, 1]) {
+      const band = bands[index] ?? { fromPixel: 0, toPixel: 0 };
+      const rgba = new Uint8ClampedArray(
+        (band.toPixel - band.fromPixel) * ATLAS_MAP_CONFIG.RGBA_STRIDE,
+      );
+      workers[index]?.dispatchEvent(
+        new MessageEvent('message', { data: { start: band.fromPixel, rgba } }),
+      );
+      expect(workers[index]?.terminate).toHaveBeenCalled();
+    }
+    expect(raster.done).toBe(true);
     painter.stop();
     vi.restoreAllMocks();
   });

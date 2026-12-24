@@ -4,6 +4,13 @@ import type {
   WorldLoadStageId,
   WorldLoadStageProgress,
 } from '../../../core/engine-ports/world-sandbox.port';
+import {
+  type WorldLoadTimes,
+  createLoadTimes,
+  describeLoadTimes,
+  recordStageTimes,
+  restartLoadTimes,
+} from './world-load-timing.model';
 
 export interface WorldLoadCount {
   readonly done: number;
@@ -71,6 +78,8 @@ export interface WorldLoadGateOptions {
   readonly automated: boolean;
   readonly startedAtMs: number;
   readonly onProgress?: (progress: WorldLoadProgress) => void;
+  /** Relógio para as etapas montadas antes do primeiro quadro (física, herói, natureza). */
+  readonly now?: () => number;
 }
 
 const MOUNTED_COUNT: WorldLoadCount = { done: 1, total: 1 };
@@ -107,6 +116,8 @@ interface GateState {
   sceneryPeak: number;
   signature: string;
   gaveUpAtMs: number;
+  lastNowMs: number;
+  readonly times: WorldLoadTimes;
   counts: Record<WorldLoadStageId, WorldLoadCount>;
   readonly mounted: Set<WorldMountStage>;
 }
@@ -157,7 +168,13 @@ function toProgress(state: GateState): WorldLoadProgress {
     total: state.counts[id].total,
   }));
   const fraction = stages.reduce((sum, stage) => sum + stageFraction(stage), 0) / stages.length;
-  return { reason: state.reason, holding: state.holding, fraction, stages };
+  return {
+    reason: state.reason,
+    holding: state.holding,
+    fraction,
+    stages,
+    elapsedMs: Math.max(0, state.lastNowMs - state.startedAtMs),
+  };
 }
 
 function signatureOf(counts: Record<WorldLoadStageId, WorldLoadCount>): string {
@@ -176,6 +193,7 @@ function shouldRelease(
   automated: boolean,
 ): boolean {
   state.counts = readinessCounts(state, readiness);
+  recordStageTimes(state.times, state.counts, nowMs);
   const signature = signatureOf(state.counts);
   if (signature !== state.signature) {
     state.signature = signature;
@@ -188,6 +206,12 @@ function shouldRelease(
     console.warn(`[WorldLoad] Liberado sem terminar: ${stalledStages(state)}.`);
     state.gaveUpAtMs = nowMs;
     return true;
+  }
+  if (settled) {
+    const summary = describeLoadTimes(state.times, WORLD_LOAD_STAGE_LABELS, nowMs);
+    console.info(
+      `[WorldLoad] ${state.reason === 'entrada' ? 'Entrada' : 'Viagem'} pronta ${summary}.`,
+    );
   }
   return settled;
 }
@@ -214,10 +238,14 @@ export function createWorldLoadGate(options: WorldLoadGateOptions): WorldLoadGat
     sceneryPeak: 0,
     signature: '',
     gaveUpAtMs: Number.NEGATIVE_INFINITY,
+    lastNowMs: options.startedAtMs,
+    times: createLoadTimes(options.startedAtMs),
     counts: initialCounts(mounted),
     mounted,
   };
+  const clock = options.now ?? (() => performance.now());
   const emit = (nowMs: number, force: boolean) => {
+    state.lastNowMs = Math.max(state.lastNowMs, nowMs);
     if (!force && nowMs - state.lastEmitMs < WORLD_LOAD_LIMITS.PROGRESS_EMIT_MS) return;
     state.lastEmitMs = nowMs;
     options.onProgress?.(toProgress(state));
@@ -226,7 +254,9 @@ export function createWorldLoadGate(options: WorldLoadGateOptions): WorldLoadGat
     markMounted: (stage) => {
       mounted.add(stage);
       state.counts = { ...state.counts, ...mountedCounts(mounted) };
-      emit(options.startedAtMs, true);
+      const nowMs = clock();
+      recordStageTimes(state.times, mountedCounts(mounted), nowMs);
+      emit(nowMs, true);
     },
     holding: () => state.holding,
     hold: (reason, nowMs) => {
@@ -241,6 +271,7 @@ export function createWorldLoadGate(options: WorldLoadGateOptions): WorldLoadGat
         sceneryPeak: 0,
         signature: '',
       });
+      restartLoadTimes(state.times, nowMs);
       emit(nowMs, true);
     },
     tick: (readiness, nowMs) => {

@@ -111,4 +111,25 @@ describe('world load gate', () => {
     gate.tick(readyWorld({ grass: DONE }), 1_000 + WORLD_LOAD_LIMITS.PROGRESS_EMIT_MS + 10);
     expect(onProgress).toHaveBeenCalledTimes(1);
   });
+
+  it('reports how long the screen has been up and logs when each stage finished', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    let clock = 0;
+    const gate = createWorldLoadGate({ automated: false, startedAtMs: 0, now: () => clock });
+    clock = 400;
+    gate.markMounted('physics');
+    clock = 900;
+    gate.markMounted('hero');
+    gate.markMounted('nature');
+    expect(gate.progress().elapsedMs).toBe(900);
+    gate.tick(readyWorld({ grass: { done: 1, total: 2 } }), 5_000);
+    for (let tick = 0; tick <= WORLD_LOAD_LIMITS.SETTLE_TICKS; tick += 1) {
+      gate.tick(readyWorld(), 20_000 + tick * 16);
+    }
+    expect(gate.holding()).toBe(false);
+    const line = String(info.mock.calls.at(-1)?.[0]);
+    expect(line).toMatch(/^\[WorldLoad\] Entrada pronta em 20,0 s: /);
+    expect(line).toContain('Física 0,4 s');
+    expect(line).toContain('Grama 20,0 s');
+  });
 });

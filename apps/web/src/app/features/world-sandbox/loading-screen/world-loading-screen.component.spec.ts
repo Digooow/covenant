@@ -40,6 +40,10 @@ describe('WorldLoadingScreenComponent', () => {
     expect(stages[0]?.textContent).toContain('pronto');
     expect(stages[1]?.textContent).toContain('12 de 25');
     expect(stages[2]?.textContent).toContain('aguardando');
+    expect(host.querySelector('.world-loading__elapsed')).toBeNull();
+    fixture.componentRef.setInput('progress', { ...PROGRESS, elapsedMs: 12_700 });
+    fixture.detectChanges();
+    expect(host.querySelector('.world-loading__elapsed')?.textContent).toContain('12 s');
   });
 
   it('starts on the entry title with no stages before the first report', () => {

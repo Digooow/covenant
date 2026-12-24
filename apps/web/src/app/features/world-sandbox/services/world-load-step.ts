@@ -41,9 +41,13 @@ export const WORLD_VIEW_WATCH = {
 } as const;
 
 export const WORLD_PRELOAD = {
-  /** Com a tela na frente, cada quadro gasta até isto montando o mapa (o orçamento normal é 2,5 ms). */
-  FRAME_BUDGET_MS: 24,
-  MAX_PASSES_PER_FRAME: 24,
+  /**
+   * Com a tela na frente, cada quadro gasta até isto montando o mapa (o orçamento
+   * normal é 2,5 ms). Medido num simulador da entrada: com 24 ms os workers ficavam
+   * 43% do tempo parados esperando a montagem; só a tela de carregamento aparece.
+   */
+  FRAME_BUDGET_MS: 40,
+  MAX_PASSES_PER_FRAME: 40,
   /** O herói segurado é assentado no chão logo abaixo ao soltar, até esta queda. */
   SETTLE_MAX_DROP_M: 400,
 } as const;

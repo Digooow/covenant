@@ -98,6 +98,8 @@ export interface WorldLoadProgress {
   /** 0 a 1: média das etapas. */
   readonly fraction: number;
   readonly stages: readonly WorldLoadStageProgress[];
+  /** Tempo desde que a tela abriu (para mostrar e medir quanto o carregamento leva). */
+  readonly elapsedMs?: number;
 }
 
 export interface WorldSandboxSceneOptions {

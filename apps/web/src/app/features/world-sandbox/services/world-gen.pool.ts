@@ -23,8 +23,12 @@ export type {
   WorldGenWorkerStat,
 } from './world-gen.protocol';
 
-/** Teto de workers em PCs grandes (12+ núcleos): grama, pedaços e horizonte geram em paralelo. */
-const MAX_WORKERS = 8;
+/**
+ * Teto de workers em PCs grandes: grama, pedaços e horizonte geram em paralelo.
+ * A entrada no mundo gera ~300 s de CPU com o detalhe máximo, então 16 núcleos
+ * ou mais (núcleos − 4) chegam a 12; parados, os workers não custam nada.
+ */
+const MAX_WORKERS = 12;
 /** Até 11 núcleos, o teto antigo: a thread principal e a GPU do navegador seguem com folga. */
 const MAX_WORKERS_SMALL_PC = 4;
 const LARGE_PC_CORES = 12;

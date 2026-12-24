@@ -10,7 +10,12 @@
       aria-label="Progresso do carregamento do mundo"
       [value]="percent()"
     ></progress>
-    <p class="world-loading__percent">{{ percent() }}%</p>
+    <p class="world-loading__percent">
+      {{ percent() }}%
+      @if (elapsed(); as seconds) {
+        <span class="world-loading__elapsed">· {{ seconds }}</span>
+      }
+    </p>
     @if (stages().length > 0) {
       <ul class="world-loading__stages">
         @for (stage of stages(); track stage.id) {

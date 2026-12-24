@@ -10,6 +10,7 @@ const TITLES = {
 } as const;
 
 const PERCENT = 100;
+const MS_PER_SECOND = 1_000;
 
 export interface WorldLoadingStageView {
   readonly id: string;
@@ -51,6 +52,11 @@ export class WorldLoadingScreenComponent {
 
   readonly title = computed(() => TITLES[this.progress()?.reason ?? 'entrada']);
   readonly percent = computed(() => Math.floor((this.progress()?.fraction ?? 0) * PERCENT));
+  /** Segundos desde que a tela abriu, para quem espera saber que o carregamento anda. */
+  readonly elapsed = computed(() => {
+    const ms = this.progress()?.elapsedMs;
+    return ms === undefined ? null : `${Math.floor(ms / MS_PER_SECOND)} s`;
+  });
   readonly stages = computed(() =>
     (this.progress()?.stages ?? []).map((stage) => toStageView(stage)),
   );

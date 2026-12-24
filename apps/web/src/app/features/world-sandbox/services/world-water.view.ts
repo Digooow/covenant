@@ -63,7 +63,8 @@ function registerWaterShaders(): void {
     .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
     .replace('__DEPTH_LAND_M__', WATER_DEPTH.LAND_M.toFixed(1))
     .replace('__DEPTH_MAX_M__', WATER_DEPTH.MAX_DEPTH_M.toFixed(1))
-    .replace('__DEPTH_LAND_SHARE__', WATER_DEPTH.LAND_SHARE.toFixed(3));
+    .replace('__DEPTH_LAND_SHARE__', WATER_DEPTH.LAND_SHARE.toFixed(3))
+    .replace('__RELIEF_MAX_M__', WATER_DEPTH.RELIEF_MAX_M.toFixed(1));
 }
 
 interface WaterHandle {
@@ -93,7 +94,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
       'depthFarRect',
       ...ATMOSPHERE_FOG_UNIFORMS,
     ],
-    samplers: ['skyViewLut', 'transmittanceLut', 'depthNear', 'depthFar'],
+    samplers: ['skyViewLut', 'transmittanceLut', 'depthNear', 'depthFar', 'reliefFar'],
     needAlphaBlending: true,
   });
   material.backFaceCulling = false;
@@ -105,6 +106,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
   material.setVector3('sunDirection', new Vector3(-0.3, -0.8, -0.5));
   material.setTexture('depthNear', depth.near);
   material.setTexture('depthFar', depth.far);
+  material.setTexture('reliefFar', depth.relief);
   material.setVector4('depthNearRect', depth.nearRect);
   material.setVector4('depthFarRect', depth.farRect);
   const curve = new Vector4();

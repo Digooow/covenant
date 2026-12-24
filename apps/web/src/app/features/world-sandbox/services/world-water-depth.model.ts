@@ -19,6 +19,8 @@ export const WATER_DEPTH = {
   MAX_DEPTH_M: 400,
   /** Parte da escala de 0 a 1 reservada à terra seca. */
   LAND_SHARE: 0.1,
+  /** Relevo acima da água guardado na grade larga, para o reflexo das montanhas (m). */
+  RELIEF_MAX_M: 3_000,
   /** Refaz a grade quando o jogador anda esta fração dela desde o último centro. */
   RECENTER_SHARE: 0.25,
 } as const satisfies Record<string, WaterDepthGrid | number>;
@@ -36,6 +38,16 @@ export function decodeWaterDepth(value: number): number {
   if (value <= LAND_SHARE) return (value / LAND_SHARE - 1) * LAND_M;
   const t = (value - LAND_SHARE) / (1 - LAND_SHARE);
   return t * t * MAX_DEPTH_M;
+}
+
+/** Altura do chão acima da água (m) para 0 a 1 da textura do relevo; mais tons embaixo. */
+export function encodeRelief(heightM: number): number {
+  return Math.sqrt(Math.min(1, Math.max(0, heightM / WATER_DEPTH.RELIEF_MAX_M)));
+}
+
+/** Inverso de `encodeRelief` (a mesma conta do shader). */
+export function decodeRelief(value: number): number {
+  return value * value * WATER_DEPTH.RELIEF_MAX_M;
 }
 
 export function waterGridExtentM(grid: WaterDepthGrid): number {
@@ -77,15 +89,24 @@ export interface WaterDepthRequest {
   readonly waterLevelM: number;
 }
 
-/** Amostra o fundo no centro de cada célula e devolve os bytes da textura (linha = z). */
-export function fillWaterDepthGrid(layout: WorldMapLayout, request: WaterDepthRequest): Uint8Array {
+/**
+ * Amostra o fundo no centro de cada célula e devolve os bytes da textura (linha = z). Com
+ * `relief`, guarda na mesma passada a altura do chão acima da água (reflexo das montanhas).
+ */
+export function fillWaterDepthGrid(
+  layout: WorldMapLayout,
+  request: WaterDepthRequest,
+  relief?: Uint8Array,
+): Uint8Array {
   const { originX, originZ, cells, cellM, waterLevelM } = request;
   const bytes = new Uint8Array(cells * cells);
   for (let row = 0; row < cells; row += 1) {
     const z = originZ + (row + 0.5) * cellM;
     for (let col = 0; col < cells; col += 1) {
       const height = sampleSurfaceHeight(layout, { x: originX + (col + 0.5) * cellM, z });
-      bytes[row * cells + col] = Math.round(encodeWaterDepth(waterLevelM - height) * 255);
+      const at = row * cells + col;
+      bytes[at] = Math.round(encodeWaterDepth(waterLevelM - height) * 255);
+      if (relief) relief[at] = Math.round(encodeRelief(height - waterLevelM) * 255);
     }
   }
   return bytes;

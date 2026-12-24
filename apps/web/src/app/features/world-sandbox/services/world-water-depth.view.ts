@@ -28,6 +28,8 @@ const createDepthWorker: WaterDepthWorkerFactory = () =>
 interface DepthLayer {
   readonly grid: WaterDepthGrid;
   readonly texture: RawTexture;
+  /** Relevo acima da água, só na grade larga (reflexo das montanhas). */
+  readonly relief: RawTexture | null;
   /** origemX, origemZ, 1/extensão, tamanho da célula: o shader acha a coordenada da textura. */
   readonly rect: Vector4;
   origin: { x: number; z: number } | null;
@@ -39,13 +41,14 @@ export interface WaterDepthTextures {
   readonly far: RawTexture;
   readonly nearRect: Vector4;
   readonly farRect: Vector4;
+  /** Altura do chão acima da água na grade larga (mesma área de `farRect`). */
+  readonly relief: RawTexture;
   readonly follow: (x: number, z: number) => void;
   readonly dispose: () => void;
 }
 
-function createLayer(scene: Scene, grid: WaterDepthGrid, name: string): DepthLayer {
-  const deep = Math.round(encodeWaterDepth(WATER_DEPTH.MAX_DEPTH_M / 4) * 255);
-  const data = new Uint8Array(grid.cells * grid.cells).fill(deep);
+function grayTexture(scene: Scene, grid: WaterDepthGrid, name: string, fill: number): RawTexture {
+  const data = new Uint8Array(grid.cells * grid.cells).fill(fill);
   const texture = RawTexture.CreateLuminanceTexture(
     data,
     grid.cells,
@@ -58,7 +61,24 @@ function createLayer(scene: Scene, grid: WaterDepthGrid, name: string): DepthLay
   texture.name = name;
   texture.wrapU = Texture.CLAMP_ADDRESSMODE;
   texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-  return { grid, texture, rect: new Vector4(0, 0, 0, grid.cellM), origin: null, pendingId: null };
+  return texture;
+}
+
+function createLayer(
+  scene: Scene,
+  grid: WaterDepthGrid,
+  name: string,
+  withRelief: boolean,
+): DepthLayer {
+  const deep = Math.round(encodeWaterDepth(WATER_DEPTH.MAX_DEPTH_M / 4) * 255);
+  return {
+    grid,
+    texture: grayTexture(scene, grid, name, deep),
+    relief: withRelief ? grayTexture(scene, grid, `${name}-relief`, 0) : null,
+    rect: new Vector4(0, 0, 0, grid.cellM),
+    origin: null,
+    pendingId: null,
+  };
 }
 
 export function createWaterDepthTextures(
@@ -66,8 +86,8 @@ export function createWaterDepthTextures(
   layout: WorldMapLayout,
   spawnWorker: WaterDepthWorkerFactory = createDepthWorker,
 ): WaterDepthTextures {
-  const near = createLayer(scene, WATER_DEPTH.NEAR, 'world-water-depth-near');
-  const far = createLayer(scene, WATER_DEPTH.FAR, 'world-water-depth-far');
+  const near = createLayer(scene, WATER_DEPTH.NEAR, 'world-water-depth-near', false);
+  const far = createLayer(scene, WATER_DEPTH.FAR, 'world-water-depth-far', true);
   const worker = spawnWorker();
   const jobs = new Map<number, { layer: DepthLayer; origin: { x: number; z: number } }>();
   let nextId = 1;
@@ -77,6 +97,7 @@ export function createWaterDepthTextures(
     jobs.delete(event.data.id);
     job.layer.pendingId = null;
     job.layer.texture.update(event.data.bytes);
+    if (event.data.relief) job.layer.relief?.update(event.data.relief);
     const extent = waterGridExtentM(job.layer.grid);
     job.layer.rect.set(job.origin.x, job.origin.z, 1 / extent, job.layer.grid.cellM);
   });
@@ -97,6 +118,7 @@ export function createWaterDepthTextures(
       cells: layer.grid.cells,
       cellM: layer.grid.cellM,
       waterLevelM: layout.waterLevelM,
+      withRelief: layer.relief !== null,
     };
     worker.postMessage(job);
   };
@@ -105,6 +127,7 @@ export function createWaterDepthTextures(
     far: far.texture,
     nearRect: near.rect,
     farRect: far.rect,
+    relief: far.relief ?? far.texture,
     follow: (x, z) => {
       request(near, x, z);
       request(far, x, z);
@@ -113,6 +136,7 @@ export function createWaterDepthTextures(
       worker?.terminate();
       near.texture.dispose();
       far.texture.dispose();
+      far.relief?.dispose();
     },
   };
 }

@@ -2,7 +2,9 @@ import { getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it } from 'vitest';
 import {
   WATER_DEPTH,
+  decodeRelief,
   decodeWaterDepth,
+  encodeRelief,
   encodeWaterDepth,
   fillWaterDepthGrid,
   waterGridExtentM,
@@ -43,5 +45,22 @@ describe('profundidade da água (MEL-72)', () => {
     });
     expect(bytes).toHaveLength(64);
     expect(Math.max(...bytes)).toBeLessThanOrEqual(255);
+  });
+
+  it('guarda o relevo acima da água na mesma passada, com mais tons embaixo', () => {
+    expect(decodeRelief(encodeRelief(800))).toBeCloseTo(800, 6);
+    expect(encodeRelief(-20)).toBe(0);
+    expect(encodeRelief(WATER_DEPTH.RELIEF_MAX_M * 4)).toBe(1);
+    expect(encodeRelief(100)).toBeGreaterThan(100 / WATER_DEPTH.RELIEF_MAX_M);
+    const layout = getWorldMapLayout('atlas');
+    const relief = new Uint8Array(64);
+    const request = { originX: -200, originZ: -200, cells: 8, cellM: 50 };
+    const bytes = fillWaterDepthGrid(
+      layout,
+      { ...request, waterLevelM: layout.waterLevelM },
+      relief,
+    );
+    expect(bytes).toHaveLength(64);
+    expect(Math.max(...relief)).toBeGreaterThan(0);
   });
 });

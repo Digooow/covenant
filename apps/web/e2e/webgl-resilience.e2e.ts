@@ -1,11 +1,12 @@
 import { expect, test } from './bff-e2e-fixture';
+import { WORLD_TEST_TIMEOUT_MS } from './software-webgl.constants';
 
 test.describe('WebGL tier switching and context-loss resilience E2E', () => {
   test('remounts /mundo/explorar cleanly across quality tiers and handles webglcontextlost gracefully', async ({
     page,
     bff,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(WORLD_TEST_TIMEOUT_MS);
     await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     await page.getByRole('button', { name: 'Entrar / Criar Conta' }).click();

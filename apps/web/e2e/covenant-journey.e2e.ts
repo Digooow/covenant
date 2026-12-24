@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { type BffE2eHarness, expect, test } from './bff-e2e-fixture';
+import { WORLD_FRAME_POLL_TIMEOUT_MS, WORLD_TEST_TIMEOUT_MS } from './software-webgl.constants';
 
 /** Entra no mundo pelo Hub com login pelo teclado e espera a sincronização com o servidor. */
 async function enterWorldAs(page: Page, bff: BffE2eHarness, email: string): Promise<void> {
@@ -277,7 +278,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     page,
     bff,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(WORLD_TEST_TIMEOUT_MS);
     await page.goto(`${bff.baseUrl}/inicio`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Apenas essenciais' }).click();
     const worldCta = page.getByRole('button', { name: 'Explorar Mundo 3D' });
@@ -296,7 +297,9 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await expect(page.locator('.world-sandbox__status')).toContainText('Sincronizado', {
       timeout: 20_000,
     });
-    await expect(page.locator('.world-sandbox__count')).toContainText('1 por perto');
+    await expect(page.locator('.world-sandbox__count')).toContainText('1 por perto', {
+      timeout: WORLD_FRAME_POLL_TIMEOUT_MS,
+    });
 
     await expect(page.locator('cov-hud-topbar')).toHaveCount(0);
     await page.getByRole('button', { name: /Minimizar o jogo/ }).click();
@@ -350,7 +353,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
             latest.position.z - start.position.z,
           );
         },
-        { timeout: 10_000 },
+        { timeout: WORLD_FRAME_POLL_TIMEOUT_MS },
       )
       .toBeGreaterThan(0.2);
     await page.keyboard.up('KeyW');
@@ -363,7 +366,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     page,
     bff,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(WORLD_TEST_TIMEOUT_MS);
     await enterWorldAs(page, bff, 'kael@covenant.dev');
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await expect(canvas).toBeVisible();
@@ -388,7 +391,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     page,
     bff,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(WORLD_TEST_TIMEOUT_MS);
     await enterWorldAs(page, bff, 'admin@covenant.dev');
     const canvas = page.locator('canvas.world-sandbox__canvas');
     await canvas.click();
@@ -402,7 +405,9 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     if (!box) throw new Error('map surface not rendered');
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
     await expect(map).toHaveCount(0);
-    await expect.poll(() => bff.worldTeleports.length).toBe(1);
+    await expect
+      .poll(() => bff.worldTeleports.length, { timeout: WORLD_FRAME_POLL_TIMEOUT_MS })
+      .toBe(1);
     const target = bff.worldTeleports[0]?.target;
     if (!target) throw new Error('teleport not sent');
     await expect
@@ -413,7 +418,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
             ? Math.hypot(latest.position.x - target.x, latest.position.z - target.z)
             : 1e9;
         },
-        { timeout: 15_000 },
+        { timeout: WORLD_FRAME_POLL_TIMEOUT_MS },
       )
       .toBeLessThan(5);
 

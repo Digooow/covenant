@@ -1,4 +1,5 @@
 import { expect, test } from './bff-e2e-fixture';
+import { WORLD_FRAME_POLL_TIMEOUT_MS, WORLD_TEST_TIMEOUT_MS } from './software-webgl.constants';
 
 async function loginAs(
   page: import('@playwright/test').Page,
@@ -89,7 +90,7 @@ test.describe('Admin, Biblioteca e Voo Livre E2E', () => {
     page,
     bff,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(WORLD_TEST_TIMEOUT_MS);
     await loginAs(page, bff.baseUrl, 'kael@covenant.dev');
     await page.goto(`${bff.baseUrl}/mundo/explorar`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/mundo\/explorar$/);
@@ -121,7 +122,7 @@ test.describe('Admin, Biblioteca e Voo Livre E2E', () => {
     await page.keyboard.down('KeyW');
     await expect
       .poll(async () => (await page.locator('.free-flight__readout').textContent()) ?? '', {
-        timeout: 10_000,
+        timeout: WORLD_FRAME_POLL_TIMEOUT_MS,
       })
       .not.toBe(readoutBefore);
     await page.keyboard.up('KeyW');

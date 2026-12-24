@@ -451,3 +451,23 @@ test('Argon2 test timeout guard: API specs with real Argon2id keep the longer Je
   assert.deepEqual(validateArgon2TestTimeout(REPO_ROOT, [guarded]), []);
   assert.deepEqual(validateArgon2TestTimeout(REPO_ROOT), []);
 });
+
+test('world E2E on software WebGL: shared limits and a fake socket that never times out mid-test', () => {
+  const readE2e = (file) => fs.readFileSync(path.join(REPO_ROOT, 'apps/web/e2e', file), 'utf8');
+
+  assert.match(
+    readE2e('bff-e2e-world.data.ts'),
+    /HANDSHAKE_PING_INTERVAL_MS = WORLD_TEST_TIMEOUT_MS \* 2;/,
+  );
+  assert.ok(
+    readE2e('bff-e2e-world.data.ts').includes('"pingInterval":${HANDSHAKE_PING_INTERVAL_MS}'),
+  );
+  for (const file of [
+    'admin-books-flight.e2e.ts',
+    'covenant-journey.e2e.ts',
+    'webgl-resilience.e2e.ts',
+  ]) {
+    assert.match(readE2e(file), /test\.setTimeout\(WORLD_TEST_TIMEOUT_MS\)/);
+    assert.doesNotMatch(readE2e(file), /test\.setTimeout\(\d/);
+  }
+});

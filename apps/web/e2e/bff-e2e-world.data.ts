@@ -9,9 +9,15 @@ import {
   resolveTeleportLanding,
   worldSpawnPosition,
 } from '@covenant/shared';
+import { WORLD_TEST_TIMEOUT_MS } from './software-webgl.constants';
 
 const WORLD_SYNC_NS = '/ws/world-sync';
 const WORLD_SYNC_EVENT_PREFIX = `42${WORLD_SYNC_NS},`;
+/**
+ * Este servidor falso não envia pings; o cliente derruba a conexão após `pingInterval + pingTimeout`.
+ * O intervalo passa do limite do teste mais longo para a sessão não cair em modo solo no meio dele.
+ */
+const HANDSHAKE_PING_INTERVAL_MS = WORLD_TEST_TIMEOUT_MS * 2;
 const REMOTE_PEER_ID = '550e8400-e29b-41d4-a716-446655440099';
 
 function encodeWorldSyncEvent(event: string, payload: unknown): string {
@@ -27,7 +33,9 @@ export async function installE2eWorldWebSocket(
   let remoteSeq = 1;
 
   await page.routeWebSocket(/\/socket\.io\//, (ws) => {
-    ws.send('0{"sid":"e2e-ws","upgrades":[],"pingInterval":25000,"pingTimeout":20000}');
+    ws.send(
+      `0{"sid":"e2e-ws","upgrades":[],"pingInterval":${HANDSHAKE_PING_INTERVAL_MS},"pingTimeout":20000}`,
+    );
     ws.onMessage((message) => {
       if (typeof message !== 'string') {
         return;

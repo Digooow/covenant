@@ -5,6 +5,7 @@ import {
   buildLocalEnv,
   fillEnvTemplate,
   isLocalDatabaseUrl,
+  needsShell,
   parseEnvFile,
 } from './local-stack.mjs';
 
@@ -57,5 +58,13 @@ describe('local-stack', () => {
     const ciPorts = new Set([3000, 4200, 5432, 6379, 9000, 19092]);
     const clashes = Object.values(LOCAL_PORTS).filter((port) => ciPorts.has(port));
     assert.deepEqual(clashes, []);
+  });
+
+  it('roda o docker.exe sem shell no Windows, para o caminho com espaço não quebrar', () => {
+    const docker = String.raw`C:\Program Files\Docker\Docker\resources\bin\docker.exe`;
+    assert.equal(needsShell(docker, 'win32'), false);
+    assert.equal(needsShell('npm.cmd', 'win32'), true);
+    assert.equal(needsShell('npm', 'linux'), false);
+    assert.equal(needsShell('/usr/bin/docker', 'linux'), false);
   });
 });

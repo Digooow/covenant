@@ -41,6 +41,14 @@ const ENCRYPTION_KEY_PLACEHOLDER = 'TROQUE_CHAVE_AES_256_COM_NO_MINIMO_64_HEX_OU
 const ENCRYPTION_KEY_BYTES = 32;
 const LOCAL_SECRET_BYTES = 12;
 
+/**
+ * Só `.cmd`/`.bat` no Windows precisam de shell (o Node recusa executá-los direto). Um `.exe`
+ * como o docker roda sem shell: com `shell: true` o cmd quebra o caminho em `C:\Program Files`.
+ */
+export function needsShell(command, platform = process.platform) {
+  return platform === 'win32' && /\.(cmd|bat)$/i.test(command);
+}
+
 /** Troca cada `TROQUE_*` do template por um segredo aleatório, igual em todas as ocorrências. */
 export function fillEnvTemplate(
   template,
@@ -140,7 +148,7 @@ function runOrFail(command, args, env, label) {
     cwd: REPO_ROOT,
     env,
     stdio: 'inherit',
-    shell: IS_WINDOWS,
+    shell: needsShell(command),
   });
   if (result.status !== 0) fail(`${label} falhou (código ${result.status ?? 'desconhecido'}).`);
 }
@@ -196,13 +204,13 @@ function startApps(env) {
       cwd: REPO_ROOT,
       env,
       stdio: 'inherit',
-      shell: IS_WINDOWS,
+      shell: needsShell(NPM_COMMAND),
     }),
     spawn(NPM_COMMAND, ['run', 'start', '--workspace=covenant-web', '--', ...webArgs], {
       cwd: REPO_ROOT,
       env,
       stdio: 'inherit',
-      shell: IS_WINDOWS,
+      shell: needsShell(NPM_COMMAND),
     }),
   ];
   const stopAll = () => children.forEach((child) => child.exitCode === null && child.kill());

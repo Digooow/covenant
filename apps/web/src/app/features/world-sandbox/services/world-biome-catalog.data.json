@@ -35,7 +35,8 @@
     ],
     "cover": [
       ["fern", 0.48],
-      ["bush", 0.22]
+      ["bush", 0.22],
+      ["litter", 0.12]
     ],
     "coverRolls": 4,
     "groves": 0.9,
@@ -53,7 +54,8 @@
       ["grass", 0.28],
       ["fern", 0.24],
       ["bush", 0.16],
-      ["flowers", 0.06]
+      ["flowers", 0.06],
+      ["litter", 0.08]
     ],
     "coverRolls": 3,
     "groves": 0.52,
@@ -106,7 +108,8 @@
     "carpet": [0, 0, 0, 0],
     "props": [
       ["rock", 0.03],
-      ["boulder", 0.012]
+      ["boulder", 0.012],
+      ["cactus", 0.05]
     ],
     "cover": [],
     "coverRolls": 0,

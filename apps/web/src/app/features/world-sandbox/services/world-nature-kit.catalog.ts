@@ -81,6 +81,20 @@ const TRIPO = {
   troncoCaido: tripoPlant('floresta-tronco-caido', 0.55, false),
   seixos: tripoPlant('floresta-seixos', 0.45, false),
   toco: tripoPlant('floresta-toco-musgo', 0.7, false),
+  capimDourado: tripoPlant('campo-capim-dourado', 0.6),
+  dentesDeLeao: tripoPlant('campo-dentes-de-leao', 0.3),
+  floresAmarelas: tripoPlant('campo-flores-amarelas-vermelhas', 0.45),
+  floresAzuis: tripoPlant('campo-flores-azuis-roxas', 0.38),
+  trevos: tripoPlant('campo-trevos', 0.1),
+  folhasSecas: tripoPlant('chao-folhas-secas', 0.03, false),
+  galhosSecos: tripoPlant('chao-galhos-secos', 0.3, false),
+  pedrinhas: tripoPlant('chao-pedrinhas', 0.12, false),
+  arbustoSeco: tripoPlant('deserto-arbusto-seco', 0.9, false),
+  cacto: tripoPlant('deserto-cacto', 1.8, false),
+  rochaSeca: tripoPlant('deserto-rocha-seca', 0.7, false),
+  rochaCinza: tripoPlant('serra-rocha-cinza', 0.9, false),
+  juncos: tripoPlant('pantano-juncos', 0.8),
+  taboa: tripoPlant('pantano-taboa', 1),
 } as const;
 
 type TreeKey = keyof typeof natureData.trees;
@@ -104,7 +118,14 @@ export const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[]
 
 const WITHERED_PALETTE: FoliagePalette = FOLIAGE_PALETTES.withered;
 
-const ROCKS = [TRIPO.rochaMusgoA, TRIPO.rochaMusgo, TRIPO.seixos];
+const ROCKS = [
+  TRIPO.rochaCinza,
+  TRIPO.rochaSeca,
+  TRIPO.rochaMusgoA,
+  TRIPO.rochaMusgo,
+  TRIPO.seixos,
+  TRIPO.pedrinhas,
+];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: weighted(
@@ -112,7 +133,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ),
   pine: [TREES.pinheiro],
   rock: ROCKS,
-  boulder: [TRIPO.rochaMusgoA, TRIPO.rochaMusgo, TRIPO.seixos],
+  boulder: [TRIPO.rochaCinza, TRIPO.rochaSeca, TRIPO.rochaMusgoA, TRIPO.rochaMusgo],
   bush: [
     TRIPO.frutinhas,
     TRIPO.azaleia,
@@ -135,11 +156,27 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
     TRIPO.toco,
     TRIPO.troncoCaido,
   ],
-  grass: [TRIPO.capim, TRIPO.capimFino],
-  tallGrass: [TRIPO.capimAlto, TRIPO.capimFino],
-  reed: [TRIPO.capimAlto, TRIPO.capimFino],
+  grass: [
+    TRIPO.capim,
+    TRIPO.capimFino,
+    TRIPO.capimDourado,
+    TRIPO.trevos,
+    TRIPO.dentesDeLeao,
+    TRIPO.capim,
+  ],
+  tallGrass: [TRIPO.capimAlto, TRIPO.capimDourado],
+  reed: [TRIPO.juncos, TRIPO.taboa],
   deadTree: [natureModel('env_nature_twistedtree-1', 4.4, WITHERED_PALETTE)],
-  flowers: [TRIPO.margaridas, TRIPO.tulipas, TRIPO.campanulas, TRIPO.lavanda],
+  flowers: [
+    TRIPO.margaridas,
+    TRIPO.tulipas,
+    TRIPO.campanulas,
+    TRIPO.lavanda,
+    TRIPO.floresAmarelas,
+    TRIPO.floresAzuis,
+  ],
+  cactus: [TRIPO.cacto, TRIPO.arbustoSeco],
+  litter: [TRIPO.folhasSecas, TRIPO.galhosSecos, TRIPO.pedrinhas],
 };
 
 export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {

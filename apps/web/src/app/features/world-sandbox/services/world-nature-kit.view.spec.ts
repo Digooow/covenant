@@ -176,6 +176,15 @@ describe('Nature kit', () => {
     expect(colourful.length / NATURE_KIT_CATALOG.tree.length).toBeLessThanOrEqual(1 / 3);
   });
 
+  it('dresses swamp, desert and forest floor with their own Tripo pieces', () => {
+    const files = (kind: keyof typeof NATURE_KIT_CATALOG) =>
+      NATURE_KIT_CATALOG[kind].map((model) => model.file);
+    expect(files('reed')).toEqual(['env_planta_pantano-juncos', 'env_planta_pantano-taboa']);
+    expect(files('cactus')).toContain('env_planta_deserto-cacto');
+    expect(files('litter')).toContain('env_planta_chao-folhas-secas');
+    expect(files('boulder')).toContain('env_planta_serra-rocha-cinza');
+  });
+
   it('draws the forest only from the new Tripo trees, each with a brightness gain', () => {
     const oldSpecies =
       /_(carvalho|jovem-fino|retorcido|raizes|gigante|betula|salgueiro|acacia|bordo-misto|ipe-roxo|ipe-amarelo|cerejeira)$/;

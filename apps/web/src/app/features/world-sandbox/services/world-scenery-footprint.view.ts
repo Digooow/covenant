@@ -17,6 +17,7 @@ export const SOLID_SCENERY_SHAPES: Readonly<Partial<Record<SceneryKind, Footprin
   tree: 'trunk',
   pine: 'trunk',
   deadTree: 'trunk',
+  cactus: 'trunk',
   rock: 'rock',
   boulder: 'rock',
 };

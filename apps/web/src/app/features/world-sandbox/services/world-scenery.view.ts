@@ -118,6 +118,7 @@ const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
   'deadTree',
   'rock',
   'boulder',
+  'cactus',
 ]);
 
 interface TemplateBounds {

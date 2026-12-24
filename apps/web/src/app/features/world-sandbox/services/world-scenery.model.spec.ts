@@ -64,13 +64,16 @@ describe('World scenery by biome', () => {
     }
   });
 
-  it('places only the forest set in the forest and only stones in the desert', () => {
+  it('places only the forest set in the forest and only stones and cacti in the desert', () => {
     const forestKinds = new Set(sceneryAround(FOREST_POINT).map((item) => item.kind));
     const desertKinds = new Set(sceneryAround(DESERT_POINT).map((item) => item.kind));
     for (const kind of ['rock', 'boulder', 'flowers', 'tallGrass', 'reed']) {
       expect(forestKinds.has(kind as never)).toBe(false);
     }
-    for (const kind of desertKinds) expect(['rock', 'boulder', 'deadTree']).toContain(kind);
+    for (const kind of desertKinds) {
+      expect(['rock', 'boulder', 'deadTree', 'cactus']).toContain(kind);
+    }
+    expect(desertKinds.has('cactus')).toBe(true);
   });
 
   it('never grows a tree in a quarry chunk', () => {

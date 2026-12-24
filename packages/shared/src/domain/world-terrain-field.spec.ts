@@ -52,7 +52,7 @@ describe('world-terrain-field (relevo contínuo)', () => {
     }
     expect(land).toBeGreaterThan(sea / 2);
     expect(sea).toBeGreaterThan(0);
-    expect(deepest).toBeLessThan(-20);
+    expect(deepest).toBeLessThan(-200);
   });
 
   it('finds a dry, flat spawn plaza', () => {

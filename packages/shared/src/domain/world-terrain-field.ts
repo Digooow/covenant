@@ -35,10 +35,17 @@ export const WORLD_TERRAIN_SHAPE = {
   LAND_RELIEF_M: 4,
   SEA_DEPTH_SCALE_M: 3,
   MAX_SEA_DEPTH_M: 0.75,
-  /** Mar fundo longe da costa (doc 37 §9): a plataforma rasa vira oceano de até 40 m. */
-  OPEN_SEA_DEPTH_M: 40,
-  OPEN_SEA_START: 0.04,
-  OPEN_SEA_FULL: 0.45,
+  /**
+   * Fundo do mar (doc 37 §9, MEL-73): plataforma rasa perto da costa (até 80 m, uns 3 km mar
+   * adentro), talude descendo até o oceano aberto de 300 m (uns 10 km da costa). Faixas em
+   * `-landness`, que no mapa de 200 km anda ~11 km por unidade perto da costa.
+   */
+  OPEN_SEA_DEPTH_M: 300,
+  SHELF_DEPTH_M: 80,
+  SHELF_START: 0.03,
+  SHELF_EDGE: 0.3,
+  SLOPE_START: 0.32,
+  SLOPE_FULL: 0.9,
   SHORE_LIFT_M: 0.25,
   HILL_BLEND: 1,
   SAND_MAX_HEIGHT_M: 0.75,
@@ -131,8 +138,11 @@ export function sampleNaturalHeight(layout: WorldMapLayout, point: PlanarPoint):
   const landness = sampleLandness(layout, point);
   if (landness < 0) {
     const shallow = Math.max(-shape.MAX_SEA_DEPTH_M, landness * shape.SEA_DEPTH_SCALE_M);
-    const open = smoothstep(shape.OPEN_SEA_START, shape.OPEN_SEA_FULL, -landness);
-    return Math.min(shallow, -shape.OPEN_SEA_DEPTH_M * open);
+    const shelf = smoothstep(shape.SHELF_START, shape.SHELF_EDGE, -landness) * shape.SHELF_DEPTH_M;
+    const slope =
+      smoothstep(shape.SLOPE_START, shape.SLOPE_FULL, -landness) *
+      (shape.OPEN_SEA_DEPTH_M - shape.SHELF_DEPTH_M);
+    return Math.min(shallow, -(shelf + slope));
   }
   const hills = waveSum(HILL_WAVES, phases.hill, u, v);
   const inland = smoothstep(0, shape.HILL_BLEND, landness);

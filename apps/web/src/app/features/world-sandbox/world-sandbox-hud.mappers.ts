@@ -122,6 +122,7 @@ function attachSandboxPerf(
     read,
     reset: () => controller.resetPerfSession?.(),
     setCapturing: (active) => controller.setPerfCapture?.(active),
+    measureGpu: controller.measureGpuBreakdown,
   });
 }
 

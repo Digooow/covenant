@@ -61,6 +61,18 @@ export interface WorldPerfSnapshot {
   readonly bottleneck: WorldPerfBottleneck;
 }
 
+/** Quanto uma camada do mundo custa na placa de vídeo (tempo de GPU que some ao escondê-la). */
+export interface WorldGpuLayerCost {
+  readonly layer: string;
+  readonly meshes: number;
+  readonly savedMs: number;
+}
+
+export interface WorldGpuBreakdown {
+  readonly baselineMs: number;
+  readonly layers: readonly WorldGpuLayerCost[];
+}
+
 export interface WorldPerfReport {
   readonly capturedAt: string;
   readonly route: string;
@@ -77,6 +89,8 @@ export interface WorldPerfReport {
   readonly longTasksLastMin: number;
   readonly cpuPressure: WorldPerfCpuPressure;
   readonly snapshot: WorldPerfSnapshot;
+  /** Última medição de GPU por camada, quando o jogador pediu uma no painel. */
+  readonly gpuBreakdown?: WorldGpuBreakdown;
 }
 
 const FRAME_WINDOW_MS = 5_000;

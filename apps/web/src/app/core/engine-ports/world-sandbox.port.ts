@@ -8,7 +8,11 @@ import type {
   WorldPlanarPoint,
   WorldVector3,
 } from '@covenant/shared';
-import type { WorldPerfNetworkMetrics, WorldPerfSnapshot } from './world-perf.port';
+import type {
+  WorldGpuBreakdown,
+  WorldPerfNetworkMetrics,
+  WorldPerfSnapshot,
+} from './world-perf.port';
 
 export interface LocalAvatarFrame {
   readonly position: WorldVector3;
@@ -126,6 +130,7 @@ export interface WorldSandboxSceneController {
   readonly readPerfSnapshot?: () => WorldPerfSnapshot;
   readonly resetPerfSession?: () => void;
   readonly setPerfCapture?: (active: boolean) => void;
+  readonly measureGpuBreakdown?: () => Promise<WorldGpuBreakdown | null>;
   readonly dispose: () => void;
 }
 

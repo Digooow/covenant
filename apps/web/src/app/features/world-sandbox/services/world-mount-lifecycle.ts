@@ -147,6 +147,7 @@ export function buildWorldSceneController(
       world.ground.resetPerf?.();
     },
     setPerfCapture: (active) => handles.perfProbe?.setCapturing(active),
+    measureGpuBreakdown: () => handles.perfProbe?.measureGpuBreakdown() ?? Promise.resolve(null),
     dispose: () => disposeWorldMountResources(handles),
   };
 }

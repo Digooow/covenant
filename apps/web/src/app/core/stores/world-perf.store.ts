@@ -7,6 +7,7 @@ import {
   classifyWorldPerfProfile,
 } from '@covenant/shared';
 import type {
+  WorldGpuBreakdown,
   WorldPerfCpuPressure,
   WorldPerfReport,
   WorldPerfSnapshot,
@@ -19,6 +20,8 @@ export interface WorldPerfSamplerHandle {
   readonly reset: () => void;
   /** Liga os contadores caros do motor (timer de GPU) só enquanto o painel está aberto. */
   readonly setCapturing?: (active: boolean) => void;
+  /** Mede o custo de GPU de cada camada do mundo, no PC do jogador. */
+  readonly measureGpu?: () => Promise<WorldGpuBreakdown | null>;
 }
 
 interface GlobalWithPerfBridge {
@@ -54,6 +57,8 @@ export class WorldPerfStore implements OnDestroy {
 
   readonly visible = signal(false);
   readonly snapshot = signal<WorldPerfSnapshot | null>(null);
+  readonly gpuBreakdown = signal<WorldGpuBreakdown | null>(null);
+  readonly gpuMeasure = signal<'idle' | 'running' | 'unavailable'>('idle');
   readonly longTasksLastMin = signal(0);
   readonly cpuPressure = signal<WorldPerfCpuPressure>('unavailable');
   readonly profileId = computed<WorldPerfProfileId>(() => {
@@ -155,7 +160,23 @@ export class WorldPerfStore implements OnDestroy {
       longTasksLastMin: this.longTaskTimestampsMs.length,
       cpuPressure: this.cpuPressure(),
       snapshot,
+      ...this.breakdownField(),
     };
+  }
+
+  private breakdownField(): { readonly gpuBreakdown?: WorldGpuBreakdown } {
+    const breakdown = this.gpuBreakdown();
+    return breakdown ? { gpuBreakdown: breakdown } : {};
+  }
+
+  /** Esconde uma camada por vez por menos de um segundo e mede quanto a GPU alivia. */
+  async measureGpu(): Promise<void> {
+    const measure = this.sampler?.measureGpu;
+    if (!measure || this.gpuMeasure() === 'running') return;
+    this.gpuMeasure.set('running');
+    const result = await measure().catch(() => null);
+    this.gpuBreakdown.set(result);
+    this.gpuMeasure.set(result ? 'idle' : 'unavailable');
   }
 
   ngOnDestroy(): void {

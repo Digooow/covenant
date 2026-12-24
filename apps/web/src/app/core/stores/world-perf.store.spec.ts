@@ -115,6 +115,35 @@ describe('WorldPerfStore', () => {
     expect(Number.isNaN(Date.parse(report?.capturedAt ?? ''))).toBe(false);
   });
 
+  it('mede a GPU por camada sob pedido e põe a medição no relatório', async () => {
+    const { store } = setup();
+    const breakdown = { baselineMs: 30, layers: [{ layer: 'grama', meshes: 12, savedMs: 9 }] };
+    const pending: ((value: typeof breakdown | null) => void)[] = [];
+    const measureGpu = vi.fn(
+      () => new Promise<typeof breakdown | null>((resolve) => pending.push(resolve)),
+    );
+    store.attachWorld({ ...createSampler(), measureGpu });
+    expect(store.buildReport()?.gpuBreakdown).toBeUndefined();
+
+    const running = store.measureGpu();
+    expect(store.gpuMeasure()).toBe('running');
+    void store.measureGpu();
+    expect(measureGpu).toHaveBeenCalledTimes(1);
+    for (const resolve of pending) resolve(breakdown);
+    await running;
+
+    expect(store.gpuMeasure()).toBe('idle');
+    expect(store.buildReport()?.gpuBreakdown).toEqual(breakdown);
+  });
+
+  it('marca a medição de GPU como indisponível quando o navegador não tem o timer', async () => {
+    const { store } = setup();
+    store.attachWorld({ ...createSampler(), measureGpu: vi.fn(() => Promise.resolve(null)) });
+    await store.measureGpu();
+    expect(store.gpuMeasure()).toBe('unavailable');
+    expect(store.gpuBreakdown()).toBeNull();
+  });
+
   it('expõe a ponte global enquanto o mundo está ligado e a remove ao desligar', () => {
     const { store } = setup();
     const sampler = createSampler();

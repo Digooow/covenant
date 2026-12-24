@@ -5,12 +5,14 @@ import { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineIns
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import type { Scene } from '@babylonjs/core/scene';
 import {
+  type WorldGpuBreakdown,
   WorldPerfFrameRing,
   type WorldPerfNetworkMetrics,
   type WorldPerfSnapshot,
   detectWorldPerfBottleneck,
   roundPerf,
 } from '../../../core/engine-ports/world-perf.port';
+import { measureWorldGpuBreakdown } from './world-gpu-breakdown';
 
 export interface WorldStreamerPerfStats {
   readonly loadedChunks: number;
@@ -39,6 +41,8 @@ export interface WorldPerfProbe {
   readonly resetSession: () => void;
   /** Liga ou desliga os contadores caros (timer de GPU e tempos da cena); começa desligado. */
   readonly setCapturing: (active: boolean) => void;
+  /** Mede o custo de GPU de cada camada do mundo (alguns segundos; null sem timer de GPU). */
+  readonly measureGpuBreakdown: () => Promise<WorldGpuBreakdown | null>;
   readonly dispose: () => void;
 }
 
@@ -207,6 +211,32 @@ function buildSnapshotPayload(
   };
 }
 
+function describeGpu(engine: Engine): {
+  readonly backend: 'WebGPU' | 'WebGL2';
+  readonly renderer: string;
+  readonly gpuTimerSupported: boolean;
+} {
+  const glEngine = engine as unknown as EngineWithGlInfo;
+  const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
+  return {
+    backend,
+    renderer: readGpuRenderer(engine, backend),
+    gpuTimerSupported: supportsGpuTimer(engine, glEngine),
+  };
+}
+
+/** Liga o timer de GPU e mede cada camada do mundo (null quando o navegador não tem o timer). */
+function measureLayers(
+  scene: Scene,
+  setCapturing: (active: boolean) => void,
+  currentInst: () => EngineInstrumentation | null,
+): Promise<WorldGpuBreakdown | null> {
+  setCapturing(true);
+  const inst = currentInst();
+  if (!inst) return Promise.resolve(null);
+  return measureWorldGpuBreakdown(scene, () => inst.gpuFrameTimeCounter.current);
+}
+
 export function createWorldPerfProbe(params: {
   readonly engine: Engine;
   readonly scene: Scene;
@@ -216,10 +246,7 @@ export function createWorldPerfProbe(params: {
 }): WorldPerfProbe {
   const { engine, scene, readGroundStats, readNetworkMetrics, readWorkerStats } = params;
   const ring = new WorldPerfFrameRing();
-  const glEngine = engine as unknown as EngineWithGlInfo;
-  const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
-  const renderer = readGpuRenderer(engine, backend);
-  const gpuTimerSupported = supportsGpuTimer(engine, glEngine);
+  const { backend, renderer, gpuTimerSupported } = describeGpu(engine);
   let engineInst: EngineInstrumentation | null = null;
   const sceneInst = new SceneInstrumentation(scene);
   const stopGpuTimer = (): void => {
@@ -235,7 +262,6 @@ export function createWorldPerfProbe(params: {
     if (!active) stopGpuTimer();
     else if (gpuTimerSupported && !engineInst) engineInst = attachEngineGpuTimer(engine);
   };
-
   let logicMs = 0;
   let worldBuildMs = 0;
   let lastRenderEndMs = performance.now();
@@ -257,6 +283,7 @@ export function createWorldPerfProbe(params: {
       lastRenderEndMs = performance.now();
     },
     setCapturing,
+    measureGpuBreakdown: () => measureLayers(scene, setCapturing, () => engineInst),
     snapshot: () =>
       buildSnapshotPayload(scene, sceneInst, engineInst, ring, {
         renderer,

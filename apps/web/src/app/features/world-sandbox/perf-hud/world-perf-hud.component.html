@@ -13,6 +13,15 @@
         }
       </div>
       <div class="perf-hud__actions">
+        <button
+          type="button"
+          class="perf-hud__btn"
+          [disabled]="perf.gpuMeasure() === 'running'"
+          title="Esconde cada camada do mundo por menos de um segundo e mede quanto a placa de vídeo alivia."
+          (click)="perf.measureGpu()"
+        >
+          {{ perf.gpuMeasure() === 'running' ? 'Medindo GPU…' : 'Medir GPU por camada' }}
+        </button>
         <button type="button" class="perf-hud__btn" (click)="copyReport()">Copiar relatório</button>
         <button type="button" class="perf-hud__btn perf-hud__btn--close" (click)="perf.close()">
           Fechar
@@ -117,6 +126,19 @@
           </dd>
         </div>
       </dl>
+      @if (perf.gpuMeasure() === 'unavailable') {
+        <p class="perf-hud__empty">Este navegador não mede o tempo da placa de vídeo.</p>
+      }
+      @if (perf.gpuBreakdown(); as gpu) {
+        <dl class="perf-hud__grid">
+          <div class="perf-hud__card">
+            <dt>GPU por camada (tudo ligado: {{ gpu.baselineMs }} ms)</dt>
+            @for (row of gpu.layers; track row.layer) {
+              <dd>{{ row.layer }}: {{ row.savedMs }} ms · {{ row.meshes }} malhas</dd>
+            }
+          </div>
+        </dl>
+      }
     } @else {
       <p class="perf-hud__empty">Aguardando montagem da cena 3D do mundo…</p>
     }

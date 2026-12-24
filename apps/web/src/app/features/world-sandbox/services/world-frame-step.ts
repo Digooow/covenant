@@ -43,6 +43,8 @@ import type { WorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
 import { restingFrame } from './world-session-suspension';
 import { setGrassActors } from './world-wind.model';
+import type { TrunkLookup } from './world-scenery-trunks.util';
+import type { HeroXray } from './world-hero-xray.view';
 
 const MAX_FRAME_DT_SEC = 1 / 20;
 const CAMERA_SNAP_DISTANCE_M = 6;
@@ -60,6 +62,8 @@ export interface WorldGround {
   readonly perfStats?: () => WorldStreamerPerfStats;
   readonly resetPerf?: () => void;
   readonly workerStats?: () => readonly WorldGenWorkerStat[];
+  /** Troncos em volta de um ponto: a câmera encosta neles em vez de atravessar. */
+  readonly trunksNear?: TrunkLookup;
   readonly dispose: () => void;
 }
 
@@ -148,6 +152,8 @@ export interface WorldFrameParts {
   readonly freeFlight?: FreeFlightSource;
   /** Tela de carregamento: segura o herói até o mundo em volta estar pronto. */
   readonly load?: WorldLoadStep;
+  /** Contorno do herói através das copas com a câmera acima delas. */
+  readonly heroXray?: HeroXray;
 }
 
 function steerCharacter(
@@ -225,6 +231,8 @@ export function bindWorldFrameStep(
     const avatar = local.current();
     poseLocalAvatar(avatar, frame, reducedMotion());
     followCamera.follow(avatar.root.position, dtSec);
+    const view = followCamera.camera;
+    parts.heroXray?.update(avatar.root, view.radius * Math.cos(view.beta));
     const skipColliders = flight?.active === true && (flight.noclip || flight.speedMultiplier > 2);
     const groundStart = performance.now();
     ground.follow(frame.position.x, frame.position.z, skipColliders);

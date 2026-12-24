@@ -38,8 +38,19 @@ describe('Foliage shader', () => {
     expect(vertex).toContain('if (distance(seed, focusPos.xz) > fadeRange.y)');
     expect(vertex).not.toContain('instRoll');
     expect(vertex).toContain('gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
-    expect(fragment).not.toContain('gl_FragCoord');
     expect(fragment).not.toContain('vDistFade');
+    const beforeSightStipple = (fragment ?? '').split('float sightStipple()')[0];
+    expect(beforeSightStipple).not.toContain('gl_FragCoord');
+  });
+
+  it('stipples only the leaves between the camera and the hero and keeps the canopy from above', () => {
+    ensureFoliageShaderRegistered();
+
+    const fragment = Effect.ShadersStore[FRAGMENT_KEY];
+    expect(fragment).toContain('sightKeep(seg) <= sightStipple()) discard');
+    expect(fragment).toContain('smoothstep(9.0, 14.0, -seg.y)');
+    expect(fragment).toContain('mix(mix(0.4, 1.0, beside), 1.0, overhead)');
+    expect(fragment).not.toContain('__SIGHT_');
   });
 
   it('keeps a shader that is already registered', () => {

@@ -25,6 +25,7 @@ import {
 } from './world-scenery.view';
 import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
 import { refitSceneryColliders } from './world-scenery-collider-refit';
+import { forEachTrunkNear } from './world-scenery-trunks.util';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 
 export type { WorldStreamerPerfStats } from './world-perf-probe';
@@ -58,6 +59,8 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       batcher.markAllDirty();
       state.idleCenter = null;
     },
+    trunksNear: (x, z, reachM, visit) =>
+      forEachTrunkNear(context.layout, batcher.chunkPlacements, x, z, reachM, visit),
     terrainMaterial: context.material,
     dispose: () => {
       for (const cancel of pending.values()) cancel();

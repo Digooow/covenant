@@ -8,7 +8,10 @@ import {
 import {
   CAMERA_CLEARANCE,
   type OrbitZoomState,
+  TRUNK_CLEARANCE,
+  type TrunkReader,
   radiusClearingGround,
+  radiusClearingTrunks,
   trackUserZoom,
 } from './world-camera-clearance.model';
 
@@ -89,5 +92,42 @@ describe('World camera ground clearance', () => {
     clearOrbitFromGround(camera, zoom, freshPose(camera), hillBehind);
     expect(camera.beta).toBeLessThan(1.45);
     expect(camera.radius).toBeGreaterThan(8.5);
+  });
+
+  describe('trunks between the camera and the hero', () => {
+    const behind = { alpha: 0, beta: Math.PI / 2, radius: 9, target: TARGET };
+    const trunkAt =
+      (x: number, z: number, radiusM = 0.4, heightM = 12): TrunkReader =>
+      (_x, _z, _reach, visit) =>
+        visit(x, z, 0, radiusM, heightM);
+
+    it('moves the camera in front of a trunk in the way', () => {
+      const radius = radiusClearingTrunks(behind, trunkAt(5, 0), CAMERA_CLEARANCE.MIN_RADIUS_M);
+      expect(radius).toBeCloseTo(5 - 0.4 - TRUNK_CLEARANCE.MARGIN_M);
+    });
+
+    it('ignores trunks beside the line, beyond the camera and the one the hero leans on', () => {
+      const min = CAMERA_CLEARANCE.MIN_RADIUS_M;
+      expect(radiusClearingTrunks(behind, trunkAt(5, 3), min)).toBe(9);
+      expect(radiusClearingTrunks(behind, trunkAt(12, 0), min)).toBe(9);
+      expect(radiusClearingTrunks(behind, trunkAt(0.3, 0), min)).toBe(9);
+    });
+
+    it('passes over a trunk when the camera is above the tree top', () => {
+      const above = { ...behind, beta: 0.4, radius: 30 };
+      const short = trunkAt(5, 0, 0.4, 3);
+      expect(radiusClearingTrunks(above, short, CAMERA_CLEARANCE.MIN_RADIUS_M)).toBe(30);
+    });
+
+    it('lets the follow camera lean on the nearest trunk and come back when it is gone', () => {
+      const camera = orbitCamera(Math.PI / 2 - 0.05, 9);
+      camera.alpha = 0;
+      const zoom: OrbitZoomState = { desiredRadius: 9, appliedRadius: 9 };
+      const pose = freshPose(camera);
+      clearOrbitFromGround(camera, zoom, pose, FLAT, trunkAt(4, 0));
+      expect(camera.radius).toBeLessThan(3.5);
+      clearOrbitFromGround(camera, zoom, pose, FLAT);
+      expect(camera.radius).toBeCloseTo(9);
+    });
   });
 });

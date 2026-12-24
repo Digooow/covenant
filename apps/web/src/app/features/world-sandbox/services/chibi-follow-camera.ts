@@ -14,7 +14,9 @@ import {
   type GroundHeightSampler,
   type OrbitPose,
   type OrbitZoomState,
+  type TrunkReader,
   radiusClearingGround,
+  radiusClearingTrunks,
   trackUserZoom,
 } from './world-camera-clearance.model';
 import { PLANET_CURVATURE, adaptiveCameraMinZ } from './world-curvature.model';
@@ -94,6 +96,7 @@ export function clearOrbitFromGround(
   zoom: OrbitZoomState,
   pose: MutableOrbitPose,
   groundHeightAt: GroundHeightSampler,
+  readTrunks?: TrunkReader,
 ): void {
   pose.alpha = camera.alpha;
   pose.target = camera.target;
@@ -108,7 +111,10 @@ export function clearOrbitFromGround(
     pose.beta = betaClearingGround(pose, groundHeightAt);
     camera.beta = pose.beta;
   }
-  const radius = radiusClearingGround(pose, groundHeightAt, GROUND_CLEARANCE_LIMITS);
+  const groundRadius = radiusClearingGround(pose, groundHeightAt, GROUND_CLEARANCE_LIMITS);
+  const radius = readTrunks
+    ? Math.min(groundRadius, radiusClearingTrunks(pose, readTrunks, CAMERA_CLEARANCE.MIN_RADIUS_M))
+    : groundRadius;
   camera.radius = radius;
   zoom.appliedRadius = radius;
 }
@@ -119,6 +125,8 @@ export interface ChibiFollowCamera {
   readonly follow: (feet: Vector3, dtSec: number) => void;
   readonly snapTo: (feet: Vector3) => void;
   readonly resetBehind: (yawRad: number) => void;
+  /** Troncos das árvores em volta: a câmera encosta neles em vez de atravessar. */
+  readonly useTrunks: (readTrunks: TrunkReader) => void;
 }
 
 function configureOrbitControls(
@@ -167,6 +175,7 @@ export function createChibiFollowCamera(
     target: camera.target,
   };
   const zoom: OrbitZoomState = { desiredRadius: camera.radius, appliedRadius: camera.radius };
+  let readTrunks: TrunkReader | undefined;
   camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   camera.angularSensibilityY = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   return {
@@ -177,7 +186,7 @@ export function createChibiFollowCamera(
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
       camera.setTarget(lerpedTarget, false, false, true);
-      clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt);
+      clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt, readTrunks);
       const horizontal = camera.radius * Math.sin(camera.beta);
       const eyeX = camera.target.x + horizontal * Math.cos(camera.alpha);
       const eyeZ = camera.target.z + horizontal * Math.sin(camera.alpha);
@@ -194,6 +203,9 @@ export function createChibiFollowCamera(
     },
     resetBehind: (yawRad) => {
       camera.alpha = alphaBehindYaw(camera.alpha, yawRad);
+    },
+    useTrunks: (reader) => {
+      readTrunks = reader;
     },
   };
 }

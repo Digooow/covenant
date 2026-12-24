@@ -94,3 +94,60 @@ export function trackUserZoom(
   state.desiredRadius = Math.min(maxRadiusM, Math.max(minRadiusM, zoomed));
   return state.desiredRadius;
 }
+
+export const TRUNK_CLEARANCE = {
+  /** Folga entre a câmera e a casca. */
+  MARGIN_M: 0.3,
+  /** Maior raio de tronco esperado, para a busca não perder árvore grossa na borda. */
+  WIDEST_TRUNK_M: 0.6,
+  MIN_HORIZONTAL_REACH_M: 0.05,
+} as const;
+
+/** Lê os troncos em volta de um ponto (x, z, base, raio e altura de cada um). */
+export type TrunkReader = (
+  x: number,
+  z: number,
+  reachM: number,
+  visit: (x: number, z: number, baseY: number, radiusM: number, heightM: number) => void,
+) => void;
+
+/**
+ * Distância da câmera ao personagem até o primeiro tronco no caminho. Tronco colado no personagem
+ * (ele encostado na árvore) não conta, senão a câmera entraria nele.
+ */
+export function radiusClearingTrunks(
+  pose: OrbitPose,
+  readTrunks: TrunkReader,
+  minRadiusM: number,
+): number {
+  const sinBeta = Math.sin(pose.beta);
+  const reachM = pose.radius * sinBeta;
+  if (reachM < TRUNK_CLEARANCE.MIN_HORIZONTAL_REACH_M) return pose.radius;
+  const dirX = Math.cos(pose.alpha);
+  const dirZ = Math.sin(pose.alpha);
+  const cosBeta = Math.cos(pose.beta);
+  const half = reachM / 2;
+  let nearest = pose.radius;
+  readTrunks(
+    pose.target.x + dirX * half,
+    pose.target.z + dirZ * half,
+    half + TRUNK_CLEARANCE.WIDEST_TRUNK_M + TRUNK_CLEARANCE.MARGIN_M,
+    (x, z, baseY, radiusM, heightM) => {
+      const reach = radiusM + TRUNK_CLEARANCE.MARGIN_M;
+      const offsetX = pose.target.x - x;
+      const offsetZ = pose.target.z - z;
+      const along = offsetX * dirX + offsetZ * dirZ;
+      const outside = offsetX * offsetX + offsetZ * offsetZ - reach * reach;
+      if (outside <= 0) return;
+      const gap = along * along - outside;
+      if (gap < 0) return;
+      const hitM = -along - Math.sqrt(gap);
+      if (hitM <= 0 || hitM >= reachM) return;
+      const distanceM = hitM / sinBeta;
+      const y = pose.target.y + distanceM * cosBeta;
+      if (y < baseY || y > baseY + heightM) return;
+      nearest = Math.min(nearest, distanceM);
+    },
+  );
+  return Math.max(minRadiusM, nearest);
+}

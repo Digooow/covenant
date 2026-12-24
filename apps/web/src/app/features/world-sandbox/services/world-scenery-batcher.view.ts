@@ -3,7 +3,7 @@ import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { ChunkKey } from './world-hex-chunk.model';
+import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 import { curvatureDropAt } from './world-curvature.model';
 import { createBatchMesh } from './world-scenery-batch-mesh';
 import {
@@ -65,6 +65,8 @@ export interface WorldSceneryBatcher {
   readonly drawnChunks: () => Iterable<ChunkKey>;
   /** Natureza do pedaço já na tela (pedaço sem nada guardado conta como pronto). */
   readonly isChunkDrawn: (id: string) => boolean;
+  /** Objetos guardados de um pedaço (os troncos servem de obstáculo para a câmera). */
+  readonly chunkPlacements: (key: ChunkKey) => readonly SceneryPlacement[] | undefined;
   readonly dispose: () => void;
 }
 
@@ -308,6 +310,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     drawnVersion: () => state.drawnVersion,
     drawnChunks: () => drawnKeys(state),
     isChunkDrawn: (id) => state.chunks.get(id)?.drawn ?? true,
+    chunkPlacements: (key) => state.chunks.get(chunkId(key))?.placements,
     dispose: () => disposeBatcher(state),
   };
 }

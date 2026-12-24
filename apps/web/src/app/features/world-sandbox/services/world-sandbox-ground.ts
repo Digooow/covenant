@@ -85,6 +85,7 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
     perfStats: streamer.perfStats,
     resetPerf: streamer.resetPerf,
     workerStats: pool.workerStats,
+    trunksNear: streamer.trunksNear,
     dispose: () => {
       state.disposed = true;
       if (state.kit) {

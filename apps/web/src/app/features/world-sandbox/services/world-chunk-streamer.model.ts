@@ -16,6 +16,7 @@ import type { ShadowRemover } from './world-scenery.view';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
 import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldViewWedge } from './world-view-wedge.model';
+import type { TrunkLookup } from './world-scenery-trunks.util';
 
 /** Orçamentos e raios do streaming de pedaços do mundo (constantes, tipos e estado). */
 export const WORLD_STREAMING = {
@@ -44,6 +45,8 @@ export interface WorldChunkStreamer {
   readonly perfStats: () => WorldStreamerPerfStats;
   readonly resetPerf: () => void;
   readonly useNatureKit: (kit: NatureKit) => void;
+  /** Troncos das árvores já guardadas em volta do ponto (obstáculos da câmera). */
+  readonly trunksNear: TrunkLookup;
   readonly terrainMaterial: StandardMaterial;
   readonly dispose: () => void;
 }

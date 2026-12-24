@@ -16,6 +16,7 @@ import { createStaminaGauge } from './chibi-stamina.model';
 import { type LocalAvatarSlot, createLocalAvatarSlot } from './local-avatar.slot';
 import { createRemoteAvatarsView } from './remote-avatars.view';
 import { applyWorldLook } from './world-look.view';
+import { createHeroXray } from './world-hero-xray.view';
 import { addWorldSandboxLights, spawnVectorFor } from './world-sandbox-terrain';
 import { type WorldShadows, createWorldShadows } from './world-shadows.view';
 import { attachWorldSky, prepareWorldBackdrop } from './world-sky.controller';
@@ -164,6 +165,7 @@ async function assembleWorld(
   shadows.castTree(local.current().root);
   const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
   followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
+  if (ground.trunksNear) followCamera.useTrunks(ground.trunksNear);
   const worldLook = applyWorldLook(scene, followCamera.camera, options.tier);
   followCamera.resetBehind(0);
   ground.warmShaders?.();
@@ -182,6 +184,7 @@ async function assembleWorld(
     stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
     freeFlight: options.freeFlight,
     look: worldLook,
+    heroXray: createHeroXray(scene),
     load: {
       gate,
       sceneReadiness: createSceneReadinessReader(scene),

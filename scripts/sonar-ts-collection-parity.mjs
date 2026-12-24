@@ -162,3 +162,65 @@ export function checkNumberNanGlobal(rel, sourceFile, node, findings) {
     );
   }
 }
+
+/** `typescript:S7767`: prefere `Math.trunc` a `| 0` (em `Math.imul` a conversão já é implícita). */
+function checkBitwiseTruncation(rel, sourceFile, node, findings) {
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.BarToken &&
+    ts.isNumericLiteral(node.right) &&
+    node.right.text === '0'
+  ) {
+    addFinding(
+      findings,
+      'typescript:S7767',
+      rel,
+      sourceFile,
+      node,
+      'Use `Math.trunc` instead of `| 0`.',
+    );
+  }
+}
+
+function isSquare(node) {
+  const inner = ts.isParenthesizedExpression(node) ? node.expression : node;
+  if (!ts.isBinaryExpression(inner)) {
+    return false;
+  }
+  const operator = inner.operatorToken.kind;
+  if (operator === ts.SyntaxKind.AsteriskAsteriskToken) {
+    return ts.isNumericLiteral(inner.right) && inner.right.text === '2';
+  }
+  return operator === ts.SyntaxKind.AsteriskToken && inner.left.getText() === inner.right.getText();
+}
+
+function isSumOfSquares(node) {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) {
+    return false;
+  }
+  return (isSquare(node.left) || isSumOfSquares(node.left)) && isSquare(node.right);
+}
+
+/** `typescript:S7769`: prefere `Math.hypot(a, b)` a `Math.sqrt(a * a + b * b)`. */
+function checkHypotPreference(rel, sourceFile, node, findings) {
+  if (
+    ts.isCallExpression(node) &&
+    node.expression.getText(sourceFile) === 'Math.sqrt' &&
+    node.arguments.length === 1 &&
+    isSumOfSquares(node.arguments[0])
+  ) {
+    addFinding(
+      findings,
+      'typescript:S7769',
+      rel,
+      sourceFile,
+      node,
+      'Prefer `Math.hypot(…)` over `Math.sqrt(…)`.',
+    );
+  }
+}
+
+export function checkMathPreferences(rel, sourceFile, node, findings) {
+  checkBitwiseTruncation(rel, sourceFile, node, findings);
+  checkHypotPreference(rel, sourceFile, node, findings);
+}

@@ -88,8 +88,8 @@ export function cloudDriftAt(timeMs: number): { readonly x: number; readonly z: 
 }
 
 function hash(a: number, b: number, c: number, d: number): number {
-  let h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1);
-  h = Math.imul(h ^ Math.imul(c | 0, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(d | 0, 0xc2b2ae35);
+  let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1);
+  h = Math.imul(h ^ Math.imul(c, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(d, 0xc2b2ae35);
   h ^= h >>> 15;
   h = Math.imul(h, 0x2c1b3c6d);
   h ^= h >>> 12;
@@ -219,7 +219,7 @@ export function precipitationShareAt(
     if (!RAINY_LAYERS.has(cloud.layer) || altitudeM >= cloud.baseM) continue;
     const dx = (frameX - cloud.frameX) / cloud.radiusXM;
     const dz = (frameZ - cloud.frameZ) / cloud.radiusZM;
-    const reach = Math.sqrt(dx * dx + dz * dz);
+    const reach = Math.hypot(dx, dz);
     if (reach >= 1) continue;
     const core = 1 - Math.max(0, (reach - 0.55) / 0.45);
     share = Math.max(share, core * core * Math.min(1, cloud.life * 1.6));

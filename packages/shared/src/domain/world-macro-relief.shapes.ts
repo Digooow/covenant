@@ -91,7 +91,7 @@ export function ridgedMultifractal(
 /** Crista de quina levemente arredondada (uma quina viva vira risco na luz da encosta). */
 function roundedRidge(value: number): number {
   const round = MACRO_RELIEF.RANGE.CRESTS.ROUND;
-  const level = Math.max(0, 1 + round - Math.sqrt((value * 2 - 1) ** 2 + round * round));
+  const level = Math.max(0, 1 + round - Math.hypot(value * 2 - 1, round));
   return level * level;
 }
 

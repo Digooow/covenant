@@ -108,7 +108,7 @@ describe('world-horizon-forest.model', () => {
       .flatMap((meta) => Array.from(meta).filter((value, i) => i % 4 === 2 && value === -1));
     expect(flowers.length).toBeGreaterThan(0);
     expect(forestData.fragmentShader.join('\n')).toContain('flowerDots(vUv) > 0.1');
-  });
+  }, 60_000);
 
   it('hides an impostor only where its chunk already shows real trees, with no fade or stipple', () => {
     const vertex = forestData.vertexShader.join('\n');

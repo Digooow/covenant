@@ -75,7 +75,7 @@ export function rotatedValueNoise(
 ): number {
   const period = worldPeriod(layout);
   const [a, b] = twist;
-  const cells = Math.max(1, Math.round(period.z / cellM / Math.sqrt(a * a + b * b)));
+  const cells = Math.max(1, Math.round(period.z / cellM / Math.hypot(a, b)));
   const nx = point.x / period.x;
   const nz = point.z / period.z;
   const gu = (a * nx + b * nz) * cells;

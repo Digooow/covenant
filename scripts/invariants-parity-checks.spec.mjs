@@ -188,3 +188,13 @@ test('MEL-49..56 — invariantes AST de produção (proxy, epoch, revisão, WS s
     0,
   );
 });
+
+test('Sonar math parity: flags `| 0` (S7767) and sqrt of summed squares (S7769)', () => {
+  const rulesFor = (code) => checkTypeScriptParity('apps/api/src/a.ts', code).map((f) => f.rule);
+
+  assert.ok(rulesFor('const h = Math.imul(a | 0, 31);').includes('typescript:S7767'));
+  assert.ok(rulesFor('const d = Math.sqrt(x * x + z * z);').includes('typescript:S7769'));
+  assert.ok(rulesFor('const d = Math.sqrt((v - 1) ** 2 + r * r);').includes('typescript:S7769'));
+  assert.deepEqual(rulesFor('const h = Math.imul(a, 31) >>> 0;'), []);
+  assert.deepEqual(rulesFor('const d = Math.hypot(x, z) + Math.sqrt(1 - x * x);'), []);
+});

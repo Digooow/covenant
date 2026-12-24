@@ -166,14 +166,14 @@ function gatherSites(point: PlanarPoint, table: PlateTable): number {
 function edgeDistance(home: number, other: number): number {
   const dx = read(SCRATCH.x, other) - read(SCRATCH.x, home);
   const dz = read(SCRATCH.z, other) - read(SCRATCH.z, home);
-  const length = Math.max(Math.sqrt(dx * dx + dz * dz), Number.EPSILON);
+  const length = Math.max(Math.hypot(dx, dz), Number.EPSILON);
   return (read(SCRATCH.distance, other) - read(SCRATCH.distance, home)) / (2 * length);
 }
 
 function edgeClosing(table: PlateTable, home: number, other: number): number {
   const nx = read(SCRATCH.x, other) - read(SCRATCH.x, home);
   const nz = read(SCRATCH.z, other) - read(SCRATCH.z, home);
-  const length = Math.max(Math.sqrt(nx * nx + nz * nz), Number.EPSILON);
+  const length = Math.max(Math.hypot(nx, nz), Number.EPSILON);
   const a = read(SCRATCH.plate, home);
   const b = read(SCRATCH.plate, other);
   const vx = read(table.motionX, a) - read(table.motionX, b);

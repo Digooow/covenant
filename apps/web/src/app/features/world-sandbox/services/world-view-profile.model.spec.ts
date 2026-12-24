@@ -1,5 +1,7 @@
 import {
   DEFAULT_WORLD_MAP_ID,
+  MACRO_RELIEF,
+  WORLD_SYNC_LIMITS,
   getWorldMapLayout,
   hexColumnSpacing,
   hexRowSpacing,
@@ -12,6 +14,7 @@ import {
   worldChunkSize,
   worldViewDistances,
 } from './world-view-profile.model';
+import { horizonDistanceM } from './world-curvature.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
@@ -23,14 +26,18 @@ function totalDetailCells(profile: WorldViewProfile): number {
 }
 
 describe('World view profile model', () => {
-  it('covers the full planet on every tier with more detail on stronger devices', () => {
+  it('covers the planet up to the horizon seen from the flight ceiling, more detail on stronger devices', () => {
     const period = worldPeriod(layout);
     const halfPlanetM = Math.max(period.x, period.z) / 2;
+    const horizonM =
+      horizonDistanceM(WORLD_SYNC_LIMITS.WORLD_MAX_ALTITUDE_M) +
+      horizonDistanceM(MACRO_RELIEF.RANGE.PEAK_M);
+    const neededM = Math.min(halfPlanetM, horizonM);
     const lite = worldViewDistances(layout, WORLD_VIEW_PROFILES.lite);
     const balanced = worldViewDistances(layout, WORLD_VIEW_PROFILES.balanced);
     const ultra = worldViewDistances(layout, WORLD_VIEW_PROFILES.ultra);
     for (const view of [lite, balanced, ultra]) {
-      expect(view.reachM).toBeGreaterThanOrEqual(halfPlanetM);
+      expect(view.reachM).toBeGreaterThanOrEqual(neededM);
       expect(view.fogStartM).toBeLessThan(view.fogEndM);
       expect(view.fogEndM).toBeLessThan(view.skyDomeDiameterM / 2);
       expect(view.skyDomeDiameterM / 2).toBeLessThan(view.cameraMaxZ);

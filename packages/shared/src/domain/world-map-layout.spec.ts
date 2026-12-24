@@ -12,7 +12,7 @@ import { resolveAuthoritativeMove } from './world-movement-rules';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const period = worldPeriod(layout);
-const STARTING_LAP_M = 10_000;
+const STARTING_LAP_M = 200_000;
 const LAP_TOLERANCE_M = 50;
 
 describe('world-map-layout (mundo sem borda)', () => {
@@ -23,7 +23,7 @@ describe('world-map-layout (mundo sem borda)', () => {
     expect(layout.displayName).toBe('Terras de Porto Alvor');
   });
 
-  it('starts with a lap close to 10 km in both directions', () => {
+  it('starts with a lap close to 200 km in both directions (planeta escolhido em 23/12)', () => {
     expect(Math.abs(period.x - STARTING_LAP_M)).toBeLessThan(LAP_TOLERANCE_M);
     expect(Math.abs(period.z - STARTING_LAP_M)).toBeLessThan(LAP_TOLERANCE_M);
     expect(layout.rows % 2).toBe(0);

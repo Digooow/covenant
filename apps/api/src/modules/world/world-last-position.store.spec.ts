@@ -41,7 +41,7 @@ describe('WorldLastPositionStore (posição persistente por conta)', () => {
       createStore('{oops').store.read(MAP_ID, ACCOUNT_ID),
     ).resolves.toBeNull();
     await expect(
-      createStore(JSON.stringify({ x: 99_999, y: 0, z: 0 })).store.read(
+      createStore(JSON.stringify({ x: 999_999, y: 0, z: 0 })).store.read(
         MAP_ID,
         ACCOUNT_ID,
       ),

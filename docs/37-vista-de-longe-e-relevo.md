@@ -179,3 +179,9 @@ O responsável escolheu a arte da tela inicial como a vista que quer no jogo: va
 - Risco 1: a curvatura do planeta. Ela abaixa o chão no vertex shader (cerca de 300 m a 6 km da câmera), mas o mapa de sombra desenha o terreno reto. Sem levar a curvatura para o mapa de sombra (um `shadowDepthWrapper` com a mesma queda), o chão de longe ficaria todo na sombra. E a queda muda quando a câmera anda (cerca de 50 m a 6 km para 500 m andados), então a conta tem que ser feita no espaço reto, antes da curvatura.
 - Risco 2: a emenda entre o chão perto (±500 m, que segue com a sombra de 36 m) e o de longe.
 - Por isso não subiu sem teste no jogo: precisa ser visto voando antes de ligar.
+
+## 12. Planeta de 200 km e cordilheiras (2026-12-24)
+
+O mapa passou para ~200 × 200 km e o relevo grande foi refeito pela tarefa de coerência de biomas e relevo (detalhes em [coerencia-bioma-relevo-clima.md](design-de-jogo/coerencia-bioma-relevo-clima.md) §12): cordilheiras contínuas nas bordas de placas tectônicas, com cumes até ~4,2 km, cristas sem padrão de xadrez, serras antigas, vales em fenda, vales de rio com fundo arredondado. As assinaturas de `sampleMacroHeight`, `sampleMacroReliefParts` e `sampleLandform` não mudaram.
+
+Para o chão chegar ao horizonte, `world-view-profile.model.ts` ganhou a malha `PLANET_LEVEL` (ladrilhos de 576 chunks, ~35 km, raio de 2 ladrilhos, ~69 km). A neve acima de ~820 m (§10) e a rocha por inclinação continuam iguais; com picos de 4 km as cordilheiras ficam com mais neve e rocha no alto. Falta a origem flutuante no cliente, a testar na versão local.

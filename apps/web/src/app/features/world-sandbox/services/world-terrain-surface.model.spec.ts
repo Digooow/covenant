@@ -84,7 +84,8 @@ describe('World terrain surface', () => {
       cx: spawnKey.cx + chunksX,
       cz: spawnKey.cz,
     }).surface;
-    expect(lapped.positions[0]).toBeCloseTo((here.positions[0] ?? 0) + worldPeriod(layout).x, 3);
+    // Float32 a ~100 km da origem guarda ~1 cm: a volta confere no centímetro.
+    expect(lapped.positions[0]).toBeCloseTo((here.positions[0] ?? 0) + worldPeriod(layout).x, 1);
     expect(lapped.positions[1]).toBeCloseTo(here.positions[1] ?? Number.NaN, 4);
   });
 

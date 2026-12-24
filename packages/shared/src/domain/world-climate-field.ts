@@ -34,7 +34,7 @@ export const LATITUDE_MOISTURE_BANDS: readonly (readonly [number, number, number
 ];
 
 export const CLIMATE_FIELD = {
-  LAPSE_C_PER_M: 0.012,
+  LAPSE_C_PER_M: 0.0065,
   TREE_LINE_C: 2,
   SNOW_LINE_C: -10,
   /** Tamanhos horizontais em fração da volta norte–sul do planeta: crescem com o mapa (§12). */

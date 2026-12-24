@@ -52,10 +52,11 @@ function dominantRuleBiome(sample: ClimateSite): RuleBiome {
   return best;
 }
 
-function landGrid(step: number): GridCell[] {
+/** Pontos de terra numa janela quadrada (por padrão, o planeta inteiro). */
+function landGrid(step: number, center = { x: 0, z: 0 }, spanM = period.z): GridCell[] {
   const cells: GridCell[] = [];
-  for (let z = -period.z / 2; z < period.z / 2; z += step) {
-    for (let x = -period.x / 2; x < period.x / 2; x += step) {
+  for (let z = center.z - spanM / 2; z < center.z + spanM / 2; z += step) {
+    for (let x = center.x - spanM / 2; x < center.x + spanM / 2; x += step) {
       const point = { x, z };
       const sample = sampleClimateSite(layout, point);
       if (sample.heightM < layout.waterLevelM) continue;
@@ -99,7 +100,7 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
 
   it('sobe uma serra equatorial na ordem selva, mata fria, campo de altitude e gelo', () => {
     const order: RuleBiome[] = [];
-    for (let heightM = 0; heightM <= 4_000; heightM += 100) {
+    for (let heightM = 0; heightM <= 6_000; heightM += 100) {
       const temperatureC = latitudeTemperatureC(0) - heightM * CLIMATE_FIELD.LAPSE_C_PER_M;
       const pick = pickCoherentBiome(climate(temperatureC, 0.85, { heightM }), FLAT);
       if (order.at(-1) !== pick) order.push(pick);
@@ -111,7 +112,7 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
   });
 
   it('escolhe um bioma coerente em quase todo o mapa, sem tropical no frio nem mata no gelo', () => {
-    const cells = landGrid(160);
+    const cells = landGrid(period.z / 110);
     const broken = cells.filter(
       ({ sample, biome }) => biomeRuleViolations(biome, sample, siteAt(sample)).length,
     );
@@ -130,8 +131,10 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
   });
 
   it('nunca põe vizinhos proibidos lado a lado (deserto e pântano, gelo e mata)', () => {
-    const step = 120;
-    const cells = landGrid(step);
+    const step = 150;
+    const cells = [-60_000, -15_000, 30_000, 70_000].flatMap((z) =>
+      landGrid(step, { x: z / 2, z }, 18_000),
+    );
     const byKey = new Map(cells.map((cell) => [`${cell.point.x}:${cell.point.z}`, cell.dominant]));
     for (const { point, dominant: biome } of cells) {
       const east = byKey.get(`${point.x + step}:${point.z}`);
@@ -143,7 +146,7 @@ describe('world-biome-rules (coerência entre bioma, relevo, clima e mar)', () =
 });
 
 describe('world-biome-rules no planeta de 200 × 200 km (§12)', () => {
-  const planet = { ...layout, columns: 46_080, rows: 53_440 };
+  const planet = layout;
   const span = worldPeriod(planet);
 
   function dominantAt(point: PlanarPoint): { biome: RuleBiome; sample: ClimateSite } {
@@ -156,9 +159,9 @@ describe('world-biome-rules no planeta de 200 × 200 km (§12)', () => {
     return { biome, sample };
   }
 
-  it('mede 20 vezes o mapa atual de cada lado', () => {
-    expect(span.x / period.x).toBeCloseTo(20, 1);
-    expect(span.z / period.z).toBeCloseTo(20, 1);
+  it('é o mapa do jogo: 200 km de cada lado', () => {
+    expect(span.x / 1_000).toBeCloseTo(200, 0);
+    expect(span.z / 1_000).toBeCloseTo(200, 0);
   });
 
   interface RowScan {

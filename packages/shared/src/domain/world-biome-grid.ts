@@ -17,7 +17,8 @@ export const BIOME_GRID = {
   MIN_CELL_M: 32,
   MAX_CELL_M: 256,
   TILE_CELLS: 32,
-  MAX_TILES: 384,
+  /** Cabe o planeta de 200 km inteiro (~625 ladrilhos, ~27 MB): o horizonte não recalcula ladrilho. */
+  MAX_TILES: 640,
 } as const;
 
 export type VolcanicSampler = (point: PlanarPoint) => number;

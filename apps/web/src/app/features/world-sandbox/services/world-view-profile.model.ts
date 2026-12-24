@@ -28,6 +28,11 @@ const NEAR_LEVEL: FarTerrainLevel = { tileChunks: 4, cells: 16, radiusTiles: 3 }
 const WIDE_LEVEL: FarTerrainLevel = { tileChunks: 16, cells: 16, radiusTiles: 2 };
 /** Macro-malha planetária (~10 km × 10 km): 48 chunks é múltiplo exato de 16 e 4 (sem emendas). */
 const MACRO_LEVEL: FarTerrainLevel = { tileChunks: 48, cells: 24, radiusTiles: 2 };
+/**
+ * Malha do planeta de 200 km (~35 km × 35 km, 576 = 12 × 48 chunks, sem emendas): leva o chão
+ * até o horizonte visto do teto de voo, ~69 km (a curvatura esconde o resto).
+ */
+const PLANET_LEVEL: FarTerrainLevel = { tileChunks: 576, cells: 24, radiusTiles: 2 };
 
 export const WORLD_VIEW_PROFILES: Readonly<Record<HardwareTier, WorldViewProfile>> = {
   lite: {
@@ -35,11 +40,17 @@ export const WORLD_VIEW_PROFILES: Readonly<Record<HardwareTier, WorldViewProfile
       { ...NEAR_LEVEL, radiusTiles: 2 },
       { tileChunks: 16, cells: 8, radiusTiles: 1 },
       { ...MACRO_LEVEL, cells: 12 },
+      { ...PLANET_LEVEL, cells: 16 },
     ],
   },
-  balanced: { levels: [NEAR_LEVEL, WIDE_LEVEL, MACRO_LEVEL] },
+  balanced: { levels: [NEAR_LEVEL, WIDE_LEVEL, MACRO_LEVEL, PLANET_LEVEL] },
   ultra: {
-    levels: [{ ...NEAR_LEVEL, radiusTiles: 4 }, { ...WIDE_LEVEL, radiusTiles: 3 }, MACRO_LEVEL],
+    levels: [
+      { ...NEAR_LEVEL, radiusTiles: 4 },
+      { ...WIDE_LEVEL, radiusTiles: 3 },
+      MACRO_LEVEL,
+      { ...PLANET_LEVEL, cells: 32 },
+    ],
   },
 };
 
@@ -49,6 +60,7 @@ export const WORLD_FULL_VIEW_PROFILE: WorldViewProfile = {
     { tileChunks: 4, cells: 32, radiusTiles: 4 },
     { tileChunks: 16, cells: 64, radiusTiles: 3 },
     { tileChunks: 48, cells: 96, radiusTiles: 6 },
+    { ...PLANET_LEVEL, cells: 48 },
   ],
 };
 

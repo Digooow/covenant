@@ -24,7 +24,7 @@ describe('world-earth-map', () => {
     const period = worldPeriod(layout);
     const east = earthCoordinatesAt(layout, { x: period.x / 4, z: 0 });
     expect(east.lonDeg).toBeCloseTo(41.15, 5);
-    const north = earthCoordinatesAt(layout, { x: 0, z: 3_500 });
+    const north = earthCoordinatesAt(layout, { x: 0, z: period.z * 0.35 });
     expect(north.latDeg).toBeGreaterThan(36);
     expect(north.latDeg).toBeLessThan(37);
   });

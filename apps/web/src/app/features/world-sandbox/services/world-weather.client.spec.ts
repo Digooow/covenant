@@ -6,6 +6,7 @@ import {
   getWorldMapLayout,
   weatherCellFor,
   weatherNeighborCells,
+  worldPeriod,
 } from '@covenant/shared';
 import { startWorldWeatherFeed, weatherUrl } from './world-weather.client';
 
@@ -62,7 +63,7 @@ describe('startWorldWeatherFeed', () => {
     const feed = startWorldWeatherFeed(layout, fetchFn);
     feed.tick({ x: 0, z: 0 }, 0);
     await flush();
-    feed.tick({ x: 300, z: 0 }, 11_000);
+    feed.tick({ x: worldPeriod(layout).x * 0.03, z: 0 }, 11_000);
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(feed.current()).toBeNull();
     expect(feed.alerts()).toEqual([]);

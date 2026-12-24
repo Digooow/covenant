@@ -87,9 +87,10 @@ describe('world-terrain-surface (relevo suave)', () => {
 });
 
 function findCarvedPoint(): { readonly x: number; readonly z: number } {
-  const step = 37;
-  for (let x = -3000; x < 3000; x += step) {
-    for (let z = -3000; z < 3000; z += step) {
+  const step = 173;
+  const reach = 40_000;
+  for (let x = -reach; x < reach; x += step) {
+    for (let z = -reach; z < reach; z += step) {
       const natural = sampleTerrainHeight(layout, x, z);
       if (natural > 0 && sampleSurfaceGround(layout, x, z) < natural - 2) return { x, z };
     }

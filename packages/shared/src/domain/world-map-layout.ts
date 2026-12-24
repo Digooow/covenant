@@ -28,8 +28,8 @@ const ATLAS_LAYOUT: WorldMapLayout = {
   mapId: DEFAULT_WORLD_MAP_ID,
   displayName: 'Terras de Porto Alvor',
   hexRadiusM: 2.5,
-  columns: 2304,
-  rows: 2672,
+  columns: 46_192,
+  rows: 53_328,
   chunkHexes: 16,
   terrainSeed: 7.31,
   waterLevelM: 0,
@@ -48,14 +48,22 @@ export function getWorldMapLayout(mapId: WorldMapId): WorldMapLayout {
 
 const PERIOD_CACHE = new WeakMap<WorldMapLayout, WorldPeriod>();
 
+/** Atalho para o último mapa lido: o gerador pede a volta do mapa dezenas de vezes por ponto. */
+let lastPeriod: { readonly layout: WorldMapLayout; readonly period: WorldPeriod } | undefined;
+
 export function worldPeriod(layout: WorldMapLayout): WorldPeriod {
+  if (lastPeriod?.layout === layout) return lastPeriod.period;
   const cached = PERIOD_CACHE.get(layout);
-  if (cached) return cached;
+  if (cached) {
+    lastPeriod = { layout, period: cached };
+    return cached;
+  }
   const period: WorldPeriod = {
     x: layout.columns * hexColumnSpacing(layout.hexRadiusM),
     z: layout.rows * hexRowSpacing(layout.hexRadiusM),
   };
   PERIOD_CACHE.set(layout, period);
+  lastPeriod = { layout, period };
   return period;
 }
 

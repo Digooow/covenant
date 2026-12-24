@@ -42,6 +42,11 @@ export function curvatureDropAt(distanceM: number, radiusM = PLANET_CURVATURE.RA
   return (distanceM * distanceM) / (2 * radiusM);
 }
 
+/** Até onde se vê o chão a partir de uma altura, pela curvatura (horizonte geométrico). */
+export function horizonDistanceM(heightM: number, radiusM = PLANET_CURVATURE.RADIUS_M): number {
+  return heightM > 0 && radiusM > 0 ? Math.sqrt(2 * radiusM * heightM) : 0;
+}
+
 /**
  * `minZ` adaptativo para voos altos com `maxZ` cobrindo o planeta (~10 km).
  * Limita pelo raio orbital para nunca cortar o próprio avatar.

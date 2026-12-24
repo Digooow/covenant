@@ -14,7 +14,8 @@ export function fade(t: number): number {
 }
 
 export function wrapCell(index: number, cells: number): number {
-  return ((index % cells) + cells) % cells;
+  const rest = index % cells;
+  return rest < 0 ? rest + cells : rest;
 }
 
 export function periodicValueNoise(
@@ -58,4 +59,38 @@ export function isolineDistance(
     (field({ x: point.x, z: point.z + probeM }) - field({ x: point.x, z: point.z - probeM })) /
     (2 * probeM);
   return Math.abs(value) / Math.max(Math.hypot(dx, dz), Number.EPSILON);
+}
+
+/**
+ * Ruído de valor numa grade girada: a grade gira pela matriz inteira [[a, b], [−b, a]] sobre a
+ * volta do mapa, então continua emendando nas bordas, mas as cristas deixam de seguir os eixos
+ * (sem serras retas em xadrez). `twist` = [a, b]; [1, 0] é a grade reta.
+ */
+export function rotatedValueNoise(
+  layout: WorldMapLayout,
+  point: PlanarPoint,
+  cellM: number,
+  salt: number,
+  twist: readonly [number, number] = [1, 0],
+): number {
+  const period = worldPeriod(layout);
+  const [a, b] = twist;
+  const cells = Math.max(1, Math.round(period.z / cellM / Math.sqrt(a * a + b * b)));
+  const nx = point.x / period.x;
+  const nz = point.z / period.z;
+  const gu = (a * nx + b * nz) * cells;
+  const gv = (a * nz - b * nx) * cells;
+  const i0 = Math.floor(gu);
+  const j0 = Math.floor(gv);
+  const tu = fade(gu - i0);
+  const tv = fade(gv - j0);
+  const u0 = wrapCell(i0, cells);
+  const u1 = u0 + 1 < cells ? u0 + 1 : 0;
+  const v0 = wrapCell(j0, cells);
+  const v1 = v0 + 1 < cells ? v0 + 1 : 0;
+  const top =
+    latticeValue(u0, v0, salt) + (latticeValue(u1, v0, salt) - latticeValue(u0, v0, salt)) * tu;
+  const bottom =
+    latticeValue(u0, v1, salt) + (latticeValue(u1, v1, salt) - latticeValue(u0, v1, salt)) * tu;
+  return top + (bottom - top) * tv;
 }

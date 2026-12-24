@@ -13,6 +13,17 @@ const GRID_POINTS = Array.from({ length: GRID * GRID }, (_, index) => ({
   z: (Math.floor(index / GRID) / GRID - 0.5) * period.z,
 }));
 const RELIEF = GRID_POINTS.map((point) => sampleMacroRelief(layout, point));
+const SLOPE_PROBE_M = 25;
+const PLAIN_SLOPE_DEG = 3;
+const RANGE_HEIGHT_M = 1_200;
+
+function macroSlopeDeg(point: { x: number; z: number }): number {
+  const at = (dx: number, dz: number) =>
+    sampleMacroRelief(layout, { x: point.x + dx, z: point.z + dz });
+  const gx = (at(SLOPE_PROBE_M, 0) - at(-SLOPE_PROBE_M, 0)) / (2 * SLOPE_PROBE_M);
+  const gz = (at(0, SLOPE_PROBE_M) - at(0, -SLOPE_PROBE_M)) / (2 * SLOPE_PROBE_M);
+  return (Math.atan(Math.hypot(gx, gz)) * 180) / Math.PI;
+}
 
 describe('world-macro-relief (relevo grande, doc 37 §5)', () => {
   it('is deterministic for the same point', () => {
@@ -30,8 +41,29 @@ describe('world-macro-relief (relevo grande, doc 37 §5)', () => {
 
   it('keeps plains: a good share of the land stays almost flat', () => {
     const land = GRID_POINTS.filter((point) => sampleLandness(layout, point) > 0.5);
-    const flat = land.filter((point) => Math.abs(sampleMacroRelief(layout, point)) < 15).length;
-    expect(flat / land.length).toBeGreaterThan(0.15);
+    const flat = land.filter((point) => macroSlopeDeg(point) < PLAIN_SLOPE_DEG).length;
+    expect(flat / land.length).toBeGreaterThan(0.4);
+  });
+
+  it('keeps steep ground a minority of the land (encosta acima de 30° só nas serras)', () => {
+    const land = GRID_POINTS.filter((point) => sampleLandness(layout, point) > 0.5);
+    const steep = land.filter((point) => macroSlopeDeg(point) > 30).length;
+    expect(steep / land.length).toBeLessThan(0.2);
+  });
+
+  it('lines the mountains up into long ranges instead of loose peaks', () => {
+    const high = GRID_POINTS.map((point, index) => ({ point, height: RELIEF[index] ?? 0 })).filter(
+      ({ height }) => height > RANGE_HEIGHT_M,
+    );
+    expect(high.length).toBeGreaterThan(0);
+    const neighbours = high.filter(({ point }) =>
+      high.some(
+        (other) =>
+          other.point !== point &&
+          Math.hypot(other.point.x - point.x, other.point.z - point.z) < period.z / GRID + 1,
+      ),
+    ).length;
+    expect(neighbours / high.length).toBeGreaterThan(0.6);
   });
 
   it('adds nothing at sea', () => {

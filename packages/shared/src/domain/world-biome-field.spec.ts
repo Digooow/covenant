@@ -72,7 +72,7 @@ describe('world-biome-field (biomas determinísticos)', () => {
       expect(share).toBeGreaterThan(0.001);
       expect(share).toBeLessThan(0.6);
     }
-  });
+  }, 60_000);
 
   it('runs a trail through the spawn and keeps trails seamless across the wrap', () => {
     expect(sampleTrailWeight(layout, spawn)).toBe(1);

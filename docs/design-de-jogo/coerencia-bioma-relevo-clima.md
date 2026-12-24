@@ -28,17 +28,17 @@ relevo macro (sem bioma) ──► clima (temperatura + umidade) ──► bioma
 
 Todos são funções puras de `(semente, posição)`, periódicas e iguais no cliente e no servidor.
 
-| Campo | De onde vem | Unidade |
-| :--- | :--- | :--- |
-| **Altitude** `h` | relevo macro sem bioma (função da tarefa de relevos; até ela existir, `sampleNaturalHeight`) | m acima do mar |
-| **Inclinação** `s` | diferença de altura entre vizinhos do relevo macro | graus |
-| **Forma do relevo** | montanha, planalto, planície, vale, cânion, costa etc. (§4), também do relevo macro | categoria |
-| **Latitude** `φ` | `earthCoordinatesAt` (já existe, usado pelo céu e pelas estações) | ° |
-| **Temperatura** `T` | latitude + altitude (§2) | °C média anual de jogo |
-| **Umidade** `U` | ruído largo + faixas de circulação + mar + sombra de chuva + rios (§3) | 0 a 1 |
-| **Distância do mar** `d_mar` | grade grossa da hidrologia (`world-hydrology.<mapa>.bin`, gerador §4); até lá, busca local | m |
-| **Água** | rio, lago, nascente, lençol raso (hidrologia) | categoria e distância |
-| **Vulcanismo** `V` | campos vulcânicos (pontos quentes) do relevo macro | 0 a 1 |
+| Campo                        | De onde vem                                                                                  | Unidade                |
+| :--------------------------- | :------------------------------------------------------------------------------------------- | :--------------------- |
+| **Altitude** `h`             | relevo macro sem bioma (função da tarefa de relevos; até ela existir, `sampleNaturalHeight`) | m acima do mar         |
+| **Inclinação** `s`           | diferença de altura entre vizinhos do relevo macro                                           | graus                  |
+| **Forma do relevo**          | montanha, planalto, planície, vale, cânion, costa etc. (§4), também do relevo macro          | categoria              |
+| **Latitude** `φ`             | `earthCoordinatesAt` (já existe, usado pelo céu e pelas estações)                            | °                      |
+| **Temperatura** `T`          | latitude + altitude (§2)                                                                     | °C média anual de jogo |
+| **Umidade** `U`              | ruído largo + faixas de circulação + mar + sombra de chuva + rios (§3)                       | 0 a 1                  |
+| **Distância do mar** `d_mar` | grade grossa da hidrologia (`world-hydrology.<mapa>.bin`, gerador §4); até lá, busca local   | m                      |
+| **Água**                     | rio, lago, nascente, lençol raso (hidrologia)                                                | categoria e distância  |
+| **Vulcanismo** `V`           | campos vulcânicos (pontos quentes) do relevo macro                                           | 0 a 1                  |
 
 A latitude é a mesma que já escolhe a estação real de cada ponto ([estacoes-e-duracao-real.md](estacoes-e-duracao-real.md)). Assim o bioma e a estação concordam: um ponto na faixa polar do mapa tem inverno de meses **e** tundra; um ponto equatorial tem estação chuvosa e seca **e** selva ou savana.
 
@@ -48,18 +48,18 @@ Escala do mapa atual: o eixo norte–sul (~10 km) cobre os 180° de latitude, ou
 
 `T = T_lat(φ) − g × h`
 
-| Latitude (módulo) | `T_lat` (média anual real ao nível do mar) | Zona |
-| ---: | ---: | :--- |
-| 0° | 27 °C | equatorial |
-| 10° | 26 °C | tropical |
-| 20° | 24 °C | tropical |
-| 30° | 19 °C | subtropical |
-| 40° | 13 °C | temperada |
-| 50° | 6 °C | temperada fria |
-| 60° | −1 °C | boreal |
-| 70° | −10 °C | subpolar |
-| 80° | −20 °C | polar |
-| 90° | −27 °C | polar |
+| Latitude (módulo) | `T_lat` (média anual real ao nível do mar) | Zona           |
+| ----------------: | -----------------------------------------: | :------------- |
+|                0° |                                      27 °C | equatorial     |
+|               10° |                                      26 °C | tropical       |
+|               20° |                                      24 °C | tropical       |
+|               30° |                                      19 °C | subtropical    |
+|               40° |                                      13 °C | temperada      |
+|               50° |                                       6 °C | temperada fria |
+|               60° |                                      −1 °C | boreal         |
+|               70° |                                     −10 °C | subpolar       |
+|               80° |                                     −20 °C | polar          |
+|               90° |                                     −27 °C | polar          |
 
 Valores arredondados da média anual por latitude da Terra; entre as linhas, interpolação linear.
 
@@ -70,13 +70,13 @@ Valores arredondados da média anual por latitude da Terra; entre as linhas, int
 
 `U = clamp(0; 1; U_ruído + U_faixa(φ) + U_mar + U_relevo + U_água)`
 
-| Parcela | Regra | Faixa |
-| :--- | :--- | :--- |
-| `U_ruído` | ruído periódico de 2 a 4 km (a camada de umidade que já existe) | 0,25 a 0,75 |
-| `U_faixa` | circulação real da atmosfera: zona de convergência equatorial chuvosa (0° a 10°: +0,25), cinturão seco subtropical (18° a 32°: −0,30, onde ficam Saara, Atacama, Austrália central), ventos de oeste úmidos (40° a 60°: +0,10), polo seco (acima de 70°: −0,20) | −0,30 a +0,25 |
-| `U_mar` | perto do mar é mais úmido: `+0,25 × exp(−d_mar / 600 m)`, dobrado na costa que recebe o vento | 0 a +0,5 |
-| `U_relevo` | **sombra de chuva:** anda 1,5 km contra o vento dominante; se houver serra mais alta que o ponto no caminho, até −0,40. **Encosta de barlavento** (o vento sobe a serra): até +0,15 | −0,40 a +0,15 |
-| `U_água` | até 60 m de rio ou lago: +0,30 (vira mata ciliar, várzea ou oásis) | 0 a +0,30 |
+| Parcela    | Regra                                                                                                                                                                                                                                                           | Faixa         |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------ |
+| `U_ruído`  | ruído periódico de 2 a 4 km (a camada de umidade que já existe)                                                                                                                                                                                                 | 0,25 a 0,75   |
+| `U_faixa`  | circulação real da atmosfera: zona de convergência equatorial chuvosa (0° a 10°: +0,25), cinturão seco subtropical (18° a 32°: −0,30, onde ficam Saara, Atacama, Austrália central), ventos de oeste úmidos (40° a 60°: +0,10), polo seco (acima de 70°: −0,20) | −0,30 a +0,25 |
+| `U_mar`    | perto do mar é mais úmido: `+0,25 × exp(−d_mar / 600 m)`, dobrado na costa que recebe o vento                                                                                                                                                                   | 0 a +0,5      |
+| `U_relevo` | **sombra de chuva:** anda 1,5 km contra o vento dominante; se houver serra mais alta que o ponto no caminho, até −0,40. **Encosta de barlavento** (o vento sobe a serra): até +0,15                                                                             | −0,40 a +0,15 |
+| `U_água`   | até 60 m de rio ou lago: +0,30 (vira mata ciliar, várzea ou oásis)                                                                                                                                                                                              | 0 a +0,30     |
 
 **Vento dominante** por faixa de latitude (média do clima, não o vento do momento, que continua vindo do clima real): de leste entre 0° e 30° (alísios), de oeste entre 30° e 60°, de leste acima de 60°. É ele que decide de que lado da serra fica a sombra de chuva.
 
@@ -84,28 +84,28 @@ Valores arredondados da média anual por latitude da Terra; entre as linhas, int
 
 Biomas da fase 1 (já no código) e os novos (★). Os ids do código não mudam. "Nunca" vira teste automático (§9).
 
-| Bioma | Temperatura `T` | Umidade `U` | Altitude e relevo onde aparece | Nunca aparece |
-| :--- | :--- | :--- | :--- | :--- |
-| `floresta` (temperada e mista) | 4 a 20 °C | 0,60 a 1 | planícies, colinas, encostas até a linha de árvores, vales úmidos | acima da linha de árvores; com `U < 0,45`; sobre lava nova; em duna |
-| `bosque` (mata aberta) | 4 a 22 °C | 0,55 a 0,80 | colinas, bordas de mata, terraços de rio | acima da linha de árvores; `U < 0,35` |
-| `campo` | 2 a 24 °C | 0,25 a 0,45 | planícies, colinas, planaltos | inclinação > 40°; `U < 0,2` |
-| `campoFlorido` | 10 a 24 °C | 0,45 a 0,60 | clareiras e planícies abertas, encostas de sol (entre o campo seco e o bosque) | inclinação > 35°; frio < 10 °C |
-| `planicie` (estepe) | −2 a 22 °C | 0,15 a 0,40 | planícies e planaltos secos, sotavento de serras | `U > 0,5`; encosta forte |
-| `capimAlto` (savana e cerrado) | 18 a 30 °C | 0,30 a 0,60 | planaltos, chapadas, planícies tropicais com estação seca | `T < 16 °C`; neve |
-| `pantano` | −2 a 30 °C | 0,75 a 1 | baixada plana (inclinação < 3°), até 1,5 m acima da água vizinha, várzea, delta, beira de lago | encosta; topo de serra; qualquer lugar com `U < 0,6`; vizinho de deserto |
-| `pedreira` (rochoso) | qualquer acima de −10 °C | qualquer | inclinação > 40° (rocha exposta: acima disso o solo não fica; mata ainda cobre encostas de até ~50°), paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano |
-| `deserto` | 8 a 32 °C | 0 a 0,18 | cinturão seco subtropical, sotavento de serra, bacias fechadas, interior longe do mar | `U > 0,25`; vizinho de pântano, selva ou mangue; acima da linha de neve |
-| `vulcanico` | qualquer | qualquer | só dentro de campo vulcânico (`V > 0,5`): cone, cratera, caldeira, campo de lava | fora de campo vulcânico; floresta densa sobre lava nova (só a lava velha e úmida ganha mata pioneira) |
-| ★ `selva` (floresta tropical úmida) | 21 a 30 °C | 0,72 a 1 | planícies e encostas tropicais, vales úmidos, barlavento de serras | `T < 18 °C`; acima da linha de árvores; `U < 0,6` |
-| ★ `mataSeca` (caatinga e floresta seca) | 20 a 32 °C | 0,20 a 0,40 | planícies e depressões tropicais com longa estação seca | `T < 16 °C`; `U > 0,5` |
-| ★ `araucaria` (mata de araucária) | 11 a 18 °C | 0,60 a 1 | planaltos e serras subtropicais (a partir de ~300 m reais) | planície costeira; `T > 20 °C`; trópico quente |
-| ★ `taiga` (floresta boreal de coníferas) | −6 a 4 °C | 0,35 a 1 | planícies e encostas frias até a linha de árvores | `T > 6 °C`; acima da linha de árvores |
-| ★ `tundra` | −14 a −2 °C | 0 a 1 | planícies frias, acima da linha de árvores nas serras | `T > 2 °C`; árvore alta |
-| ★ `campoAltitude` (campo de altitude, páramo) | −2 a 10 °C | 0,35 a 1 | topos de serra e planaltos altos acima da linha de árvores, em latitude baixa ou média (só onde a altitude esfriou o ar pelo menos 6 °C) | planície baixa; `T > 12 °C` |
-| ★ `geleira` (neve e gelo) | abaixo de −10 °C | qualquer | calotas polares, picos acima da linha de neve, vales em U frios, fiordes | `T > −8 °C`; qualquer planta além de líquen |
-| ★ `praia` | acima de −2 °C | qualquer | litoral baixo: até 30 m do mar, até 2 m de altitude, inclinação < 8° | longe do mar; costa alta e íngreme (vira costão) |
-| ★ `restinga` | 14 a 30 °C | 0,30 a 1 | atrás da praia, de 30 a 120 m do mar, até 8 m de altitude, chão de areia | longe do mar; serra |
-| ★ `mangue` | 20 a 30 °C | 0,50 a 1 | costa tropical abrigada (baía, enseada, estuário, delta), 0 a 1,5 m de altitude, água salobra | fora dos trópicos; costa exposta e íngreme; água doce longe do mar |
+| Bioma                                         | Temperatura `T`          | Umidade `U` | Altitude e relevo onde aparece                                                                                                                                  | Nunca aparece                                                                                         |
+| :-------------------------------------------- | :----------------------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| `floresta` (temperada e mista)                | 4 a 20 °C                | 0,60 a 1    | planícies, colinas, encostas até a linha de árvores, vales úmidos                                                                                               | acima da linha de árvores; com `U < 0,45`; sobre lava nova; em duna                                   |
+| `bosque` (mata aberta)                        | 4 a 22 °C                | 0,55 a 0,80 | colinas, bordas de mata, terraços de rio                                                                                                                        | acima da linha de árvores; `U < 0,35`                                                                 |
+| `campo`                                       | 2 a 24 °C                | 0,25 a 0,45 | planícies, colinas, planaltos                                                                                                                                   | inclinação > 40°; `U < 0,2`                                                                           |
+| `campoFlorido`                                | 10 a 24 °C               | 0,45 a 0,60 | clareiras e planícies abertas, encostas de sol (entre o campo seco e o bosque)                                                                                  | inclinação > 35°; frio < 10 °C                                                                        |
+| `planicie` (estepe)                           | −2 a 22 °C               | 0,15 a 0,40 | planícies e planaltos secos, sotavento de serras                                                                                                                | `U > 0,5`; encosta forte                                                                              |
+| `capimAlto` (savana e cerrado)                | 18 a 30 °C               | 0,30 a 0,60 | planaltos, chapadas, planícies tropicais com estação seca                                                                                                       | `T < 16 °C`; neve                                                                                     |
+| `pantano`                                     | −2 a 30 °C               | 0,75 a 1    | baixada plana (inclinação < 3°), até 1,5 m acima da água vizinha, várzea, delta, beira de lago                                                                  | encosta; topo de serra; qualquer lugar com `U < 0,6`; vizinho de deserto                              |
+| `pedreira` (rochoso)                          | qualquer acima de −10 °C | qualquer    | inclinação > 40° (rocha exposta: acima disso o solo não fica; mata ainda cobre encostas de até ~50°), paredões, cristas, inselbergs, bordas de chapada e cânion | planície plana; dentro de pântano                                                                     |
+| `deserto`                                     | 8 a 32 °C                | 0 a 0,18    | cinturão seco subtropical, sotavento de serra, bacias fechadas, interior longe do mar                                                                           | `U > 0,25`; vizinho de pântano, selva ou mangue; acima da linha de neve                               |
+| `vulcanico`                                   | qualquer                 | qualquer    | só dentro de campo vulcânico (`V > 0,5`): cone, cratera, caldeira, campo de lava                                                                                | fora de campo vulcânico; floresta densa sobre lava nova (só a lava velha e úmida ganha mata pioneira) |
+| ★ `selva` (floresta tropical úmida)           | 21 a 30 °C               | 0,72 a 1    | planícies e encostas tropicais, vales úmidos, barlavento de serras                                                                                              | `T < 18 °C`; acima da linha de árvores; `U < 0,6`                                                     |
+| ★ `mataSeca` (caatinga e floresta seca)       | 20 a 32 °C               | 0,20 a 0,40 | planícies e depressões tropicais com longa estação seca                                                                                                         | `T < 16 °C`; `U > 0,5`                                                                                |
+| ★ `araucaria` (mata de araucária)             | 11 a 18 °C               | 0,60 a 1    | planaltos e serras subtropicais (a partir de ~300 m reais)                                                                                                      | planície costeira; `T > 20 °C`; trópico quente                                                        |
+| ★ `taiga` (floresta boreal de coníferas)      | −6 a 4 °C                | 0,35 a 1    | planícies e encostas frias até a linha de árvores                                                                                                               | `T > 6 °C`; acima da linha de árvores                                                                 |
+| ★ `tundra`                                    | −14 a −2 °C              | 0 a 1       | planícies frias, acima da linha de árvores nas serras                                                                                                           | `T > 2 °C`; árvore alta                                                                               |
+| ★ `campoAltitude` (campo de altitude, páramo) | −2 a 10 °C               | 0,35 a 1    | topos de serra e planaltos altos acima da linha de árvores, em latitude baixa ou média (só onde a altitude esfriou o ar pelo menos 6 °C)                        | planície baixa; `T > 12 °C`                                                                           |
+| ★ `geleira` (neve e gelo)                     | abaixo de −10 °C         | qualquer    | calotas polares, picos acima da linha de neve, vales em U frios, fiordes                                                                                        | `T > −8 °C`; qualquer planta além de líquen                                                           |
+| ★ `praia`                                     | acima de −2 °C           | qualquer    | litoral baixo: até 30 m do mar, até 2 m de altitude, inclinação < 8°                                                                                            | longe do mar; costa alta e íngreme (vira costão)                                                      |
+| ★ `restinga`                                  | 14 a 30 °C               | 0,30 a 1    | atrás da praia, de 30 a 120 m do mar, até 8 m de altitude, chão de areia                                                                                        | longe do mar; serra                                                                                   |
+| ★ `mangue`                                    | 20 a 30 °C               | 0,50 a 1    | costa tropical abrigada (baía, enseada, estuário, delta), 0 a 1,5 m de altitude, água salobra                                                                   | fora dos trópicos; costa exposta e íngreme; água doce longe do mar                                    |
 
 Notas:
 
@@ -117,27 +117,27 @@ Notas:
 
 Raridades de [raridade-e-qualidade.md](raridade-e-qualidade.md). A fauna e a coleta dos biomas da fase 1 seguem as tabelas de [biomas-e-ecologia.md](biomas-e-ecologia.md) §4 e §6; aqui ficam o resumo e os biomas novos.
 
-| Bioma | Solo e rocha | Água | Fauna (exemplos) | Comum | Incomum | Raro | Ultra raro / lendário |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `floresta` | terra escura, folhas, granito com musgo | riachos, nascentes | veado, javali, lobo, urso (raro) | madeira de carvalho, cogumelo, frutinhas | teixo, flor de sombra | tronco antigo, cogumelo luminoso | gigante de 45 m, anel de fadas |
-| `bosque` | terra e grama | riachos, lagoas | coelho, raposa, veado | ervas, frutinhas | ipê em flor, mel | erva medicinal rara | — |
-| `campo` e `campoFlorido` | terra, cupinzeiro | lagoas rasas | coelho, perdiz, cavalo selvagem | fibra, flores comuns | flor rara | trevo de quatro folhas | — |
-| `planicie` | cascalho, terra nua | rara | manadas, lebre, falcão | fibra seca, pedra solta | — | ninho de falcão | — |
-| `capimAlto` | terra vermelha, laterita | veredas com buriti | ema, lobo-guará, tatu | capim, madeira retorcida | pequi, buriti | ninho de arara | — |
-| `pantano` | lama, turfa | água parada, canais | sapo, garça, jacaré, cobra | junco, taboa | ninfeia em flor | cogumelo luminoso | flor de brejo lendária |
-| `pedreira` | granito, gnaisse, cascalho | nascente em fenda | cabra-montesa, águia | pedra, cobre | ferro, prata | cristal de quartzo | geodo de safira |
-| `deserto` | areia, terra rachada, arenito | oásis, salina, leito seco | escorpião, cobra, camelo | areia, cacto | flor de cacto | vidro de areia, ouro de aluvião | rosa do deserto |
-| `vulcanico` | basalto, cinza, lava | fonte termal | salamandra, elemental de fogo | basalto, enxofre | obsidiana | minério de fogo | coração de magma |
-| ★ `selva` | latossolo vermelho, serrapilheira grossa | rios largos, igarapés | macaco, onça, arara, sapo-flecha | madeira tropical, fibra de cipó | cacau, bromélia, orquídea | madeira de lei | sumaúma gigante, orquídea lendária |
-| ★ `mataSeca` | terra rasa, pedra, cacto | rios temporários, açudes | tatu, cutia, gavião | madeira de caatinga, cacto | mandacaru em flor, umbu | barriguda velha | — |
-| ★ `araucaria` | terra roxa, basalto antigo | riachos frios, cachoeiras | gralha-azul, quati, puma | pinhão, madeira de araucária | erva-mate, xaxim | araucária milenar | — |
-| ★ `taiga` | podzol, agulhas, granito | lagos de degelo, turfeiras | alce, urso, lince, lobo | madeira de abeto, resina | cogumelo de bétula, frutinhas de mirtilo | pele de lince | — |
-| ★ `tundra` | permafrost, pedras com líquen | poças de degelo | rena, raposa-do-ártico, coruja-das-neves | líquen, musgo | flor ártica | chifre de rena antigo | marfim de mamute |
-| ★ `campoAltitude` | rocha, solo raso, turfa de altitude | nascentes, lagoas de altitude | lhama/guanaco, condor | capim de altitude | sempre-viva | flor de altitude rara | — |
-| ★ `geleira` | gelo, neve, morena | degelo, gelo azul | urso-polar, foca (na costa) | gelo, neve | cristal de gelo | pedra presa no gelo milenar | coração de gelo |
-| ★ `praia` | areia, conchas, seixos (no frio) | mar raso, poças de maré | caranguejo, gaivota, tartaruga | areia, concha | estrela-do-mar | pérola | — |
-| ★ `restinga` | areia branca | lagoas costeiras | lagarto, sabiá-da-praia | fibra de restinga, pitanga | bromélia de restinga | orquídea de restinga | — |
-| ★ `mangue` | lama salobra, raízes | canais de maré | caranguejo-uçá, garça, peixe-boi | madeira de mangue, caranguejo | ostra | ostra com pérola | — |
+| Bioma                    | Solo e rocha                             | Água                          | Fauna (exemplos)                         | Comum                                    | Incomum                                  | Raro                             | Ultra raro / lendário              |
+| :----------------------- | :--------------------------------------- | :---------------------------- | :--------------------------------------- | :--------------------------------------- | :--------------------------------------- | :------------------------------- | :--------------------------------- |
+| `floresta`               | terra escura, folhas, granito com musgo  | riachos, nascentes            | veado, javali, lobo, urso (raro)         | madeira de carvalho, cogumelo, frutinhas | teixo, flor de sombra                    | tronco antigo, cogumelo luminoso | gigante de 45 m, anel de fadas     |
+| `bosque`                 | terra e grama                            | riachos, lagoas               | coelho, raposa, veado                    | ervas, frutinhas                         | ipê em flor, mel                         | erva medicinal rara              | —                                  |
+| `campo` e `campoFlorido` | terra, cupinzeiro                        | lagoas rasas                  | coelho, perdiz, cavalo selvagem          | fibra, flores comuns                     | flor rara                                | trevo de quatro folhas           | —                                  |
+| `planicie`               | cascalho, terra nua                      | rara                          | manadas, lebre, falcão                   | fibra seca, pedra solta                  | —                                        | ninho de falcão                  | —                                  |
+| `capimAlto`              | terra vermelha, laterita                 | veredas com buriti            | ema, lobo-guará, tatu                    | capim, madeira retorcida                 | pequi, buriti                            | ninho de arara                   | —                                  |
+| `pantano`                | lama, turfa                              | água parada, canais           | sapo, garça, jacaré, cobra               | junco, taboa                             | ninfeia em flor                          | cogumelo luminoso                | flor de brejo lendária             |
+| `pedreira`               | granito, gnaisse, cascalho               | nascente em fenda             | cabra-montesa, águia                     | pedra, cobre                             | ferro, prata                             | cristal de quartzo               | geodo de safira                    |
+| `deserto`                | areia, terra rachada, arenito            | oásis, salina, leito seco     | escorpião, cobra, camelo                 | areia, cacto                             | flor de cacto                            | vidro de areia, ouro de aluvião  | rosa do deserto                    |
+| `vulcanico`              | basalto, cinza, lava                     | fonte termal                  | salamandra, elemental de fogo            | basalto, enxofre                         | obsidiana                                | minério de fogo                  | coração de magma                   |
+| ★ `selva`                | latossolo vermelho, serrapilheira grossa | rios largos, igarapés         | macaco, onça, arara, sapo-flecha         | madeira tropical, fibra de cipó          | cacau, bromélia, orquídea                | madeira de lei                   | sumaúma gigante, orquídea lendária |
+| ★ `mataSeca`             | terra rasa, pedra, cacto                 | rios temporários, açudes      | tatu, cutia, gavião                      | madeira de caatinga, cacto               | mandacaru em flor, umbu                  | barriguda velha                  | —                                  |
+| ★ `araucaria`            | terra roxa, basalto antigo               | riachos frios, cachoeiras     | gralha-azul, quati, puma                 | pinhão, madeira de araucária             | erva-mate, xaxim                         | araucária milenar                | —                                  |
+| ★ `taiga`                | podzol, agulhas, granito                 | lagos de degelo, turfeiras    | alce, urso, lince, lobo                  | madeira de abeto, resina                 | cogumelo de bétula, frutinhas de mirtilo | pele de lince                    | —                                  |
+| ★ `tundra`               | permafrost, pedras com líquen            | poças de degelo               | rena, raposa-do-ártico, coruja-das-neves | líquen, musgo                            | flor ártica                              | chifre de rena antigo            | marfim de mamute                   |
+| ★ `campoAltitude`        | rocha, solo raso, turfa de altitude      | nascentes, lagoas de altitude | lhama/guanaco, condor                    | capim de altitude                        | sempre-viva                              | flor de altitude rara            | —                                  |
+| ★ `geleira`              | gelo, neve, morena                       | degelo, gelo azul             | urso-polar, foca (na costa)              | gelo, neve                               | cristal de gelo                          | pedra presa no gelo milenar      | coração de gelo                    |
+| ★ `praia`                | areia, conchas, seixos (no frio)         | mar raso, poças de maré       | caranguejo, gaivota, tartaruga           | areia, concha                            | estrela-do-mar                           | pérola                           | —                                  |
+| ★ `restinga`             | areia branca                             | lagoas costeiras              | lagarto, sabiá-da-praia                  | fibra de restinga, pitanga               | bromélia de restinga                     | orquídea de restinga             | —                                  |
+| ★ `mangue`               | lama salobra, raízes                     | canais de maré                | caranguejo-uçá, garça, peixe-boi         | madeira de mangue, caranguejo            | ostra                                    | ostra com pérola                 | —                                  |
 
 Os minérios seguem a **geologia do relevo**, não o bioma: granito e gnaisse em montanhas e inselbergs; arenito em chapadas, mesas e cânions; calcário em dolinas e cavernas; basalto só em campo vulcânico (ou planalto de basalto antigo, como o da araucária); ouro e pedras de aluvião só no leito dos rios que descem dessas rochas.
 
@@ -145,24 +145,24 @@ Os minérios seguem a **geologia do relevo**, não o bioma: granito e gnaisse em
 
 Cada espécie tem uma faixa de temperatura e umidade e só nasce nos biomas da sua faixa. O que já está modelado ou planejado:
 
-| Peça (origem) | Biomas permitidos | Nunca |
-| :--- | :--- | :--- |
-| `carvalho`, `bordo-misto`, faia (`floresta-faia`, Tripo) | `floresta`, `bosque`, `campo` (capão) | selva, deserto, tundra, geleira |
-| `pinheiro`, abeto (`floresta-abeto`, `floresta-pinheiro-jovem`, Tripo) | `taiga`, `floresta` fria (`T < 12 °C`), encostas altas | selva, mangue, deserto quente |
-| `betula` | `taiga`, `floresta`, `bosque` frios | trópicos |
-| `cerejeira`, `ipe-amarelo`, `ipe-roxo` | `bosque`, `campo`; ipês também em `capimAlto` e `mataSeca` | tundra, taiga, geleira |
-| `acacia`, `retorcido` | `capimAlto`, `mataSeca`, `campo` quente | floresta fria, taiga |
-| `salgueiro` | `pantano`, mata ciliar | deserto (fora de oásis), geleira |
-| araucária (fase 2) | `araucaria`, campo de altitude vizinho | trópico baixo, deserto |
-| árvores procedurais (tronco + cards, tarefa das árvores) | cada espécie recebe a faixa da sua referência real | — |
-| Samambaia, cogumelos, tronco caído, toco com musgo, rocha com musgo, seixos, muda (Tripo 22/12) | biomas úmidos com mata: `floresta`, `selva`, `araucaria`, `taiga` (cogumelos e musgo), `bosque` | deserto, planície seca, geleira |
-| `floresta-samambaia-acu` (samambaia-açu, Tripo) | `araucaria`, `selva`, `floresta` subtropical | taiga, tundra |
-| `floresta-bromelia`, `floresta-heliconia`, `floresta-costela-de-adao` (Tripo) | **`selva`** (bromélia também em `restinga`, `araucaria` e `pedreira` tropical) | **floresta temperada**, taiga, tundra |
-| Arbustos redondos, frutinhas, hortênsia, azaleia (Tripo) | `campo`, `bosque`, borda de `floresta` | deserto, tundra |
-| Tufos de flor (tulipa, margarida, lavanda, campânula) | `campoFlorido`, `campo`, `bosque` temperados | selva fechada, deserto, tundra |
-| Capim, capim fino, capim alto | `campo`, `bosque`, `planicie`, `capimAlto` | geleira, mangue |
-| Cactos e arbustos espaçados (aprovado em 19/12) | `deserto`, `mataSeca`, `pedreira` seca | qualquer bioma úmido |
-| Taboa, junco, ninfeia | `pantano`, beira de lago, mata ciliar | deserto (fora de oásis) |
+| Peça (origem)                                                                                   | Biomas permitidos                                                                               | Nunca                                 |
+| :---------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- | :------------------------------------ |
+| `carvalho`, `bordo-misto`, faia (`floresta-faia`, Tripo)                                        | `floresta`, `bosque`, `campo` (capão)                                                           | selva, deserto, tundra, geleira       |
+| `pinheiro`, abeto (`floresta-abeto`, `floresta-pinheiro-jovem`, Tripo)                          | `taiga`, `floresta` fria (`T < 12 °C`), encostas altas                                          | selva, mangue, deserto quente         |
+| `betula`                                                                                        | `taiga`, `floresta`, `bosque` frios                                                             | trópicos                              |
+| `cerejeira`, `ipe-amarelo`, `ipe-roxo`                                                          | `bosque`, `campo`; ipês também em `capimAlto` e `mataSeca`                                      | tundra, taiga, geleira                |
+| `acacia`, `retorcido`                                                                           | `capimAlto`, `mataSeca`, `campo` quente                                                         | floresta fria, taiga                  |
+| `salgueiro`                                                                                     | `pantano`, mata ciliar                                                                          | deserto (fora de oásis), geleira      |
+| araucária (fase 2)                                                                              | `araucaria`, campo de altitude vizinho                                                          | trópico baixo, deserto                |
+| árvores procedurais (tronco + cards, tarefa das árvores)                                        | cada espécie recebe a faixa da sua referência real                                              | —                                     |
+| Samambaia, cogumelos, tronco caído, toco com musgo, rocha com musgo, seixos, muda (Tripo 22/12) | biomas úmidos com mata: `floresta`, `selva`, `araucaria`, `taiga` (cogumelos e musgo), `bosque` | deserto, planície seca, geleira       |
+| `floresta-samambaia-acu` (samambaia-açu, Tripo)                                                 | `araucaria`, `selva`, `floresta` subtropical                                                    | taiga, tundra                         |
+| `floresta-bromelia`, `floresta-heliconia`, `floresta-costela-de-adao` (Tripo)                   | **`selva`** (bromélia também em `restinga`, `araucaria` e `pedreira` tropical)                  | **floresta temperada**, taiga, tundra |
+| Arbustos redondos, frutinhas, hortênsia, azaleia (Tripo)                                        | `campo`, `bosque`, borda de `floresta`                                                          | deserto, tundra                       |
+| Tufos de flor (tulipa, margarida, lavanda, campânula)                                           | `campoFlorido`, `campo`, `bosque` temperados                                                    | selva fechada, deserto, tundra        |
+| Capim, capim fino, capim alto                                                                   | `campo`, `bosque`, `planicie`, `capimAlto`                                                      | geleira, mangue                       |
+| Cactos e arbustos espaçados (aprovado em 19/12)                                                 | `deserto`, `mataSeca`, `pedreira` seca                                                          | qualquer bioma úmido                  |
+| Taboa, junco, ninfeia                                                                           | `pantano`, beira de lago, mata ciliar                                                           | deserto (fora de oásis)               |
 
 **Achado:** a leva do Tripo de 22/12 marcou como `floresta` peças tropicais (bromélia, helicônia, costela-de-adão, samambaia-açu) ao lado de abeto e faia, que são de clima frio. Pela regra acima elas vão para `selva` (e `araucaria`); o abeto vai para `taiga`. Nenhum modelo precisa ser refeito, só a etiqueta de bioma.
 
@@ -170,24 +170,24 @@ Cada espécie tem uma faixa de temperatura e umidade e só nasce nos biomas da s
 
 Nenhuma mata tem árvores todas da mesma altura nem a mesma densidade. Cada bioma com árvores mistura **tipos de mancha**, escolhidos por um ruído largo (centenas de metros a poucos km, crescendo com o planeta), e dentro de cada mancha cada planta tem idade e altura próprias, de **muda de 0,5 m** a **gigante de até ~100 m** (referências reais: angelim-vermelho de 88 m na Amazônia, sequoias de 115 m).
 
-| Tipo de mancha | Como é | Altura das árvores | Densidade |
-| :--- | :--- | :--- | :--- |
-| Mata fechada | dossel contínuo, sombra, sub-bosque de sombra | dossel 15 a 35 m, emergentes até 50 m | 300 a 800 árvores/ha |
-| Mata aberta | copas separadas, luz no chão, arbustos e flores | 8 a 25 m | 60 a 200/ha |
-| **Mata de gigantes** | poucas árvores enormes, cujas copas (30 a 60 m de diâmetro) cobrem uma área longa; embaixo, arbustos, mudas, samambaias, relevo, pedras e riachos. O número muda de mancha para mancha | gigantes de 50 a 100 m | poucas por hectare, quase nada de árvore média |
-| Capoeira (mata jovem) | muitas árvores finas e baixas depois de clareira, queda ou fogo | 2 a 10 m | 800 a 2.000/ha |
-| Clareira | sem árvore alta, mudas de 0,5 a 3 m, flores, tronco caído | 0,5 a 3 m | — |
+| Tipo de mancha        | Como é                                                                                                                                                                                 | Altura das árvores                    | Densidade                                      |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ | :--------------------------------------------- |
+| Mata fechada          | dossel contínuo, sombra, sub-bosque de sombra                                                                                                                                          | dossel 15 a 35 m, emergentes até 50 m | 300 a 800 árvores/ha                           |
+| Mata aberta           | copas separadas, luz no chão, arbustos e flores                                                                                                                                        | 8 a 25 m                              | 60 a 200/ha                                    |
+| **Mata de gigantes**  | poucas árvores enormes, cujas copas (30 a 60 m de diâmetro) cobrem uma área longa; embaixo, arbustos, mudas, samambaias, relevo, pedras e riachos. O número muda de mancha para mancha | gigantes de 50 a 100 m                | poucas por hectare, quase nada de árvore média |
+| Capoeira (mata jovem) | muitas árvores finas e baixas depois de clareira, queda ou fogo                                                                                                                        | 2 a 10 m                              | 800 a 2.000/ha                                 |
+| Clareira              | sem árvore alta, mudas de 0,5 a 3 m, flores, tronco caído                                                                                                                              | 0,5 a 3 m                             | —                                              |
 
-| Bioma | Mistura de manchas (proposta) | Árvore mais alta possível |
-| :--- | :--- | :--- |
-| `selva` | fechada 50%, gigantes 15%, capoeira 15%, aberta 10%, clareira 10% | ~90 m (sumaúma, angelim) |
-| `floresta` | fechada 45%, aberta 20%, gigantes 10%, capoeira 15%, clareira 10% | ~60 m (carvalho velho, abeto gigante) |
-| `araucaria` | aberta 40%, fechada 30%, gigantes 15% (araucárias milenares), clareira 15% | ~45 m |
-| `taiga` | fechada 55%, aberta 25%, capoeira 15%, clareira 5% | ~40 m |
-| `bosque` | aberta 60%, gigantes 10%, capoeira 15%, clareira 15% | ~45 m |
-| `mangue` | fechada 70%, aberta 30% | ~25 m |
-| `capimAlto`, `mataSeca` | aberta 70%, capoeira 20%, gigantes 10% (baobá, barriguda, sumaúma isolada) | ~30 m |
-| `campo`, `campoFlorido` | capões (ilhas de árvores) raros, árvores isoladas, 1 gigante solitária às vezes | ~35 m |
+| Bioma                   | Mistura de manchas (proposta)                                                   | Árvore mais alta possível             |
+| :---------------------- | :------------------------------------------------------------------------------ | :------------------------------------ |
+| `selva`                 | fechada 50%, gigantes 15%, capoeira 15%, aberta 10%, clareira 10%               | ~90 m (sumaúma, angelim)              |
+| `floresta`              | fechada 45%, aberta 20%, gigantes 10%, capoeira 15%, clareira 10%               | ~60 m (carvalho velho, abeto gigante) |
+| `araucaria`             | aberta 40%, fechada 30%, gigantes 15% (araucárias milenares), clareira 15%      | ~45 m                                 |
+| `taiga`                 | fechada 55%, aberta 25%, capoeira 15%, clareira 5%                              | ~40 m                                 |
+| `bosque`                | aberta 60%, gigantes 10%, capoeira 15%, clareira 15%                            | ~45 m                                 |
+| `mangue`                | fechada 70%, aberta 30%                                                         | ~25 m                                 |
+| `capimAlto`, `mataSeca` | aberta 70%, capoeira 20%, gigantes 10% (baobá, barriguda, sumaúma isolada)      | ~30 m                                 |
+| `campo`, `campoFlorido` | capões (ilhas de árvores) raros, árvores isoladas, 1 gigante solitária às vezes | ~35 m                                 |
 
 - **Mata de morro:** a mata sobe os morros e as serras até a linha de árvores e encostas de ~50°, com árvores altas acompanhando a encosta, de modo que de longe o morro inteiro fica coberto de copas em degraus. Nas encostas úmidas (barlavento, vales) as árvores são as mais altas do bioma; perto do topo e nas cristas secas, mais baixas e abertas.
 - Uma árvore gigante faz sombra numa área grande: a sombra que ela grava (gerador §7) é que tira as outras árvores altas debaixo da copa e deixa só as plantas de sombra.
@@ -197,67 +197,67 @@ Nenhuma mata tem árvores todas da mesma altura nem a mesma densidade. Cada biom
 
 Cada forma do relevo (lista enviada em 22/12) com os biomas que combinam com ela. A forma vem do relevo macro; o bioma vem do clima naquele ponto; esta tabela é a checagem cruzada.
 
-| Relevo | Combina com | Não combina | Observação |
-| :--- | :--- | :--- | :--- |
-| Montanha, cordilheira, crista | encosta: o bioma da faixa de temperatura; acima da linha de árvores: `campoAltitude` ou `tundra`; pico: `geleira`; paredões: `pedreira` | `pantano`, `praia`, `mangue` | uma cordilheira atravessa várias faixas de bioma de baixo para cima |
-| Serra, morro, colina | quase todos os de terra | `praia`, `mangue`, `geleira` (exceto no polo) | — |
-| Planalto | `campo`, `capimAlto`, `araucaria`, `planicie`, `campoAltitude` | `mangue`, `praia`, `restinga` | — |
-| Chapada, mesa | topo: `capimAlto`, `campo`, `mataSeca`, `deserto`; paredão: `pedreira` | `pantano` no topo | mais comum em clima seco ou de estação seca |
-| Inselberg | `pedreira` no corpo, o bioma vizinho na base | — | — |
-| Vulcão (cone, cratera, caldeira, campo de lava) | `vulcanico`; lava velha nas bordas vira o bioma do clima | qualquer mata densa sobre lava nova | cratera antiga pode ter lago |
-| Vale em V (de rio) | bioma do clima + mata ciliar no fundo | `deserto` sem rio | — |
-| Vale em U (de geleira) | `taiga`, `tundra`, `geleira`, `floresta` fria | `selva`, `capimAlto`, `deserto` quente | só onde há ou houve gelo (frio) |
-| Cânion, garganta | paredes: `pedreira`; fundo: rio com mata ciliar; topo: `deserto`, `mataSeca`, `capimAlto`, `planicie` | `pantano` nas paredes | em clima úmido o corte vira garganta coberta de mata |
-| Depressão, bacia | `pantano` e lago (úmido); `deserto` e salina (seco) | — | bacia fechada no seco vira salina |
-| Cratera de meteoro | qualquer; fundo com lago no úmido | — | — |
-| Dolina, sumidouro | `floresta`, `selva`, `bosque` (calcário úmido) | `deserto` de areia | entrada de caverna ao lado |
-| Caverna, gruta | encostas de `pedreira`, calcário, lava (tubo) | `pantano`, `praia` | — |
-| Fenda, falha | `pedreira`, `vulcanico`, `deserto` | — | — |
-| Planície | quase todos de terra | `geleira` fora do polo, `campoAltitude` | — |
-| Várzea | `pantano`, `floresta`, `selva`, `bosque` | `deserto`, `geleira` | alaga na cheia |
-| Terraço fluvial | `bosque`, `campo`, `floresta` | `pantano` | degraus secos acima da várzea |
-| Rio, meandro, corredeira, foz | atravessa qualquer bioma com mata ciliar | — | meandros só em planície; corredeiras só em encosta |
-| Cachoeira | degraus de rio em serra, chapada, cânion | planície plana | — |
-| Lago, lagoa | qualquer depressão com água | lago de água doce no deserto sem oásis | lago de cratera, de montanha, de várzea |
-| Delta, estuário | `pantano`, `mangue` (trópico), `praia` | `deserto` sem rio | só onde um rio encontra o mar |
-| Geleira, fiorde | `geleira`, `tundra`, `taiga` | qualquer bioma quente | fiorde = vale em U que chega ao mar no frio |
-| Praia | `praia`, com `restinga` atrás no quente e dunas costeiras no seco | longe do mar | — |
-| Falésia, costão | `pedreira` costeira, com o bioma do clima no topo | `praia` (só no pé, se houver faixa de areia) | costa alta e íngreme |
-| Baía, enseada | `praia`, `mangue` (trópico), `restinga` | — | água calma |
-| Península, cabo | bioma do clima, costão na ponta | — | — |
-| Ilha, arquipélago | bioma do clima, com praia em volta | — | ilha vulcânica tem `vulcanico` no centro |
-| Dunas costeiras, restinga | `praia`, `restinga` | — | — |
-| Dunas de deserto, mar de areia | `deserto` | qualquer bioma úmido | — |
-| Badlands | `deserto`, `planicie`, `mataSeca` | `floresta`, `selva`, `pantano` | erosão só aparece onde a vegetação é rala |
-| Arcos e pilares de pedra | `deserto`, `pedreira`, costão | `selva`, `pantano` | — |
-| Recifes e atóis | mar raso tropical (§8) | mar frio | — |
+| Relevo                                          | Combina com                                                                                                                             | Não combina                                   | Observação                                                          |
+| :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- | :------------------------------------------------------------------ |
+| Montanha, cordilheira, crista                   | encosta: o bioma da faixa de temperatura; acima da linha de árvores: `campoAltitude` ou `tundra`; pico: `geleira`; paredões: `pedreira` | `pantano`, `praia`, `mangue`                  | uma cordilheira atravessa várias faixas de bioma de baixo para cima |
+| Serra, morro, colina                            | quase todos os de terra                                                                                                                 | `praia`, `mangue`, `geleira` (exceto no polo) | —                                                                   |
+| Planalto                                        | `campo`, `capimAlto`, `araucaria`, `planicie`, `campoAltitude`                                                                          | `mangue`, `praia`, `restinga`                 | —                                                                   |
+| Chapada, mesa                                   | topo: `capimAlto`, `campo`, `mataSeca`, `deserto`; paredão: `pedreira`                                                                  | `pantano` no topo                             | mais comum em clima seco ou de estação seca                         |
+| Inselberg                                       | `pedreira` no corpo, o bioma vizinho na base                                                                                            | —                                             | —                                                                   |
+| Vulcão (cone, cratera, caldeira, campo de lava) | `vulcanico`; lava velha nas bordas vira o bioma do clima                                                                                | qualquer mata densa sobre lava nova           | cratera antiga pode ter lago                                        |
+| Vale em V (de rio)                              | bioma do clima + mata ciliar no fundo                                                                                                   | `deserto` sem rio                             | —                                                                   |
+| Vale em U (de geleira)                          | `taiga`, `tundra`, `geleira`, `floresta` fria                                                                                           | `selva`, `capimAlto`, `deserto` quente        | só onde há ou houve gelo (frio)                                     |
+| Cânion, garganta                                | paredes: `pedreira`; fundo: rio com mata ciliar; topo: `deserto`, `mataSeca`, `capimAlto`, `planicie`                                   | `pantano` nas paredes                         | em clima úmido o corte vira garganta coberta de mata                |
+| Depressão, bacia                                | `pantano` e lago (úmido); `deserto` e salina (seco)                                                                                     | —                                             | bacia fechada no seco vira salina                                   |
+| Cratera de meteoro                              | qualquer; fundo com lago no úmido                                                                                                       | —                                             | —                                                                   |
+| Dolina, sumidouro                               | `floresta`, `selva`, `bosque` (calcário úmido)                                                                                          | `deserto` de areia                            | entrada de caverna ao lado                                          |
+| Caverna, gruta                                  | encostas de `pedreira`, calcário, lava (tubo)                                                                                           | `pantano`, `praia`                            | —                                                                   |
+| Fenda, falha                                    | `pedreira`, `vulcanico`, `deserto`                                                                                                      | —                                             | —                                                                   |
+| Planície                                        | quase todos de terra                                                                                                                    | `geleira` fora do polo, `campoAltitude`       | —                                                                   |
+| Várzea                                          | `pantano`, `floresta`, `selva`, `bosque`                                                                                                | `deserto`, `geleira`                          | alaga na cheia                                                      |
+| Terraço fluvial                                 | `bosque`, `campo`, `floresta`                                                                                                           | `pantano`                                     | degraus secos acima da várzea                                       |
+| Rio, meandro, corredeira, foz                   | atravessa qualquer bioma com mata ciliar                                                                                                | —                                             | meandros só em planície; corredeiras só em encosta                  |
+| Cachoeira                                       | degraus de rio em serra, chapada, cânion                                                                                                | planície plana                                | —                                                                   |
+| Lago, lagoa                                     | qualquer depressão com água                                                                                                             | lago de água doce no deserto sem oásis        | lago de cratera, de montanha, de várzea                             |
+| Delta, estuário                                 | `pantano`, `mangue` (trópico), `praia`                                                                                                  | `deserto` sem rio                             | só onde um rio encontra o mar                                       |
+| Geleira, fiorde                                 | `geleira`, `tundra`, `taiga`                                                                                                            | qualquer bioma quente                         | fiorde = vale em U que chega ao mar no frio                         |
+| Praia                                           | `praia`, com `restinga` atrás no quente e dunas costeiras no seco                                                                       | longe do mar                                  | —                                                                   |
+| Falésia, costão                                 | `pedreira` costeira, com o bioma do clima no topo                                                                                       | `praia` (só no pé, se houver faixa de areia)  | costa alta e íngreme                                                |
+| Baía, enseada                                   | `praia`, `mangue` (trópico), `restinga`                                                                                                 | —                                             | água calma                                                          |
+| Península, cabo                                 | bioma do clima, costão na ponta                                                                                                         | —                                             | —                                                                   |
+| Ilha, arquipélago                               | bioma do clima, com praia em volta                                                                                                      | —                                             | ilha vulcânica tem `vulcanico` no centro                            |
+| Dunas costeiras, restinga                       | `praia`, `restinga`                                                                                                                     | —                                             | —                                                                   |
+| Dunas de deserto, mar de areia                  | `deserto`                                                                                                                               | qualquer bioma úmido                          | —                                                                   |
+| Badlands                                        | `deserto`, `planicie`, `mataSeca`                                                                                                       | `floresta`, `selva`, `pantano`                | erosão só aparece onde a vegetação é rala                           |
+| Arcos e pilares de pedra                        | `deserto`, `pedreira`, costão                                                                                                           | `selva`, `pantano`                            | —                                                                   |
+| Recifes e atóis                                 | mar raso tropical (§8)                                                                                                                  | mar frio                                      | —                                                                   |
 
 ### 8. Mares, costas, rios e lagos
 
 **Zonas do mar** (pela profundidade e pela temperatura da superfície, `T` do ponto):
 
-| Zona | Onde | Fundo | Vida e pesca |
-| :--- | :--- | :--- | :--- |
-| Mar raso costeiro | 0 a 5 m de profundidade, junto à costa | areia, seixos | peixes pequenos, caranguejo, concha |
-| Recife de coral | mar raso com `T ≥ 22 °C`, longe da foz de rio (água turva mata o coral) | coral | peixes coloridos, lagosta, pérola (raro) |
-| Atol | recife em anel em volta de ilha vulcânica afundada, só nos trópicos | coral e areia | idem recife |
-| Plataforma | 5 a 30 m | areia e lama | cardumes, peixes médios |
-| Mar aberto e fundo | além da plataforma | escuro | peixes grandes, criaturas raras |
-| Estuário | foz de rio | lama, água salobra | camarão, robalo, ostra |
-| Mar gelado | `T < −8 °C` | gelo marinho por cima | foca, peixe de água fria, urso-polar na borda |
+| Zona               | Onde                                                                    | Fundo                 | Vida e pesca                                  |
+| :----------------- | :---------------------------------------------------------------------- | :-------------------- | :-------------------------------------------- |
+| Mar raso costeiro  | 0 a 5 m de profundidade, junto à costa                                  | areia, seixos         | peixes pequenos, caranguejo, concha           |
+| Recife de coral    | mar raso com `T ≥ 22 °C`, longe da foz de rio (água turva mata o coral) | coral                 | peixes coloridos, lagosta, pérola (raro)      |
+| Atol               | recife em anel em volta de ilha vulcânica afundada, só nos trópicos     | coral e areia         | idem recife                                   |
+| Plataforma         | 5 a 30 m                                                                | areia e lama          | cardumes, peixes médios                       |
+| Mar aberto e fundo | além da plataforma                                                      | escuro                | peixes grandes, criaturas raras               |
+| Estuário           | foz de rio                                                              | lama, água salobra    | camarão, robalo, ostra                        |
+| Mar gelado         | `T < −8 °C`                                                             | gelo marinho por cima | foca, peixe de água fria, urso-polar na borda |
 
 Hoje o mar do código tem no máximo 0,75 m de profundidade (`WORLD_TERRAIN_SHAPE.MAX_SEA_DEPTH_M`); as zonas fundas entram quando o relevo macro aprofundar o mar (tarefa de relevos).
 
 **Tipo de costa** (decidido pela inclinação, altitude e temperatura na linha do mar):
 
-| Costa | Quando | Resultado |
-| :--- | :--- | :--- |
-| Baixa e plana | inclinação < 8°, altitude sobe devagar | `praia`; atrás, `restinga` (quente) ou dunas costeiras (seco e com vento) |
-| Alta e íngreme | inclinação > 30° ou degrau > 5 m | costão ou falésia (`pedreira` costeira) |
-| Abrigada tropical | baía, enseada ou estuário com `T ≥ 20 °C` | `mangue` |
-| Foz de rio | rio grande chega ao mar | delta ou estuário; `pantano` ou `mangue` nas margens |
-| Fria e montanhosa | `T < 4 °C` e serra junto ao mar | fiorde e praia de seixos |
-| Polar | `T < −8 °C` | gelo na costa e mar gelado |
+| Costa             | Quando                                    | Resultado                                                                 |
+| :---------------- | :---------------------------------------- | :------------------------------------------------------------------------ |
+| Baixa e plana     | inclinação < 8°, altitude sobe devagar    | `praia`; atrás, `restinga` (quente) ou dunas costeiras (seco e com vento) |
+| Alta e íngreme    | inclinação > 30° ou degrau > 5 m          | costão ou falésia (`pedreira` costeira)                                   |
+| Abrigada tropical | baía, enseada ou estuário com `T ≥ 20 °C` | `mangue`                                                                  |
+| Foz de rio        | rio grande chega ao mar                   | delta ou estuário; `pantano` ou `mangue` nas margens                      |
+| Fria e montanhosa | `T < 4 °C` e serra junto ao mar           | fiorde e praia de seixos                                                  |
+| Polar             | `T < −8 °C`                               | gelo na costa e mar gelado                                                |
 
 **Rios e lagos** (dependem da hidrologia do [gerador](gerador-procedural-do-mundo.md) §4, que ainda não existe):
 
@@ -271,17 +271,17 @@ Hoje o mar do código tem no máximo 0,75 m de profundidade (`WORLD_TERRAIN_SHAP
 
 A faixa de transição continua de 30 a 120 m ([biomas-e-ecologia.md](biomas-e-ecologia.md) §7). Algumas vizinhanças são impossíveis na Terra porque o clima não muda tão de repente; nelas o gerador **obriga** um bioma intermediário:
 
-| Vizinhos proibidos | Caminho obrigatório |
-| :--- | :--- |
-| `deserto` ↔ `pantano` | deserto → planície ou mata seca → campo → pântano (só com rio ou lago) |
-| `deserto` ↔ `selva` | deserto → mata seca → savana (`capimAlto`) → selva |
-| `deserto` ↔ `floresta` | deserto → planície → campo ou bosque → floresta |
-| `deserto` ↔ `mangue` | deserto → praia ou restinga seca → mangue |
-| `geleira` ↔ qualquer bioma com árvores | geleira → tundra (ou campo de altitude) → taiga ou floresta fria |
-| `selva` ↔ `taiga` ou `tundra` | impossível: estão a mais de 15 °C de distância |
-| `capimAlto` ↔ `taiga` ou `tundra` | impossível pela temperatura |
-| `vulcanico` ↔ `floresta` densa | lava nova → lava velha com musgo e pioneiras → mata |
-| `mangue` ↔ qualquer bioma longe do mar | mangue só existe na faixa da maré |
+| Vizinhos proibidos                     | Caminho obrigatório                                                    |
+| :------------------------------------- | :--------------------------------------------------------------------- |
+| `deserto` ↔ `pantano`                  | deserto → planície ou mata seca → campo → pântano (só com rio ou lago) |
+| `deserto` ↔ `selva`                    | deserto → mata seca → savana (`capimAlto`) → selva                     |
+| `deserto` ↔ `floresta`                 | deserto → planície → campo ou bosque → floresta                        |
+| `deserto` ↔ `mangue`                   | deserto → praia ou restinga seca → mangue                              |
+| `geleira` ↔ qualquer bioma com árvores | geleira → tundra (ou campo de altitude) → taiga ou floresta fria       |
+| `selva` ↔ `taiga` ou `tundra`          | impossível: estão a mais de 15 °C de distância                         |
+| `capimAlto` ↔ `taiga` ou `tundra`      | impossível pela temperatura                                            |
+| `vulcanico` ↔ `floresta` densa         | lava nova → lava velha com musgo e pioneiras → mata                    |
+| `mangue` ↔ qualquer bioma longe do mar | mangue só existe na faixa da maré                                      |
 
 A regra geral que gera essa tabela: **dois pontos a menos de 120 m não podem diferir mais que 8 °C nem mais que 0,4 de umidade**, a não ser num degrau de relevo (serra, falésia), onde a altitude explica a diferença.
 
@@ -311,7 +311,7 @@ interface BiomeRule {
   readonly moisture: readonly [min: number, max: number];
   readonly maxSlopeDeg: number;
   readonly seaDistanceM?: readonly [min: number, max: number];
-  readonly landforms: readonly WorldLandform[];      // onde pode
+  readonly landforms: readonly WorldLandform[]; // onde pode
   readonly forbiddenNeighbors: readonly WorldBiome[]; // §9
 }
 export const BIOME_RULES: Readonly<Record<WorldBiome, BiomeRule>>;
@@ -325,18 +325,18 @@ O mundo é de fantasia: no futuro entram reinos como o dos mortos, o dracônico,
 - **Fronteira:** entre o reino e o mundo comum há um anel de transição largo (1 a 3 km na escala proposta em §12) onde a magia vai crescendo: plantas comuns adoecem, a cor muda, aparecem as primeiras peças do reino. Nunca há linha reta nem troca brusca.
 - **Coerência própria:** cada reino tem relevo onde pode nascer, clima próprio, vizinhos proibidos e recursos. Os mesmos testes automáticos de §9 valem para eles.
 
-| Reino | Onde nasce (relevo) | Clima próprio | Chão e vida | Nunca vizinho de | Recursos (exemplos) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Reino de gelo | serras, planaltos, calotas; pode nascer em qualquer latitude | −30 a −10 °C dentro, neve eterna | gelo azul, cristais, árvores congeladas | selva, deserto quente, terras de magma (sempre com anel de tundra) | cristal de gelo eterno, núcleo de inverno |
-| Terra dos mortos | planícies frias, pântanos, vales fechados | −5 a 12 °C, névoa permanente | árvores mortas, ossos, lápides, flores pálidas | prado feérico | essência espectral, madeira morta antiga |
-| Terras de magma (vulcânico mágico) | campos vulcânicos, fendas, caldeiras | 35 a 60 °C dentro | lava viva, obsidiana, cinza | reino de gelo, selva, pântano | coração de magma, obsidiana viva |
-| Terra apocalíptica | planícies, crateras, cidades em ruína | instável (tempestades de cinza) | cinza, vidro, árvores carbonizadas, ruínas | prado feérico, florestas intactas (sempre com anel de cinza) | sucata antiga, cristal de radiação |
-| Domínio dracônico | picos, cordilheiras, vulcões, penhascos | segue o relevo (frio no alto, quente nos vulcões) | ninhos em penhascos, rocha queimada, ossadas | — | escama, ovo de dragão (lendário) |
-| Domínio vampírico | florestas temperadas e frias escuras, penhascos com castelos | 0 a 14 °C, céu quase sempre nublado | árvores retorcidas, rosas negras, névoa | deserto, selva, prado feérico | rosa negra, sangue antigo |
-| Domínio demoníaco | fendas, falhas, cânions, vulcões | 30 a 50 °C | rocha negra, rachaduras com fogo, espinhos | prado feérico, reino de gelo | pedra infernal, chifre de demônio |
-| Floresta de cogumelos gigantes | vales úmidos e sombreados | 10 a 25 °C, muito úmido | cogumelos do tamanho de árvores, esporos | deserto, terras de magma | esporo luminoso |
-| Bosque de cristal | serras e cavernas | qualquer | árvores e pedras de cristal | terra apocalíptica | cristal puro |
-| Prado feérico | campos floridos temperados | 12 a 22 °C | flores luminosas, anéis de cogumelos, vaga-lumes | mortos, demoníaco, apocalíptico, vampírico | pó de fada, flor da lua |
+| Reino                              | Onde nasce (relevo)                                          | Clima próprio                                     | Chão e vida                                      | Nunca vizinho de                                                   | Recursos (exemplos)                       |
+| :--------------------------------- | :----------------------------------------------------------- | :------------------------------------------------ | :----------------------------------------------- | :----------------------------------------------------------------- | :---------------------------------------- |
+| Reino de gelo                      | serras, planaltos, calotas; pode nascer em qualquer latitude | −30 a −10 °C dentro, neve eterna                  | gelo azul, cristais, árvores congeladas          | selva, deserto quente, terras de magma (sempre com anel de tundra) | cristal de gelo eterno, núcleo de inverno |
+| Terra dos mortos                   | planícies frias, pântanos, vales fechados                    | −5 a 12 °C, névoa permanente                      | árvores mortas, ossos, lápides, flores pálidas   | prado feérico                                                      | essência espectral, madeira morta antiga  |
+| Terras de magma (vulcânico mágico) | campos vulcânicos, fendas, caldeiras                         | 35 a 60 °C dentro                                 | lava viva, obsidiana, cinza                      | reino de gelo, selva, pântano                                      | coração de magma, obsidiana viva          |
+| Terra apocalíptica                 | planícies, crateras, cidades em ruína                        | instável (tempestades de cinza)                   | cinza, vidro, árvores carbonizadas, ruínas       | prado feérico, florestas intactas (sempre com anel de cinza)       | sucata antiga, cristal de radiação        |
+| Domínio dracônico                  | picos, cordilheiras, vulcões, penhascos                      | segue o relevo (frio no alto, quente nos vulcões) | ninhos em penhascos, rocha queimada, ossadas     | —                                                                  | escama, ovo de dragão (lendário)          |
+| Domínio vampírico                  | florestas temperadas e frias escuras, penhascos com castelos | 0 a 14 °C, céu quase sempre nublado               | árvores retorcidas, rosas negras, névoa          | deserto, selva, prado feérico                                      | rosa negra, sangue antigo                 |
+| Domínio demoníaco                  | fendas, falhas, cânions, vulcões                             | 30 a 50 °C                                        | rocha negra, rachaduras com fogo, espinhos       | prado feérico, reino de gelo                                       | pedra infernal, chifre de demônio         |
+| Floresta de cogumelos gigantes     | vales úmidos e sombreados                                    | 10 a 25 °C, muito úmido                           | cogumelos do tamanho de árvores, esporos         | deserto, terras de magma                                           | esporo luminoso                           |
+| Bosque de cristal                  | serras e cavernas                                            | qualquer                                          | árvores e pedras de cristal                      | terra apocalíptica                                                 | cristal puro                              |
+| Prado feérico                      | campos floridos temperados                                   | 12 a 22 °C                                        | flores luminosas, anéis de cogumelos, vaga-lumes | mortos, demoníaco, apocalíptico, vampírico                         | pó de fada, flor da lua                   |
 
 No código, cada reino entra como uma linha nova nas regras (`BIOME_RULES`), com a exigência `realm` (só dentro do seu reino) e seus vizinhos proibidos na lista de §9.
 
@@ -346,13 +346,13 @@ No código, cada reino entra como uma linha nova nas regras (`BIOME_RULES`), com
 
 **Proposta:** aumentar o mundo **20 vezes de cada lado**, para **~200 × 200 km**, e escalar junto todo tamanho medido em metros do gerador (ruídos do clima, sombra de chuva, relevo macro). Os continentes já crescem sozinhos, porque são calculados em fração do mapa.
 
-| Opção | Planeta | Mancha de bioma típica | 1° de latitude | Correndo de polo a polo (8,4 m/s) | Precisão de posição no limite (float32) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Hoje | 10 × 10 km | ~0,9 a 1,3 km | 56 m | 20 min | 0,5 mm |
-| ×4 | 40 × 40 km | ~5 km | 220 m | 1,3 h | 2 mm |
-| ×10 | 100 × 100 km | ~13 km | 560 m | 3,3 h | 4 mm |
-| **×20 (recomendada)** | **200 × 200 km** | **~26 km** | **1,1 km** | **6,6 h** | **8 mm** |
-| ×40 | 400 × 400 km | ~50 km | 2,2 km | 13 h | 16 mm |
+| Opção                 | Planeta          | Mancha de bioma típica | 1° de latitude | Correndo de polo a polo (8,4 m/s) | Precisão de posição no limite (float32) |
+| :-------------------- | :--------------- | :--------------------- | :------------- | :-------------------------------- | :-------------------------------------- |
+| Hoje                  | 10 × 10 km       | ~0,9 a 1,3 km          | 56 m           | 20 min                            | 0,5 mm                                  |
+| ×4                    | 40 × 40 km       | ~5 km                  | 220 m          | 1,3 h                             | 2 mm                                    |
+| ×10                   | 100 × 100 km     | ~13 km                 | 560 m          | 3,3 h                             | 4 mm                                    |
+| **×20 (recomendada)** | **200 × 200 km** | **~26 km**             | **1,1 km**     | **6,6 h**                         | **8 mm**                                |
+| ×40                   | 400 × 400 km     | ~50 km                 | 2,2 km         | 13 h                              | 16 mm                                   |
 
 Com ×20, a faixa tropical tem ~52 km de largura, o cinturão seco ~15 km e cada calota polar ~26 km. Se a curvatura desenhada seguir o tamanho do planeta, do alto de um pico de 1.000 m a curva esconde o chão a partir de ~8 km, então nem do topo se vê o fim de um bioma de 26 km.
 
@@ -366,16 +366,23 @@ Com ×20, a faixa tropical tem ~52 km de largura, o cinturão seco ~15 km e cada
 6. **Jogo:** viagens longas pedem montaria, voo ou teleporte entre cidades, e o conteúdo (vilas, pontos de coleta, criaturas) é espalhado pelo gerador.
 7. **Mundo novo:** todas as posições mudam. Antes do lançamento isso não custa nada; depois, seria uma migração.
 
+**Feito em 2026-12-24 (passo 5, parte do gerador e do servidor):**
+
+- **Mapa:** 46.192 × 53.328 hexágonos (~200,0 × 200,0 km), `WORLD_HALF_EXTENT_M` = 110 km. A queda de temperatura com a altitude volta ao valor real (0,0065 °C/m).
+- **Relevo grande refeito em escala de planeta** (`world-tectonics.ts`, `world-macro-relief*.ts`): placas tectônicas num mosaico periódico com bordas tortas; onde duas placas se chocam nasce uma **cordilheira contínua** ao longo da borda (cume até ~4,2 km), com cristas em várias escalas (cada uma numa grade girada, sem serras retas em xadrez), cristas paralelas à borda e contrafortes descendo até a planície; bordas velhas dão **serras antigas** (~1,5 km, arredondadas); onde as placas se afastam, **vale em fenda** com bordas levantadas. Planaltos e cânions em degraus no seco, vales de rio em V de fundo arredondado cortando as serras, dolinas nos contrafortes. Medido no planeta: ~52% de terra, mais de 40% da terra quase plana (inclinação abaixo de 3°) e menos de 20% acima de 30° (as encostas íngremes ficam nas cordilheiras). Custo: ~1,8 µs por ponto, o mesmo do relevo antigo.
+- **Terreno distante:** uma malha a mais, de ladrilhos de ~35 km, leva o chão até ~69 km, o horizonte visto do teto de voo (12 km) somado ao de um pico de 4,2 km com a curvatura de 60 km.
+- **Falta:** origem flutuante no cliente (`useLargeWorldRendering`) com teste visual na versão local. Até lá, longe da praça (dezenas de km) a câmera pode tremer alguns milímetros.
+
 ## Fórmulas
 
-| Variável | Significado | Unidade | Faixa |
-| :--- | :--- | :--- | :--- |
-| `φ` | latitude mapeada | ° | −90 a 90 |
-| `T_lat` | temperatura média anual pela latitude (§2) | °C | −27 a 27 |
-| `g` | queda com a altitude | °C/m | 0,0065 (real) a 0,02 (jogo) |
-| `h` | altitude acima do mar | m | 0 a ~250 hoje |
-| `d_mar` | distância até o mar | m | 0 a ~5.000 |
-| `U` | umidade | razão | 0 a 1 |
+| Variável | Significado                                | Unidade | Faixa                       |
+| :------- | :----------------------------------------- | :------ | :-------------------------- |
+| `φ`      | latitude mapeada                           | °       | −90 a 90                    |
+| `T_lat`  | temperatura média anual pela latitude (§2) | °C      | −27 a 27                    |
+| `g`      | queda com a altitude                       | °C/m    | 0,0065 (real) a 0,02 (jogo) |
+| `h`      | altitude acima do mar                      | m       | 0 a ~250 hoje               |
+| `d_mar`  | distância até o mar                        | m       | 0 a ~5.000                  |
+| `U`      | umidade                                    | razão   | 0 a 1                       |
 
 - **Temperatura:** `T = T_lat(φ) − g × h`
 - **Umidade do mar:** `U_mar = 0,25 × exp(−d_mar / 600)`
@@ -404,17 +411,17 @@ Com ×20, a faixa tropical tem ~52 km de largura, o cinturão seco ~15 km e cada
 
 ## Ajustes
 
-| Ajuste | Valor | Faixa segura |
-| :--- | ---: | :--- |
-| Queda com altitude `g` | 0,012 °C/m | 0,0065 a 0,03 |
-| Alcance do mar na umidade | 600 m | 300 a 1.500 m |
-| Busca da sombra de chuva | 1,5 km | 0,8 a 3 km |
-| Força da sombra de chuva | −0,40 | −0,2 a −0,6 |
-| Inclinação mínima da pedreira | 40° | 30° a 45° |
-| Inclinação máxima do pântano | 3° | 1° a 5° |
-| Faixa da praia | 30 m | 15 a 60 m |
-| Faixa da restinga | 30 a 120 m do mar | até 400 m |
-| Limite de temperatura entre vizinhos | 8 °C em 120 m | 5 a 12 °C |
+| Ajuste                               |                                         Valor | Faixa segura  |
+| :----------------------------------- | --------------------------------------------: | :------------ |
+| Queda com altitude `g`               | 0,0065 °C/m (real, desde o planeta de 200 km) | 0,0065 a 0,03 |
+| Alcance do mar na umidade            |                                         600 m | 300 a 1.500 m |
+| Busca da sombra de chuva             |                                        1,5 km | 0,8 a 3 km    |
+| Força da sombra de chuva             |                                         −0,40 | −0,2 a −0,6   |
+| Inclinação mínima da pedreira        |                                           40° | 30° a 45°     |
+| Inclinação máxima do pântano         |                                            3° | 1° a 5°       |
+| Faixa da praia                       |                                          30 m | 15 a 60 m     |
+| Faixa da restinga                    |                             30 a 120 m do mar | até 400 m     |
+| Limite de temperatura entre vizinhos |                                 8 °C em 120 m | 5 a 12 °C     |
 
 ## Requisitos de Arte/Áudio/UI
 
@@ -449,5 +456,5 @@ Testes automáticos em `@covenant/shared`, com semente fixa, varrendo uma grade 
 2. **Campos de clima e regras em `@covenant/shared`, sem mudar o visual:** `world-climate-field.ts` (temperatura, umidade, sombra de chuva), `world-biome-rules.ts` (tabela §4 e pares proibidos §9) e um validador que varre o mapa. Os testes medem quantas violações o gerador atual tem.
 3. **Trocar a escolha do bioma** (feito em 2026-12-23): os pesos dos biomas saem das regras (`world-biome-weights.ts`), lidos de ladrilhos calculados perto de quem pergunta (`world-biome-grid.ts`, célula de 32 m no mapa de 10 km e 250 m no de 200 km). Todos os tamanhos horizontais do clima são fração da volta do planeta, então crescem sozinhos quando o mapa crescer; num planeta de 200 km de teste o trecho típico de um bioma ao andar é ~18 km. Até o cliente ganhar chão de gelo, a geleira aparece com o chão da pedreira e a tundra com o da planície; `samplePermanentSnow` já diz onde fica a neve eterna.
 4. **Biomas novos (★)** nas tabelas do cliente, com as peças existentes.
-5. **Troca do tamanho do mapa para 200 km:** grade do mapa, limites do servidor e origem flutuante do cliente (o Babylon 9 tem `useLargeWorldRendering`), junto com o relevo macro e o céu (doc 38).
+5. **Troca do tamanho do mapa para 200 km:** grade do mapa, limites do servidor, relevo macro e terreno distante feitos em 2026-12-24 (§12); falta a origem flutuante do cliente (o Babylon 9 tem `useLargeWorldRendering`).
 6. **Costas e mar** quando o relevo macro aprofundar o mar; **rios e lagos** com a hidrologia.

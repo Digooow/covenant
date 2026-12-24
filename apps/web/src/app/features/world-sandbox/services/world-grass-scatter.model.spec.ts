@@ -1,4 +1,4 @@
-import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
+import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldSpawnSite } from '@covenant/shared';
 import {
   CLOSE_GRASS_PROFILES,
   FAR_GRASS_PROFILES,
@@ -15,7 +15,23 @@ import {
 } from './world-grass-scatter.model';
 import { roadWeightAt } from './world-terrain-surface.model';
 
-const TRAIL_POINT = { x: -54, z: 0 };
+const TRAIL_POINT = trailCorePoint();
+
+/** Um ponto no miolo da trilha que sai da praça (a praça muda de lugar com o tamanho do mapa). */
+function trailCorePoint(): { readonly x: number; readonly z: number } {
+  const center = worldSpawnSite(getWorldMapLayout(DEFAULT_WORLD_MAP_ID)).center;
+  for (let radius = 40; radius < 400; radius += 2) {
+    for (let step = 0; step < 72; step += 1) {
+      const angle = (step / 72) * Math.PI * 2;
+      const point = {
+        x: center.x + Math.cos(angle) * radius,
+        z: center.z + Math.sin(angle) * radius,
+      };
+      if (roadWeightAt(getWorldMapLayout(DEFAULT_WORLD_MAP_ID), point) > 0.95) return point;
+    }
+  }
+  throw new Error('trilha não encontrada perto da praça');
+}
 
 function grassOnTrailCore(profile: GrassProfile): number {
   const { tileM } = profile.grid;

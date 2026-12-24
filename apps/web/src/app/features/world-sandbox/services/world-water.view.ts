@@ -19,6 +19,7 @@ import {
   updateShaderPlanetCurve,
 } from './world-curvature.model';
 import { WATER_DEPTH } from './world-water-depth.model';
+import { WATER_ICE } from './world-water-ice.model';
 import { type WaterDepthTextures, createWaterDepthTextures } from './world-water-depth.view';
 import waterShaders from './world-water-shaders.data.json';
 
@@ -64,7 +65,8 @@ function registerWaterShaders(): void {
     .replace('__DEPTH_LAND_M__', WATER_DEPTH.LAND_M.toFixed(1))
     .replace('__DEPTH_MAX_M__', WATER_DEPTH.MAX_DEPTH_M.toFixed(1))
     .replace('__DEPTH_LAND_SHARE__', WATER_DEPTH.LAND_SHARE.toFixed(3))
-    .replace('__RELIEF_MAX_M__', WATER_DEPTH.RELIEF_MAX_M.toFixed(1));
+    .replace('__RELIEF_MAX_M__', WATER_DEPTH.RELIEF_MAX_M.toFixed(1))
+    .replace('__ICE_MAX_DEPTH_M__', WATER_ICE.MAX_DEPTH_M.toFixed(1));
 }
 
 interface WaterHandle {
@@ -92,6 +94,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
       'fallbackSky',
       'depthNearRect',
       'depthFarRect',
+      'ice',
       ...ATMOSPHERE_FOG_UNIFORMS,
     ],
     samplers: ['skyViewLut', 'transmittanceLut', 'depthNear', 'depthFar', 'reliefFar'],
@@ -101,6 +104,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
   const wind = new Vector4(CALM_WIND.dirX, CALM_WIND.dirZ, CALM_WIND.speedMps, 0);
   material.setVector4('wind', wind);
   material.setFloat('skyReady', 0);
+  material.setFloat('ice', 0);
   material.setColor3('fallbackSky', FALLBACK_SKY);
   material.setColor3('skyTint', Color3.White());
   material.setVector3('sunDirection', new Vector3(-0.3, -0.8, -0.5));
@@ -136,6 +140,11 @@ export function setWaterWind(scene: Scene, wind: WorldWindState | null): void {
   if (!handle) return;
   const real = wind ?? CALM_WIND;
   handle.wind.set(real.dirX, real.dirZ, real.speedMps, 0);
+}
+
+/** Gelo na água rasa (0 a 1, `waterIceShare`): chamado no ritmo do tom do céu. */
+export function setWaterIce(scene: Scene, share: number): void {
+  WATER_BY_SCENE.get(scene)?.material.setFloat('ice', share);
 }
 
 export interface FollowingWater {

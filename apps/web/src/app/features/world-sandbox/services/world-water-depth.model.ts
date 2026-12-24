@@ -20,7 +20,7 @@ export const WATER_DEPTH = {
   /** Parte da escala de 0 a 1 reservada à terra seca. */
   LAND_SHARE: 0.1,
   /** Relevo acima da água guardado na grade larga, para o reflexo das montanhas (m). */
-  RELIEF_MAX_M: 3_000,
+  RELIEF_MAX_M: 4_500,
   /** Refaz a grade quando o jogador anda esta fração dela desde o último centro. */
   RECENTER_SHARE: 0.25,
 } as const satisfies Record<string, WaterDepthGrid | number>;

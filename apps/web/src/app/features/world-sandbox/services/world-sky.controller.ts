@@ -30,7 +30,8 @@ import { createWorldSkyStars } from './world-sky-stars.view';
 import { type SkyWeatherTarget, createSkyWeatherState } from './world-sky-weather.state';
 import { applyWorldSky } from './world-sky.view';
 import type { WorldShadows } from './world-shadows.view';
-import { setWaterWind } from './world-water.view';
+import { setWaterIce, setWaterWind } from './world-water.view';
+import { waterIceShare } from './world-water-ice.model';
 import { startWorldWeatherFeed } from './world-weather.client';
 import { setRealWind } from './world-wind.model';
 
@@ -257,6 +258,7 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
       lastTintMs = nowMs;
       applyShaderLight(scene, astro.light, seasons.update(astro.latDeg, nowMs, feed.climate()));
       layers.atmosphere.refreshAir(eye, lightDirs(astro), layers.effects.weather());
+      setWaterIce(scene, waterIceShare(feed.climate(), feed.current()?.temperatureC ?? null));
     }
     drawSky(layers, astro, target, { eye, nowMs });
     layers.effects.update({

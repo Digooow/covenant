@@ -206,3 +206,21 @@ export function validateCiWorkflowCodeqlGate(repoRoot) {
     ),
   ];
 }
+
+const SHARED_VITEST_CONFIG = 'packages/shared/vitest.config.mts';
+const SHARED_TEST_TIMEOUT_RE = /testTimeout: PLANET_SWEEP_TIMEOUT_MS\b/;
+const SHARED_TIMEOUT_VALUE_RE = /PLANET_SWEEP_TIMEOUT_MS = ([\d_]+);/;
+const MIN_SHARED_TEST_TIMEOUT_MS = 60_000;
+
+export function validateSharedTestTimeout(repoRoot, configOverride) {
+  const content =
+    configOverride ?? fs.readFileSync(path.join(repoRoot, SHARED_VITEST_CONFIG), 'utf8');
+  const declared = SHARED_TIMEOUT_VALUE_RE.exec(content)?.[1] ?? '0';
+  const timeoutMs = Number(declared.replaceAll('_', ''));
+  if (SHARED_TEST_TIMEOUT_RE.test(content) && timeoutMs >= MIN_SHARED_TEST_TIMEOUT_MS) {
+    return [];
+  }
+  return [
+    `${SHARED_VITEST_CONFIG} must set testTimeout >= ${MIN_SHARED_TEST_TIMEOUT_MS} ms (planet sweeps time out on loaded runners).`,
+  ];
+}

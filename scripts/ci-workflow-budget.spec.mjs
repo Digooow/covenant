@@ -18,6 +18,7 @@ import {
   validateComposeLoopbackPorts,
   validateRootDependenciesHygiene,
 } from './security-parity-checks.mjs';
+import { validateSharedTestTimeout } from './workflow-parity-checks.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
@@ -421,4 +422,15 @@ test('pipeline speed guards: parallel CI static checks, zero-npm-ci Sonar job, s
   assert.ok(!realBffRunner.includes('path.resolve(WEB_DIST_DIR, relPath)'));
   assert.ok(realBffRunner.includes("pathname.startsWith('/socket.io/')"));
   assert.ok(realBffRunner.includes("server.on('upgrade', proxyWebSocketUpgrade)"));
+});
+
+test('shared test timeout guard: planet sweeps keep a 60 s limit on loaded runners', () => {
+  const shortTimeout =
+    'const PLANET_SWEEP_TIMEOUT_MS = 5_000;\ntestTimeout: PLANET_SWEEP_TIMEOUT_MS,';
+  const unusedTimeout = 'const PLANET_SWEEP_TIMEOUT_MS = 60_000;';
+
+  assert.equal(validateSharedTestTimeout(REPO_ROOT, "include: ['src/**/*.spec.ts']").length, 1);
+  assert.equal(validateSharedTestTimeout(REPO_ROOT, shortTimeout).length, 1);
+  assert.equal(validateSharedTestTimeout(REPO_ROOT, unusedTimeout).length, 1);
+  assert.deepEqual(validateSharedTestTimeout(REPO_ROOT), []);
 });

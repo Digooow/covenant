@@ -12,6 +12,7 @@ import {
 } from './security-parity-checks.mjs';
 import {
   validateDeployWorkflowAndEdgeConfig,
+  validateSharedTestTimeout,
   validateWorkflowsRunnerHygiene,
 } from './workflow-parity-checks.mjs';
 
@@ -223,8 +224,9 @@ const CLI_CHECKS = [
     () => [
       ...validateDeployWorkflowAndEdgeConfig(REPO_ROOT),
       ...validateWorkflowsRunnerHygiene(REPO_ROOT),
+      ...validateSharedTestTimeout(REPO_ROOT),
     ],
-    'deploy.yml, Cloudflare edge headers/routes & runner hygiene valid.',
+    'deploy.yml, Cloudflare edge headers/routes, runner hygiene & shared test timeout valid.',
   ],
 ];
 

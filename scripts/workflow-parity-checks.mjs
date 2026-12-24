@@ -133,6 +133,7 @@ export function validateDeployWorkflowAndEdgeConfig(repoRoot) {
         '--project-name=${{ vars.CF_PAGES_PROJECT }}',
         "github.event.workflow_run.event == 'push'",
         'github.event.workflow_run.head_repository.full_name == github.repository',
+        "vars.AUTO_DEPLOY_ON_PUSH == 'true'",
         'environment: production',
         'persist-credentials: false',
       ],

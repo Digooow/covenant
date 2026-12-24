@@ -30,13 +30,17 @@ jobs:
     name: Detect Changed Deploy Targets (API/Web)
     # Só publica um CI de push na main do próprio repositório: PR de fork (mesmo vindo de um
     # branch chamado `main`) conclui como `success` com todos os jobs pulados e não pode deployar.
+    # Desde 2026-12-24 os testes são locais (`npm run local`): o deploy depois de cada push só
+    # roda com a variável de repositório AUTO_DEPLOY_ON_PUSH=true. Sem ela, publique pelo
+    # "Run workflow" (workflow_dispatch) depois de um CI verde na main.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      vars.ENABLE_CLOUD_DEPLOY == 'true')
+      vars.ENABLE_CLOUD_DEPLOY == 'true' &&
+      vars.AUTO_DEPLOY_ON_PUSH == 'true')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:

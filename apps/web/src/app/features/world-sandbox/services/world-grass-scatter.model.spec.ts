@@ -36,23 +36,22 @@ const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const meadow = { tx: -39, tz: 2 };
 
 describe('Grass scatter model', () => {
-  it('fills a meadow tile with grass clumps, low turf and tinted flowers', () => {
+  it('fills a meadow tile with grass clumps and low turf, leaving near flowers to the Tripo models', () => {
     const scatter = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     expect(scatter.grass.count).toBeGreaterThan(100);
     expect(scatter.turf.count).toBeGreaterThan(80);
     expect(scatter.grass.matrices).toHaveLength(scatter.grass.count * MATRIX_FLOATS);
     expect(scatter.grass.tints).toHaveLength(scatter.grass.count * TINT_FLOATS);
-    expect(scatter.flowers.count).toBeGreaterThan(0);
+    expect(scatter.flowers.count).toBe(0);
+    expect(
+      scatterGrassTile(layout, { tx: -13, tz: 0 }, FAR_GRASS_PROFILES.ultra).flowers.count,
+    ).toBeGreaterThan(0);
   });
 
-  it('carpets the meadow floor with clover and low weeds only in the near ring', () => {
+  it('carpets the near floor with the low blade mat and no geometric clover, weeds or ferns', () => {
     const near = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
-    expect(near.clover.count + near.weeds.count).toBeGreaterThan(40);
-    expect(near.clover.tints).toHaveLength(near.clover.count * TINT_FLOATS);
+    expect(near.clover.count + near.weeds.count + near.broadleaf.count + near.ferns.count).toBe(0);
     const far = scatterGrassTile(layout, { tx: -13, tz: 0 }, FAR_GRASS_PROFILES.ultra);
-    expect(far.clover.count + far.weeds.count).toBe(0);
-    const lite = scatterGrassTile(layout, meadow, GRASS_PROFILES.lite);
-    expect(lite.clover.count + lite.weeds.count).toBeLessThan(near.clover.count + near.weeds.count);
     expect(far.seedGrass.count + far.broadleaf.count + far.lawnMat.count).toBe(0);
     expect(near.lawnMat.count).toBeGreaterThan(near.grass.count);
   });

@@ -71,11 +71,11 @@ describe('Ground herbs model', () => {
     expect(heads.length).toBeGreaterThan(0);
   });
 
-  it('favours seed grass on dry ground and broadleaf herbs on wet ground', () => {
+  it('favours seed grass on dry ground and leaves the broad leaves to the Tripo plants', () => {
     const [dryGrass, dryLeaf] = herbCounts(DRY);
     const [wetGrass, wetLeaf] = herbCounts(WET);
     expect(dryGrass).toBeGreaterThan(wetGrass);
-    expect(wetLeaf).toBeGreaterThan(dryLeaf);
+    expect(dryLeaf + wetLeaf).toBe(0);
   });
 
   it('grows nothing in the desert or in the far ring and less on lite', () => {
@@ -83,6 +83,6 @@ describe('Ground herbs model', () => {
     expect(herbCounts(WET, FAR_GRASS_PROFILES.ultra)).toEqual([0, 0]);
     const lite = herbCounts(WET, GRASS_PROFILES.lite);
     const ultra = herbCounts(WET);
-    expect(lite[1]).toBeLessThan(ultra[1]);
+    expect(lite[0]).toBeLessThan(ultra[0]);
   });
 });

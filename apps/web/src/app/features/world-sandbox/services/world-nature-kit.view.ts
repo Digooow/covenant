@@ -211,7 +211,7 @@ export async function loadNatureKit(
   const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
   const jobs = [...loaded].flatMap(([fileTier, meshes]) =>
     models
-      .filter((model) => fileTier === tier || model.painted)
+      .filter((model) => fileTier === tier || model.painted || model.tiered)
       .map(async (model) =>
         meshes.set(model, await loadTemplate(scene, model, [fileTier, loadContainer])),
       ),

@@ -5,6 +5,7 @@ import type { SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 const TREE_MODELS_DIR = '/assets/game/models/env/arvores';
+const PLANT_MODELS_DIR = '/assets/game/models/env/plantas';
 export const TREE_LEAF_SUFFIX = '_folhas';
 
 export interface NatureModel {
@@ -18,6 +19,8 @@ export interface NatureModel {
   readonly albedoGain?: number;
   /** Planta baixa que se afasta quando o herói passa (flores, samambaia). */
   readonly bends?: boolean;
+  /** Arquivos por nível (-ultra, -balanced, -lite, -far), como as árvores, sem o material delas. */
+  readonly tiered?: boolean;
 }
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
@@ -28,11 +31,6 @@ const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): N
   detail: 0,
 });
 
-const plantModel = (file: string, heightM: number): NatureModel => ({
-  ...natureModel(file, heightM),
-  bends: true,
-});
-
 const treeModel = (species: string, heightM: number, albedoGain: number): NatureModel => ({
   file: `env_arvore_${species}`,
   heightM,
@@ -41,6 +39,47 @@ const treeModel = (species: string, heightM: number, albedoGain: number): Nature
   painted: true,
   albedoGain,
 });
+
+/**
+ * Plantas, flores e pedras do Tripo (release arvores-tripo-ai, 23/12): o original de ~1 milhão
+ * de triângulos virou -ultra (2 a 5 mil), -balanced (~1/3), -lite (~1/7) e -far (~120), com a
+ * textura reassada na malha leve. Cada uma troca de arquivo pelo tamanho na tela, como as árvores.
+ */
+const tripoPlant = (name: string, heightM: number, bends = true): NatureModel => ({
+  file: `env_planta_${name}`,
+  heightM,
+  dir: PLANT_MODELS_DIR,
+  detail: 0,
+  tiered: true,
+  bends,
+});
+
+const TRIPO = {
+  margaridas: tripoPlant('campoFlorido-tufo-margaridas', 0.42),
+  tulipas: tripoPlant('campoFlorido-tufo-tulipas', 0.45),
+  campanulas: tripoPlant('campoFlorido-tufo-campanulas', 0.5),
+  lavanda: tripoPlant('campoFlorido-tufo-lavanda', 0.6),
+  capim: tripoPlant('campo-tufo-capim', 0.42),
+  capimFino: tripoPlant('bosque-tufo-capim-fino', 0.55),
+  capimAlto: tripoPlant('capimAlto-tufo-capim-alto', 1.1),
+  frutinhas: tripoPlant('bosque-arbusto-frutinhas', 0.8, false),
+  azaleia: tripoPlant('bosque-azaleia', 1.2, false),
+  hortensia: tripoPlant('bosque-hortensia', 1.1, false),
+  redondoA: tripoPlant('campo-arbusto-redondo-a', 1.1, false),
+  redondoB: tripoPlant('campo-arbusto-redondo-b', 0.9, false),
+  muda: tripoPlant('floresta-muda', 1.4, false),
+  bromelia: tripoPlant('floresta-bromelia', 0.55),
+  cogumelos: tripoPlant('floresta-cogumelos', 0.3, false),
+  costela: tripoPlant('floresta-costela-de-adao', 0.9),
+  folhasLargas: tripoPlant('floresta-folhas-largas', 0.7),
+  heliconia: tripoPlant('floresta-heliconia', 1.5),
+  samambaiaA: tripoPlant('floresta-samambaia-a', 0.85),
+  samambaiaB: tripoPlant('floresta-samambaia-b', 1.1),
+  samambaiaAcu: tripoPlant('floresta-samambaia-acu', 2.2, false),
+  rochaMusgo: tripoPlant('floresta-rocha-musgo-b', 1.2, false),
+  seixos: tripoPlant('floresta-seixos', 0.45, false),
+  toco: tripoPlant('floresta-toco-musgo', 0.7, false),
+} as const;
 
 type TreeKey = keyof typeof natureData.trees;
 
@@ -61,16 +100,9 @@ export const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[]
   ['Grass', FOLIAGE_PALETTES.grass],
 ];
 
-const STRAW_PALETTE: FoliagePalette = FOLIAGE_PALETTES.straw;
-const REED_PALETTE: FoliagePalette = FOLIAGE_PALETTES.reed;
 const WITHERED_PALETTE: FoliagePalette = FOLIAGE_PALETTES.withered;
-const GRASS_TALL = natureModel('env_nature_grass-common-tall', 0.6);
 
-const ROCKS = [
-  natureModel('env_nature_rock-medium-1', 1.1),
-  natureModel('env_nature_rock-medium-2', 1.3),
-  natureModel('env_nature_rock-medium-3', 0.9),
-];
+const ROCKS = [TRIPO.rochaMusgo, TRIPO.seixos, TRIPO.toco];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: weighted(
@@ -78,29 +110,33 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ),
   pine: [TREES.pinheiro],
   rock: ROCKS,
-  boulder: ROCKS,
+  boulder: [TRIPO.rochaMusgo, TRIPO.rochaMusgo, TRIPO.seixos],
   bush: [
-    natureModel('env_nature_bush-common', 1, FOLIAGE_PALETTES.leaf),
-    natureModel('env_nature_bush-common-flowers', 1),
+    TRIPO.frutinhas,
+    TRIPO.azaleia,
+    TRIPO.hortensia,
+    TRIPO.redondoA,
+    TRIPO.redondoB,
+    TRIPO.muda,
   ],
-  fern: [plantModel('env_nature_fern-1', 0.8), natureModel('env_nature_mushroom-common', 0.35)],
-  grass: [GRASS_TALL, natureModel('env_nature_grass-wispy-tall', 0.6)],
-  tallGrass: [
-    natureModel('env_nature_grass-common-tall', 0.6, STRAW_PALETTE),
-    natureModel('env_nature_grass-wispy-tall', 0.6, STRAW_PALETTE),
+  fern: [
+    TRIPO.samambaiaA,
+    TRIPO.samambaiaB,
+    TRIPO.samambaiaAcu,
+    TRIPO.folhasLargas,
+    TRIPO.costela,
+    TRIPO.bromelia,
+    TRIPO.heliconia,
+    TRIPO.cogumelos,
   ],
-  reed: [
-    natureModel('env_nature_grass-wispy-tall', 0.6, REED_PALETTE),
-    natureModel('env_nature_grass-common-tall', 0.6, REED_PALETTE),
-  ],
+  grass: [TRIPO.capim, TRIPO.capimFino],
+  tallGrass: [TRIPO.capimAlto, TRIPO.capimFino],
+  reed: [TRIPO.capimAlto, TRIPO.capimFino],
   deadTree: [natureModel('env_nature_twistedtree-1', 4.4, WITHERED_PALETTE)],
-  flowers: [
-    plantModel('env_nature_flower-3-group', 0.5),
-    plantModel('env_nature_flower-4-group', 0.5),
-  ],
+  flowers: [TRIPO.margaridas, TRIPO.tulipas, TRIPO.campanulas, TRIPO.lavanda],
 };
 
 export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {
-  const suffix = model.painted ? `-${tier}` : '';
+  const suffix = model.painted || model.tiered ? `-${tier}` : '';
   return `${model.dir}/${model.file}${suffix}.glb`;
 }

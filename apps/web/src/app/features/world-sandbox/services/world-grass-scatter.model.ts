@@ -14,7 +14,7 @@ import {
 } from './world-grass-batch.model';
 import { roadWeightAt } from './world-terrain-surface.model';
 import { scatterFlowers } from './world-flower-scatter.model';
-import { scatterGroundWeeds, scatterLawnMat } from './world-ground-weeds.model';
+import { scatterLawnMat } from './world-ground-weeds.model';
 import { scatterGroundHerbs } from './world-ground-herbs.model';
 import { clumpHeightFactor, meadowHeightAt, meadowTint } from './world-grass-variety.model';
 import {
@@ -206,7 +206,6 @@ function scatterGrassCell(cell: CellContext, writers: GrassBatchWriters, far: bo
   if (cell.profile.undergrowthPerM2 > 0) scatterFerns(cell, writers.ferns);
   if (far) return;
   scatterLawnMat(cell, writers.lawnMat);
-  scatterGroundWeeds(cell, writers.clover, writers.weeds);
   scatterGroundHerbs(cell, writers.seedGrass, writers.broadleaf);
 }
 

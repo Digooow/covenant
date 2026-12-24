@@ -71,7 +71,7 @@
   "HERB_SCATTER": {
     "SINK_M": 0.015,
     "SEED_GRASS_SHARE": 0.16,
-    "BROADLEAF_SHARE": 0.18,
+    "BROADLEAF_SHARE": 0,
     "COLONY_CELL_M": 9,
     "COLONY_START": 0.3,
     "COLONY_GAIN": 2.4,
@@ -99,7 +99,7 @@
     "WIDTH_SPAN_M": 0.01,
     "LEAN_MIN_M": 0.14,
     "LEAN_SPAN_M": 0.12,
-    "BROAD_LEAVES": 3
+    "BROAD_LEAVES": 0
   },
   "FLOWER": {
     "STEMS": 3,

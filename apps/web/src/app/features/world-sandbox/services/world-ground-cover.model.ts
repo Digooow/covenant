@@ -77,9 +77,9 @@ export const GROUND_COVER_RULES = {
 } as const;
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([64, 16, 15, 10], 1.15, 0.9, [0.6, 3.2]),
-  balanced: nearProfile([48, 12, 12, 7], 0.85, 0.65, [0.35, 2.4]),
-  lite: nearProfile([30, 8, 10, 4], 0.45, 0.35, [0, 1.2]),
+  ultra: nearProfile([64, 16, 15, 10], 0, 0, [0.6, 3.2]),
+  balanced: nearProfile([48, 12, 12, 7], 0, 0, [0.35, 2.4]),
+  lite: nearProfile([30, 8, 10, 4], 0, 0, [0, 1.2]),
 };
 
 /** A grama fina e densa de perto do herói vai até `radiusM - 6` m do herói, voando ou não. */

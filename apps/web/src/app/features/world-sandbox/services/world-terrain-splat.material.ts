@@ -103,6 +103,12 @@ const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
   __GRASS_TIP__: glslVec3(GRASS_LOOK.TIP),
   __CARPET_UNIFORM__: CARPET_UNIFORM,
   __ROCK_LAYER__: String(ROCK_LAYER_INDEX),
+  __PEDRAS_LAYER__: String(TERRAIN_LAYERS.indexOf('chao-pedras')),
+  __CASCALHO_LAYER__: String(TERRAIN_LAYERS.indexOf('cascalho')),
+  __TERRA_LAYER__: String(TERRAIN_LAYERS.indexOf('terra')),
+  __RACHADA_LAYER__: String(TERRAIN_LAYERS.indexOf('terra-rachada')),
+  __LAMA_LAYER__: String(TERRAIN_LAYERS.indexOf('lama')),
+  __CAMINHO_LAYER__: String(TERRAIN_LAYERS.indexOf('caminho')),
 });
 
 const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {

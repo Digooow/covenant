@@ -21,7 +21,7 @@
       ["flowers", 0.65],
       ["grass", 0.22]
     ],
-    "coverRolls": 3,
+    "coverRolls": 5,
     "groves": 0,
     "bareGround": null,
     "propRolls": 1
@@ -52,7 +52,8 @@
     "cover": [
       ["grass", 0.28],
       ["fern", 0.24],
-      ["bush", 0.16]
+      ["bush", 0.16],
+      ["flowers", 0.06]
     ],
     "coverRolls": 3,
     "groves": 0.52,

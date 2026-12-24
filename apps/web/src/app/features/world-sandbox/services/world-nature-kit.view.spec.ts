@@ -47,7 +47,7 @@ describe('Nature kit', () => {
     for (const models of Object.values(NATURE_KIT_CATALOG)) {
       expect(models.length).toBeGreaterThan(0);
       for (const model of models) {
-        expect(model.file).toMatch(/^env_(nature|arvore)_[a-z0-9-]+$/);
+        expect(model.file).toMatch(/^env_(nature|arvore|planta)_[a-zA-Z0-9-]+$/);
         expect(model.heightM).toBeGreaterThan(0);
       }
     }
@@ -74,7 +74,10 @@ describe('Nature kit', () => {
       return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
     });
     expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_glicinia-lite.glb');
-    expect(urls).toContain('/assets/game/models/env/nature/env_nature_rock-medium-1.glb');
+    expect(urls).toContain(
+      '/assets/game/models/env/plantas/env_planta_floresta-rocha-musgo-b-lite.glb',
+    );
+    expect(urls).toContain('/assets/game/models/env/nature/env_nature_twistedtree-1.glb');
     const material = first(kit.tree).material as MultiMaterial;
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);
     expect(
@@ -133,7 +136,8 @@ describe('Nature kit', () => {
       ]),
     );
     expect(balancedKit.close?.tree[0]).not.toBe(balancedKit.tree[0]);
-    expect(balancedKit.lod?.rock[0]).toBe(balancedKit.rock[0]);
+    expect(balancedKit.lod?.deadTree[0]).toBe(balancedKit.deadTree[0]);
+    expect(balancedKit.lod?.flowers[0]).not.toBe(balancedKit.flowers[0]);
     dispose();
   });
 

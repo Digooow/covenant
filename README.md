@@ -69,6 +69,10 @@
 
 ## Como executar
 
+**Um comando (recomendado para jogar e testar no PC, sem Neon e sem deploy):** com o Docker Desktop aberto, `npm ci` e depois `npm run local`. Sobe Postgres, Redis, Redpanda, MinIO e Mailpit no Docker, aplica as migrações no banco local e abre a API em `:3100` e o jogo em <http://127.0.0.1:4300>. `npm run local:down` para os contêineres. Detalhes em [doc 10 §1.0](docs/10-infraestrutura-docker-ci-cd-e-deploy.md).
+
+Passo a passo manual (pilha completa, com observabilidade):
+
 ```bash
 # 1. Instalar dependências e hooks Git
 npm install

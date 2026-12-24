@@ -149,14 +149,44 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
         },
       );
     } finally {
+      const nextDelay = await this.resolveNextDelay(processedCount);
       this.currentBatchPromise = null;
-      this.scheduleNext(
-        this.schedule.nextDelayMs(
-          processedCount,
-          OUTBOX_BATCH_SIZE,
-          Date.now(),
-        ),
+      this.scheduleNext(nextDelay);
+    }
+  }
+
+  private async resolveNextDelay(
+    processedCount: number,
+  ): Promise<OutboxPollDelay> {
+    const idleAtBoot =
+      processedCount === 0 &&
+      this.schedule.isBootProbePending() &&
+      !(await this.hasPendingEvents());
+    const sleepNow = idleAtBoot && this.schedule.isBootProbePending();
+    this.schedule.endBootProbe();
+    if (sleepNow) {
+      return null;
+    }
+    return this.schedule.nextDelayMs(
+      processedCount,
+      OUTBOX_BATCH_SIZE,
+      Date.now(),
+    );
+  }
+
+  private async hasPendingEvents(): Promise<boolean> {
+    try {
+      return await this.outboxRepository.hasPendingEvents();
+    } catch (error) {
+      this.logger.emitEvent(
+        'warn',
+        `Outbox boot probe failed, keeping the idle backoff: ${formatUnknownError(error)}`,
+        {
+          context: OutboxRelayService.name,
+          errorCode: 'OUTBOX_POLL_WARN',
+        },
       );
+      return true;
     }
   }
 

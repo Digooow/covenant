@@ -18,6 +18,12 @@ export type OutboxPollDelay = number | null;
 export class OutboxPollSchedule {
   private lastActivityMs: number;
   private idleDelayMs: number = OUTBOX_POLL_TIMING.ACTIVE_IDLE_MS;
+  /**
+   * Primeira busca depois do boot. Se ela volta vazia e nada foi gravado, o relay
+   * dorme na hora em vez de ~6 min de buscas: cada deploy ou reinício da API
+   * custava ~11 min de compute no Neon só por isso.
+   */
+  private bootProbePending = true;
 
   constructor(nowMs: number) {
     this.lastActivityMs = nowMs;
@@ -26,6 +32,15 @@ export class OutboxPollSchedule {
   markActivity(nowMs: number): void {
     this.lastActivityMs = nowMs;
     this.idleDelayMs = OUTBOX_POLL_TIMING.ACTIVE_IDLE_MS;
+    this.bootProbePending = false;
+  }
+
+  isBootProbePending(): boolean {
+    return this.bootProbePending;
+  }
+
+  endBootProbe(): void {
+    this.bootProbePending = false;
   }
 
   nextDelayMs(

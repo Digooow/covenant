@@ -2,6 +2,23 @@
 
 ## 1. Ambiente Local Unificado (`infra/docker/docker-compose.yml`)
 
+### 1.0. Jogo inteiro no PC com um comando (`npm run local`)
+
+Para jogar e testar sem gastar o Neon nem esperar deploy, [`scripts/local-stack.mjs`](../scripts/local-stack.mjs) sobe tudo na máquina:
+
+```bash
+npm ci            # uma vez, ou depois de mudar dependências
+npm run local     # Docker + migrações + API (:3100) + web (:4300); Ctrl+C para a API e a web
+npm run local:down  # para os contêineres (os dados do Postgres ficam no volume pg_data)
+```
+
+- Cria o `.env` a partir do `.env.example` se ele não existir, trocando cada `TROQUE_*` por um segredo local aleatório.
+- Sobe só o necessário para o jogo (`postgres`, `redis`, `redpanda`, `minio` + `minio-init`, `mailpit`), sem a pilha de observabilidade, e espera os `healthcheck`.
+- **Nunca toca no Neon:** a API e o Prisma recebem `DATABASE_URL`/`DATABASE_URL_UNPOOLED` montadas com `127.0.0.1:5433` e os dados `POSTGRES_*` do `.env`, por variável de ambiente (que vence `.env` e `.env.local`). Se o `.env` apontar para um banco remoto, o script avisa e ignora.
+- Roda `build:shared`, `build:mcp`, `prisma generate` e `prisma migrate deploy` no Postgres local, depois `nest start --watch` e `ng serve --proxy-config proxy.local.json` ([`apps/web/proxy.local.json`](../apps/web/proxy.local.json)).
+- Portas próprias, fora das que o CI ocupa no runner do mesmo PC (`3000`, `4200`, `5432`, `6379`, `9000`, `19092`): Postgres `5433`, Redis `6380`, Redpanda `19093/18083`, MinIO `9010/9011`, Mailpit `1026` (SMTP) e `8026` (e-mails em <http://127.0.0.1:8026>), API `3100` e web `4300`. Abra o jogo em <http://127.0.0.1:4300>. Testes em [`scripts/local-stack.spec.mjs`](../scripts/local-stack.spec.mjs) (`npm run test:quality-gates`).
+- Precisa do Docker Desktop aberto (no Windows ele não abre sozinho depois de reiniciar); sem ele o script para com o aviso.
+
 1. Copie `.env.example` para `.env` na raiz do repositório (arquivo ignorado pelo Git — **nunca versione senhas reais** nem deixe segredos hardcoded no YAML).
 2. Suba toda a infraestrutura distribuída com verificações de saúde (`healthcheck`) em um único comando:
 

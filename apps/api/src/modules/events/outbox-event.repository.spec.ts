@@ -57,6 +57,23 @@ describe('OutboxEventRepository (atomic lease CTE & OutboxStatus transitions)', 
     });
   });
 
+  it('reports whether any PENDING row is left outside the claimed batch', async () => {
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'ev-retry' })
+      .mockResolvedValueOnce(null);
+    const repository = new OutboxEventRepository({
+      outboxEvent: { findFirst },
+    } as unknown as PrismaService);
+
+    await expect(repository.hasPendingEvents()).resolves.toBe(true);
+    await expect(repository.hasPendingEvents()).resolves.toBe(false);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { status: OutboxStatus.PENDING },
+      select: { id: true },
+    });
+  });
+
   it('releases lease on retryable failure and marks OutboxStatus.FAILED when exhausted', async () => {
     const update = jest.fn().mockResolvedValue({});
     const prismaMock = {

@@ -141,6 +141,7 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       const claimPendingBatch = jest.fn().mockResolvedValue([]);
       const repositoryMock = {
         claimPendingBatch,
+        hasPendingEvents: jest.fn().mockResolvedValue(false),
       } as unknown as OutboxEventRepository;
       const prodConfig = {
         get: jest.fn(() => 'production'),
@@ -175,7 +176,10 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       const claimPendingBatch = jest.fn().mockResolvedValue([]);
       const writes = new OutboxWriteSignal();
       const relay = new OutboxRelayService(
-        { claimPendingBatch } as unknown as OutboxEventRepository,
+        {
+          claimPendingBatch,
+          hasPendingEvents: jest.fn().mockResolvedValue(false),
+        } as unknown as OutboxEventRepository,
         {} as KafkaService,
         {
           get: jest.fn(() => 'production'),
@@ -199,6 +203,37 @@ describe('OutboxRelayService atomic lease & DLQ handling', () => {
       writes.notify();
       await jest.advanceTimersByTimeAsync(1_000);
       expect(claimPendingBatch).toHaveBeenCalledTimes(callsWhenDormant + 1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    { pending: false, label: 'sleeps right after an empty boot probe' },
+    { pending: true, label: 'keeps backing off while rows wait for a retry' },
+  ])('$label', async ({ pending }) => {
+    jest.useFakeTimers();
+    try {
+      const claimPendingBatch = jest.fn().mockResolvedValue([]);
+      const hasPendingEvents = jest.fn().mockResolvedValue(pending);
+      const relay = new OutboxRelayService(
+        {
+          claimPendingBatch,
+          hasPendingEvents,
+        } as unknown as OutboxEventRepository,
+        {} as KafkaService,
+        {
+          get: jest.fn(() => 'production'),
+        } as unknown as ConfigService<ApiEnvConfig, true>,
+        new StructuredLoggerService(),
+        new OutboxWriteSignal(),
+      );
+      relay.onModuleInit();
+      await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+
+      expect(hasPendingEvents).toHaveBeenCalledTimes(1);
+      expect(claimPendingBatch.mock.calls.length > 1).toBe(pending);
+      await relay.onModuleDestroy();
     } finally {
       jest.useRealTimers();
     }

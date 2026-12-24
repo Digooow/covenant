@@ -88,4 +88,15 @@ describe('OutboxPollSchedule idle backoff', () => {
       OUTBOX_POLL_TIMING.ACTIVE_IDLE_MS,
     );
   });
+
+  it('keeps the boot probe pending only until activity or its first answer', () => {
+    const schedule = new OutboxPollSchedule(START_MS);
+    expect(schedule.isBootProbePending()).toBe(true);
+    schedule.markActivity(START_MS + 1);
+    expect(schedule.isBootProbePending()).toBe(false);
+
+    const answered = new OutboxPollSchedule(START_MS);
+    answered.endBootProbe();
+    expect(answered.isBootProbePending()).toBe(false);
+  });
 });

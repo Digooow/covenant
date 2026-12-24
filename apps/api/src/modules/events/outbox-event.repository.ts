@@ -46,6 +46,15 @@ export class OutboxEventRepository {
     });
   }
 
+  /** Há evento PENDING fora do lote (aguardando retry ou com lease de outra réplica)? */
+  async hasPendingEvents(): Promise<boolean> {
+    const row = await this.prisma.outboxEvent.findFirst({
+      where: { status: OutboxStatus.PENDING },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async markBatchPublished(eventIds: readonly string[]): Promise<void> {
     if (eventIds.length === 0) {
       return;

@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  LOCAL_PORTS,
+  buildLocalEnv,
+  fillEnvTemplate,
+  isLocalDatabaseUrl,
+  parseEnvFile,
+} from './local-stack.mjs';
+
+const fakeHex = (bytes) => 'a'.repeat(bytes * 2);
+
+describe('local-stack', () => {
+  it('preenche cada TROQUE_* com o mesmo segredo em todas as ocorrências', () => {
+    const template = [
+      'POSTGRES_PASSWORD=TROQUE_ESTA_SENHA_POSTGRES',
+      'DATABASE_URL=postgresql://covenant:TROQUE_ESTA_SENHA_POSTGRES@localhost:5433/covenant',
+      'APP_ENCRYPTION_KEY=TROQUE_CHAVE_AES_256_COM_NO_MINIMO_64_HEX_OU_32_CHARS',
+    ].join('\n');
+    const filled = parseEnvFile(fillEnvTemplate(template, fakeHex));
+    assert.equal(filled.get('POSTGRES_PASSWORD'), 'a'.repeat(24));
+    assert.ok(filled.get('DATABASE_URL').includes(`:${'a'.repeat(24)}@`));
+    assert.equal(filled.get('APP_ENCRYPTION_KEY'), 'a'.repeat(64));
+  });
+
+  it('ignora comentários e linhas sem valor ao ler o .env', () => {
+    const values = parseEnvFile('# comentário\nREDIS_URL=redis://x:1\n=vazio\nSEM_IGUAL');
+    assert.deepEqual([...values.keys()], ['REDIS_URL']);
+  });
+
+  it('reconhece só bancos na própria máquina como locais', () => {
+    assert.equal(isLocalDatabaseUrl('postgresql://127.0.0.1:5433/db'), true);
+    assert.equal(isLocalDatabaseUrl('postgresql://localhost:5433/db'), true);
+    assert.equal(isLocalDatabaseUrl('postgresql://ep-x.sa-east-1.aws.neon.tech/db'), false);
+    assert.equal(isLocalDatabaseUrl('não é url'), false);
+  });
+
+  it('aponta API e Prisma para o Docker mesmo com Neon no .env', () => {
+    const env = buildLocalEnv(
+      new Map([
+        ['POSTGRES_USER', 'covenant'],
+        ['POSTGRES_PASSWORD', 's@nha'],
+        ['POSTGRES_DB', 'covenant'],
+        ['DATABASE_URL', 'postgresql://ep-x.sa-east-1.aws.neon.tech/db'],
+      ]),
+    );
+    assert.equal(
+      env.DATABASE_URL,
+      `postgresql://covenant:s%40nha@127.0.0.1:${LOCAL_PORTS.POSTGRES_PORT}/covenant?schema=public`,
+    );
+    assert.equal(env.DATABASE_URL_UNPOOLED, env.DATABASE_URL);
+    assert.equal(env.REDIS_URL, `redis://127.0.0.1:${LOCAL_PORTS.REDIS_PORT}`);
+    assert.equal(env.API_PORT, String(LOCAL_PORTS.API_PORT));
+  });
+
+  it('não usa as portas que o CI ocupa no runner do mesmo PC', () => {
+    const ciPorts = new Set([3000, 4200, 5432, 6379, 9000, 19092]);
+    const clashes = Object.values(LOCAL_PORTS).filter((port) => ciPorts.has(port));
+    assert.deepEqual(clashes, []);
+  });
+});

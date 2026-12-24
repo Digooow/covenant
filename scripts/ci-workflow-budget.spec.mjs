@@ -18,7 +18,7 @@ import {
   validateComposeLoopbackPorts,
   validateRootDependenciesHygiene,
 } from './security-parity-checks.mjs';
-import { validateSharedTestTimeout } from './workflow-parity-checks.mjs';
+import { validateArgon2TestTimeout, validateSharedTestTimeout } from './workflow-parity-checks.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
@@ -433,4 +433,21 @@ test('shared test timeout guard: planet sweeps keep a 60 s limit on loaded runne
   assert.equal(validateSharedTestTimeout(REPO_ROOT, shortTimeout).length, 1);
   assert.equal(validateSharedTestTimeout(REPO_ROOT, unusedTimeout).length, 1);
   assert.deepEqual(validateSharedTestTimeout(REPO_ROOT), []);
+});
+
+test('Argon2 test timeout guard: API specs with real Argon2id keep the longer Jest limit', () => {
+  const withoutTimeout = {
+    file: 'apps/api/src/a.spec.ts',
+    content: "import * as argon2 from 'argon2';",
+  };
+  const serviceOnly = { file: 'apps/api/src/b.spec.ts', content: 'new CredentialsAuthService(' };
+  const guarded = {
+    file: 'apps/api/src/c.spec.ts',
+    content: "import * as argon2 from 'argon2';\njest.setTimeout(ARGON2_TEST_TIMEOUT_MS);",
+  };
+
+  assert.equal(validateArgon2TestTimeout(REPO_ROOT, [withoutTimeout]).length, 1);
+  assert.equal(validateArgon2TestTimeout(REPO_ROOT, [serviceOnly]).length, 1);
+  assert.deepEqual(validateArgon2TestTimeout(REPO_ROOT, [guarded]), []);
+  assert.deepEqual(validateArgon2TestTimeout(REPO_ROOT), []);
 });

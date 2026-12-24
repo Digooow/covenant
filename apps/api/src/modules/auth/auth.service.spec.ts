@@ -20,6 +20,9 @@ import { OtpService } from './otp.service';
 import { SessionManagementService } from './session-management.service';
 import { SessionService } from './session.service';
 import { TokenRefreshService } from './token-refresh.service';
+import { ARGON2_TEST_TIMEOUT_MS } from '../../testing/argon2-test-timeout';
+
+jest.setTimeout(ARGON2_TEST_TIMEOUT_MS);
 
 const TEST_ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
 const BASE_CONFIG: Record<string, string | number | boolean> = {

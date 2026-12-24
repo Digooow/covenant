@@ -14,6 +14,9 @@ import type { AuthOutboxPublisher } from './auth-outbox-publisher.service';
 import { CredentialsAuthService } from './credentials-auth.service';
 import type { OtpService } from './otp.service';
 import type { SessionService } from './session.service';
+import { ARGON2_TEST_TIMEOUT_MS } from '../../testing/argon2-test-timeout';
+
+jest.setTimeout(ARGON2_TEST_TIMEOUT_MS);
 
 // Regra documentada em docs/13 §3.4: 5 falhas bloqueiam por 5 minutos por (ip, e-mail).
 const DOCUMENTED_MAX_FAILURES = 5;

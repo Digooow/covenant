@@ -11,6 +11,7 @@ import {
   validateRootDependenciesHygiene,
 } from './security-parity-checks.mjs';
 import {
+  validateArgon2TestTimeout,
   validateDeployWorkflowAndEdgeConfig,
   validateSharedTestTimeout,
   validateWorkflowsRunnerHygiene,
@@ -225,8 +226,9 @@ const CLI_CHECKS = [
       ...validateDeployWorkflowAndEdgeConfig(REPO_ROOT),
       ...validateWorkflowsRunnerHygiene(REPO_ROOT),
       ...validateSharedTestTimeout(REPO_ROOT),
+      ...validateArgon2TestTimeout(REPO_ROOT),
     ],
-    'deploy.yml, Cloudflare edge headers/routes, runner hygiene & shared test timeout valid.',
+    'deploy.yml, Cloudflare edge headers/routes, runner hygiene, shared and Argon2 test timeouts valid.',
   ],
 ];
 

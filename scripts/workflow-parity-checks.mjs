@@ -224,3 +224,31 @@ export function validateSharedTestTimeout(repoRoot, configOverride) {
     `${SHARED_VITEST_CONFIG} must set testTimeout >= ${MIN_SHARED_TEST_TIMEOUT_MS} ms (planet sweeps time out on loaded runners).`,
   ];
 }
+
+const API_SPEC_ROOT = 'apps/api/src';
+const REAL_ARGON2_RE = /from 'argon2'|new CredentialsAuthService\(/;
+const ARGON2_TIMEOUT_USE = 'jest.setTimeout(ARGON2_TEST_TIMEOUT_MS)';
+
+function listApiSpecFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return listApiSpecFiles(full);
+    return entry.name.endsWith('.spec.ts') ? [full] : [];
+  });
+}
+
+/** Specs da API que rodam Argon2id de verdade precisam do tempo maior (runner do PC carregado). */
+export function validateArgon2TestTimeout(repoRoot, specsOverride) {
+  const specs =
+    specsOverride ??
+    listApiSpecFiles(path.join(repoRoot, API_SPEC_ROOT)).map((file) => ({
+      file: path.relative(repoRoot, file),
+      content: fs.readFileSync(file, 'utf8'),
+    }));
+  return specs
+    .filter(({ content }) => REAL_ARGON2_RE.test(content) && !content.includes(ARGON2_TIMEOUT_USE))
+    .map(
+      ({ file }) =>
+        `${file} runs real Argon2id and must call ${ARGON2_TIMEOUT_USE} (the 5 s Jest default times out on loaded runners).`,
+    );
+}

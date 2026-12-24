@@ -16,6 +16,9 @@ import {
   decodeBase32,
   generateTotpSecretBase32,
 } from './totp-crypto.util';
+import { ARGON2_TEST_TIMEOUT_MS } from '../../testing/argon2-test-timeout';
+
+jest.setTimeout(ARGON2_TEST_TIMEOUT_MS);
 
 const ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
 const NOW_MS = Date.parse('2026-12-21T12:00:00.000Z');

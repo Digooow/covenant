@@ -77,6 +77,9 @@ describe('Nature kit', () => {
     expect(urls).toContain(
       '/assets/game/models/env/plantas/env_planta_floresta-rocha-musgo-b-lite.glb',
     );
+    expect(urls).toContain(
+      '/assets/game/models/env/plantas/env_planta_floresta-tronco-caido-lite.glb',
+    );
     expect(urls).toContain('/assets/game/models/env/nature/env_nature_twistedtree-1.glb');
     const material = first(kit.tree).material as MultiMaterial;
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);

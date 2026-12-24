@@ -77,6 +77,8 @@ const TRIPO = {
   samambaiaB: tripoPlant('floresta-samambaia-b', 1.1),
   samambaiaAcu: tripoPlant('floresta-samambaia-acu', 2.2, false),
   rochaMusgo: tripoPlant('floresta-rocha-musgo-b', 1.2, false),
+  rochaMusgoA: tripoPlant('floresta-rocha-musgo-a', 1, false),
+  troncoCaido: tripoPlant('floresta-tronco-caido', 0.55, false),
   seixos: tripoPlant('floresta-seixos', 0.45, false),
   toco: tripoPlant('floresta-toco-musgo', 0.7, false),
 } as const;
@@ -102,7 +104,7 @@ export const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[]
 
 const WITHERED_PALETTE: FoliagePalette = FOLIAGE_PALETTES.withered;
 
-const ROCKS = [TRIPO.rochaMusgo, TRIPO.seixos, TRIPO.toco];
+const ROCKS = [TRIPO.rochaMusgoA, TRIPO.rochaMusgo, TRIPO.seixos];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
   tree: weighted(
@@ -110,7 +112,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ),
   pine: [TREES.pinheiro],
   rock: ROCKS,
-  boulder: [TRIPO.rochaMusgo, TRIPO.rochaMusgo, TRIPO.seixos],
+  boulder: [TRIPO.rochaMusgoA, TRIPO.rochaMusgo, TRIPO.seixos],
   bush: [
     TRIPO.frutinhas,
     TRIPO.azaleia,
@@ -121,6 +123,8 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
   fern: [
     TRIPO.samambaiaA,
+    TRIPO.samambaiaA,
+    TRIPO.samambaiaB,
     TRIPO.samambaiaB,
     TRIPO.samambaiaAcu,
     TRIPO.folhasLargas,
@@ -128,6 +132,8 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
     TRIPO.bromelia,
     TRIPO.heliconia,
     TRIPO.cogumelos,
+    TRIPO.toco,
+    TRIPO.troncoCaido,
   ],
   grass: [TRIPO.capim, TRIPO.capimFino],
   tallGrass: [TRIPO.capimAlto, TRIPO.capimFino],

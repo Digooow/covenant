@@ -35,12 +35,8 @@
     </p>
   </div>
 
-  @switch (sceneState()) {
-    @case ('failed') {
-      <p class="cov-glass-card world-sandbox__notice" role="alert">
-        Seu dispositivo não conseguiu iniciar a cena 3D (WebGL2 indisponível ou contexto perdido).
-      </p>
-    }
+  @if (loading.failure(); as reason) {
+    <cov-world-load-failure [reason]="reason" (retry)="loading.retry()" />
   }
 
   @if (sceneState() === 'ready' && !loading.visible()) {

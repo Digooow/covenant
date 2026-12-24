@@ -62,19 +62,6 @@
   color: var(--game-ink-primary);
 }
 
-.world-sandbox__notice {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
-  z-index: var(--game-z-hud);
-  margin: 0;
-  max-inline-size: min(28rem, 90vw);
-  padding: var(--game-space-4);
-  color: var(--game-ink-primary);
-  text-align: center;
-  transform: translate(-50%, -50%);
-}
-
 .world-sandbox__hint {
   margin: 0;
   padding: var(--game-space-2) var(--game-space-3);

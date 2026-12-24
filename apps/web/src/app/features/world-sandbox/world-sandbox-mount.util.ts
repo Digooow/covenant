@@ -37,14 +37,52 @@ export interface MountWorldSandboxParams {
   readonly onStaminaChange: (current: number, max: number) => void;
   readonly onMounted: (controller: WorldSandboxSceneController, tier: HardwareTier) => void;
   /** Estado da cena e tela de carregamento: zerada a cada montagem, com o progresso real. */
-  readonly loading: Pick<WorldLoadingState, 'set' | 'reset' | 'setState'>;
+  readonly loading: Pick<WorldLoadingState, 'set' | 'reset' | 'setState' | 'fail'>;
+}
+
+export const WORLD_MOUNT_LIMITS = {
+  /**
+   * Antes da cena existir (código do motor, física, modelos), sem nenhuma etapa
+   * andar por este tempo a tela de carregamento sai com o motivo em vez de ficar
+   * em 0% para sempre. Depois da montagem, o próprio carregamento tem tetos.
+   */
+  STALL_MS: 90_000,
+} as const;
+
+/** Vigia da montagem: rearma a cada etapa nova e para quando a cena fica pronta. */
+function createMountWatchdog(onStall: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const watchdog = {
+    timedOut: false,
+    arm: () => {
+      if (stopped) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        watchdog.timedOut = true;
+        onStall();
+      }, WORLD_MOUNT_LIMITS.STALL_MS);
+    },
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+  return watchdog;
 }
 
 export async function mountWorldSandboxController(params: MountWorldSandboxParams): Promise<void> {
   params.loading.reset();
+  const watchdog = createMountWatchdog(() => {
+    console.warn(
+      '[WorldSandbox] Montagem da cena 3D parada há 90 s; tela de carregamento liberada.',
+    );
+    params.loading.fail('timeout');
+  });
+  watchdog.arm();
   try {
     const mount = await params.loadMounter();
-    if (params.isDisposed()) return;
+    if (params.isDisposed() || watchdog.timedOut) return;
     const controller = await mount({
       canvas: params.canvas,
       mapId: params.mapId,
@@ -59,9 +97,14 @@ export async function mountWorldSandboxController(params: MountWorldSandboxParam
       onAutoDowngrade: params.onAutoDowngrade,
       staminaMax: params.readStaminaMax(),
       onStaminaChange: params.onStaminaChange,
-      onLoadProgress: params.loading.set,
+      onLoadProgress: (progress) => {
+        if (watchdog.timedOut) return;
+        watchdog.arm();
+        params.loading.set(progress);
+      },
     });
-    if (params.isDisposed()) {
+    watchdog.stop();
+    if (params.isDisposed() || watchdog.timedOut) {
       controller.dispose();
       return;
     }
@@ -78,6 +121,8 @@ export async function mountWorldSandboxController(params: MountWorldSandboxParam
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'UnknownError';
     console.warn(`[WorldSandbox] Falha ao montar cena 3D (${reason}).`);
-    params.loading.setState('failed');
+    if (!watchdog.timedOut) params.loading.fail('error');
+  } finally {
+    watchdog.stop();
   }
 }

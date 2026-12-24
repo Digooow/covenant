@@ -41,7 +41,7 @@ import {
 import { createWorldLoadingState, mountWorldSandboxController } from './world-sandbox-mount.util';
 import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
 import { WorldCreatorToolsComponent } from './free-flight/world-creator-tools.component';
-import { WorldLoadingScreenComponent } from './loading-screen/world-loading-screen.component';
+import { WORLD_LOADING_COMPONENTS } from './loading-screen/world-load-failure.component';
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
@@ -52,7 +52,7 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
   imports: [
     SandboxHudComponent,
     WorldCreatorToolsComponent,
-    WorldLoadingScreenComponent,
+    ...WORLD_LOADING_COMPONENTS,
     WorldPerfHudComponent,
     WorldSessionControlsComponent,
     WorldTouchControlsComponent,
@@ -84,12 +84,12 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private disposed = false;
 
   readonly sceneState = signal<'loading' | 'ready' | 'failed'>('loading');
-  /** Tela de carregamento com o progresso real (entrada e viagens longas). */
-  readonly loading = createWorldLoadingState(this.sceneState);
+  private readonly webgl2Ready = () => !this.isBrowser || this.quality.profile().webgl2Supported;
+  /** Tela de carregamento com o progresso real; sem WebGL2 mostra o motivo em vez de 0% para sempre. */
+  readonly loading = createWorldLoadingState(this.sceneState, this.webgl2Ready);
   readonly lastActivatedSlot = signal<number | null>(null);
   readonly canUseWebGl = computed(
-    () =>
-      this.isBrowser && this.quality.profile().webgl2Supported && this.sceneState() !== 'failed',
+    () => this.isBrowser && this.webgl2Ready() && this.sceneState() !== 'failed',
   );
   readonly syncLabel = computed(() => SYNC_STATUS_LABELS[this.sync.status()]);
   readonly syncOnline = computed(() => this.sync.status() === 'online');
@@ -175,7 +175,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
 
   private handleContextLost(): void {
     this.resetSceneController();
-    this.sceneState.set('failed');
+    this.loading.fail('context');
   }
 
   private readonly onMounted = (controller: WorldSandboxSceneController, tier: HardwareTier) => {

@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import type { WorldLoadProgress } from '../../../core/engine-ports/world-sandbox.port';
 import { WorldLoadingScreenComponent } from './world-loading-screen.component';
-import { type WorldSceneState, createWorldLoadingState } from './world-loading.state';
+import { WorldLoadFailureComponent } from './world-load-failure.component';
+import {
+  type WorldLoadFailure,
+  type WorldSceneState,
+  createWorldLoadingState,
+} from './world-loading.state';
 
 const PROGRESS: WorldLoadProgress = {
   reason: 'viagem',
@@ -64,5 +69,60 @@ describe('createWorldLoadingState', () => {
     expect(loading.progress()).toBeNull();
     loading.setState('failed');
     expect(loading.visible()).toBe(false);
+    expect(loading.failure()).toBe('error');
+  });
+
+  it('shows the reason instead of 0% forever and mounts again on retry', () => {
+    const scene = signal<WorldSceneState>('loading');
+    const loading = createWorldLoadingState(scene);
+    loading.set(PROGRESS);
+    loading.fail('timeout');
+    expect(scene()).toBe('failed');
+    expect(loading.visible()).toBe(false);
+    loading.retry();
+    expect(scene()).toBe('loading');
+    expect(loading.failure()).toBeNull();
+    expect(loading.progress()).toBeNull();
+  });
+
+  it('fails with the WebGL reason when the browser has no WebGL2', () => {
+    const scene = signal<WorldSceneState>('loading');
+    const loading = TestBed.runInInjectionContext(() =>
+      createWorldLoadingState(scene, () => false),
+    );
+    TestBed.tick();
+    expect(loading.failure()).toBe('webgl');
+    expect(loading.visible()).toBe(false);
+  });
+});
+
+describe('WorldLoadFailureComponent', () => {
+  function render(reason: WorldLoadFailure) {
+    TestBed.configureTestingModule({ imports: [WorldLoadFailureComponent] });
+    const fixture = TestBed.createComponent(WorldLoadFailureComponent);
+    fixture.componentRef.setInput('reason', reason);
+    fixture.detectChanges();
+    return { fixture, host: fixture.nativeElement as HTMLElement };
+  }
+
+  it('explains a stalled mount and offers to try again', () => {
+    const { fixture, host } = render('timeout');
+    expect(host.textContent).toContain('90 segundos');
+    let retried = false;
+    fixture.componentInstance.retry.subscribe(() => (retried = true));
+    host.querySelector('button')?.click();
+    expect(retried).toBe(true);
+  });
+
+  it('keeps the words the context-loss check looks for', () => {
+    expect(render('context').host.querySelector('[role="alert"]')?.textContent).toContain(
+      'contexto perdido',
+    );
+  });
+
+  it('asks for a browser restart without a retry button when WebGL2 is missing', () => {
+    const { host } = render('webgl');
+    expect(host.textContent).toContain('WebGL2');
+    expect(host.querySelector('button')).toBeNull();
   });
 });

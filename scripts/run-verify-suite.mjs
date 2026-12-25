@@ -284,8 +284,24 @@ async function runWavesSequentially(waves, index, mode, concurrency, npmInvocati
   await runWavesSequentially(waves, index + 1, mode, concurrency, npmInvocation, repoRoot);
 }
 
+export function resolveGitDir(repoRoot) {
+  const dotGit = path.join(repoRoot, '.git');
+  if (!fs.existsSync(dotGit)) {
+    return null;
+  }
+  if (fs.statSync(dotGit).isDirectory()) {
+    return dotGit;
+  }
+  const content = fs.readFileSync(dotGit, 'utf8').trim();
+  if (!content.startsWith('gitdir:')) {
+    return null;
+  }
+  const target = content.slice('gitdir:'.length).trim();
+  return target ? path.resolve(repoRoot, target) : null;
+}
+
 function hasCleanMatchingPushStamp(stampPath, cleanTreeSha) {
-  if (!cleanTreeSha || !fs.existsSync(stampPath)) {
+  if (!stampPath || !cleanTreeSha || !fs.existsSync(stampPath)) {
     return false;
   }
   return fs.readFileSync(stampPath, 'utf8').trim() === cleanTreeSha;
@@ -321,7 +337,8 @@ export async function runVerifySuite({
   repoRoot = REPO_ROOT,
   isCi = process.env.CI === 'true',
 } = {}) {
-  const stampPath = path.join(repoRoot, '.git', PUSH_STAMP_FILENAME);
+  const gitDir = resolveGitDir(repoRoot);
+  const stampPath = gitDir ? path.join(gitDir, PUSH_STAMP_FILENAME) : '';
   const cleanTreeSha = mode === 'push' && !isCi ? getCleanHeadTreeSha(repoRoot) : '';
 
   if (shouldSkipCachedPush(mode, noCache, isCi, stampPath, cleanTreeSha)) {
@@ -336,7 +353,7 @@ export async function runVerifySuite({
   const startedAt = Date.now();
   await runWavesSequentially(waves, 0, mode, concurrency, resolveNpmInvocation(), repoRoot);
 
-  if (cleanTreeSha && fs.existsSync(path.join(repoRoot, '.git'))) {
+  if (cleanTreeSha && gitDir && fs.existsSync(gitDir)) {
     fs.writeFileSync(stampPath, `${cleanTreeSha}\n`, 'utf8');
   }
 

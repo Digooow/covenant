@@ -30,7 +30,7 @@ import {
   validateCodeqlSecurityInvariants,
   validateLoggerRedosSafety,
 } from './security-parity-checks.mjs';
-import { CI_STATIC_WAVES, getAllStagesForMode } from './run-verify-suite.mjs';
+import { CI_STATIC_WAVES, getAllStagesForMode, resolveGitDir } from './run-verify-suite.mjs';
 import { auditGameBoundaries } from './audit-game-boundaries.mjs';
 import { detectSonarCpdClones, scanRepositorySonarCpd } from './sonar-cpd-parity.mjs';
 import {
@@ -1720,4 +1720,25 @@ test('apps/api/eslint.config.mjs uses sourceType module under ESLint 10 (no @Bod
   );
   assert.match(apiEslintConfig, /sourceType:\s*'module'/);
   assert.doesNotMatch(apiEslintConfig, /sourceType:\s*'commonjs'/);
+});
+
+test('resolveGitDir supports both normal .git directories and git worktree pointer files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'covenant-gitdir-'));
+  try {
+    assert.equal(resolveGitDir(tmpDir), null);
+
+    const normalRepo = path.join(tmpDir, 'normal');
+    const normalGit = path.join(normalRepo, '.git');
+    fs.mkdirSync(normalGit, { recursive: true });
+    assert.equal(resolveGitDir(normalRepo), normalGit);
+
+    const worktreeRepo = path.join(tmpDir, 'worktree');
+    const targetGitDir = path.join(normalGit, 'worktrees', 'wt-1');
+    fs.mkdirSync(worktreeRepo, { recursive: true });
+    fs.mkdirSync(targetGitDir, { recursive: true });
+    fs.writeFileSync(path.join(worktreeRepo, '.git'), `gitdir: ${targetGitDir}\n`, 'utf8');
+    assert.equal(resolveGitDir(worktreeRepo), targetGitDir);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

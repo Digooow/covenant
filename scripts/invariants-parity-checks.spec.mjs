@@ -200,11 +200,35 @@ test('Sonar math parity: flags `| 0` (S7767) and sqrt of summed squares (S7769)'
   assert.deepEqual(rulesFor('const d = Math.hypot(x, z) + Math.sqrt(1 - x * x);'), []);
 });
 
-test('tssecurity:S8476 parity: workerScriptVersion validates same-origin and SAFE_WORKER_PATH', () => {
-  assert.equal(findWorkerScriptFetchViolations('fetch(url);').length, 2);
+test('tssecurity:S8476 parity: workerScriptVersion validates same-origin, SAFE_WORKER_PATH and never calls fetch', () => {
+  assert.equal(findWorkerScriptFetchViolations('fetch(url);').length, 3);
   assert.equal(
     findWorkerScriptFetchViolations(
       'const SAFE_WORKER_PATH = /^\\/[A-Za-z0-9._/-]+$/; if (parsed.origin !== origin) return null; fetch(parsed.pathname);',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findWorkerScriptFetchViolations(
+      'const SAFE_WORKER_PATH = /^\\/[A-Za-z0-9._/-]+$/; if (parsed.origin !== origin) return null; globalThis.fetch(parsed.pathname);',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findWorkerScriptFetchViolations(
+      'const SAFE_WORKER_PATH = /^\\/[A-Za-z0-9._/-]+$/; if (parsed.origin !== origin) return null; window.fetch(parsed.pathname);',
+    ).length,
+    1,
+  );
+  assert.equal(
+    findWorkerScriptFetchViolations(
+      "const SAFE_WORKER_PATH = /^\\/[A-Za-z0-9._/-]+$/; if (parsed.origin !== origin) return null; globalThis['fetch'](parsed.pathname);",
+    ).length,
+    1,
+  );
+  assert.equal(
+    findWorkerScriptFetchViolations(
+      'const SAFE_WORKER_PATH = /^\\/[A-Za-z0-9._/-]+$/; if (parsed.origin !== origin) return null; hash(parsed.pathname);',
     ).length,
     0,
   );

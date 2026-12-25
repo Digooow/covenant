@@ -1,4 +1,5 @@
 import { type InventoryEntry, getWorldMapLayout } from '@covenant/shared';
+import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldSyncService } from '../world/world-sync.service';
 import type { CraftPendingStore } from './crafting-pending.store';
 import type { CraftingRepository } from './crafting.repository';
@@ -47,16 +48,18 @@ function createHarness() {
   };
   const pending = {
     start: jest.fn().mockResolvedValue(true),
-    claim: jest.fn(),
+    claimReady: jest.fn(),
     restore: jest.fn().mockResolvedValue(undefined),
     cancel: jest.fn().mockResolvedValue(true),
   };
+  const logger = { emitEvent: jest.fn() };
   const service = new CraftingService(
     worldSync as unknown as WorldSyncService,
     repository as unknown as CraftingRepository,
     pending as unknown as CraftPendingStore,
+    logger as unknown as StructuredLoggerService,
   );
-  return { worldSync, repository, pending, service };
+  return { worldSync, repository, pending, logger, service };
 }
 
 function pendingAxe(endsAtMs: number) {
@@ -141,7 +144,10 @@ describe('CraftingService.collect', () => {
 
   it('cria, assina o machado e grava mochila e XP na versão lida', async () => {
     const { service, pending, repository } = createHarness();
-    pending.claim.mockResolvedValue(pendingAxe(5_000));
+    pending.claimReady.mockResolvedValue({
+      status: 'claimed',
+      state: pendingAxe(5_000),
+    });
     const result = await service.collect(ACTOR, request, 6_000);
     expect(result.kind).toBe('ok');
     if (result.kind !== 'ok') return;
@@ -168,47 +174,72 @@ describe('CraftingService.collect', () => {
     expect(pending.restore).not.toHaveBeenCalled();
   });
 
-  it('sem fila não faz nada', async () => {
-    const { service, pending } = createHarness();
-    pending.claim.mockResolvedValue(null);
+  it('sem fila ou fora do prazo responde sem restaurar nem tocar no banco', async () => {
+    const { service, pending, repository } = createHarness();
+    pending.claimReady.mockResolvedValueOnce({ status: 'missing' });
     await expect(service.collect(ACTOR, request, 0)).resolves.toMatchObject({
       error: { code: 'nothing_pending' },
     });
-  });
-
-  it('devolve a fila quando ainda não terminou ou houve conflito', async () => {
-    const { service, pending, repository } = createHarness();
-    pending.claim.mockResolvedValue(pendingAxe(5_000));
+    pending.claimReady.mockResolvedValueOnce({ status: 'not_ready' });
     await expect(service.collect(ACTOR, request, 4_000)).resolves.toMatchObject(
       {
         error: { code: 'not_ready' },
       },
     );
+    expect(pending.restore).not.toHaveBeenCalled();
+    expect(repository.loadCraftContext).not.toHaveBeenCalled();
+  });
+
+  it('devolve a fila quando houve conflito otimista', async () => {
+    const { service, pending, repository } = createHarness();
+    pending.claimReady.mockResolvedValue({
+      status: 'claimed',
+      state: pendingAxe(5_000),
+    });
     repository.commitCraft.mockResolvedValueOnce({ status: 'conflict' });
     await expect(service.collect(ACTOR, request, 6_000)).resolves.toMatchObject(
       {
         error: { code: 'conflict' },
       },
     );
-    expect(pending.restore).toHaveBeenCalledTimes(2);
+    expect(pending.restore).toHaveBeenCalledTimes(1);
   });
 
-  it('devolve a fila de outro personagem sem mexer nela', async () => {
+  it('devolve a fila e relança erro quando commitCraft falha transitoriamente', async () => {
     const { service, pending, repository } = createHarness();
-    pending.claim.mockResolvedValue({
-      ...pendingAxe(0),
-      characterId: ACCOUNT_ID,
+    const state = pendingAxe(5_000);
+    pending.claimReady.mockResolvedValue({ status: 'claimed', state });
+    repository.commitCraft.mockRejectedValueOnce(new Error('pg timeout'));
+    await expect(service.collect(ACTOR, request, 6_000)).rejects.toThrow(
+      'pg timeout',
+    );
+    expect(pending.restore).toHaveBeenCalledWith(ACCOUNT_ID, state, 6_000);
+  });
+
+  it('loga erro estruturado se restaurar a fila também falhar após exceção', async () => {
+    const { service, pending, repository, logger } = createHarness();
+    pending.claimReady.mockResolvedValue({
+      status: 'claimed',
+      state: pendingAxe(5_000),
     });
-    await expect(service.collect(ACTOR, request, 1)).resolves.toMatchObject({
-      error: { code: 'nothing_pending' },
-    });
-    expect(pending.restore).toHaveBeenCalledTimes(1);
-    expect(repository.loadCraftContext).not.toHaveBeenCalled();
+    repository.commitCraft.mockRejectedValueOnce(new Error('pg timeout'));
+    pending.restore.mockRejectedValueOnce(new Error('redis down'));
+    await expect(service.collect(ACTOR, request, 6_000)).rejects.toThrow(
+      'pg timeout',
+    );
+    expect(logger.emitEvent).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('redis down'),
+      expect.objectContaining({ errorCode: 'CRAFT_PENDING_RESTORE_FAILED' }),
+    );
   });
 
   it('descarta a fila quando os materiais sumiram', async () => {
     const { service, pending, repository } = createHarness();
-    pending.claim.mockResolvedValue(pendingAxe(0));
+    pending.claimReady.mockResolvedValue({
+      status: 'claimed',
+      state: pendingAxe(0),
+    });
     repository.loadCraftContext.mockResolvedValueOnce({
       inventoryVersion: 3,
       skillRank: 0,
@@ -223,9 +254,11 @@ describe('CraftingService.collect', () => {
 });
 
 describe('CraftingService.cancel', () => {
-  it('cancela a fila da conta', async () => {
+  it('cancela a fila do personagem da conta', async () => {
     const { service, pending } = createHarness();
-    await expect(service.cancel(ACTOR)).resolves.toBe(true);
-    expect(pending.cancel).toHaveBeenCalledWith(ACCOUNT_ID);
+    await expect(
+      service.cancel(ACTOR, { characterId: CHARACTER_ID }),
+    ).resolves.toBe(true);
+    expect(pending.cancel).toHaveBeenCalledWith(ACCOUNT_ID, CHARACTER_ID);
   });
 });

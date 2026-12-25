@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { CHARACTER_MAX_PER_ACCOUNT } from '@covenant/shared';
 import { Prisma } from '@prisma/client';
 import { OutboxWriteSignal } from '../../infra/outbox-write.signal';
 import { PrismaService } from '../../infra/prisma.service';
@@ -208,6 +209,15 @@ export class AccountRepository {
     };
     await collect();
     return acc;
+  }
+
+  async findCharacterIdsByAccount(accountId: string): Promise<string[]> {
+    const rows = await this.prisma.character.findMany({
+      where: { accountId },
+      select: { id: true },
+      take: CHARACTER_MAX_PER_ACCOUNT,
+    });
+    return rows.map((row) => row.id);
   }
 
   async deleteAccountById(accountId: string): Promise<boolean> {

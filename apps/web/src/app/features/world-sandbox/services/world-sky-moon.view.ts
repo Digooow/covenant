@@ -29,6 +29,7 @@ export interface SkyMoonFrame {
 export interface WorldSkyMoon {
   readonly mesh: Mesh;
   readonly update: (frame: SkyMoonFrame) => void;
+  readonly dispose: () => void;
 }
 
 export function createWorldSkyMoon(scene: Scene, radiusM: number): WorldSkyMoon {
@@ -59,6 +60,10 @@ export function createWorldSkyMoon(scene: Scene, radiusM: number): WorldSkyMoon 
       mesh.lookAt(cam);
       material.setVector3('sunDir', sun.set(...frame.sunDir));
       material.setFloat('veil', frame.veil);
+    },
+    dispose: () => {
+      mesh.dispose(false, false);
+      material.dispose();
     },
   };
 }

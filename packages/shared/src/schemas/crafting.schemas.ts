@@ -24,6 +24,10 @@ export const CRAFT_ERROR_CODES = [
   'nothing_pending',
   'not_ready',
   'conflict',
+  'invalid_request',
+  'rate_limited',
+  'unauthenticated',
+  'unavailable',
 ] as const;
 export type CraftErrorCode = (typeof CRAFT_ERROR_CODES)[number];
 

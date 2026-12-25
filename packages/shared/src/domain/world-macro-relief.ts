@@ -144,6 +144,21 @@ const FLAT_PARTS: MacroReliefParts = {
   sinkholeDepthM: 0,
 };
 
+type ValleySpec = typeof MACRO_RELIEF.VALLEY & { readonly WALL_M: number };
+
+const VALLEY_SPECS = new WeakMap<WorldMapLayout, ValleySpec>();
+
+function valleySpecFor(layout: WorldMapLayout): ValleySpec {
+  const cached = VALLEY_SPECS.get(layout);
+  if (cached) return cached;
+  const spec: ValleySpec = {
+    ...MACRO_RELIEF.VALLEY,
+    WALL_M: MACRO_RELIEF.VALLEY.WALL_SHARE * planetSpan(layout),
+  };
+  VALLEY_SPECS.set(layout, spec);
+  return spec;
+}
+
 /** Relevo grande sem depender do bioma: o clima e as leis dos biomas leem daqui. */
 export function sampleMacroReliefParts(
   layout: WorldMapLayout,
@@ -156,10 +171,7 @@ export function sampleMacroReliefParts(
   if (keep <= 0) return { ...FLAT_PARTS, shore };
   const shaped = warped(layout, point);
   const lifted = liftAt(layout, point, shaped);
-  const valley = valleyProfile(layout, point, {
-    ...VALLEY,
-    WALL_M: VALLEY.WALL_SHARE * planetSpan(layout),
-  });
+  const valley = valleyProfile(layout, point, valleySpecFor(layout));
   const raised =
     lifted.lift > 0 ? lifted.lift * (1 - valley * (1 - VALLEY.FLOOR_SHARE)) : lifted.lift;
   const mesa = smoothstep(CANYON.MESA_START, CANYON.MESA_FULL, lifted.plateauShare);

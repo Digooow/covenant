@@ -9,12 +9,14 @@ import {
   cascadeSkillXp,
   craftQueueDurationMs,
   craftSkillXp,
+  formatUnknownError,
   getRecipe,
   isWithinStationReach,
   lifeskillActionSeconds,
   planRecipeConsumption,
   rollCraftOutputs,
 } from '@covenant/shared';
+import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import { WorldSyncService } from '../world/world-sync.service';
 import { CraftPendingStore } from './crafting-pending.store';
 import { CraftingRepository } from './crafting.repository';
@@ -45,6 +47,7 @@ export class CraftingService {
     private readonly worldSync: WorldSyncService,
     private readonly repository: CraftingRepository,
     private readonly pending: CraftPendingStore,
+    private readonly logger: StructuredLoggerService,
   ) {}
 
   async start(
@@ -91,29 +94,54 @@ export class CraftingService {
     request: CraftCharacterRequest,
     nowMs: number,
   ): Promise<CraftResult<CraftDone>> {
-    const state = await this.pending.claim(actor.accountId);
-    if (!state) return craftFailure('nothing_pending');
-    const result = await this.finishCraft(actor, request, state, nowMs);
+    const claimed = await this.pending.claimReady(
+      actor.accountId,
+      request.characterId,
+      nowMs,
+    );
+    if (claimed.status === 'missing') return craftFailure('nothing_pending');
+    if (claimed.status === 'not_ready') return craftFailure('not_ready');
+    const state = claimed.state;
+    let result: FinishOutcome;
+    try {
+      result = await this.finishCraft(actor, state);
+    } catch (error) {
+      await this.restoreSafely(actor.accountId, state, nowMs);
+      throw error;
+    }
     if (result.kind === 'error' && result.retryable) {
-      await this.pending.restore(actor.accountId, state, nowMs);
+      await this.restoreSafely(actor.accountId, state, nowMs);
     }
     return result.kind === 'ok' ? craftOk(result.value) : result.failure;
   }
 
-  cancel(actor: CraftActor): Promise<boolean> {
-    return this.pending.cancel(actor.accountId);
+  cancel(actor: CraftActor, request: CraftCharacterRequest): Promise<boolean> {
+    return this.pending.cancel(actor.accountId, request.characterId);
+  }
+
+  private async restoreSafely(
+    accountId: string,
+    state: CraftPendingState,
+    nowMs: number,
+  ): Promise<void> {
+    try {
+      await this.pending.restore(accountId, state, nowMs);
+    } catch (error) {
+      this.logger.emitEvent(
+        'error',
+        `Falha ao devolver fila de criação para ${state.characterId}: ${formatUnknownError(error)}`,
+        {
+          context: CraftingService.name,
+          errorCode: 'CRAFT_PENDING_RESTORE_FAILED',
+        },
+      );
+    }
   }
 
   private async finishCraft(
     actor: CraftActor,
-    request: CraftCharacterRequest,
     state: CraftPendingState,
-    nowMs: number,
   ): Promise<FinishOutcome> {
-    if (state.characterId !== request.characterId) {
-      return retry('nothing_pending');
-    }
-    if (nowMs < state.endsAtMs) return retry('not_ready');
     const recipe = getRecipe(state.recipeId);
     if (!recipe) return drop('unknown_recipe');
     const reach = this.checkReach(actor.connectionId, recipe);

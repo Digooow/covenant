@@ -155,42 +155,49 @@ async function assembleWorld(
   );
   const kit = createCharacterKitAssets(scene);
   const groundProbe = createPhysicsGroundProbe(scene);
-  const character = deps.createCharacter
-    ? deps.createCharacter(scene, spawn, groundProbe)
-    : new ChibiCharacterController(scene, spawn, groundProbe);
-  let local: LocalAvatarSlot;
+  let character: ChibiCharacterController | null = null;
+  let local: LocalAvatarSlot | null = null;
+  let worldLook: { readonly dispose: () => void } | null = null;
+  let heroXray: ReturnType<typeof createHeroXray> | null = null;
   try {
+    character = deps.createCharacter
+      ? deps.createCharacter(scene, spawn, groundProbe)
+      : new ChibiCharacterController(scene, spawn, groundProbe);
     local = await loadHeroAndNature({ options, scene, kit, shadows, ground, gate, deps });
+    shadows.castTree(local.current().root);
+    const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
+    followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
+    if (ground.trunksNear) followCamera.useTrunks(ground.trunksNear);
+    worldLook = applyWorldLook(scene, followCamera.camera, options.tier);
+    followCamera.resetBehind(0);
+    heroXray = createHeroXray(scene);
+    return {
+      engine,
+      scene,
+      sync: options.sync,
+      layout,
+      character,
+      followCamera,
+      kit,
+      local,
+      ground,
+      shadows,
+      remotes: createRemoteAvatarsView(kit),
+      stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
+      freeFlight: options.freeFlight,
+      look: worldLook,
+      heroXray,
+      load: createWorldLoad(scene, gate, ground, options),
+    };
   } catch (error) {
-    character.dispose();
+    heroXray?.dispose();
+    worldLook?.dispose();
+    local?.dispose();
+    character?.dispose();
     kit.dispose();
     ground.dispose();
     throw error;
   }
-  shadows.castTree(local.current().root);
-  const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
-  followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
-  if (ground.trunksNear) followCamera.useTrunks(ground.trunksNear);
-  const worldLook = applyWorldLook(scene, followCamera.camera, options.tier);
-  followCamera.resetBehind(0);
-  return {
-    engine,
-    scene,
-    sync: options.sync,
-    layout,
-    character,
-    followCamera,
-    kit,
-    local,
-    ground,
-    shadows,
-    remotes: createRemoteAvatarsView(kit),
-    stamina: createStaminaGauge(options.staminaMax, options.onStaminaChange),
-    freeFlight: options.freeFlight,
-    look: worldLook,
-    heroXray: createHeroXray(scene),
-    load: createWorldLoad(scene, gate, ground, options),
-  };
 }
 
 /** Tela de carregamento: o que ela espera (chão, efeitos de todos os biomas) e o que vigia. */
@@ -258,7 +265,7 @@ export async function mountWorldSandboxScene(
     const world = await assembleWorld(options, engine, scene, gate, deps);
     handles.world = world;
     handles.look = world.look;
-    attachWorldSky({
+    handles.sky = attachWorldSky({
       ...world,
       tier: options.tier,
       domeDiameterM: distances.skyDomeDiameterM,

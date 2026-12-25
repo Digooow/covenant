@@ -30,37 +30,50 @@ const NS_PER_MS = 1_000_000;
 
 export type GpuFrameReader = () => number;
 
-function waitFrames(scene: Scene, frames: number): Promise<void> {
+function observeUntil<T>(
+  scene: Scene,
+  fallback: T,
+  onFrame: (finish: (value: T) => void) => void,
+): Promise<T> {
+  if (scene.isDisposed) return Promise.resolve(fallback);
   return new Promise((resolve) => {
-    let left = frames;
-    const observer = scene.onAfterRenderObservable.add(() => {
-      left -= 1;
-      if (left > 0) return;
-      scene.onAfterRenderObservable.remove(observer);
-      resolve();
-    });
+    let settled = false;
+    const finish = (value: T): void => {
+      if (settled) return;
+      settled = true;
+      scene.onAfterRenderObservable.remove(renderObserver);
+      scene.onDisposeObservable.remove(disposeObserver);
+      resolve(value);
+    };
+    const renderObserver = scene.onAfterRenderObservable.add(() => onFrame(finish));
+    const disposeObserver = scene.onDisposeObservable.addOnce(() => finish(fallback));
   });
 }
 
-/** Média do tempo de GPU (ms) em alguns quadros, ou null sem timer de GPU. */
+function waitFrames(scene: Scene, frames: number): Promise<boolean> {
+  let left = frames;
+  return observeUntil(scene, false, (finish) => {
+    left -= 1;
+    if (left <= 0) finish(true);
+  });
+}
+
+/** Média do tempo de GPU (ms) em alguns quadros, ou null sem timer de GPU ou se a cena fechar. */
 async function averageGpuMs(scene: Scene, readNs: GpuFrameReader): Promise<number | null> {
-  await waitFrames(scene, SETTLE_FRAMES);
-  return new Promise((resolve) => {
-    let sum = 0;
-    let samples = 0;
-    let frames = 0;
-    const observer = scene.onAfterRenderObservable.add(() => {
-      frames += 1;
-      const ns = readNs();
-      if (ns > 0) {
-        sum += ns;
-        samples += 1;
-      }
-      const finished = samples >= SAMPLE_FRAMES;
-      if (!finished && !(samples === 0 && frames >= MAX_FRAMES_WITHOUT_READING)) return;
-      scene.onAfterRenderObservable.remove(observer);
-      resolve(samples > 0 ? sum / samples / NS_PER_MS : null);
-    });
+  if (!(await waitFrames(scene, SETTLE_FRAMES)) || scene.isDisposed) return null;
+  let sum = 0;
+  let samples = 0;
+  let frames = 0;
+  return observeUntil<number | null>(scene, null, (finish) => {
+    frames += 1;
+    const ns = readNs();
+    if (ns > 0) {
+      sum += ns;
+      samples += 1;
+    }
+    const finished = samples >= SAMPLE_FRAMES;
+    if (!finished && !(samples === 0 && frames >= MAX_FRAMES_WITHOUT_READING)) return;
+    finish(samples > 0 ? sum / samples / NS_PER_MS : null);
   });
 }
 
@@ -85,11 +98,12 @@ export async function measureWorldGpuBreakdown(
   readNs: GpuFrameReader,
 ): Promise<WorldGpuBreakdown | null> {
   const baseline = await averageGpuMs(scene, readNs);
-  if (baseline === null) return null;
+  if (baseline === null || scene.isDisposed) return null;
   const layers: WorldGpuLayerCost[] = [];
   // Uma camada por vez, em sequência: duas escondidas juntas misturariam as medidas.
   await LAYERS.reduce(async (previous, [layer, pattern]) => {
     await previous;
+    if (scene.isDisposed) return;
     const hidden = hideLayer(scene, pattern);
     if (hidden.size === 0) return;
     let without: number | null = null;
@@ -101,6 +115,7 @@ export async function measureWorldGpuBreakdown(
     if (without === null) return;
     layers.push({ layer, meshes: hidden.size, savedMs: round(Math.max(0, baseline - without)) });
   }, Promise.resolve());
+  if (scene.isDisposed) return null;
   layers.sort((a, b) => b.savedMs - a.savedMs);
   return { baselineMs: round(baseline), layers };
 }

@@ -21,6 +21,8 @@ import { createSingleChannelTexture } from './world-red-texture';
  */
 export type WaterDepthWorkerFactory = () => Worker | null;
 
+const WATER_DEPTH_RETRY_MS = 5_000;
+
 const createDepthWorker: WaterDepthWorkerFactory = () =>
   typeof Worker === 'function'
     ? new Worker(new URL('./world-water-depth.worker', import.meta.url), { type: 'module' })
@@ -35,6 +37,7 @@ interface DepthLayer {
   readonly rect: Vector4;
   origin: { x: number; z: number } | null;
   pendingId: number | null;
+  retryAtMs: number;
 }
 
 export interface WaterDepthTextures {
@@ -76,49 +79,108 @@ function createLayer(
     rect: new Vector4(0, 0, 0, grid.cellM),
     origin: null,
     pendingId: null,
+    retryAtMs: 0,
   };
+}
+
+interface DepthJobEntry {
+  readonly layer: DepthLayer;
+  readonly origin: { readonly x: number; readonly z: number };
+}
+
+function failPendingJobs(
+  jobs: Map<number, DepthJobEntry>,
+  retryAtMs: number,
+  reason: string,
+): void {
+  for (const job of jobs.values()) {
+    job.layer.pendingId = null;
+    job.layer.retryAtMs = retryAtMs;
+  }
+  jobs.clear();
+  console.warn(`[WaterDepth] Worker falhou (${reason}); nova tentativa após espera.`);
+}
+
+function applyDepthMessage(jobs: Map<number, DepthJobEntry>, data: WaterDepthResult): void {
+  const job = jobs.get(data.id);
+  if (!job) return;
+  jobs.delete(data.id);
+  job.layer.pendingId = null;
+  job.layer.retryAtMs = 0;
+  job.layer.origin = { x: job.origin.x, z: job.origin.z };
+  job.layer.texture.update(data.bytes);
+  if (data.relief) job.layer.relief?.update(data.relief);
+  const extent = waterGridExtentM(job.layer.grid);
+  job.layer.rect.set(job.origin.x, job.origin.z, 1 / extent, job.layer.grid.cellM);
+}
+
+function dispatchDepthJob(
+  worker: Worker,
+  layout: WorldMapLayout,
+  layer: DepthLayer,
+  jobs: Map<number, DepthJobEntry>,
+  id: number,
+  origin: { readonly x: number; readonly z: number },
+  currentMs: number,
+): void {
+  layer.pendingId = id;
+  jobs.set(id, { layer, origin });
+  const job: WaterDepthJob = {
+    id,
+    mapId: layout.mapId,
+    originX: origin.x,
+    originZ: origin.z,
+    cells: layer.grid.cells,
+    cellM: layer.grid.cellM,
+    waterLevelM: layout.waterLevelM,
+    withRelief: layer.relief !== null,
+  };
+  try {
+    worker.postMessage(job);
+  } catch (error) {
+    jobs.delete(id);
+    layer.pendingId = null;
+    layer.retryAtMs = currentMs + WATER_DEPTH_RETRY_MS;
+    const reason = error instanceof Error ? error.name : 'postMessageError';
+    console.warn(`[WaterDepth] Falha ao enviar trabalho ao worker (${reason}).`);
+  }
 }
 
 export function createWaterDepthTextures(
   scene: Scene,
   layout: WorldMapLayout,
   spawnWorker: WaterDepthWorkerFactory = createDepthWorker,
+  now: () => number = () => Date.now(),
 ): WaterDepthTextures {
   const near = createLayer(scene, WATER_DEPTH.NEAR, 'world-water-depth-near', false);
   const far = createLayer(scene, WATER_DEPTH.FAR, 'world-water-depth-far', true);
   const worker = spawnWorker();
-  const jobs = new Map<number, { layer: DepthLayer; origin: { x: number; z: number } }>();
+  const jobs = new Map<number, DepthJobEntry>();
   let nextId = 1;
-  worker?.addEventListener('message', (event: MessageEvent<WaterDepthResult>) => {
-    const job = jobs.get(event.data.id);
-    if (!job) return;
-    jobs.delete(event.data.id);
-    job.layer.pendingId = null;
-    job.layer.texture.update(event.data.bytes);
-    if (event.data.relief) job.layer.relief?.update(event.data.relief);
-    const extent = waterGridExtentM(job.layer.grid);
-    job.layer.rect.set(job.origin.x, job.origin.z, 1 / extent, job.layer.grid.cellM);
-  });
+  let disposed = false;
+
+  const onMessage = (event: MessageEvent<WaterDepthResult>): void => {
+    if (!disposed) applyDepthMessage(jobs, event.data);
+  };
+  const onError = (event: Event): void => {
+    if (disposed) return;
+    const reason = event instanceof ErrorEvent && event.message ? event.message : 'error';
+    failPendingJobs(jobs, now() + WATER_DEPTH_RETRY_MS, reason);
+  };
+  const onMessageError = (): void => {
+    if (!disposed) failPendingJobs(jobs, now() + WATER_DEPTH_RETRY_MS, 'messageerror');
+  };
+  worker?.addEventListener('message', onMessage);
+  worker?.addEventListener('error', onError);
+  worker?.addEventListener('messageerror', onMessageError);
+
   const request = (layer: DepthLayer, x: number, z: number): void => {
-    if (!worker || layer.pendingId !== null) return;
+    const currentMs = now();
+    if (disposed || !worker || layer.pendingId !== null || currentMs < layer.retryAtMs) return;
     if (!waterGridNeedsRecenter(layer.grid, layer.origin, x, z)) return;
     const origin = waterGridOrigin(layer.grid, x, z);
-    layer.origin = origin;
-    const id = nextId;
+    dispatchDepthJob(worker, layout, layer, jobs, nextId, origin, currentMs);
     nextId += 1;
-    layer.pendingId = id;
-    jobs.set(id, { layer, origin });
-    const job: WaterDepthJob = {
-      id,
-      mapId: layout.mapId,
-      originX: origin.x,
-      originZ: origin.z,
-      cells: layer.grid.cells,
-      cellM: layer.grid.cellM,
-      waterLevelM: layout.waterLevelM,
-      withRelief: layer.relief !== null,
-    };
-    worker.postMessage(job);
   };
   return {
     near: near.texture,
@@ -131,6 +193,14 @@ export function createWaterDepthTextures(
       request(far, x, z);
     },
     dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      worker?.removeEventListener('message', onMessage);
+      worker?.removeEventListener('error', onError);
+      worker?.removeEventListener('messageerror', onMessageError);
+      jobs.clear();
+      near.pendingId = null;
+      far.pendingId = null;
       worker?.terminate();
       near.texture.dispose();
       far.texture.dispose();

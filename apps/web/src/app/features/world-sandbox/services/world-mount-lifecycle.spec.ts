@@ -172,12 +172,14 @@ describe('world mount cleanup', () => {
       engine,
       scene,
       world: {
+        heroXray: track('heroXray'),
         remotes: track('remotes'),
         ground: track('ground'),
         character: track('character'),
         local: track('local'),
         kit: track('kit'),
       } as unknown as WorldMountCleanupHandles['world'],
+      sky: track('sky'),
       playerInput: track('input'),
       suspension: { set: vi.fn(), suspended: () => false, ...track('suspension') },
       resizeObserver: { disconnect: vi.fn() } as unknown as ResizeObserver,
@@ -190,9 +192,11 @@ describe('world mount cleanup', () => {
     expect(scene.isDisposed).toBe(true);
     expect(order).toEqual([
       'probe',
+      'sky',
       'look',
       'input',
       'suspension',
+      'heroXray',
       'remotes',
       'ground',
       'character',

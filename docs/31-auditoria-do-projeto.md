@@ -219,7 +219,7 @@
 
 ### Próximos passos (o que realmente resta)
 
-- **Auditoria `2026-12-25` (novos itens de código/config/testes):** rastreados em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) como **`MEL-74` a `MEL-80`** (2 `P0`, 4 `P1`, 1 `P2`).
+- **Auditoria `2026-12-25` (novos itens de código/config/testes):** rastreados em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) como **`MEL-74` a `MEL-80`** (`MEL-74`–`MEL-78` **concluídos** em `2026-12-25`; restam `MEL-79` e `MEL-80`).
 - **Da lista anterior de `2026-12-22`:** `0` pendências de código sem decisão. Em `2026-12-23` foram fechados trava da origem (desligada até configurar o segredo), guard global sem importar `modules/auth`, contrato `AccountProfile` sem as colunas da era 2D, vigia de FPS fora do carregamento e alocações por quadro do streaming e dos avatares remotos.
 - **❓ Dependem de decisão ou acesso externo do Rodrigo:**
   1. **Azure / Billing (`INF-2`, `INF-3`, `INF-8`):** `minReplicas=0` vs. manter `1`, alertas de orçamento/cota em todos os serviços e `acr purge` agendado.
@@ -248,10 +248,10 @@
 
 | ID | Prioridade | Escopo Resumido |
 | :--- | :---: | :--- |
-| **`MEL-74`** | **P0** | Perda de craft em erro transitório (`crafting.service.ts:95-100`), chave por `accountId`, `claim`→`restore` e erros silenciosos/sem `try/catch` em `CraftingGateway` e `WorldSyncGateway`. |
-| **`MEL-75`** | **P0** | Worker `water-depth` sem `error`/flag `disposed`/`jobs.clear()`, 4 camadas do céu + `heroXray` sem `dispose()`, `ChibiCharacterController` fora do `try/catch` e Promise eterna em `world-gpu-breakdown.ts`. |
-| **`MEL-76`** | **P1** | Água com `524.288` triângulos (`186,6 km`, `512` divisões, sag `27,7 cm`) em todos os tiers + alocações por quadro em céu, efeitos, chuva, tornado e nuvens. |
-| **`MEL-77`** | **P1** | `world-weather.client.ts` engolindo erros e travando retry por 5 min + `AtlasMapPainter` abortando os 6 workers ao falhar 1 e sem checar worker liberado. |
-| **`MEL-78`** | **P1** | `docker-compose.yml` profile `app` falhando em `validateProductionEndpoints`, `mcp-session.factory.ts:52` com `process.env`, `memoryBudget.clear()` e razão `cameraMaxZ/minZ` (`~316.000:1`). |
+| **`MEL-74`** | **P0** | ✅ Concluído (`2026-12-25`): fila por `characterId` com envelope `{ accountId, state }` e Lua atômico (`claimReady`/`cancel`), `try/catch` restaurando em erro transitório, limpeza LGPD por personagem e `runGuarded` com erros tipados em `CraftingGateway` e `WorldSyncGateway`. |
+| **`MEL-75`** | **P0** | ✅ Concluído (`2026-12-25`): worker `water-depth` com `error`/`messageerror`/`postMessage`/backoff/`disposed`/`jobs.clear()`, `.dispose()` nas 6 camadas do céu e em `heroXray`, `ChibiCharacterController` no `try/catch` e `observeUntil` com `onDisposeObservable` em `world-gpu-breakdown.ts`. |
+| **`MEL-76`** | **P1** | ✅ Concluído (`2026-12-25`): malha radial de água (`524.288` → `5.616 / 7.744 / 10.160` tris, sag `0,0295 m` até `5 km`) + zero alocações por quadro em céu, efeitos, chuva, tornado e nuvens (dirty-check + buffers reutilizáveis). |
+| **`MEL-77`** | **P1** | ✅ Concluído (`2026-12-25`): `world-weather.client.ts` separa `AbortError` e aplica backoff curto (`15s → 120s`) + `AtlasMapPainter` valida `session`/worker e recupera apenas a faixa com erro sem descartar progresso. |
+| **`MEL-78`** | **P1** | ✅ Concluído (`2026-12-25`): `docker-compose.yml` profile `app` com `API_NODE_ENV:-development`, `mcp-session.factory.ts` sem `process.env` (via `ConfigService`), `pruneMemoryBudget` (hoje/ontem UTC) e razão `cameraMaxZ/minZ` `3,09×` melhor (`102.400:1` em `r = 9 m`). |
 | **`MEL-79`** | **P2** | `274` arquivos achatados, `124/613` micro-arquivos, `44` `as unknown as`, `world-terrain.mesh.ts`, `*-test.helpers.ts` em `src/modules/`, ESLint/`globals` duplicados, `combat-arena` e 4 colunas mortas em `Account`. |
 | **`MEL-80`** | **P1** | Specs faltantes (`world-water-depth.view.ts`, `world-sky-dome.view.ts`, descarte em `world-sky.controller.spec.ts`, falha em `createCharacter`, erro transitório em `crafting.service.spec.ts`) e validação browser de `MEL-68`–`MEL-73`. |

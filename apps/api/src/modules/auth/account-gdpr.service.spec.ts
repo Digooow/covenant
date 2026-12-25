@@ -17,6 +17,7 @@ import type { MfaTotpRepository } from './mfa-totp.repository';
 import type { SessionService } from './session.service';
 
 const ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440000';
+const CHARACTER_ID = '660e8400-e29b-41d4-a716-446655440000';
 
 function bookRows(count: number, offset: number) {
   return Array.from({ length: count }, (_, index) => {
@@ -59,6 +60,7 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
         findUnpublishedBookContentKeysByAccount: jest
           .fn()
           .mockResolvedValue(bookKeys),
+        findCharacterIdsByAccount: jest.fn().mockResolvedValue([CHARACTER_ID]),
         deleteAccountById: jest.fn().mockResolvedValue(true),
       } as unknown as AccountRepository,
       { delKeys } as unknown as RedisService,
@@ -102,7 +104,7 @@ describe('Exclusão LGPD (AccountGdprService)', () => {
         `mfa_fail:${ACCOUNT_ID}`,
         `account_delete_fail:${ACCOUNT_ID}`,
         `combat:match:${ACCOUNT_ID}`,
-        `craft:pending:${ACCOUNT_ID}`,
+        `craft:pending:${CHARACTER_ID}`,
       ]),
     );
     expect(
@@ -235,6 +237,7 @@ describe('Exclusão por HTTP exige reautenticação (confirmAndDeleteAccount)', 
         findUnpublishedBookContentKeysByAccount: jest
           .fn()
           .mockResolvedValue([]),
+        findCharacterIdsByAccount: jest.fn().mockResolvedValue([CHARACTER_ID]),
         deleteAccountById,
       } as unknown as AccountRepository,
       { delKeys: jest.fn().mockResolvedValue(1) } as unknown as RedisService,
@@ -266,6 +269,7 @@ function buildHarness() {
   const service = new AccountGdprService(
     {
       findUnpublishedBookContentKeysByAccount: jest.fn().mockResolvedValue([]),
+      findCharacterIdsByAccount: jest.fn().mockResolvedValue([CHARACTER_ID]),
       deleteAccountById: jest.fn().mockResolvedValue(true),
     } as unknown as AccountRepository,
     { delKeys } as unknown as RedisService,

@@ -27,8 +27,10 @@ export interface WorldMountCleanupHandles {
   world:
     | (Pick<WorldFrameParts, 'remotes' | 'ground' | 'character' | 'local'> & {
         readonly kit: { readonly dispose: () => void };
+        readonly heroXray?: { readonly dispose: () => void };
       })
     | null;
+  sky?: { readonly dispose: () => void } | null;
   playerInput: { readonly dispose: () => void } | null;
   suspension: {
     readonly set: (suspended: boolean) => void;
@@ -106,10 +108,12 @@ export function disposeWorldMountResources(handles: WorldMountCleanupHandles): v
   handles.resizeObserver?.disconnect();
   handles.engine.stopRenderLoop();
   handles.perfProbe?.dispose();
+  handles.sky?.dispose();
   handles.look?.dispose();
   handles.playerInput?.dispose();
   handles.suspension?.dispose();
   if (handles.world) {
+    handles.world.heroXray?.dispose();
     handles.world.remotes.dispose();
     handles.world.ground.dispose();
     handles.world.character.dispose();

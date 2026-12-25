@@ -94,6 +94,7 @@ export interface SkyStarsFrame {
 export interface WorldSkyStars {
   readonly mesh: Mesh;
   readonly update: (frame: SkyStarsFrame) => void;
+  readonly dispose: () => void;
 }
 
 export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStars {
@@ -133,6 +134,10 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
       material.setVector3('cameraPos', frame.cameraPos);
       material.setFloat('visibility', frame.visibility);
       material.setFloat('time', frame.timeSec);
+    },
+    dispose: () => {
+      mesh.dispose(false, false);
+      material.dispose();
     },
   };
 }

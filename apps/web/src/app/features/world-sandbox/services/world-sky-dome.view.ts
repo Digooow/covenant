@@ -29,6 +29,7 @@ export interface SkyDomeFrame {
 export interface WorldSkyDome {
   readonly mesh: Mesh;
   readonly update: (frame: SkyDomeFrame) => void;
+  readonly dispose: () => void;
 }
 
 function registerShaders(tier: HardwareTier): void {
@@ -72,6 +73,10 @@ export function createWorldSkyDome(
     update: (frame) => {
       material.setVector3('sunDir', sun.set(...frame.sunDir));
       material.setVector3('cameraPos', frame.cameraPos);
+    },
+    dispose: () => {
+      mesh.dispose(false, false);
+      material.dispose();
     },
   };
 }

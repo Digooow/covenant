@@ -67,6 +67,30 @@ describe('WeatherCacheStore', () => {
     await expect(store.spendBudget(1)).resolves.toBe(false);
   });
 
+  it('preserva o contador do dia UTC anterior na virada e descarta dias mais antigos', async () => {
+    const store = new WeatherCacheStore(
+      redisMock({
+        incrementByWithTtl: jest.fn().mockRejectedValue(new Error('down')),
+      }),
+      weatherLogger(),
+    );
+    const twoDaysAgo = Date.parse('2026-12-23T12:00:00Z');
+    const yesterday = Date.parse('2026-12-24T23:59:59Z');
+    const today = Date.parse('2026-12-25T00:00:01Z');
+    const budget = WORLD_WEATHER.DAILY_WEIGHT_BUDGET;
+
+    await expect(store.spendBudget(budget, twoDaysAgo)).resolves.toBe(true);
+    await expect(store.spendBudget(budget, yesterday)).resolves.toBe(true);
+    await expect(store.spendBudget(10, today)).resolves.toBe(true);
+    // Mesmo após a virada UTC, o dia anterior continua contado contra o teto.
+    await expect(store.spendBudget(1, yesterday)).resolves.toBe(false);
+    // Dias com 2+ dias de atraso foram podados e não retêm o saldo antigo.
+    await expect(store.spendBudget(budget, twoDaysAgo)).resolves.toBe(true);
+    // O acumulado normal do dia atual segue somando sem ser apagado.
+    await expect(store.spendBudget(budget - 10, today)).resolves.toBe(true);
+    await expect(store.spendBudget(1, today)).resolves.toBe(false);
+  });
+
   it('junta pedidos iguais numa busca só', async () => {
     const store = new WeatherCacheStore(redisMock(), weatherLogger());
     const load = jest.fn().mockResolvedValue('ok');

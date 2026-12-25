@@ -56,4 +56,15 @@ describe('World GPU breakdown', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('resolves null immediately if the scene is disposed mid-measurement (MEL-75)', async () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    scene.activeCamera = new FreeCamera('cam', new Vector3(0, 0, -10), scene);
+    const pending = measureWorldGpuBreakdown(scene, () => 10_000_000);
+    scene.render();
+    scene.dispose();
+    await expect(pending).resolves.toBeNull();
+    engine.dispose();
+  });
 });

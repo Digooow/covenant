@@ -1,4 +1,8 @@
-import { WORLD_SYNC_ERROR_CODES, formatUnknownError } from '@covenant/shared';
+import {
+  WORLD_SYNC_ERROR_CODES,
+  WORLD_SYNC_SOCKET_EVENTS,
+  formatUnknownError,
+} from '@covenant/shared';
 import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldSocketIdentity } from './world-socket-session.resolver';
 
@@ -51,4 +55,35 @@ export function logWorldSyncHandshakeFailure(
       errorCode: 'WORLD_SYNC_HANDSHAKE_UNAVAILABLE',
     },
   );
+}
+
+export function logWorldSyncHandlerFailure(
+  logger: Pick<StructuredLoggerService, 'emitEvent'>,
+  event: string,
+  error: unknown,
+): void {
+  logger.emitEvent(
+    'error',
+    `Falha no handler "${event}" do world-sync: ${formatUnknownError(error)}`,
+    {
+      context: 'WorldSyncGateway',
+      errorCode: 'WORLD_SYNC_HANDLER_FAILED',
+    },
+  );
+}
+
+export async function runGuardedWorldEvent(
+  logger: Pick<StructuredLoggerService, 'emitEvent'>,
+  client: { emit: (event: string, payload: unknown) => unknown },
+  event: string,
+  action: () => Promise<void>,
+): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    logWorldSyncHandlerFailure(logger, event, error);
+    client.emit(WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR, {
+      code: WORLD_SYNC_ERROR_CODES.SYNC_UNAVAILABLE,
+    });
+  }
 }

@@ -110,3 +110,46 @@ if redis.call('SET', KEYS[2], '1', 'EX', tonumber(ARGV[1]), 'NX') then
 end
 return 0
 `;
+
+/**
+ * KEYS[1] = craft:pending:<characterId>
+ * ARGV[1] = accountId, ARGV[2] = characterId, ARGV[3] = nowMs
+ * Valida dono, personagem e horário antes de consumir atomicamente.
+ */
+export const CLAIM_READY_CRAFT_LUA_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return { 'missing' } end
+local ok, current = pcall(cjson.decode, raw)
+if not ok or type(current) ~= 'table' or type(current.state) ~= 'table' then
+  redis.call('DEL', KEYS[1])
+  return { 'missing' }
+end
+if current.accountId ~= ARGV[1] or current.state.characterId ~= ARGV[2] then
+  return { 'missing' }
+end
+local endsAtMs = tonumber(current.state.endsAtMs)
+local nowMs = tonumber(ARGV[3])
+if not endsAtMs or not nowMs or nowMs < endsAtMs then
+  return { 'not_ready' }
+end
+redis.call('DEL', KEYS[1])
+return { 'claimed', raw }
+`;
+
+/**
+ * KEYS[1] = craft:pending:<characterId>, ARGV[1] = accountId
+ * Só remove a fila se pertencer à mesma conta.
+ */
+export const CANCEL_CRAFT_LUA_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local ok, current = pcall(cjson.decode, raw)
+if not ok or type(current) ~= 'table' then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+if current.accountId ~= ARGV[1] then
+  return 0
+end
+return redis.call('DEL', KEYS[1])
+`;

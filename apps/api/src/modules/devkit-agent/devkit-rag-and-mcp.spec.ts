@@ -10,6 +10,7 @@ import {
   McpDevkitBridgeService,
   buildAllowedStdioEnv,
 } from './mcp-devkit-bridge.service';
+import { ALLOWED_STDIO_ENV_KEYS } from './mcp-session.factory';
 
 function createConfigStub(): ConfigService<ApiEnvConfig, true> {
   const values: Record<string, unknown> = {
@@ -45,6 +46,28 @@ describe('Devkit RAG Hybrid, MCP Sandbox & Multi-Call HITL', () => {
     expect(env['DATABASE_URL']).toBeUndefined();
     expect(env['APP_ENCRYPTION_KEY']).toBeUndefined();
     expect(env['GEMINI_API_KEY']).toBeUndefined();
+    expect(ALLOWED_STDIO_ENV_KEYS).not.toContain('DATABASE_URL');
+    expect(ALLOWED_STDIO_ENV_KEYS).not.toContain('APP_ENCRYPTION_KEY');
+    expect(ALLOWED_STDIO_ENV_KEYS).not.toContain('GEMINI_API_KEY');
+  });
+
+  it('builds stdio sourceEnv exclusively from ConfigService using ALLOWED_STDIO_ENV_KEYS', () => {
+    const config = createConfigStub();
+    const bridge = new McpDevkitBridgeService(config);
+    const getSpy = config.get as jest.Mock;
+    getSpy.mockClear();
+
+    const readEnv = Reflect.get(
+      bridge,
+      'readAllowedStdioSourceEnv',
+    ) as () => Record<string, string | undefined>;
+    const sourceEnv = readEnv.call(bridge);
+
+    expect(getSpy).toHaveBeenCalledTimes(ALLOWED_STDIO_ENV_KEYS.length);
+    for (const key of ALLOWED_STDIO_ENV_KEYS) {
+      expect(getSpy).toHaveBeenCalledWith(key);
+    }
+    expect(sourceEnv['NODE_ENV']).toBe('test');
   });
 
   it('exposes all pending tool calls in HITL approval payload (no hidden tools)', () => {

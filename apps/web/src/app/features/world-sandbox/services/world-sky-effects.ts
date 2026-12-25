@@ -49,19 +49,30 @@ export interface WorldSkyEffects {
   readonly update: (frame: SkyEffectsFrame) => void;
   /** Neblina do clima no último quadro, para a névoa da atmosfera. */
   readonly weather: () => WeatherFog;
+  readonly dispose: () => void;
 }
 
-function cameraRight(scene: Scene, out: Vector3): Vector3 {
+const FORWARD_AXIS = new Vector3(0, 0, 1);
+const UP_AXIS = new Vector3(0, 1, 0);
+
+function cameraRight(scene: Scene, forwardScratch: Vector3, out: Vector3): Vector3 {
   const camera = scene.activeCamera;
   if (!camera) return out.set(1, 0, 0);
-  const forward = camera.getDirection(Vector3.Forward());
-  return Vector3.CrossToRef(Vector3.Up(), forward, out).normalize();
+  camera.getDirectionToRef(FORWARD_AXIS, forwardScratch);
+  return Vector3.CrossToRef(UP_AXIS, forwardScratch, out).normalize();
 }
 
-function weatherFogColor(day: number): readonly [number, number, number] {
+function writeWeatherFogColor(day: number, out: [number, number, number]): void {
   const [dr, dg, db] = SKY_EFFECTS.FOG_DAY_GRAY;
   const [nr, ng, nb] = SKY_EFFECTS.FOG_NIGHT_GRAY;
-  return [nr + (dr - nr) * day, ng + (dg - ng) * day, nb + (db - nb) * day];
+  out[0] = nr + (dr - nr) * day;
+  out[1] = ng + (dg - ng) * day;
+  out[2] = nb + (db - nb) * day;
+}
+
+function resolveHemiLight(scene: Scene, cached: HemisphericLight | null): HemisphericLight | null {
+  if (cached && !cached.isDisposed()) return cached;
+  return scene.getLightByName('world-hemi') as HemisphericLight | null;
 }
 
 export function createWorldSkyEffects(
@@ -71,8 +82,15 @@ export function createWorldSkyEffects(
 ): WorldSkyEffects {
   const precipitation = createWorldPrecipitation(scene, tier);
   const tornadoes = createWorldTornadoes(scene, layout);
+  const forwardScratch = new Vector3(0, 0, 1);
   const right = new Vector3(1, 0, 0);
-  let weather: WeatherFog = { density: 0, color: weatherFogColor(1) };
+  const fogColor: [number, number, number] = [0, 0, 0];
+  writeWeatherFogColor(1, fogColor);
+  const weather: { density: number; color: [number, number, number] } = {
+    density: 0,
+    color: fogColor,
+  };
+  let hemi = resolveHemiLight(scene, null);
   return {
     weather: () => weather,
     update: ({ target, alerts, light, eye, nowMs, dtSec, precipitationShare = 1 }) => {
@@ -80,7 +98,7 @@ export function createWorldSkyEffects(
       const wind = target.wind;
       precipitation.update({
         cameraPos: eye,
-        cameraRight: cameraRight(scene, right),
+        cameraRight: cameraRight(scene, forwardScratch, right),
         windX: wind ? wind.dirX * wind.speedMps : 0,
         windZ: wind ? wind.dirZ * wind.speedMps : 0,
         timeSec,
@@ -89,12 +107,14 @@ export function createWorldSkyEffects(
         light: light.day,
       });
       tornadoes.update({ alerts, reference: eye, timeSec, dtSec, light: 0.4 + 0.6 * light.day });
-      weather = {
-        density: fogDensityForVisibility(target.visibilityM),
-        color: weatherFogColor(light.day),
-      };
-      const hemi = scene.getLightByName('world-hemi') as HemisphericLight | null;
+      weather.density = fogDensityForVisibility(target.visibilityM);
+      writeWeatherFogColor(light.day, fogColor);
+      hemi = resolveHemiLight(scene, hemi);
       if (hemi) hemi.intensity = light.fillIntensity + target.flash * SKY_EFFECTS.FLASH_FILL;
+    },
+    dispose: () => {
+      precipitation.dispose();
+      tornadoes.dispose();
     },
   };
 }

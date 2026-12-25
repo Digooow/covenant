@@ -15,8 +15,8 @@
 | Lifeskills e coleta | Gameplay | P1 | Raridade, Gerador, Personagem e progressão | Aprovado (código pendente) | [lifeskills-e-coleta.md](lifeskills-e-coleta.md) |
 | Mundo vivo: incoerências, impacto e backend | Mundo, Economia | Alta | Todos acima | Aprovado (código pendente) | [mundo-vivo-impacto-e-backend.md](mundo-vivo-impacto-e-backend.md) |
 | Itens e inventário | Economia | P1 | Raridade, Personagem | Em implementação (`MEL-46` parte 1: regras, tabelas, leitura e HUD) | [itens-e-inventario.md](itens-e-inventario.md) |
-| Criação e receitas | Economia | P1 | Itens e inventário, Lifeskills, Raridade | Em implementação (`MEL-46` parte 2 backend entregue; correções em **`MEL-74`**, falta UI) | [criacao-e-receitas.md](criacao-e-receitas.md) |
+| Criação e receitas | Economia | P1 | Itens e inventário, Lifeskills, Raridade | Em implementação (`MEL-46` parte 2 + `MEL-74` concluídos no backend; falta UI) | [criacao-e-receitas.md](criacao-e-receitas.md) |
 | Vento | Mundo | P1 | Biomas e ecologia, Escala | Em implementação | [vento.md](vento.md) |
 | Estações e duração real do tempo | Mundo | Alta | Céu e clima reais, Biomas e ecologia | Implementado (`worldSeasonAt`, clima 30 dias e tom das plantas) | [estacoes-e-duracao-real.md](estacoes-e-duracao-real.md) |
-| Céu e clima reais | Mundo | P1 | Vento, Gerador, Biomas e ecologia | Em implementação (ajustes em **`MEL-75`–`MEL-78`** e **`MEL-80`**) | [ceu-e-clima-real.md](ceu-e-clima-real.md) |
+| Céu e clima reais | Mundo | P1 | Vento, Gerador, Biomas e ecologia | Em implementação (`MEL-75` concluído; ajustes em **`MEL-76`–`MEL-78`** e **`MEL-80`**) | [ceu-e-clima-real.md](ceu-e-clima-real.md) |
 | Colisão e física do mundo | Mundo e Gameplay | P1 | Gerador, Escala, Vento, Combate em tempo real | Em implementação | [colisao-e-fisica.md](colisao-e-fisica.md) |

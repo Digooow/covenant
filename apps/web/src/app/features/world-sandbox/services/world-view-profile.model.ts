@@ -4,7 +4,7 @@ import {
   hexColumnSpacing,
   hexRowSpacing,
 } from '@covenant/shared';
-import { WORLD_FULL_DETAIL } from './world-full-detail.model';
+import { worldFullDetailFor } from './world-full-detail.model';
 
 export interface FarTerrainLevel {
   readonly tileChunks: number;
@@ -67,7 +67,7 @@ export const WORLD_FULL_VIEW_PROFILE: WorldViewProfile = {
 /** Perfil do terreno distante em uso: o do detalhe máximo quando a chave está ligada. */
 export function worldViewProfileFor(
   tier: HardwareTier,
-  full: boolean = WORLD_FULL_DETAIL,
+  full: boolean = worldFullDetailFor(tier),
 ): WorldViewProfile {
   return full ? WORLD_FULL_VIEW_PROFILE : WORLD_VIEW_PROFILES[tier];
 }

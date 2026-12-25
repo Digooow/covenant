@@ -20,8 +20,10 @@ export const WORLD_PREFETCH = {
   /** Prioridade bem atrás do raio normal, do terreno distante e da grama. */
   PRIORITY_BASE: 10_000,
   /**
-   * Região guardada na memória além do raio da tela: com o raio 8 do detalhe máximo,
-   * 33 × 33 pedaços (~2,2 × 2 km, ~250 MB). Gerada na entrada e mantida em volta do herói.
+   * Região guardada na memória além do raio da tela, no máximo o próprio raio: com o raio 8
+   * do detalhe máximo (Ultra), 33 × 33 pedaços (~2,2 × 2 km, ~250 MB); no Lite (raio 2),
+   * 9 × 9 pedaços (~20 MB), para caber em celular e PC fraco. Gerada na entrada e mantida
+   * em volta do herói.
    */
   REGION_EXTRA_CHUNKS: 8,
 } as const;
@@ -123,7 +125,8 @@ export function receivePrefetched(
 
 /** Raio da região guardada em volta do herói, em pedaços. */
 export function regionRadiusOf(state: Pick<StreamerState, 'viewRadiusChunks'>): number {
-  return state.viewRadiusChunks + WORLD_PREFETCH.REGION_EXTRA_CHUNKS;
+  const extra = Math.min(WORLD_PREFETCH.REGION_EXTRA_CHUNKS, state.viewRadiusChunks);
+  return state.viewRadiusChunks + extra;
 }
 
 /** Na troca de pedaço durante o voo rápido, pede ao worker a faixa que vai entrar na frente. */

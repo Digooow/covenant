@@ -91,3 +91,9 @@ Orçamento de triângulos por objeto (alvo para assets novos):
 - Andar pela floresta no `balanced` e no `ultra` olhando as árvores perto do herói: devem estar mais nítidas que antes no `balanced`.
 - Andar devagar pela floresta e ver se alguma árvore pisca ou some ao trocar de versão (a troca agora acontece árvore por árvore, a cada 4 m de caminhada).
 - Comparar FPS antes e depois no laboratório de desempenho (`scripts/perf-world-lab.mjs`) nos dois tiers.
+
+## 8. Detalhe máximo só no Ultra (2026-12-25)
+
+Pedido do responsável: o jogo precisa caber em celular e PC fraco, com o Ultra 100% ligado. A chave `WORLD_FULL_DETAIL` continua ligada, mas [`worldFullDetailFor(tier)`](../apps/web/src/app/features/world-sandbox/services/world-full-detail.model.ts) só a aplica no Ultra. No Lite e no Equilibrado voltam os perfis por aparelho: raio da natureza 2 e 3 pedaços, grama e terreno distante do próprio nível e as versões `-lite`/`-far` dos modelos. O kit da natureza leva `fullDetail` para o agrupador do cenário trocar de versão pela regra certa, e a região guardada em memória ([`world-chunk-prefetch.ts`](../apps/web/src/app/features/world-sandbox/services/world-chunk-prefetch.ts)) vai no máximo ao próprio raio da tela (Ultra 33 × 33 pedaços, Lite 9 × 9).
+
+Medido na nuvem (Chromium com placa por software, 1366 × 768, Lite, 5 min): navegador inteiro ~1,4 GB (processo da aba ~0,5 GB, processo da placa ~0,6 GB), 4,6 M triângulos e 12,7 mil objetos de cenário. Antes, no mesmo perfil, passava de 3,5 GB com 31 M triângulos e 480 mil objetos. A meta para PC de 4 GB e celular é a aba com a placa abaixo de ~1 GB; o próximo corte é a memória dos workers e do terreno distante.

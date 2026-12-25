@@ -12,6 +12,8 @@ export interface NatureKit extends NatureKitTemplates {
   readonly close?: NatureKitTemplates;
   readonly lod?: NatureKitTemplates;
   readonly meioMaxRing?: number;
+  /** Detalhe máximo (só no Ultra): troca de versão pelo tamanho na tela, sem limite de anel. */
+  readonly fullDetail?: boolean;
 }
 
 export function natureKitGroups(kit: NatureKit): NatureKitTemplates[] {

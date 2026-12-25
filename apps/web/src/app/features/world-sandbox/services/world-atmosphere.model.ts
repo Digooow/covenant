@@ -1,5 +1,5 @@
 import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
-import { FULL_DETAIL_NATURE_RADIUS_CHUNKS, WORLD_FULL_DETAIL } from './world-full-detail.model';
+import { FULL_DETAIL_NATURE_RADIUS_CHUNKS, worldFullDetailFor } from './world-full-detail.model';
 import { worldChunkSize } from './world-view-profile.model';
 
 /**
@@ -26,7 +26,7 @@ export const WORLD_ATMOSPHERE = {
 export function worldNatureRadiusChunks(
   tier: HardwareTier,
   coarsePointer = false,
-  full: boolean = WORLD_FULL_DETAIL,
+  full: boolean = worldFullDetailFor(tier),
 ): number {
   if (full) return FULL_DETAIL_NATURE_RADIUS_CHUNKS;
   if (tier === 'lite' || coarsePointer) return 2;

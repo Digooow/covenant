@@ -10,7 +10,7 @@ import { type ChunkKey, chunkId, createWantedChunksReader } from './world-hex-ch
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const RESULT = { surface: {}, heightField: {}, scenery: [] } as unknown as WorldGenChunkResult;
 const VIEW = 1;
-const REGION = VIEW + WORLD_PREFETCH.REGION_EXTRA_CHUNKS;
+const REGION = VIEW + Math.min(WORLD_PREFETCH.REGION_EXTRA_CHUNKS, VIEW);
 const SIDE = REGION * 2 + 1;
 
 interface Queued {
@@ -49,8 +49,10 @@ const ring = (key: ChunkKey, center: ChunkKey) =>
   Math.max(Math.abs(key.cx - center.cx), Math.abs(key.cz - center.cz));
 
 describe('world chunk region', () => {
-  it('keeps a region much larger than the screen radius', () => {
+  it('keeps a region twice the screen radius, up to the full-detail extra', () => {
     expect(regionRadiusOf({ viewRadiusChunks: 8 })).toBe(16);
+    expect(regionRadiusOf({ viewRadiusChunks: 2 })).toBe(4);
+    expect(regionRadiusOf({ viewRadiusChunks: 12 })).toBe(20);
   });
 
   it('asks a few at a time for every region chunk outside the screen radius, behind it', () => {

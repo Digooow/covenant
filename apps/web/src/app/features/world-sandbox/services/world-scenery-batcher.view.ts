@@ -108,10 +108,15 @@ function meioMaxRingOf(state: BatcherState): number {
   return state.context.nature?.meioMaxRing ?? 1;
 }
 
+function fullDetailOf(state: BatcherState): boolean {
+  return state.context.nature?.fullDetail ?? false;
+}
+
 function refocus(state: BatcherState, x: number, z: number): boolean {
   const next = { x, z };
   const before = state.focus;
-  if (!movedEnough(before, next)) return false;
+  const full = fullDetailOf(state);
+  if (!movedEnough(before, next, full)) return false;
   state.focus = next;
   if (!before) {
     for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
@@ -119,7 +124,7 @@ function refocus(state: BatcherState, x: number, z: number): boolean {
   }
   let dirtied = false;
   for (const [regionKey, region] of state.regions) {
-    if (!regionNeedsRefocus(region.bounds, before, next, meioMaxRingOf(state))) continue;
+    if (!regionNeedsRefocus(region.bounds, before, next, meioMaxRingOf(state), full)) continue;
     state.dirty.add(regionKey);
     dirtied = true;
   }

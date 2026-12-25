@@ -12,7 +12,6 @@ import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
 import type { SceneryDetail } from './world-scenery-detail.model';
 import { type FocusPoint, placementDetail } from './world-scenery-focus';
-import { WORLD_FULL_DETAIL } from './world-full-detail.model';
 import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 import shapesData from './world-scenery-shapes.data.json';
 
@@ -130,7 +129,8 @@ export function placementDetailFor(
 ): SceneryDetail {
   const meioMaxRing = context.nature?.meioMaxRing ?? 1;
   const heightM = placementHeightM(context, placement);
-  return placementDetail(focus, placement, near, meioMaxRing, WORLD_FULL_DETAIL, heightM);
+  const full = context.nature?.fullDetail ?? false;
+  return placementDetail(focus, placement, near, meioMaxRing, full, heightM);
 }
 
 export type ShadowCaster = (mesh: AbstractMesh) => void;

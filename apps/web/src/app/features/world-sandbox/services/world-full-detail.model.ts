@@ -23,6 +23,18 @@ const FULL_DETAIL_ENABLED = true;
 export const WORLD_FULL_DETAIL =
   FULL_DETAIL_ENABLED && !isAutomatedBrowser(globalThis.navigator as Navigator | undefined);
 
+/**
+ * Detalhe máximo só no nível Ultra (pedido do Rodrigo, 2026-12-25: "pode cortar" o Lite e o
+ * Equilibrado para caber em celular e PC fraco). No Lite e no Equilibrado voltam os perfis
+ * por aparelho: menos plantas, alcance menor e as versões leves dos modelos.
+ */
+export function worldFullDetailFor(
+  tier: HardwareTier,
+  enabled: boolean = WORLD_FULL_DETAIL,
+): boolean {
+  return enabled && tier === 'ultra';
+}
+
 /** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo. */
 export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 8;
 
@@ -64,7 +76,7 @@ export const FULL_DETAIL_SMALL_DISTANCE_M = {
  */
 export function treeFilesByDetail(
   tier: HardwareTier,
-  full: boolean = WORLD_FULL_DETAIL,
+  full: boolean = worldFullDetailFor(tier),
 ): Readonly<Record<SceneryDetail, TreeFileTier>> {
   return full ? FULL_TREE_FILES : TREE_FILE_TIER_BY_DETAIL[tier];
 }

@@ -110,6 +110,7 @@ describe('world-scenery-batcher.view', () => {
       close: kitGroup(close),
       lod: kitGroup(far),
       meioMaxRing: 1,
+      fullDetail: true,
     };
     const batcher = createWorldSceneryBatcher({
       scene,

@@ -51,7 +51,7 @@ flowchart TB
 | **Estúdio de Personagem — Prévia 3D (`/personagem`)** | Permitido (Rascunho Local) | Permitido (Persistência + Alocação) | Criação livre (*classless*) preservando rascunho até login |
 | **Assistente Devkit IA (`/devkit`)** | Bloqueado (`authGuard` + `devkitGuard`) | Permitido apenas para `ADMIN` (ou modo dev; Opt-in LGPD + HITL) | Execução controlada via LangGraph, orçamento Redis Lua e trilha `AuditLog` |
 | **Biblioteca (`/biblioteca`, `/biblioteca/moderacao`)** | Bloqueado (`authGuard`) | Permitido (Leitura, rascunho, assinatura e publicação; `/moderacao` restrita a `MODERATOR`/`ADMIN`) | Livros persistidos com revisão otimista no Postgres + MinIO/S3 e fila de moderação |
-| **Exploração 3D (`/mundo/explorar`)** | Bloqueado (`authGuard`) | Ativo (Protótipo compartilhado `/ws/world-sync`) | Mundo persistente _Terras de Porto Alvor_ com terreno 10 km, biomas, Havok e `PerfHUD` |
+| **Exploração 3D (`/mundo/explorar`)** | Bloqueado (`authGuard`) | Ativo (Protótipo compartilhado `/ws/world-sync`) | Mundo persistente _Terras de Porto Alvor_ em planeta `200 × 200 km`, biomas, Havok, céu/clima reais e `PerfHUD` |
 | **Ops Console Admin (`/admin`)** | Bloqueado (`authGuard` + `adminGuard`) | Permitido apenas para `ADMIN` (`ops:admin` + MFA) | Painel operacional com 6 abas, trilha `AuditLog` e telemetria RUM/world-perf |
 | **Mundo (`/mundo`) & Combate (`/combate`)** | Bloqueado (`authGuard`) | Em construção (preview de status) | Módulos de gameplay conectados ao estado persistente e `/ws/world` |
 
@@ -65,7 +65,7 @@ flowchart TB
 | **Marco 2** | **Estúdio 3D & Pipeline Blender `ATLAS-82`** | **Concluído** | Holograma Babylon.js 9 + Havok WASM (`/personagem`), modelos `.glb` CC0/Tripo, add-on `atlas_studio_addon.py` e gate `assets:gate`. |
 | **Marco 3** | **Devkit IA + RAG Híbrido + MCP** | **Concluído** | `DevkitAgentModule` com `StateGraph`, `PostgresSaver`, `@covenant/mcp/server`, RAG `pgvector` + FTS e interface `/devkit`. |
 | **Marco 4** | **Observabilidade Produção & Painel `/admin`** | **Concluído (`MEL-08-INFRA`)** | Métricas de domínio (`business_*`) sem PII, `AdminModule` (`/api/v1/admin/*` + `AdminMfaGuard`), Ops Console `/admin` e SEO técnico (`MEL-07`, `MEL-08`, `MEL-09`); OTLP/Grafana Cloud (Prometheus + Tempo), Cloudflare Web Analytics e monitor Better Stack em `/health/live` confirmados em `2026-12-21` (resta apenas Search Console pós-domínio, `MEL-07-OPS`). |
-| **Marco 5** | **Exploração do Mundo (`/mundo/explorar`) & Combate (`/combate`)** | **Em Evolução (Protótipo Ativo)** | Protótipo `/mundo/explorar` ativo (`WorldSyncGateway`, terreno splat + 4 Web Workers + Havok + Mapa Atlas + `PerfHUD` + `MEL-26`/`MEL-27` + horizonte planetário `10 km` com curvatura `MEL-59` + céu, clima e estações reais `MEL-62`); seguem no backlog biomas completos (`MEL-23`), escala/gerador v2/coleta/vento/colisão (`MEL-44`–`MEL-48`, `MEL-57`, `MEL-58`), voo livre criador (`MEL-34`), construção/vilas/cidades (`MEL-35`), `WebGPU`/`KTX2` (`MEL-28`) e combate em tempo real no mundo (`MEL-43`/`MEL-14`; o protótipo por turnos `MEL-21` será substituído). |
+| **Marco 5** | **Exploração do Mundo (`/mundo/explorar`) & Combate (`/combate`)** | **Em Evolução (Protótipo Ativo)** | Protótipo `/mundo/explorar` ativo (`WorldSyncGateway`, terreno splat + workers + Havok + Mapa Atlas + `PerfHUD` + `MEL-26`/`MEL-27` + horizonte planetário `200 × 200 km` com placas tectônicas e curvatura `MEL-59`/`MEL-45` + voo livre criador `MEL-34` + criação server-side `MEL-46` + céu, atmosfera, nuvens, água e estações reais `MEL-62`/`MEL-68`–`MEL-73`); prioridade imediata de estabilização da re-auditoria `2026-12-25` (`MEL-74`–`MEL-80`), seguida de biomas completos (`MEL-23`), coleta/raridade/vento/colisão (`MEL-44`–`MEL-48`, `MEL-57`, `MEL-58`), construção/vilas/cidades (`MEL-35`), `WebGPU`/`KTX2` (`MEL-28`), Gate 3 (`MEL-29`) e combate em tempo real no mundo (`MEL-43`/`MEL-14`; o protótipo por turnos `MEL-21` será substituído). |
 
 ---
 
@@ -97,5 +97,9 @@ flowchart TB
 - [33 — Auditoria Técnica Sênior e Prevenção de Defeitos (Histórico `MEL-49` a `MEL-56`)](33-auditoria-tecnica-e-prevencao-de-defeitos.md)
 - [34 — Plano de Prevenção de Defeitos em Código Gerado por IA (Histórico Reconciliado)](34-plano-prevencao-defeitos-ia.md)
 - [35 — Níveis de Detalhe por Distância (LOD)](35-niveis-de-detalhe-por-distancia.md)
+- [36 — Árvores Procedurais: Tronco em Malha e Folhas em Cards](36-arvores-procedurais.md)
+- [37 — Vista de Longe e Relevo do Planeta](37-vista-de-longe-e-relevo.md)
+- [38 — Céu Realista, Atmosfera Redonda, Nuvens e Água do Planeta](38-ceu-atmosfera-nuvens-e-agua.md)
+- [Design de Jogo — Índice de Sistemas](design-de-jogo/00-indice-de-sistemas.md)
 - [Design de Jogo — Catálogo de Relevo e Estruturas](design-de-jogo/catalogo-de-relevo-e-estruturas.md)
 - [Growth — SEO Técnico, Comunidades e Métricas](growth-e-marketing/README.md)

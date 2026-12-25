@@ -18,7 +18,7 @@ covenant/ (Monorepo Covenant Engine)
 │   │           ├── character-studio/      # Estúdio de Personagem (/personagem) + Holograma 3D + Prática + Bazar
 │   │           ├── books/                 # Biblioteca de Crônicas (/biblioteca) — rascunho, assinatura e leitura
 │   │           ├── combat-arena/          # Protótipo de combate (/combate/arena — MEL-21, substituído por MEL-43)
-│   │           ├── world-sandbox/         # Mundo 3D (/mundo/explorar) — terreno splat, workers, Havok, mapa Atlas, PerfHUD
+│   │           ├── world-sandbox/         # Mundo 3D (/mundo/explorar) — 274 arquivos em services/ (reorganização planejada em MEL-79)
 │   │           ├── devkit-agent/          # Assistente Devkit IA (/devkit) — LangGraph + RAG + MCP HITL
 │   │           ├── admin-console/         # Ops Console Admin (/admin) — 6 abas (overview, users, database, redis, kafka, telemetry)
 │   │           └── under-construction/    # Pré-visualizações protegidas de /mundo e /combate
@@ -28,12 +28,13 @@ covenant/ (Monorepo Covenant Engine)
 │   │   └── src/
 │   │       ├── common/                    # Guards RBAC/CSRF/Throttle, Zod Pipe, Filters, Telemetry OTel
 │   │       ├── infra/                     # PrismaService, RedisService, KafkaService, S3ObjectStorageAdapter
-│   │       └── modules/                   # 13 módulos:
+│   │       └── modules/                   # 14 módulos:
 │   │           ├── admin/                 # /api/v1/admin/* (@Roles('ADMIN'), @Scopes('ops:admin'), AdminMfaGuard)
 │   │           ├── auth/                  # BFF Sessão opaca Redis, Argon2id, TOTP, Passkeys WebAuthn, Google OAuth, LGPD
 │   │           ├── books/                 # /api/v1/books — livros do servidor + moderação (Postgres + MinIO/S3 + Outbox)
 │   │           ├── characters/            # CRUD personagens livres + alocação atômica + vitais
 │   │           ├── combat/                # Protótipo de combate (MEL-21, substituído por MEL-43 no mundo)
+│   │           ├── crafting/              # Criação autoritativa via /ws/world-sync + fila Redis + XP/inventário (MEL-46; ajustes em MEL-74)
 │   │           ├── devkit-agent/          # StateGraph LangGraph + RAG pgvector/FTS + bridge @covenant/mcp
 │   │           ├── events/                # OutboxRelay (atomic lease) + Consumidores Kafka idempotentes
 │   │           ├── health/                # /health/live e /health/ready
@@ -54,8 +55,8 @@ covenant/ (Monorepo Covenant Engine)
 │   └── shared/                            # Contratos únicos (@covenant/shared — Zod v4 + Domínio puro)
 │       └── src/
 │           ├── constants/                 # platform.constants.ts (rotas, cenários e escopos)
-│           ├── domain/                    # 38 módulos puros (book-*, character-*, crafting/items, sky-*, soundtrack-*, world-*)
-│           ├── schemas/                   # 20 módulos Zod (.ts) + audio-taxonomy.data.json (account-privacy, admin, audio*, auth*, book, character, combat, devkit-agent, environment, events, health, inventory, rbac, telemetry, world-perf, world-sync, world-weather)
+│           ├── domain/                    # 53 módulos puros (book-*, character-*, crafting/items, sky-*, soundtrack-*, world-*)
+│           ├── schemas/                   # 21 módulos Zod (.ts) + audio-taxonomy.data.json (account-privacy, admin, audio*, auth*, book, character, combat, crafting, devkit-agent, environment, events, health, inventory, rbac, telemetry, world-perf, world-sync, world-weather)
 │           ├── types/                     # AsyncState e helpers tipados
 │           └── utils/                     # formatUnknownError
 │

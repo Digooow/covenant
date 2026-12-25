@@ -1,6 +1,6 @@
 # 31 — Auditoria do Projeto (custos, gargalos, tokens e infraestrutura)
 
-> Auditoria original feita em `2026-12-10` (depois do susto com os minutos do GitHub Actions), revista em `2026-12-18` (inclusão dos 74 achados da auditoria externa) e **reconciliada integralmente em `2026-12-22`** contra a `main`. Cada item traz severidade, evidência atual, economia estimada e situação real.
+> Auditoria original feita em `2026-12-10` (depois do susto com os minutos do GitHub Actions), revista em `2026-12-18` (inclusão dos 74 achados da auditoria externa), reconciliada em `2026-12-22` contra a `main` e **re-auditada em `2026-12-25`** após as entregas de `23/12`–`25/12` (crafting, céu/atmosfera, nuvens, água, planeta de `200 × 200 km`). Cada item traz severidade, evidência atual, economia estimada e situação real.
 >
 > **Severidade:** 🔴 Alta (custo real ou risco de queda) · 🟠 Média · 🟢 Baixa.
 > **Situação:** ✅ Corrigido na `main` · ✔️ Corrigido em PR anterior · ❓ Decisão ou acesso externo do Rodrigo · ℹ️ Mantido de propósito / superado por decisão.
@@ -9,7 +9,7 @@
 >
 > | Documento | Papel | Estado |
 > | :--- | :--- | :--- |
-> | **`docs/31`** (este arquivo) | Custos, infra, CI/CD, tokens, 74 achados da auditoria externa e índice consolidado | **Vivo** (`2026-12-22`) |
+> | **`docs/31`** (este arquivo) | Custos, infra, CI/CD, tokens, 74 achados da auditoria externa, **re-auditoria de `2026-12-25`** e índice consolidado | **Vivo** (`2026-12-25`) |
 > | [`docs/33`](33-auditoria-tecnica-e-prevencao-de-defeitos.md) | Registro técnico detalhado de `MEL-49` a `MEL-56` e baseline histórico (`0568c5f`) | Histórico reconciliado |
 > | [`docs/34`](34-plano-prevencao-defeitos-ia.md) | Arquitetura preventiva de 5 camadas, medições de `2026-12-20` e decisões | Histórico reconciliado |
 > | [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) | Fila viva de execução, incluindo **`MEL-63` a `MEL-67`** (`2026-12-21`) | **Vivo** |
@@ -206,7 +206,7 @@
 | Achado | Situação | Por quê |
 | :-- | :-: | :-- |
 | `secure: true` fixo nos cookies | De propósito | Decisão `MEL-50` / `MEL-16`: literal `secure: true` em `session-cookies.util.ts`; `COOKIE_SECURE=true` alinhado em `.env.example`, Compose e `run-real-bff-e2e.mjs` |
-| `process.env` lido fora do `ConfigService` | Errado hoje | Nenhuma leitura fora de `apps/api/src/config` (inclusive WebSocket em `MEL-66`) |
+| `process.env` lido fora do `ConfigService` | Reaberto (`MEL-78`) | Em `2026-12-25` foi encontrado `sourceEnv: NodeJS.ProcessEnv = process.env` em `apps/api/src/modules/devkit-agent/mcp-session.factory.ts:52` |
 | `testcontainers` sem uso | Errado | `apps/api/test/integration-containers.helper.ts` importa direto |
 | `tslib` sem uso | Errado | `apps/web/tsconfig.json` tem `importHelpers: true` |
 | Ciclo `character-kit` ↔ `character-kit-choices` | Exagerado | Um lado é `import type`, que some no build |
@@ -219,10 +219,39 @@
 
 ### Próximos passos (o que realmente resta)
 
-- **Código sem decisão nesta auditoria:** **0 pendências.** Em `2026-12-23` foram fechados também os resíduos da auditoria de 21/12 que ainda eram código: trava da origem (desligada até o segredo ser configurado), guard global sem importar `modules/auth`, contrato `AccountProfile` sem as colunas da era 2D, vigia de FPS fora do carregamento e alocações por quadro do streaming e dos avatares remotos. As pendências de código/schema/infra mais novas (`MEL-63` a `MEL-67`, auditoria de `2026-12-21`) são rastreadas em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md).
+- **Auditoria `2026-12-25` (novos itens de código/config/testes):** rastreados em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) como **`MEL-74` a `MEL-80`** (2 `P0`, 4 `P1`, 1 `P2`).
+- **Da lista anterior de `2026-12-22`:** `0` pendências de código sem decisão. Em `2026-12-23` foram fechados trava da origem (desligada até configurar o segredo), guard global sem importar `modules/auth`, contrato `AccountProfile` sem as colunas da era 2D, vigia de FPS fora do carregamento e alocações por quadro do streaming e dos avatares remotos.
 - **❓ Dependem de decisão ou acesso externo do Rodrigo:**
   1. **Azure / Billing (`INF-2`, `INF-3`, `INF-8`):** `minReplicas=0` vs. manter `1`, alertas de orçamento/cota em todos os serviços e `acr purge` agendado.
   2. **Cloudflare R2 (`INF-9`, `REP-1`, `MEL-20`):** habilitar bucket R2 (`S3_ENABLED=true` para livros) e migrar os 38 MP3s (`149,75 MB`).
   3. **Upstash (`INF-5`):** subir `PRESENCE_PERSIST_INTERVAL_MS` de `500 ms` para `2000 ms` ou ativar pay-as-you-go.
   4. **GitHub Actions / Settings (`CI-2`, `CI-4`, `CI-5`, `CI-6`):** proteção da `main`, frequência do CodeQL e se vale otimizar `npm ci`/SBOM no PR.
   5. **Higiene opcional (`REP-2`, `TOK-2`, Blender `.mjs`):** limpeza local de packs `.git` sem `.idx`, enxugamento de `CLAUDE.md`/`AGENTS.md`/`ARCHITECTURE.md` e se deseja `scripts/blender/package.json` isolado para `@gltf-transform/*`.
+
+## Auditoria de 2026-12-25 (Re-auditoria Geral — Nota 6,3/10)
+
+> Varredura somente leitura sobre `main@cf0c4ad` avaliando código de produção, build/deploy, infra e docs após as entregas de `23/12`–`25/12`. Todos os achados foram registrados em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) (`MEL-74` a `MEL-80`).
+
+### Boletim Técnico
+
+| Critério | Nota (0–10) | Diagnóstico Objetivo |
+| :--- | :---: | :--- |
+| Arquitetura e Organização | **6,0** | `0` ciclos runtime, controllers puros e `@covenant/shared` forte; penalizado por `274` arquivos achatados em `world-sandbox/services/`, `124/613` micro-arquivos ≤ 35 linhas (`20,2%`, `+49%` vs. `20/12`), helpers de teste dentro de `src/modules/`, `combat` ainda plugado e `max-params: 9` no ESLint. |
+| Qualidade e Legibilidade | **6,5** | `0` `: any`, `0` `@ts-ignore`/`eslint-disable`, `0` conflitos e `0` SQL `*Unsafe`; penalizado por `44` `as unknown as` em produção (`2,6×` vs. `20/12`), engolimento silencioso em `world-weather.client.ts` e `CraftingGateway`, fragmentação por `max-lines: 300` e `docs/14` em `169 KB`. |
+| Estabilidade (Bugs e Leaks) | **5,0** | Regressões reais nos commits `23/12`–`25/12`: perda de craft em erro transitório, worker `water-depth` travando sem `error` handler, 4 camadas do céu + `heroXray` sem `dispose()`, leak de workers se `ChibiCharacterController` lançar, Promise eterna em `world-gpu-breakdown.ts`, água com `524.288` tris em todos os tiers e alocações por quadro em céu/efeitos/chuva/tornado/nuvens. |
+| Limpeza (Código Morto e Deps) | **6,0** | `0` órfãos TS reais (`environment.development.ts` vem de `angular.json`); penalizado por `combat-arena`/`CombatModule` superado mas ativo, 4 colunas mortas em `Account`, `150 MB` de MP3, stub `world-terrain.mesh.ts`, ESLint/`globals` duplicados e desalinhados em `apps/api`/`apps/web` e backlog desatualizado. |
+| Segurança e Configuração | **7,5** | Base forte (BFF/RBAC/Zod/Lua, `.env` fora do Git, `@sha256:`, `run-gitleaks-ci.sh`, `validateProductionEndpoints`); penalizado por `docker-compose.yml` profile `app` incompatível com `validateProductionEndpoints`, `mcp-session.factory.ts:52` usando `process.env`, `ORIGIN_SHARED_SECRET`/`S3_ENABLED`/OIDC/aprovação de `production` pendentes e portas `0.0.0.0` no runner local. |
+| Testes e Confiabilidade | **6,5** | `348` specs para `618` arquivos TS de produção (`114` em `world-sandbox`), `17` suítes `test:quality-gates` e integração real; faltam specs diretos em `world-water-depth.view.ts` e `world-sky-dome.view.ts`, asserts de descarte das camadas do céu, teste de falha transitória em `crafting.service.ts` e conferência real de `MEL-68`–`MEL-73` no navegador. |
+| **Nota Geral** | **6,3** | Base sólida, porém com regressões abertas em estabilidade 3D/crafting recente e dívida de organização. |
+
+### Mapeamento de Achados → Backlog Ativo
+
+| ID | Prioridade | Escopo Resumido |
+| :--- | :---: | :--- |
+| **`MEL-74`** | **P0** | Perda de craft em erro transitório (`crafting.service.ts:95-100`), chave por `accountId`, `claim`→`restore` e erros silenciosos/sem `try/catch` em `CraftingGateway` e `WorldSyncGateway`. |
+| **`MEL-75`** | **P0** | Worker `water-depth` sem `error`/flag `disposed`/`jobs.clear()`, 4 camadas do céu + `heroXray` sem `dispose()`, `ChibiCharacterController` fora do `try/catch` e Promise eterna em `world-gpu-breakdown.ts`. |
+| **`MEL-76`** | **P1** | Água com `524.288` triângulos (`186,6 km`, `512` divisões, sag `27,7 cm`) em todos os tiers + alocações por quadro em céu, efeitos, chuva, tornado e nuvens. |
+| **`MEL-77`** | **P1** | `world-weather.client.ts` engolindo erros e travando retry por 5 min + `AtlasMapPainter` abortando os 6 workers ao falhar 1 e sem checar worker liberado. |
+| **`MEL-78`** | **P1** | `docker-compose.yml` profile `app` falhando em `validateProductionEndpoints`, `mcp-session.factory.ts:52` com `process.env`, `memoryBudget.clear()` e razão `cameraMaxZ/minZ` (`~316.000:1`). |
+| **`MEL-79`** | **P2** | `274` arquivos achatados, `124/613` micro-arquivos, `44` `as unknown as`, `world-terrain.mesh.ts`, `*-test.helpers.ts` em `src/modules/`, ESLint/`globals` duplicados, `combat-arena` e 4 colunas mortas em `Account`. |
+| **`MEL-80`** | **P1** | Specs faltantes (`world-water-depth.view.ts`, `world-sky-dome.view.ts`, descarte em `world-sky.controller.spec.ts`, falha em `createCharacter`, erro transitório em `crafting.service.spec.ts`) e validação browser de `MEL-68`–`MEL-73`. |

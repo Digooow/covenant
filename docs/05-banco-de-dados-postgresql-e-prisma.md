@@ -38,7 +38,7 @@ erDiagram
 
 | Modelo | Responsabilidade | Índices & Invariantes Críticos |
 | :--- | :--- | :--- |
-| **`Account`** | Identidade IAM, perfil de mapa e role (`PLAYER`, `MODERATOR`, `ADMIN`) | `username` e `email` únicos; cookies opacos em Redis (`SESSION_REPOSITORY`) |
+| **`Account`** | Identidade IAM e role (`PLAYER`, `MODERATOR`, `ADMIN`); as 4 colunas da era 2D (`avatarConfig`, `lastMapId`, `lastX`, `lastY`) não têm mais uso em `src/` e aguardam remoção (`MEL-67`/`MEL-79`) | `username` e `email` únicos; cookies opacos em Redis (`SESSION_REPOSITORY`) |
 | **`RefreshToken`** | Rotação de refresh token por `familyId` | `tokenHash` único; `@@index([accountId, revokedAt, expiresAt])`, `@@index([expiresAt])` e `@@index([revokedAt])` (expurgo diário) |
 | **`MfaBackupCode`** | Códigos reserva HMAC de recuperação TOTP | `@@index([accountId, usedAt])` |
 | **`AccountOAuthAccount`** | Vínculo Google OAuth2 / OIDC | `@@unique([provider, providerAccountId])`, `@@unique([accountId, provider])` (um vínculo por provedor em cada conta) |
@@ -47,7 +47,7 @@ erDiagram
 | **`AuditLog`** | Trilha de auditoria append-only (`REQ-SEC-35`) | Trigger PostgreSQL `prevent_audit_log_mutation()` bloqueia `UPDATE`/`DELETE` |
 | **`Character` & `CharacterAttribute`** | Até 5 personagens por conta, vitais e 7 atributos base | `normalizedName` único; `@@index([accountId, createdAt(sort: Desc), id])`; alocação atômica `availableAttributePoints >= totalPoints` |
 | **`CharacterSkill` & `InventoryItem`** | Posto/XP de skills salvas e itens em `BACKPACK`/`PLAZA_CHEST` (`MEL-46`/`MEL-54`) | `UNIQUE(characterId, skillId)`, `UNIQUE(characterId, container, slotIndex)`, `UNIQUE(characterId, equippedSlot)` e 4 `CHECK` constraints (`quantity`, `quality`, `durability`, `slotIndex`) |
-| **`Book`** | Livros/crônicas do servidor (metadados; o texto vive no MinIO/S3 em `contentKey` com `contentSha256`) | `authorAccountId` nullable (`ON DELETE SET NULL` preserva livros `PUBLISHED` na exclusão LGPD), `BookModerationStatus`, `@@index([authorAccountId, updatedAt(sort: Desc), id])`, `@@index([authorCharacterId])`, `@@index([status, publishedAt(sort: Desc), id])`, `CHECK` de assinatura obrigatória fora de `DRAFT` e `publishedAt` obrigatório em `PUBLISHED` |
+| **`Book`** | Livros/crônicas do servidor (metadados; o texto vive no MinIO/S3 em `contentKey` com `contentSha256`) | `authorAccountId` nullable (`ON DELETE SET NULL` preserva livros `PUBLISHED` na exclusão LGPD), `BookModerationStatus`, `@@index([authorAccountId, updatedAt(sort: Desc), id])`, `@@index([authorCharacterId])`, `@@index([status, moderationStatus, publishedAt(sort: Desc), id])`, `CHECK` de assinatura obrigatória fora de `DRAFT` e `publishedAt` obrigatório em `PUBLISHED` |
 | **`DevkitAgentThread`** | Histórico persistido + estado HITL (`pendingApproval`) do `/devkit` | `@@index([accountId, updatedAt(sort: Desc), id])` + tabelas de checkpoint `PostgresSaver` |
 | **`DevkitKnowledgeChunk`** | Chunks de docs/tokens/MCP Resources para RAG híbrido | `@@unique([sourcePath, chunkIndex])`, índice GIN FTS (`tsvector`) e suporte `pgvector` |
 
@@ -57,4 +57,4 @@ erDiagram
 
 1. **Zero Efeito Externo Pré-Constraint (`P2002`):** mutações no Redis (ex.: códigos OTP) só ocorrem após o PostgreSQL confirmar `INSERT`/`UPDATE`.
 2. **Transações Ultracurtas:** chamadas externas (Gemini/OAuth/SMTP), S3/MinIO ou publicações Kafka nunca ocorrem dentro de `prisma.$transaction()`.
-3. **Projeção Estrita & Zero N+1:** os repositórios isolados (`account.repository.ts`, `auth-token.repository.ts`, `mfa-totp.repository.ts`, `passkey.repository.ts`, `account-oauth.repository.ts`, `character.repository.ts`, `book.repository.ts`, `admin.repository.ts`, `devkit-thread.repository.ts`, `devkit-rag.repository.ts` e `outbox-event.repository.ts`) utilizam `select`/`include` explícitos e paginação validada por DTO Zod (`@covenant/shared`).
+3. **Projeção Estrita & Zero N+1:** os repositórios isolados (`account.repository.ts`, `auth-token.repository.ts`, `mfa-totp.repository.ts`, `passkey.repository.ts`, `account-oauth.repository.ts`, `character.repository.ts`, `inventory.repository.ts`, `character-skills.repository.ts`, `crafting.repository.ts`, `book.repository.ts`, `admin.repository.ts`, `devkit-thread.repository.ts`, `devkit-rag.repository.ts` e `outbox-event.repository.ts`) utilizam `select`/`include` explícitos e paginação validada por DTO Zod (`@covenant/shared`).

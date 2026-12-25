@@ -82,12 +82,15 @@ function readWorldLoad(
   flying: boolean,
 ): WorldLoadReadiness {
   // Na viagem (voo rápido, pulo longe, algo cru na tela) basta o que está na tela ficar pronto.
-  const view = load.gate.reason() === 'viagem' ? (load.view?.() ?? undefined) : undefined;
+  const travel = load.gate.reason() === 'viagem';
+  const view = travel ? (load.view?.() ?? undefined) : undefined;
   const ground = parts.ground.readiness?.(x, z, view) ?? GROUND_WITHOUT_READINESS;
   // Voando, o herói não pisa no chão e os colisores de pedras e troncos ficam desligados.
   const colliders = flying ? READY : ground.colliders;
   return {
     ...ground,
+    // A região guardada é da entrada; numa viagem basta o que está na tela.
+    region: travel ? READY : (ground.region ?? READY),
     colliders,
     ...load.sceneReadiness(),
     position: load.positionSettled(),

@@ -47,7 +47,7 @@ export {
   type NatureKit,
   type NatureKitTemplates,
   disposeNatureKit,
-  warmNatureKitShaders,
+  natureWarmTargets,
 } from './world-nature-kit.util';
 import { markNatureGlow } from './world-night-glow.model';
 export { NATURE_KIT_CATALOG, natureModelUrl } from './world-nature-kit.catalog';

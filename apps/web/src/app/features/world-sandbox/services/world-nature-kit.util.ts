@@ -1,8 +1,9 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { Scene } from '@babylonjs/core/scene';
+import { createBatchMesh } from './world-scenery-batch-mesh';
 import type { SceneryDetail } from './world-scenery-detail.model';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
+import { type ShaderWarmTarget, WARMUP_IDENTITY_MATRIX } from './world-shader-warmup';
 
 export type NatureKitTemplates = Readonly<Record<SceneryKind, readonly Mesh[]>>;
 
@@ -63,20 +64,21 @@ export function disposeNatureKit(kit: NatureKit): void {
   disposeUniqueMeshes(all);
 }
 
-const WARMUP_IDENTITY_MATRIX = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-
-export function warmNatureKitShaders(scene: Scene, kit: NatureKit): void {
-  if (scene.isDisposed || scene.getEngine().name === 'NullEngine') return;
+/** Uma malha de lote escondida por modelo de cada bioma, com uma instância, para compilar o efeito. */
+export function natureWarmTargets(kit: NatureKit): ShaderWarmTarget[] {
   const templates = new Set<Mesh>();
   for (const group of natureKitGroups(kit)) {
     for (const kind of SCENERY_KINDS) for (const mesh of group[kind]) templates.add(mesh);
   }
+  const targets: ShaderWarmTarget[] = [];
   for (const template of templates) {
     if (template.isDisposed() || !template.material) continue;
-    template.thinInstanceSetBuffer('matrix', WARMUP_IDENTITY_MATRIX, 16, true);
-    for (const subMesh of template.subMeshes) {
-      subMesh.getMaterial()?.isReadyForSubMesh(template, subMesh, true);
-    }
-    template.thinInstanceSetBuffer('matrix', null);
+    const mesh = createBatchMesh(template, `${template.name}-warmup`);
+    if (!mesh) continue;
+    mesh.thinInstanceSetBuffer('matrix', WARMUP_IDENTITY_MATRIX.slice(), 16, true);
+    mesh.isVisible = false;
+    mesh.isPickable = false;
+    targets.push({ mesh, release: () => mesh.dispose() });
   }
+  return targets;
 }

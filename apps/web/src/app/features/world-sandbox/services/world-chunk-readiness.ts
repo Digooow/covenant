@@ -1,3 +1,4 @@
+import { regionReadiness } from './world-chunk-region';
 import { isNearActive } from './world-chunk-schedule.model';
 import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
@@ -10,6 +11,8 @@ export interface WorldChunkReadiness {
   readonly terrain: WorldLoadCount;
   readonly colliders: WorldLoadCount;
   readonly horizon: boolean;
+  /** Região guardada em volta (gerada e na memória); só na entrada. */
+  readonly region?: WorldLoadCount;
   /** Na tela, nenhum tile distante sem malha (buraco); sobreposição passageira não conta aqui. */
   readonly horizonWhole?: boolean;
   readonly sceneryPending: number;
@@ -97,6 +100,7 @@ export function readChunkReadiness(
     terrain: { done: loaded, total: wanted.length },
     colliders: nearColliders(state, center),
     horizon: state.far.isSettled(),
+    ...(state.pool?.isActive() ? { region: regionReadiness(state, center) } : {}),
     sceneryPending:
       state.batcher.pendingCount() + (state.readyQueue.length - state.readyHead.value),
   };

@@ -26,6 +26,8 @@ export interface WorldLoadReadiness {
   readonly terrain: WorldLoadCount;
   readonly colliders: WorldLoadCount;
   readonly horizon: boolean;
+  /** Região guardada na memória em volta (entrada); pronta de cara nas viagens. */
+  readonly region: WorldLoadCount;
   /** Regiões de árvores, pedras e plantas ainda por montar (conta regressiva). */
   readonly sceneryPending: number;
   readonly grass: WorldLoadCount;
@@ -41,6 +43,7 @@ export const WORLD_LOAD_STAGE_LABELS: Readonly<Record<WorldLoadStageId, string>>
   terrain: 'Terreno em volta',
   colliders: 'Chão firme sob os pés',
   horizon: 'Terreno distante',
+  region: 'Região guardada em volta',
   scenery: 'Árvores, pedras e plantas',
   grass: 'Grama',
   textures: 'Texturas',
@@ -153,6 +156,7 @@ function readinessCounts(
     terrain: readiness.terrain,
     colliders: readiness.colliders,
     horizon: flag(readiness.horizon),
+    region: readiness.region,
     scenery: countDown(readiness.sceneryPending, state.sceneryPeak),
     grass: readiness.grass,
     textures: readiness.textures,

@@ -1,5 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { WorldLoadCount } from './world-load-gate.model';
+import type { ShaderWarmup } from './world-shader-warmup';
 
 export interface WorldSceneReadiness {
   readonly textures: WorldLoadCount;
@@ -32,14 +33,30 @@ export function measureSceneReadiness(scene: Scene): WorldSceneReadiness {
   };
 }
 
+/** Soma ao que está na tela os efeitos aquecidos na entrada (todos os biomas, chuva, neve). */
+function withWarmup(readiness: WorldSceneReadiness, warmup?: ShaderWarmup): WorldSceneReadiness {
+  if (!warmup) return readiness;
+  const warm = warmup.readiness();
+  return {
+    ...readiness,
+    shaders: {
+      done: readiness.shaders.done + warm.done,
+      total: readiness.shaders.total + warm.total,
+    },
+  };
+}
+
 export function createSceneReadinessReader(
   scene: Scene,
   measure: (target: Scene) => WorldSceneReadiness = measureSceneReadiness,
+  warmup?: ShaderWarmup,
 ): () => WorldSceneReadiness {
   let ticks = 0;
   let cached: WorldSceneReadiness | null = null;
   return () => {
-    if (!cached || ticks % SCENE_READINESS_EVERY_TICKS === 0) cached = measure(scene);
+    if (!cached || ticks % SCENE_READINESS_EVERY_TICKS === 0) {
+      cached = withWarmup(measure(scene), warmup);
+    }
     ticks += 1;
     return cached;
   };

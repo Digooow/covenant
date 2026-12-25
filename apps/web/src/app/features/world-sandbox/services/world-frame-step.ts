@@ -45,13 +45,15 @@ import { restingFrame } from './world-session-suspension';
 import { setGrassActors } from './world-wind.model';
 import type { TrunkLookup } from './world-scenery-trunks.util';
 import type { HeroXray } from './world-hero-xray.view';
+import type { ShaderWarmTarget } from './world-shader-warmup';
 
 const MAX_FRAME_DT_SEC = 1 / 20;
 const CAMERA_SNAP_DISTANCE_M = 6;
 
 export interface WorldGround {
   readonly ready?: () => Promise<void>;
-  readonly warmShaders?: () => void;
+  /** Malhas escondidas de tudo que pode aparecer (todos os biomas), para compilar na entrada. */
+  readonly warmTargets?: () => ShaderWarmTarget[];
   /** Monta já o pedaço (malha + colisor) sob um ponto, para um pouso longe não cair no vazio. */
   readonly primeAt?: (x: number, z: number) => void;
   readonly follow: (x: number, z: number, skipSceneryColliders?: boolean) => void;

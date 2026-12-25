@@ -1,0 +1,122 @@
+import { WORLD_GEN_CACHE, type WorldGenCacheStore } from './world-gen.cache.model';
+import type { WorldGenResponse } from './world-gen.protocol';
+
+const DB_NAME = 'covenant-world-gen';
+const PAYLOADS = 'payloads';
+const USAGE = 'usage';
+const OPEN_TIMEOUT_MS = 3_000;
+
+/** Uso de cada resultado guardado (fica separado para o corte não ler os dados grandes). */
+export interface CacheUsage {
+  readonly key: string;
+  readonly version: string;
+  readonly bytes: number;
+  readonly at: number;
+}
+
+/** O que sai: tudo de outra versão do jogo e, depois, os mais antigos até caber no limite. */
+export function planCacheTrim(
+  usage: readonly CacheUsage[],
+  version: string,
+  maxBytes: number,
+): string[] {
+  const doomed = usage.filter((entry) => entry.version !== version).map((entry) => entry.key);
+  const current = usage.filter((entry) => entry.version === version).sort((a, b) => a.at - b.at);
+  let total = current.reduce((sum, entry) => sum + entry.bytes, 0);
+  for (const entry of current) {
+    if (total <= maxBytes) break;
+    doomed.push(entry.key);
+    total -= entry.bytes;
+  }
+  return doomed;
+}
+
+function request<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('IndexedDB'));
+  });
+}
+
+function openDatabase(factory: IDBFactory): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), OPEN_TIMEOUT_MS);
+    const done = (db: IDBDatabase | null) => {
+      clearTimeout(timer);
+      resolve(db);
+    };
+    const open = factory.open(DB_NAME, 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore(PAYLOADS);
+      open.result.createObjectStore(USAGE, { keyPath: 'key' });
+    };
+    open.onsuccess = () => done(open.result);
+    open.onerror = () => done(null);
+    open.onblocked = () => done(null);
+  });
+}
+
+async function trim(db: IDBDatabase, version: string): Promise<void> {
+  const usage = await request(
+    db.transaction(USAGE, 'readonly').objectStore(USAGE).getAll() as IDBRequest<CacheUsage[]>,
+  );
+  const doomed = planCacheTrim(usage, version, WORLD_GEN_CACHE.MAX_BYTES);
+  if (doomed.length === 0) return;
+  const tx = db.transaction([PAYLOADS, USAGE], 'readwrite');
+  for (const key of doomed) {
+    tx.objectStore(PAYLOADS).delete(key);
+    tx.objectStore(USAGE).delete(key);
+  }
+}
+
+/** Abre o cache no disco do navegador; null quando não há IndexedDB ou ele não abre. */
+export async function openWorldGenCacheStore(
+  version: string | null,
+  factory: IDBFactory | null = globalThis.indexedDB ?? null,
+): Promise<WorldGenCacheStore | null> {
+  if (!version || !factory) return null;
+  const db = await openDatabase(factory);
+  if (!db) return null;
+  await trim(db, version).catch(() => undefined);
+  let writes = 0;
+  const touch = (key: string, bytes: number) =>
+    db
+      .transaction(USAGE, 'readwrite')
+      .objectStore(USAGE)
+      .put({ key, version, bytes, at: Date.now() } satisfies CacheUsage);
+  return {
+    async read(key) {
+      const id = `${version}|${key}`;
+      const stored = await request(
+        db.transaction(PAYLOADS, 'readonly').objectStore(PAYLOADS).get(id) as IDBRequest<
+          { readonly value: WorldGenResponse; readonly bytes: number } | undefined
+        >,
+      );
+      if (stored) touch(id, stored.bytes);
+      return stored?.value;
+    },
+    write(key, value, bytes) {
+      const id = `${version}|${key}`;
+      db.transaction(PAYLOADS, 'readwrite').objectStore(PAYLOADS).put({ value, bytes }, id);
+      touch(id, bytes);
+      writes += 1;
+      if (writes % WORLD_GEN_CACHE.TRIM_EVERY_WRITES === 0)
+        void trim(db, version).catch(() => undefined);
+    },
+  };
+}
+
+/** Versão do gerador: o código do próprio worker (muda a cada build que mexe no mundo). */
+export async function workerScriptVersion(url: string | undefined): Promise<string | null> {
+  try {
+    if (!url || !globalThis.crypto?.subtle) return null;
+    const response = await fetch(url, { cache: 'force-cache' });
+    if (!response.ok) return null;
+    const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+    return Array.from(new Uint8Array(digest).slice(0, 8), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
+  } catch {
+    return null;
+  }
+}

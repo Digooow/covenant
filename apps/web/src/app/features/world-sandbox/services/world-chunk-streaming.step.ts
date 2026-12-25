@@ -9,7 +9,14 @@ import {
   unloadDistantChunks,
   updateHeading,
 } from './world-chunk-assembly';
-import { prefetchAhead, takePrefetched } from './world-chunk-prefetch';
+import {
+  prefetchAhead,
+  prefetchCacheLimit,
+  regionRadiusOf,
+  stashPayload,
+  takePrefetched,
+} from './world-chunk-prefetch';
+import { syncRegion } from './world-chunk-region';
 import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
@@ -64,14 +71,17 @@ function enqueueWantedChunks(
       priority,
       (result: WorldGenChunkResult) => {
         state.pending.delete(id);
-        if (state.loaded.has(id)) return;
-        state.readyQueue.push({
+        const payload = {
           id,
           key,
           surface: result.surface,
           heightField: result.heightField,
           scenery: result.scenery,
-        });
+        };
+        // Fica guardado na região: se o pedaço sair do raio e voltar, monta sem o worker.
+        stashPayload(state.prefetch, payload, prefetchCacheLimit(regionRadiusOf(state)));
+        if (state.loaded.has(id)) return;
+        state.readyQueue.push(payload);
       },
       (reason) => markChunkFailed(state, id, reason),
     );
@@ -213,6 +223,8 @@ export function syncChunksAround(
   const quiet = !didHeavyWork && flushed === 0;
   state.far.follow(center, quiet || hasBudget());
   state.idleCenter = quiet ? center : null;
+  // Depois do trabalho do quadro: só pede (na troca de pedaço) o que falta da região guardada.
+  if (state.pool?.isActive()) syncRegion(state, center, state.pool);
 }
 
 export function primeSpawnChunk(state: StreamerState, x: number, z: number): void {

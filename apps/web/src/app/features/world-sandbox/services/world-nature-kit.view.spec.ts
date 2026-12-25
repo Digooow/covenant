@@ -5,7 +5,12 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
-import { NATURE_KIT_CATALOG, loadNatureKit, natureModelUrl } from './world-nature-kit.view';
+import {
+  NATURE_KIT_CATALOG,
+  loadNatureKit,
+  natureModelUrl,
+  natureWarmTargets,
+} from './world-nature-kit.view';
 import { WORLD_SCENERY_RULES } from './world-scenery.model';
 import { TREE_FILE_TIER_BY_DETAIL } from './world-scenery-detail.model';
 import type { NatureRevealPlugin } from './world-nature-reveal.plugin';
@@ -63,6 +68,20 @@ describe('Nature kit', () => {
     const bounds = tree.getBoundingInfo().boundingBox;
     expect(bounds.minimumWorld.y).toBeCloseTo(0, 3);
     expect(bounds.maximumWorld.y).toBeCloseTo(first(NATURE_KIT_CATALOG.tree).heightM, 3);
+    dispose();
+  });
+
+  it('warms every model as a hidden one-instance batch mesh and frees it after', async () => {
+    const { scene, dispose } = createTestScene();
+    const kit = await loadNatureKit(scene, 'balanced', () => Promise.resolve(fakeContainer(scene)));
+    const targets = natureWarmTargets(kit);
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) {
+      expect(target.mesh.isVisible).toBe(false);
+      expect(target.mesh.thinInstanceCount).toBe(1);
+    }
+    for (const target of targets) target.release();
+    expect(targets.every((target) => target.mesh.isDisposed())).toBe(true);
     dispose();
   });
 

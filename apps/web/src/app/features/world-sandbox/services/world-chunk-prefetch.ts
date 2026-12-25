@@ -15,15 +15,22 @@ export const WORLD_PREFETCH = {
   AHEAD_CHUNKS: 4,
   /** Pedidos antecipados no worker ao mesmo tempo (o raio normal sempre vem antes na fila). */
   MAX_PENDING: 32,
-  /** Resultados guardados (os mais antigos saem primeiro). */
-  MAX_CACHED: 96,
+  /** Folga de resultados guardados além da região (os mais antigos saem primeiro). */
+  CACHE_SLACK: 128,
   /** Prioridade bem atrás do raio normal, do terreno distante e da grama. */
   PRIORITY_BASE: 10_000,
+  /**
+   * Região guardada na memória além do raio da tela: com o raio 8 do detalhe máximo,
+   * 33 × 33 pedaços (~2,2 × 2 km, ~250 MB). Gerada na entrada e mantida em volta do herói.
+   */
+  REGION_EXTRA_CHUNKS: 8,
 } as const;
 
 interface PendingPrefetch {
   readonly key: ChunkKey;
   readonly cancel: () => void;
+  /** Pedido da região guardada (segue o herói por conta própria; o voo rápido não o cancela). */
+  readonly region?: boolean;
 }
 
 export interface ChunkPrefetch {
@@ -36,18 +43,30 @@ export function createChunkPrefetch(): ChunkPrefetch {
   return { pending: new Map(), cached: new Map(), lastCenter: null };
 }
 
-/** Tira o resultado guardado do pedaço, se houver. */
+/**
+ * Resultado guardado do pedaço, se houver. Ele continua guardado: um pedaço que
+ * sai do raio e volta é montado de novo sem esperar o worker.
+ */
 export function takePrefetched(prefetch: ChunkPrefetch, id: string): ReadyChunkPayload | undefined {
-  const payload = prefetch.cached.get(id);
-  if (payload) prefetch.cached.delete(id);
-  return payload;
+  return prefetch.cached.get(id);
 }
 
-function stash(prefetch: ChunkPrefetch, payload: ReadyChunkPayload): void {
+/** Quantos resultados cabem: a região guardada inteira e uma folga. */
+export function prefetchCacheLimit(regionRadiusChunks: number): number {
+  const side = regionRadiusChunks * 2 + 1;
+  return side * side + WORLD_PREFETCH.CACHE_SLACK;
+}
+
+/** Guarda o resultado (o mais antigo sai quando passa do limite). */
+export function stashPayload(
+  prefetch: ChunkPrefetch,
+  payload: ReadyChunkPayload,
+  limit: number,
+): void {
   prefetch.cached.delete(payload.id);
   prefetch.cached.set(payload.id, payload);
   for (const oldest of prefetch.cached.keys()) {
-    if (prefetch.cached.size <= WORLD_PREFETCH.MAX_CACHED) break;
+    if (prefetch.cached.size <= limit) break;
     prefetch.cached.delete(oldest);
   }
 }
@@ -59,7 +78,7 @@ export function cancelPrefetch(prefetch: ChunkPrefetch): void {
   prefetch.lastCenter = null;
 }
 
-function isKnown(state: StreamerState, id: string): boolean {
+export function isKnown(state: StreamerState, id: string): boolean {
   const { prefetch } = state;
   return (
     state.loaded.has(id) ||
@@ -74,20 +93,20 @@ function isKnown(state: StreamerState, id: string): boolean {
 function dropStalePrefetches(state: StreamerState, ahead: ChunkKey): void {
   const limit = state.viewRadiusChunks + WORLD_PREFETCH.AHEAD_CHUNKS;
   for (const [id, entry] of state.prefetch.pending) {
-    if (!isFarFrom(ahead, entry.key, limit)) continue;
+    if (entry.region || !isFarFrom(ahead, entry.key, limit)) continue;
     entry.cancel();
     state.prefetch.pending.delete(id);
   }
 }
 
-function receive(
+/** Resultado de um pedido antecipado (voo rápido ou região guardada). */
+export function receivePrefetched(
   state: StreamerState,
   id: string,
   key: ChunkKey,
   result: WorldGenChunkResult,
 ): void {
   state.prefetch.pending.delete(id);
-  if (state.loaded.has(id)) return;
   const payload: ReadyChunkPayload = {
     id,
     key,
@@ -95,10 +114,16 @@ function receive(
     heightField: result.heightField,
     scenery: result.scenery,
   };
+  stashPayload(state.prefetch, payload, prefetchCacheLimit(regionRadiusOf(state)));
+  if (state.loaded.has(id)) return;
   // Chegou depois de o pedaço entrar no raio: vai direto para a fila de montagem.
   const center = state.enqueuedCenter ?? null;
   if (center && !isFarFrom(center, key, state.viewRadiusChunks)) state.readyQueue.push(payload);
-  else stash(state.prefetch, payload);
+}
+
+/** Raio da região guardada em volta do herói, em pedaços. */
+export function regionRadiusOf(state: Pick<StreamerState, 'viewRadiusChunks'>): number {
+  return state.viewRadiusChunks + WORLD_PREFETCH.REGION_EXTRA_CHUNKS;
 }
 
 /** Na troca de pedaço durante o voo rápido, pede ao worker a faixa que vai entrar na frente. */
@@ -127,7 +152,7 @@ export function prefetchAhead(state: StreamerState, center: ChunkKey, pool: Worl
       state.context.layout.mapId,
       key,
       WORLD_PREFETCH.PRIORITY_BASE + priority,
-      (result) => receive(state, id, key, result),
+      (result) => receivePrefetched(state, id, key, result),
       () => {
         // Falhou: a próxima varredura do raio pede de novo pelo caminho normal.
         prefetch.pending.delete(id);

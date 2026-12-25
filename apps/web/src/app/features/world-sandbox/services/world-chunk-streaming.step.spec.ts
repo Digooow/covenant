@@ -1,6 +1,7 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import type { LoadedChunk, ReadyChunkPayload, StreamerContext } from './world-chunk-assembly';
 import { createChunkPrefetch } from './world-chunk-prefetch';
+import { WORLD_REGION } from './world-chunk-region';
 import { primeSpawnChunk, syncChunksAround } from './world-chunk-streaming.step';
 import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
@@ -28,15 +29,11 @@ function loadedAt(key: ChunkKey): LoadedChunk {
   };
 }
 
-function setup(options: { readonly flushed?: number } = {}) {
+function setup(options: { readonly flushed?: number; readonly region?: boolean } = {}) {
   const queued: QueuedChunk[] = [];
-  const enqueueChunk: WorldGenPool['enqueueChunk'] = (
-    _mapId,
-    key,
-    _priority,
-    onDone,
-    onFailure,
-  ) => {
+  const enqueueChunk: WorldGenPool['enqueueChunk'] = (_mapId, key, priority, onDone, onFailure) => {
+    // A região guardada pede em segundo plano; estes testes olham só o raio da tela.
+    if (!options.region && priority >= WORLD_REGION.PRIORITY_BASE) return vi.fn();
     queued.push({ key, onDone, onFailure });
     return vi.fn();
   };
@@ -192,7 +189,7 @@ describe('world chunk streaming step', () => {
   });
 
   it('in fast flight asks early for chunks ahead and builds them from the early result', () => {
-    const { state, queued } = setup();
+    const { state, queued } = setup({ region: true });
     const center = chunkKeyAt(layout, 0, 0);
     state.loaded.set(chunkId(center), loadedAt(center));
     syncChunksAround(state, 0, 0, true);

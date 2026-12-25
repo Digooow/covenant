@@ -37,7 +37,8 @@ import { type WorldLoadGate, createWorldLoadGate } from './world-load-gate.model
 import { createViewWatch } from './world-load-step';
 import { createCameraViewReader } from './world-camera-view';
 import { bindWorldPlayerInput, createWorldFollowCamera } from './world-player-input';
-import { createSceneReadinessReader } from './world-scene-readiness';
+import { createSceneReadinessReader, measureSceneReadiness } from './world-scene-readiness';
+import { createShaderWarmup, hiddenEffectTargets } from './world-shader-warmup';
 import {
   type WorldFrameParts,
   attachWorldFpsWatchdog,
@@ -168,7 +169,6 @@ async function assembleWorld(
   if (ground.trunksNear) followCamera.useTrunks(ground.trunksNear);
   const worldLook = applyWorldLook(scene, followCamera.camera, options.tier);
   followCamera.resetBehind(0);
-  ground.warmShaders?.();
   return {
     engine,
     scene,
@@ -185,13 +185,27 @@ async function assembleWorld(
     freeFlight: options.freeFlight,
     look: worldLook,
     heroXray: createHeroXray(scene),
-    load: {
-      gate,
-      sceneReadiness: createSceneReadinessReader(scene),
-      positionSettled: () => options.sync.spawnSettled?.() ?? true,
-      view: createCameraViewReader(scene),
-      viewWatch: createViewWatch(),
-    },
+    load: createWorldLoad(scene, gate, ground, options),
+  };
+}
+
+/** Tela de carregamento: o que ela espera (chão, efeitos de todos os biomas) e o que vigia. */
+function createWorldLoad(
+  scene: Scene,
+  gate: WorldLoadGate,
+  ground: AssembledWorld['ground'],
+  options: WorldSandboxSceneOptions,
+): NonNullable<AssembledWorld['load']> {
+  const warmup = createShaderWarmup(() => [
+    ...(ground.warmTargets?.() ?? []),
+    ...hiddenEffectTargets(scene),
+  ]);
+  return {
+    gate,
+    sceneReadiness: createSceneReadinessReader(scene, measureSceneReadiness, warmup),
+    positionSettled: () => options.sync.spawnSettled?.() ?? true,
+    view: createCameraViewReader(scene),
+    viewWatch: createViewWatch(),
   };
 }
 

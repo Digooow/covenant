@@ -1,3 +1,5 @@
+import { executeWithCache } from './world-gen.cache.model';
+import { openWorldGenCacheStore, workerScriptVersion } from './world-gen.cache.store';
 import {
   type WorldGenRequest,
   buildWorldGenErrorResponse,
@@ -5,11 +7,16 @@ import {
 } from './world-gen.protocol';
 import { executeWorldGenRequest } from './world-gen.runner';
 
-addEventListener('message', (event: MessageEvent<WorldGenRequest>) => {
-  const request = event.data;
+// Terreno já gerado em visitas anteriores vem do disco do navegador (ver world-gen.cache.model).
+const cacheReady = workerScriptVersion(self.location?.href)
+  .then((version) => openWorldGenCacheStore(version))
+  .catch(() => null);
+
+async function handle(request: WorldGenRequest): Promise<void> {
   const startedAt = performance.now();
   try {
-    const response = executeWorldGenRequest(request);
+    const store = await cacheReady;
+    const response = await executeWithCache(request, store, executeWorldGenRequest);
     const transfer = collectTransferableBuffers(response);
     postMessage(response, { transfer });
   } catch (error) {
@@ -21,4 +28,8 @@ addEventListener('message', (event: MessageEvent<WorldGenRequest>) => {
     });
     postMessage(buildWorldGenErrorResponse(request, error, startedAt));
   }
+}
+
+addEventListener('message', (event: MessageEvent<WorldGenRequest>) => {
+  void handle(event.data);
 });

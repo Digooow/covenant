@@ -19,6 +19,9 @@ import { scatterGrassTile } from './world-grass-scatter.model';
 import { grassReadinessInView } from './world-grass-view';
 import type { WorldViewWedge } from './world-view-wedge.model';
 
+import { grassWarmTargets } from './world-grass-warmup';
+import type { ShaderWarmTarget } from './world-shader-warmup';
+
 export { tilesAround } from './world-grass-rings.view';
 
 export const GRASS_STREAMING = {
@@ -42,6 +45,8 @@ export interface GrassField {
   readonly tileCount: () => number;
   /** Tiles de grama queridos já na tela; `done === total` só com tudo assentado. Com `view`, só os visíveis. */
   readonly readiness?: (view?: WorldViewWedge) => { readonly done: number; readonly total: number };
+  /** Uma malha escondida por tipo de grama e flor, para compilar os efeitos na entrada. */
+  readonly warmTargets?: () => ShaderWarmTarget[];
   readonly dispose: () => void;
 }
 
@@ -296,6 +301,7 @@ export function createGrassField(
       : GRASS_STREAMING.DIRTY_SECTORS_PER_FRAME;
   return {
     prime: (x, z) => primeGrassField(state, x, z, pool),
+    warmTargets: () => grassWarmTargets(scene, state.rings),
     update: (x, z) => {
       const rescanned = refreshWanted(state, x, z);
       if (!rescanned && isGrassSettled(state)) return;

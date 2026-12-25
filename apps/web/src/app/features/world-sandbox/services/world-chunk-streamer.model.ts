@@ -84,6 +84,8 @@ export interface StreamerState {
    * todos já estão carregados, pendentes ou esperando nova tentativa.
    */
   enqueuedCenter?: ChunkKey | null;
+  /** Centro da última varredura da região guardada (a varredura só roda na troca de pedaço). */
+  regionCenter?: ChunkKey | null;
   readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
   /** Última cobertura enviada aos cartazes do horizonte (versão do lote e pedaço do herói). */
   readonly realCoverage: { version: number; cx: number; cz: number };

@@ -16,7 +16,7 @@ import {
   type NatureKit,
   disposeNatureKit,
   loadNatureKit,
-  warmNatureKitShaders,
+  natureWarmTargets,
 } from './world-nature-kit.view';
 import type { WorldShadows } from './world-shadows.view';
 import {
@@ -69,8 +69,9 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
       streamer.prime(x, z);
       grass.prime?.(x, z);
     },
-    warmShaders: () => {
-      if (state.kit && !state.disposed && !scene.isDisposed) warmNatureKitShaders(scene, state.kit);
+    warmTargets: () => {
+      if (state.disposed || scene.isDisposed) return [];
+      return [...(state.kit ? natureWarmTargets(state.kit) : []), ...(grass.warmTargets?.() ?? [])];
     },
     readiness: (x, z, view) => ({
       ...streamer.readiness(x, z, view),

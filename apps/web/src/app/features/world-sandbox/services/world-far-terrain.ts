@@ -5,6 +5,11 @@ import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
 import type { ChunkCoverage } from './world-far-terrain.model';
 import { type FarTerrainContext, FarTerrainRing } from './world-far-terrain.ring';
+import {
+  createFarDebugMaterial,
+  currentFarDebugMode,
+  type FarDebugMode,
+} from './world-far-terrain.debug';
 import { createHorizonImpostorSystem } from './world-horizon-forest.view';
 import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
@@ -42,6 +47,8 @@ export interface WorldFarTerrainOptions {
   readonly maxAppliesPerFrame?: number;
   /** Liga os cartazes do horizonte (o número é o limite seguro do streaming). */
   readonly impostorRevealM?: number;
+  /** Cores lisas por anel para diagnóstico (padrão: lido de `?chaoLonge` na barra de endereço). */
+  readonly debugMode?: FarDebugMode;
 }
 
 const FAR_ERROR_CHARS = 300;
@@ -75,10 +82,13 @@ export function createWorldFarTerrain(
   const maxAppliesPerFrame =
     options.maxAppliesPerFrame ?? (pool ? FAR_TILE_APPLIES_PER_FRAME : Number.POSITIVE_INFINITY);
   const rings: FarTerrainRing[] = [];
+  const debugMode = options.debugMode ?? currentFarDebugMode();
   profile.levels.forEach((level, index) => {
     const inner = rings[index - 1];
     const ring = new FarTerrainRing(
-      context,
+      debugMode === 0
+        ? context
+        : { ...context, material: createFarDebugMaterial(scene, index, debugMode) },
       level,
       inner ? inner.covers : nearCovers,
       (chunk) => rings[index + 1]?.markChunkChanged(chunk),

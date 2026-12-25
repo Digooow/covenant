@@ -23,6 +23,7 @@ import {
   findBabylonGuardViolations,
   findDevkitRbacViolations,
   findMcpSandboxViolations,
+  findWorkerScriptFetchViolations,
   validateAuditAstInvariants,
 } from './invariants-audit-checks.mjs';
 import { checkTypeScriptParity } from './sonar-ts-parity.mjs';
@@ -197,4 +198,14 @@ test('Sonar math parity: flags `| 0` (S7767) and sqrt of summed squares (S7769)'
   assert.ok(rulesFor('const d = Math.sqrt((v - 1) ** 2 + r * r);').includes('typescript:S7769'));
   assert.deepEqual(rulesFor('const h = Math.imul(a, 31) >>> 0;'), []);
   assert.deepEqual(rulesFor('const d = Math.hypot(x, z) + Math.sqrt(1 - x * x);'), []);
+});
+
+test('tssecurity:S8476 parity: workerScriptVersion validates same-origin and SAFE_WORKER_PATH', () => {
+  assert.equal(findWorkerScriptFetchViolations('fetch(url);').length, 2);
+  assert.equal(
+    findWorkerScriptFetchViolations(
+      'const SAFE_WORKER_PATH = /^\\/[A-Za-z0-9._/-]+$/; if (parsed.origin !== origin) return null; fetch(parsed.pathname);',
+    ).length,
+    0,
+  );
 });

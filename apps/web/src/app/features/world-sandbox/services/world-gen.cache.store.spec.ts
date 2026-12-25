@@ -39,12 +39,15 @@ describe('world gen cache store', () => {
     const body = new TextEncoder().encode('worker code').buffer;
     const fetchMock = vi.fn(() => Promise.resolve(new Response(body)));
     vi.stubGlobal('fetch', fetchMock);
-    const version = await workerScriptVersion('https://x/worker-1.js');
+    expect(await workerScriptVersion('https://evil.example/worker-1.js', 'https://x')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const version = await workerScriptVersion('https://x/worker-1.js', 'https://x');
     expect(version).toMatch(/^[0-9a-f]{16}$/);
+    expect(fetchMock).toHaveBeenCalledWith('/worker-1.js', { cache: 'force-cache' });
     fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('', { status: 404 })));
-    expect(await workerScriptVersion('https://x/worker-1.js')).toBeNull();
+    expect(await workerScriptVersion('https://x/worker-1.js', 'https://x')).toBeNull();
     fetchMock.mockImplementationOnce(() => Promise.reject(new Error('offline')));
-    expect(await workerScriptVersion('https://x/worker-1.js')).toBeNull();
+    expect(await workerScriptVersion('https://x/worker-1.js', 'https://x')).toBeNull();
     vi.unstubAllGlobals();
   });
 });

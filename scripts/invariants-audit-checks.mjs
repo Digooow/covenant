@@ -245,6 +245,25 @@ export function findBabylonGuardViolations(physicsSrc, hologramSrc) {
   return errors;
 }
 
+export function findWorkerScriptFetchViolations(cacheStoreSrc) {
+  const sf = parseTsSource('world-gen.cache.store.ts', cacheStoreSrc);
+  const errors = [];
+  if (!hasIdentifierRef(sf, 'SAFE_WORKER_PATH')) {
+    errors.push('world-gen.cache.store.ts must validate worker paths against SAFE_WORKER_PATH.');
+  }
+  const checksOrigin = hasAnyNode(
+    sf,
+    (node) =>
+      ts.isBinaryExpression(node) &&
+      node.left.getText(sf).replaceAll(/\s+/g, '') === 'parsed.origin' &&
+      node.right.getText(sf).replaceAll(/\s+/g, '') === 'origin',
+  );
+  if (!checksOrigin) {
+    errors.push('world-gen.cache.store.ts must verify parsed.origin against origin before fetch.');
+  }
+  return errors;
+}
+
 const AUDIT_AST_FILES = {
   devkitController: ['apps', 'api', 'src', 'modules', 'devkit-agent', 'devkit-agent.controller.ts'],
   rbacSchemas: ['packages', 'shared', 'src', 'schemas', 'rbac.schemas.ts'],
@@ -265,6 +284,16 @@ const AUDIT_AST_FILES = {
     'services',
     'character-hologram-babylon.renderer.ts',
   ],
+  worldGenCacheStore: [
+    'apps',
+    'web',
+    'src',
+    'app',
+    'features',
+    'world-sandbox',
+    'services',
+    'world-gen.cache.store.ts',
+  ],
 };
 
 export function validateAuditAstInvariants(repoRoot) {
@@ -282,5 +311,6 @@ export function validateAuditAstInvariants(repoRoot) {
     ...findMcpSandboxViolations(contents.mcpRunner, contents.mcpGlb, contents.mcpTexture),
     ...findAuthHardeningViolations(contents.passkey, contents.totp, contents.passkeyWebAuthn),
     ...findBabylonGuardViolations(contents.physics, contents.hologram),
+    ...findWorkerScriptFetchViolations(contents.worldGenCacheStore),
   ];
 }

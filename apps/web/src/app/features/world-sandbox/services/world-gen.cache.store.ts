@@ -106,17 +106,43 @@ export async function openWorldGenCacheStore(
   };
 }
 
+const SAFE_WORKER_PATH = /^\/[A-Za-z0-9._/-]+$/;
+
+function resolveSameOriginWorkerPath(
+  url: string | undefined,
+  origin: string | undefined,
+): string | null {
+  if (!url || !origin) return null;
+  const parsed = new URL(url, origin);
+  if (
+    parsed.origin !== origin ||
+    (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+    parsed.pathname.startsWith('//') ||
+    parsed.pathname.includes('..') ||
+    !SAFE_WORKER_PATH.test(parsed.pathname)
+  ) {
+    return null;
+  }
+  return parsed.pathname;
+}
+
 /** Versão do gerador: o código do próprio worker (muda a cada build que mexe no mundo). */
-export async function workerScriptVersion(url: string | undefined): Promise<string | null> {
+export async function workerScriptVersion(
+  url: string | undefined,
+  origin: string | undefined = globalThis.location?.origin,
+): Promise<string | null> {
   try {
-    if (!url || !globalThis.crypto?.subtle) return null;
-    const response = await fetch(url, { cache: 'force-cache' });
+    const safePath = resolveSameOriginWorkerPath(url, origin);
+    if (!safePath || !globalThis.crypto?.subtle) return null;
+    const response = await fetch(safePath, { cache: 'force-cache' });
     if (!response.ok) return null;
     const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
     return Array.from(new Uint8Array(digest).slice(0, 8), (byte) =>
       byte.toString(16).padStart(2, '0'),
     ).join('');
-  } catch {
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.warn(`[WorldGenCache] Falha ao ler versão do worker (${reason}).`);
     return null;
   }
 }

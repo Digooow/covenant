@@ -87,8 +87,9 @@ export async function executeWithCache(
   if (response.kind !== 'error') {
     try {
       store.write(key, response, responseBytes(response));
-    } catch {
-      // Disco cheio ou bloqueado: segue sem guardar.
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[WorldGenCache] Falha ao gravar no cache (${reason}).`);
     }
   }
   return response;

@@ -1,7 +1,8 @@
 import type { BiomeWeights, WorldBiome } from './world-biome-field';
 import { coherentWorldWeights } from './world-biome-weights';
-import { sampleClimateSite } from './world-climate-grid';
+import { prepareClimateTileSampler } from './world-climate-grid';
 import { type PlanarPoint } from './world-hex-grid';
+import { sampleMacroHeight } from './world-macro-relief';
 import { type WorldMapLayout, worldPeriod } from './world-map-layout';
 import { wrapCell } from './world-periodic-noise';
 
@@ -56,21 +57,68 @@ function tilesFor(
   return entry;
 }
 
+function sampleEdgeHeights(
+  layout: WorldMapLayout,
+  period: Readonly<PlanarPoint>,
+  cellsX: number,
+  cellsZ: number,
+  ti: number,
+  tj: number,
+  size: number,
+): { readonly vEdges: Float64Array; readonly hEdges: Float64Array } {
+  const baseI = ti * size;
+  const baseJ = tj * size;
+  const vStride = size + 1;
+  const vEdges = new Float64Array(vStride * size);
+  for (let dj = 0; dj < size; dj += 1) {
+    const z = ((baseJ + dj + 0.5) * period.z) / cellsZ;
+    for (let di = 0; di <= size; di += 1) {
+      const x = ((baseI + di) * period.x) / cellsX;
+      vEdges[dj * vStride + di] = sampleMacroHeight(layout, { x, z });
+    }
+  }
+  const hEdges = new Float64Array(size * (size + 1));
+  for (let dj = 0; dj <= size; dj += 1) {
+    const z = ((baseJ + dj) * period.z) / cellsZ;
+    for (let di = 0; di < size; di += 1) {
+      const x = ((baseI + di + 0.5) * period.x) / cellsX;
+      hEdges[dj * size + di] = sampleMacroHeight(layout, { x, z });
+    }
+  }
+  return { vEdges, hEdges };
+}
+
 function buildTile(layout: WorldMapLayout, grid: BiomeTiles, ti: number, tj: number): Float32Array {
   const period = worldPeriod(layout);
   const size = BIOME_GRID.TILE_CELLS;
   const count = grid.biomes.length;
+  const stepX = period.x / grid.cellsX;
+  const stepZ = period.z / grid.cellsZ;
+  const vStride = size + 1;
+  const climate = prepareClimateTileSampler(layout);
+  const { vEdges, hEdges } = sampleEdgeHeights(
+    layout,
+    period,
+    grid.cellsX,
+    grid.cellsZ,
+    ti,
+    tj,
+    size,
+  );
   const values = new Float32Array(size * size * count);
   for (let dj = 0; dj < size; dj += 1) {
+    const z = ((tj * size + dj + 0.5) * period.z) / grid.cellsZ;
     for (let di = 0; di < size; di += 1) {
-      const i = ti * size + di;
-      const j = tj * size + dj;
-      const center = {
-        x: ((i + 0.5) * period.x) / grid.cellsX,
-        z: ((j + 0.5) * period.z) / grid.cellsZ,
-      };
+      const center = { x: ((ti * size + di + 0.5) * period.x) / grid.cellsX, z };
+      const heightM = sampleMacroHeight(layout, center);
+      const east = vEdges[dj * vStride + di + 1] ?? 0;
+      const west = vEdges[dj * vStride + di] ?? 0;
+      const north = hEdges[(dj + 1) * size + di] ?? 0;
+      const south = hEdges[dj * size + di] ?? 0;
+      const slopeDeg =
+        (Math.atan(Math.hypot((east - west) / stepX, (north - south) / stepZ)) * 180) / Math.PI;
       const cell = coherentWorldWeights({
-        site: sampleClimateSite(layout, center, grid.cellM / 2),
+        site: climate.sampleSiteAt(center, heightM, slopeDeg),
         volcanic: grid.volcanicAt(center),
       });
       const base = (dj * size + di) * count;

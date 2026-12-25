@@ -176,6 +176,44 @@ function defaultSamplerFor(layout: WorldMapLayout): HeightSampler {
   return sampler;
 }
 
+function readClimateFromGrid(
+  grid: ClimateGrid,
+  layout: WorldMapLayout,
+  period: Readonly<PlanarPoint>,
+  point: PlanarPoint,
+  heightM: number,
+): ClimateSample {
+  const gx = (point.x / period.x) * grid.cellsX - 0.5;
+  const gz = (point.z / period.z) * grid.cellsZ - 0.5;
+  const latDeg = earthCoordinatesAt(layout, point).latDeg;
+  return {
+    latDeg,
+    heightM,
+    temperatureC: temperatureAt(latDeg, heightM),
+    moisture: bilinear(grid, grid.moisture, gx, gz),
+    seaDistanceM: bilinear(grid, grid.seaDistanceM, gx, gz),
+  };
+}
+
+/** Leitor da grade climática preparado para reutilizar em lotes de células (ex.: ladrilhos). */
+export interface ClimateTileSampler {
+  sampleSiteAt(point: PlanarPoint, heightM: number, slopeDeg: number): ClimateSite;
+}
+
+/**
+ * Prepara um leitor da grade climática para um lote de pontos, evitando repetir buscas em
+ * WeakMap para cada célula do ladrilho.
+ */
+export function prepareClimateTileSampler(layout: WorldMapLayout): ClimateTileSampler {
+  const grid = climateGridFor(layout, defaultSamplerFor(layout));
+  const period = worldPeriod(layout);
+  return {
+    sampleSiteAt(point, heightM, slopeDeg) {
+      return { ...readClimateFromGrid(grid, layout, period, point, heightM), slopeDeg };
+    },
+  };
+}
+
 /**
  * Clima completo do ponto. `heightAt` é o relevo sem bioma (padrão: `sampleMacroHeight`);
  * passe sempre a mesma função para reaproveitar a grade do mapa.
@@ -187,17 +225,7 @@ export function sampleWorldClimate(
 ): ClimateSample {
   const grid = climateGridFor(layout, heightAt);
   const period = worldPeriod(layout);
-  const gx = (point.x / period.x) * grid.cellsX - 0.5;
-  const gz = (point.z / period.z) * grid.cellsZ - 0.5;
-  const latDeg = earthCoordinatesAt(layout, point).latDeg;
-  const heightM = heightAt(point);
-  return {
-    latDeg,
-    heightM,
-    temperatureC: temperatureAt(latDeg, heightM),
-    moisture: bilinear(grid, grid.moisture, gx, gz),
-    seaDistanceM: bilinear(grid, grid.seaDistanceM, gx, gz),
-  };
+  return readClimateFromGrid(grid, layout, period, point, heightAt(point));
 }
 
 function macroSlopeDeg(layout: WorldMapLayout, point: PlanarPoint, probeM: number): number {

@@ -245,6 +245,16 @@ export function findBabylonGuardViolations(physicsSrc, hologramSrc) {
   return errors;
 }
 
+function isFetchCall(node) {
+  if (isCallTo(node, 'fetch')) return true;
+  return (
+    ts.isCallExpression(node) &&
+    ts.isElementAccessExpression(node.expression) &&
+    ts.isStringLiteral(node.expression.argumentExpression) &&
+    node.expression.argumentExpression.text === 'fetch'
+  );
+}
+
 export function findWorkerScriptFetchViolations(cacheStoreSrc) {
   const sf = parseTsSource('world-gen.cache.store.ts', cacheStoreSrc);
   const errors = [];
@@ -259,49 +269,37 @@ export function findWorkerScriptFetchViolations(cacheStoreSrc) {
       node.right.getText(sf).replaceAll(/\s+/g, '') === 'origin',
   );
   if (!checksOrigin) {
-    errors.push('world-gen.cache.store.ts must verify parsed.origin against origin before fetch.');
+    errors.push('world-gen.cache.store.ts must verify parsed.origin against origin.');
+  }
+  if (hasAnyNode(sf, (node) => isFetchCall(node))) {
+    errors.push(
+      'world-gen.cache.store.ts must not call fetch(...) (prevents tssecurity:S8476 regression).',
+    );
   }
   return errors;
 }
 
 const AUDIT_AST_FILES = {
-  devkitController: ['apps', 'api', 'src', 'modules', 'devkit-agent', 'devkit-agent.controller.ts'],
-  rbacSchemas: ['packages', 'shared', 'src', 'schemas', 'rbac.schemas.ts'],
-  mcpRunner: ['apps', 'mcp', 'src', 'services', 'workspace-runner.service.ts'],
-  mcpGlb: ['apps', 'mcp', 'src', 'services', 'glb-inspector.service.ts'],
-  mcpTexture: ['apps', 'mcp', 'src', 'services', 'texture-toolkit.service.ts'],
-  passkey: ['apps', 'api', 'src', 'modules', 'auth', 'passkey.service.ts'],
-  passkeyWebAuthn: ['apps', 'api', 'src', 'modules', 'auth', 'passkey-webauthn.util.ts'],
-  totp: ['apps', 'api', 'src', 'modules', 'auth', 'mfa-totp.service.ts'],
-  physics: ['apps', 'web', 'src', 'app', 'core', 'engine-ports', 'babylon-physics.util.ts'],
-  hologram: [
-    'apps',
-    'web',
-    'src',
-    'app',
-    'features',
-    'character-studio',
-    'services',
-    'character-hologram-babylon.renderer.ts',
-  ],
-  worldGenCacheStore: [
-    'apps',
-    'web',
-    'src',
-    'app',
-    'features',
-    'world-sandbox',
-    'services',
-    'world-gen.cache.store.ts',
-  ],
+  devkitController: 'apps/api/src/modules/devkit-agent/devkit-agent.controller.ts',
+  rbacSchemas: 'packages/shared/src/schemas/rbac.schemas.ts',
+  mcpRunner: 'apps/mcp/src/services/workspace-runner.service.ts',
+  mcpGlb: 'apps/mcp/src/services/glb-inspector.service.ts',
+  mcpTexture: 'apps/mcp/src/services/texture-toolkit.service.ts',
+  passkey: 'apps/api/src/modules/auth/passkey.service.ts',
+  passkeyWebAuthn: 'apps/api/src/modules/auth/passkey-webauthn.util.ts',
+  totp: 'apps/api/src/modules/auth/mfa-totp.service.ts',
+  physics: 'apps/web/src/app/core/engine-ports/babylon-physics.util.ts',
+  hologram:
+    'apps/web/src/app/features/character-studio/services/character-hologram-babylon.renderer.ts',
+  worldGenCacheStore: 'apps/web/src/app/features/world-sandbox/services/world-gen.cache.store.ts',
 };
 
 export function validateAuditAstInvariants(repoRoot) {
   const contents = {};
   const missing = [];
-  for (const [key, segments] of Object.entries(AUDIT_AST_FILES)) {
-    const src = readRepoFile(repoRoot, segments);
-    if (src === null) missing.push(`Missing file for audit AST check: ${segments.join('/')}`);
+  for (const [key, relPath] of Object.entries(AUDIT_AST_FILES)) {
+    const src = readRepoFile(repoRoot, relPath.split('/'));
+    if (src === null) missing.push(`Missing file for audit AST check: ${relPath}`);
     else contents[key] = src;
   }
   if (missing.length > 0) return missing;

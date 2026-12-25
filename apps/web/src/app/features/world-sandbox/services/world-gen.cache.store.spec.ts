@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type CacheUsage,
   openWorldGenCacheStore,
@@ -14,6 +14,11 @@ const usage = (key: string, version: string, bytes: number, at: number): CacheUs
 });
 
 describe('world gen cache store', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('drops other game versions and then the least recently used until it fits', () => {
     const plan = planCacheTrim(
       [
@@ -34,20 +39,59 @@ describe('world gen cache store', () => {
     expect(await openWorldGenCacheStore('v1', null)).toBeNull();
   });
 
-  it('versions the generator by the worker code and gives up quietly', async () => {
-    expect(await workerScriptVersion(undefined)).toBeNull();
-    const body = new TextEncoder().encode('worker code').buffer;
-    const fetchMock = vi.fn(() => Promise.resolve(new Response(body)));
+  it('derives a deterministic local 16-hex version without calling fetch', async () => {
+    const fetchMock = vi.fn(() => Promise.reject(new Error('fetch must not be called')));
     vi.stubGlobal('fetch', fetchMock);
+
+    expect(await workerScriptVersion(undefined)).toBeNull();
     expect(await workerScriptVersion('https://evil.example/worker-1.js', 'https://x')).toBeNull();
+    expect(await workerScriptVersion('https://x/foo/../worker-1.js', 'https://x')).toBeNull();
+    expect(await workerScriptVersion('https://x//worker-1.js', 'https://x')).toBeNull();
+    expect(await workerScriptVersion('https://x/bad path.js', 'https://x')).toBeNull();
+    expect(await workerScriptVersion('javascript:alert(1)', 'https://x')).toBeNull();
+
+    const v1 = await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-a');
+    const v1Repeat = await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-a');
+    const vPath = await workerScriptVersion('https://x/worker-2.js', 'https://x', 'fp-a');
+    const vFingerprint = await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-b');
+
+    expect(v1).toMatch(/^[0-9a-f]{16}$/);
+    expect(v1Repeat).toBe(v1);
+    expect(vPath).toMatch(/^[0-9a-f]{16}$/);
+    expect(vPath).not.toBe(v1);
+    expect(vFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(vFingerprint).not.toBe(v1);
     expect(fetchMock).not.toHaveBeenCalled();
-    const version = await workerScriptVersion('https://x/worker-1.js', 'https://x');
-    expect(version).toMatch(/^[0-9a-f]{16}$/);
-    expect(fetchMock).toHaveBeenCalledWith('/worker-1.js', { cache: 'force-cache' });
-    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('', { status: 404 })));
-    expect(await workerScriptVersion('https://x/worker-1.js', 'https://x')).toBeNull();
-    fetchMock.mockImplementationOnce(() => Promise.reject(new Error('offline')));
-    expect(await workerScriptVersion('https://x/worker-1.js', 'https://x')).toBeNull();
-    vi.unstubAllGlobals();
+  });
+
+  it('falls back to a deterministic 16-hex hash when crypto.subtle is unavailable', async () => {
+    const fetchMock = vi.fn(() => Promise.reject(new Error('fetch must not be called')));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('crypto', {});
+
+    const a = await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-a');
+    const aRepeat = await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-a');
+    const b = await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-b');
+    const c = await workerScriptVersion('https://x/worker-2.js', 'https://x', 'fp-a');
+
+    expect(a).toMatch(/^[0-9a-f]{16}$/);
+    expect(aRepeat).toBe(a);
+    expect(b).toMatch(/^[0-9a-f]{16}$/);
+    expect(b).not.toBe(a);
+    expect(c).toMatch(/^[0-9a-f]{16}$/);
+    expect(c).not.toBe(a);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('logs a warning and returns null when hashing throws', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('crypto', {
+      subtle: {
+        digest: vi.fn(() => Promise.reject(new Error('digest failed'))),
+      },
+    });
+
+    expect(await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-a')).toBeNull();
+    expect(warnSpy).toHaveBeenCalledOnce();
   });
 });

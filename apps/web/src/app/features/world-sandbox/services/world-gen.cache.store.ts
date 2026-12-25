@@ -106,13 +106,18 @@ export async function openWorldGenCacheStore(
   };
 }
 
+const WORLD_GEN_CACHE_SCHEMA_VERSION = 'v1';
 const SAFE_WORKER_PATH = /^\/[A-Za-z0-9._/-]+$/;
+const FNV1A_OFFSET_BASIS = 0x811c9dc5;
+const FNV1A_PRIME = 0x01000193;
+const DJB2_OFFSET_BASIS = 5381;
+const DJB2_MULTIPLIER = 33;
 
 function resolveSameOriginWorkerPath(
   url: string | undefined,
   origin: string | undefined,
 ): string | null {
-  if (!url || !origin) return null;
+  if (!url || !origin || url.includes('..')) return null;
   const parsed = new URL(url, origin);
   if (
     parsed.origin !== origin ||
@@ -126,23 +131,38 @@ function resolveSameOriginWorkerPath(
   return parsed.pathname;
 }
 
-/** Versão do gerador: o código do próprio worker (muda a cada build que mexe no mundo). */
+function fallbackHashHex16(bytes: Uint8Array): string {
+  let fnv = FNV1A_OFFSET_BASIS;
+  let djb = DJB2_OFFSET_BASIS;
+  for (const byte of bytes) {
+    fnv = Math.imul(fnv ^ byte, FNV1A_PRIME) >>> 0;
+    djb = (Math.imul(djb, DJB2_MULTIPLIER) ^ byte) >>> 0;
+  }
+  return fnv.toString(16).padStart(8, '0') + djb.toString(16).padStart(8, '0');
+}
+
+/** Versão determinística local do gerador (evita fetch do script e mitiga tssecurity:S8476). */
 export async function workerScriptVersion(
   url: string | undefined,
   origin: string | undefined = globalThis.location?.origin,
+  fingerprint = '',
 ): Promise<string | null> {
   try {
     const safePath = resolveSameOriginWorkerPath(url, origin);
-    if (!safePath || !globalThis.crypto?.subtle) return null;
-    const response = await fetch(safePath, { cache: 'force-cache' });
-    if (!response.ok) return null;
-    const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+    if (!safePath) return null;
+    const seed = `${WORLD_GEN_CACHE_SCHEMA_VERSION}|${safePath}|${fingerprint}`;
+    const bytes = new TextEncoder().encode(seed);
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) {
+      return fallbackHashHex16(bytes);
+    }
+    const digest = await subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(digest).slice(0, 8), (byte) =>
       byte.toString(16).padStart(2, '0'),
     ).join('');
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'UnknownError';
-    console.warn(`[WorldGenCache] Falha ao ler versão do worker (${reason}).`);
+    console.warn('[WorldGenCache] Falha ao calcular versão do worker.', { reason });
     return null;
   }
 }

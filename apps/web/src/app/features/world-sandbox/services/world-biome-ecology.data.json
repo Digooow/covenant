@@ -32,7 +32,8 @@
     "boulder": "bare",
     "deadTree": "any",
     "cactus": "bare",
-    "litter": "soil"
+    "litter": "soil",
+    "pebbles": "bare"
   },
   "bareLayers": ["rocha", "areia", "caminho", "chao-pedras", "cascalho", "terra-rachada"]
 }

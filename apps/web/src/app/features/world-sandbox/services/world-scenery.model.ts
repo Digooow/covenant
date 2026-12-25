@@ -62,6 +62,9 @@ const SCALE_RANGES = rulesData.scaleRanges as unknown as Readonly<
 
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);
 
+/** Pedras soltas do chão: vão na trilha e no chão nu de qualquer bioma, como modelos 3D. */
+const GROUND_STONES = rulesData.groundStones;
+
 const SCENERY_SALTS = rulesData.salts;
 const TAU = Math.PI * 2;
 
@@ -154,13 +157,21 @@ export function groundFitsKind(
   );
 }
 
+/** A trilha afasta plantas e pedras grandes; as pedrinhas soltas ficam nela e no chão nu. */
+function clearsTrail(hex: HexContext, roll: PropRoll, point: PlanarPoint, owner: Ownership) {
+  const trail = sampleTrailWeight(hex.layout, point, hex.biomes);
+  if (roll.kind !== 'pebbles') return trail <= WORLD_SCENERY_RULES.TRAIL_CLEARANCE;
+  if (trail >= GROUND_STONES.trailMin) return true;
+  const firstRoll = roll.salt === GROUND_STONES.salt;
+  const bareBiome = BIOME_ECOLOGY[owner.biome].bareGround !== null;
+  return firstRoll && bareBiome && hex.random(roll.salt + 1) < GROUND_STONES.bareChance;
+}
+
 function placementAt(hex: HexContext, roll: PropRoll, owner: Ownership): SceneryPlacement | null {
   const { layout, random } = hex;
   const point = scatter(hex, roll.salt, roll.spreadM);
   if (isInsidePlaza(layout, point)) return null;
-  if (sampleTrailWeight(layout, point, hex.biomes) > WORLD_SCENERY_RULES.TRAIL_CLEARANCE) {
-    return null;
-  }
+  if (!clearsTrail(hex, roll, point, owner)) return null;
   const groundY = sampleSurfaceHeight(layout, point);
   if (!survivesEcology(hex, roll, point, groundY, owner)) return null;
   const { kind, salt } = roll;
@@ -190,6 +201,10 @@ function hexRolls(hex: HexContext, ecology: BiomeEcology) {
       const salt = SCENERY_SALTS.COVER_STRIDE * (index + 1);
       const kind = rollKind(coverOdds, hex.random(SCENERY_SALTS.PICK + salt));
       return [kind, salt, WORLD_SCENERY_RULES.COVER_SPREAD_M] as const;
+    }),
+    ...Array.from({ length: GROUND_STONES.rolls }, (_, index) => {
+      const salt = GROUND_STONES.salt * (index + 1);
+      return ['pebbles' as const, salt, WORLD_SCENERY_RULES.COVER_SPREAD_M] as const;
     }),
   ];
   return rolls.flatMap(([kind, salt, spreadM]): PropRoll[] =>

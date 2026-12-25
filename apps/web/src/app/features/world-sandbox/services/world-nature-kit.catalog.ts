@@ -93,6 +93,10 @@ const TRIPO = {
   cacto: tripoPlant('deserto-cacto', 1.8, false),
   rochaSeca: tripoPlant('deserto-rocha-seca', 0.7, false),
   rochaCinza: tripoPlant('serra-rocha-cinza', 0.9, false),
+  pedrinhasTrilha: tripoPlant('chao-pedrinhas', 0.16, false),
+  seixosTrilha: tripoPlant('floresta-seixos', 0.2, false),
+  pedraSolta: tripoPlant('serra-rocha-cinza', 0.22, false),
+  pedraSeca: tripoPlant('deserto-rocha-seca', 0.18, false),
   juncos: tripoPlant('pantano-juncos', 0.8),
   taboa: tripoPlant('pantano-taboa', 1),
 } as const;
@@ -177,6 +181,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
   cactus: [TRIPO.cacto, TRIPO.arbustoSeco],
   litter: [TRIPO.folhasSecas, TRIPO.galhosSecos, TRIPO.pedrinhas],
+  pebbles: [TRIPO.pedrinhasTrilha, TRIPO.seixosTrilha, TRIPO.pedraSolta, TRIPO.pedraSeca],
 };
 
 export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {

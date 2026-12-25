@@ -109,6 +109,7 @@ const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
   __RACHADA_LAYER__: String(TERRAIN_LAYERS.indexOf('terra-rachada')),
   __LAMA_LAYER__: String(TERRAIN_LAYERS.indexOf('lama')),
   __CAMINHO_LAYER__: String(TERRAIN_LAYERS.indexOf('caminho')),
+  __AREIA_LAYER__: String(TERRAIN_LAYERS.indexOf('areia')),
 });
 
 const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {

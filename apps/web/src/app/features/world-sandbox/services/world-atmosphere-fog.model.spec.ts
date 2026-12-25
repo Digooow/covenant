@@ -77,4 +77,22 @@ describe('perspectiva aérea pela atmosfera (MEL-69)', () => {
     const night = atmosphereFogUniforms({ ...CLEAR, sunDir: [0, -0.5, 0.86] });
     expect(night.inSun[1]).toBeLessThan(0.1);
   });
+
+  it('perto do horizonte o chão some na cor do ar, sem faixa verde-oliva (planeta de 60 km)', () => {
+    const fog = atmosphereFogUniforms({
+      cameraHeightM: 189,
+      sunDir: [0, 0.57, 0.82],
+      moonDir: [0, -1, 0],
+      moonPower: 0,
+      weatherDensity: 0,
+      weatherColor: [0.6, 0.6, 0.6],
+    });
+    const camera = atmosphereFogCamera(0, 189, 0);
+    const grass: [number, number, number] = [0.2, 0.25, 0.08];
+    const near = atmosphereFogApply(grass, camera, [0, 30, 150], fog);
+    const horizon = atmosphereFogApply(grass, camera, [0, 30, 4_760], fog);
+    expect(near[2]).toBeLessThan(0.15);
+    expect(horizon[2]).toBeGreaterThan(horizon[0]);
+    expect(horizon[2]).toBeGreaterThan(0.7);
+  });
 });

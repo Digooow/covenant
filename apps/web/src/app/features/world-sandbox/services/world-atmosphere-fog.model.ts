@@ -20,6 +20,14 @@ export const ATMOSPHERE_FOG = {
   SUN_SHARPNESS: 3,
   /** A cor do ar é lida logo acima da curva do planeta (rad). */
   HORIZON_LIFT_RAD: 0.012,
+  /**
+   * Quanto o ar limpo pesa na névoa do chão. O planeta tem raio de 60 km, então o horizonte
+   * fica ~10 vezes mais perto que na Terra (4,8 km a 189 m de altura, contra 49 km). Com o ar
+   * já 3,2 vezes mais denso, multiplicar a distância por 3,2 dá no horizonte a mesma névoa do
+   * horizonte da Terra; sem isso o chão perto do horizonte ficava sem névoa e virava uma faixa
+   * lisa verde-oliva colada no céu claro. A neblina do clima não muda (vem da visibilidade).
+   */
+  DISTANCE_SCALE: 3.2,
 } as const;
 
 export type FogVec4 = readonly [number, number, number, number];
@@ -64,7 +72,9 @@ function mixColor(a: AirVec3, b: AirVec3, t: number): FogVec4 {
 /** Fração da névoa no chão que é do clima (cinza) e não do ar limpo (azulado). */
 export function weatherShare(weatherDensity: number): number {
   if (weatherDensity <= 0) return 0;
-  const clear = (ATMOSPHERE_AIR.RAYLEIGH_BETA[1] ?? 0) + ATMOSPHERE_AIR.MIE_EXTINCTION;
+  const clear =
+    ((ATMOSPHERE_AIR.RAYLEIGH_BETA[1] ?? 0) + ATMOSPHERE_AIR.MIE_EXTINCTION) *
+    ATMOSPHERE_FOG.DISTANCE_SCALE;
   return weatherDensity / (weatherDensity + clear);
 }
 
@@ -76,10 +86,11 @@ export function atmosphereFogUniforms(input: AtmosphereFogInput): AtmosphereFogU
   const toward = airColor(height, horizonDirection(sunAzimuth, height), input);
   const away = airColor(height, horizonDirection(sunAzimuth + Math.PI, height), input);
   const beta = ATMOSPHERE_AIR.RAYLEIGH_BETA;
+  const k = ATMOSPHERE_FOG.DISTANCE_SCALE;
   return {
-    extR: [beta[0], beta[1], beta[2], 1 / ATMOSPHERE_AIR.RAYLEIGH_SCALE_M],
+    extR: [beta[0] * k, beta[1] * k, beta[2] * k, 1 / ATMOSPHERE_AIR.RAYLEIGH_SCALE_M],
     extM: [
-      ATMOSPHERE_AIR.MIE_EXTINCTION,
+      ATMOSPHERE_AIR.MIE_EXTINCTION * k,
       1 / ATMOSPHERE_AIR.MIE_SCALE_M,
       Math.max(0, input.weatherDensity),
       1 / ATMOSPHERE_FOG.WEATHER_SCALE_M,

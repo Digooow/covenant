@@ -128,4 +128,36 @@ describe('FarTerrainRing', () => {
     expect(ring.covers(9, 0)).toBe(false);
     dispose();
   });
+
+  it('keeps a tile that left the ring on screen until it is released', () => {
+    const { ring, dispose } = setup(false);
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(Number.POSITIVE_INFINITY);
+    const scene = (ring as unknown as { context: { scene: Scene } }).context.scene;
+    const before = scene.meshes.length;
+    ring.follow({ cx: 4, cz: 0 });
+    expect(ring.count()).toBe(6);
+    expect(scene.meshes).toHaveLength(before);
+    ring.releaseRetired();
+    expect(scene.meshes).toHaveLength(before - 3);
+    dispose();
+  });
+
+  it('lets the outer ring keep a new tile area until its mesh arrives, then hands it over', () => {
+    const { ring, queued, changed, answer, dispose } = setup(true);
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(Number.POSITIVE_INFINITY);
+    expect(ring.covers(5, 0)).toBe(true);
+    ring.follow({ cx: 4, cz: 0 });
+    ring.step(Number.POSITIVE_INFINITY);
+    expect(ring.covers(9, 0)).toBe(false);
+    changed.length = 0;
+    const fresh = queued.find((entry) => entry.tile.cx === 2 && entry.tile.cz === 0);
+    if (!fresh) throw new Error('expected the new tile in the workers');
+    answer(fresh);
+    ring.step(Number.POSITIVE_INFINITY);
+    expect(ring.covers(9, 0)).toBe(true);
+    expect(changed.length).toBeGreaterThan(0);
+    dispose();
+  });
 });

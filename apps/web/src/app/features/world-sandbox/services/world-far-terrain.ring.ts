@@ -19,6 +19,11 @@ import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model
 import type { WorldGenPool } from './world-gen.pool';
 import type { TerrainSurface } from './world-terrain-surface.model';
 import { createTerrainMesh } from './world-terrain-surface.mesh';
+import {
+  RetiredFarTiles,
+  diagnoseFarTiles,
+  disposeFarTileMeshes,
+} from './world-far-terrain.retired';
 
 const FAR_PRIORITY_BASE = 200;
 
@@ -57,6 +62,9 @@ export class FarTerrainRing {
   private readonly tiles = new Map<string, FarTileEntry>();
   private readonly dirty = new Set<string>();
   private readonly ready: ReadyFarTile[] = [];
+  private readonly retired = new RetiredFarTiles();
+  /** Entraram ao andar e sem malha ainda: o anel de fora segue desenhando a área (sem buraco). */
+  private readonly notCovering = new Set<string>();
   private center: ChunkKey | null = null;
   private nextRevision = 0;
   private readonly curvaturePadM: number;
@@ -78,9 +86,13 @@ export class FarTerrainRing {
     if (!this.center) return false;
     const tile = farTileKeyAt(this.level, { cx, cz });
     const radius = this.level.radiusTiles;
-    return (
-      Math.abs(tile.cx - this.center.cx) <= radius && Math.abs(tile.cz - this.center.cz) <= radius
-    );
+    if (
+      Math.abs(tile.cx - this.center.cx) > radius ||
+      Math.abs(tile.cz - this.center.cz) > radius
+    ) {
+      return false;
+    }
+    return this.notCovering.size === 0 || !this.notCovering.has(chunkId(tile));
   };
 
   count(): number {
@@ -101,26 +113,16 @@ export class FarTerrainRing {
     for (const ready of this.ready) waiting.add(ready.id);
     const tiles: { key: ChunkKey; hasMesh: boolean }[] = [];
     for (const [id, tile] of this.tiles) {
+      // Sem malha mas com o anel de fora ainda desenhando a área: não é buraco.
       if (waiting.has(id) || tile.cancelPending)
-        tiles.push({ key: tile.key, hasMesh: !!tile.mesh });
+        tiles.push({ key: tile.key, hasMesh: !!tile.mesh || this.notCovering.has(id) });
     }
     return tiles;
   }
 
   /** Para o relatório: ladrilhos com malha, na lista da câmera e com shader pronto na GPU. */
   diagnose(active: ReadonlySet<AbstractMesh>): FarRingDiagnostics {
-    const result = { meshes: 0, active: 0, ready: 0, error: null as string | null };
-    for (const tile of this.tiles.values()) {
-      const mesh = tile.mesh;
-      if (!mesh) continue;
-      result.meshes += 1;
-      if (active.has(mesh)) result.active += 1;
-      const effect = mesh.subMeshes[0]?.effect;
-      if (effect?.isReady()) result.ready += 1;
-      const error = effect?.getCompilationError();
-      if (error && !result.error) result.error = error;
-    }
-    return result;
+    return diagnoseFarTiles(this.tiles.values(), active);
   }
 
   get tileChunks(): number {
@@ -138,6 +140,7 @@ export class FarTerrainRing {
     const cz = Math.floor(chunk.cz / this.level.tileChunks);
     if (this.center?.cx === cx && this.center.cz === cz) return;
     const next = farTileKeyAt(this.level, chunk);
+    const moving = this.center !== null;
     this.center = next;
     const wanted = new Map(
       chunksAround(next, this.level.radiusTiles).map((key) => [chunkId(key), key]),
@@ -145,9 +148,10 @@ export class FarTerrainRing {
     for (const [id, tile] of this.tiles) {
       if (wanted.has(id)) continue;
       tile.cancelPending?.();
-      tile.mesh?.dispose();
-      tile.impostorMesh?.dispose();
+      tile.cancelPending = null;
+      this.retired.add(tile);
       this.tiles.delete(id);
+      this.notCovering.delete(id);
       this.dirty.delete(id);
       this.notify(tile.key);
     }
@@ -162,7 +166,9 @@ export class FarTerrainRing {
         revision: this.nextRevision,
       });
       this.dirty.add(id);
-      this.notify(key);
+      // Andando, o anel de fora só recorta a área quando a malha nova existir (swapTileMesh).
+      if (moving) this.notCovering.add(id);
+      else this.notify(key);
     }
   }
 
@@ -174,13 +180,19 @@ export class FarTerrainRing {
     return this.rebuildDirtySync(budget);
   }
 
+  /** Descarta os tiles que saíram do anel (o anel de fora já cobre a área deles). */
+  releaseRetired(): void {
+    this.retired.release();
+  }
+
   dispose(): void {
+    this.retired.release();
     for (const tile of this.tiles.values()) {
       tile.cancelPending?.();
-      tile.mesh?.dispose();
-      tile.impostorMesh?.dispose();
+      disposeFarTileMeshes(tile);
     }
     this.tiles.clear();
+    this.notCovering.clear();
     this.dirty.clear();
     this.ready.length = 0;
   }
@@ -299,6 +311,7 @@ export class FarTerrainRing {
         )
       : null;
     previous?.dispose();
+    if (this.notCovering.delete(id)) this.notify(tile.key);
     if (this.context.impostors) {
       tile.impostorMesh = this.context.impostors.sync(
         tile.impostorMesh,

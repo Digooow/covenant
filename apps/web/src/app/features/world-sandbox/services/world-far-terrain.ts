@@ -108,6 +108,11 @@ export function createWorldFarTerrain(
         rebuiltMs += res.durationMs;
       }
       if (rebuiltMs > 0) lastRebuildDurationMs = rebuiltMs;
+      // O que saiu de um anel some quando o anel de fora (que passa a cobrir a área) assentou.
+      rings.forEach((ring, index) => {
+        const outer = rings[index + 1];
+        if (!outer || outer.isSettled()) ring.releaseRetired();
+      });
     },
     markChunkChanged: (chunk) => rings[0]?.markChunkChanged(chunk),
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),

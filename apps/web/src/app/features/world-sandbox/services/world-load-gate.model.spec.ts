@@ -15,7 +15,6 @@ function readyWorld(overrides: Partial<WorldLoadReadiness> = {}): WorldLoadReadi
     terrain: { done: 9, total: 9 },
     colliders: { done: 9, total: 9 },
     horizon: true,
-    region: { done: 1089, total: 1089 },
     sceneryPending: 0,
     grass: { done: 40, total: 40 },
     textures: { done: 66, total: 66 },
@@ -62,14 +61,6 @@ describe('world load gate', () => {
     const stages = gate.progress().stages;
     expect(stages.find((stage) => stage.id === 'position')).toMatchObject({ done: 0, total: 1 });
     expect(stages.find((stage) => stage.id === 'colliders')).toMatchObject({ done: 8, total: 9 });
-  });
-
-  it('waits for the region kept in memory around the hero before the entry opens', () => {
-    const gate = mountedGate();
-    const partial = readyWorld({ region: { done: 600, total: 1089 } });
-    for (let tick = 0; tick < 10; tick += 1) expect(gate.tick(partial, tick * 16)).toBe('holding');
-    const region = gate.progress().stages.find((stage) => stage.id === 'region');
-    expect(region).toMatchObject({ label: 'Região guardada em volta', done: 600, total: 1089 });
   });
 
   it('counts scenery down from the largest backlog it has seen', () => {

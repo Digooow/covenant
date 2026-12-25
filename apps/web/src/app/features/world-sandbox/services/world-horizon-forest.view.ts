@@ -4,7 +4,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
@@ -24,6 +24,7 @@ import {
   createSceneFogCache,
   diffCameraUniforms,
 } from './world-wind.model';
+import { createSingleChannelTexture } from './world-red-texture';
 
 const SHADER_NAME = 'covenantHorizonTree';
 /** Janela de pedaços (lado) em volta do herói onde se sabe se a árvore de verdade já está na tela. */
@@ -103,13 +104,10 @@ interface RealMask {
 /** Textura de pedaços em volta do herói: 1 onde a natureza de verdade já está na tela. */
 function createRealMask(scene: Scene, mat: ShaderMaterial): RealMask {
   const maskData = new Uint8Array(REAL_MASK_SIZE * REAL_MASK_SIZE);
-  const texture = RawTexture.CreateLuminanceTexture(
+  const texture = createSingleChannelTexture(
     maskData,
     REAL_MASK_SIZE,
-    REAL_MASK_SIZE,
     scene,
-    false,
-    false,
     Texture.NEAREST_SAMPLINGMODE,
   );
   const maskWindow = new Vector4(0, 0, REAL_MASK_SIZE, 0);

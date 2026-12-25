@@ -1,6 +1,6 @@
 import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
-import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import type { Scene } from '@babylonjs/core/scene';
@@ -31,6 +31,7 @@ const BYTES_PER_MIB = 1024 * 1024;
 
 interface EngineWithGlInfo {
   readonly isWebGPU?: boolean;
+  readonly getInfo?: () => { readonly renderer?: unknown };
   readonly getCaps?: () => { readonly timerQuery?: unknown };
   readonly captureGPUFrameTime?: (value: boolean) => void;
   readonly getGPUFrameTimeCounter?: () => { readonly current: number };
@@ -49,9 +50,9 @@ export interface WorldPerfProbe {
 }
 
 /** Nome da GPU pela API pública do Babylon (o mesmo valor que ele lê do WebGL ou do WebGPU). */
-function readGpuRenderer(engine: Engine, backend: 'WebGPU' | 'WebGL2'): string {
+function readGpuRenderer(engine: AbstractEngine, backend: 'WebGPU' | 'WebGL2'): string {
   try {
-    const renderer = engine.getInfo().renderer;
+    const renderer = (engine as unknown as EngineWithGlInfo).getInfo?.().renderer;
     return typeof renderer === 'string' && renderer.trim() ? renderer.trim() : backend;
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'UnknownError';
@@ -120,7 +121,7 @@ function readMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'] {
   };
 }
 
-function supportsGpuTimer(engine: Engine, gl: EngineWithGlInfo): boolean {
+function supportsGpuTimer(engine: AbstractEngine, gl: EngineWithGlInfo): boolean {
   return !(
     engine.getRenderingCanvas() === null ||
     (typeof gl.getCaps === 'function' && !gl.getCaps().timerQuery) ||
@@ -129,7 +130,7 @@ function supportsGpuTimer(engine: Engine, gl: EngineWithGlInfo): boolean {
   );
 }
 
-function attachEngineGpuTimer(engine: Engine): EngineInstrumentation | null {
+function attachEngineGpuTimer(engine: AbstractEngine): EngineInstrumentation | null {
   const candidate = new EngineInstrumentation(engine);
   try {
     candidate.captureGPUFrameTime = true;
@@ -214,7 +215,7 @@ function buildSnapshotPayload(
   };
 }
 
-function describeGpu(engine: Engine): {
+function describeGpu(engine: AbstractEngine): {
   readonly backend: 'WebGPU' | 'WebGL2';
   readonly renderer: string;
   readonly gpuTimerSupported: boolean;
@@ -241,7 +242,7 @@ function measureLayers(
 }
 
 export function createWorldPerfProbe(params: {
-  readonly engine: Engine;
+  readonly engine: AbstractEngine;
   readonly scene: Scene;
   readonly readGroundStats: () => WorldStreamerPerfStats | undefined;
   readonly readNetworkMetrics: () => WorldPerfNetworkMetrics | undefined;

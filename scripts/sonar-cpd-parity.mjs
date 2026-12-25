@@ -6,7 +6,11 @@ export const SONAR_CPD_MIN_LINES = 10;
 export const SONAR_CPD_MIN_TOKENS = 100;
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.angular']);
-const DEFAULT_EXCLUDED_PREFIXES = ['apps/api/prisma/migrations/', 'apps/web/public/assets/draco/'];
+const DEFAULT_EXCLUDED_PREFIXES = [
+  'apps/api/prisma/migrations/',
+  'apps/web/public/assets/draco/',
+  'apps/web/public/assets/babylon-webgpu/',
+];
 const DEFAULT_EXCLUDED_SUFFIXES = ['.spec.ts', '.e2e-spec.ts'];
 const SOURCE_EXTENSION_REGEX = /\.(?:ts|js|mjs|cjs)$/;
 const GLOB_DEEP_DIR_TOKEN = '\0GLOB_DEEP_DIR\0';

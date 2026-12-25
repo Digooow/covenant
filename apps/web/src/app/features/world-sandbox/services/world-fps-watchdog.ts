@@ -1,4 +1,4 @@
-import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Scene } from '@babylonjs/core/scene';
 
 export const WORLD_WATCHDOG_RULES = {
@@ -122,7 +122,7 @@ export function createWorldFpsWatchdog(options: WorldFpsWatchdogOptions): WorldF
  * natureza e rebaixaria o tier (remontando tudo) antes de o jogador entrar.
  */
 export function attachWorldFpsWatchdog(
-  engine: Engine,
+  engine: AbstractEngine,
   scene: Scene,
   onAutoDowngrade?: () => void,
   load?: { readonly gate: { readonly holding: () => boolean } },

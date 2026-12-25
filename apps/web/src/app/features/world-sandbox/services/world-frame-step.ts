@@ -1,4 +1,4 @@
-import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import {
@@ -140,7 +140,7 @@ export function publishRestingPresence(
 }
 
 export interface WorldFrameParts {
-  readonly engine: Engine;
+  readonly engine: AbstractEngine;
   readonly scene: Scene;
   readonly sync: WorldSyncPort;
   readonly layout: WorldMapLayout;

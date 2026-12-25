@@ -1,3 +1,4 @@
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Scene } from '@babylonjs/core/scene';
 import {
@@ -10,11 +11,18 @@ import type {
   LocalAvatarFrame,
   WorldSandboxSceneController,
 } from '../../../core/engine-ports/world-sandbox.port';
+import {
+  type WorldBackendChoice,
+  createWebGpuWorldEngine,
+  readWorldBackendChoice,
+  shouldTryWebGpu,
+  worldEngineSettings,
+} from './world-engine-backend';
 import type { WorldFrameParts } from './world-frame-step';
 import { type WorldPerfProbe, createWorldPerfProbe } from './world-perf-probe';
 
 export interface WorldMountCleanupHandles {
-  readonly engine: Engine;
+  readonly engine: AbstractEngine;
   readonly scene: Scene;
   world:
     | (Pick<WorldFrameParts, 'remotes' | 'ground' | 'character' | 'local'> & {
@@ -38,9 +46,19 @@ const MAX_HARDWARE_DPR: Readonly<Record<'lite' | 'balanced' | 'ultra', number>> 
   ultra: 2,
 };
 
+type WorldTier = 'lite' | 'balanced' | 'ultra';
+
+/** Resolução interna do canvas pelo nível (mesma regra no WebGL2 e no WebGPU). */
+export function applyWorldHardwareScaling(engine: AbstractEngine, tier: WorldTier): void {
+  engine.setHardwareScalingLevel(
+    1 / Math.min(globalThis.devicePixelRatio || 1, MAX_HARDWARE_DPR[tier]),
+  );
+}
+
+/** Motor WebGL2 (o de sempre, e a reserva quando o WebGPU não está disponível). */
 export function createWorldEngine(
   canvas: HTMLCanvasElement,
-  tier: 'lite' | 'balanced' | 'ultra',
+  tier: WorldTier,
   engineCtor: new (
     canvas: HTMLCanvasElement,
     antialias?: boolean,
@@ -48,17 +66,40 @@ export function createWorldEngine(
   ) => Engine,
   coarsePointer = false,
 ): Engine {
-  const highPerf = !coarsePointer && tier !== 'lite';
-  const engine = new engineCtor(canvas, tier !== 'lite', {
+  const settings = worldEngineSettings(tier, coarsePointer);
+  const engine = new engineCtor(canvas, settings.antialias, {
     preserveDrawingBuffer: false,
     stencil: false,
     audioEngine: false,
-    powerPreference: highPerf ? 'high-performance' : 'default',
+    powerPreference: settings.powerPreference,
   });
-  engine.setHardwareScalingLevel(
-    1 / Math.min(globalThis.devicePixelRatio || 1, MAX_HARDWARE_DPR[tier]),
-  );
+  applyWorldHardwareScaling(engine, tier);
   return engine;
+}
+
+export interface WorldEngineFactoryDeps {
+  readonly choice?: WorldBackendChoice;
+  readonly createWebGpu?: typeof createWebGpuWorldEngine;
+}
+
+/** WebGPU quando o navegador e a placa têm; senão, o WebGL2. */
+export async function createWorldEngineAsync(
+  canvas: HTMLCanvasElement,
+  tier: WorldTier,
+  engineCtor: Parameters<typeof createWorldEngine>[2],
+  coarsePointer = false,
+  deps: WorldEngineFactoryDeps = {},
+): Promise<AbstractEngine> {
+  const choice = deps.choice ?? readWorldBackendChoice(globalThis.location?.search);
+  if (shouldTryWebGpu(choice, globalThis.navigator)) {
+    const settings = worldEngineSettings(tier, coarsePointer);
+    const gpu = await (deps.createWebGpu ?? createWebGpuWorldEngine)(canvas, settings);
+    if (gpu) {
+      applyWorldHardwareScaling(gpu, tier);
+      return gpu;
+    }
+  }
+  return createWorldEngine(canvas, tier, engineCtor, coarsePointer);
 }
 
 export function disposeWorldMountResources(handles: WorldMountCleanupHandles): void {
@@ -79,7 +120,10 @@ export function disposeWorldMountResources(handles: WorldMountCleanupHandles): v
   handles.engine.dispose();
 }
 
-export function createMountCleanupHandles(engine: Engine, scene: Scene): WorldMountCleanupHandles {
+export function createMountCleanupHandles(
+  engine: AbstractEngine,
+  scene: Scene,
+): WorldMountCleanupHandles {
   return {
     engine,
     scene,

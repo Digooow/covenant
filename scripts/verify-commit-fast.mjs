@@ -70,7 +70,8 @@ export function isParityTrackedFile(rel) {
   if (
     normalized.startsWith('apps/api/prisma/migrations/') ||
     normalized.startsWith('apps/web/public/assets/draco/') ||
-    normalized.startsWith('apps/web/public/assets/havok/')
+    normalized.startsWith('apps/web/public/assets/havok/') ||
+    normalized.startsWith('apps/web/public/assets/babylon-webgpu/')
   ) {
     return false;
   }

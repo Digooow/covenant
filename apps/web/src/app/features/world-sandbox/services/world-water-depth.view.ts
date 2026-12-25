@@ -1,4 +1,4 @@
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
@@ -12,6 +12,7 @@ import {
   waterGridOrigin,
 } from './world-water-depth.model';
 import type { WaterDepthJob, WaterDepthResult } from './world-water-depth.worker';
+import { createSingleChannelTexture } from './world-red-texture';
 
 /**
  * Texturas da profundidade da água (MEL-72): a grade fina e a larga seguem o jogador e são
@@ -49,13 +50,10 @@ export interface WaterDepthTextures {
 
 function grayTexture(scene: Scene, grid: WaterDepthGrid, name: string, fill: number): RawTexture {
   const data = new Uint8Array(grid.cells * grid.cells).fill(fill);
-  const texture = RawTexture.CreateLuminanceTexture(
+  const texture = createSingleChannelTexture(
     data,
     grid.cells,
-    grid.cells,
     scene,
-    false,
-    false,
     Texture.BILINEAR_SAMPLINGMODE,
   );
   texture.name = name;

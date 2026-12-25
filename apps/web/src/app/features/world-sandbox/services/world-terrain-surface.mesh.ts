@@ -20,14 +20,16 @@ export function createTerrainMesh(
 ): Mesh {
   const mesh = new Mesh(name, scene);
   mesh.doNotSyncBoundingInfo = true;
+  // Posições primeiro: no WebGPU o Babylon percorre as submalhas a cada buffer novo, e elas só
+  // existem depois das posições (com outro buffer antes, a montagem do mundo quebrava).
+  mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
+  mesh.setIndices(surface.indices, null, false, true);
   mesh.setVerticesData(VertexBuffer.NormalKind, surface.normals, false, 3);
   for (let group = 0; group < TERRAIN_SPLAT_ATTRIBUTES.length; group += 1) {
     const attribute = TERRAIN_SPLAT_ATTRIBUTES[group];
     const data = surface.splat[group];
     if (attribute && data) mesh.setVerticesData(attribute.name, data, false, SPLAT_STRIDE);
   }
-  mesh.setIndices(surface.indices, null, false, true);
-  mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
   if (surface.bounds) {
     const { min, max } = surface.bounds;
     mesh.setBoundingInfo(

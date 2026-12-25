@@ -1,3 +1,4 @@
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { type CharacterKitLook, getWorldMapLayout } from '@covenant/shared';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -49,7 +50,7 @@ import {
   attachWorldPerfProbe,
   buildWorldSceneController,
   createMountCleanupHandles,
-  createWorldEngine,
+  createWorldEngineAsync,
   disposeWorldMountResources,
 } from './world-mount-lifecycle';
 
@@ -87,7 +88,10 @@ interface AssembledWorld extends WorldFrameParts {
 }
 
 export interface WorldSandboxMountDeps {
-  readonly createEngine?: (canvas: HTMLCanvasElement, options: WorldSandboxSceneOptions) => Engine;
+  readonly createEngine?: (
+    canvas: HTMLCanvasElement,
+    options: WorldSandboxSceneOptions,
+  ) => AbstractEngine;
   readonly enablePhysics?: (scene: Scene) => Promise<void>;
   readonly createGround?: typeof createWorldGround;
   readonly createCharacter?: (
@@ -133,7 +137,7 @@ async function loadHeroAndNature(input: HeroAndNatureDeps): Promise<LocalAvatarS
 
 async function assembleWorld(
   options: WorldSandboxSceneOptions,
-  engine: Engine,
+  engine: AbstractEngine,
   scene: Scene,
   gate: WorldLoadGate,
   deps: WorldSandboxMountDeps = {},
@@ -209,7 +213,7 @@ function createWorldLoad(
   };
 }
 
-function createWorldScene(engine: Engine): Scene {
+function createWorldScene(engine: AbstractEngine): Scene {
   try {
     return new Scene(engine);
   } catch (error) {
@@ -239,7 +243,7 @@ export async function mountWorldSandboxScene(
   const { canvas, sync } = options;
   const engine = deps.createEngine
     ? deps.createEngine(canvas, options)
-    : createWorldEngine(canvas, options.tier, Engine, options.coarsePointer);
+    : await createWorldEngineAsync(canvas, options.tier, Engine, options.coarsePointer);
   const scene = createWorldScene(engine);
   scene.skipPointerMovePicking = true;
   const handles = createMountCleanupHandles(engine, scene);

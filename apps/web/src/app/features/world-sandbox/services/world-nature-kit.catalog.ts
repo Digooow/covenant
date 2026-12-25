@@ -5,7 +5,7 @@ import type { SceneryKind } from './world-scenery.model';
 
 const NATURE_MODELS_DIR = '/assets/game/models/env/nature';
 const TREE_MODELS_DIR = '/assets/game/models/env/arvores';
-const PLANT_MODELS_DIR = '/assets/game/models/env/plantas';
+export const PLANT_MODELS_DIR = '/assets/game/models/env/plantas';
 export const TREE_LEAF_SUFFIX = '_folhas';
 
 export interface NatureModel {

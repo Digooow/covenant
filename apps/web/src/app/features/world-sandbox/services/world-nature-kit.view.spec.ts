@@ -136,6 +136,14 @@ describe('Nature kit', () => {
       ]),
     );
     expect(ultraUrls).not.toContain(tree('balanced'));
+    // Plantas pequenas de longe são cartazes assados: o -far delas nem é baixado.
+    const plant = (tier: string) =>
+      `/assets/game/models/env/plantas/env_planta_capimAlto-tufo-capim-alto-${tier}.glb`;
+    expect(ultraUrls).toContain(plant(TREE_FILE_TIER_BY_DETAIL.ultra.meio));
+    if (TREE_FILE_TIER_BY_DETAIL.ultra.longe !== TREE_FILE_TIER_BY_DETAIL.ultra.meio) {
+      expect(ultraUrls).not.toContain(plant(TREE_FILE_TIER_BY_DETAIL.ultra.longe));
+      expect(ultraKit.lod?.tallGrass[0]?.name).toMatch(/-cartaz$/);
+    }
     expect(ultraKit.close?.tree[0]).not.toBe(ultraKit.tree[0]);
     expect(ultraKit.lod?.tree[0]).not.toBe(ultraKit.tree[0]);
     expect(ultraKit.meioMaxRing).toBe(1);

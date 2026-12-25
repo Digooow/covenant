@@ -20,6 +20,7 @@ import { attachPlanetCurvature } from './world-curvature.model';
 import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { attachPlantBend } from './world-plant-bend.plugin';
+import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
 import {
   FOLIAGE_BY_MATERIAL,
   NATURE_KIT_CATALOG,
@@ -28,7 +29,7 @@ import {
   natureModelUrl,
 } from './world-nature-kit.catalog';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
-import { MEIO_MAX_RING, type TreeFileTier } from './world-scenery-detail.model';
+import { MEIO_MAX_RING, type SceneryDetail, type TreeFileTier } from './world-scenery-detail.model';
 import { distinctTreeSlots, weightedTreeSlots } from './world-tree-age.model';
 import {
   type FoliageLook,
@@ -99,13 +100,18 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
   );
 }
 
-function brighten(material: Material | null, model: NatureModel): void {
-  if (!(material instanceof PBRMaterial)) return;
+/** Mesmo acabamento das plantas do Tripo: luz direta, brilho da própria cor e curvatura. */
+function dressNatureLook(material: PBRMaterial): void {
   material.backFaceCulling = false;
   material.environmentIntensity = 0;
   material.directIntensity = NATURE_LOOK.DIRECT_INTENSITY;
   markNatureGlow(material, color3FromHexInt(NATURE_LOOK.EMISSIVE));
   material.emissiveTexture = material.albedoTexture;
+}
+
+function brighten(material: Material | null, model: NatureModel): void {
+  if (!(material instanceof PBRMaterial)) return;
+  dressNatureLook(material);
   attachNatureReveal(material);
   if (model.bends) attachPlantBend(material, model.heightM);
   attachPlanetCurvature(material);
@@ -200,6 +206,29 @@ function proceduralTreeLists(
   );
 }
 
+/**
+ * Plantas pequenas de longe viram cartazes assados (ver `world-plant-cards.view.ts`): o arquivo
+ * `-far` delas nem é baixado, e o cartaz ocupa o lugar dele no grupo de longe.
+ */
+function plantCardPlan(byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>): {
+  readonly replaces: (fileTier: TreeFileTier, model: NatureModel) => boolean;
+  readonly addTo: (scene: Scene, loaded: Map<TreeFileTier, Map<NatureModel, Mesh>>) => void;
+} {
+  const cardTier = byDetail.longe === byDetail.meio ? null : byDetail.longe;
+  const models = cardTier ? plantCardModels() : new Set<NatureModel>();
+  return {
+    replaces: (fileTier, model) => fileTier === cardTier && models.has(model),
+    addTo: (scene, loaded) => {
+      if (!cardTier) return;
+      const templates = createPlantCardTemplates(scene, models, (material) => {
+        dressNatureLook(material);
+        attachPlanetCurvature(material);
+      });
+      for (const [model, card] of templates) loaded.get(cardTier)?.set(model, card);
+    },
+  };
+}
+
 /** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */
 export async function loadNatureKit(
   scene: Scene,
@@ -215,9 +244,11 @@ export async function loadNatureKit(
   const byDetail = treeFilesByDetail(tier, full);
   const fileTiers = [...new Set([tier, byDetail.perto, byDetail.meio, byDetail.longe])];
   const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
+  const cards = plantCardPlan(byDetail);
   const jobs = [...loaded].flatMap(([fileTier, meshes]) =>
     models
       .filter((model) => fileTier === tier || model.painted || model.tiered)
+      .filter((model) => !cards.replaces(fileTier, model))
       .map(async (model) =>
         meshes.set(model, await loadTemplate(scene, model, [fileTier, loadContainer])),
       ),
@@ -227,6 +258,7 @@ export async function loadNatureKit(
     for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
   }
+  cards.addTo(scene, loaded);
   const treeTiers = [...new Set([byDetail.perto, byDetail.meio, byDetail.longe])];
   const trees = procedural ? proceduralTreeLists(scene, treeTiers, procedural.look) : null;
   const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;

@@ -44,5 +44,8 @@ export function createTerrainMesh(
   mesh.isPickable = false;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   mesh.freezeWorldMatrix();
+  // A placa de vídeo já recebeu tudo e ninguém lê os vértices do chão de volta (física usa o
+  // campo de alturas, perda de contexto remonta a cena): solta a cópia na memória do navegador.
+  mesh.geometry?.clearCachedData();
   return mesh;
 }

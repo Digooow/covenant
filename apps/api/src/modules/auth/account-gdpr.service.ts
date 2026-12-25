@@ -184,6 +184,8 @@ export class AccountGdprService {
       await this.accountRepository.findUnpublishedBookContentKeysByAccount(
         accountId,
       );
+    const characterIds =
+      await this.accountRepository.findCharacterIdsByAccount(accountId);
     const deleted = await this.accountRepository.deleteAccountById(accountId);
     if (!deleted) {
       throw new UnauthorizedException('Conta não encontrada.');
@@ -196,7 +198,9 @@ export class AccountGdprService {
       await this.sessionService.revokeAllForAccount(accountId);
     });
     await this.runCleanupStep('redis', () =>
-      this.redis.delKeys(...this.accountRedisKeys(accountId, rawRefreshToken)),
+      this.redis.delKeys(
+        ...this.accountRedisKeys(accountId, characterIds, rawRefreshToken),
+      ),
     );
     await this.runCleanupStep('s3', () => this.deleteBookObjects(bookKeys));
     await this.auditTrail?.record({
@@ -231,9 +235,10 @@ export class AccountGdprService {
     }
   }
 
-  /** Tudo que fica no Redis com o id da conta, fora das sessões. */
+  /** Tudo que fica no Redis com o id da conta ou de seus personagens, fora as sessões. */
   private accountRedisKeys(
     accountId: string,
+    characterIds: readonly string[],
     rawRefreshToken?: string,
   ): string[] {
     const now = Date.now();
@@ -245,7 +250,7 @@ export class AccountGdprService {
       mfaFailKey(accountId),
       accountDeleteFailKey(accountId),
       combatMatchKey(accountId),
-      craftPendingKey(accountId),
+      ...characterIds.map((characterId) => craftPendingKey(characterId)),
       // O orçamento do Devkit vive 24 h: a chave de ontem ainda pode existir.
       devkitBudgetKey(accountId, new Date(now)),
       devkitBudgetKey(accountId, new Date(now - DAY_MS)),

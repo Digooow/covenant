@@ -1,4 +1,5 @@
 import { CRAFT_SOCKET_EVENTS } from '@covenant/shared';
+import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldSyncSocket } from '../world/world-sync.gateway';
 import { CRAFT_EVENTS_PER_WINDOW, CraftingGateway } from './crafting.gateway';
 import type { CraftingService } from './crafting.service';
@@ -26,8 +27,12 @@ function createHarness() {
     }),
     cancel: jest.fn().mockResolvedValue(true),
   };
-  const gateway = new CraftingGateway(crafting as unknown as CraftingService);
-  return { crafting, gateway };
+  const logger = { emitEvent: jest.fn() };
+  const gateway = new CraftingGateway(
+    crafting as unknown as CraftingService,
+    logger as unknown as StructuredLoggerService,
+  );
+  return { crafting, logger, gateway };
 }
 
 const asSocket = (socket: ReturnType<typeof createSocket>) =>
@@ -66,28 +71,47 @@ describe('CraftingGateway', () => {
   });
 
   it('cancela e responde craft:cancelled', async () => {
-    const { gateway } = createHarness();
+    const { crafting, gateway } = createHarness();
     const socket = createSocket();
     await gateway.handleCancel(asSocket(socket), { characterId: CHARACTER_ID });
+    expect(crafting.cancel).toHaveBeenCalledWith(
+      { connectionId: 'socket-1', accountId: ACCOUNT_ID },
+      { characterId: CHARACTER_ID },
+    );
     expect(socket.emit).toHaveBeenCalledWith(CRAFT_SOCKET_EVENTS.CANCELLED, {
       cancelled: true,
     });
   });
 
-  it('ignora socket sem sessão e corpo inválido', async () => {
+  it('emite craft:error tipado em socket sem sessão e corpo inválido', async () => {
     const { crafting, gateway } = createHarness();
-    await gateway.handleStart(asSocket(createSocket(false)), {
+    const anon = createSocket(false);
+    const badStart = createSocket();
+    const badCancel = createSocket();
+    await gateway.handleStart(asSocket(anon), {
       characterId: CHARACTER_ID,
       recipeId: 'tabua',
       times: 1,
     });
-    await gateway.handleStart(asSocket(createSocket()), { recipeId: 'tabua' });
-    await gateway.handleCancel(asSocket(createSocket()), {});
+    await gateway.handleStart(asSocket(badStart), { recipeId: 'tabua' });
+    await gateway.handleCancel(asSocket(badCancel), {});
     expect(crafting.start).not.toHaveBeenCalled();
     expect(crafting.cancel).not.toHaveBeenCalled();
+    expect(anon.emit).toHaveBeenCalledWith(
+      CRAFT_SOCKET_EVENTS.ERROR,
+      expect.objectContaining({ code: 'unauthenticated' }),
+    );
+    expect(badStart.emit).toHaveBeenCalledWith(
+      CRAFT_SOCKET_EVENTS.ERROR,
+      expect.objectContaining({ code: 'invalid_request' }),
+    );
+    expect(badCancel.emit).toHaveBeenCalledWith(
+      CRAFT_SOCKET_EVENTS.ERROR,
+      expect.objectContaining({ code: 'invalid_request' }),
+    );
   });
 
-  it('ignora pedidos acima do orçamento até o socket sair', async () => {
+  it('emite rate_limited acima do orçamento e libera quando o socket sai', async () => {
     const { crafting, gateway } = createHarness();
     const socket = createSocket();
     const body = { characterId: CHARACTER_ID };
@@ -95,8 +119,32 @@ describe('CraftingGateway', () => {
       await gateway.handleCollect(asSocket(socket), body);
     }
     expect(crafting.collect).toHaveBeenCalledTimes(CRAFT_EVENTS_PER_WINDOW);
+    expect(socket.emit).toHaveBeenLastCalledWith(
+      CRAFT_SOCKET_EVENTS.ERROR,
+      expect.objectContaining({ code: 'rate_limited' }),
+    );
     gateway.handleDisconnect(asSocket(socket));
     await gateway.handleCollect(asSocket(socket), body);
     expect(crafting.collect).toHaveBeenCalledTimes(CRAFT_EVENTS_PER_WINDOW + 1);
+  });
+
+  it('loga erro estruturado e emite unavailable quando o serviço lança exceção', async () => {
+    const { crafting, logger, gateway } = createHarness();
+    const socket = createSocket();
+    crafting.collect.mockRejectedValueOnce(new Error('postgres timeout'));
+    await gateway.handleCollect(asSocket(socket), {
+      characterId: CHARACTER_ID,
+    });
+    expect(logger.emitEvent).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('postgres timeout'),
+      expect.objectContaining({
+        errorCode: 'CRAFT_GATEWAY_HANDLER_FAILED',
+      }),
+    );
+    expect(socket.emit).toHaveBeenCalledWith(
+      CRAFT_SOCKET_EVENTS.ERROR,
+      expect.objectContaining({ code: 'unavailable' }),
+    );
   });
 });

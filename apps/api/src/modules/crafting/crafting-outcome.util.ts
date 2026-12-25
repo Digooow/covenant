@@ -21,6 +21,10 @@ const CRAFT_ERROR_MESSAGES: Readonly<Record<CraftErrorCode, string>> = {
   nothing_pending: 'Nenhuma criação em andamento.',
   not_ready: 'A criação ainda não terminou.',
   conflict: 'A mochila mudou durante a criação. Tente buscar de novo.',
+  invalid_request: 'Pedido de criação inválido.',
+  rate_limited: 'Muitos pedidos de criação em sequência. Aguarde um instante.',
+  unauthenticated: 'Entre na conta antes de usar a criação.',
+  unavailable: 'Criação indisponível no momento. Tente novamente.',
 };
 
 export type CraftResult<T> =
@@ -31,11 +35,12 @@ export function craftOk<T>(value: T): CraftResult<T> {
   return { kind: 'ok', value };
 }
 
+export function craftError(code: CraftErrorCode): CraftError {
+  return { code, message: CRAFT_ERROR_MESSAGES[code] };
+}
+
 export function craftFailure<T>(code: CraftErrorCode): CraftResult<T> {
-  return {
-    kind: 'error',
-    error: { code, message: CRAFT_ERROR_MESSAGES[code] },
-  };
+  return { kind: 'error', error: craftError(code) };
 }
 
 const RANDOM_RESOLUTION = 1_000_000;

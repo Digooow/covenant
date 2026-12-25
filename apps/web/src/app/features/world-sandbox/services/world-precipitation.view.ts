@@ -130,6 +130,7 @@ export interface WorldPrecipitation {
   readonly rain: Mesh;
   readonly snow: Mesh;
   readonly update: (frame: PrecipitationFrame) => void;
+  readonly dispose: () => void;
 }
 
 function updateLayer(
@@ -168,6 +169,12 @@ export function createWorldPrecipitation(scene: Scene, tier: HardwareTier): Worl
       wind.set(frame.windX, frame.windZ);
       updateLayer(rain, 'RAIN', precipitationAmount('RAIN', frame.rainMmH), frame, wind);
       updateLayer(snow, 'SNOW', precipitationAmount('SNOW', frame.snowCmH), frame, wind);
+    },
+    dispose: () => {
+      rain.mesh.dispose(false, false);
+      rain.material.dispose();
+      snow.mesh.dispose(false, false);
+      snow.material.dispose();
     },
   };
 }

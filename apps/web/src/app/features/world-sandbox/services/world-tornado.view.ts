@@ -40,6 +40,7 @@ export interface TornadoFrame {
 export interface WorldTornadoes {
   readonly funnels: readonly Mesh[];
   readonly update: (frame: TornadoFrame) => void;
+  readonly dispose: () => void;
 }
 
 interface Funnel {
@@ -102,6 +103,12 @@ export function createWorldTornadoes(scene: Scene, layout: WorldMapLayout): Worl
         funnel.material.setFloat('strength', funnel.strength);
         funnel.material.setFloat('light', frame.light);
       });
+    },
+    dispose: () => {
+      for (const funnel of funnels) {
+        funnel.mesh.dispose(false, false);
+        funnel.material.dispose();
+      }
     },
   };
 }

@@ -49,6 +49,7 @@ export interface WorldSkyEffects {
   readonly update: (frame: SkyEffectsFrame) => void;
   /** Neblina do clima no último quadro, para a névoa da atmosfera. */
   readonly weather: () => WeatherFog;
+  readonly dispose: () => void;
 }
 
 function cameraRight(scene: Scene, out: Vector3): Vector3 {
@@ -95,6 +96,10 @@ export function createWorldSkyEffects(
       };
       const hemi = scene.getLightByName('world-hemi') as HemisphericLight | null;
       if (hemi) hemi.intensity = light.fillIntensity + target.flash * SKY_EFFECTS.FLASH_FILL;
+    },
+    dispose: () => {
+      precipitation.dispose();
+      tornadoes.dispose();
     },
   };
 }

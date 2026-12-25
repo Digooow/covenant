@@ -42,7 +42,9 @@ import {
 import { WorldConnectionSlotTracker } from './world-sync-connection.util';
 import {
   createWorldSyncHandshakeMiddleware,
+  logWorldSyncHandlerFailure,
   logWorldSyncHandshakeFailure,
+  runGuardedWorldEvent,
 } from './world-sync-handshake.util';
 import {
   SerializedTaskQueue,
@@ -141,8 +143,11 @@ export class WorldSyncGateway
   async handleDisconnect(client: WorldSyncSocket): Promise<void> {
     this.slots.release(client.id);
     this.joinLimiter.release(client.id);
-    const left = await this.worldSync.leave(client.id);
-    this.announceLeft(left);
+    try {
+      this.announceLeft(await this.worldSync.leave(client.id));
+    } catch (error) {
+      logWorldSyncHandlerFailure(this.logger, 'disconnect', error);
+    }
   }
 
   /**
@@ -151,72 +156,101 @@ export class WorldSyncGateway
    * orçamento o join é ignorado, como move/teleport limitados.
    */
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.JOIN)
-  async handleJoin(
+  handleJoin(
     @ConnectedSocket() client: WorldSyncSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
     if (!this.joinLimiter.tryConsume(client.id, Date.now())) {
-      return;
+      return Promise.resolve();
     }
-    await this.joinQueue.run(client.id, () => this.joinMap(client, body));
+    return runGuardedWorldEvent(
+      this.logger,
+      client,
+      WORLD_SYNC_SOCKET_EVENTS.JOIN,
+      () => this.joinQueue.run(client.id, () => this.joinMap(client, body)),
+    );
   }
 
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.MOVE)
-  async handleMove(
+  handleMove(
     @ConnectedSocket() client: WorldSyncSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
     const parsed = WorldMoveIntentSchema.safeParse(body);
-    if (!parsed.success) return;
-    const outcome = await this.worldSync.move(
-      client.id,
-      parsed.data,
-      Date.now(),
+    if (!parsed.success) return Promise.resolve();
+    return runGuardedWorldEvent(
+      this.logger,
+      client,
+      WORLD_SYNC_SOCKET_EVENTS.MOVE,
+      async () => {
+        const outcome = await this.worldSync.move(
+          client.id,
+          parsed.data,
+          Date.now(),
+        );
+        if (outcome.kind === 'ignored') return;
+        client
+          .to(buildMapRoom(outcome.state.mapId))
+          .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
+        if (outcome.correction) {
+          client.emit(
+            WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED,
+            outcome.correction,
+          );
+        }
+      },
     );
-    if (outcome.kind === 'ignored') return;
-    client
-      .to(buildMapRoom(outcome.state.mapId))
-      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
-    if (outcome.correction) {
-      client.emit(WORLD_SYNC_SOCKET_EVENTS.MOVE_CORRECTED, outcome.correction);
-    }
   }
 
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.TELEPORT)
-  async handleTeleport(
+  handleTeleport(
     @ConnectedSocket() client: WorldSyncSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
     const parsed = WorldTeleportRequestSchema.safeParse(body);
-    if (!parsed.success) return;
-    const outcome = await this.worldSync.teleport(
-      client.id,
-      parsed.data,
-      Date.now(),
+    if (!parsed.success) return Promise.resolve();
+    return runGuardedWorldEvent(
+      this.logger,
+      client,
+      WORLD_SYNC_SOCKET_EVENTS.TELEPORT,
+      async () => {
+        const outcome = await this.worldSync.teleport(
+          client.id,
+          parsed.data,
+          Date.now(),
+        );
+        if (outcome.kind === 'ignored') return;
+        client
+          .to(buildMapRoom(outcome.state.mapId))
+          .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
+        client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
+      },
     );
-    if (outcome.kind === 'ignored') return;
-    client
-      .to(buildMapRoom(outcome.state.mapId))
-      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_STATE, outcome.state);
-    client.emit(WORLD_SYNC_SOCKET_EVENTS.TELEPORTED, outcome.arrival);
   }
 
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.APPEARANCE_UPDATE)
-  async handleAppearance(
+  handleAppearance(
     @ConnectedSocket() client: WorldSyncSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
     const parsed = WorldAppearanceUpdateSchema.safeParse(body);
-    if (!parsed.success) return;
-    const update = await this.worldSync.updateAppearance(
-      client.id,
-      parsed.data,
-      Date.now(),
+    if (!parsed.success) return Promise.resolve();
+    return runGuardedWorldEvent(
+      this.logger,
+      client,
+      WORLD_SYNC_SOCKET_EVENTS.APPEARANCE_UPDATE,
+      async () => {
+        const update = await this.worldSync.updateAppearance(
+          client.id,
+          parsed.data,
+          Date.now(),
+        );
+        if (!update) return;
+        client
+          .to(buildMapRoom(update.mapId))
+          .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_APPEARANCE, update);
+      },
     );
-    if (!update) return;
-    client
-      .to(buildMapRoom(update.mapId))
-      .emit(WORLD_SYNC_SOCKET_EVENTS.AVATAR_APPEARANCE, update);
   }
 
   @SubscribeMessage(WORLD_SYNC_SOCKET_EVENTS.PING)

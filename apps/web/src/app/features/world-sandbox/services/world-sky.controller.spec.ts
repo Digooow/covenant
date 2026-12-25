@@ -110,4 +110,28 @@ describe('attachWorldSky', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('descarta todas as camadas do céu ao chamar dispose (MEL-75)', () => {
+    const { engine, scene, sky } = setup('2026-12-21T15:13:00Z');
+    const names = [
+      'world-sky-real',
+      'world-sky-stars',
+      'world-sky-moon',
+      'world-rain',
+      'world-snow',
+      'world-tornado-0',
+      'world-clouds',
+    ];
+    for (const name of names) {
+      expect(scene.getMeshByName(name), `${name} deve existir`).not.toBeNull();
+    }
+    const meshes = names.map((name) => scene.getMeshByName(name));
+    sky.dispose();
+    sky.dispose();
+    for (const mesh of meshes) {
+      expect(mesh?.isDisposed(), `${mesh?.name} deve ser descartada`).toBe(true);
+    }
+    scene.dispose();
+    engine.dispose();
+  });
 });

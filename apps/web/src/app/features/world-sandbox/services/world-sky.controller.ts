@@ -222,6 +222,15 @@ function drawSky(
   });
 }
 
+function disposeSkyLayers(layers: SkyLayers): void {
+  layers.effects.dispose();
+  layers.moon.dispose();
+  layers.stars.dispose();
+  layers.clouds.dispose();
+  layers.dome.dispose();
+  layers.atmosphere.dispose();
+}
+
 export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
   const { scene, layout } = options;
   const clock = options.clock ?? (() => Date.now());
@@ -272,13 +281,17 @@ export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
     });
   });
 
+  let disposed = false;
+  let disposeObserver: ReturnType<typeof scene.onDisposeObservable.addOnce> = null;
   const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
     scene.onBeforeRenderObservable.remove(observer);
+    scene.onDisposeObservable.remove(disposeObserver);
     feed.dispose();
-    layers.atmosphere.dispose();
-    layers.clouds.dispose();
+    disposeSkyLayers(layers);
     setRealWind(scene, null);
   };
-  scene.onDisposeObservable.addOnce(dispose);
+  disposeObserver = scene.onDisposeObservable.addOnce(dispose);
   return { dispose };
 }

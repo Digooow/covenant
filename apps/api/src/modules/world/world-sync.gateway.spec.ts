@@ -438,4 +438,38 @@ describe('WorldSyncGateway (/ws/world-sync)', () => {
     await gateway.handleJoin(typed, { mapId: 'porto-alvor' });
     expect(sync.join).toHaveBeenCalledTimes(MAX_WORLD_JOINS_PER_WINDOW + 1);
   });
+
+  it('logs structured error and emits SYNC_UNAVAILABLE when handlers throw', async () => {
+    const { gateway, sync, logger } = createGateway(ACCOUNT);
+    const { socket, typed } = createSocket({ cookie: 'c=1' });
+    socket.data['account'] = ACCOUNT;
+
+    sync.move.mockRejectedValueOnce(new Error('redis timeout'));
+    await gateway.handleMove(typed, {
+      mapId: 'porto-alvor',
+      seq: 1,
+      position: { x: 0, y: 0, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+      yawRad: 0,
+      locomotion: 'idle',
+    });
+    expect(logger.emitEvent).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('redis timeout'),
+      expect.objectContaining({ errorCode: 'WORLD_SYNC_HANDLER_FAILED' }),
+    );
+    expect(socket.emit).toHaveBeenCalledWith(
+      WORLD_SYNC_SOCKET_EVENTS.SYNC_ERROR,
+      { code: 'SYNC_UNAVAILABLE' },
+    );
+
+    logger.emitEvent.mockClear();
+    sync.leave.mockRejectedValueOnce(new Error('leave failed'));
+    await expect(gateway.handleDisconnect(typed)).resolves.toBeUndefined();
+    expect(logger.emitEvent).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('leave failed'),
+      expect.objectContaining({ errorCode: 'WORLD_SYNC_HANDLER_FAILED' }),
+    );
+  });
 });

@@ -89,6 +89,28 @@ describe('mountWorldSandboxScene cleanup', () => {
     expect(sceneDisposeSpy).toHaveBeenCalledTimes(1);
     expect(engineDisposeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('disposes ground, scene, and engine when createCharacter throws (MEL-75)', async () => {
+    const engine = new NullEngine();
+    const engineDisposeSpy = vi.spyOn(engine, 'dispose');
+    const sceneDisposeSpy = vi.spyOn(Scene.prototype, 'dispose');
+    const groundDisposeSpy = vi.fn();
+
+    await expect(
+      mountWorldSandboxScene(createMountOptions(), {
+        createEngine: () => engine as unknown as Engine,
+        enablePhysics: () => Promise.resolve(),
+        createGround: () => ({ follow: vi.fn(), dispose: groundDisposeSpy }),
+        createCharacter: () => {
+          throw new Error('character-controller-failed');
+        },
+      }),
+    ).rejects.toThrow('character-controller-failed');
+
+    expect(groundDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(sceneDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(engineDisposeSpy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('WorldSandboxPageComponent mount error handling', () => {

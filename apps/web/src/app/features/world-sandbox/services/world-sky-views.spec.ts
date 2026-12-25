@@ -39,6 +39,8 @@ describe('céu real: domo, estrelas e lua', () => {
     expect(dome.mesh.infiniteDistance).toBe(true);
     expect(() => dome.update({ sunDir: [0, 1, 0], cameraPos: Vector3.Zero() })).not.toThrow();
     expect(dome.mesh.material?.getClassName()).toBe('ShaderMaterial');
+    dome.dispose();
+    expect(dome.mesh.isDisposed()).toBe(true);
   });
 
   it('dá cor e brilho às estrelas pela cor B−V e pela magnitude', () => {

@@ -612,6 +612,9 @@ describe('AuthService & OtpService enterprise IAM behaviors', () => {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: bookDeleteMany,
       },
+      character: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
         fn(tx),
       ),

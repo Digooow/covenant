@@ -1,7 +1,12 @@
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { LoadedChunk, ReadyChunkPayload, StreamerContext } from './world-chunk-assembly';
-import { WORLD_PREFETCH, createChunkPrefetch, regionRadiusOf } from './world-chunk-prefetch';
+import {
+  WORLD_PREFETCH,
+  createChunkPrefetch,
+  memoryRadiusOf,
+  regionRadiusOf,
+} from './world-chunk-prefetch';
 import { WORLD_REGION, syncRegion } from './world-chunk-region';
 import type { StreamerState } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
@@ -9,7 +14,7 @@ import { type ChunkKey, chunkId, createWantedChunksReader } from './world-hex-ch
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const RESULT = { surface: {}, heightField: {}, scenery: [] } as unknown as WorldGenChunkResult;
-const VIEW = 1;
+const VIEW = 6;
 const REGION = VIEW + Math.min(WORLD_PREFETCH.REGION_EXTRA_CHUNKS, VIEW);
 const SIDE = REGION * 2 + 1;
 
@@ -73,27 +78,38 @@ describe('world chunk region', () => {
     expect(queued).toHaveLength(SIDE * SIDE - (VIEW * 2 + 1) ** 2);
   });
 
-  it('keeps results in memory without building them', () => {
+  it('keeps only the band next to the screen in memory, the rest only on disk', () => {
     const { state, pool, queued } = setup();
     syncRegion(state, { cx: 0, cz: 0 }, pool);
     for (let index = 0; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
+    const band = (memoryRadiusOf(state) * 2 + 1) ** 2 - (VIEW * 2 + 1) ** 2;
     expect(state.readyQueue).toHaveLength(0);
     expect(state.prefetch.pending.size).toBe(0);
-    expect(state.prefetch.cached.size).toBe(queued.length);
+    expect(state.prefetch.cached.size).toBe(band);
+    expect(state.prefetch.onDisk.size).toBe(queued.length - band);
   });
 
-  it('follows the hero: only the new edge is asked, and what is left far behind leaves memory', () => {
+  it('follows the hero: far chunks on disk are not generated again, near ones come back to memory', () => {
     const { state, pool, queued } = setup();
     syncRegion(state, { cx: 0, cz: 0 }, pool);
     for (let index = 0; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
     const first = queued.length;
-    const moved = { cx: 0, cz: REGION + WORLD_REGION.KEEP_MARGIN_CHUNKS + 1 };
+    const moved = { cx: 0, cz: 4 };
+    state.enqueuedCenter = moved;
     syncRegion(state, moved, pool);
-    const fresh = queued.slice(first);
-    expect(fresh.length).toBeGreaterThan(0);
-    expect(fresh.every((entry) => ring(entry.key, moved) <= REGION)).toBe(true);
-    expect(state.prefetch.cached.has(chunkId({ cx: 0, cz: -REGION }))).toBe(false);
-    expect(state.prefetch.cached.has(chunkId({ cx: 0, cz: REGION }))).toBe(true);
+    for (let index = first; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
+    const again = queued.slice(first).map((entry) => entry.key);
+    // A borda nova da região (gerada) e a faixa perto que estava só no disco (lida de volta).
+    expect(again.some((key) => ring(key, moved) === REGION)).toBe(true);
+    expect(again.some((key) => ring(key, moved) <= memoryRadiusOf(state))).toBe(true);
+    // Nada que já estava na memória é pedido de novo (o raio da tela antigo não está montado aqui).
+    const old = { cx: 0, cz: 0 };
+    expect(
+      again.every((key) => ring(key, old) > memoryRadiusOf(state) || ring(key, old) <= VIEW),
+    ).toBe(true);
+    expect(state.prefetch.cached.has(chunkId({ cx: 0, cz: 4 + memoryRadiusOf(state) }))).toBe(true);
+    expect(state.prefetch.onDisk.has(chunkId({ cx: 0, cz: -memoryRadiusOf(state) }))).toBe(true);
+    expect(state.prefetch.onDisk.has(chunkId({ cx: 0, cz: -REGION }))).toBe(false);
   });
 
   it('asks again after a worker failure on the next sweep', () => {

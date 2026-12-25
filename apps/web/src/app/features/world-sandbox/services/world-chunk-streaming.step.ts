@@ -9,13 +9,7 @@ import {
   unloadDistantChunks,
   updateHeading,
 } from './world-chunk-assembly';
-import {
-  prefetchAhead,
-  prefetchCacheLimit,
-  regionRadiusOf,
-  stashPayload,
-  takePrefetched,
-} from './world-chunk-prefetch';
+import { prefetchAhead, takePrefetched } from './world-chunk-prefetch';
 import { syncRegion } from './world-chunk-region';
 import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
@@ -77,17 +71,14 @@ function enqueueWantedChunks(
       priority,
       (result: WorldGenChunkResult) => {
         state.pending.delete(id);
-        const payload = {
+        if (state.loaded.has(id)) return;
+        state.readyQueue.push({
           id,
           key,
           surface: result.surface,
           heightField: result.heightField,
           scenery: result.scenery,
-        };
-        // Fica guardado na região: se o pedaço sair do raio e voltar, monta sem o worker.
-        stashPayload(state.prefetch, payload, prefetchCacheLimit(regionRadiusOf(state)));
-        if (state.loaded.has(id)) return;
-        state.readyQueue.push(payload);
+        });
       },
       (reason) => markChunkFailed(state, id, reason),
     );

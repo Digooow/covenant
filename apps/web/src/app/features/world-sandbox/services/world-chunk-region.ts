@@ -1,15 +1,16 @@
 import { chunkPriority, isFarFrom } from './world-chunk-schedule.model';
 import type { StreamerState } from './world-chunk-streamer.model';
-import { isKnown, receivePrefetched, regionRadiusOf } from './world-chunk-prefetch';
+import { isKnown, memoryRadiusOf, receivePrefetched, regionRadiusOf } from './world-chunk-prefetch';
 import type { WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunksAround } from './world-hex-chunk.model';
 
 /**
  * Região guardada: em segundo plano, com os workers que sobram depois da tela,
- * do terreno distante e da grama, gera uma região bem maior que o raio da tela e
- * guarda na memória. A entrada não espera por ela (o que está na vista já está
+ * do terreno distante e da grama, gera uma região bem maior que o raio da tela.
+ * Ela fica no disco do navegador (o worker guarda o que gera), e só a faixa logo
+ * além do raio fica pronta na memória. A entrada não espera por ela (o que está na vista já está
  * pronto, e algo cru na vista abre o carregamento). Durante o jogo ela segue o
- * herói, então andar ou voar por perto monta os pedaços sem esperar o worker.
+ * herói, então andar ou voar por perto monta os pedaços sem gerar de novo.
  */
 export const WORLD_REGION = {
   /** Atrás do raio da tela (0–12), do terreno distante (200+) e da grama (50–1.500). */
@@ -35,8 +36,15 @@ function dropFarRegion(state: StreamerState, center: ChunkKey, radius: number): 
     entry.cancel();
     state.prefetch.pending.delete(id);
   }
+  const memory = memoryRadiusOf(state) + WORLD_REGION.KEEP_MARGIN_CHUNKS;
   for (const [id, payload] of state.prefetch.cached) {
-    if (isFarFrom(center, payload.key, keep)) state.prefetch.cached.delete(id);
+    if (!isFarFrom(center, payload.key, memory)) continue;
+    // Saiu da faixa: deixa a memória, mas continua no disco do navegador.
+    state.prefetch.cached.delete(id);
+    state.prefetch.onDisk.set(id, payload.key);
+  }
+  for (const [id, key] of state.prefetch.onDisk) {
+    if (isFarFrom(center, key, keep)) state.prefetch.onDisk.delete(id);
   }
 }
 
@@ -60,7 +68,7 @@ function pumpRegion(state: StreamerState, pool: WorldGenPool): void {
       key,
       WORLD_REGION.PRIORITY_BASE,
       (result) => {
-        receivePrefetched(state, id, key, result);
+        receivePrefetched(state, id, key, result, true);
         pumpRegion(state, pool);
       },
       () => {
@@ -86,7 +94,12 @@ export function syncRegion(state: StreamerState, center: ChunkKey, pool: WorldGe
   const heading = { x: state.headingX, z: state.headingZ };
   state.regionBacklog = chunksAround(center, radius)
     .filter((key) => isFarFrom(center, key, state.viewRadiusChunks))
+    // Perto: traz do disco para a memória; longe: só gera o que ainda não está no disco.
     .filter((key) => !isKnown(state, chunkId(key)))
+    .filter(
+      (key) =>
+        !isFarFrom(center, key, memoryRadiusOf(state)) || !state.prefetch.onDisk.has(chunkId(key)),
+    )
     .map((key) => ({ key, priority: chunkPriority(center, key, heading) }))
     .sort((a, b) => a.priority - b.priority)
     .map((entry) => entry.key);

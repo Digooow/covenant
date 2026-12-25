@@ -15,17 +15,21 @@ export const WORLD_PREFETCH = {
   AHEAD_CHUNKS: 4,
   /** Pedidos antecipados no worker ao mesmo tempo (o raio normal sempre vem antes na fila). */
   MAX_PENDING: 32,
-  /** Folga de resultados guardados além da região (os mais antigos saem primeiro). */
-  CACHE_SLACK: 128,
+  /** Folga de resultados guardados além da faixa na memória (os mais antigos saem primeiro). */
+  CACHE_SLACK: 64,
   /** Prioridade bem atrás do raio normal, do terreno distante e da grama. */
   PRIORITY_BASE: 10_000,
   /**
-   * Região guardada na memória além do raio da tela, no máximo o próprio raio: com o raio 8
-   * do detalhe máximo (Ultra), 33 × 33 pedaços (~2,2 × 2 km, ~250 MB); no Lite (raio 2),
-   * 9 × 9 pedaços (~20 MB), para caber em celular e PC fraco. Gerada na entrada e mantida
-   * em volta do herói.
+   * Região gerada além do raio da tela, no máximo o próprio raio: com o raio 8 do detalhe
+   * máximo (Ultra), 33 × 33 pedaços (~2,2 × 2 km); no Lite (raio 2), 9 × 9 pedaços. Fica no
+   * disco do navegador (cache dos workers), não na memória.
    */
   REGION_EXTRA_CHUNKS: 8,
+  /**
+   * Faixa logo além do raio da tela que fica pronta na memória, para montar sem esperar.
+   * A região inteira na memória somava ~350 MB e a aba chegava a 3,4 GB no teste local.
+   */
+  MEMORY_EXTRA_CHUNKS: 3,
 } as const;
 
 interface PendingPrefetch {
@@ -38,24 +42,33 @@ interface PendingPrefetch {
 export interface ChunkPrefetch {
   readonly pending: Map<string, PendingPrefetch>;
   readonly cached: Map<string, ReadyChunkPayload>;
+  /** Gerados e guardados só no disco do navegador (longe demais para ficar na memória). */
+  readonly onDisk: Map<string, ChunkKey>;
   lastCenter: ChunkKey | null;
 }
 
 export function createChunkPrefetch(): ChunkPrefetch {
-  return { pending: new Map(), cached: new Map(), lastCenter: null };
+  return { pending: new Map(), cached: new Map(), onDisk: new Map(), lastCenter: null };
 }
 
-/**
- * Resultado guardado do pedaço, se houver. Ele continua guardado: um pedaço que
- * sai do raio e volta é montado de novo sem esperar o worker.
- */
+/** Tira o resultado guardado do pedaço, se houver (montado, ele sai da memória). */
 export function takePrefetched(prefetch: ChunkPrefetch, id: string): ReadyChunkPayload | undefined {
-  return prefetch.cached.get(id);
+  const payload = prefetch.cached.get(id);
+  if (payload) prefetch.cached.delete(id);
+  return payload;
 }
 
-/** Quantos resultados cabem: a região guardada inteira e uma folga. */
-export function prefetchCacheLimit(regionRadiusChunks: number): number {
-  const side = regionRadiusChunks * 2 + 1;
+/** Raio da faixa que fica pronta na memória, em pedaços. */
+export function memoryRadiusOf(state: Pick<StreamerState, 'viewRadiusChunks'>): number {
+  return Math.min(
+    state.viewRadiusChunks + WORLD_PREFETCH.MEMORY_EXTRA_CHUNKS,
+    regionRadiusOf(state),
+  );
+}
+
+/** Quantos resultados cabem: a faixa na memória inteira e uma folga. */
+export function prefetchCacheLimit(memoryRadiusChunks: number): number {
+  const side = memoryRadiusChunks * 2 + 1;
   return side * side + WORLD_PREFETCH.CACHE_SLACK;
 }
 
@@ -77,6 +90,7 @@ export function cancelPrefetch(prefetch: ChunkPrefetch): void {
   for (const entry of prefetch.pending.values()) entry.cancel();
   prefetch.pending.clear();
   prefetch.cached.clear();
+  prefetch.onDisk.clear();
   prefetch.lastCenter = null;
 }
 
@@ -107,6 +121,7 @@ export function receivePrefetched(
   id: string,
   key: ChunkKey,
   result: WorldGenChunkResult,
+  region = false,
 ): void {
   state.prefetch.pending.delete(id);
   const payload: ReadyChunkPayload = {
@@ -116,11 +131,19 @@ export function receivePrefetched(
     heightField: result.heightField,
     scenery: result.scenery,
   };
-  stashPayload(state.prefetch, payload, prefetchCacheLimit(regionRadiusOf(state)));
   if (state.loaded.has(id)) return;
   // Chegou depois de o pedaço entrar no raio: vai direto para a fila de montagem.
   const center = state.enqueuedCenter ?? null;
-  if (center && !isFarFrom(center, key, state.viewRadiusChunks)) state.readyQueue.push(payload);
+  if (center && !isFarFrom(center, key, state.viewRadiusChunks)) {
+    state.readyQueue.push(payload);
+    return;
+  }
+  // Longe da faixa na memória: o worker já guardou no disco; aqui fica só a lembrança.
+  if (region && center && isFarFrom(center, key, memoryRadiusOf(state))) {
+    state.prefetch.onDisk.set(id, key);
+    return;
+  }
+  stashPayload(state.prefetch, payload, prefetchCacheLimit(memoryRadiusOf(state)));
 }
 
 /** Raio da região guardada em volta do herói, em pedaços. */

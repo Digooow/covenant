@@ -60,7 +60,7 @@ describe('world chunk prefetch', () => {
     expect(state.prefetch.pending.size).toBe(queued.length);
   });
 
-  it('keeps an early result in memory, also after the chunk enters the radius', () => {
+  it('keeps an early result until the chunk enters the radius, then hands it over once', () => {
     const { state, pool, queued } = setup();
     prefetchAhead(state, center, pool);
     const [first] = queued;
@@ -69,8 +69,7 @@ describe('world chunk prefetch', () => {
     const id = chunkId(first.key);
     expect(state.readyQueue).toHaveLength(0);
     expect(takePrefetched(state.prefetch, id)?.key).toEqual(first.key);
-    // Continua guardado: se o pedaço sair do raio e voltar, monta sem o worker.
-    expect(takePrefetched(state.prefetch, id)?.key).toEqual(first.key);
+    expect(takePrefetched(state.prefetch, id)).toBeUndefined();
   });
 
   it('sends a late result straight to assembly when the chunk is already wanted', () => {

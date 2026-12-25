@@ -20,10 +20,12 @@ export function createTerrainMesh(
 ): Mesh {
   const mesh = new Mesh(name, scene);
   mesh.doNotSyncBoundingInfo = true;
-  // Posições primeiro: no WebGPU o Babylon percorre as submalhas a cada buffer novo, e elas só
-  // existem depois das posições (com outro buffer antes, a montagem do mundo quebrava).
-  mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
+  // Índices e posições antes dos outros buffers: no WebGPU o Babylon percorre as submalhas a cada
+  // buffer novo, e elas só existem depois das posições. Os índices vêm antes das posições para a
+  // submalha nascer com a contagem certa de índices; com a ordem inversa ela ficava com a contagem
+  // de vértices e o chão desenhava só parte dos triângulos (furos em favo mostrando a água).
   mesh.setIndices(surface.indices, null, false, true);
+  mesh.setVerticesData(VertexBuffer.PositionKind, surface.positions, false, 3);
   mesh.setVerticesData(VertexBuffer.NormalKind, surface.normals, false, 3);
   for (let group = 0; group < TERRAIN_SPLAT_ATTRIBUTES.length; group += 1) {
     const attribute = TERRAIN_SPLAT_ATTRIBUTES[group];

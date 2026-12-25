@@ -20,6 +20,8 @@ describe('createTerrainMesh', () => {
     const mesh = createTerrainMesh(scene, 'chunk', quad, new StandardMaterial('m', scene), 1);
     expect(mesh.getTotalVertices()).toBe(4);
     expect(mesh.getTotalIndices()).toBe(6);
+    expect(mesh.subMeshes).toHaveLength(1);
+    expect(mesh.subMeshes[0]?.indexCount).toBe(6);
     expect(mesh.getBoundingInfo().boundingBox.minimumWorld.y).toBe(-1);
     expect(mesh.getVerticesData(VertexBuffer.PositionKind)).toBeNull();
     expect(mesh.isVerticesDataPresent(VertexBuffer.PositionKind)).toBe(true);

@@ -7,11 +7,15 @@ import { isAutomatedBrowser } from './world-full-detail.model';
 
 /**
  * Motor gráfico do mundo (pedido do Rodrigo, 2026-12-25: "pode colocar o webgpu no covenant").
- * Tenta o WebGPU primeiro; quando o navegador ou a placa não têm, ou algo falha antes de tocar
- * no canvas, cai no WebGL2 de sempre. `?motor=webgl2` ou `?motor=webgpu` na URL força um deles
- * para comparar no PerfHUD.
+ * Por enquanto o padrão é o WebGL2: no primeiro teste dele (Arc B580, Opera) o WebGPU deixou a
+ * cena toda preta. `?motor=webgpu` liga o WebGPU para testar (com volta ao WebGL2 quando o
+ * navegador ou a placa não têm, ou algo falha antes de tocar no canvas); `?motor=webgl2` força
+ * o WebGL2. Quando o WebGPU estiver certo, `WEBGPU_BY_DEFAULT` passa a `true`.
  */
 export type WorldBackendChoice = 'auto' | 'webgpu' | 'webgl2';
+
+/** WebGPU sem precisar do `?motor=webgpu` (desligado até a tela preta ser resolvida). */
+export const WEBGPU_BY_DEFAULT = false;
 
 /**
  * Os shaders do jogo são GLSL; no WebGPU o Babylon converte cada um para WGSL com o glslang e o
@@ -45,13 +49,14 @@ export function readWorldBackendChoice(search: string | undefined): WorldBackend
   return motor === 'webgpu' || motor === 'webgl2' ? motor : 'auto';
 }
 
-/** WebGPU só quando não foi pedido o WebGL2, há `navigator.gpu` e não é o navegador dos testes. */
+/** WebGPU quando pedido (ou ligado por padrão), com `navigator.gpu`, fora do navegador dos testes. */
 export function shouldTryWebGpu(
   choice: WorldBackendChoice,
   nav: (Navigator & { readonly gpu?: unknown }) | undefined,
+  byDefault: boolean = WEBGPU_BY_DEFAULT,
 ): boolean {
   if (choice === 'webgl2' || !nav) return false;
-  if (choice === 'auto' && isAutomatedBrowser(nav)) return false;
+  if (choice === 'auto' && (!byDefault || isAutomatedBrowser(nav))) return false;
   return Boolean(nav.gpu);
 }
 

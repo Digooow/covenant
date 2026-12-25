@@ -28,18 +28,23 @@ describe('readWorldBackendChoice', () => {
 });
 
 describe('shouldTryWebGpu', () => {
-  it('tries WebGPU when the browser exposes navigator.gpu', () => {
-    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }))).toBe(true);
+  it('keeps WebGL2 by default and tries WebGPU only when asked for', () => {
+    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }))).toBe(false);
+    expect(shouldTryWebGpu('webgpu', fakeNavigator({ gpu: {} }))).toBe(true);
+  });
+
+  it('tries WebGPU by default once it is switched on', () => {
+    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }), true)).toBe(true);
   });
 
   it('skips WebGPU without navigator.gpu or when WebGL2 is asked for', () => {
-    expect(shouldTryWebGpu('auto', fakeNavigator({}))).toBe(false);
-    expect(shouldTryWebGpu('webgl2', fakeNavigator({ gpu: {} }))).toBe(false);
-    expect(shouldTryWebGpu('auto', undefined)).toBe(false);
+    expect(shouldTryWebGpu('webgpu', fakeNavigator({}))).toBe(false);
+    expect(shouldTryWebGpu('webgl2', fakeNavigator({ gpu: {} }), true)).toBe(false);
+    expect(shouldTryWebGpu('webgpu', undefined)).toBe(false);
   });
 
   it('keeps the automated test browser on WebGL2 unless WebGPU is asked for', () => {
-    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {}, webdriver: true }))).toBe(false);
+    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {}, webdriver: true }), true)).toBe(false);
     expect(shouldTryWebGpu('webgpu', fakeNavigator({ gpu: {}, webdriver: true }))).toBe(true);
   });
 });
@@ -87,7 +92,7 @@ describe('createWorldEngineAsync', () => {
     const ctor = webGlCtor(glEngine);
     try {
       const engine = await createWorldEngineAsync(canvas, 'ultra', ctor, false, {
-        choice: 'auto',
+        choice: 'webgpu',
         createWebGpu: () => Promise.resolve(gpuEngine),
       });
       expect(engine).toBe(gpuEngine);
@@ -104,7 +109,7 @@ describe('createWorldEngineAsync', () => {
     const ctor = webGlCtor(glEngine);
     try {
       const engine = await createWorldEngineAsync(canvas, 'lite', ctor, false, {
-        choice: 'auto',
+        choice: 'webgpu',
         createWebGpu: () => Promise.resolve(null),
       });
       expect(engine).toBe(glEngine as unknown as Engine);

@@ -68,10 +68,6 @@ const glslVec3 = (hex: string): string => {
 const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
 const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);
 
-class TerrainSplatDefines extends MaterialDefines {
-  TERRAIN_SPLAT = false;
-}
-
 const VERTEX_DEFINITIONS = [
   ...TERRAIN_SPLAT_ATTRIBUTES.map(
     ({ name, varying }) => `attribute vec4 ${name};\nvarying vec4 ${varying};`,
@@ -178,7 +174,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override prepareDefines(defines: MaterialDefines): void {
-    (defines as unknown as TerrainSplatDefines).TERRAIN_SPLAT = true;
+    defines['TERRAIN_SPLAT'] = true;
   }
 
   override getAttributes(attributes: string[]): void {

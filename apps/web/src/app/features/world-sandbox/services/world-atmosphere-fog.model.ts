@@ -122,11 +122,12 @@ export function atmosphereFogApply(
   const rayleigh = column(extR[3]);
   const mu = (d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2]) / dist;
   const toward = Math.pow(Math.min(1, Math.max(0, mu * 0.5 + 0.5)), sun[3]);
-  return [0, 1, 2].map((c) => {
+  const channel = (c: 0 | 1 | 2): number => {
     const keep = Math.exp(-dist * ((extR[c] ?? 0) * rayleigh + gray));
     const inscatter = (inAway[c] ?? 0) + ((inSun[c] ?? 0) - (inAway[c] ?? 0)) * toward;
     return (color[c] ?? 0) * keep + inscatter * (1 - keep);
-  }) as unknown as AirVec3;
+  };
+  return [channel(0), channel(1), channel(2)];
 }
 
 /** Densidade média do ar entre duas alturas (1 no nível do mar), como `atmoColumn` no shader. */

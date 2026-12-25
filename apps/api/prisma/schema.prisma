@@ -58,10 +58,6 @@ model Account {
   mfaEnabled          Boolean     @default(false)
   totpSecretEncrypted String?     @db.Text
   role                AccountRole @default(PLAYER)
-  avatarConfig        Json        @default("{}")
-  lastMapId           String      @default("covenant-haven") @db.VarChar(64)
-  lastX               Int         @default(400)
-  lastY               Int         @default(320)
   createdAt           DateTime    @default(now()) @db.Timestamptz(6)
   updatedAt           DateTime    @updatedAt @db.Timestamptz(6)
 

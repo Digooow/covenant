@@ -70,6 +70,12 @@ const DEVKIT_DEFAULT_CLAIM_LEASE_MS = 300_000;
 const STALE_CLAIM_CONFLICT_MSG =
   'A reserva desta thread expirou ou foi assumida por outra execução.';
 
+function toInputJsonValue(
+  value: readonly DevkitAgentMessage[] | DevkitPendingApproval,
+): Prisma.InputJsonValue {
+  return value as unknown as Prisma.InputJsonValue;
+}
+
 @Injectable()
 export class DevkitThreadRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -81,8 +87,7 @@ export class DevkitThreadRepository {
     readonly modelName: string;
     readonly initialMessages: readonly DevkitAgentMessage[];
   }): Promise<PersistedDevkitThreadDetail> {
-    const messagesJson =
-      params.initialMessages as unknown as Prisma.InputJsonValue;
+    const messagesJson = toInputJsonValue(params.initialMessages);
     return this.prisma.devkitAgentThread.create({
       data: {
         accountId: params.accountId,
@@ -135,8 +140,8 @@ export class DevkitThreadRepository {
     const approvalValue =
       params.pendingApproval === null
         ? Prisma.JsonNull
-        : (params.pendingApproval as unknown as Prisma.InputJsonValue);
-    const messagesJson = params.messages as unknown as Prisma.InputJsonValue;
+        : toInputJsonValue(params.pendingApproval);
+    const messagesJson = toInputJsonValue(params.messages);
 
     const updated = await this.prisma.devkitAgentThread.updateMany({
       where: {

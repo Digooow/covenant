@@ -1,7 +1,7 @@
 import { WORLD_WEATHER } from '@covenant/shared';
 import type { RedisService } from '../../infra/redis.service';
 import { WeatherCacheStore } from './weather-cache.store';
-import { weatherLogger } from './weather-test.helpers';
+import { weatherLogger } from '../../testing/weather-test.helpers';
 
 function redisMock(
   overrides: Partial<Record<keyof RedisService, jest.Mock>> = {},

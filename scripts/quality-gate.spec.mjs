@@ -1712,3 +1712,12 @@ test('MEL-16 — CodeQL SAST security invariants (anti-ReDoS logger, literal sec
     [],
   );
 });
+
+test('apps/api/eslint.config.mjs uses sourceType module under ESLint 10 (no @Body false positive)', () => {
+  const apiEslintConfig = fs.readFileSync(
+    path.join(REPO_ROOT, 'apps', 'api', 'eslint.config.mjs'),
+    'utf8',
+  );
+  assert.match(apiEslintConfig, /sourceType:\s*'module'/);
+  assert.doesNotMatch(apiEslintConfig, /sourceType:\s*'commonjs'/);
+});

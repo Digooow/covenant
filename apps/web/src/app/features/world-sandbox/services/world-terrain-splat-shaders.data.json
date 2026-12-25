@@ -14,8 +14,8 @@
     "  vec3 uvw = vec3(coords * invTile, float(layer));",
     "  vec3 near = texture(__SAMPLER__, uvw, terrainCalm * __CALM_MIP__).rgb;",
     "  vec2 far = mat2(0.8, -0.6, 0.6, 0.8) * coords * (invTile * 0.23255814) + 0.37;",
-    "  float macro = dot(texture(__SAMPLER__, vec3(far, float(layer))).rgb, vec3(0.3333));",
-    "  return near * (0.72 + 0.56 * macro);",
+    "  float terrainMacro = dot(texture(__SAMPLER__, vec3(far, float(layer))).rgb, vec3(0.3333));",
+    "  return near * (0.72 + 0.56 * terrainMacro);",
     "}",
     "float terrainHash(vec2 c) {",
     "  uvec2 q = floatBitsToUint(c);",
@@ -257,6 +257,13 @@
     "  float sharpened = weight * (luma2 * luma2);",
     "  colorSum += layerColor * sharpened;",
     "  weightSum += sharpened;",
+    "}",
+    "float terrainCloudShadow(vec2 flatPos, vec4 shadow) {",
+    "  vec2 p = (flatPos - shadow.xy) * 0.00028;",
+    "  float macroNoise = terrainValue(p);",
+    "  float detail = terrainValue(p * 2.13 + vec2(3.7, 9.1));",
+    "  float mask = smoothstep(0.38, 0.72, macroNoise * 0.68 + detail * 0.32);",
+    "  return mix(1.0, 0.72, mask * shadow.z * shadow.w);",
     "}"
   ],
   "fragmentDiffuse": [
@@ -346,6 +353,9 @@
     "vec3 terrainBumped = abs(terrainDet) * normalW - terrainGrad;",
     "if (terrainMtn > 0.01 && dot(terrainBumped, terrainBumped) > 0.0) normalW = normalize(terrainBumped);",
     "baseColor.rgb = mix(baseColor.rgb, vec3(0.92, 0.94, 0.98), terrainSnow(vTerrainFlatPos, terrainSlopeRun));",
+    "if (__CLOUD_SHADOW_UNIFORM__.z > 0.001 && __CLOUD_SHADOW_UNIFORM__.w > 0.001) {",
+    "  baseColor.rgb *= terrainCloudShadow(vTerrainFlatPos.xz, __CLOUD_SHADOW_UNIFORM__);",
+    "}",
     "#endif"
   ]
 }

@@ -40,6 +40,12 @@ export function sampleSurfaceHeight(
   point: PlanarPoint,
   biomes?: BiomeWeights,
 ): number {
+  const site = worldSpawnSite(layout);
+  const delta = wrappedPlanarDelta(layout, site.center, point);
+  const distance = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;
+  const plazaWeight = 1 - fade(clamp01(distance / WORLD_SURFACE_SHAPE.PLAZA_BLEND_M));
+  if (plazaWeight >= 1) return site.height;
+
   const natural = sampleNaturalHeight(layout, point);
   const landWeight = clamp01(natural / WORLD_SURFACE_SHAPE.DETAIL_FADE_IN_M);
   const detailed =
@@ -52,10 +58,6 @@ export function sampleSurfaceHeight(
       (applyBiomeRelief(layout, point, detailed, weights) - detailed) * landWeight +
       sampleMacroRelief(layout, point)
     : detailed;
-  const site = worldSpawnSite(layout);
-  const delta = wrappedPlanarDelta(layout, site.center, point);
-  const distance = Math.hypot(delta.x, delta.z) - layout.plazaRadiusM;
-  const plazaWeight = 1 - fade(clamp01(distance / WORLD_SURFACE_SHAPE.PLAZA_BLEND_M));
   return shaped + (site.height - shaped) * plazaWeight;
 }
 

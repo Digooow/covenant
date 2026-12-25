@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { WORLD_WIND, windBaseAt, windCalmFactor, windResponse } from './world-wind';
+import {
+  BIOME_WIND_FACTOR,
+  WORLD_WIND,
+  WORLD_WIND_HEIGHT,
+  treeSwayAmplitude,
+  treeSwayFrequencyHz,
+  windBaseAt,
+  windBiomeFactor,
+  windCalmFactor,
+  windResponse,
+} from './world-wind';
 
 const SEED = 9_173;
 
@@ -42,5 +52,38 @@ describe('world-wind', () => {
     expect(windResponse(0)).toBe(0);
     expect(windResponse(7.2)).toBeCloseTo(0.545, 3);
     expect(windResponse(48.6)).toBeCloseTo(0.89, 2);
+  });
+
+  it('aplica fator de bioma, copa de floresta e teto de altitude em montanha', () => {
+    expect(BIOME_WIND_FACTOR.floresta).toBeCloseTo(0.35, 6);
+    expect(BIOME_WIND_FACTOR.deserto).toBeCloseTo(1.2, 6);
+    expect(WORLD_WIND_HEIGHT.PLAZA_FACTOR).toBeCloseTo(0.8, 6);
+    expect(windBiomeFactor({})).toBe(1);
+    expect(windBiomeFactor({ floresta: 1 }, 0, false)).toBeCloseTo(0.35, 6);
+    expect(windBiomeFactor({ floresta: 1 }, 0, true)).toBeCloseTo(1, 6);
+    expect(windBiomeFactor({ deserto: 1 }, 0, false)).toBeCloseTo(1.2, 6);
+    expect(windBiomeFactor({ deserto: 1 }, 0, true)).toBeCloseTo(1.2, 6);
+    expect(windBiomeFactor({ floresta: 0.5, campo: 0.5 }, 0)).toBeCloseTo(0.675, 6);
+    expect(windBiomeFactor({ campo: 1 }, 130)).toBeCloseTo(1.4, 6);
+    expect(windBiomeFactor({ campo: 1 }, 999)).toBeCloseTo(1.8, 6);
+    expect(windBiomeFactor({ deserto: 1 }, 500)).toBeCloseTo(1.8, 6);
+    expect(windBiomeFactor({ desconhecido: 1, campo: Number.NaN })).toBe(1);
+  });
+
+  it('calcula frequência e amplitude do tronco respeitando calmaria e limite de 1,5% da altura', () => {
+    expect(treeSwayFrequencyHz(10)).toBeCloseTo(0.25, 6);
+    expect(treeSwayFrequencyHz(30)).toBeCloseTo(0.1443, 4);
+    expect(treeSwayFrequencyHz(30)).toBeLessThan(treeSwayFrequencyHz(10));
+    expect(treeSwayFrequencyHz(0)).toBeCloseTo(treeSwayFrequencyHz(1), 6);
+
+    expect(treeSwayAmplitude(20, 0)).toBe(0);
+    expect(treeSwayAmplitude(20, -5)).toBe(0);
+    expect(treeSwayAmplitude(0, 10)).toBe(0);
+    expect(treeSwayAmplitude(-10, 10)).toBe(0);
+    expect(treeSwayAmplitude(30, 48.6)).toBeCloseTo(0.4005, 3);
+    expect(treeSwayAmplitude(20, 1_000)).toBeLessThanOrEqual(
+      20 * WORLD_WIND_HEIGHT.TREE_SWAY_SHARE,
+    );
+    expect(treeSwayAmplitude(30, 10)).toBeGreaterThan(treeSwayAmplitude(10, 10));
   });
 });

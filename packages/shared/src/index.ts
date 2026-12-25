@@ -27,8 +27,11 @@ export * from './domain/book-rules';
 export * from './schemas/book.schemas';
 export * from './schemas/world-sync.schemas';
 export * from './domain/world-movement-rules';
+export * from './domain/world-collision-rules';
 export * from './domain/world-flight-ceiling';
 export * from './domain/world-cloud-field';
+export * from './domain/gather-rules';
+export * from './schemas/gather.schemas';
 export {
   CHARACTER_HERO_BASE_URL,
   CHARACTER_HERO_META,

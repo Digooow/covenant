@@ -17,10 +17,12 @@ import {
 } from './world-foliage.shader';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 import {
+  applyGrassWind,
   checkSceneFogChanged,
   createCameraUniformCache,
   createSceneFogCache,
-  diffCameraUniforms,
+  grassWindVersions,
+  stepGrassWind,
 } from './world-wind.model';
 
 export interface FoliagePalette {
@@ -84,20 +86,32 @@ export function createFoliageMaterial(
   material.setFloat('tintSpread', 0);
   material.setVector4('seasonCards', new Vector4(1, 0, 0, 0));
   material.setVector3('cardMotion', Vector3.Zero());
+  material.setVector2('windBend', Vector2.Zero());
+  material.setVector4('windGust', Vector4.Zero());
   updateShaderPlanetCurve(scene, material, new Vector4());
   material.backFaceCulling = false;
   material.freeze();
-  registerFoliageTicker(scene, material, cards);
+  registerFoliageTicker(scene, material);
   return material;
 }
 
-const HAS_FOLIAGE_WIND = FOLIAGE_WIND.AMPLITUDE_M > 0.0001;
-
 interface FoliageTickerEntry {
   readonly material: ShaderMaterial;
-  /** Árvore procedural: balança e as folhas tremem mesmo com o vento geral desligado. */
-  readonly ticks: boolean;
   needsSync: boolean;
+  windVersion: number;
+}
+
+interface FoliageTickerCtx {
+  elapsedSec: number;
+  eye: Vector3 | null;
+  focus: Vector3 | null;
+  readonly curveScratch: Vector4;
+  eyeChanged: boolean;
+  focusChanged: boolean;
+  curveChanged: boolean;
+  fogDirty: boolean;
+  appliedFogDensity: number;
+  windVersion: number;
 }
 
 interface FoliageSceneTicker {
@@ -108,23 +122,44 @@ interface FoliageSceneTicker {
 
 const FOLIAGE_TICKERS = new WeakMap<Scene, FoliageSceneTicker>();
 
-function syncFoliageEntry(
-  scene: Scene,
-  entry: FoliageTickerEntry,
-  ctx: {
-    readonly elapsedSec: number;
-    readonly eye: Vector3 | null;
-    readonly focus: Vector3 | null;
-    readonly curveScratch: Vector4;
-    readonly eyeChanged: boolean;
-    readonly focusChanged: boolean;
-    readonly curveChanged: boolean;
-    readonly fogDirty: boolean;
-    readonly appliedFogDensity: number;
-  },
+function updateCameraCache(
+  cache: ReturnType<typeof createCameraUniformCache>,
+  eye: Vector3 | null,
+  focus: Vector3 | null,
+  ctx: FoliageTickerCtx,
 ): void {
+  ctx.eyeChanged = false;
+  ctx.curveChanged = false;
+  if (eye) {
+    ctx.eyeChanged = cache.eyeX !== eye.x || cache.eyeY !== eye.y || cache.eyeZ !== eye.z;
+    ctx.curveChanged = cache.curveX !== eye.x || cache.curveZ !== eye.z;
+    if (ctx.eyeChanged) {
+      cache.eyeX = eye.x;
+      cache.eyeY = eye.y;
+      cache.eyeZ = eye.z;
+    }
+    if (ctx.curveChanged) {
+      cache.curveX = eye.x;
+      cache.curveZ = eye.z;
+    }
+  }
+  ctx.focusChanged = Boolean(
+    focus && (cache.focusX !== focus.x || cache.focusY !== focus.y || cache.focusZ !== focus.z),
+  );
+  if (focus && ctx.focusChanged) {
+    cache.focusX = focus.x;
+    cache.focusY = focus.y;
+    cache.focusZ = focus.z;
+  }
+}
+
+function syncFoliageEntry(scene: Scene, entry: FoliageTickerEntry, ctx: FoliageTickerCtx): void {
   const force = entry.needsSync;
-  if (HAS_FOLIAGE_WIND || entry.ticks) entry.material.setFloat('time', ctx.elapsedSec);
+  entry.material.setFloat('time', ctx.elapsedSec);
+  if (force || entry.windVersion !== ctx.windVersion) {
+    applyGrassWind(scene, entry.material, { wind: true, actors: false });
+    entry.windVersion = ctx.windVersion;
+  }
   if (force || ctx.curveChanged) {
     updateShaderPlanetCurve(scene, entry.material, ctx.curveScratch);
   }
@@ -137,39 +172,45 @@ function syncFoliageEntry(
   entry.needsSync = false;
 }
 
-function registerFoliageTicker(scene: Scene, material: ShaderMaterial, ticks: boolean): void {
+function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
   let ticker = FOLIAGE_TICKERS.get(scene);
   if (!ticker) {
     const entries = new Set<FoliageTickerEntry>();
     const startedAt = performance.now();
     const fog = createSceneFogCache();
     const camCache = createCameraUniformCache();
-    const curveScratch = new Vector4();
-    let appliedFogDensity = 0;
+    const ctx: FoliageTickerCtx = {
+      elapsedSec: 0,
+      eye: null,
+      focus: null,
+      curveScratch: new Vector4(),
+      eyeChanged: false,
+      focusChanged: false,
+      curveChanged: false,
+      fogDirty: false,
+      appliedFogDensity: 0,
+      windVersion: -1,
+    };
     const created: FoliageSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
-      const elapsedSec = (performance.now() - startedAt) / 1000;
       const camera = scene.activeCamera;
       const eye = camera?.globalPosition ?? null;
       const focus = camera instanceof TargetCamera ? camera.getTarget() : eye;
-      const camDiff = diffCameraUniforms(camCache, eye, focus);
+      updateCameraCache(camCache, eye, focus, ctx);
       const fogDensity = checkSceneFogChanged(scene, fog);
-      if (fogDensity !== null) appliedFogDensity = fogDensity;
-      const ctx = {
-        elapsedSec,
-        eye,
-        focus,
-        curveScratch,
-        ...camDiff,
-        fogDirty: fogDensity !== null,
-        appliedFogDensity,
-      };
+      if (fogDensity !== null) ctx.appliedFogDensity = fogDensity;
+      stepGrassWind(scene, Date.now());
+      ctx.elapsedSec = (performance.now() - startedAt) / 1000;
+      ctx.eye = eye;
+      ctx.focus = focus;
+      ctx.fogDirty = fogDensity !== null;
+      ctx.windVersion = grassWindVersions(scene).windVersion;
       for (const entry of entries) syncFoliageEntry(scene, entry, ctx);
     });
     ticker = created;
     FOLIAGE_TICKERS.set(scene, ticker);
   }
-  const entry: FoliageTickerEntry = { material, ticks, needsSync: true };
+  const entry: FoliageTickerEntry = { material, needsSync: true, windVersion: -1 };
   ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
     const active = FOLIAGE_TICKERS.get(scene);

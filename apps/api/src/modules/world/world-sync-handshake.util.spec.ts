@@ -3,6 +3,8 @@ import {
   type WorldSyncHandshakeSocket,
   createWorldSyncHandshakeMiddleware,
   logWorldSyncHandshakeFailure,
+  resolveWorldActionActor,
+  runGuardedSocketAction,
 } from './world-sync-handshake.util';
 
 const IDENTITY: WorldSocketIdentity = {
@@ -65,5 +67,92 @@ describe('logWorldSyncHandshakeFailure', () => {
         errorCode: 'WORLD_SYNC_HANDSHAKE_UNAVAILABLE',
       }),
     );
+  });
+});
+
+describe('resolveWorldActionActor', () => {
+  it('returns unauthenticated when socket has no identity', () => {
+    const onUnauthenticated = jest.fn();
+    const onRateLimited = jest.fn();
+    const limiter = { tryConsume: jest.fn(() => true) };
+    const actor = resolveWorldActionActor({
+      client: { id: 'sock-1', data: {} },
+      limiter,
+      onUnauthenticated,
+      onRateLimited,
+      nowMs: 1000,
+    });
+    expect(actor).toBeNull();
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+    expect(limiter.tryConsume).not.toHaveBeenCalled();
+    expect(onRateLimited).not.toHaveBeenCalled();
+  });
+
+  it('returns rate_limited when limiter denies the request', () => {
+    const onUnauthenticated = jest.fn();
+    const onRateLimited = jest.fn();
+    const limiter = { tryConsume: jest.fn(() => false) };
+    const actor = resolveWorldActionActor({
+      client: { id: 'sock-1', data: { account: IDENTITY } },
+      limiter,
+      onUnauthenticated,
+      onRateLimited,
+      nowMs: 2500,
+    });
+    expect(actor).toBeNull();
+    expect(limiter.tryConsume).toHaveBeenCalledWith('sock-1', 2500);
+    expect(onRateLimited).toHaveBeenCalledTimes(1);
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it('returns connectionId and accountId when authenticated and within limit', () => {
+    const actor = resolveWorldActionActor({
+      client: { id: 'sock-9', data: { account: IDENTITY } },
+      limiter: { tryConsume: () => true },
+      onUnauthenticated: jest.fn(),
+      onRateLimited: jest.fn(),
+      nowMs: 3000,
+    });
+    expect(actor).toEqual({ connectionId: 'sock-9', accountId: 'acc-1' });
+  });
+});
+
+describe('runGuardedSocketAction', () => {
+  it('runs the action without logging when it resolves', async () => {
+    const logger = { emitEvent: jest.fn() };
+    const onFailure = jest.fn();
+    const action = jest.fn(() => Promise.resolve());
+    await runGuardedSocketAction({
+      logger,
+      context: 'TestGateway',
+      errorCode: 'TEST_FAILED',
+      label: 'Test',
+      event: 'test:ping',
+      action,
+      onFailure,
+    });
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(logger.emitEvent).not.toHaveBeenCalled();
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
+  it('logs structured error and invokes onFailure when the action rejects', async () => {
+    const logger = { emitEvent: jest.fn() };
+    const onFailure = jest.fn();
+    await runGuardedSocketAction({
+      logger,
+      context: 'TestGateway',
+      errorCode: 'TEST_FAILED',
+      label: 'Test',
+      event: 'test:boom',
+      action: () => Promise.reject(new Error('redis timeout')),
+      onFailure,
+    });
+    expect(logger.emitEvent).toHaveBeenCalledWith(
+      'error',
+      'Test handler "test:boom" failed: redis timeout',
+      { context: 'TestGateway', errorCode: 'TEST_FAILED' },
+    );
+    expect(onFailure).toHaveBeenCalledTimes(1);
   });
 });

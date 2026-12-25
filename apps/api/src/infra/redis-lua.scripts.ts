@@ -153,3 +153,73 @@ if current.accountId ~= ARGV[1] then
 end
 return redis.call('DEL', KEYS[1])
 `;
+
+/**
+ * KEYS[1] = gather:node:<nodeId>
+ * ARGV[1] = accountId, ARGV[2] = characterId, ARGV[3] = nowMs,
+ * ARGV[4] = lockExpiresAtMs, ARGV[5] = lockTtlSec
+ * Trava atomicamente o ponto se não estiver esgotado nem ocupado por outro jogador.
+ */
+export const CLAIM_GATHER_NODE_LUA_SCRIPT = `
+local nowMs = tonumber(ARGV[3])
+local lockExpiresAtMs = tonumber(ARGV[4])
+local lockTtlSec = tonumber(ARGV[5])
+local depletedUntilMs = tonumber(redis.call('HGET', KEYS[1], 'depletedUntilMs') or '0')
+if depletedUntilMs > nowMs then
+  return { 'depleted', tostring(depletedUntilMs) }
+end
+local currentLockExpires = tonumber(redis.call('HGET', KEYS[1], 'lockExpiresAtMs') or '0')
+local currentAccount = redis.call('HGET', KEYS[1], 'lockAccountId')
+local currentCharacter = redis.call('HGET', KEYS[1], 'lockCharacterId')
+if currentLockExpires > nowMs and (currentAccount ~= ARGV[1] or currentCharacter ~= ARGV[2]) then
+  return { 'busy', tostring(currentLockExpires) }
+end
+local epoch = tonumber(redis.call('HGET', KEYS[1], 'epoch') or '0')
+redis.call('HSET', KEYS[1], 'lockAccountId', ARGV[1], 'lockCharacterId', ARGV[2], 'lockExpiresAtMs', tostring(lockExpiresAtMs), 'epoch', tostring(epoch))
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < lockTtlSec then
+  redis.call('EXPIRE', KEYS[1], lockTtlSec)
+end
+return { 'claimed', tostring(epoch) }
+`;
+
+/**
+ * KEYS[1] = gather:node:<nodeId>
+ * ARGV[1] = accountId, ARGV[2] = characterId, ARGV[3] = nowMs,
+ * ARGV[4] = respawnAtMs, ARGV[5] = stateTtlSec
+ * Confere posse do lock antes de esgotar o ponto e avançar o epoch.
+ */
+export const COMPLETE_GATHER_NODE_LUA_SCRIPT = `
+local nowMs = tonumber(ARGV[3])
+local respawnAtMs = tonumber(ARGV[4])
+local stateTtlSec = tonumber(ARGV[5])
+local currentAccount = redis.call('HGET', KEYS[1], 'lockAccountId')
+local currentCharacter = redis.call('HGET', KEYS[1], 'lockCharacterId')
+local currentLockExpires = tonumber(redis.call('HGET', KEYS[1], 'lockExpiresAtMs') or '0')
+if currentAccount ~= ARGV[1] or currentCharacter ~= ARGV[2] or currentLockExpires <= nowMs then
+  return { 'lock_lost' }
+end
+redis.call('HDEL', KEYS[1], 'lockAccountId', 'lockCharacterId', 'lockExpiresAtMs')
+redis.call('HSET', KEYS[1], 'depletedUntilMs', tostring(respawnAtMs))
+local nextEpoch = redis.call('HINCRBY', KEYS[1], 'epoch', 1)
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < stateTtlSec then
+  redis.call('EXPIRE', KEYS[1], stateTtlSec)
+end
+return { 'completed', tostring(nextEpoch) }
+`;
+
+/**
+ * KEYS[1] = gather:node:<nodeId>
+ * ARGV[1] = accountId, ARGV[2] = characterId
+ * Libera o lock somente se pertencer ao mesmo jogador.
+ */
+export const RELEASE_GATHER_NODE_LUA_SCRIPT = `
+local currentAccount = redis.call('HGET', KEYS[1], 'lockAccountId')
+local currentCharacter = redis.call('HGET', KEYS[1], 'lockCharacterId')
+if currentAccount ~= ARGV[1] or currentCharacter ~= ARGV[2] then
+  return 0
+end
+redis.call('HDEL', KEYS[1], 'lockAccountId', 'lockCharacterId', 'lockExpiresAtMs')
+return 1
+`;

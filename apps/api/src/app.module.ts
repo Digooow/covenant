@@ -18,6 +18,7 @@ import { BooksModule } from './modules/books/books.module';
 import { CharactersModule } from './modules/characters/characters.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { CraftingModule } from './modules/crafting/crafting.module';
+import { GatheringModule } from './modules/gathering/gathering.module';
 import { CombatModule } from './modules/combat/combat.module';
 import { DevkitAgentModule } from './modules/devkit-agent/devkit-agent.module';
 import { EventsModule } from './modules/events/events.module';
@@ -60,6 +61,7 @@ import { WorldModule } from './modules/world/world.module';
     CharactersModule,
     InventoryModule,
     CraftingModule,
+    GatheringModule,
     BooksModule,
     ConditionalModule.registerWhen(DevkitAgentModule, isDevkitAgentEnabled),
     WorldModule,

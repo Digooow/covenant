@@ -138,7 +138,7 @@ describe('FarTerrainRing', () => {
     ring.follow({ cx: 4, cz: 0 });
     expect(ring.count()).toBe(6);
     expect(scene.meshes).toHaveLength(before);
-    ring.releaseRetired();
+    ring.retired.release();
     expect(scene.meshes).toHaveLength(before - 3);
     dispose();
   });

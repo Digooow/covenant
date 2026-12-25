@@ -1,12 +1,42 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { ChunkKey } from './world-hex-chunk.model';
 
-/** Tiles que saíram do anel e ainda ficam na tela, no máximo (os mais antigos saem primeiro). */
-const MAX_RETIRED_TILES = 96;
+/**
+ * Tiles que saíram do anel e ainda ficam na tela, no máximo (os mais antigos saem primeiro). Eram 96
+ * por anel e só saíam quando o anel de fora inteiro assentava, o que voando nunca acontece: no teste
+ * local do Rodrigo (2026-12-25) ficaram ~320 malhas a mais desenhadas por cima do anel de fora e a
+ * GPU foi a 74 ms.
+ */
+const MAX_RETIRED_TILES = 24;
+/** Depois disso o tile de fora já chegou do worker (~0,5 s) com folga. */
+const RETIRED_MAX_AGE_MS = 3000;
 
 export interface FarTileMeshes {
   readonly mesh: Mesh | null;
   readonly impostorMesh: Mesh | null;
+}
+
+export interface RetiredFarTile extends FarTileMeshes {
+  readonly key: ChunkKey;
+}
+
+interface RetiredEntry {
+  readonly tile: RetiredFarTile;
+  readonly atMs: number;
+}
+
+/** O tile (em pedaços de `ownChunks`) fica dentro do tile de fora (em pedaços de `outerChunks`)? */
+function insideOuterTile(
+  key: ChunkKey,
+  ownChunks: number,
+  outer: ChunkKey,
+  outerChunks: number,
+): boolean {
+  return (
+    Math.floor((key.cx * ownChunks) / outerChunks) === outer.cx &&
+    Math.floor((key.cz * ownChunks) / outerChunks) === outer.cz
+  );
 }
 
 export function disposeFarTileMeshes(tile: FarTileMeshes): void {
@@ -20,20 +50,47 @@ export function disposeFarTileMeshes(tile: FarTileMeshes): void {
  * tile grande de fora chegar do worker (~0,5 s), e a tela de carregamento abria.
  */
 export class RetiredFarTiles {
-  private readonly tiles: FarTileMeshes[] = [];
+  private entries: RetiredEntry[] = [];
 
-  add(tile: FarTileMeshes): void {
-    this.tiles.push(tile);
-    while (this.tiles.length > MAX_RETIRED_TILES) {
-      const oldest = this.tiles.shift();
-      if (oldest) disposeFarTileMeshes(oldest);
+  constructor(private readonly now: () => number = () => performance.now()) {}
+
+  get size(): number {
+    return this.entries.length;
+  }
+
+  add(tile: RetiredFarTile): void {
+    this.entries.push({ tile, atMs: this.now() });
+    while (this.entries.length > MAX_RETIRED_TILES) {
+      const oldest = this.entries.shift();
+      if (oldest) disposeFarTileMeshes(oldest.tile);
     }
+  }
+
+  /** O tile de fora que cobre a área ganhou malha nova: os que estavam dentro dele saem. */
+  releaseWithin(outer: ChunkKey, outerChunks: number, ownChunks: number): void {
+    this.releaseWhere(({ tile }) => insideOuterTile(tile.key, ownChunks, outer, outerChunks));
+  }
+
+  /** Descarta os que já passaram do tempo de espera pelo anel de fora. */
+  releaseExpired(): void {
+    if (this.entries.length === 0) return;
+    const limit = this.now() - RETIRED_MAX_AGE_MS;
+    this.releaseWhere((entry) => entry.atMs <= limit);
   }
 
   /** Descarta todos (o anel de fora já cobre a área deles). */
   release(): void {
-    for (const tile of this.tiles) disposeFarTileMeshes(tile);
-    this.tiles.length = 0;
+    this.releaseWhere(() => true);
+  }
+
+  private releaseWhere(test: (entry: RetiredEntry) => boolean): void {
+    if (this.entries.length === 0) return;
+    const kept: RetiredEntry[] = [];
+    for (const entry of this.entries) {
+      if (test(entry)) disposeFarTileMeshes(entry.tile);
+      else kept.push(entry);
+    }
+    this.entries = kept;
   }
 }
 
@@ -59,6 +116,29 @@ export function diagnoseFarTiles(
     if (effect?.isReady()) result.ready += 1;
     const error = effect?.getCompilationError();
     if (error && !result.error) result.error = error;
+  }
+  return result;
+}
+
+export interface UnsettledFarTile {
+  readonly key: ChunkKey;
+  readonly hasMesh: boolean;
+}
+
+/** Tiles com malha velha ou faltando: sujos, no worker ou prontos para aplicar. */
+export function unsettledFarTiles(
+  tiles: ReadonlyMap<
+    string,
+    FarTileMeshes & { readonly key: ChunkKey; readonly cancelPending: unknown }
+  >,
+  waiting: ReadonlySet<string>,
+  notCovering: ReadonlySet<string>,
+): UnsettledFarTile[] {
+  const result: UnsettledFarTile[] = [];
+  for (const [id, tile] of tiles) {
+    // Sem malha mas com o anel de fora ainda desenhando a área: não é buraco.
+    if (waiting.has(id) || tile.cancelPending)
+      result.push({ key: tile.key, hasMesh: !!tile.mesh || notCovering.has(id) });
   }
   return result;
 }

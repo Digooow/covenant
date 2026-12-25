@@ -27,6 +27,8 @@ describe('world-plant-cards.view', () => {
     const ys = (geometry.positions ?? []).filter((_, i) => i % 3 === 1);
     expect(Math.min(...ys)).toBe(0);
     expect(Math.max(...ys)).toBeCloseTo(1.2);
+    const normalYs = (geometry.normals ?? []).filter((_, i) => i % 3 === 1);
+    expect(normalYs.every((y) => y === 1)).toBe(true);
     const us = (geometry.uvs ?? []).filter((_, i) => i % 2 === 0);
     const inner = (cardsData.tilePx - cardsData.gutterPx * 2) / (cardsData.cols * cardsData.tilePx);
     expect(Math.max(...us.slice(0, 4)) - Math.min(...us.slice(0, 4))).toBeCloseTo(inner);
@@ -42,7 +44,10 @@ describe('world-plant-cards.view', () => {
     expect(dressed).toHaveLength(1);
     expect(new Set(meshes.map((mesh) => mesh.material)).size).toBe(1);
     expect(meshes.every((mesh) => !mesh.isVisible && mesh.getTotalIndices() === 12)).toBe(true);
-    expect(dressed[0]?.transparencyMode).toBe(PBRMaterial.PBRMATERIAL_ALPHATEST);
+    const alpha = dressed[0]?.pluginManager?.getPlugin('PlantCardAlpha');
+    const code = alpha?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_MAIN_BEGIN'] ?? '';
+    expect(code).toContain('plantCardMip * 0.08');
+    expect(code).toContain('< 0.5) discard');
     scene.dispose();
     engine.dispose();
   });

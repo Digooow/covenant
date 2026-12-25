@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { NATURE_KIT_CATALOG, type NatureModel, PLANT_MODELS_DIR } from './world-nature-kit.catalog';
 import type { SceneryKind } from './world-scenery.model';
 import cardsData from './world-plant-cards.data.json';
+import { attachPlantCardAlpha } from './world-plant-card-alpha.plugin';
 
 /**
  * Cartazes assados das plantas pequenas de longe (escolha do Rodrigo, 2026-12-25). Com o detalhe
@@ -18,7 +19,6 @@ import cardsData from './world-plant-cards.data.json';
 export const PLANT_CARD_KINDS: readonly SceneryKind[] = ['grass', 'tallGrass', 'reed', 'flowers'];
 
 const PLANT_CARD_ATLAS_URL = `${PLANT_MODELS_DIR}/cartazes-plantas.webp`;
-const ALPHA_CUTOFF = 0.5;
 
 interface PlantCard {
   readonly cells: readonly number[];
@@ -46,7 +46,11 @@ function cellUv(cell: number): readonly [number, number, number, number] {
   return [left / width, (left + inner) / width, 1 - (top + inner) / height, 1 - top / height];
 }
 
-/** Duas fotos cruzadas: a frente no plano XY e o lado no plano ZY, base no chão. */
+/**
+ * Duas fotos cruzadas: a frente no plano XY e o lado no plano ZY, base no chão. As normais apontam
+ * para cima: com a normal do plano, o sol alto quase não acendia o cartaz e o capim de longe ficava
+ * escuro, da cor do chão, parecendo falhado perto do capim dourado de perto.
+ */
 export function plantCardGeometry(card: PlantCard, heightM: number): VertexData {
   const half = card.halfRatio * heightM;
   const top = half * 2;
@@ -70,8 +74,7 @@ export function plantCardGeometry(card: PlantCard, heightM: number): VertexData 
             [0, top, -half],
           ];
     for (const corner of corners) positions.push(...corner);
-    const normal = view === 0 ? [0, 0, -1] : [-1, 0, 0];
-    for (let i = 0; i < 4; i += 1) normals.push(...normal);
+    for (let i = 0; i < 4; i += 1) normals.push(0, 1, 0);
     uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
   });
   const data = new VertexData();
@@ -92,15 +95,12 @@ export function createPlantCardTemplates(
   dress: (material: PBRMaterial) => void,
 ): Map<NatureModel, Mesh> {
   const atlas = new Texture(PLANT_CARD_ATLAS_URL, scene);
-  atlas.hasAlpha = true;
   const material = new PBRMaterial('world-plant-cards', scene);
   material.albedoTexture = atlas;
-  material.useAlphaFromAlbedoTexture = true;
-  material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-  material.alphaCutOff = ALPHA_CUTOFF;
+  material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+  attachPlantCardAlpha(material);
   material.metallic = 0;
   material.roughness = 1;
-  material.twoSidedLighting = true;
   dress(material);
   const templates = new Map<NatureModel, Mesh>();
   for (const model of models) {

@@ -83,6 +83,7 @@ export interface PrecipitationFrame {
 interface PrecipitationLayer {
   readonly mesh: Mesh;
   readonly material: ShaderMaterial;
+  readonly tint: Color3;
 }
 
 function createLayer(scene: Scene, kind: PrecipitationKind, count: number): PrecipitationLayer {
@@ -123,7 +124,7 @@ function createLayer(scene: Scene, kind: PrecipitationKind, count: number): Prec
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.isVisible = false;
-  return { mesh, material };
+  return { mesh, material, tint: new Color3(1, 1, 1) };
 }
 
 export interface WorldPrecipitation {
@@ -144,13 +145,15 @@ function updateLayer(
   if (!layer.mesh.isVisible) return;
   const tint = kind === 'RAIN' ? PRECIPITATION.RAIN_TINT : PRECIPITATION.SNOW_TINT;
   const opacity = kind === 'RAIN' ? PRECIPITATION.RAIN_OPACITY : PRECIPITATION.SNOW_OPACITY;
+  const scale = 0.35 + 0.65 * frame.light;
+  layer.tint.set(tint[0] * scale, tint[1] * scale, tint[2] * scale);
   const material = layer.material;
   material.setFloat('amount', amount);
   material.setFloat('time', frame.timeSec);
   material.setVector3('cameraPos', frame.cameraPos);
   material.setVector3('cameraRight', frame.cameraRight);
   material.setVector2('wind', wind);
-  material.setColor3('tint', new Color3(...tint).scale(0.35 + 0.65 * frame.light));
+  material.setColor3('tint', layer.tint);
   material.setFloat('opacity', opacity);
 }
 

@@ -75,6 +75,42 @@ function createFunnel(scene: Scene, index: number): Funnel {
   return { mesh, material, strength: 0 };
 }
 
+function hasActiveFunnel(funnels: readonly Funnel[]): boolean {
+  for (const funnel of funnels) {
+    if (funnel.strength > 0) return true;
+  }
+  return false;
+}
+
+function syncFunnelUniforms(funnel: Funnel, frame: TornadoFrame): void {
+  funnel.mesh.isVisible = funnel.strength > 0;
+  if (!funnel.mesh.isVisible) return;
+  funnel.material.setFloat('time', frame.timeSec);
+  funnel.material.setFloat('strength', funnel.strength);
+  funnel.material.setFloat('light', frame.light);
+}
+
+function updateFunnel(
+  funnel: Funnel,
+  alert: WorldWeatherAlert,
+  layout: WorldMapLayout,
+  frame: TornadoFrame,
+  step: number,
+): void {
+  funnel.strength = Math.min(1, funnel.strength + step);
+  const point = worldPointForEarth(layout, alert);
+  const near = nearestImage(layout, frame.reference, { x: point.x, y: 0, z: point.z });
+  const ground = sampleSurfaceHeight(layout, near);
+  funnel.mesh.position.set(near.x, ground + TORNADO.HEIGHT_M / 2, near.z);
+  syncFunnelUniforms(funnel, frame);
+}
+
+function fadeOutFunnel(funnel: Funnel, frame: TornadoFrame, step: number): void {
+  if (funnel.strength <= 0) return;
+  funnel.strength = Math.max(0, funnel.strength - step);
+  syncFunnelUniforms(funnel, frame);
+}
+
 export function createWorldTornadoes(scene: Scene, layout: WorldMapLayout): WorldTornadoes {
   Effect.ShadersStore[`${TORNADO.SHADER}VertexShader`] ??= skyShaders.funnelVertex.join('\n');
   Effect.ShadersStore[`${TORNADO.SHADER}FragmentShader`] ??= skyShaders.funnelFragment.join('\n');
@@ -82,27 +118,19 @@ export function createWorldTornadoes(scene: Scene, layout: WorldMapLayout): Worl
   return {
     funnels: funnels.map((funnel) => funnel.mesh),
     update: (frame) => {
-      const tornadoes = frame.alerts.filter((alert) => alert.kind === 'tornado');
-      funnels.forEach((funnel, index) => {
-        const alert = tornadoes[index];
-        const goal = alert ? 1 : 0;
-        const step = TORNADO.FADE_PER_SEC * frame.dtSec;
-        funnel.strength = Math.max(
-          0,
-          Math.min(1, funnel.strength + Math.sign(goal - funnel.strength) * step),
-        );
-        if (alert) {
-          const point = worldPointForEarth(layout, alert);
-          const near = nearestImage(layout, frame.reference, { x: point.x, y: 0, z: point.z });
-          const ground = sampleSurfaceHeight(layout, near);
-          funnel.mesh.position.set(near.x, ground + TORNADO.HEIGHT_M / 2, near.z);
-        }
-        funnel.mesh.isVisible = funnel.strength > 0;
-        if (!funnel.mesh.isVisible) return;
-        funnel.material.setFloat('time', frame.timeSec);
-        funnel.material.setFloat('strength', funnel.strength);
-        funnel.material.setFloat('light', frame.light);
-      });
+      const step = TORNADO.FADE_PER_SEC * frame.dtSec;
+      let matched = 0;
+      for (const alert of frame.alerts) {
+        if (alert.kind !== 'tornado' || matched >= funnels.length) continue;
+        const funnel = funnels[matched];
+        if (funnel) updateFunnel(funnel, alert, layout, frame, step);
+        matched += 1;
+      }
+      if (matched === 0 && !hasActiveFunnel(funnels)) return;
+      for (let i = matched; i < funnels.length; i += 1) {
+        const funnel = funnels[i];
+        if (funnel) fadeOutFunnel(funnel, frame, step);
+      }
     },
     dispose: () => {
       for (const funnel of funnels) {

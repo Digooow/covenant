@@ -3,7 +3,8 @@ import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { WorldMapLayout, WorldWindState } from '@covenant/shared';
 import type { AtmosphereLuts } from './world-atmosphere-luts.view';
@@ -39,6 +40,12 @@ const WATER_BOUNDS_PAD_Y_M = 5;
  */
 const WATER_MAX_CELL_M = 120;
 const WATER_MAX_SUBDIVISIONS = 512;
+const WATER_MIN_SECTORS = 24;
+const WATER_NEAR_BAND_M = 5_000;
+const WATER_RING_GROWTH_MIN = 1.12;
+const WATER_RING_GROWTH_MAX = 1.32;
+const WATER_RING_GROWTH_BASE = 1.38;
+const WATER_RING_GROWTH_SLOPE = 0.0025;
 const WATER_SHADER = 'covenantWater';
 const WATER_MATERIAL_NAME = 'world-water-mat';
 /** Período do relógio das ondas (s): mantém a fase pequena para o float da placa de vídeo. */
@@ -50,6 +57,103 @@ const FALLBACK_SKY = new Color3(0.6, 0.71, 0.86);
 export function waterSubdivisionsFor(sizeM: number, tierSubdivisions: number): number {
   const needed = Math.ceil(sizeM / WATER_MAX_CELL_M);
   return Math.min(WATER_MAX_SUBDIVISIONS, Math.max(tierSubdivisions, needed));
+}
+
+/** Raios concêntricos híbridos: passo <= 120 m até 5 km (flecha <= 3 cm) e expansão geométrica depois. */
+export function waterRingRadii(outerRadiusM: number, tierSubdivisions: number): number[] {
+  const maxRadius = Math.max(WATER_MAX_CELL_M, outerRadiusM);
+  const nearEnd = Math.min(maxRadius, WATER_NEAR_BAND_M);
+  const nearRings = Math.max(1, Math.ceil(nearEnd / WATER_MAX_CELL_M));
+  const nearStep = nearEnd / nearRings;
+  const radii: number[] = [];
+  for (let i = 1; i <= nearRings; i += 1) {
+    radii.push(nearStep * i);
+  }
+  const sectors = Math.max(WATER_MIN_SECTORS, Math.round(tierSubdivisions));
+  const growth = Math.max(
+    WATER_RING_GROWTH_MIN,
+    Math.min(WATER_RING_GROWTH_MAX, WATER_RING_GROWTH_BASE - sectors * WATER_RING_GROWTH_SLOPE),
+  );
+  let current = nearEnd;
+  let step = nearStep;
+  while (current < maxRadius) {
+    step *= growth;
+    const next = current + step;
+    if (next >= maxRadius) {
+      radii.push(maxRadius);
+      break;
+    }
+    radii.push(next);
+    current = next;
+  }
+  return radii;
+}
+
+function buildRadialWaterData(outerRadiusM: number, tierSubdivisions: number): VertexData {
+  const sectors = Math.max(WATER_MIN_SECTORS, Math.round(tierSubdivisions));
+  const radii = waterRingRadii(outerRadiusM, sectors);
+  const ringCount = radii.length;
+  const vertexCount = 1 + ringCount * sectors;
+  const positions = new Float32Array(vertexCount * 3);
+  const triCount = sectors * (2 * ringCount - 1);
+  const indices =
+    vertexCount <= 65_535 ? new Uint16Array(triCount * 3) : new Uint32Array(triCount * 3);
+  const cos = new Float32Array(sectors);
+  const sin = new Float32Array(sectors);
+  const angleStep = (Math.PI * 2) / sectors;
+  for (let s = 0; s < sectors; s += 1) {
+    const angle = s * angleStep;
+    cos[s] = Math.cos(angle);
+    sin[s] = Math.sin(angle);
+  }
+  let vOff = 3;
+  for (let r = 0; r < ringCount; r += 1) {
+    const radius = radii[r] ?? 0;
+    for (let s = 0; s < sectors; s += 1) {
+      positions[vOff] = radius * (cos[s] ?? 0);
+      positions[vOff + 2] = radius * (sin[s] ?? 0);
+      vOff += 3;
+    }
+  }
+  let iOff = 0;
+  for (let s = 0; s < sectors; s += 1) {
+    const next = (s + 1) % sectors;
+    indices[iOff++] = 0;
+    indices[iOff++] = 1 + next;
+    indices[iOff++] = 1 + s;
+  }
+  for (let r = 0; r < ringCount - 1; r += 1) {
+    const inner = 1 + r * sectors;
+    const outer = inner + sectors;
+    for (let s = 0; s < sectors; s += 1) {
+      const next = (s + 1) % sectors;
+      const i0 = inner + s;
+      const i1 = inner + next;
+      const o0 = outer + s;
+      const o1 = outer + next;
+      indices[iOff++] = i0;
+      indices[iOff++] = o1;
+      indices[iOff++] = o0;
+      indices[iOff++] = i0;
+      indices[iOff++] = i1;
+      indices[iOff++] = o1;
+    }
+  }
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  return data;
+}
+
+/** Malha polar concêntrica sem T-junctions: reduz >95% dos triângulos frente ao grid 512×512. */
+export function createRadialWaterMesh(
+  scene: Scene,
+  outerRadiusM: number,
+  tierSubdivisions: number,
+): Mesh {
+  const mesh = new Mesh('world-water', scene);
+  buildRadialWaterData(outerRadiusM, tierSubdivisions).applyToMesh(mesh);
+  return mesh;
 }
 
 function registerWaterShaders(): void {
@@ -159,13 +263,9 @@ export function createFollowingWater(
   subdivisions: number = WATER_DEFAULT_SUBDIVISIONS,
 ): FollowingWater {
   const size = Math.max(WATER_MIN_SIZE_M, sizeM);
-  const half = size / 2;
-  const maxDropM = curvatureDropAt(Math.hypot(half, half));
-  const water = CreateGround(
-    'world-water',
-    { width: size, height: size, subdivisions: waterSubdivisionsFor(size, subdivisions) },
-    scene,
-  );
+  const outerRadiusM = (size / 2) * Math.SQRT2;
+  const maxDropM = curvatureDropAt(outerRadiusM);
+  const water = createRadialWaterMesh(scene, outerRadiusM, subdivisions);
   water.position.y = layout.waterLevelM;
   const depth = createWaterDepthTextures(scene, layout);
   const handle = createWaterMaterial(scene, depth);
@@ -175,8 +275,8 @@ export function createFollowingWater(
   water.doNotSyncBoundingInfo = true;
   water.setBoundingInfo(
     new BoundingInfo(
-      new Vector3(-half, -maxDropM - WATER_BOUNDS_PAD_Y_M, -half),
-      new Vector3(half, WATER_BOUNDS_PAD_Y_M, half),
+      new Vector3(-outerRadiusM, -maxDropM - WATER_BOUNDS_PAD_Y_M, -outerRadiusM),
+      new Vector3(outerRadiusM, WATER_BOUNDS_PAD_Y_M, outerRadiusM),
     ),
   );
   let lastX = Number.NaN;
@@ -192,7 +292,7 @@ export function createFollowingWater(
     },
     dispose: () => {
       WATER_BY_SCENE.delete(scene);
-      water.dispose(false, true);
+      water.dispose(false, false);
       handle.material.dispose();
       depth.dispose();
     },

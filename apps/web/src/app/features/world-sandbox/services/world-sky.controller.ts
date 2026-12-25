@@ -1,7 +1,7 @@
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -63,16 +63,10 @@ export interface WorldSkyController {
   readonly dispose: () => void;
 }
 
-interface SkyBackdropRange {
-  readonly fogStartM: number;
-  readonly fogEndM: number;
-  readonly skyDomeDiameterM: number;
-}
-
 /** Cor de fundo e neblina antes do céu real montar; devolve o domo antigo para descarte. */
 export function prepareWorldBackdrop(
   scene: Scene,
-  range: SkyBackdropRange,
+  range: Readonly<Record<'fogStartM' | 'fogEndM' | 'skyDomeDiameterM', number>>,
   hazeDensity: number,
 ): Mesh {
   const dome = applyWorldSky(scene, {
@@ -87,10 +81,26 @@ export function prepareWorldBackdrop(
 
 const COS_SHADOW_TURN = Math.cos((SKY_CONTROLLER.SHADOW_TURN_DEG * Math.PI) / 180);
 
-function applyLights(scene: Scene, light: SkyLightState, lastDir: Vector3): boolean {
-  const sun = scene.getLightByName('world-sun') as DirectionalLight | null;
-  const hemi = scene.getLightByName('world-hemi') as HemisphericLight | null;
-  const dir = new Vector3(...light.lightDir).normalize();
+interface SkyLightRefs {
+  sun: DirectionalLight | null;
+  hemi: HemisphericLight | null;
+}
+
+const SKY_SCRATCH = new Color3(1, 1, 1);
+const SHADER_DIR_SCRATCH = new Vector3(0, -1, 0);
+const MATERIAL_TINT_CACHE = new WeakMap<ShaderMaterial, Color3>();
+
+function syncLightRefs(scene: Scene, refs: SkyLightRefs): void {
+  const sunDead = !refs.sun || refs.sun.isDisposed();
+  const hemiDead = !refs.hemi || refs.hemi.isDisposed();
+  if (sunDead) refs.sun = scene.getLightByName('world-sun') as DirectionalLight | null;
+  if (hemiDead) refs.hemi = scene.getLightByName('world-hemi') as HemisphericLight | null;
+}
+
+function applyLights(scene: Scene, light: SkyLightState, s: SkyFrameScratch): boolean {
+  syncLightRefs(scene, s.lights);
+  const { sun, hemi } = s.lights;
+  const dir = s.dirScratch.set(light.lightDir[0], light.lightDir[1], light.lightDir[2]).normalize();
   if (sun) {
     sun.direction.copyFrom(dir);
     sun.intensity = light.keyIntensity;
@@ -102,9 +112,9 @@ function applyLights(scene: Scene, light: SkyLightState, lastDir: Vector3): bool
     hemi.groundColor.set(...light.groundColor);
   }
   const [r, g, b] = SKY_CONTROLLER.HORIZON_CLEAR;
-  scene.clearColor = new Color4(r * light.day, g * light.day, b * light.day, 1);
-  const turned = Vector3.Dot(dir, lastDir) < COS_SHADOW_TURN;
-  if (turned) lastDir.copyFrom(dir);
+  scene.clearColor.set(r * light.day, g * light.day, b * light.day, 1);
+  const turned = Vector3.Dot(dir, s.lastShadowDir) < COS_SHADOW_TURN;
+  if (turned) s.lastShadowDir.copyFrom(dir);
   return turned;
 }
 
@@ -112,7 +122,9 @@ function tintFor(material: ShaderMaterial, sky: Color3, season?: SeasonWeights):
   const group = season ? seasonGroupFor(material.shaderPath, material.name) : null;
   if (!group || !season) return sky;
   const [r, g, b] = seasonTint(group, season);
-  return new Color3(sky.r * r, sky.g * g, sky.b * b);
+  const out = MATERIAL_TINT_CACHE.get(material) ?? new Color3(1, 1, 1);
+  MATERIAL_TINT_CACHE.set(material, out);
+  return out.set(sky.r * r, sky.g * g, sky.b * b);
 }
 
 /**
@@ -120,16 +132,18 @@ function tintFor(material: ShaderMaterial, sky: Color3, season?: SeasonWeights):
  * estação, o tom de cada grupo de planta multiplica a luz do céu.
  */
 export function applyShaderLight(scene: Scene, light: SkyLightState, season?: SeasonWeights): void {
-  const sky = new Color3(...light.skyTint);
-  const dir = new Vector3(...light.lightDir).normalize();
+  SKY_SCRATCH.set(light.skyTint[0], light.skyTint[1], light.skyTint[2]);
+  SHADER_DIR_SCRATCH.set(light.lightDir[0], light.lightDir[1], light.lightDir[2]).normalize();
   for (const material of scene.materials) {
     if (!(material instanceof ShaderMaterial)) {
-      dimNatureGlow(material, sky);
+      dimNatureGlow(material, SKY_SCRATCH);
       continue;
     }
-    const uniforms = material.options.uniforms;
-    if (uniforms.includes('skyTint')) material.setColor3('skyTint', tintFor(material, sky, season));
-    if (uniforms.includes('sunDirection')) material.setVector3('sunDirection', dir);
+    const u = material.options.uniforms;
+    if (u.includes('skyTint')) {
+      material.setColor3('skyTint', tintFor(material, SKY_SCRATCH, season));
+    }
+    if (u.includes('sunDirection')) material.setVector3('sunDirection', SHADER_DIR_SCRATCH);
     syncCardSeason(material, season);
   }
 }
@@ -139,19 +153,12 @@ function moonSkyLight(snapshot: SkySnapshot, light: SkyLightState): number {
   return snapshot.moonState.illumination * up * (1 - light.day) * SKY_CONTROLLER.MOON_SKY_SHARE;
 }
 
-interface SkyAstro {
-  readonly latDeg: number;
-  readonly snapshot: SkySnapshot;
-  readonly light: SkyLightState;
-  readonly frameRows: readonly number[];
-}
-
 function computeAstro(
   layout: WorldMapLayout,
   eye: Vector3,
   nowMs: number,
   target: SkyWeatherTarget,
-): SkyAstro {
+) {
   const earth = earthCoordinatesAt(layout, { x: eye.x, z: eye.z });
   const snapshot = skySnapshotAt(nowMs, earth);
   return {
@@ -162,136 +169,158 @@ function computeAstro(
   };
 }
 
+type SkyAstro = ReturnType<typeof computeAstro>;
+
 function createSkyLayers(options: WorldSkyOptions) {
-  const { scene, domeDiameterM } = options;
-  const atmosphere = createSkyAtmosphere(scene, options.tier);
+  const { scene, domeDiameterM, tier, layout } = options;
+  const atmosphere = createSkyAtmosphere(scene, tier);
   return {
     atmosphere,
-    dome: createWorldSkyDome(scene, domeDiameterM, options.tier, atmosphere.luts),
-    clouds: createWorldClouds(scene, options.tier, atmosphere.luts),
+    dome: createWorldSkyDome(scene, domeDiameterM, tier, atmosphere.luts),
+    clouds: createWorldClouds(scene, tier, atmosphere.luts),
     stars: createWorldSkyStars(scene, domeDiameterM * SKY_CONTROLLER.STAR_RADIUS_SHARE),
     moon: createWorldSkyMoon(scene, domeDiameterM * SKY_CONTROLLER.MOON_RADIUS_SHARE),
-    effects: createWorldSkyEffects(scene, options.tier, options.layout),
+    effects: createWorldSkyEffects(scene, tier, layout),
   };
 }
 
 type SkyLayers = ReturnType<typeof createSkyLayers>;
+type Vec3Tuple = [number, number, number];
 
-interface SkyDrawFrame {
-  readonly eye: Vector3;
-  readonly nowMs: number;
+function createFrameScratch(lastFrameMs: number) {
+  const sunDir: Vec3Tuple = [0, 1, 0];
+  const moonDir: Vec3Tuple = [0, 1, 0];
+  const cover = { low: 0, mid: 0, high: 0 };
+  const origin = Vector3.Zero();
+  const frameRows: readonly number[] = [];
+  return {
+    sunDir,
+    moonDir,
+    cover,
+    dirs: { sunDir, moonDir, moonPower: 0 },
+    clouds: { eye: origin, nowMs: 0, cover, flash: 0 },
+    dome: { sunDir, cameraPos: origin },
+    stars: { frameRows, cameraPos: origin, visibility: 0, timeSec: 0 },
+    moon: { moonDir, sunDir, cameraPos: origin, veil: 0 },
+    dirScratch: new Vector3(0, -1, 0),
+    lastShadowDir: new Vector3(0, -1, 0),
+    lights: { sun: null, hemi: null } as SkyLightRefs,
+    astro: null as SkyAstro | null,
+    lastAstroMs: Number.NEGATIVE_INFINITY,
+    lastTintMs: Number.NEGATIVE_INFINITY,
+    lastFrameMs,
+  };
 }
 
-function lightDirs(astro: SkyAstro): SkyLightDirs {
-  const { snapshot, light } = astro;
-  return {
-    sunDir: [snapshot.sun.x, snapshot.sun.y, snapshot.sun.z],
-    moonDir: [snapshot.moon.x, snapshot.moon.y, snapshot.moon.z],
-    moonPower: moonSkyLight(snapshot, light),
-  };
+type SkyFrameScratch = ReturnType<typeof createFrameScratch>;
+
+function fillLightDirs(astro: SkyAstro, s: SkyFrameScratch): SkyLightDirs {
+  const { sun, moon } = astro.snapshot;
+  s.sunDir[0] = sun.x;
+  s.sunDir[1] = sun.y;
+  s.sunDir[2] = sun.z;
+  s.moonDir[0] = moon.x;
+  s.moonDir[1] = moon.y;
+  s.moonDir[2] = moon.z;
+  s.dirs.moonPower = moonSkyLight(astro.snapshot, astro.light);
+  return s.dirs;
 }
 
 function drawSky(
   layers: SkyLayers,
   astro: SkyAstro,
   target: SkyWeatherTarget,
-  frame: SkyDrawFrame,
+  eye: Vector3,
+  nowMs: number,
+  s: SkyFrameScratch,
 ): void {
-  const { light } = astro;
-  const dirs = lightDirs(astro);
-  const { sunDir, moonDir } = dirs;
-  layers.atmosphere.follow(frame.eye, dirs);
-  layers.dome.update({ sunDir, cameraPos: frame.eye });
-  layers.clouds.update({
-    eye: frame.eye,
-    nowMs: frame.nowMs,
-    cover: { low: target.cloudLow, mid: target.cloudMid, high: target.cloudHigh },
-    flash: target.flash,
-  });
-  layers.stars.update({
-    frameRows: astro.frameRows,
-    cameraPos: frame.eye,
-    visibility: light.starVisibility,
-    timeSec: frame.nowMs / 1000,
-  });
-  layers.moon.update({
-    moonDir,
-    sunDir,
-    cameraPos: frame.eye,
-    veil: target.cloudLow * SKY_CONTROLLER.MOON_VEIL_SHARE,
-  });
+  layers.atmosphere.follow(eye, fillLightDirs(astro, s));
+  s.dome.cameraPos = eye;
+  layers.dome.update(s.dome);
+  [s.cover.low, s.cover.mid, s.cover.high] = [target.cloudLow, target.cloudMid, target.cloudHigh];
+  [s.clouds.eye, s.clouds.nowMs, s.clouds.flash] = [eye, nowMs, target.flash];
+  layers.clouds.update(s.clouds);
+  s.stars.frameRows = astro.frameRows;
+  s.stars.cameraPos = eye;
+  s.stars.visibility = astro.light.starVisibility;
+  s.stars.timeSec = nowMs / 1000;
+  layers.stars.update(s.stars);
+  s.moon.cameraPos = eye;
+  s.moon.veil = target.cloudLow * SKY_CONTROLLER.MOON_VEIL_SHARE;
+  layers.moon.update(s.moon);
 }
 
-function disposeSkyLayers(layers: SkyLayers): void {
-  layers.effects.dispose();
-  layers.moon.dispose();
-  layers.stars.dispose();
-  layers.clouds.dispose();
-  layers.dome.dispose();
-  layers.atmosphere.dispose();
-}
-
-export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
+function createSkyRuntime(options: WorldSkyOptions) {
   const { scene, layout } = options;
   const clock = options.clock ?? (() => Date.now());
   const debug = readSkyDebugOverrides(clock());
   const now = (): number => clock() + debug.clockOffsetMs;
-  const layers = createSkyLayers(options);
-  options.legacyDome?.dispose();
-  const feed = startWorldWeatherFeed(layout);
-  const weather = createSkyWeatherState(debug.condition);
-  const seasons = createSeasonTracker();
-  const lastShadowDir = new Vector3(0, -1, 0);
-  let astro: SkyAstro | null = null;
-  let lastAstroMs = Number.NEGATIVE_INFINITY;
-  let lastTintMs = Number.NEGATIVE_INFINITY;
-  let lastFrameMs = now();
+  const s = createFrameScratch(now());
+  syncLightRefs(scene, s.lights);
+  return {
+    options,
+    layers: createSkyLayers(options),
+    feed: startWorldWeatherFeed(layout),
+    weather: createSkyWeatherState(debug.condition),
+    seasons: createSeasonTracker(),
+    now,
+    s,
+  };
+}
 
-  const observer = scene.onBeforeRenderObservable.add(() => {
-    const eye = scene.activeCamera?.globalPosition;
-    if (!eye) return;
-    const nowMs = now();
-    const dtSec = Math.min(SKY_CONTROLLER.MAX_FRAME_SEC, Math.max(0, (nowMs - lastFrameMs) / 1000));
-    lastFrameMs = nowMs;
-    feed.tick(eye, nowMs);
-    const target = weather.step(feed.current(), dtSec, nowMs);
-    setRealWind(scene, target.wind);
-    setWaterWind(scene, target.wind);
-    if (nowMs - lastAstroMs >= SKY_CONTROLLER.ASTRO_REFRESH_MS) {
-      lastAstroMs = nowMs;
-      astro = computeAstro(layout, eye, nowMs, target);
-      if (applyLights(scene, astro.light, lastShadowDir)) options.shadows.refresh();
-    }
-    if (!astro) return;
-    if (nowMs - lastTintMs >= SKY_CONTROLLER.TINT_REFRESH_MS) {
-      lastTintMs = nowMs;
-      applyShaderLight(scene, astro.light, seasons.update(astro.latDeg, nowMs, feed.climate()));
-      layers.atmosphere.refreshAir(eye, lightDirs(astro), layers.effects.weather());
-      setWaterIce(scene, waterIceShare(feed.climate(), feed.current()?.temperatureC ?? null));
-    }
-    drawSky(layers, astro, target, { eye, nowMs });
-    layers.effects.update({
-      target,
-      alerts: feed.alerts(),
-      light: astro.light,
-      eye,
-      nowMs,
-      dtSec,
-      precipitationShare: layers.clouds.precipitationShare(eye, nowMs),
-    });
+function stepSkyFrame(rt: ReturnType<typeof createSkyRuntime>): void {
+  const { options, layers, feed, weather, seasons, now, s } = rt;
+  const eye = options.scene.activeCamera?.globalPosition;
+  if (!eye) return;
+  const nowMs = now();
+  const dtSec = Math.min(SKY_CONTROLLER.MAX_FRAME_SEC, Math.max(0, (nowMs - s.lastFrameMs) / 1000));
+  s.lastFrameMs = nowMs;
+  feed.tick(eye, nowMs);
+  const target = weather.step(feed.current(), dtSec, nowMs);
+  setRealWind(options.scene, target.wind);
+  setWaterWind(options.scene, target.wind);
+  if (nowMs - s.lastAstroMs >= SKY_CONTROLLER.ASTRO_REFRESH_MS) {
+    s.lastAstroMs = nowMs;
+    s.astro = computeAstro(options.layout, eye, nowMs, target);
+    if (applyLights(options.scene, s.astro.light, s)) options.shadows.refresh();
+  }
+  const astro = s.astro;
+  if (!astro) return;
+  if (nowMs - s.lastTintMs >= SKY_CONTROLLER.TINT_REFRESH_MS) {
+    s.lastTintMs = nowMs;
+    const season = seasons.update(astro.latDeg, nowMs, feed.climate());
+    applyShaderLight(options.scene, astro.light, season);
+    layers.atmosphere.refreshAir(eye, fillLightDirs(astro, s), layers.effects.weather());
+    setWaterIce(options.scene, waterIceShare(feed.climate(), feed.current()?.temperatureC ?? null));
+  }
+  drawSky(layers, astro, target, eye, nowMs, s);
+  const precipitationShare = layers.clouds.precipitationShare(eye, nowMs);
+  layers.effects.update({
+    target,
+    alerts: feed.alerts(),
+    light: astro.light,
+    eye,
+    nowMs,
+    dtSec,
+    precipitationShare,
   });
+}
 
+export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {
+  const rt = createSkyRuntime(options);
+  options.legacyDome?.dispose();
+  const observer = options.scene.onBeforeRenderObservable.add(() => stepSkyFrame(rt));
   let disposed = false;
-  let disposeObserver: ReturnType<typeof scene.onDisposeObservable.addOnce> = null;
+  let disposeObs: ReturnType<typeof options.scene.onDisposeObservable.addOnce> = null;
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
-    scene.onBeforeRenderObservable.remove(observer);
-    scene.onDisposeObservable.remove(disposeObserver);
-    feed.dispose();
-    disposeSkyLayers(layers);
-    setRealWind(scene, null);
+    options.scene.onBeforeRenderObservable.remove(observer);
+    options.scene.onDisposeObservable.remove(disposeObs);
+    rt.feed.dispose();
+    for (const layer of Object.values(rt.layers).reverse()) layer.dispose();
+    setRealWind(options.scene, null);
   };
-  disposeObserver = scene.onDisposeObservable.addOnce(dispose);
+  disposeObs = options.scene.onDisposeObservable.addOnce(dispose);
   return { dispose };
 }

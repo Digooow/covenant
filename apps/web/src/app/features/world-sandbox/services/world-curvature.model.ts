@@ -20,8 +20,10 @@ export const PLANET_CURVATURE = {
   RADIUS_M: 60_000,
   INV_TWO_RADIUS: 1 / (2 * 60_000),
   MIN_CAMERA_NEAR_M: 0.35,
+  MAX_ORBIT_NEAR_M: 1.2,
   MAX_CAMERA_NEAR_M: 32,
   NEAR_AGL_RATIO: 0.04,
+  NEAR_ORBIT_RATIO: 0.12,
   NEAR_RADIUS_CAP_SHARE: 0.25,
   MIN_CAMERA_NEAR_DELTA_M: 0.05,
 } as const;
@@ -48,14 +50,16 @@ export function horizonDistanceM(heightM: number, radiusM = PLANET_CURVATURE.RAD
 }
 
 /**
- * `minZ` adaptativo para voos altos com `maxZ` cobrindo o planeta (~10 km).
- * Limita pelo raio orbital para nunca cortar o próprio avatar.
+ * `minZ` adaptativo para voos altos e órbita padrão com `maxZ` cobrindo o planeta (~110 km).
+ * Escala o plano próximo pela órbita (até 1,2 m) para melhorar a precisão do depth buffer
+ * perto do chão e limita pelo raio orbital (25%) para nunca cortar o próprio avatar.
  */
 export function adaptiveCameraMinZ(altitudeAboveGroundM: number, orbitRadiusM: number): number {
-  const fromAltitude = Math.max(
+  const fromOrbit = Math.max(
     PLANET_CURVATURE.MIN_CAMERA_NEAR_M,
-    altitudeAboveGroundM * PLANET_CURVATURE.NEAR_AGL_RATIO,
+    Math.min(orbitRadiusM * PLANET_CURVATURE.NEAR_ORBIT_RATIO, PLANET_CURVATURE.MAX_ORBIT_NEAR_M),
   );
+  const fromAltitude = Math.max(fromOrbit, altitudeAboveGroundM * PLANET_CURVATURE.NEAR_AGL_RATIO);
   const avatarSafeCap = Math.max(
     PLANET_CURVATURE.MIN_CAMERA_NEAR_M,
     orbitRadiusM * PLANET_CURVATURE.NEAR_RADIUS_CAP_SHARE,

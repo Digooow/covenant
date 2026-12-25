@@ -135,7 +135,7 @@ function configureOrbitControls(
   coarsePointer: boolean,
 ): void {
   camera.fov = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
-  camera.minZ = PLANET_CURVATURE.MIN_CAMERA_NEAR_M;
+  camera.minZ = adaptiveCameraMinZ(0, WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M);
   camera.maxZ = 200;
   camera.lowerRadiusLimit = CAMERA_CLEARANCE.MIN_RADIUS_M;
   camera.upperRadiusLimit = WORLD_FOLLOW_CAMERA.MAX_RADIUS_M;

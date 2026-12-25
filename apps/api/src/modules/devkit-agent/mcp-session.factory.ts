@@ -35,7 +35,7 @@ type ToolInvokeFn = (
   callFn: () => Promise<string>,
 ) => Promise<string>;
 
-const ALLOWED_STDIO_ENV_KEYS = [
+export const ALLOWED_STDIO_ENV_KEYS = [
   'PATH',
   'Path',
   'SystemRoot',
@@ -49,7 +49,7 @@ const ALLOWED_STDIO_ENV_KEYS = [
 
 export function buildAllowedStdioEnv(
   repoRoot: string,
-  sourceEnv: NodeJS.ProcessEnv = process.env,
+  sourceEnv: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
   const safeEnv: Record<string, string> = {
     COVENANT_REPO_ROOT: repoRoot,
@@ -210,6 +210,7 @@ function buildStdioToolWrappers(
 export async function createStdioMcpSession(params: {
   readonly repoRoot: string;
   readonly cliEntry: string;
+  readonly sourceEnv: Readonly<Record<string, string | undefined>>;
   readonly invokeWithTelemetry: ToolInvokeFn;
 }): Promise<McpSessionHandle> {
   const mcpClient = new MCPAdapter({
@@ -220,7 +221,7 @@ export async function createStdioMcpSession(params: {
         transport: 'stdio',
         command: process.execPath,
         args: [params.cliEntry],
-        env: buildAllowedStdioEnv(params.repoRoot),
+        env: buildAllowedStdioEnv(params.repoRoot, params.sourceEnv),
       },
     },
   });

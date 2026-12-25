@@ -1,8 +1,9 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAtmosphereLuts } from './world-atmosphere-luts.view';
+import { createWorldClouds } from './world-clouds.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
 import { SKY_MOON, createWorldSkyMoon } from './world-sky-moon.view';
 import {
@@ -80,5 +81,32 @@ describe('céu real: domo, estrelas e lua', () => {
     expect(SKY_MOON.ANGULAR_DIAMETER_DEG).toBeGreaterThan(0.52);
     moon.update({ ...frame, moonDir: [0, -0.5, 0.86] });
     expect(moon.mesh.isVisible).toBe(false);
+  });
+
+  it('evita reenviar buffers de nuvens idênticas para a GPU (MEL-76)', () => {
+    const created = scene();
+    const clouds = createWorldClouds(
+      created,
+      'balanced',
+      createAtmosphereLuts(created, 'balanced'),
+    );
+    const setBuffer = vi.spyOn(clouds.mesh, 'thinInstanceSetBuffer');
+    const eye = new Vector3(0, 30, 0);
+    const cover = { low: 0.9, mid: 0.6, high: 0.5 };
+    const t0 = 1_800_000_000_000;
+    clouds.update({ eye, nowMs: t0, cover, flash: 0 });
+    expect(setBuffer).toHaveBeenCalledTimes(2);
+    setBuffer.mockClear();
+    clouds.update({ eye, nowMs: t0 + 500, cover, flash: 0.4 });
+    expect(setBuffer).not.toHaveBeenCalled();
+    const clear = { low: 0, mid: 0, high: 0 };
+    clouds.update({ eye, nowMs: t0 + 1_100, cover: clear, flash: 0 });
+    expect(setBuffer).not.toHaveBeenCalled();
+    expect(clouds.mesh.thinInstanceCount).toBe(0);
+    clouds.update({ eye, nowMs: t0 + 2_200, cover: clear, flash: 0 });
+    expect(setBuffer).not.toHaveBeenCalled();
+    clouds.update({ eye, nowMs: t0 + 2_300, cover, flash: 0 });
+    expect(setBuffer).toHaveBeenCalledTimes(2);
+    clouds.dispose();
   });
 });

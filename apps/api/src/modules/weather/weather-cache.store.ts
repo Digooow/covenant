@@ -71,8 +71,8 @@ export class WeatherCacheStore {
       total = await this.redis.incrementByWithTtl(key, cost, SECONDS_PER_DAY);
     } catch (error) {
       this.warn('budget', error);
+      this.pruneMemoryBudget(nowMs);
       total = (this.memoryBudget.get(key) ?? 0) + cost;
-      this.memoryBudget.clear();
       this.memoryBudget.set(key, total);
     }
     return total <= WORLD_WEATHER.DAILY_WEIGHT_BUDGET;
@@ -106,6 +106,16 @@ export class WeatherCacheStore {
     if (this.memory.size <= MEMORY_MAX_ENTRIES) return;
     const oldest = this.memory.keys().next().value;
     if (oldest !== undefined) this.memory.delete(oldest);
+  }
+
+  private pruneMemoryBudget(nowMs: number): void {
+    const oldestKeptKey =
+      BUDGET_KEY_PREFIX + dayStamp(nowMs - SECONDS_PER_DAY * MS_PER_SECOND);
+    for (const entryKey of this.memoryBudget.keys()) {
+      if (entryKey < oldestKeptKey) {
+        this.memoryBudget.delete(entryKey);
+      }
+    }
   }
 
   private warn(operation: string, error: unknown): void {

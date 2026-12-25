@@ -36,12 +36,14 @@ describe('world-curvature.model', () => {
     expect(curvatureDropAt(5_000)).toBeCloseTo(208.33, 1);
   });
 
-  it('scales camera minZ up during high-altitude flight without clipping the avatar', () => {
-    expect(adaptiveCameraMinZ(4, 9)).toBe(PLANET_CURVATURE.MIN_CAMERA_NEAR_M);
+  it('scales camera minZ by orbit and altitude without clipping the avatar', () => {
+    expect(adaptiveCameraMinZ(4, 9)).toBeCloseTo(1.08, 4);
+    expect(adaptiveCameraMinZ(4, 30)).toBeCloseTo(PLANET_CURVATURE.MAX_ORBIT_NEAR_M, 4);
     expect(adaptiveCameraMinZ(300, 9)).toBeCloseTo(2.25, 4);
     expect(adaptiveCameraMinZ(300, 30)).toBeCloseTo(7.5, 4);
     expect(adaptiveCameraMinZ(1000, 200)).toBe(PLANET_CURVATURE.MAX_CAMERA_NEAR_M);
     expect(adaptiveCameraMinZ(2, 2)).toBe(PLANET_CURVATURE.MIN_CAMERA_NEAR_M);
+    expect(adaptiveCameraMinZ(1, 1)).toBe(PLANET_CURVATURE.MIN_CAMERA_NEAR_M);
   });
 
   it('reads camera XZ and invTwoR from the active scene camera', () => {

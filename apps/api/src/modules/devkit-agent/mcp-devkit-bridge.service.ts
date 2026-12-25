@@ -24,6 +24,7 @@ import {
 import type { ApiEnvConfig } from '../../config/env.schema';
 import { runWithTimeout } from './devkit-rag-embedding.util';
 import {
+  ALLOWED_STDIO_ENV_KEYS,
   type McpSessionHandle,
   createInMemoryMcpSession,
   createStdioMcpSession,
@@ -53,16 +54,20 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
   private sessionPromise: Promise<McpSessionHandle> | null = null;
 
   constructor(
-    config: ConfigService<ApiEnvConfig, true>,
+    private readonly configService: ConfigService<ApiEnvConfig, true>,
     @Optional()
     @Inject(TELEMETRY_METRICS_PORT)
     private readonly telemetry?: TelemetryMetricsPort,
   ) {
-    this.configuredMode = config.get('MCP_TRANSPORT_MODE', { infer: true });
+    this.configuredMode = this.configService.get('MCP_TRANSPORT_MODE', {
+      infer: true,
+    });
     this.activeMode = this.configuredMode;
     this.isProduction =
-      config.get('NODE_ENV', { infer: true }) === 'production';
-    this.toolTimeoutMs = config.get('MCP_TOOL_TIMEOUT_MS', { infer: true });
+      this.configService.get('NODE_ENV', { infer: true }) === 'production';
+    this.toolTimeoutMs = this.configService.get('MCP_TOOL_TIMEOUT_MS', {
+      infer: true,
+    });
     this.repoRoot = findRepoRoot(process.cwd());
   }
 
@@ -146,6 +151,7 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
         return createStdioMcpSession({
           repoRoot: this.repoRoot,
           cliEntry,
+          sourceEnv: this.readAllowedStdioSourceEnv(),
           invokeWithTelemetry,
         });
       }
@@ -163,6 +169,16 @@ export class McpDevkitBridgeService implements OnModuleDestroy {
       repoRoot: this.repoRoot,
       invokeWithTelemetry,
     });
+  }
+
+  private readAllowedStdioSourceEnv(): Record<string, string | undefined> {
+    const sourceEnv: Record<string, string | undefined> = {};
+    for (const key of ALLOWED_STDIO_ENV_KEYS) {
+      sourceEnv[key] = this.configService.get<string | undefined>(
+        key as keyof ApiEnvConfig,
+      );
+    }
+    return sourceEnv;
   }
 
   private async invokeToolWithTelemetry(

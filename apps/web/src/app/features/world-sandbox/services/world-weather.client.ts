@@ -20,7 +20,52 @@ import {
 const WEATHER_CLIENT = {
   ENDPOINT: '/api/v1/world/weather',
   CELL_CHECK_MS: 10_000,
+  RETRY_BASE_MS: 15_000,
+  RETRY_MAX_STEPS: 3,
 } as const;
+
+interface WeatherRequest {
+  readonly point: { readonly x: number; readonly z: number };
+  readonly earth: EarthCoordinates;
+  readonly cell: string;
+  readonly nowMs: number;
+}
+
+type WeatherFetchResult =
+  | { readonly status: 'ok'; readonly data: WorldWeatherReport }
+  | { readonly status: 'error'; readonly reason: string }
+  | { readonly status: 'aborted' };
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
+  );
+}
+
+function nextRetryDelayMs(retryCount: number): number {
+  const step = Math.min(retryCount, WEATHER_CLIENT.RETRY_MAX_STEPS);
+  return Math.min(WORLD_WEATHER.CLIENT_REFRESH_MS, WEATHER_CLIENT.RETRY_BASE_MS * 2 ** step);
+}
+
+async function fetchWeatherReport(
+  fetchFn: WeatherFetch,
+  url: string,
+  signal: AbortSignal,
+): Promise<WeatherFetchResult> {
+  try {
+    const response = await fetchFn(url, { credentials: 'same-origin', signal });
+    if (signal.aborted) return { status: 'aborted' };
+    if (!response.ok) return { status: 'error', reason: `http_${response.status}` };
+    const raw: unknown = await response.json();
+    if (signal.aborted) return { status: 'aborted' };
+    const parsed = WorldWeatherReportSchema.safeParse(raw);
+    if (!parsed.success) return { status: 'error', reason: 'invalid_payload' };
+    return { status: 'ok', data: parsed.data };
+  } catch (error) {
+    if (signal.aborted || isAbortError(error)) return { status: 'aborted' };
+    return { status: 'error', reason: 'network_error' };
+  }
+}
 
 export interface WorldWeatherFeed {
   readonly current: () => BlendedWeather | null;
@@ -43,60 +88,93 @@ export function weatherUrl(layout: WorldMapLayout, point: { x: number; z: number
   return `${WEATHER_CLIENT.ENDPOINT}?${params.toString()}`;
 }
 
+interface WeatherFeedState {
+  report: WorldWeatherReport | null;
+  blended: BlendedWeather | null;
+  lastFetchMs: number;
+  lastCheckMs: number;
+  nextRetryMs: number;
+  retryCount: number;
+  cellId: string;
+  pending: boolean;
+  disposed: boolean;
+}
+
+function createWeatherFeedState(): WeatherFeedState {
+  return {
+    report: null,
+    blended: null,
+    lastFetchMs: Number.NEGATIVE_INFINITY,
+    lastCheckMs: Number.NEGATIVE_INFINITY,
+    nextRetryMs: Number.NEGATIVE_INFINITY,
+    retryCount: 0,
+    cellId: '',
+    pending: false,
+    disposed: false,
+  };
+}
+
+function remixWeather(state: WeatherFeedState, earth: EarthCoordinates): void {
+  if (state.report) {
+    state.blended = blendWeatherSamples(earth, [state.report.current, ...state.report.neighbors]);
+  }
+}
+
+function applyWeatherResult(
+  state: WeatherFeedState,
+  request: WeatherRequest,
+  result: WeatherFetchResult,
+): void {
+  if (state.disposed || result.status === 'aborted') return;
+  if (result.status === 'error') {
+    console.warn('[WorldWeather] Falha ao buscar clima.', { reason: result.reason });
+    state.nextRetryMs = request.nowMs + nextRetryDelayMs(state.retryCount);
+    state.retryCount += 1;
+    return;
+  }
+  state.report = result.data;
+  state.cellId = request.cell;
+  state.lastFetchMs = request.nowMs;
+  state.retryCount = 0;
+  state.nextRetryMs = Number.NEGATIVE_INFINITY;
+  remixWeather(state, request.earth);
+}
+
 export function startWorldWeatherFeed(
   layout: WorldMapLayout,
   fetchFn: WeatherFetch = (url, init) => fetch(url, init),
 ): WorldWeatherFeed {
-  let report: WorldWeatherReport | null = null;
-  let blended: BlendedWeather | null = null;
-  let lastFetchMs = Number.NEGATIVE_INFINITY;
-  let lastCheckMs = Number.NEGATIVE_INFINITY;
-  let cellId = '';
-  let pending = false;
-  let disposed = false;
+  const state = createWeatherFeedState();
   const controller = new AbortController();
 
-  const remix = (earth: EarthCoordinates): void => {
-    if (report) blended = blendWeatherSamples(earth, [report.current, ...report.neighbors]);
-  };
-
-  const load = (point: { x: number; z: number }, earth: EarthCoordinates): void => {
-    pending = true;
-    void fetchFn(weatherUrl(layout, point), {
-      credentials: 'same-origin',
-      signal: controller.signal,
-    })
-      .then(async (response) => (response.ok ? ((await response.json()) as unknown) : null))
-      .then((raw) => {
-        const parsed = WorldWeatherReportSchema.safeParse(raw);
-        if (disposed || !parsed.success) return;
-        report = parsed.data;
-        remix(earth);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        pending = false;
-      });
+  const load = async (request: WeatherRequest): Promise<void> => {
+    state.pending = true;
+    try {
+      const url = weatherUrl(layout, request.point);
+      const result = await fetchWeatherReport(fetchFn, url, controller.signal);
+      applyWeatherResult(state, request, result);
+    } finally {
+      state.pending = false;
+    }
   };
 
   return {
-    current: () => blended,
-    alerts: () => report?.alerts ?? [],
-    climate: () => report?.climate ?? null,
+    current: () => state.blended,
+    alerts: () => state.report?.alerts ?? [],
+    climate: () => state.report?.climate ?? null,
     tick: (point, nowMs) => {
-      if (disposed || nowMs - lastCheckMs < WEATHER_CLIENT.CELL_CHECK_MS) return;
-      lastCheckMs = nowMs;
+      if (state.disposed || nowMs - state.lastCheckMs < WEATHER_CLIENT.CELL_CHECK_MS) return;
+      state.lastCheckMs = nowMs;
       const earth = earthCoordinatesAt(layout, point);
       const cell = weatherCellFor(earth).id;
-      remix(earth);
-      const due = nowMs - lastFetchMs >= WORLD_WEATHER.CLIENT_REFRESH_MS;
-      if (pending || (cell === cellId && !due)) return;
-      cellId = cell;
-      lastFetchMs = nowMs;
-      load(point, earth);
+      remixWeather(state, earth);
+      if (state.pending || nowMs < state.nextRetryMs) return;
+      const due = nowMs - state.lastFetchMs >= WORLD_WEATHER.CLIENT_REFRESH_MS;
+      if (cell === state.cellId && !due) return;
+      void load({ point, earth, cell, nowMs });
     },
     dispose: () => {
-      disposed = true;
+      state.disposed = true;
       controller.abort();
     },
   };

@@ -2,7 +2,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Scene } from '@babylonjs/core/scene';
 import { describe, expect, it } from 'vitest';
-import { attachNatureReveal } from './world-nature-reveal.plugin';
+import { attachNatureReveal, setNatureRevealRange } from './world-nature-reveal.plugin';
 
 describe('world-nature-reveal.plugin', () => {
   it('keeps each trunk whole up to the safe limit, with no fade or screen dither', () => {
@@ -15,6 +15,24 @@ describe('world-nature-reveal.plugin', () => {
     expect(fragment['CUSTOM_FRAGMENT_MAIN_BEGIN']).toContain('> natureReveal.y) discard');
     expect(Object.values(fragment).join('\n')).not.toContain('smoothstep');
     expect(Object.values(fragment).join('\n')).not.toContain('gl_FragCoord');
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('leaves the cut out of the shader until a reveal range is set', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const material = new PBRMaterial('stone', scene);
+    const plugin = attachNatureReveal(material);
+    const defines = { NATURE_REVEAL: true } as never;
+    plugin.prepareDefines(defines);
+    expect(defines).toMatchObject({ NATURE_REVEAL: false });
+    setNatureRevealRange(material, 300, 320);
+    plugin.prepareDefines(defines);
+    expect(defines).toMatchObject({ NATURE_REVEAL: true });
+    setNatureRevealRange(material, 1_000_000, 1_000_010);
+    plugin.prepareDefines(defines);
+    expect(defines).toMatchObject({ NATURE_REVEAL: false });
     scene.dispose();
     engine.dispose();
   });

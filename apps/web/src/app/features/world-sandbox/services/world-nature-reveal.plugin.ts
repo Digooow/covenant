@@ -70,8 +70,18 @@ export class NatureRevealPlugin extends MaterialPluginBase {
     return 'NatureRevealPlugin';
   }
 
+  /** Com a faixa desligada (detalhe máximo, sem dissolver), o shader nem leva o corte. */
+  get revealing(): boolean {
+    return this.startM < NO_REVEAL_FADE[0];
+  }
+
+  /**
+   * O corte por distância só entra no shader quando há faixa de dissolução. Um `discard` no shader
+   * impede o teste de profundidade antecipado da placa de vídeo para todos os troncos, pedras e
+   * plantas do kit, mesmo sem nunca descartar nada, e com o detalhe máximo a faixa fica desligada.
+   */
   override prepareDefines(defines: MaterialDefines): void {
-    (defines as unknown as NatureRevealDefines).NATURE_REVEAL = true;
+    (defines as unknown as NatureRevealDefines).NATURE_REVEAL = this.revealing;
   }
 
   override getUniforms(): {
@@ -144,8 +154,10 @@ export function setNatureRevealRange(
   }
   const plugin = material?.pluginManager?.getPlugin<NatureRevealPlugin>(REVEAL_PLUGIN_NAME);
   if (plugin) {
+    const wasRevealing = plugin.revealing;
     plugin.startM = startM;
     plugin.endM = Math.max(startM + 1, endM);
+    if (plugin.revealing !== wasRevealing) plugin.markAllDefinesAsDirty();
     return;
   }
   setFoliageFadeRange(material, startM, endM);

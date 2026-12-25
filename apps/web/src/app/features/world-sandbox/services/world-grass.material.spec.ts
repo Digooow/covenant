@@ -80,6 +80,17 @@ describe('Grass material', () => {
     dispose();
   });
 
+  it('works out the fog once per vertex, not once per grass pixel', () => {
+    const { scene, dispose } = createTestScene();
+    createGrassMaterial(scene, NEAR);
+    const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
+    const fragment = Effect.ShadersStore['covenantGrassFragmentShader'] ?? '';
+    expect(vertex).toContain('atmoFogTerms(worldPos.xyz, vFogKeep, vFogAdd)');
+    expect(fragment).toContain('color * vFogKeep + vFogAdd');
+    expect(fragment).not.toContain('atmoFogFlat');
+    dispose();
+  });
+
   it('keeps the grass still and bends it only through the wind hook', () => {
     const { scene, dispose } = createTestScene();
     const material = createGrassMaterial(scene, NEAR);

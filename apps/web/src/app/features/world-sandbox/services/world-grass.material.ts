@@ -52,13 +52,16 @@ export interface GrassMaterialOptions {
   readonly withActors?: boolean;
 }
 
+/**
+ * A névoa da grama é calculada por vértice: uma lâmina mede menos de um metro e a névoa muda em
+ * centenas de metros, então a cor é a mesma e cada pixel de grama deixa de refazer a conta.
+ */
 const GRASS_VERTEX = grassShaders.grassVertex
   .join('\n')
   .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL)
+  .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
   .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
-const GRASS_FRAGMENT = grassShaders.grassFragment
-  .join('\n')
-  .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL);
+const GRASS_FRAGMENT = grassShaders.grassFragment.join('\n');
 const SHAFT_VERTEX = grassShaders.shaftVertex.join('\n');
 const SHAFT_FRAGMENT = grassShaders.shaftFragment.join('\n');
 

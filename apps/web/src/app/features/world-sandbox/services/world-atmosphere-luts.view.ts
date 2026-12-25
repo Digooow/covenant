@@ -92,8 +92,15 @@ export function createAtmosphereLuts(scene: Scene, tier: HardwareTier): Atmosphe
   skyView.setTexture('transmittanceLut', transmittance);
   skyView.refreshRate = 0;
   transmittance.onGeneratedObservable.addOnce(() => skyView.resetRefreshCounter());
-  const sun = new Vector3();
-  const moon = new Vector3();
+  const sun = new Vector3(0, 1, 0);
+  const moon = new Vector3(0, -1, 0);
+  // O ProceduralTexture monta o shader com os uniforms conhecidos na primeira checagem de
+  // pronto; um uniform registrado depois nunca chega à placa. Sem isso a tabela ficava
+  // calculada a 0 m e, voando, o céu abaixo do horizonte virava uma parede de chão.
+  skyView.setVector3('sunDir', sun);
+  skyView.setVector3('moonDir', moon);
+  skyView.setFloat('moonPower', 0);
+  skyView.setFloat('cameraHeight', 1);
   let last: AtmosphereLutFrame | null = null;
   return {
     transmittance,

@@ -39,6 +39,16 @@ describe('tabelas da atmosfera (MEL-68)', () => {
     expect(Effect.ShadersStore[`${names.skyView}FragmentShader`]).not.toContain('__ATMO_HEADER__');
   });
 
+  it('registra os uniforms da vista do céu antes da primeira checagem de pronto', () => {
+    const luts = createAtmosphereLuts(scene(), 'balanced');
+    const uniforms = (luts.skyView as unknown as { readonly _uniforms: readonly string[] })
+      ._uniforms;
+    expect(uniforms).toEqual(
+      expect.arrayContaining(['sunDir', 'moonDir', 'moonPower', 'cameraHeight']),
+    );
+    luts.dispose();
+  });
+
   it('refaz a vista do céu só quando a câmera ou o sol mudam', () => {
     const luts = createAtmosphereLuts(scene(), 'ultra');
     const reset = vi.spyOn(luts.skyView, 'resetRefreshCounter');

@@ -13,6 +13,10 @@ const WEB_ONLY_PREFIXES = ['apps/web/'];
 const API_ONLY_PREFIXES = ['apps/api/', 'apps/mcp/', 'infra/docker/'];
 const DOCS_PREFIXES = ['docs/', '.claude/', '.agents/', '.gemini/'];
 const DEPLOY_NEUTRAL_PREFIXES = ['scripts/'];
+const DEPLOY_NEUTRAL_FILES = new Set([
+  '.github/workflows/ci.yml',
+  '.github/workflows/docs-gate.yml',
+]);
 const TEST_ONLY_PREFIXES = [
   'apps/web/e2e/',
   'apps/api/test/',
@@ -41,7 +45,10 @@ function classifyFile(file, mode) {
   if (isDocsFile(file)) {
     return { api: false, web: false };
   }
-  if (mode === CHANGE_MODE.DEPLOY && startsWithAny(file, DEPLOY_NEUTRAL_PREFIXES)) {
+  if (
+    mode === CHANGE_MODE.DEPLOY &&
+    (startsWithAny(file, DEPLOY_NEUTRAL_PREFIXES) || DEPLOY_NEUTRAL_FILES.has(file))
+  ) {
     return { api: false, web: false };
   }
   if (mode === CHANGE_MODE.DEPLOY && isTestOnlyFile(file)) {

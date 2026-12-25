@@ -75,6 +75,29 @@ test('Cloudflare Pages project variable is interpolated by GitHub Actions', () =
   assert.ok(deployYml.includes('Validate Cloudflare Pages project variable'));
 });
 
+test('ci.yml and docs-gate.yml scan commit ranges with pinned Gitleaks script', () => {
+  const gitleaksScript = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts/run-gitleaks-ci.sh'),
+    'utf8',
+  );
+  assert.ok(!gitleaksScript.includes('\r'), 'scripts/run-gitleaks-ci.sh must use LF line endings');
+  for (const token of ['safe.directory', '--log-opts=', '--no-git', '^[0-9a-f]{40}$']) {
+    assert.ok(gitleaksScript.includes(token), `run-gitleaks-ci.sh missing ${token}`);
+  }
+  for (const wfName of ['ci.yml', 'docs-gate.yml']) {
+    const wf = readWorkflow(wfName);
+    assert.ok(wf.includes('fetch-depth: 50'), `${wfName} missing fetch-depth: 50`);
+    assert.ok(
+      wf.includes('bash scripts/run-gitleaks-ci.sh'),
+      `${wfName} must call shared run-gitleaks-ci.sh`,
+    );
+    assert.match(wf, /GITLEAKS_IMAGE:.*@sha256:[0-9a-f]{64}/);
+    for (const envKey of ['GITLEAKS_EVENT_NAME:', 'GITLEAKS_BEFORE:', 'GITLEAKS_AFTER:']) {
+      assert.ok(wf.includes(envKey), `${wfName} missing ${envKey}`);
+    }
+  }
+});
+
 test('docs-gate.yml keeps secret and boundary checks on docs-only changes', () => {
   const docsGateYml = readWorkflow('docs-gate.yml');
   for (const docsPath of DOCS_ONLY_PATHS) {

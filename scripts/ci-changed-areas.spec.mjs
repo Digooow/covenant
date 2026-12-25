@@ -53,6 +53,12 @@ test('docs e scripts não disparam deploy quando a imagem da API sai sem INCLUDE
   assert.deepEqual(resolveChangedAreas(['.claude/skills/x/SKILL.md'], CHANGE_MODE.DEPLOY), NONE);
   assert.deepEqual(resolveChangedAreas(['scripts/a.mjs'], CHANGE_MODE.DEPLOY), NONE);
   assert.deepEqual(resolveChangedAreas(['scripts/a.mjs'], CHANGE_MODE.CI), BOTH);
+  assert.deepEqual(resolveChangedAreas(['.github/workflows/ci.yml'], CHANGE_MODE.DEPLOY), NONE);
+  assert.deepEqual(
+    resolveChangedAreas(['.github/workflows/docs-gate.yml'], CHANGE_MODE.DEPLOY),
+    NONE,
+  );
+  assert.deepEqual(resolveChangedAreas(['.github/workflows/ci.yml'], CHANGE_MODE.CI), BOTH);
 });
 
 test('invariante: deploy.yml não embute docs na imagem da API enquanto docs não disparam deploy', () => {

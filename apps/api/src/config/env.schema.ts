@@ -24,9 +24,6 @@ function validateCookieAndTransportEnv(
     readonly COOKIE_SAMESITE: 'lax' | 'strict' | 'none';
     readonly MAIL_TRANSPORT: 'smtp' | 'resend';
     readonly RESEND_API_KEY: string;
-    readonly KAFKA_SASL_MECHANISM: string;
-    readonly KAFKA_SASL_USERNAME: string;
-    readonly KAFKA_SASL_PASSWORD: string;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -49,6 +46,26 @@ function validateCookieAndTransportEnv(
       code: 'custom',
       path: ['RESEND_API_KEY'],
       message: 'RESEND_API_KEY é obrigatória quando MAIL_TRANSPORT=resend.',
+    });
+  }
+}
+
+function validateKafkaEnv(
+  env: {
+    readonly KAFKA_ENABLED: boolean;
+    readonly KAFKA_BROKERS: string;
+    readonly KAFKA_SASL_MECHANISM: string;
+    readonly KAFKA_SASL_USERNAME: string;
+    readonly KAFKA_SASL_PASSWORD: string;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (env.KAFKA_ENABLED && env.KAFKA_BROKERS.trim().length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['KAFKA_BROKERS'],
+      message:
+        'KAFKA_BROKERS é obrigatório quando KAFKA_ENABLED=true (use KAFKA_ENABLED=false para rodar sem broker).',
     });
   }
   if (
@@ -125,7 +142,9 @@ const ApiEnvSchema = z
     WS_REDIS_ADAPTER: BooleanFalseDefaultSchema,
     WEATHER_FETCH_ENABLED: BooleanTrueDefaultSchema,
     WEATHER_CONTACT: z.string().max(200).optional().default(''),
-    KAFKA_BROKERS: z.string().min(1),
+    // false: sem broker, o relay do outbox entrega os eventos no próprio processo.
+    KAFKA_ENABLED: BooleanTrueDefaultSchema,
+    KAFKA_BROKERS: z.string().optional().default(''),
     KAFKA_SSL: BooleanFalseDefaultSchema,
     KAFKA_SSL_CA_PEM: z.string().optional().default(''),
     KAFKA_SSL_CERT_PEM: z.string().optional().default(''),
@@ -196,6 +215,7 @@ const ApiEnvSchema = z
   .superRefine((env, ctx) => {
     validateCorsOrigins(env.CORS_ORIGINS, ctx);
     validateCookieAndTransportEnv(env, ctx);
+    validateKafkaEnv(env, ctx);
     validateEncryptionKey(env, ctx);
     validateProductionEndpoints(env, ctx);
     validateS3Env(env, ctx);

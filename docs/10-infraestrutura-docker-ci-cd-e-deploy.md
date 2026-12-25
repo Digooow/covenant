@@ -100,7 +100,6 @@ flowchart LR
   User -->|"HTTPS REST + WSS"| APIHost["Azure for Students / Heroku Student / OCI ARM / Render (apps/api + Workers)"]
   APIHost --> Neon[("Neon Serverless Postgres (Free Permanente)")]
   APIHost --> Upstash[("Upstash Redis (Free Permanente)")]
-  APIHost --> Aiven[["Aiven Apache Kafka Free (5 Tópicos / Sem Cartão)"]]
   APIHost --> R2[("Cloudflare R2 (10 GB Free + $0 Egresso)")]
   User -->|"Presigned URL 60s"| R2
 ```
@@ -113,7 +112,7 @@ flowchart LR
 | **PostgreSQL** | **Neon** (ou **Supabase**) | Free Tier permanente sem cartão | Evitar Postgres gratuito do Render porque expira após 30 dias |
 | **Redis** | **Upstash Redis** | Free Tier serverless permanente sem cartão | Ideal para sessões opacas BFF, rate limit Lua e cota diária de IA |
 | **Storage Assets & Saves** | **Cloudflare R2** | `10 GB` grátis sempre com **`$0` de taxa de tráfego (egress)** | Compatível com SDK S3; hospeda `covenant-assets` (assets do jogo) e `covenant-saves` (livros/saves) sem taxa de saída |
-| **Apache Kafka** | **Aiven for Apache Kafka Free** (ou **CloudAMQP Free** se optar por AMQP) | Até `5` tópicos por serviço gratuito no plano Free (ou tópico extra quando consolidado) | `@covenant/shared` define `5` tópicos (`4` de domínio + `1` DLQ unificada — ver [doc 06](06-cache-redis-e-eventos-kafka.md)) |
+| **Apache Kafka** | **Nenhum na produção** (`KAFKA_ENABLED=false`) | `US$ 0`: a Aiven encerrou o Kafka grátis em 16/01/2027 (o plano pago começa em `US$ 35/mês`) | O relay do outbox entrega os eventos aos consumidores no próprio processo; o Kafka segue no local (Redpanda) e no CI. Para religar, `KAFKA_ENABLED=true` + `KAFKA_*` de um broker gerenciado (Confluent Cloud Basic funciona só com variáveis) — ver [doc 06](06-cache-redis-e-eventos-kafka.md) |
 | **Back-end NestJS + Workers** | **Azure for Students** / **Heroku Student Pack** / **Oracle Always Free** / **Render Free** | Azure: `$100` por 12m sem cartão; Heroku Student: `$13/mês` por 24m; Oracle: VM ARM Always Free; Render: 750h/mês com *spin-down* 15m | Azure/Heroku Student mantêm WebSockets ativos 24/7 sem hibernação; DigitalOcean/Fly/Koyeb não possuem mais free tier equivalente |
 | **Domínio Customizado** | **Namecheap / Name.com** (GitHub Student Pack) | `1` ano gratuito (`.me` ou `.tech`) | HTTPS automático via Cloudflare DNS |
 
@@ -157,7 +156,7 @@ flowchart LR
 - **Provisionamento Externo & Produção ao Vivo (Estado Real):**
   - [x] **Neon (Postgres 16 + `pgvector` `0.8.7` — `aws-sa-east-1`):** projeto `covenant` (`<neon-project-id>`), branch `production` (`<neon-branch-id>`), banco `covenant` criado e migrações aplicadas.
   - [x] **Upstash (`covenant-redis` — `sa-east-1`):** instância gerenciada (`<upstash-db-id>`, `<upstash-endpoint>`, TLS `rediss://`) configurada em `REDIS_URL` da API.
-  - [x] **Aiven for Apache Kafka Free (`do-nyc`):** instância gerenciada Aiven Kafka (mTLS) configurada com os `3` tópicos do Covenant (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.dlq.v1`). (hoje: `KAFKA_TOPICS` declara `5` tópicos e a API publica nesses mesmos `3`; o tópico `covenant.world.presence.v1` saiu em 2026-12-17; ver [doc 06](06-cache-redis-e-eventos-kafka.md#3-catálogo-oficial-de-tópicos-kafka-covenantshared))
+  - [x] **Kafka fora da produção (2026-12-25):** o `deploy.yml` passa `KAFKA_ENABLED` ao Container App (variável de repositório `KAFKA_ENABLED`, padrão `false`) e a API entrega os eventos do outbox no próprio processo, porque a Aiven desliga o Kafka grátis em 16/01/2027 e apaga os dados. Depois do deploy, as variáveis `KAFKA_BROKERS`, `KAFKA_SSL*` e `KAFKA_SASL_*` da Aiven podem sair da Azure. Histórico: **Aiven for Apache Kafka Free (`do-nyc`):** instância gerenciada Aiven Kafka (mTLS) configurada com os `3` tópicos do Covenant (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.dlq.v1`). (hoje: `KAFKA_TOPICS` declara `5` tópicos e a API publica nesses mesmos `3`; o tópico `covenant.world.presence.v1` saiu em 2026-12-17; ver [doc 06](06-cache-redis-e-eventos-kafka.md#3-catálogo-oficial-de-tópicos-kafka-covenantshared))
   - [x] **Resend (`MAIL_TRANSPORT=resend`):** chave de produção configurada com `MAIL_FROM=Covenant <onboarding@resend.dev>` para envio de OTPs (remetente de onboarding entrega ao e-mail titular da conta Resend até a verificação de um domínio próprio).
   - [x] **Azure for Students (`brazilsouth`):** grupo de recursos legado removido; criados `<azure-resource-group>`, ACR `<azure-acr>`, Environment `<azure-container-env>` e Container App `covenant-api` (`<azure-api-fqdn>`, `minReplicas=1`, `S3_ENABLED=false`) com `/health/live` e `/health/ready` (`200 OK`).
   - [x] **Cloudflare Pages (`covenant-game`):** front-end Angular + proxy por Pages Functions (`apps/web/functions`, `API_ORIGIN=https://<azure-api-fqdn>`) + `_headers` + `_routes.json` publicados em `https://covenant-game.pages.dev`, com `/`, `/health/live` e `/health/ready` respondendo `200 OK` via same-origin.

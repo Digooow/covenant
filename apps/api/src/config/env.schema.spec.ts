@@ -156,4 +156,17 @@ describe('validateApiEnv', () => {
       /CORS_ORIGINS|MAIL_FROM|SMTP_HOST|GOOGLE_REDIRECT_URI|WEBAUTHN_RP_ID|WEBAUTHN_ORIGIN/,
     );
   });
+
+  it('runs without broker when KAFKA_ENABLED=false and requires KAFKA_BROKERS otherwise', () => {
+    const withoutBrokers = Object.fromEntries(
+      Object.entries(validEnv).filter(([key]) => key !== 'KAFKA_BROKERS'),
+    );
+
+    const local = validateApiEnv({ ...withoutBrokers, KAFKA_ENABLED: 'false' });
+    expect(local.KAFKA_ENABLED).toBe(false);
+    expect(local.KAFKA_BROKERS).toBe('');
+
+    expect(validateApiEnv(validEnv).KAFKA_ENABLED).toBe(true);
+    expect(() => validateApiEnv(withoutBrokers)).toThrow(/KAFKA_BROKERS/);
+  });
 });

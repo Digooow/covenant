@@ -2,10 +2,10 @@ import {
   ADMIN_REDIS_ALLOWED_PREFIXES,
   type AdminKafkaSummaryResponse,
   type AdminRedisSummaryResponse,
-  KAFKA_TOPICS,
   type ReadinessResponse,
   ReadinessResponseSchema,
 } from '@covenant/shared';
+import { buildKafkaAdminFallback } from '../../infra/kafka-admin.util';
 import { ADMIN_REDIS_SENSITIVE_PREFIXES } from '../../infra/redis-admin.util';
 import type { InfraProbesService } from '../../infra/infra-probes.service';
 
@@ -44,12 +44,5 @@ export function buildReadinessResponse(
 }
 
 export function buildKafkaSummaryFallback(): AdminKafkaSummaryResponse {
-  return {
-    available: false,
-    topics: [],
-    consumerGroups: [],
-    dlqTopic: KAFKA_TOPICS.DLQ,
-    dlqEstimatedCount: 0,
-    checkedAt: new Date().toISOString(),
-  };
+  return buildKafkaAdminFallback();
 }

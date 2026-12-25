@@ -29,6 +29,7 @@ export const POSTGRES_IDLE_PROBE_DETAIL = 'idle: scale-to-zero, last probe up';
  */
 export const KAFKA_PROBE_CACHE_UP_MS = 15_000;
 export const KAFKA_PROBE_CACHE_DOWN_MS = 5_000;
+export const KAFKA_DISABLED_PROBE_DETAIL = 'disabled: in-process delivery';
 
 interface CachedProbe {
   readonly status: DependencyStatus;
@@ -46,6 +47,7 @@ export interface ReadinessChecks {
 export class InfraProbesService {
   private readonly assetsBucket: string;
   private readonly savesBucket: string;
+  private readonly kafkaEnabled: boolean;
   private lastPostgresStatus: DependencyStatus | null = null;
   private kafkaCache: CachedProbe | null = null;
   private kafkaInFlight: Promise<DependencyStatus> | null = null;
@@ -61,6 +63,7 @@ export class InfraProbesService {
   ) {
     this.assetsBucket = config.get('S3_BUCKET_ASSETS', { infer: true });
     this.savesBucket = config.get('S3_BUCKET_SAVES', { infer: true });
+    this.kafkaEnabled = config.get('KAFKA_ENABLED', { infer: true });
   }
 
   async checkAll(): Promise<ReadinessChecks> {
@@ -103,6 +106,13 @@ export class InfraProbesService {
   }
 
   checkKafka(nowMs: number = Date.now()): Promise<DependencyStatus> {
+    if (!this.kafkaEnabled) {
+      return Promise.resolve({
+        status: 'up',
+        latencyMs: 0,
+        detail: KAFKA_DISABLED_PROBE_DETAIL,
+      });
+    }
     if (this.kafkaCache && this.kafkaCache.expiresAtMs > nowMs) {
       return Promise.resolve(this.kafkaCache.status);
     }

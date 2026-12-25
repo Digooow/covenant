@@ -12,6 +12,7 @@ import {
 } from './app-activity.tracker';
 import {
   InfraProbesService,
+  KAFKA_DISABLED_PROBE_DETAIL,
   KAFKA_PROBE_CACHE_DOWN_MS,
   KAFKA_PROBE_CACHE_UP_MS,
   POSTGRES_IDLE_PROBE_DETAIL,
@@ -24,8 +25,10 @@ import { S3ObjectStorageAdapter } from './s3-object-storage.adapter';
 
 function createS3ConfigMock(
   enabled: boolean,
+  kafkaEnabled = true,
 ): ConfigService<ApiEnvConfig, true> {
   const map: Record<string, unknown> = {
+    KAFKA_ENABLED: kafkaEnabled,
     S3_ENABLED: enabled,
     S3_ENDPOINT: 'http://127.0.0.1:9000',
     MINIO_ROOT_USER: 'minioadmin',
@@ -38,7 +41,10 @@ function createS3ConfigMock(
   } as unknown as ConfigService<ApiEnvConfig, true>;
 }
 
-function createProbeHarness(tracker = new AppActivityTracker()) {
+function createProbeHarness(
+  tracker = new AppActivityTracker(),
+  kafkaEnabled = true,
+) {
   const $queryRaw = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
   const prisma = {
     $queryRaw,
@@ -58,7 +64,7 @@ function createProbeHarness(tracker = new AppActivityTracker()) {
     verifyBucketsReachable: jest.fn().mockResolvedValue(undefined),
   };
   const probes = new InfraProbesService(
-    createS3ConfigMock(false),
+    createS3ConfigMock(false, kafkaEnabled),
     prisma as unknown as PrismaService,
     redis as unknown as RedisService,
     kafka as unknown as KafkaService,
@@ -250,5 +256,19 @@ describe('S3ObjectStorageAdapter, assertSafeStorageKey & InfraProbesService', ()
     );
     expect(recovered.status).toBe('up');
     expect(kafka.describeCluster).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports Kafka as disabled without opening an Admin connection when KAFKA_ENABLED=false', async () => {
+    const { probes, kafka } = createProbeHarness(
+      new AppActivityTracker(),
+      false,
+    );
+
+    await expect(probes.checkKafka()).resolves.toEqual({
+      status: 'up',
+      latencyMs: 0,
+      detail: KAFKA_DISABLED_PROBE_DETAIL,
+    });
+    expect(kafka.describeCluster).not.toHaveBeenCalled();
   });
 });

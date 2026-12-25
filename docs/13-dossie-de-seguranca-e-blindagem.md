@@ -221,7 +221,7 @@ O `helmet()` e os cabeçalhos do proxy edge protegem o **Angular + Babylon.js 9 
 
 ### 7.3. Redpanda / Kafka
 
-- **Autenticação & Criptografia em produção:** SASL (`SCRAM-SHA-256` / `SCRAM-SHA-512`) + TLS habilitados (padrão suportado pela Aiven Free).
+- **Autenticação & Criptografia com broker gerenciado:** SASL (`PLAIN` / `SCRAM-SHA-256` / `SCRAM-SHA-512`) + TLS habilitados. Desde 2026-12-25 a produção roda sem broker (`KAFKA_ENABLED=false`), e os eventos não saem do processo da API.
 - **Validação na entrada e saída (*Defense in Depth*):** produtor valida evento via `WorldTickerEventSchema.parse` dentro da transação; consumidor valida novamente com `.safeParse(...)` e encaminha mensagens corrompidas (*poison pills*) para `covenant.dlq.v1` sem travar a partição nem aplicar efeitos duplicados (`SET idemp:... NX EX 86400`).
 - **Teto de DLQ & Privacidade:** nunca gravar `password`, `email` sensível ou `cookie` em `payload` de `OutboxEvent`, já que eventos em `covenant.world.events.v1` são transmitidos globalmente no Ticker e auditáveis no Redpanda Console.
 
@@ -337,7 +337,7 @@ O `helmet()` e os cabeçalhos do proxy edge protegem o **Angular + Babylon.js 9 
 | Parte Envolvida | Responsabilidades de Segurança & Proteção | Garantias / SLAs / Referências |
 | :--- | :--- | :--- |
 | **Covenant Engine (Aplicação & Time Mantenedor)** | Código-fonte validado (Zod, BFF, CSRF, Argon2id, AES-256-GCM), pipeline DevSecOps (`Gitleaks`, `Trivy`, `npm audit`, `integration-e2e`), gestão de consentimento/exportação/exclusão LGPD, aplicação de TTLs e acionamento dos Playbooks IRP. | Contenção inicial de incidentes críticos (`P1`, ex.: vazamento de chave ou `REFRESH_REUSE_DETECTED` em massa) alvo `<= 1h`; comunicação de incidentes com dados pessoais em prazo legal LGPD (ANPD/titulares); SLOs internos de API e UI conforme [doc 11](11-performance-hardware-gates-e-mobile.md). |
-| **Provedores Gerenciados (Cloudflare Pages, Azure Container Apps, Neon, Upstash, Aiven, Resend, Google OAuth)** | Segurança física dos data centers, isolamento de rede/runtime gerenciado, patches do sistema operacional/engine base, disponibilidade de infraestrutura TLS/mTLS e cumprimento de seus respectivos DPAs/Termos. | Regido pelos contratos, Termos de Serviço e DPAs oficiais de cada operador (planos Free/Student sem SLA financeiro contratual; disponibilidade dependente dos limites de cota de cada plano, mitigada por *stale-fallback* 7d e *health checks*). |
+| **Provedores Gerenciados (Cloudflare Pages, Azure Container Apps, Neon, Upstash, Resend, Google OAuth)** | Segurança física dos data centers, isolamento de rede/runtime gerenciado, patches do sistema operacional/engine base, disponibilidade de infraestrutura TLS/mTLS e cumprimento de seus respectivos DPAs/Termos. | Regido pelos contratos, Termos de Serviço e DPAs oficiais de cada operador (planos Free/Student sem SLA financeiro contratual; disponibilidade dependente dos limites de cota de cada plano, mitigada por *stale-fallback* 7d e *health checks*). |
 | **Usuário / Jogador** | Guarda das próprias credenciais/dispositivos Passkey/TOTP, uso exclusivo para fins lícitos dentro da Política de Uso Aceitável (`#25`) e não compartilhamento de contas ou tentativas de exploração. | Direitos LGPD garantidos em autoatendimento (`GET /auth/me/export`, `DELETE /auth/me`, gestão de sessões e consentimento de cookies). |
 
 ---

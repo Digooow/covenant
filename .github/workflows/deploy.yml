@@ -76,6 +76,9 @@ jobs:
       CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       API_FQDN: ${{ vars.AZURE_API_FQDN }}
+      # Produção sem broker gerenciado: a API entrega os eventos do outbox no
+      # próprio processo. Defina a variável KAFKA_ENABLED=true para voltar ao Kafka.
+      KAFKA_ENABLED: ${{ vars.KAFKA_ENABLED || 'false' }}
       IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
 
     steps:
@@ -165,7 +168,8 @@ jobs:
           az containerapp update \
             --name "$CONTAINER_APP_NAME" \
             --resource-group "$RESOURCE_GROUP" \
-            --image "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}"
+            --image "${ACR_NAME}.azurecr.io/covenant-api:${IMAGE_TAG}" \
+            --set-env-vars "KAFKA_ENABLED=${KAFKA_ENABLED}"
 
       - name: Verify API readiness endpoint
         run: |

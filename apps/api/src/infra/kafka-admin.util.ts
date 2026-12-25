@@ -53,6 +53,18 @@ async function fetchTopicAndGroupMetadata(
   );
 }
 
+/** Resumo vazio: broker fora do ar ou Kafka desligado (`KAFKA_ENABLED=false`). */
+export function buildKafkaAdminFallback(): AdminKafkaSummaryResponse {
+  return {
+    available: false,
+    topics: [],
+    consumerGroups: [],
+    dlqTopic: KAFKA_TOPICS.DLQ,
+    dlqEstimatedCount: 0,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
 export async function collectKafkaAdminSummary(
   admin: Admin,
   timeoutMs = 3000,
@@ -102,14 +114,7 @@ export async function collectKafkaAdminSummary(
       checkedAt: new Date().toISOString(),
     };
   } catch {
-    return {
-      available: false,
-      topics: [],
-      consumerGroups: [],
-      dlqTopic: KAFKA_TOPICS.DLQ,
-      dlqEstimatedCount: 0,
-      checkedAt: new Date().toISOString(),
-    };
+    return buildKafkaAdminFallback();
   } finally {
     await admin.disconnect().catch(() => undefined);
   }

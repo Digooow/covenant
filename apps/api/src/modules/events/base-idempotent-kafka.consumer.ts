@@ -62,6 +62,13 @@ export abstract class BaseIdempotentKafkaConsumer<
     if (this.config.get('NODE_ENV', { infer: true }) === 'test') {
       return;
     }
+    if (!this.config.get('KAFKA_ENABLED', { infer: true })) {
+      // Sem broker: o relay do outbox entrega direto aqui, no mesmo processo.
+      this.kafka.registerLocalHandler(this.options.topic, (rawValue) =>
+        this.handleRawMessage(this.options.topic, rawValue),
+      );
+      return;
+    }
 
     const consumer = this.kafka.createConsumer(this.options.consumerGroupId);
     this.consumer = consumer;

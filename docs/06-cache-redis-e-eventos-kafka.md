@@ -48,6 +48,19 @@ sequenceDiagram
   Consumer->>WS: "Emite evento no Ticker Global"
 ```
 
+### 2.1. Modo sem broker (`KAFKA_ENABLED=false`, produção desde 2026-12-25)
+
+A Aiven encerra o Kafka grátis em 16/01/2027 (o plano pago começa em `US$ 35/mês`), e o tráfego do Covenant é só OTP por e-mail e avisos do ticker. Por isso a produção roda sem broker:
+
+- `KafkaService` não cria cliente KafkaJS; `publish` entrega a mensagem serializada ao consumidor registrado no tópico pelo `LocalEventDispatcher` (um consumidor por tópico).
+- `BaseIdempotentKafkaConsumer` registra o próprio `handleRawMessage` em vez de abrir um consumer group, então idempotência (`SET NX` no Redis), contagem de falhas e DLQ continuam iguais.
+- Um erro do consumidor volta ao `OutboxRelayService`, que grava a falha e tenta de novo (até `5` vezes); tópico sem consumidor também falha e fica no outbox.
+- A DLQ vira log de erro (`KAFKA_LOCAL_DLQ`, só tópico e motivo) e continua contando em `messaging_kafka_published_total{dlq="true"}`.
+- `/health/ready` mostra o Kafka como `up` com `detail: "disabled: in-process delivery"`, e a aba Kafka do `/admin` aparece como indisponível.
+- Limite: só a réplica que roda o relay avisa os seus sockets. Com `2+` réplicas da API, o ticker precisa de fan-out pelo Redis (adapter do Socket.IO, `WS_REDIS_ADAPTER`) ou de um broker de novo.
+
+O local (`npm run local`, Redpanda) e o CI continuam com `KAFKA_ENABLED=true`. Para religar na produção: `KAFKA_ENABLED=true` (variável de repositório lida pelo `deploy.yml`) e as `KAFKA_*` de um broker gerenciado; o Confluent Cloud Basic aceita `KAFKA_SSL=true`, `KAFKA_SASL_MECHANISM=plain` e `KAFKA_REPLICATION_FACTOR=3` sem mudar código.
+
 ---
 
 ## 3. Catálogo Oficial de Tópicos Kafka (`@covenant/shared`)

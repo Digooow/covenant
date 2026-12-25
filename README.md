@@ -4,7 +4,7 @@
 
 **Plataforma e RPG autoral estilizado ("Atlas Vivo") construída em arquitetura full-stack distribuída:** interface **Angular 22 (Standalone + Signals + Zoneless)**, renderização 3D em **Babylon.js 9 + Havok Physics WASM**, contratos **Zod v4** em [`@covenant/shared`](packages/shared/README.md), servidor MCP [`@covenant/mcp`](apps/mcp/README.md) integrado ao **Blender**, orquestração **LangChain + LangGraph + Gemini + RAG Híbrido (`pgvector` + FTS)** e back-end **NestJS 11** BFF stateless sobre PostgreSQL 16, Redis 7, Kafka/Redpanda e MinIO/S3.
 
-> **Ambiente online (Produção):** [`https://covenant-game.pages.dev`](https://covenant-game.pages.dev) (Cloudflare Pages + proxy same-origin -> Azure Container Apps `covenant-api`, Neon Postgres, Upstash Redis, Aiven Kafka e Resend; detalhes em [Infraestrutura e Deploy](docs/10-infraestrutura-docker-ci-cd-e-deploy.md)).
+> **Ambiente online (Produção):** [`https://covenant-game.pages.dev`](https://covenant-game.pages.dev) (Cloudflare Pages + proxy same-origin -> Azure Container Apps `covenant-api`, Neon Postgres, Upstash Redis e Resend, sem broker Kafka na produção (`KAFKA_ENABLED=false`, eventos do outbox entregues no próprio processo); detalhes em [Infraestrutura e Deploy](docs/10-infraestrutura-docker-ci-cd-e-deploy.md)).
 
 ---
 

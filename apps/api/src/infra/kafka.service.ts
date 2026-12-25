@@ -11,92 +11,41 @@ import {
   KAFKA_TOPICS,
   formatUnknownError,
 } from '@covenant/shared';
-import { collectKafkaAdminSummary } from './kafka-admin.util';
-import { KafkaProducerLink } from './kafka-producer-link';
-import {
-  type Consumer,
-  Kafka,
-  type KafkaConfig,
-  type SASLOptions,
-  logLevel,
-} from 'kafkajs';
+import { type Consumer, Kafka } from 'kafkajs';
 import type { ApiEnvConfig } from '../config/env.schema';
 import { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
 import {
   TELEMETRY_METRICS_PORT,
   type TelemetryMetricsPort,
 } from '../common/telemetry/telemetry.port';
+import {
+  buildKafkaAdminFallback,
+  collectKafkaAdminSummary,
+} from './kafka-admin.util';
+import { buildKafkaClientConfig } from './kafka-client-config.util';
+import { KafkaProducerLink } from './kafka-producer-link';
+import {
+  type LocalEventHandler,
+  LocalEventDispatcher,
+} from './local-event-dispatcher';
 
-function normalizePem(raw: string): string | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  if (trimmed.startsWith('base64:')) {
-    return Buffer.from(trimmed.slice('base64:'.length), 'base64').toString(
-      'utf8',
-    );
-  }
-  return trimmed.replaceAll(String.raw`\n`, '\n');
+interface KafkaBrokerLink {
+  readonly client: Kafka;
+  readonly producer: KafkaProducerLink;
 }
 
-function buildSaslOptions(
-  config: ConfigService<ApiEnvConfig, true>,
-): SASLOptions | undefined {
-  const mechanism = config.get('KAFKA_SASL_MECHANISM', { infer: true });
-  const username = config.get('KAFKA_SASL_USERNAME', { infer: true }).trim();
-  const password = config.get('KAFKA_SASL_PASSWORD', { infer: true }).trim();
-  if (!mechanism || !username || !password) {
-    return undefined;
-  }
-  return { mechanism, username, password };
-}
+export const KAFKA_DISABLED_MESSAGE =
+  'Kafka desligado (KAFKA_ENABLED=false): eventos entregues no próprio processo';
 
-function buildKafkaClientConfig(
-  config: ConfigService<ApiEnvConfig, true>,
-): KafkaConfig {
-  const brokers = config
-    .get('KAFKA_BROKERS', { infer: true })
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-  const sslEnabled = config.get('KAFKA_SSL', { infer: true });
-  const caPem = normalizePem(config.get('KAFKA_SSL_CA_PEM', { infer: true }));
-  const certPem = normalizePem(
-    config.get('KAFKA_SSL_CERT_PEM', { infer: true }),
-  );
-  const keyPem = normalizePem(config.get('KAFKA_SSL_KEY_PEM', { infer: true }));
-  const sasl = buildSaslOptions(config);
-  const connectTimeoutMs = config.get('KAFKA_CONNECT_TIMEOUT_MS', {
-    infer: true,
-  });
-
-  const sslConfig =
-    sslEnabled || caPem || certPem || keyPem
-      ? {
-          rejectUnauthorized: true,
-          ...(caPem ? { ca: [caPem] } : {}),
-          ...(certPem ? { cert: certPem } : {}),
-          ...(keyPem ? { key: keyPem } : {}),
-        }
-      : undefined;
-
-  return {
-    clientId: 'covenant-api',
-    brokers,
-    connectionTimeout: connectTimeoutMs,
-    requestTimeout: connectTimeoutMs,
-    retry: { retries: 3, initialRetryTime: 200 },
-    logLevel: logLevel.ERROR,
-    ...(sslConfig ? { ssl: sslConfig } : {}),
-    ...(sasl ? { sasl } : {}),
-  };
-}
-
+/**
+ * Publica eventos do outbox. Com `KAFKA_ENABLED=true` usa o broker Kafka
+ * (Redpanda no local, Kafka no CI); com `false` entrega direto aos
+ * consumidores registrados na própria API (produção sem broker gerenciado).
+ */
 @Injectable()
 export class KafkaService implements OnModuleInit, OnModuleDestroy {
-  private readonly kafka: Kafka;
-  private readonly producer: KafkaProducerLink;
+  private readonly broker: KafkaBrokerLink | null;
+  private readonly local = new LocalEventDispatcher();
   private readonly consumers: Consumer[] = [];
   private readonly replicationFactor: number;
   private readonly autoCreateTopics: boolean;
@@ -114,13 +63,31 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     this.autoCreateTopics = config.get('KAFKA_AUTO_CREATE_TOPICS', {
       infer: true,
     });
-    this.kafka = new Kafka(buildKafkaClientConfig(config));
-    this.producer = new KafkaProducerLink(
-      this.kafka.producer({ allowAutoTopicCreation: this.autoCreateTopics }),
-    );
+    this.broker = config.get('KAFKA_ENABLED', { infer: true })
+      ? this.createBrokerLink(new Kafka(buildKafkaClientConfig(config)))
+      : null;
+  }
+
+  private createBrokerLink(client: Kafka): KafkaBrokerLink {
+    return {
+      client,
+      producer: new KafkaProducerLink(
+        client.producer({ allowAutoTopicCreation: this.autoCreateTopics }),
+      ),
+    };
+  }
+
+  get isBrokerEnabled(): boolean {
+    return this.broker !== null;
   }
 
   async onModuleInit(): Promise<void> {
+    if (!this.broker) {
+      this.logger.emitEvent('info', KAFKA_DISABLED_MESSAGE, {
+        context: KafkaService.name,
+      });
+      return;
+    }
     if (this.autoCreateTopics) {
       await this.ensureTopics([
         KAFKA_TOPICS.WORLD_EVENTS,
@@ -136,7 +103,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     }
     // Broker fora no boot não derruba a API: o /health/ready mostra o Kafka
     // indisponível e o próximo `publish` tenta conectar de novo.
-    await this.producer.ensureConnected().catch((error: unknown) => {
+    await this.broker.producer.ensureConnected().catch((error: unknown) => {
       this.logger.emitEvent(
         'warn',
         `Kafka producer indisponível no boot; nova tentativa no próximo envio: ${formatUnknownError(error)}`,
@@ -145,8 +112,15 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private requireBroker(): KafkaBrokerLink {
+    if (!this.broker) {
+      throw new Error(KAFKA_DISABLED_MESSAGE);
+    }
+    return this.broker;
+  }
+
   async ensureTopics(topics: readonly string[]): Promise<void> {
-    const admin = this.kafka.admin();
+    const admin = this.requireBroker().client.admin();
     try {
       await admin.connect();
       const existing = new Set(await admin.listTopics());
@@ -168,7 +142,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async describeCluster(): Promise<number> {
-    const admin = this.kafka.admin();
+    const admin = this.requireBroker().client.admin();
     try {
       await admin.connect();
       const cluster = await admin.describeCluster();
@@ -178,6 +152,11 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Sem broker, o consumidor recebe as mensagens direto do relay. */
+  registerLocalHandler(topic: string, handler: LocalEventHandler): void {
+    this.local.register(topic, handler);
+  }
+
   async publish(
     topic: string,
     key: string,
@@ -185,16 +164,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     headers?: Record<string, string>,
   ): Promise<void> {
     const execute = async () => {
-      await this.producer.send({
-        topic,
-        messages: [
-          {
-            key,
-            value: JSON.stringify(payload),
-            headers,
-          },
-        ],
-      });
+      await this.deliver(topic, key, JSON.stringify(payload), headers);
       this.telemetry?.recordKafkaPublish(topic, topic === KAFKA_TOPICS.DLQ);
     };
 
@@ -206,10 +176,43 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     await this.telemetry.withSpan(
       'kafka.publish',
       {
-        'messaging.system': 'kafka',
+        'messaging.system': this.broker ? 'kafka' : 'in-process',
         'messaging.destination.name': topic,
       },
       execute,
+    );
+  }
+
+  private async deliver(
+    topic: string,
+    key: string,
+    value: string,
+    headers?: Record<string, string>,
+  ): Promise<void> {
+    if (this.broker) {
+      await this.broker.producer.send({
+        topic,
+        messages: [{ key, value, headers }],
+      });
+      return;
+    }
+    if (topic === KAFKA_TOPICS.DLQ && !this.local.hasHandler(topic)) {
+      this.logLocalDlq(value);
+      return;
+    }
+    await this.local.dispatch(topic, value);
+  }
+
+  /** Sem broker a DLQ é o log de erro (o motivo, nunca o conteúdo). */
+  private logLocalDlq(value: string): void {
+    const entry = JSON.parse(value) as {
+      readonly originalTopic?: string;
+      readonly reason?: string;
+    };
+    this.logger.emitEvent(
+      'error',
+      `Evento enviado à DLQ local (${entry.originalTopic ?? 'desconhecido'}): ${entry.reason ?? 'sem motivo'}`,
+      { context: KafkaService.name, errorCode: 'KAFKA_LOCAL_DLQ' },
     );
   }
 
@@ -248,19 +251,22 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
   }
 
   createConsumer(groupId: string): Consumer {
-    const consumer = this.kafka.consumer({ groupId });
+    const consumer = this.requireBroker().client.consumer({ groupId });
     this.consumers.push(consumer);
     return consumer;
   }
 
   inspectAdminSummary(timeoutMs = 3000): Promise<AdminKafkaSummaryResponse> {
-    return collectKafkaAdminSummary(this.kafka.admin(), timeoutMs);
+    if (!this.broker) {
+      return Promise.resolve(buildKafkaAdminFallback());
+    }
+    return collectKafkaAdminSummary(this.broker.client.admin(), timeoutMs);
   }
 
   async onModuleDestroy(): Promise<void> {
     await Promise.allSettled(
       this.consumers.map((consumer) => consumer.disconnect()),
     );
-    await this.producer.disconnect();
+    await this.broker?.producer.disconnect();
   }
 }

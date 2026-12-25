@@ -23,7 +23,7 @@
 | **Front-end Angular** | [`WebTelemetryService`](../apps/web/src/app/core/telemetry/web-telemetry.service.ts) (`LCP`/`CLS`/`LONG_TASK`), [`WorldPerfStore`](../apps/web/src/app/core/stores/world-perf.store.ts) (`POST /api/v1/telemetry/world-perf`), [`GlobalErrorHandler`](../apps/web/src/app/core/telemetry/global-error-handler.ts) (sob opt-in LGPD), [`telemetryTraceInterceptor`](../apps/web/src/app/core/interceptors/telemetry-trace.interceptor.ts) e rota lazy **`/admin`** ([`AdminConsolePageComponent`](../apps/web/src/app/features/admin-console/admin-console-page.component.ts) com `adminGuard`). | **Concluído (`2026-12-21`):** Cloudflare Web Analytics ativo com CSP publicada no `Cloud Deploy #178` e monitor **Better Stack** atualizado para `https://covenant-game.pages.dev/health/live` (preservando *scale-to-zero* do Neon no `MEL-42`). |
 | **PostgreSQL (Neon)** | 14 modelos no [`schema.prisma`](../apps/api/prisma/schema.prisma) (`Account`, `RefreshToken`, `MfaBackupCode`, `AccountOAuthAccount`, `AccountPasskey`, `OutboxEvent`, `AuditLog` append-only, `Character`, `CharacterAttribute`, `CharacterSkill`, `InventoryItem`, `Book`, `DevkitAgentThread`, `DevkitKnowledgeChunk`). | Visível tanto no SQL Editor do Neon quanto na aba **Banco de Dados** do `/admin`. |
 | **Redis (Upstash)** | Sessões opacas BFF (`sess:*`), OTP, cota diária de IA (`ai:devkit:budget:*`), presença do mundo (`world:presence:*`) e Throttler em TLS (`rediss://`). | Visível no console Upstash e na aba **Redis** do `/admin` (`SCAN`/`UNLINK` seguro). |
-| **Kafka (Aiven)** | `OutboxRelayService` + `@covenant/shared` definindo `5` tópicos (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.character.events.v1`, `covenant.combat.results.v1`, `covenant.dlq.v1`). | Visível no console Aiven e na aba **Kafka** do `/admin`. |
+| **Kafka (desligado na produção desde 2026-12-25)** | `OutboxRelayService` + `@covenant/shared` definindo `5` tópicos (`covenant.world.events.v1`, `covenant.notifications.email.v1`, `covenant.character.events.v1`, `covenant.combat.results.v1`, `covenant.dlq.v1`). | Produção com `KAFKA_ENABLED=false`: eventos entregues no próprio processo; DLQ no log (`KAFKA_LOCAL_DLQ`). Com broker, aba **Kafka** do `/admin`. |
 
 ---
 
@@ -120,14 +120,14 @@ SCAN 0 MATCH world:* COUNT 100
 
 > **Regra de segurança:** nunca leia nem copie valores inteiros de `sess:*` ou `otp:*` para logs ou prints; apenas valide existência/contagem via `SCAN` e `TTL`.
 
-### 2.4. Tópicos, Lag e DLQ (Aiven for Apache Kafka)
+### 2.4. Eventos do Outbox e DLQ (produção sem Kafka desde 2026-12-25)
 
-1. Acesse o **Aiven Console** → serviço **`covenant-kafka`** (`free-0`).
-2. Abra a aba **Topics** e verifique os tópicos provisionados em produção:
-   - `covenant.world.events.v1` (cadastros e publicação de livros)
-   - `covenant.notifications.email.v1` (envios de OTP e boas-vindas — payload cifrado com AES-256-GCM)
-   - `covenant.dlq.v1` (**Dead Letter Queue:** idealmente sempre com `0` mensagens; se houver mensagens, indica falha após retries no consumidor).
-3. Na aba **Consumer groups**, verifique se o lag está em `0` (todos os eventos processados pelos consumidores NestJS).
+A produção roda com `KAFKA_ENABLED=false` (a Aiven encerra o Kafka grátis em 16/01/2027): o relay entrega os eventos no próprio processo ([doc 06, seção 2.1](06-cache-redis-e-eventos-kafka.md)).
+
+1. No `/admin`, o card **Outbox** mostra `pending`, `published` e `failed`; `failed` acima de `0` indica evento que esgotou as `5` tentativas.
+2. A DLQ vira log: procure `KAFKA_LOCAL_DLQ` no **Log stream** da Azure (seção 2.5); a linha traz só o tópico de origem e o motivo.
+3. O `/health/ready` mostra `kafka: up` com `detail: "disabled: in-process delivery"`, e a aba **Kafka** do `/admin` aparece como indisponível.
+4. Com `KAFKA_ENABLED=true` (local com Redpanda, ou um broker gerenciado de novo), a aba **Kafka** volta a mostrar tópicos, lag dos consumer groups e a DLQ `covenant.dlq.v1`.
 
 ### 2.5. Logs, Erros 5xx e Snapshot de Telemetria (Azure Container Apps)
 
@@ -197,7 +197,7 @@ flowchart LR
   Guards --> AdminCtrl["AdminController + AdminService<br/>(apps/api/src/modules/admin)"]
   AdminCtrl -->|"AdminRepository (sem hashes)"| PG[("PostgreSQL / Prisma<br/>Account, OutboxEvent, AuditLog")]
   AdminCtrl -->|"SCAN limitado + INFO"| RD[("Upstash Redis<br/>Namespaces & Cache")]
-  AdminCtrl -->|"kafka-admin.util.ts"| KF[["Aiven Kafka<br/>Tópicos, Lag & DLQ"]]
+  AdminCtrl -->|"kafka-admin.util.ts"| KF[["Kafka (quando KAFKA_ENABLED=true)<br/>Tópicos, Lag & DLQ"]]
   AdminCtrl -->|"Snapshot + Probes"| OTel["OpenTelemetry & Health"]
   AdminCtrl -->|"Registra toda ação"| Audit[("AuditLog append-only")]
 ```

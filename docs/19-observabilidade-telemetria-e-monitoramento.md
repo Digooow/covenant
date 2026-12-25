@@ -1,7 +1,7 @@
 # 19 — Observabilidade Híbrida, Telemetria (OpenTelemetry) e Monitoramento (Grafana Stack + Datadog opcional)
 
 > **Escopo deste documento:** consolidar o planejamento arquitetural, a instrumentação de código (Back-end NestJS + Front-end Angular + Mensageria Kafka/Outbox), a orquestração da stack local em Docker (`OTel Collector`, `Prometheus`, `Exporters`, `Grafana Loki`, `Promtail`, `Grafana Tempo`, `Grafana` e perfil paralelo `Datadog Agent`) e o fluxo de erros/crashes via logs estruturados (sem Sentry por decisão de evitar ferramenta duplicada), cobrindo integralmente os **Três Pilares da Observabilidade** sem *vendor lock-in* e em conformidade com a **LGPD** e o catálogo [`REQ-SEC-01..35`](16-cookies-lgpd-e-requisitos.md#43-catálogo-normativo-de-requisitos-de-segurança-req-sec-01-a-req-sec-35).
-> Para o guia prático de consulta dos dados **em produção hoje** (Cloudflare, Neon, Upstash, Aiven, Azure e Resend), métricas de negócio faltantes (`MEL-08`) e a especificação do **Painel Admin (`/admin` — `MEL-09`)**, consulte [`22 — Observabilidade em Produção, Guia de Uso Operacional e Painel Admin`](22-observabilidade-em-producao-uso-e-painel-admin.md).
+> Para o guia prático de consulta dos dados **em produção hoje** (Cloudflare, Neon, Upstash, Azure e Resend), métricas de negócio faltantes (`MEL-08`) e a especificação do **Painel Admin (`/admin` — `MEL-09`)**, consulte [`22 — Observabilidade em Produção, Guia de Uso Operacional e Painel Admin`](22-observabilidade-em-producao-uso-e-painel-admin.md).
 
 ---
 

@@ -35,6 +35,7 @@ jest.mock('kafkajs', () => ({
 
 function createKafkaConfigMock(): ConfigService<ApiEnvConfig, true> {
   const values: Record<string, unknown> = {
+    KAFKA_ENABLED: true,
     KAFKA_BROKERS: '127.0.0.1:19092',
     KAFKA_SSL: false,
     KAFKA_SSL_CA_PEM: '',

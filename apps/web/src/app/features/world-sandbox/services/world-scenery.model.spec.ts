@@ -56,8 +56,13 @@ describe('World scenery by biome', () => {
     expect(desertTrees.length).toBeLessThan(forestTrees.length / 10);
   });
 
-  it('keeps trails clear of scenery', () => {
-    for (const item of sceneryAround(FOREST_POINT)) {
+  it('keeps trails clear of scenery but scatters loose 3D stones on them', () => {
+    const forest = sceneryAround(FOREST_POINT);
+    const onTrail = forest.filter(
+      (item) => item.kind === 'pebbles' && sampleTrailWeight(layout, item) > 0.2,
+    );
+    expect(onTrail.length).toBeGreaterThan(0);
+    for (const item of forest.filter((entry) => entry.kind !== 'pebbles')) {
       expect(sampleTrailWeight(layout, item)).toBeLessThanOrEqual(
         WORLD_SCENERY_RULES.TRAIL_CLEARANCE + TRAIL_EPSILON,
       );
@@ -71,7 +76,7 @@ describe('World scenery by biome', () => {
       expect(forestKinds.has(kind as never)).toBe(false);
     }
     for (const kind of desertKinds) {
-      expect(['rock', 'boulder', 'deadTree', 'cactus']).toContain(kind);
+      expect(['rock', 'boulder', 'deadTree', 'cactus', 'pebbles']).toContain(kind);
     }
     expect(desertKinds.has('cactus')).toBe(true);
   });

@@ -1,5 +1,6 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
@@ -123,7 +124,7 @@ export function createPavilionContactShadow(scene: Scene): Mesh {
 
 export function resizeBabylonCanvas(
   canvas: HTMLCanvasElement,
-  engine: Engine,
+  engine: AbstractEngine,
   minHeight = 200,
 ): void {
   const parent = canvas.parentElement;

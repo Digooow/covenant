@@ -76,7 +76,6 @@ export type WorldLoadStageId =
   | 'terrain'
   | 'colliders'
   | 'horizon'
-  | 'region'
   | 'scenery'
   | 'grass'
   | 'textures'

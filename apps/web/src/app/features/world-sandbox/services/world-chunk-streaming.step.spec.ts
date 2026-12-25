@@ -15,6 +15,7 @@ interface QueuedChunk {
   readonly key: ChunkKey;
   readonly onDone: (result: WorldGenChunkResult) => void;
   readonly onFailure?: (reason: string) => void;
+  readonly cancel: ReturnType<typeof vi.fn>;
 }
 
 function loadedAt(key: ChunkKey): LoadedChunk {
@@ -34,8 +35,9 @@ function setup(options: { readonly flushed?: number; readonly region?: boolean }
   const enqueueChunk: WorldGenPool['enqueueChunk'] = (_mapId, key, priority, onDone, onFailure) => {
     // A região guardada pede em segundo plano; estes testes olham só o raio da tela.
     if (!options.region && priority >= WORLD_REGION.PRIORITY_BASE) return vi.fn();
-    queued.push({ key, onDone, onFailure });
-    return vi.fn();
+    const cancel = vi.fn();
+    queued.push({ key, onDone, onFailure, cancel });
+    return cancel;
   };
   const far = {
     follow: vi.fn(),
@@ -218,5 +220,23 @@ describe('world chunk streaming step', () => {
       queued.some((entry, index) => index >= asked && chunkId(entry.key) === chunkId(early.key)),
     ).toBe(false);
     expect(handed).toContain(chunkId(early.key));
+  });
+
+  it('moves a chunk still queued in the background region to the front once it enters the radius', () => {
+    const { state, queued } = setup({ region: true });
+    state.headingX = 1;
+    state.headingZ = 0;
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(state, 0, 0);
+    const far = queued.find(
+      (entry) => entry.key.cx === center.cx + 2 && entry.key.cz === center.cz,
+    );
+    if (!far) throw new Error('expected a region request');
+    const size = worldChunkSize(layout);
+    const asked = queued.length;
+    syncChunksAround(state, (center.cx + 1.5) * size.x, (center.cz + 0.5) * size.z);
+    expect(far.cancel).toHaveBeenCalled();
+    expect(queued.slice(asked).some((entry) => chunkId(entry.key) === chunkId(far.key))).toBe(true);
   });
 });

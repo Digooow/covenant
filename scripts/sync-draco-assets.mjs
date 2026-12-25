@@ -24,6 +24,19 @@ const HAVOK_SRC_FILE = path.join(
 );
 const HAVOK_DEST_DIR = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'havok');
 
+/**
+ * Conversores GLSL → WGSL do motor WebGPU (world-engine-backend.ts). Vêm do pacote do Babylon,
+ * na mesma versão do motor, porque a política de segurança do site não carrega script de CDN.
+ */
+const WEBGPU_SRC_DIR = path.join(REPO_ROOT, 'node_modules', '@babylonjs', 'core', 'assets');
+const WEBGPU_DEST_DIR = path.join(REPO_ROOT, 'apps', 'web', 'public', 'assets', 'babylon-webgpu');
+const WEBGPU_FILES = [
+  ['glslang', 'glslang.js'],
+  ['glslang', 'glslang.wasm'],
+  ['twgsl', 'twgsl.js'],
+  ['twgsl', 'twgsl.wasm'],
+];
+
 function copyIfChanged(srcPath, destPath) {
   const srcSize = fs.statSync(srcPath).size;
   const needsCopy = !fs.existsSync(destPath) || fs.statSync(destPath).size !== srcSize;
@@ -46,3 +59,13 @@ for (const fileName of DRACO_FILES) {
 
 fs.mkdirSync(HAVOK_DEST_DIR, { recursive: true });
 copyIfChanged(HAVOK_SRC_FILE, path.join(HAVOK_DEST_DIR, 'HavokPhysics.wasm'));
+
+for (const [folder, fileName] of WEBGPU_FILES) {
+  const srcPath = path.join(WEBGPU_SRC_DIR, folder, fileName);
+  if (!fs.existsSync(srcPath)) {
+    throw new Error(`Missing Babylon.js WebGPU shader converter: ${srcPath}`);
+  }
+  const destDir = path.join(WEBGPU_DEST_DIR, folder);
+  fs.mkdirSync(destDir, { recursive: true });
+  copyIfChanged(srcPath, path.join(destDir, fileName));
+}

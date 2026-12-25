@@ -58,6 +58,8 @@ export interface StoredGrassTile {
   readonly tile: TileKey;
   readonly sectorKey: string;
   readonly scatter: TileScatter;
+  /** Já está na malha do setor (fica desenhado mesmo com o setor na fila para remontar). */
+  drawn?: boolean;
 }
 
 function toVertexData(geometry: PlantGeometry | SpeciesGeometry | BladeClumpGeometry): VertexData {

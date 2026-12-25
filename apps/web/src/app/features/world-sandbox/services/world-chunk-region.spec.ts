@@ -2,7 +2,7 @@ import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { LoadedChunk, ReadyChunkPayload, StreamerContext } from './world-chunk-assembly';
 import { WORLD_PREFETCH, createChunkPrefetch, regionRadiusOf } from './world-chunk-prefetch';
-import { WORLD_REGION, regionReadiness, syncRegion } from './world-chunk-region';
+import { WORLD_REGION, syncRegion } from './world-chunk-region';
 import type { StreamerState } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, createWantedChunksReader } from './world-hex-chunk.model';
@@ -53,34 +53,37 @@ describe('world chunk region', () => {
     expect(regionRadiusOf({ viewRadiusChunks: 8 })).toBe(16);
   });
 
-  it('asks once for every region chunk outside the screen radius, nearest first, behind it', () => {
+  it('asks a few at a time for every region chunk outside the screen radius, behind it', () => {
     const { state, pool, queued } = setup();
     const center = { cx: 0, cz: 0 };
     syncRegion(state, center, pool);
+    expect(queued).toHaveLength(WORLD_REGION.MAX_IN_FLIGHT);
+    expect(queued.every((entry) => ring(entry.key, center) === VIEW + 1)).toBe(true);
+    for (let index = 0; index < queued.length; index += 1) {
+      queued[index]?.onDone(RESULT);
+      expect(state.prefetch.pending.size).toBeLessThanOrEqual(WORLD_REGION.MAX_IN_FLIGHT);
+    }
     expect(queued).toHaveLength(SIDE * SIDE - (VIEW * 2 + 1) ** 2);
+    expect(new Set(queued.map((entry) => chunkId(entry.key))).size).toBe(queued.length);
     expect(queued.every((entry) => ring(entry.key, center) > VIEW)).toBe(true);
-    const rings = queued.map((entry) => ring(entry.key, center));
-    expect(rings).toEqual([...rings].sort((a, b) => a - b));
     expect(queued.every((entry) => entry.priority >= WORLD_REGION.PRIORITY_BASE)).toBe(true);
     syncRegion(state, center, pool);
     expect(queued).toHaveLength(SIDE * SIDE - (VIEW * 2 + 1) ** 2);
   });
 
-  it('keeps results in memory and counts them as ready, without building them', () => {
+  it('keeps results in memory without building them', () => {
     const { state, pool, queued } = setup();
-    const center = { cx: 0, cz: 0 };
-    expect(regionReadiness(state, center)).toEqual({ done: 0, total: SIDE * SIDE });
-    syncRegion(state, center, pool);
-    for (const entry of queued) entry.onDone(RESULT);
+    syncRegion(state, { cx: 0, cz: 0 }, pool);
+    for (let index = 0; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
     expect(state.readyQueue).toHaveLength(0);
     expect(state.prefetch.pending.size).toBe(0);
-    expect(regionReadiness(state, center).done).toBe(queued.length);
+    expect(state.prefetch.cached.size).toBe(queued.length);
   });
 
   it('follows the hero: only the new edge is asked, and what is left far behind leaves memory', () => {
     const { state, pool, queued } = setup();
     syncRegion(state, { cx: 0, cz: 0 }, pool);
-    for (const entry of queued) entry.onDone(RESULT);
+    for (let index = 0; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
     const first = queued.length;
     const moved = { cx: 0, cz: REGION + WORLD_REGION.KEEP_MARGIN_CHUNKS + 1 };
     syncRegion(state, moved, pool);
@@ -99,6 +102,8 @@ describe('world chunk region', () => {
     entry.onFailure('boom');
     const asked = queued.length;
     syncRegion(state, { cx: 0, cz: 0 }, pool);
-    expect(queued.slice(asked).map((item) => chunkId(item.key))).toEqual([chunkId(entry.key)]);
+    const again = [...queued.slice(asked).map((item) => item.key), ...(state.regionBacklog ?? [])];
+    expect(again.map(chunkId)).toContain(chunkId(entry.key));
+    expect(state.prefetch.pending.size).toBe(WORLD_REGION.MAX_IN_FLIGHT);
   });
 });

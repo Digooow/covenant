@@ -16,6 +16,7 @@ export const SCENERY_KINDS = [
   'deadTree',
   'cactus',
   'litter',
+  'pebbles',
 ] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
 

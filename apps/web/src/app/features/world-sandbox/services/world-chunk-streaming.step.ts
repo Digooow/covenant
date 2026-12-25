@@ -58,10 +58,16 @@ function enqueueWantedChunks(
   for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
     if (state.loaded.has(id) || state.pending.has(id) || state.failedRetryAt.has(id)) continue;
-    if (state.prefetch.pending.has(id)) continue;
-    const early = takePrefetched(state.prefetch, id);
+    // Pedido antecipado (região ou voo) ainda na fila, atrás da grama: o pedaço entrou no raio,
+    // então sai de lá e vai para a frente da fila com a prioridade normal.
+    const early = state.prefetch.pending.get(id);
     if (early) {
-      state.readyQueue.push(early);
+      early.cancel();
+      state.prefetch.pending.delete(id);
+    }
+    const stored = takePrefetched(state.prefetch, id);
+    if (stored) {
+      state.readyQueue.push(stored);
       continue;
     }
     const priority = chunkPriority(center, key, { x: state.headingX, z: state.headingZ });

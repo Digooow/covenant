@@ -5,6 +5,7 @@ import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
 import type { ChunkCoverage } from './world-far-terrain.model';
 import { type FarTerrainContext, FarTerrainRing } from './world-far-terrain.ring';
+import { releaseRetiredFarTiles } from './world-far-terrain.release';
 import {
   createFarDebugMaterial,
   currentFarDebugMode,
@@ -108,6 +109,7 @@ export function createWorldFarTerrain(
         rebuiltMs += res.durationMs;
       }
       if (rebuiltMs > 0) lastRebuildDurationMs = rebuiltMs;
+      releaseRetiredFarTiles(rings);
     },
     markChunkChanged: (chunk) => rings[0]?.markChunkChanged(chunk),
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),

@@ -38,4 +38,12 @@ describe('grass readiness in view', () => {
     const state = fakeState(['near:0,3'], ['near:0,3']);
     expect(grassReadinessInView(state, view)).toEqual({ done: 0, total: 1 });
   });
+
+  it('keeps a tile already drawn as ready while its sector waits to be rebuilt for a neighbour', () => {
+    const state = fakeState(['near:0,3'], ['near:0,3']);
+    const stored = state.tiles.get('near:0,3');
+    if (!stored) throw new Error('expected the stored tile');
+    stored.drawn = true;
+    expect(grassReadinessInView(state, view)).toEqual({ done: 1, total: 1 });
+  });
 });

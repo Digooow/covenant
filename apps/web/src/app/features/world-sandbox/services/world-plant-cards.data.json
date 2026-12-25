@@ -1,0 +1,64 @@
+{
+  "tilePx": 128,
+  "gutterPx": 4,
+  "cols": 8,
+  "rows": 4,
+  "cards": {
+    "env_planta_campo-tufo-capim": {
+      "cells": [0, 1],
+      "halfRatio": 1.1298
+    },
+    "env_planta_bosque-tufo-capim-fino": {
+      "cells": [2, 3],
+      "halfRatio": 0.52
+    },
+    "env_planta_campo-capim-dourado": {
+      "cells": [4, 5],
+      "halfRatio": 0.5413
+    },
+    "env_planta_campo-trevos": {
+      "cells": [6, 7],
+      "halfRatio": 2.639
+    },
+    "env_planta_campo-dentes-de-leao": {
+      "cells": [8, 9],
+      "halfRatio": 0.9313
+    },
+    "env_planta_capimAlto-tufo-capim-alto": {
+      "cells": [10, 11],
+      "halfRatio": 0.52
+    },
+    "env_planta_pantano-juncos": {
+      "cells": [12, 13],
+      "halfRatio": 0.6222
+    },
+    "env_planta_pantano-taboa": {
+      "cells": [14, 15],
+      "halfRatio": 0.5682
+    },
+    "env_planta_campoFlorido-tufo-margaridas": {
+      "cells": [16, 17],
+      "halfRatio": 0.7069
+    },
+    "env_planta_campoFlorido-tufo-tulipas": {
+      "cells": [18, 19],
+      "halfRatio": 0.6173
+    },
+    "env_planta_campoFlorido-tufo-campanulas": {
+      "cells": [20, 21],
+      "halfRatio": 0.52
+    },
+    "env_planta_campoFlorido-tufo-lavanda": {
+      "cells": [22, 23],
+      "halfRatio": 0.52
+    },
+    "env_planta_campo-flores-amarelas-vermelhas": {
+      "cells": [24, 25],
+      "halfRatio": 0.52
+    },
+    "env_planta_campo-flores-azuis-roxas": {
+      "cells": [26, 27],
+      "halfRatio": 0.6634
+    }
+  }
+}

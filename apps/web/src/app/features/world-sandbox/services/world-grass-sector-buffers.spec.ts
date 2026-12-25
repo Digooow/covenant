@@ -64,6 +64,23 @@ describe('Grass sector buffers', () => {
     dispose();
   });
 
+  it('reserves the full sector up front so tiles arriving one by one reuse the same buffer', () => {
+    const { scene, kit, dispose } = setup();
+    const mesh = acquireSectorMesh(scene, 'world-grass-test', kit);
+    const data = () =>
+      (mesh as unknown as { _thinInstanceDataStorage: { matrixData: Float32Array } })
+        ._thinInstanceDataStorage.matrixData;
+    fillSectorMesh(mesh, kit, [batch(10)], 10, 160);
+    const first = data();
+    for (let tiles = 2; tiles <= 16; tiles += 1) {
+      const batches = Array.from({ length: tiles }, (_, i) => batch(10, i * 20));
+      fillSectorMesh(mesh, kit, batches, tiles * 10, 160);
+    }
+    expect(data()).toBe(first);
+    expect(mesh.thinInstanceCount).toBe(160);
+    dispose();
+  });
+
   it('hands an emptied sector mesh to the next sector of the same layer and drains on teardown', () => {
     const { scene, kit, dispose } = setup();
     const mesh = acquireSectorMesh(scene, 'world-grass-a', kit);

@@ -161,7 +161,8 @@ function flushOneSector(state: GrassFieldState, sectorKey: string): void {
   }
   const map = existing ?? new Map<string, Mesh>();
   state.sectorMeshes.set(sectorKey, map);
-  syncSectorMeshes(state.scene, sectorKey, ring, members, map, onlyLayers);
+  const side = SECTOR_TILES_BY_RING[ring.name];
+  syncSectorMeshes(state.scene, sectorKey, ring, members, map, onlyLayers, side * side);
   for (const member of members) member.drawn = true;
 }
 

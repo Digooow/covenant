@@ -43,7 +43,12 @@ export function computeBatchBounds(
   );
 }
 
-/** Folga ao crescer o buffer de um setor: andar troca alguns ladrilhos e o total varia pouco. */
+/**
+ * Folga ao crescer o buffer de um setor: andar troca alguns ladrilhos e o total varia pouco. Quem
+ * chama passa também `reserve`, o tamanho do setor cheio: os ladrilhos chegam um a um e, só com
+ * a folga, cada setor do horizonte refazia o buffer ~7 vezes (no banco de testes andando, ~230 MB
+ * de buffers novos em 10 s, cada um copiado e reenviado à placa).
+ */
 const SECTOR_BUFFER_HEADROOM = 1.25;
 
 /** Buffers de instâncias de cada setor, reaproveitados enquanto couberem. */
@@ -126,6 +131,7 @@ export function fillSectorMesh(
   kit: LayerKit,
   batches: readonly InstanceBatch[],
   total: number,
+  reserve = 0,
 ): void {
   const current = SECTOR_BUFFERS.get(mesh);
   if (current !== undefined && current.capacity >= total) {
@@ -136,7 +142,7 @@ export function fillSectorMesh(
     mesh.setBoundingInfo(computeBatchBounds(current.matrices, total, kit.topPadM));
     return;
   }
-  const capacity = Math.ceil(total * SECTOR_BUFFER_HEADROOM);
+  const capacity = Math.max(Math.ceil(total * SECTOR_BUFFER_HEADROOM), Math.ceil(reserve));
   const fresh: SectorBuffers = {
     matrices: new Float32Array(capacity * MATRIX_FLOATS),
     tints: new Float32Array(kit.tinted ? capacity * TINT_FLOATS : 0),

@@ -90,8 +90,12 @@ function syncLayerMesh(
   kit: LayerKit,
   layerBatches: readonly InstanceBatch[],
   existing: Map<string, Mesh>,
+  fullTiles: number,
 ): void {
   const total = countInstances(layerBatches);
+  // Reserva para o setor cheio pela média dos ladrilhos que já chegaram (folga de 10%).
+  const reserve =
+    layerBatches.length > 0 ? (total / layerBatches.length) * Math.max(fullTiles, 1) * 1.1 : 0;
   const prev = existing.get(layer);
   if (total === 0) {
     if (prev) {
@@ -101,11 +105,11 @@ function syncLayerMesh(
     return;
   }
   if (prev) {
-    fillSectorMesh(prev, kit, layerBatches, total);
+    fillSectorMesh(prev, kit, layerBatches, total, reserve);
     return;
   }
   const mesh = acquireSectorMesh(scene, `world-${layer}-${sectorKey}`, kit);
-  fillSectorMesh(mesh, kit, layerBatches, total);
+  fillSectorMesh(mesh, kit, layerBatches, total, reserve);
   existing.set(layer, mesh);
 }
 
@@ -116,6 +120,7 @@ export function syncSectorMeshes(
   tileList: Iterable<StoredGrassTile>,
   existing: Map<string, Mesh>,
   onlyLayers?: ReadonlySet<LayerName>,
+  fullTiles = 1,
 ): void {
   const layerBatches: InstanceBatch[] = [];
   for (const layer of Object.keys(ring.kits) as LayerName[]) {
@@ -124,7 +129,7 @@ export function syncSectorMeshes(
     if (!kit) continue;
     layerBatches.length = 0;
     for (const entry of tileList) layerBatches.push(entry.scatter[layer]);
-    syncLayerMesh(scene, sectorKey, layer, kit, layerBatches, existing);
+    syncLayerMesh(scene, sectorKey, layer, kit, layerBatches, existing, fullTiles);
   }
 }
 

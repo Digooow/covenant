@@ -187,3 +187,23 @@ O mapa passou para ~200 × 200 km e o relevo grande foi refeito pela tarefa de c
 Para o chão chegar ao horizonte, `world-view-profile.model.ts` ganhou a malha `PLANET_LEVEL` (ladrilhos de 576 chunks, ~35 km, raio de 2 ladrilhos, ~69 km). A neve acima de ~820 m (§10) e a rocha por inclinação continuam iguais; com picos de 4 km as cordilheiras ficam com mais neve e rocha no alto. Falta a origem flutuante no cliente, a testar na versão local.
 
 **Fundo do mar (2026-12-24, MEL-73):** o mar aberto deixou de parar nos 40 m. `sampleNaturalHeight` agora tem plataforma rasa até 80 m nos primeiros ~3 km da costa e um talude até o oceano de 300 m a ~10 km da costa (`SHELF_*`, `SLOPE_*` e `OPEN_SEA_DEPTH_M` em `WORLD_TERRAIN_SHAPE`). A água (doc 38) já lê a profundidade até 400 m. Rios e lagos com nível de água próprio ainda não existem.
+
+## 12. Serras com rocha, mata, musgo e minério (2026-12-25)
+
+Pedido do responsável com print a 140 m: as serras de longe saíam como uma massa lisa cinza e azul. A textura de rocha some no mapa de mip de longe, e o lado na sombra pega a luz azulada do céu.
+
+`terrainMountain` no shader do chão (`world-terrain-splat-shaders.data.json`) pinta tudo o que é rocha ou encosta íngreme (`terrainMountainMask`: peso da camada de rocha ou inclinação de 0,7 a 1,25), perto e longe, sem malha nova:
+
+- **Rocha em camadas:** faixas por altura de 7 a 16 m (arenito, granito e xisto), tortas por ruído, que viram a cor média quando ficam menores que um pixel.
+- **Rachaduras e saliências:** fendas verticais de 5 m e 21 m nos paredões e uma saliência na borda de cada camada.
+- **Manchas e minério:** tons de 90 m e 600 m que se veem de longe, manchas de ferrugem e veios finos de ferro, cobre, quartzo e ouro em células de 240 m.
+- **Vida na rocha:** musgo nas saliências e nas partes menos íngremes até ~750 m, grama nas encostas até ~825 m e manchas escuras de mata abaixo de ~725 m, só a partir de 60 m da câmera (perto ficam as árvores de verdade).
+- **Relevo de luz:** a altura dessas rachaduras e saliências entra no normal do chão por derivada de tela (`dFdx`/`dFdy`), então o paredão ganha luz e sombra sem triângulos novos.
+
+Perto da câmera a textura de rocha continua por baixo (mistura de 55%, que sobe até 100% aos 150 m). Árvores de verdade nas encostas dependem da regra de chão da natureza (`groundFitsKind`), que é da tarefa de biomas. Não visto na nuvem: o resultado precisa do teste voando na versão local.
+
+## 13. Chão de longe sumindo em altitude: diagnóstico no PerfHUD (2026-12-25)
+
+Nos prints de 24 e 25/12 (108 m, 1.209 m e 3.538 m), o chão além de ~1 a 2 km some, e no lugar aparece a parte de baixo do domo do céu: uma parede lisa verde-oliva de dia e preta de noite. Na nuvem, sem placa de vídeo, os ladrilhos distantes existem (306), têm alturas certas e passam no corte da câmera do Babylon (`NullEngine`). Falta saber o que a placa de vídeo faz com eles.
+
+O relatório do PerfHUD ganhou `world.farDiagnostics`, também mostrado no painel como "longe": para cada anel, "lado do ladrilho em pedaços: com malha/na lista da câmera/shader pronto", e o começo do erro de compilação do shader do chão, se houver. Exemplo: `4:65/20/65 16:48/15/48 48:169/49/0 576:25/15/0 erro: ...` diria que os anéis grandes têm shader com erro.

@@ -120,6 +120,9 @@
             chunks {{ snap.world.loadedChunks }} · horizonte {{ snap.world.farTiles }} · cenário
             {{ snap.world.sceneryObjects }}
           </dd>
+          @if (snap.world.farDiagnostics) {
+            <dd>longe {{ snap.world.farDiagnostics }}</dd>
+          }
           <dd>
             remotos {{ snap.network.remotePlayers }} · {{ snap.network.messagesPerSec }} msg/s ·
             latência {{ snap.network.latencyMs === null ? 'n/d' : snap.network.latencyMs + ' ms' }}

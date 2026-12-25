@@ -1,4 +1,5 @@
 import type { Material } from '@babylonjs/core/Materials/material';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { WorldMapLayout } from '@covenant/shared';
@@ -28,6 +29,13 @@ export interface FarTerrainContext {
   readonly material: Material;
   readonly pool: WorldGenPool | null;
   readonly impostors?: HorizonImpostorSystem | null;
+}
+
+export interface FarRingDiagnostics {
+  readonly meshes: number;
+  readonly active: number;
+  readonly ready: number;
+  readonly error: string | null;
 }
 
 interface FarTileEntry {
@@ -97,6 +105,22 @@ export class FarTerrainRing {
         tiles.push({ key: tile.key, hasMesh: !!tile.mesh });
     }
     return tiles;
+  }
+
+  /** Para o relatório: ladrilhos com malha, na lista da câmera e com shader pronto na GPU. */
+  diagnose(active: ReadonlySet<AbstractMesh>): FarRingDiagnostics {
+    const result = { meshes: 0, active: 0, ready: 0, error: null as string | null };
+    for (const tile of this.tiles.values()) {
+      const mesh = tile.mesh;
+      if (!mesh) continue;
+      result.meshes += 1;
+      if (active.has(mesh)) result.active += 1;
+      const effect = mesh.subMeshes[0]?.effect;
+      if (effect?.isReady()) result.ready += 1;
+      const error = effect?.getCompilationError();
+      if (error && !result.error) result.error = error;
+    }
+    return result;
   }
 
   get tileChunks(): number {

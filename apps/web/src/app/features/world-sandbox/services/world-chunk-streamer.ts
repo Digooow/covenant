@@ -47,6 +47,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       farTiles: far.tileCount(),
       sceneryObjects: batcher.objectCount(),
       lastFarTileMs: far.lastRebuildMs(),
+      farDiagnostics: far.diagnostics(),
     }),
     resetPerf: () => {
       perf.lastChunkMs = 0;

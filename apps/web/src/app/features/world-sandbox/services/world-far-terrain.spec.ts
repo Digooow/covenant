@@ -91,4 +91,12 @@ describe('World far terrain', () => {
     expect(far.tileCount()).toBe(0);
     dispose();
   });
+
+  it('describes each ring for the perf report: meshes, in camera and shader ready', () => {
+    const { far, dispose } = setup();
+    far.follow({ cx: 1, cz: 1 });
+    expect(far.diagnostics()).toMatch(/^4:\d+\/\d+\/\d+ 16:\d+\/\d+\/\d+$/);
+    expect(far.diagnostics().startsWith(`4:${far.tileCount() - 9}/`)).toBe(true);
+    dispose();
+  });
 });

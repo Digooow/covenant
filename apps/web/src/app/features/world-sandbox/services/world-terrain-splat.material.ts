@@ -113,6 +113,7 @@ const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
 
 const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
   __LAYER_COUNT__: String(TERRAIN_LAYERS.length),
+  __ROCK_LAYER__: String(ROCK_LAYER_INDEX),
   __WEIGHT_ASSIGN__: TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
     ['x', 'y', 'z', 'w'].map(
       (lane, index) =>

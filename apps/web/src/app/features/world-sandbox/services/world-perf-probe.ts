@@ -23,6 +23,8 @@ export interface WorldStreamerPerfStats {
   readonly maxChunkMs: number;
   readonly lastColliderMs: number;
   readonly lastFarTileMs: number;
+  /** Por anel do terreno distante: com malha/na câmera/shader pronto (e erro do shader). */
+  readonly farDiagnostics?: string;
 }
 
 const BYTES_PER_MIB = 1024 * 1024;
@@ -205,6 +207,7 @@ function buildSnapshotPayload(
       farTiles: g.farTiles,
       sceneryObjects: g.sceneryObjects,
       chunkBuildsTotal: g.chunkBuildsTotal,
+      ...(g.farDiagnostics ? { farDiagnostics: g.farDiagnostics } : {}),
     },
     network: info.network ?? { remotePlayers: 0, messagesPerSec: 0, latencyMs: null },
     bottleneck: detectWorldPerfBottleneck(totalCpuMs, gpuFrameMs),

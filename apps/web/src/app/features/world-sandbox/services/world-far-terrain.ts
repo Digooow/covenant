@@ -1,4 +1,5 @@
 import type { Material } from '@babylonjs/core/Materials/material';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
@@ -21,6 +22,11 @@ export interface WorldFarTerrain {
   readonly unsettledTiles: () => readonly FarUnsettledTile[];
   /** Pedaços com a natureza de verdade já na tela: os cartazes deles somem. */
   readonly setRealCoverage: (center: ChunkKey, drawn: Iterable<ChunkKey>) => void;
+  /**
+   * Resumo por anel para o relatório do PerfHUD: "lado do ladrilho: com malha/na câmera/shader
+   * pronto", e o primeiro erro de compilação do shader, se houver.
+   */
+  readonly diagnostics: () => string;
   readonly dispose: () => void;
 }
 
@@ -36,6 +42,22 @@ export interface WorldFarTerrainOptions {
   readonly maxAppliesPerFrame?: number;
   /** Liga os cartazes do horizonte (o número é o limite seguro do streaming). */
   readonly impostorRevealM?: number;
+}
+
+const FAR_ERROR_CHARS = 300;
+
+function describeFarRings(scene: Scene, rings: readonly FarTerrainRing[]): string {
+  const list = scene.getActiveMeshes();
+  const active = new Set<AbstractMesh>(list.data.slice(0, list.length));
+  const parts: string[] = [];
+  const errors: string[] = [];
+  for (const ring of rings) {
+    const d = ring.diagnose(active);
+    parts.push(`${ring.tileChunks}:${d.meshes}/${d.active}/${d.ready}`);
+    if (d.error) errors.push(d.error);
+  }
+  const error = errors[0];
+  return error ? `${parts.join(' ')} erro: ${error.slice(0, FAR_ERROR_CHARS)}` : parts.join(' ');
 }
 
 export function createWorldFarTerrain(
@@ -88,6 +110,7 @@ export function createWorldFarTerrain(
           .map(({ key, hasMesh }) => ({ tile: key, tileChunks: ring.tileChunks, hasMesh })),
       ),
     setRealCoverage: (center, drawn) => impostors?.setRealCoverage(center, drawn),
+    diagnostics: () => describeFarRings(scene, rings),
     dispose: () => {
       for (const ring of rings) ring.dispose();
       impostors?.dispose();

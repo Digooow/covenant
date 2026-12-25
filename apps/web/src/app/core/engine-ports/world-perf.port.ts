@@ -56,6 +56,8 @@ export interface WorldPerfSnapshot {
     readonly farTiles: number;
     readonly sceneryObjects: number;
     readonly chunkBuildsTotal: number;
+    /** Terreno distante por anel: com malha/na câmera/shader pronto (e erro do shader). */
+    readonly farDiagnostics?: string;
   };
   readonly network: WorldPerfNetworkMetrics;
   readonly bottleneck: WorldPerfBottleneck;

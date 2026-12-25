@@ -53,10 +53,6 @@ export class AtmosphereFogState {
 
 const SCENE_STATES = new WeakMap<Scene, AtmosphereFogState>();
 
-class AtmosphereFogDefines extends MaterialDefines {
-  ATMOSPHERE_FOG = false;
-}
-
 const STANDARD_INJECTION = [
   '#ifdef ATMOSPHERE_FOG',
   'color.rgb = atmoFogCurved(color.rgb, vPositionW);',
@@ -90,8 +86,7 @@ export class AtmosphereFogPlugin extends MaterialPluginBase {
   }
 
   override prepareDefines(defines: MaterialDefines, _scene: Scene, mesh: AbstractMesh): void {
-    (defines as unknown as AtmosphereFogDefines).ATMOSPHERE_FOG =
-      this._material.fogEnabled && mesh.applyFog;
+    defines['ATMOSPHERE_FOG'] = this._material.fogEnabled && mesh.applyFog;
   }
 
   override getUniforms(): {

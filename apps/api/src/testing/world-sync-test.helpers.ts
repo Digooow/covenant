@@ -1,10 +1,13 @@
 import type { Server } from 'socket.io';
-import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
-import { SessionRevocationNotifier } from '../auth/session-revocation.notifier';
-import type { WebSocketEdgePolicy } from './websocket-edge-policy';
-import type { WorldSocketSessionResolver } from './world-socket-session.resolver';
-import { WorldSyncGateway, type WorldSyncSocket } from './world-sync.gateway';
-import type { WorldSyncService } from './world-sync.service';
+import type { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
+import { SessionRevocationNotifier } from '../modules/auth/session-revocation.notifier';
+import type { WebSocketEdgePolicy } from '../modules/world/websocket-edge-policy';
+import type { WorldSocketSessionResolver } from '../modules/world/world-socket-session.resolver';
+import {
+  WorldSyncGateway,
+  type WorldSyncSocket,
+} from '../modules/world/world-sync.gateway';
+import type { WorldSyncService } from '../modules/world/world-sync.service';
 
 const DEFAULT_EDGE_POLICY: WebSocketEdgePolicy = {
   trustProxy: 0,

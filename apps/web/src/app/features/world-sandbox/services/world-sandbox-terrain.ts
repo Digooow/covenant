@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, worldSpawnPosition } from '@covenant/shared';
 import { color3FromHexInt } from '../../../core/engine-ports/babylon-stage.util';
+import { toNum3 } from './world-data-tuple.util';
 import skyData from './world-sky.data.json';
 
 export function spawnVectorFor(layout: WorldMapLayout): Vector3 {
@@ -11,13 +12,16 @@ export function spawnVectorFor(layout: WorldMapLayout): Vector3 {
   return new Vector3(spawn.x, spawn.y, spawn.z);
 }
 
-export const WORLD_LIGHTING = skyData.lighting as unknown as {
+export const WORLD_LIGHTING: {
   readonly SKY_FILL: number;
   readonly COOL_BOUNCE: number;
   readonly FILL_INTENSITY: number;
   readonly WARM_KEY: number;
   readonly KEY_INTENSITY: number;
   readonly KEY_DIRECTION: readonly [number, number, number];
+} = {
+  ...skyData.lighting,
+  KEY_DIRECTION: toNum3(skyData.lighting.KEY_DIRECTION),
 };
 
 export function addWorldSandboxLights(scene: Scene): DirectionalLight {

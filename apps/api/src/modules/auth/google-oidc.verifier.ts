@@ -1,4 +1,4 @@
-import { createPublicKey, createVerify, type JsonWebKey } from 'node:crypto';
+import { createPublicKey, createVerify } from 'node:crypto';
 import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { formatUnknownError } from '@covenant/shared';
 import { z } from 'zod';
@@ -138,7 +138,12 @@ export function verifyGoogleIdTokenSignature(params: {
   }
 
   const publicKey = createPublicKey({
-    key: matchingKey as unknown as JsonWebKey,
+    key: {
+      kty: matchingKey.kty,
+      n: matchingKey.n,
+      e: matchingKey.e,
+      ...(matchingKey.alg ? { alg: matchingKey.alg } : {}),
+    },
     format: 'jwk',
   });
   const verifier = createVerify('RSA-SHA256');

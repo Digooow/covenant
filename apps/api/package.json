@@ -64,7 +64,6 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@eslint/js": "^9.18.0",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
@@ -78,9 +77,6 @@
     "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.0.0",
-    "eslint": "^9.18.0",
-    "eslint-config-prettier": "^10.0.1",
-    "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
     "jest-mock-extended": "^4.0.2",
@@ -88,8 +84,7 @@
     "supertest": "^7.0.0",
     "testcontainers": "^12.2.2",
     "ts-jest": "^29.2.5",
-    "typescript": "~6.0.2",
-    "typescript-eslint": "^8.20.0"
+    "typescript": "~6.0.2"
   },
   "jest": {
     "moduleFileExtensions": [

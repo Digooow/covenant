@@ -11,6 +11,7 @@ import {
   pushSculptedPetal,
   seededUnit,
 } from './world-botanical-primitives.model';
+import { readNumberArray, toNum3, toNum4 } from './world-data-tuple.util';
 import flowerData from './world-flower-species.data.json';
 import { flowerGeometry, grassClumpGeometry } from './world-grass-geometry.model';
 
@@ -47,8 +48,53 @@ interface SpeciesRecipe {
   readonly stems: readonly StemRecipe[];
 }
 
+function toHeadTuple(v: readonly number[]): HeadTuple {
+  return [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0, v[5] ?? 0];
+}
+
+function toRingTuple(v: readonly number[]): RingTuple {
+  return [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0, v[5] ?? 0, v[6] ?? 0, v[7] ?? 0];
+}
+
+function toDomeTuple(v: readonly number[]): DomeTuple {
+  return [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0];
+}
+
+function toStemRecipe(raw: Record<string, unknown>): StemRecipe {
+  const head = Array.isArray(raw['head']) ? toHeadTuple(readNumberArray(raw['head'])) : undefined;
+  const ring = Array.isArray(raw['ring']) ? toRingTuple(readNumberArray(raw['ring'])) : undefined;
+  const dome = Array.isArray(raw['dome']) ? toDomeTuple(readNumberArray(raw['dome'])) : undefined;
+  return {
+    base: toNum3(readNumberArray(raw['base'])),
+    stem: toNum4(readNumberArray(raw['stem'])),
+    ...(raw['exactWidth'] === true ? { exactWidth: true } : {}),
+    ...(head ? { head } : {}),
+    ...(ring ? { ring } : {}),
+    ...(dome ? { dome } : {}),
+    ...(raw['side'] === true ? { side: true } : {}),
+    ...(raw['spire'] === true ? { spire: true } : {}),
+  };
+}
+
+function toSpeciesRecipe(raw: {
+  readonly clump?: boolean;
+  readonly rosette: readonly unknown[];
+  readonly stems: readonly Record<string, unknown>[];
+}): SpeciesRecipe {
+  const count = typeof raw.rosette[0] === 'number' ? raw.rosette[0] : 0;
+  const leaf = toNum4(readNumberArray(raw.rosette[1]));
+  const seed = typeof raw.rosette[2] === 'number' ? raw.rosette[2] : 0;
+  return {
+    ...(raw.clump === true ? { clump: true } : {}),
+    rosette: [count, leaf, seed],
+    stems: raw.stems.map((stem) => toStemRecipe(stem)),
+  };
+}
+
 const STEM_WIDTH_M = 0.007;
-const RECIPES = flowerData.recipes as unknown as Record<string, SpeciesRecipe>;
+const RECIPES: Record<string, SpeciesRecipe> = Object.fromEntries(
+  Object.entries(flowerData.recipes).map(([key, value]) => [key, toSpeciesRecipe(value)]),
+);
 
 const applyHead = (geo: PlantGeometry, at: Vec3, h: HeadTuple): void =>
   pushBlossomHead(geo, at, {

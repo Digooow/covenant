@@ -1,4 +1,3 @@
-import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 
 /**
@@ -47,6 +46,5 @@ export function worldNearFirstCompare(a: SortableSubMesh, b: SortableSubMesh): n
 
 /** Aplica a ordem de perto para longe aos opacos e aos recortes (grama, folhas) do grupo 0. */
 export function applyWorldRenderOrder(scene: Scene): void {
-  const compare = worldNearFirstCompare as unknown as (a: SubMesh, b: SubMesh) => number;
-  scene.setRenderingOrder(0, compare, compare, null);
+  scene.setRenderingOrder(0, worldNearFirstCompare, worldNearFirstCompare, null);
 }

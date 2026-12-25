@@ -8,13 +8,13 @@ import {
   pushRosette,
   seededUnit,
 } from './world-botanical-primitives.model';
+import { toNum4 } from './world-data-tuple.util';
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
 import { coverNoise } from './world-ground-cover.model';
 import { PLANT_PAINT } from './world-flower-species.model';
 import plantData from './world-ground-plants.data.json';
 import { GRASS_PALETTES, type Rgb, clumpHeightFactor, herbTint } from './world-grass-variety.model';
 
-type Rosette = readonly [number, number, number, number];
 const { CLOVER, WEED, LAWN_MAT, WEED_SCATTER } = plantData;
 
 /**
@@ -47,7 +47,7 @@ export function cloverPatchGeometry(): PlantGeometry {
 
 export function lowWeedGeometry(): PlantGeometry {
   const geo = emptyPlantGeometry();
-  pushRosette(geo, WEED.ROSETTE_LEAVES, WEED.ROSETTE as unknown as Rosette, WEED.SEED);
+  pushRosette(geo, WEED.ROSETTE_LEAVES, toNum4(WEED.ROSETTE), WEED.SEED);
   let floretAt: Vec3 = [0, WEED.SPRIG_HEIGHT_MIN_M, 0];
   for (let i = 0; i < WEED.SPRIGS; i += 1) {
     const yaw = (i / WEED.SPRIGS) * Math.PI * 2 + seededUnit(WEED.SEED + 10 + i);

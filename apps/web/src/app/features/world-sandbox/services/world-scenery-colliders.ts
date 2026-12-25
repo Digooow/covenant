@@ -15,7 +15,9 @@ import {
 } from './world-scenery-footprint.model';
 import { type FootprintLookup, SOLID_SCENERY_SHAPES } from './world-scenery-footprint.view';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
-import { WORLD_STATIC_BODY } from './world-terrain.mesh';
+
+/** Corpo estático do terreno, da praça e dos colisores do cenário (Havok). */
+export const WORLD_STATIC_BODY = { mass: 0, friction: 0.8, restitution: 0 } as const;
 
 const footprintOf = (radiusM: number, heightM: number): SceneryFootprint => ({
   offsetX: 0,

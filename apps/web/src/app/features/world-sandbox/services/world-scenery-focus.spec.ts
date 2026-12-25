@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SCENERY_DISTANCE_M } from './world-scenery-detail.model';
-import { FULL_DETAIL_TREE_DISTANCE_M } from './world-full-detail.model';
+import {
+  FULL_DETAIL_SMALL_DISTANCE_M,
+  FULL_DETAIL_TREE_DISTANCE_M,
+} from './world-full-detail.model';
 import { movedEnough, placementDetail, regionNeedsRefocus } from './world-scenery-focus';
 import type { SceneryPlacement } from './world-scenery.model';
 
@@ -17,6 +20,19 @@ describe('world-scenery-focus', () => {
     expect(placementDetail({ x: 0, z: 0 }, at(5_000), false, 1, false)).toBe('longe');
     const near = { ...TREE, x: SCENERY_DISTANCE_M.perto - 1 };
     expect(placementDetail({ x: 0, z: 0 }, near, true, 1, false)).toBe('perto');
+  });
+
+  it('swaps small plants at the same size on screen as a tree, without hiding any', () => {
+    const { perto, meio, band } = FULL_DETAIL_SMALL_DISTANCE_M;
+    const clover = (x: number) => ({ ...TREE, kind: 'grass' as const, x });
+    const detail = (x: number, heightM: number) =>
+      placementDetail({ x: 0, z: 0 }, clover(x), false, 1, true, heightM);
+    expect(detail(perto - 1, 0.3)).toBe('perto');
+    expect(detail(perto + band + 1, 0.3)).toBe('meio');
+    expect(detail(meio + band + 1, 0.3)).toBe('longe');
+    expect(detail(30, 8)).toBe('perto');
+    const underFoot = { minX: 0, maxX: 30, minZ: -10, maxZ: 10 };
+    expect(regionNeedsRefocus(underFoot, { x: 0, z: 0 }, { x: 8, z: 0 }, 1, true)).toBe(true);
   });
 
   it('rebuilds with full detail only the regions that cross a swap distance', () => {

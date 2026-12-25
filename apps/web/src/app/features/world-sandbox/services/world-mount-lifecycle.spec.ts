@@ -75,11 +75,11 @@ function frameAt(x: number, z: number): LocalAvatarFrame {
 describe('createWorldEngine', () => {
   const canvas = {} as HTMLCanvasElement;
 
-  it('asks for a high performance GPU and leaves antialias to the look pipeline', () => {
+  it('asks for a high performance GPU with antialias on desktop tiers', () => {
     const rec = recordingEngineCtor();
     try {
       createWorldEngine(canvas, 'ultra', rec.ctor);
-      expect(rec.calls[0]?.antialias).toBe(false);
+      expect(rec.calls[0]?.antialias).toBe(true);
       expect(rec.calls[0]?.options).toMatchObject({
         powerPreference: 'high-performance',
         audioEngine: false,

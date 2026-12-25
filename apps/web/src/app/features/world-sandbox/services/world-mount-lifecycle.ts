@@ -49,10 +49,7 @@ export function createWorldEngine(
   coarsePointer = false,
 ): Engine {
   const highPerf = !coarsePointer && tier !== 'lite';
-  // Sem antisserrilhado na tela: no equil. e no ultra o pipeline do visual (`applyWorldLook`) já
-  // desenha a cena com MSAA na própria textura, e a tela só recebe um quadro pronto. Pedir MSAA
-  // também na tela gastava memória e uma resolução extra por quadro sem mudar nenhum pixel.
-  const engine = new engineCtor(canvas, false, {
+  const engine = new engineCtor(canvas, tier !== 'lite', {
     preserveDrawingBuffer: false,
     stencil: false,
     audioEngine: false,

@@ -11,6 +11,8 @@ import { GrowableFloat32 } from './world-float-buffer.util';
 import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
 import type { SceneryDetail } from './world-scenery-detail.model';
+import { type FocusPoint, placementDetail } from './world-scenery-focus';
+import { WORLD_FULL_DETAIL } from './world-full-detail.model';
 import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 import shapesData from './world-scenery-shapes.data.json';
 
@@ -99,6 +101,36 @@ function pick<T>(items: readonly T[], variant: number): T {
   const item = items[variant % items.length] ?? items[0];
   if (item === undefined) throw new Error('Catálogo de cenário vazio.');
   return item;
+}
+
+const TEMPLATE_HEIGHT_M = new WeakMap<Mesh, number>();
+
+function templateHeightM(template: Mesh): number {
+  const cached = TEMPLATE_HEIGHT_M.get(template);
+  if (cached !== undefined) return cached;
+  const box = template.getBoundingInfo().boundingBox;
+  const height = (box.maximum.y - box.minimum.y) * Math.abs(template.scaling.y);
+  TEMPLATE_HEIGHT_M.set(template, height);
+  return height;
+}
+
+/** Altura da planta na cena (modelo × escala); sem o kit da natureza, conta como árvore. */
+function placementHeightM(context: PlacementContext, placement: SceneryPlacement): number {
+  if (!context.nature) return Number.POSITIVE_INFINITY;
+  const models = natureCatalogFor(context.nature, 'meio')[placement.kind];
+  return templateHeightM(pick(models, placement.variant)) * placement.scale;
+}
+
+/** Versão da planta pela distância até o herói e pelo tamanho dela na tela. */
+export function placementDetailFor(
+  context: PlacementContext,
+  focus: FocusPoint | null,
+  placement: SceneryPlacement,
+  near: boolean,
+): SceneryDetail {
+  const meioMaxRing = context.nature?.meioMaxRing ?? 1;
+  const heightM = placementHeightM(context, placement);
+  return placementDetail(focus, placement, near, meioMaxRing, WORLD_FULL_DETAIL, heightM);
 }
 
 export type ShadowCaster = (mesh: AbstractMesh) => void;

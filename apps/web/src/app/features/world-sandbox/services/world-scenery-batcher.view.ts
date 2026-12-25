@@ -11,7 +11,6 @@ import {
   type RegionBounds,
   boundsOfBuckets,
   movedEnough,
-  placementDetail,
   regionNeedsRefocus,
 } from './world-scenery-focus';
 import {
@@ -29,6 +28,7 @@ import {
   type ShadowCaster,
   type TemplateAccumulator,
   accumulatePlacement,
+  placementDetailFor,
 } from './world-scenery.view';
 
 const MATRIX_STRIDE = 16;
@@ -177,7 +177,7 @@ function collectRegionBuckets(
       state.dirty.add(oldRegion);
     }
     for (const placement of chunk.placements) {
-      const detail = placementDetail(state.focus, placement, near, meioMaxRingOf(state));
+      const detail = placementDetailFor(state.context, state.focus, placement, near);
       accumulatePlacement(buckets, state.context, placement, { detail, near });
     }
   }

@@ -5,7 +5,11 @@ import {
   sceneryReachM,
   treeRoll,
 } from './world-scenery-detail.model';
-import { FULL_DETAIL_TREE_DISTANCE_M, WORLD_FULL_DETAIL } from './world-full-detail.model';
+import {
+  FULL_DETAIL_SMALL_DISTANCE_M,
+  FULL_DETAIL_TREE_DISTANCE_M,
+  WORLD_FULL_DETAIL,
+} from './world-full-detail.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import type { TemplateAccumulator } from './world-scenery.view';
 
@@ -28,16 +32,23 @@ export function placementDetail(
   near: boolean,
   meioMaxRing: number,
   full: boolean = WORLD_FULL_DETAIL,
+  heightM = Number.POSITIVE_INFINITY,
 ): SceneryDetail {
   if (!focus) return full || near ? 'meio' : 'longe';
   const distanceM = Math.hypot(placement.x - focus.x, placement.z - focus.z);
   const roll = treeRoll(placement.x, placement.z);
-  return full ? fullDetailAt(distanceM, roll) : sceneryDetailAt(distanceM, roll, meioMaxRing);
+  return full
+    ? fullDetailAt(distanceM, roll, heightM)
+    : sceneryDetailAt(distanceM, roll, meioMaxRing);
 }
 
-/** Detalhe máximo: malha pelo tamanho na tela (ver `FULL_DETAIL_TREE_DISTANCE_M`). */
-function fullDetailAt(distanceM: number, roll: number): SceneryDetail {
-  const { perto, meio, band } = FULL_DETAIL_TREE_DISTANCE_M;
+/**
+ * Detalhe máximo: malha pelo tamanho na tela (ver `FULL_DETAIL_TREE_DISTANCE_M` e, para o que
+ * é baixinho, `FULL_DETAIL_SMALL_DISTANCE_M`).
+ */
+function fullDetailAt(distanceM: number, roll: number, heightM: number): SceneryDetail {
+  const small = heightM <= FULL_DETAIL_SMALL_DISTANCE_M.maxHeightM;
+  const { perto, meio, band } = small ? FULL_DETAIL_SMALL_DISTANCE_M : FULL_DETAIL_TREE_DISTANCE_M;
   const shift = roll * band;
   if (distanceM < perto + shift) return 'perto';
   return distanceM < meio + shift ? 'meio' : 'longe';
@@ -73,11 +84,11 @@ function farthestInBounds(bounds: RegionBounds, point: FocusPoint): number {
  * precisa ser remontada; as outras ficam iguais por mais que o herói ande.
  */
 function straddlesFullDetailSwap(bounds: RegionBounds, point: FocusPoint): boolean {
-  const { perto, meio, band, refocus } = FULL_DETAIL_TREE_DISTANCE_M;
+  const { refocus } = FULL_DETAIL_TREE_DISTANCE_M;
   const nearest = distanceToBounds(bounds, point);
   const farthest = farthestInBounds(bounds, point);
-  return [perto, meio].some(
-    (swapM) => nearest <= swapM + band + refocus && farthest >= swapM - refocus,
+  return [FULL_DETAIL_TREE_DISTANCE_M, FULL_DETAIL_SMALL_DISTANCE_M].some(({ perto, meio, band }) =>
+    [perto, meio].some((swapM) => nearest <= swapM + band + refocus && farthest >= swapM - refocus),
   );
 }
 

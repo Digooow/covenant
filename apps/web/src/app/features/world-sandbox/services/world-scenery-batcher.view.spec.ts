@@ -102,9 +102,9 @@ describe('world-scenery-batcher.view', () => {
   it('draws each tree with the mesh its size on screen needs when full detail is on', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
-    const close = CreateBox('close-tree', {}, scene);
-    const meio = CreateBox('meio-tree', {}, scene);
-    const far = CreateBox('far-tree', {}, scene);
+    const close = CreateBox('close-tree', { height: 10 }, scene);
+    const meio = CreateBox('meio-tree', { height: 10 }, scene);
+    const far = CreateBox('far-tree', { height: 10 }, scene);
     const nature: NatureKit = {
       ...kitGroup(meio),
       close: kitGroup(close),
@@ -123,6 +123,7 @@ describe('world-scenery-batcher.view', () => {
       { cx: 0, cz: 0 },
       [
         { ...tree, x: 10, z: 0 },
+        { ...tree, kind: 'grass', scale: 0.1, x: 40, z: 0 },
         { ...tree, x: 200, z: 0 },
         { ...tree, x: 400, z: 0 },
       ],
@@ -131,7 +132,8 @@ describe('world-scenery-batcher.view', () => {
     batcher.setFocus(0, 0);
     batcher.flush(8);
     expect(treeXsOf(scene, close)).toEqual([10]);
-    expect(treeXsOf(scene, meio)).toEqual([200]);
+    // O capim de 1 m a 40 m já usa a versão do meio; a árvore de 10 m só a partir de 60 m.
+    expect(treeXsOf(scene, meio)).toEqual([40, 200]);
     expect(treeXsOf(scene, far)).toEqual([400]);
     scene.dispose();
     engine.dispose();

@@ -44,6 +44,21 @@ export const FULL_DETAIL_TREE_DISTANCE_M = {
 } as const;
 
 /**
+ * A mesma regra do tamanho na tela para o que é baixinho (até 2 m: capim, flores, samambaias,
+ * pedrinhas, folhas secas). Com as distâncias das árvores, um trevo de 30 cm usava o arquivo de
+ * ~3.400 triângulos até 60 m, onde ele mede ~5 px, e o de ~500 até 300 m; com ~540 mil plantas no
+ * raio da natureza, o PerfHUD de 2026-12-25 marcou 51 a 67 milhões de triângulos e a grama piscava
+ * em pontinhos. Aqui cada planta pequena troca no mesmo tamanho de tela de uma árvore (piso de
+ * 12 m para a troca nunca ficar mais perto que o passo de reavaliação de 8 m). Nada some.
+ */
+export const FULL_DETAIL_SMALL_DISTANCE_M = {
+  maxHeightM: 2,
+  perto: 12,
+  meio: 60,
+  band: 3,
+} as const;
+
+/**
  * Arquivo de árvore por nível: com o detalhe máximo, perto usa o `-ultra.glb` (até 80 mil
  * triângulos), meio o `-lite.glb` (15 mil) e longe o `-far.glb` (~700), pelas distâncias acima.
  */

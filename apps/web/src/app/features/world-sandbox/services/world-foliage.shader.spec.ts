@@ -53,6 +53,15 @@ describe('Foliage shader', () => {
     expect(fragment).not.toContain('__SIGHT_');
   });
 
+  it('works out the fog per vertex for leaves and trunks', () => {
+    ensureFoliageShaderRegistered();
+
+    expect(Effect.ShadersStore[VERTEX_KEY]).toContain(
+      'atmoFogTerms(worldPos.xyz, vFogKeep, vFogAdd)',
+    );
+    expect(Effect.ShadersStore[FRAGMENT_KEY]).not.toContain('atmoFogFlat');
+  });
+
   it('keeps a shader that is already registered', () => {
     Effect.ShadersStore[VERTEX_KEY] = 'existing vertex';
     Effect.ShadersStore[FRAGMENT_KEY] = 'existing fragment';

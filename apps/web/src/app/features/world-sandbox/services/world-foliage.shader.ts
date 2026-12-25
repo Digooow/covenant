@@ -13,8 +13,10 @@ export const PAINTED_TREE_LOOK = {
   TINT_SPREAD: 0.14,
 } as const;
 
+/** Névoa por vértice, como na grama: cartões de folha são pequenos e a névoa muda em centenas de metros. */
 const FOLIAGE_VERTEX = foliageShaders.vertex
   .join('\n')
+  .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
   .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
 /**
  * Linha câmera → personagem: só as folhas no caminho ficam vazadas em pontilhado (parte fica),
@@ -29,7 +31,6 @@ function glslFloat(value: number): string {
 const FOLIAGE_FRAGMENT = foliageShaders.fragment
   .join('\n')
   .replace('__SHADOW_LIFT_GAMMA__', String(PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA))
-  .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
   .replace('__SIGHT_OVERHEAD_START_M__', glslFloat(SIGHT.OVERHEAD_START_M))
   .replace('__SIGHT_OVERHEAD_END_M__', glslFloat(SIGHT.OVERHEAD_END_M))
   .replace('__SIGHT_SEE_THROUGH_KEEP__', glslFloat(SIGHT.SEE_THROUGH_KEEP));

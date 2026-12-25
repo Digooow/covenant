@@ -140,12 +140,11 @@ function registerHorizonShaders(): void {
   if (!Effect.ShadersStore[vs]) {
     Effect.ShadersStore[vs] = data.vertexShader
       .join('\n')
+      .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
       .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
   }
   if (!Effect.ShadersStore[fs]) {
-    Effect.ShadersStore[fs] = data.fragmentShader
-      .join('\n')
-      .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL);
+    Effect.ShadersStore[fs] = data.fragmentShader.join('\n');
   }
 }
 

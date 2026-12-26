@@ -4,6 +4,7 @@ import {
   PERF_LAB_PROFILES,
   PERF_LAB_PROFILE_IDS,
   compareWithBaseline,
+  evaluateDisposeLeakCheck,
   evaluateProfileAgainstTargets,
   parsePerfLabArgs,
   perMinuteRate,
@@ -90,7 +91,12 @@ describe('perf-world-lab.model', () => {
       P2: {
         report: mockReport({
           snapshot: {
-            frames: { fpsAvg: 60, frameP99Ms: 20, framesOver50Ms: 0, elapsedSec: 60 },
+            frames: {
+              fpsAvg: 60,
+              frameP99Ms: 20,
+              framesOver50Ms: 0,
+              elapsedSec: 60,
+            },
             cpu: { chunkMaxMs: 2 },
             memory: { jsHeapUsedMb: 200 },
           },
@@ -102,7 +108,12 @@ describe('perf-world-lab.model', () => {
       P2: {
         report: mockReport({
           snapshot: {
-            frames: { fpsAvg: 59, frameP99Ms: 21.8, framesOver50Ms: 0, elapsedSec: 60 },
+            frames: {
+              fpsAvg: 59,
+              frameP99Ms: 21.8,
+              framesOver50Ms: 0,
+              elapsedSec: 60,
+            },
             cpu: { chunkMaxMs: 2 },
             memory: { jsHeapUsedMb: 200 },
           },
@@ -116,7 +127,12 @@ describe('perf-world-lab.model', () => {
       P2: {
         report: mockReport({
           snapshot: {
-            frames: { fpsAvg: 51, frameP99Ms: 24.5, framesOver50Ms: 2, elapsedSec: 60 },
+            frames: {
+              fpsAvg: 51,
+              frameP99Ms: 24.5,
+              framesOver50Ms: 2,
+              elapsedSec: 60,
+            },
             cpu: { chunkMaxMs: 18 },
             memory: { jsHeapUsedMb: 200 },
           },
@@ -127,5 +143,125 @@ describe('perf-world-lab.model', () => {
     const diff = compareWithBaseline(regressed, baseline);
     assert.equal(diff.hasRegression, true);
     assert.equal(diff.regressions.length, 2);
+  });
+
+  it('flags frameP95Ms regression >10% and skips when missing in baseline', () => {
+    const baseline = {
+      P2: {
+        report: mockReport({
+          snapshot: {
+            frames: {
+              fpsAvg: 60,
+              frameP95Ms: 16,
+              frameP99Ms: 20,
+              framesOver50Ms: 0,
+              elapsedSec: 60,
+            },
+            cpu: { chunkMaxMs: 2 },
+            memory: { jsHeapUsedMb: 200 },
+          },
+        }),
+        evaluation: { over50PerMin: 0 },
+      },
+    };
+    const withinThreshold = {
+      P2: {
+        report: mockReport({
+          snapshot: {
+            frames: {
+              fpsAvg: 60,
+              frameP95Ms: 17.5,
+              frameP99Ms: 21,
+              framesOver50Ms: 0,
+              elapsedSec: 60,
+            },
+            cpu: { chunkMaxMs: 2 },
+            memory: { jsHeapUsedMb: 200 },
+          },
+        }),
+        evaluation: { over50PerMin: 0 },
+      },
+    };
+    assert.equal(compareWithBaseline(withinThreshold, baseline).hasRegression, false);
+
+    const regressed = {
+      P2: {
+        report: mockReport({
+          snapshot: {
+            frames: {
+              fpsAvg: 55,
+              frameP95Ms: 19.2,
+              frameP99Ms: 21,
+              framesOver50Ms: 0,
+              elapsedSec: 60,
+            },
+            cpu: { chunkMaxMs: 2 },
+            memory: { jsHeapUsedMb: 200 },
+          },
+        }),
+        evaluation: { over50PerMin: 0 },
+      },
+    };
+    const diff = compareWithBaseline(regressed, baseline);
+    assert.equal(diff.hasRegression, true);
+    assert.deepEqual(diff.regressions, [
+      {
+        profileId: 'P2',
+        metric: 'frameP95Ms',
+        baseline: 16,
+        current: 19.2,
+        deltaPct: 20,
+      },
+    ]);
+  });
+
+  it('evaluates post-dispose WebGL and worker leak checks', () => {
+    assert.equal(evaluateDisposeLeakCheck(null).passed, true);
+    assert.equal(evaluateDisposeLeakCheck(undefined).passed, true);
+    assert.equal(
+      evaluateDisposeLeakCheck({
+        hasPort: false,
+        meshCount: 0,
+        materialCount: 0,
+        textureCount: 0,
+        workerCount: 0,
+      }).passed,
+      true,
+    );
+
+    const portRetained = evaluateDisposeLeakCheck({
+      hasPort: true,
+      meshCount: 0,
+      materialCount: 0,
+      textureCount: 0,
+      workerCount: 0,
+    });
+    assert.equal(portRetained.passed, false);
+    assert.deepEqual(portRetained.leaked, ['hasPort']);
+
+    const resourcesRetained = evaluateDisposeLeakCheck({
+      hasPort: false,
+      meshCount: 3,
+      materialCount: 1,
+      textureCount: 2,
+      workerCount: 4,
+    });
+    assert.equal(resourcesRetained.passed, false);
+    assert.deepEqual(resourcesRetained.leaked, [
+      'meshCount=3',
+      'materialCount=1',
+      'textureCount=2',
+      'workerCount=4',
+    ]);
+
+    const invalidCount = evaluateDisposeLeakCheck({
+      hasPort: false,
+      meshCount: Number.NaN,
+      materialCount: 0,
+      textureCount: 0,
+      workerCount: 0,
+    });
+    assert.equal(invalidCount.passed, false);
+    assert.deepEqual(invalidCount.leaked, ['meshCount=NaN']);
   });
 });

@@ -5,6 +5,7 @@ import {
   computeAllowedTravel,
   resolveAuthoritativeMove,
 } from './world-movement-rules';
+import { WORLD_COLLISION } from './world-collision-rules';
 
 const ORIGIN = { x: 0, y: 0, z: 0 };
 const anchor = { seq: 10, position: ORIGIN, serverTimeMs: 1_000 };
@@ -74,5 +75,43 @@ describe('world-movement-rules (autoridade de movimento)', () => {
       false,
     );
     expect(WorldMoveIntentSchema.safeParse({ ...intent, seq: -1 }).success).toBe(false);
+  });
+
+  it('corrects a tampered move crossing a solid trunk back before the trunk', () => {
+    const moveAnchor = { seq: 10, position: ORIGIN, serverTimeMs: 0 };
+    const verdict = resolveAuthoritativeMove(
+      moveAnchor,
+      { seq: 11, position: { x: 3, y: 0, z: 0 } },
+      1_000,
+      null,
+      { obstacles: [{ x: 2, z: 0, radiusM: 0.5 }] },
+    );
+    expect(verdict.kind).toBe('corrected');
+    if (verdict.kind !== 'corrected') return;
+    expect(verdict.position.x).toBeCloseTo(
+      2 - (0.5 + WORLD_COLLISION.HERO_RADIUS_M + WORLD_COLLISION.CONTACT_MARGIN_M),
+      6,
+    );
+  });
+
+  it('lifts underground moves to ground height unless free flight is enabled', () => {
+    const moveAnchor = { seq: 10, position: { x: 0, y: 4, z: 0 }, serverTimeMs: 0 };
+    const corrected = resolveAuthoritativeMove(
+      moveAnchor,
+      { seq: 11, position: { x: 0, y: 3.2, z: 0 } },
+      1_000,
+      null,
+      { groundHeightM: 4 },
+    );
+    expect(corrected).toEqual({ kind: 'corrected', position: { x: 0, y: 4, z: 0 } });
+
+    const flight = resolveAuthoritativeMove(
+      moveAnchor,
+      { seq: 11, position: { x: 0, y: 3.2, z: 0 } },
+      1_000,
+      null,
+      { groundHeightM: 4, freeFlight: true },
+    );
+    expect(flight).toEqual({ kind: 'accepted', position: { x: 0, y: 3.2, z: 0 } });
   });
 });

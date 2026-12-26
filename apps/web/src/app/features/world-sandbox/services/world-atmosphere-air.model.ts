@@ -168,10 +168,11 @@ function scatterStep(point: AirVec3, light: AirVec3, mu: number): AirVec3 {
   const pr = rayleighPhase(mu);
   const pm = miePhase(mu);
   const iso = ms / (4 * PI);
-  return [0, 1, 2].map((c) => {
+  const scatterChannel = (c: 0 | 1 | 2): number => {
     const scat = (r[c] ?? 0) * density[0] * (pr + iso) + m * density[1] * (pm + iso);
     return scat * (sun[c] ?? 0);
-  }) as unknown as AirVec3;
+  };
+  return [scatterChannel(0), scatterChannel(1), scatterChannel(2)];
 }
 
 /**
@@ -203,9 +204,9 @@ export function skyRadiance(heightM: number, dir: AirVec3, light: AirVec3): AirV
     }
   }
   const lit = hitsGround ? groundLight(light) : [0, 0, 0];
-  return [0, 1, 2].map(
-    (c) => ATMOSPHERE_AIR.SUN_POWER * ((sum[c] ?? 0) + (view[c] ?? 0) * (lit[c] ?? 0)),
-  ) as unknown as AirVec3;
+  const channel = (c: 0 | 1 | 2): number =>
+    ATMOSPHERE_AIR.SUN_POWER * ((sum[c] ?? 0) + (view[c] ?? 0) * (lit[c] ?? 0));
+  return [channel(0), channel(1), channel(2)];
 }
 
 function groundLight(light: AirVec3): AirVec3 {

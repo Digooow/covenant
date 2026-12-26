@@ -1,4 +1,3 @@
-import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 
 /**
@@ -31,10 +30,24 @@ interface SortableSubMesh {
   };
 }
 
+const WORLD_OCCLUDERS = new WeakSet<object>();
+
+/**
+ * Marca uma malha opaca que tapa muito do mundo (o miolo das camadas de nuvem, o véu de quando
+ * se está dentro delas): ela vai antes de todos os opacos, e o teste de profundidade descarta o
+ * chão escondido atrás dela sem rodar o shader.
+ */
+export function markWorldOccluder(mesh: object): void {
+  WORLD_OCCLUDERS.add(mesh);
+}
+
 /** Céu (distância infinita) por último: os pixels já cobertos pelo mundo nem rodam o shader. */
 export function worldNearFirstCompare(a: SortableSubMesh, b: SortableSubMesh): number {
   const meshA = a.getMesh();
   const meshB = b.getMesh();
+  const firstA = WORLD_OCCLUDERS.has(meshA) ? 0 : 1;
+  const firstB = WORLD_OCCLUDERS.has(meshB) ? 0 : 1;
+  if (firstA !== firstB) return firstA - firstB;
   const skyA = meshA.infiniteDistance === true ? 1 : 0;
   const skyB = meshB.infiniteDistance === true ? 1 : 0;
   if (skyA !== skyB) return skyA - skyB;
@@ -47,6 +60,5 @@ export function worldNearFirstCompare(a: SortableSubMesh, b: SortableSubMesh): n
 
 /** Aplica a ordem de perto para longe aos opacos e aos recortes (grama, folhas) do grupo 0. */
 export function applyWorldRenderOrder(scene: Scene): void {
-  const compare = worldNearFirstCompare as unknown as (a: SubMesh, b: SubMesh) => number;
-  scene.setRenderingOrder(0, compare, compare, null);
+  scene.setRenderingOrder(0, worldNearFirstCompare, worldNearFirstCompare, null);
 }

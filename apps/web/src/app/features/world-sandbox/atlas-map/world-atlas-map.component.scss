@@ -117,6 +117,29 @@
   box-shadow: 0 0 0 3px var(--game-gold);
 }
 
+.atlas-map__arrow {
+  position: absolute;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  pointer-events: none;
+}
+
+.atlas-map__arrow-icon {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  fill: var(--game-gold-light);
+  stroke: var(--game-char-ink-outline);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.atlas-map__swatch--player {
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+}
+
 .atlas-map__marker--spawn,
 .atlas-map__swatch--spawn {
   background: var(--game-crimson);

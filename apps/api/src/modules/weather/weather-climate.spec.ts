@@ -12,7 +12,7 @@ import {
   memoryCache,
   weatherConfig,
   weatherLogger,
-} from './weather-test.helpers';
+} from '../../testing/weather-test.helpers';
 
 const NOW = Date.parse('2026-12-22T01:00:00Z');
 const HOUR_MS = 3_600_000;

@@ -220,7 +220,7 @@ function describeGpu(engine: AbstractEngine): {
   readonly renderer: string;
   readonly gpuTimerSupported: boolean;
 } {
-  const glEngine = engine as unknown as EngineWithGlInfo;
+  const glEngine: EngineWithGlInfo = engine;
   const backend = glEngine.isWebGPU ? ('WebGPU' as const) : ('WebGL2' as const);
   return {
     backend,

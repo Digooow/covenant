@@ -31,6 +31,7 @@ const LIGHT = {
   groundColor: [0.5, 0.5, 0.5],
   skyTint: [1, 1, 1],
   starVisibility: 0,
+  glintColor: [1, 1, 1],
 } as const satisfies SkyLightState;
 
 function target(overrides: Partial<SkyWeatherTarget> = {}): SkyWeatherTarget {

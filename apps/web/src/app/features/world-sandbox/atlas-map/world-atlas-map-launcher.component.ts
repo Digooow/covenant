@@ -11,6 +11,7 @@ import { type WorldMapLayout, type WorldPlanarPoint } from '@covenant/shared';
 import { environment } from '../../../../environments/environment';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { isTypingTarget } from '../../../shared/dom/typing-target.util';
+import { type HeadingSource } from '../compass/world-heading.reader';
 import { WorldSyncStore } from '../services/world-sync.store';
 import { type AtlasMapPeer, WorldAtlasMapComponent } from './world-atlas-map.component';
 
@@ -36,6 +37,7 @@ export const ATLAS_MAP_TOGGLE_CODE = 'KeyM';
           [layout]="layout()"
           [player]="player()"
           [peers]="peers()"
+          [readHeading]="heading()"
           (teleport)="onTeleport($event)"
           (closed)="close()"
         />
@@ -53,6 +55,7 @@ export class WorldAtlasMapLauncherComponent {
 
   readonly layout = input.required<WorldMapLayout>();
   readonly locate = input<() => WorldPlanarPoint | null>(() => null);
+  readonly heading = input<HeadingSource>(() => null);
 
   readonly available = computed(
     () => this.auth.isAdmin() || environment.unlockGameFeaturesWithoutLogin,

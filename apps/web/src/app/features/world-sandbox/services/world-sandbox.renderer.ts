@@ -51,6 +51,7 @@ import {
   buildWorldSceneController,
   createMountCleanupHandles,
   createWorldEngineAsync,
+  watchWebGlContextLost,
   disposeWorldMountResources,
 } from './world-mount-lifecycle';
 
@@ -282,6 +283,7 @@ export async function mountWorldSandboxScene(
     const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion, perfProbe);
 
     engine.onContextLostObservable.add(() => options.onContextLost());
+    if (!engine.isWebGPU) watchWebGlContextLost(engine, canvas, options.onContextLost);
     resizeBabylonCanvas(canvas, engine);
     const renderFrame = () => scene.render();
     handles.suspension = bindWorldSceneSuspension(

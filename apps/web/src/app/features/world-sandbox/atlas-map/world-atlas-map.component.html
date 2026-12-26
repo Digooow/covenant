@@ -57,11 +57,24 @@
               ></span>
             }
             @if (playerMarker(); as me) {
-              <span
-                class="atlas-map__marker atlas-map__marker--player"
-                [style.left.%]="percentOf(me.fraction.u)"
-                [style.top.%]="percentOf(me.fraction.v)"
-              ></span>
+              @if (playerTransform(); as transform) {
+                <span
+                  class="atlas-map__arrow"
+                  [style.left.%]="percentOf(me.fraction.u)"
+                  [style.top.%]="percentOf(me.fraction.v)"
+                  [style.transform]="transform"
+                >
+                  <svg class="atlas-map__arrow-icon" viewBox="0 0 24 24">
+                    <polygon points="12,2 21,22 12,17 3,22" />
+                  </svg>
+                </span>
+              } @else {
+                <span
+                  class="atlas-map__marker atlas-map__marker--player"
+                  [style.left.%]="percentOf(me.fraction.u)"
+                  [style.top.%]="percentOf(me.fraction.v)"
+                ></span>
+              }
             }
           </div>
           <span class="atlas-map__north" aria-hidden="true">N</span>

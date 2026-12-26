@@ -8,7 +8,7 @@ import {
   NEAR_GRID,
 } from './world-ground-cover.model';
 import {
-  MATRIX_FLOATS,
+  TRANSFORM_FLOATS,
   TINT_FLOATS,
   grassHeightAt,
   scatterGrassTile,
@@ -40,8 +40,8 @@ function grassOnTrailCore(profile: GrassProfile): number {
   let onTrail = 0;
   for (const batch of [grass, turf]) {
     for (let i = 0; i < batch.count; i += 1) {
-      const x = batch.matrices[i * MATRIX_FLOATS + 12] ?? 0;
-      const z = batch.matrices[i * MATRIX_FLOATS + 14] ?? 0;
+      const x = batch.transforms[i * TRANSFORM_FLOATS + 3] ?? 0;
+      const z = batch.transforms[i * TRANSFORM_FLOATS + 5] ?? 0;
       if (roadWeightAt(layout, { x, z }) > 0.9) onTrail += 1;
     }
   }
@@ -56,7 +56,7 @@ describe('Grass scatter model', () => {
     const scatter = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     expect(scatter.grass.count).toBeGreaterThan(100);
     expect(scatter.turf.count).toBeGreaterThan(80);
-    expect(scatter.grass.matrices).toHaveLength(scatter.grass.count * MATRIX_FLOATS);
+    expect(scatter.grass.transforms).toHaveLength(scatter.grass.count * TRANSFORM_FLOATS);
     expect(scatter.grass.tints).toHaveLength(scatter.grass.count * TINT_FLOATS);
     expect(scatter.flowers.count).toBe(0);
     expect(
@@ -76,7 +76,7 @@ describe('Grass scatter model', () => {
     const { grass } = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     const lifts = Array.from(
       { length: grass.count },
-      (_, i) => grass.matrices[i * MATRIX_FLOATS + 5] ?? 0,
+      (_, i) => grass.transforms[i * TRANSFORM_FLOATS + 2] ?? 0,
     );
     expect(Math.max(...lifts) / Math.min(...lifts)).toBeGreaterThan(2);
   });
@@ -113,7 +113,7 @@ describe('Grass scatter model', () => {
     const without = scatterGrassTile(layout, forestTile, { ...profile, lowPerM2: 0 });
     expect(scatter.grass.count).toBeGreaterThan(without.grass.count);
     const heights = Array.from({ length: scatter.grass.count }, (_, i) =>
-      Math.hypot(...[4, 5, 6].map((k) => scatter.grass.matrices[i * MATRIX_FLOATS + k] ?? 0)),
+      Math.abs(scatter.grass.transforms[i * TRANSFORM_FLOATS + 2] ?? 0),
     );
     expect(Math.min(...heights)).toBeLessThan(0.7);
   });
@@ -121,7 +121,7 @@ describe('Grass scatter model', () => {
   it('is deterministic for the same tile', () => {
     const first = scatterGrassTile(layout, meadow, GRASS_PROFILES.balanced);
     const second = scatterGrassTile(layout, meadow, GRASS_PROFILES.balanced);
-    expect(Array.from(second.grass.matrices)).toEqual(Array.from(first.grass.matrices));
+    expect(Array.from(second.grass.transforms)).toEqual(Array.from(first.grass.transforms));
   });
 
   it('places as many clumps per tile on lite as on ultra (lite only reaches less far)', () => {
@@ -135,8 +135,8 @@ describe('Grass scatter model', () => {
     const { grass } = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     const size = NEAR_GRID.tileM;
     for (let i = 0; i < grass.count; i += 1) {
-      const x = grass.matrices[i * MATRIX_FLOATS + 12] ?? Number.NaN;
-      const z = grass.matrices[i * MATRIX_FLOATS + 14] ?? Number.NaN;
+      const x = grass.transforms[i * TRANSFORM_FLOATS + 3] ?? Number.NaN;
+      const z = grass.transforms[i * TRANSFORM_FLOATS + 5] ?? Number.NaN;
       expect(x).toBeGreaterThanOrEqual(meadow.tx * size - 1);
       expect(x).toBeLessThanOrEqual((meadow.tx + 1) * size + 1);
       expect(z).toBeGreaterThanOrEqual(meadow.tz * size - 1);

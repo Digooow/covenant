@@ -25,6 +25,7 @@ import {
 } from './world-scenery.view';
 import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
 import { refitSceneryColliders } from './world-scenery-collider-refit';
+import { footprintLookupFor } from './world-scenery-footprint.view';
 import { forEachTrunkNear } from './world-scenery-trunks.util';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 
@@ -33,6 +34,7 @@ export type { WorldChunkStreamer, WorldChunkStreamerOptions } from './world-chun
 
 function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
   const { loaded, pending, readyQueue, batcher, far, perf, context } = state;
+  let trunkFootprints = footprintLookupFor(context.nature);
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
     update: (x, z, skipSceneryColliders) => syncChunksAround(state, x, z, skipSceneryColliders),
@@ -56,12 +58,21 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
     },
     useNatureKit: (kit) => {
       context.nature = kit;
+      trunkFootprints = footprintLookupFor(kit);
       refitSceneryColliders(state, kit);
       batcher.markAllDirty();
       state.idleCenter = null;
     },
     trunksNear: (x, z, reachM, visit) =>
-      forEachTrunkNear(context.layout, batcher.chunkPlacements, x, z, reachM, visit),
+      forEachTrunkNear(
+        context.layout,
+        batcher.chunkPlacements,
+        x,
+        z,
+        reachM,
+        visit,
+        trunkFootprints,
+      ),
     terrainMaterial: context.material,
     dispose: () => {
       for (const cancel of pending.values()) cancel();

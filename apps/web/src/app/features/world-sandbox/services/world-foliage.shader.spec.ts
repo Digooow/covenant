@@ -1,9 +1,15 @@
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Vector2 } from '@babylonjs/core/Maths/math.vector';
+import { Scene } from '@babylonjs/core/scene';
+import { WORLD_WIND_HEIGHT } from '@covenant/shared';
+import { FOLIAGE_PALETTES, createFoliageMaterial } from './world-foliage.material';
 import {
   FOLIAGE_SHADER_NAME,
   PAINTED_TREE_LOOK,
   ensureFoliageShaderRegistered,
 } from './world-foliage.shader';
+import { GRASS_WIND, setRealWind } from './world-wind.model';
 
 const VERTEX_KEY = `${FOLIAGE_SHADER_NAME}VertexShader`;
 const FRAGMENT_KEY = `${FOLIAGE_SHADER_NAME}FragmentShader`;
@@ -60,6 +66,45 @@ describe('Foliage shader', () => {
       'atmoFogTerms(worldPos.xyz, vFogKeep, vFogAdd)',
     );
     expect(Effect.ShadersStore[FRAGMENT_KEY]).not.toContain('atmoFogFlat');
+  });
+
+  it('binds global wind direction and strength with zero sway in calm for regular and card foliage', () => {
+    ensureFoliageShaderRegistered();
+
+    const vertex = Effect.ShadersStore[VERTEX_KEY] ?? '';
+    expect(vertex).toContain('uniform vec2 windBend;');
+    expect(vertex).toContain(
+      `float windScale = clamp(windBendMag / ${GRASS_WIND.MAX_TIP_BEND_M}, 0.0, 1.0);`,
+    );
+    expect(vertex).toContain(
+      `float treeFreq = ${WORLD_WIND_HEIGHT.TREE_BASE_FREQ_HZ} * sqrt(${WORLD_WIND_HEIGHT.TREE_REF_HEIGHT_M.toFixed(1)} / max(heightM, 1.0));`,
+    );
+    expect(vertex).toContain(
+      `float trunkAmp = ${WORLD_WIND_HEIGHT.TREE_SWAY_SHARE} * heightM * windScale;`,
+    );
+    expect(vertex).toContain('if (windScale <= 0.0001)');
+    expect(vertex).not.toContain('__GRASS_MAX_TIP_BEND__');
+    expect(vertex).not.toContain('__TREE_');
+    expect(vertex).not.toContain('float swayPhase = time * 0.8');
+  });
+
+  it('drives foliage windBend to zero in calm and scales along wind direction when blowing', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const material = createFoliageMaterial(scene, 'copa-vento', null, FOLIAGE_PALETTES.leaf, 10);
+
+    setRealWind(scene, { dirX: 1, dirZ: 0, speedMps: 0 });
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(material['_vectors2']['windBend']).toEqual(new Vector2(0, 0));
+
+    setRealWind(scene, { dirX: 0.6, dirZ: 0.8, speedMps: 6 });
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    const blowing = material['_vectors2']['windBend'];
+    expect(blowing.x).toBeCloseTo(0.6 * GRASS_WIND.MAX_TIP_BEND_M * 0.5, 5);
+    expect(blowing.y).toBeCloseTo(0.8 * GRASS_WIND.MAX_TIP_BEND_M * 0.5, 5);
+
+    scene.dispose();
+    engine.dispose();
   });
 
   it('keeps a shader that is already registered', () => {

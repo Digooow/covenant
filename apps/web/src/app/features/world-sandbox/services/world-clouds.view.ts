@@ -2,7 +2,6 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -12,6 +11,7 @@ import {
   type CloudLayer,
   type HardwareTier,
   type WorldCloud,
+  cloudCharge,
   cloudDriftAt,
   cloudsInRegion,
   precipitationShareAt,
@@ -25,6 +25,8 @@ import {
 } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import cloudShaders from './world-clouds-shaders.data.json';
+import { CLOUD_DECK_SHADER, prepareDeckLight } from './world-cloud-deck.shader';
+import { puffCover } from './world-cloud-puffs.model';
 
 /**
  * Nuvens como elementos do mundo (MEL-71, doc 38 §8): o campo determinístico do
@@ -55,6 +57,7 @@ function registerCloudShaders(tier: HardwareTier): string {
     `#define CLOUD_STEPS ${quality.steps}`,
     `#define CLOUD_LIGHT_STEPS ${quality.lightSteps}`,
     `#define CLOUD_OCTAVES ${quality.octaves}`,
+    `#define CLOUD_FOG_REACH ${CLOUD_DECK_SHADER.FOG_REACH}`,
     cloudShaders.fragment
       .join('\n')
       .replace('__ATMO_HEADER__', atmosphereGlslHeader(tier))
@@ -68,7 +71,8 @@ const CLOUD_LAYER_CODE: Readonly<Record<CloudLayer, number>> = {
   mid: 1,
   high: 2,
 };
-const CLOUD_SIGNATURE_STRIDE = 5;
+/** Semente, lugar, vida, camada, tamanho e espessura: o tamanho muda com a cobertura. */
+const CLOUD_SIGNATURE_STRIDE = 7;
 const CLOUD_SEED_SCALE = 1_000;
 const CLOUD_LIFE_SCALE = 100;
 
@@ -93,7 +97,7 @@ function writeCloudInstanceBuffers(
     const dAt = index * 4;
     data[dAt] = cloud.seed;
     data[dAt + 1] = cloud.life * look.density;
-    data[dAt + 2] = 0;
+    data[dAt + 2] = cloudCharge(cloud);
     data[dAt + 3] = look.flatness;
   }
 }
@@ -152,24 +156,19 @@ function syncSignatureAndDirty(pool: CloudBufferPool, clouds: readonly WorldClou
     const cloud = clouds[i];
     if (!cloud) continue;
     const at = i * CLOUD_SIGNATURE_STRIDE;
-    const seedQ = Math.round(cloud.seed * CLOUD_SEED_SCALE);
-    const xQ = Math.round(cloud.frameX);
-    const zQ = Math.round(cloud.frameZ);
-    const lifeQ = Math.round(cloud.life * CLOUD_LIFE_SCALE);
-    const layerQ = CLOUD_LAYER_CODE[cloud.layer];
-    if (
-      sig[at] !== seedQ ||
-      sig[at + 1] !== xQ ||
-      sig[at + 2] !== zQ ||
-      sig[at + 3] !== lifeQ ||
-      sig[at + 4] !== layerQ
-    ) {
+    const values = [
+      Math.round(cloud.seed * CLOUD_SEED_SCALE),
+      Math.round(cloud.frameX),
+      Math.round(cloud.frameZ),
+      Math.round(cloud.life * CLOUD_LIFE_SCALE),
+      CLOUD_LAYER_CODE[cloud.layer],
+      Math.round(cloud.radiusXM + cloud.radiusZM),
+      Math.round(cloud.topM - cloud.baseM),
+    ];
+    for (let k = 0; k < CLOUD_SIGNATURE_STRIDE; k += 1) {
+      if (sig[at + k] === values[k]) continue;
       dirty = true;
-      sig[at] = seedQ;
-      sig[at + 1] = xQ;
-      sig[at + 2] = zQ;
-      sig[at + 3] = lifeQ;
-      sig[at + 4] = layerQ;
+      sig[at + k] = values[k] ?? 0;
     }
   }
   pool.count = clouds.length;
@@ -200,6 +199,10 @@ export interface CloudsFrame {
   readonly cover: CloudCover;
   /** Clarão de relâmpago (0 a 1): acende as nuvens por dentro. */
   readonly flash: number;
+  /** Sombra das camadas contínuas acima (0 a 1): nuvem solta sob o céu fechado fica cinza. */
+  readonly shade?: number;
+  /** Chuva real (0 a 1): a base das nuvens carregadas escurece. */
+  readonly rain?: number;
 }
 
 export interface WorldClouds {
@@ -236,7 +239,10 @@ function createCloudMaterial(
       'cameraPos',
       'sunDirection',
       'skyTint',
+      'keyLight',
       'flash',
+      'deckShade',
+      'rainShade',
       'skyReady',
       ...ATMOSPHERE_FOG_UNIFORMS,
     ],
@@ -246,9 +252,7 @@ function createCloudMaterial(
   material.cullBackFaces = false;
   material.setTexture('transmittanceLut', luts.transmittance);
   material.setFloat('skyReady', 1);
-  material.setColor3('skyTint', Color3.White());
-  material.setVector3('sunDirection', new Vector3(-0.3, -0.8, -0.5));
-  material.setFloat('flash', 0);
+  prepareDeckLight(material);
   return material;
 }
 
@@ -294,10 +298,10 @@ export function createWorldClouds(
       const offset = cloudDriftAt(nowMs);
       return precipitationShareAt(current, eye.x - offset.x, eye.z - offset.z, eye.y);
     },
-    update: ({ eye, nowMs, cover, flash }) => {
+    update: ({ eye, nowMs, cover, flash, shade = 0, rain = 0 }) => {
       const offset = cloudDriftAt(nowMs);
       material.setVector2('cloudDrift', drift.set(offset.x, offset.z));
-      material.setFloat('flash', flash);
+      material.setFloat('flash', flash).setFloat('deckShade', shade).setFloat('rainShade', rain);
       if (
         nowMs - lastRefreshMs < CLOUDS.REFRESH_MS &&
         !coverChanged(hasCover ? lastCover : null, cover)
@@ -310,7 +314,7 @@ export function createWorldClouds(
       lastCover.mid = cover.mid;
       lastCover.high = cover.high;
       const clouds = sortFarthestFirstInPlace(
-        cloudsInRegion({ centerX: eye.x, centerZ: eye.z, timeMs: nowMs, cover }),
+        cloudsInRegion({ centerX: eye.x, centerZ: eye.z, timeMs: nowMs, cover: puffCover(cover) }),
         eye.x - offset.x,
         eye.z - offset.z,
       );

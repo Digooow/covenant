@@ -175,7 +175,7 @@ export function measureRockFootprint(positions: Positions, indices: Indices): Sc
 }
 
 /** Desloca a pegada pelo giro e pela escala da instância, igual à matriz da tela. */
-function placedCenter(
+export function placedFootprintCenter(
   placement: FootprintPlacement,
   footprint: SceneryFootprint,
 ): { readonly x: number; readonly z: number } {
@@ -192,7 +192,7 @@ export function trunkCollider(
   placement: FootprintPlacement,
   footprint: SceneryFootprint,
 ): SolidCollider {
-  const center = placedCenter(placement, footprint);
+  const center = placedFootprintCenter(placement, footprint);
   const top = Math.min(
     SCENERY_COLLISION.TRUNK_COLLIDER_HEIGHT_M,
     footprint.heightM * placement.scale,
@@ -213,7 +213,7 @@ export function rockCollider(
 ): SolidCollider | null {
   const visibleHeightM = footprint.heightM * placement.scale;
   if (visibleHeightM <= SCENERY_COLLISION.MAX_STEP_HEIGHT_M) return null;
-  const center = placedCenter(placement, footprint);
+  const center = placedFootprintCenter(placement, footprint);
   return {
     x: center.x,
     y: placement.y - SCENERY_COLLISION.BASE_SINK_M,

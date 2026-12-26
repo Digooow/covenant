@@ -9,10 +9,19 @@ import { buildFarImpostors } from './world-horizon-forest.model';
 import { chunkKeyAt } from './world-hex-chunk.model';
 import { type SceneryKind, generateChunkScenery, groundFitsKind } from './world-scenery.model';
 import forestData from './world-horizon-forest.data.json';
+import natureData from './world-nature-kit.data.json';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const LEVEL = { tileChunks: 4, cells: 8, radiusTiles: 2 };
 const TREE_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine', 'deadTree']);
+
+const ADULT_SLOTS = natureData.treeWeights.reduce((sum, [, weight]) => sum + Number(weight), 0);
+const YOUNG_SLOTS = natureData.youngTrees.reduce((sum, [, , weight]) => sum + Number(weight), 0);
+
+/** Árvore nova (muda) é baixa e não ganha cartaz de longe; adulta, pinheiro e seca ganham. */
+function hasFarCard(placement: { kind: SceneryKind; variant: number }): boolean {
+  return placement.kind !== 'tree' || placement.variant % (ADULT_SLOTS + YOUNG_SLOTS) < ADULT_SLOTS;
+}
 
 function makePositions(cells: number, y: number): Float32Array {
   const stride = cells + 1;
@@ -56,7 +65,7 @@ describe('world-horizon-forest.model', () => {
     for (let dz = 0; dz < LEVEL.tileChunks; dz += 1) {
       for (let dx = 0; dx < LEVEL.tileChunks; dx += 1) {
         const key = { cx: tile.cx * LEVEL.tileChunks + dx, cz: tile.cz * LEVEL.tileChunks + dz };
-        for (const p of generateChunkScenery(layout, key, TREE_KINDS)) {
+        for (const p of generateChunkScenery(layout, key, TREE_KINDS).filter(hasFarCard)) {
           real.push({ owner: `${key.cx}:${key.cz}`, x: p.x, z: p.z });
         }
       }

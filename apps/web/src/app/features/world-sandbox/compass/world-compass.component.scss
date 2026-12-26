@@ -1,0 +1,87 @@
+:host {
+  position: absolute;
+  inset-block-start: var(--game-space-4);
+  inset-inline-start: 50%;
+  z-index: var(--game-z-hud);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.world-compass {
+  display: grid;
+  margin: 0;
+  justify-items: center;
+  gap: var(--game-space-1);
+}
+
+.world-compass__dial {
+  display: block;
+  inline-size: 5rem;
+  block-size: 5rem;
+  overflow: visible;
+}
+
+.world-compass__face {
+  fill: var(--game-hud-bar-bg);
+  stroke: var(--game-hud-border);
+  stroke-width: 2;
+}
+
+.world-compass__tick {
+  stroke: var(--game-ink-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.world-compass__tick--major {
+  stroke: var(--game-gold);
+  stroke-width: 2.5;
+}
+
+.world-compass__letter {
+  fill: var(--game-ink-primary);
+  font: 700 0.875rem / 1 var(--game-font-serif);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.world-compass__letter--north {
+  fill: var(--game-crimson);
+  font-size: 1rem;
+}
+
+.world-compass__hero {
+  fill: var(--game-gold-light);
+  stroke: var(--game-char-ink-outline);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.world-compass__pointer {
+  fill: var(--game-gold);
+  stroke: var(--game-char-ink-outline);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.world-compass__readout {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--game-hud-border);
+  border-radius: var(--game-radius-pill);
+  background: var(--game-hud-bar-bg);
+  color: var(--game-ink-gold);
+  font: 700 0.75rem / 1.3 var(--game-font-mono);
+  white-space: nowrap;
+}
+
+@media (max-width: 47.99rem) {
+  :host {
+    inset-inline: auto var(--game-space-4);
+    transform: none;
+  }
+
+  .world-compass__dial {
+    inline-size: 4rem;
+    block-size: 4rem;
+  }
+}

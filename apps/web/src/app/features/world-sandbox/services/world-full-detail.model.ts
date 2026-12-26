@@ -69,6 +69,12 @@ export const FULL_DETAIL_SMALL_DISTANCE_M = {
   perto: 12,
   meio: 60,
   band: 3,
+  /**
+   * A troca de tufo para cartaz se espalha de `meio - cardBand / 2` a `meio + cardBand / 2`, cada
+   * planta na sua distância (média igual, mesmo custo): com 3 m de faixa a troca formava um anel
+   * nítido em volta do herói (relato do Rodrigo, 2026-12-26, voando a 145 m).
+   */
+  cardBand: 28,
 } as const;
 
 /**

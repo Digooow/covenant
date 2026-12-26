@@ -25,7 +25,12 @@ import {
 } from './world-ground-cover.model';
 
 export type { InstanceBatch, TileKey } from './world-grass-batch.model';
-export { MATRIX_FLOATS, TINT_FLOATS } from './world-grass-batch.model';
+export {
+  MATRIX_FLOATS,
+  TINT_FLOATS,
+  TRANSFORM_FLOATS,
+  writeInstanceMatrix,
+} from './world-grass-batch.model';
 
 export interface TileScatter {
   readonly grass: InstanceBatch;

@@ -3,10 +3,13 @@ import {
   BatchWriter,
   type CellContext,
   MATRIX_FLOATS,
+  TRANSFORM_FLOATS,
+  writeInstanceMatrix,
   cellCover,
   jitter,
   tileSampleGrid,
 } from './world-grass-batch.model';
+import { GrowableFloat32 } from './world-float-buffer.util';
 import { FAR_GRID, GRASS_PROFILES, type GroundCover } from './world-ground-cover.model';
 
 const cover = (soil: number, lush: number): GroundCover => ({
@@ -39,15 +42,25 @@ const kept = (cell: CellContext) =>
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 
 describe('Grass batch model', () => {
-  it('writes one matrix and one tint per instance', () => {
+  it('writes one compact transform and one tint per instance', () => {
     const writer = new BatchWriter();
     writer.add(1, 2, 3, 0, 1, 1);
     writer.tint(1, 0.5, 0.25, 1);
     const batch = writer.build();
     expect(batch.count).toBe(1);
-    expect(batch.matrices).toHaveLength(MATRIX_FLOATS);
-    expect(Array.from(batch.matrices.slice(12, 15))).toEqual([1, 2, 3]);
+    expect(batch.transforms).toHaveLength(TRANSFORM_FLOATS);
     expect(Array.from(batch.tints)).toEqual([1, 0.5, 0.25, 1]);
+  });
+
+  it('expands the compact transform into the same matrix the GPU used to get', () => {
+    const writer = new BatchWriter();
+    const yaw = 0.7;
+    writer.add(4, 5, 6, yaw, 1.5, 0.8);
+    const expected = new GrowableFloat32(16);
+    expected.pushTransformY(4, 5, 6, Math.cos(yaw), Math.sin(yaw), 1.5, 0.8);
+    const out = new Float32Array(MATRIX_FLOATS);
+    writeInstanceMatrix(writer.build().transforms, 0, out, 0);
+    expect(Array.from(out)).toEqual(Array.from(expected.toExactFloat32Array()));
   });
 
   it('matches the surface height on the sample points of a far tile', () => {

@@ -18,7 +18,7 @@ import {
   rainySample,
   weatherConfig,
   weatherLogger,
-} from './weather-test.helpers';
+} from '../../testing/weather-test.helpers';
 
 const NOW = Date.parse('2026-12-22T00:00:00Z');
 const PLAZA = { mapId: 'atlas' as const, x: 0, z: 0 };

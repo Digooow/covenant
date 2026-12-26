@@ -26,6 +26,7 @@ import {
   worldSpawnPosition,
 } from '@covenant/shared';
 import { DialogLightDismissDirective } from '../../../shared/directives/dialog-light-dismiss.directive';
+import { type HeadingSource, injectHeadingSignal } from '../compass/world-heading.reader';
 import { AtlasMapPainter } from './world-atlas-map.painter';
 import {
   type AtlasMapFraction,
@@ -74,6 +75,8 @@ export class WorldAtlasMapComponent {
   readonly layout = input.required<WorldMapLayout>();
   readonly player = input<WorldPlanarPoint | null>(null);
   readonly peers = input<readonly AtlasMapPeer[]>([]);
+  /** Direção do herói lida a cada quadro: vira a setinha "Você" (norte = topo do mapa). */
+  readonly readHeading = input<HeadingSource>(() => null);
 
   readonly teleport = output<WorldPlanarPoint>();
   readonly closed = output<void>();
@@ -92,6 +95,12 @@ export class WorldAtlasMapComponent {
     ),
   );
   readonly playerMarker = computed(() => this.markerFor('Você', this.player()));
+  private readonly heading = injectHeadingSignal(() => this.readHeading());
+  /** `null` sem direção conhecida: aí o jogador aparece como bolinha, não como seta. */
+  readonly playerTransform = computed(() => {
+    const facing = this.heading()?.facing;
+    return facing === undefined ? null : `translate(-50%, -50%) rotate(${facing}deg)`;
+  });
   readonly spawnMarker = computed(() => {
     const spawn = worldSpawnPosition(this.layout());
     return this.markerFor('Praça de Porto Alvor', { x: spawn.x, z: spawn.z });

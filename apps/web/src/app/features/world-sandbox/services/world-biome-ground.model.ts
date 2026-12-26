@@ -1,11 +1,26 @@
 import { type BiomeWeights, type WorldBiome, WORLD_BIOMES, blendBiomes } from '@covenant/shared';
 import { BIOME_ECOLOGY } from './world-biome-catalog.model';
 import groundData from './world-biome-ground.data.json';
-import type { TerrainBlendLayer } from './world-terrain-layers';
+import { toUnionKeyed } from './world-data-tuple.util';
+import { type TerrainBlendLayer, toTerrainBlendLayer } from './world-terrain-layers';
 
 export type BiomeFloor = readonly (readonly [TerrainBlendLayer, number])[];
 
-export const BIOME_FLOOR = groundData.floor as unknown as Readonly<Record<WorldBiome, BiomeFloor>>;
+const RAW_FLOOR: Readonly<Record<WorldBiome, readonly (readonly (string | number)[])[]>> =
+  groundData.floor;
+
+export const BIOME_FLOOR: Readonly<Record<WorldBiome, BiomeFloor>> = toUnionKeyed(
+  WORLD_BIOMES,
+  (biome) => {
+    const shares: (readonly [TerrainBlendLayer, number])[] = [];
+    for (const [layer, share] of RAW_FLOOR[biome]) {
+      if (typeof layer === 'string' && typeof share === 'number') {
+        shares.push([toTerrainBlendLayer(layer), share]);
+      }
+    }
+    return shares;
+  },
+);
 
 export function blendBiomeFloor(weights: BiomeWeights): BiomeFloor {
   const shares = new Map<TerrainBlendLayer, number>();

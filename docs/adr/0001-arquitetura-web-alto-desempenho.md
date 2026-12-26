@@ -51,6 +51,6 @@ Manter a stack atual (**TypeScript + Angular 22 + Babylon.js 9 + Havok WASM + Ne
 
 ## Validação
 
-- `scripts/quality-gate.spec.mjs` (Suite 18) garante que `sync-draco-assets.mjs` sincroniza Draco, Havok, `babylon-webgpu` e `ktx2`, e que não há referências a `cdn.babylonjs.com` ou `preview.babylonjs.com` em `apps/web/src/`.
+- `scripts/quality-gate-assets.spec.mjs` (Suite 18) garante que `sync-draco-assets.mjs` sincroniza Draco, Havok, `babylon-webgpu` e `ktx2`, e que não há referências a `cdn.babylonjs.com` ou `preview.babylonjs.com` em `apps/web/src/`.
 - Specs unitários dos 5 plugins WGSL, `world-engine-backend.spec.ts`, `world-terrain-texture-array.spec.ts` (máximo 1 bitmap aberto por vez) e `world-scenery-footprint.view.spec.ts`.
 - Conferência visual real em Chromium (Arc B580) em `1440×900` e `375×812`, comparando `?motor=webgpu` × `?motor=webgl2` com métricas registradas em [`docs/29-plano-desempenho-do-mundo-3d.md`](../29-plano-desempenho-do-mundo-3d.md).

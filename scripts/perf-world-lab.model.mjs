@@ -163,11 +163,55 @@ export function evaluateProfileAgainstTargets(profileId, report) {
   };
 }
 
+const RETAINED_RESOURCE_FIELDS = ['meshCount', 'materialCount', 'textureCount', 'workerCount'];
+
+export function evaluateDisposeLeakCheck(check) {
+  if (!check) {
+    return {
+      passed: true,
+      hasPort: false,
+      meshCount: 0,
+      materialCount: 0,
+      textureCount: 0,
+      workerCount: 0,
+      leaked: [],
+    };
+  }
+  const leaked = [];
+  if (check.hasPort === true) {
+    leaked.push('hasPort');
+  }
+  for (const field of RETAINED_RESOURCE_FIELDS) {
+    const count = Number(check[field] ?? 0);
+    if (!Number.isFinite(count) || count > 0) {
+      leaked.push(`${field}=${check[field]}`);
+    }
+  }
+  return {
+    passed: leaked.length === 0,
+    hasPort: check.hasPort === true,
+    meshCount: Number(check.meshCount ?? 0),
+    materialCount: Number(check.materialCount ?? 0),
+    textureCount: Number(check.textureCount ?? 0),
+    workerCount: Number(check.workerCount ?? 0),
+    leaked,
+  };
+}
+
 function deltaPct(current, baseline) {
   if (baseline <= 0) {
     return current > 0 ? 100 : 0;
   }
   return Number((((current - baseline) / baseline) * 100).toFixed(1));
+}
+
+function pushPctRegression(regressions, entry, thresholdPct) {
+  const { profileId, metric, current, baseline } = entry;
+  if (typeof baseline !== 'number' || typeof current !== 'number') return;
+  const delta = deltaPct(current, baseline);
+  if (baseline > 0 && delta > thresholdPct) {
+    regressions.push({ profileId, metric, baseline, current, deltaPct: delta });
+  }
 }
 
 export function compareWithBaseline(
@@ -180,18 +224,26 @@ export function compareWithBaseline(
     const base = baselineByProfile?.[profileId];
     if (!base) continue;
 
-    const curP99 = current.report.snapshot.frames.frameP99Ms;
-    const baseP99 = base.report.snapshot.frames.frameP99Ms;
-    const p99Delta = deltaPct(curP99, baseP99);
-    if (baseP99 > 0 && p99Delta > thresholdPct) {
-      regressions.push({
+    pushPctRegression(
+      regressions,
+      {
+        profileId,
+        metric: 'frameP95Ms',
+        current: current.report.snapshot.frames.frameP95Ms,
+        baseline: base.report.snapshot.frames.frameP95Ms,
+      },
+      thresholdPct,
+    );
+    pushPctRegression(
+      regressions,
+      {
         profileId,
         metric: 'frameP99Ms',
-        baseline: baseP99,
-        current: curP99,
-        deltaPct: p99Delta,
-      });
-    }
+        current: current.report.snapshot.frames.frameP99Ms,
+        baseline: base.report.snapshot.frames.frameP99Ms,
+      },
+      thresholdPct,
+    );
 
     const curOver50 = current.evaluation.over50PerMin;
     const baseOver50 = base.evaluation.over50PerMin;

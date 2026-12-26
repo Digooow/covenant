@@ -4,13 +4,15 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Scene } from '@babylonjs/core/scene';
+import { toNum3 } from './world-data-tuple.util';
 import skyData from './world-sky.data.json';
 
 type Rgb = readonly [number, number, number];
-export const WORLD_SKY_COLORS = skyData.colors as unknown as Record<
-  'HORIZON' | 'ZENITH' | 'NADIR',
-  Rgb
->;
+export const WORLD_SKY_COLORS: Record<'HORIZON' | 'ZENITH' | 'NADIR', Rgb> = {
+  HORIZON: toNum3(skyData.colors.HORIZON),
+  ZENITH: toNum3(skyData.colors.ZENITH),
+  NADIR: toNum3(skyData.colors.NADIR),
+};
 export const WORLD_SKY_RULES = skyData.rules;
 
 function blend(a: Rgb, b: Rgb, t: number): Rgb {

@@ -99,4 +99,59 @@ describe('World far terrain', () => {
     expect(far.diagnostics().startsWith(`4:${far.tileCount() - 9}/`)).toBe(true);
     dispose();
   });
+
+  it('gives the outermost unmeshed ring an apply within rings.length frames under budget 1', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const material = new StandardMaterial('terrain', scene);
+    const far = createWorldFarTerrain(scene, layout, material, PROFILE, () => false, {
+      maxAppliesPerFrame: 1,
+    });
+    const outerMeshCount = () =>
+      scene.meshes.filter((mesh) => mesh.name.startsWith('world-far-16-')).length;
+    far.follow({ cx: 1, cz: 1 }, false);
+    expect(outerMeshCount()).toBe(0);
+    for (let frame = 0; frame < PROFILE.levels.length; frame += 1) {
+      far.follow({ cx: 1, cz: 1 });
+    }
+    expect(outerMeshCount()).toBeGreaterThanOrEqual(1);
+    far.dispose();
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('prioritizes unmeshed outer tiles ahead of dirty inner tile rebuilds', () => {
+    const smallProfile: WorldViewProfile = {
+      levels: [
+        { tileChunks: 4, cells: 2, radiusTiles: 1 },
+        { tileChunks: 16, cells: 2, radiusTiles: 1 },
+      ],
+    };
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const material = new StandardMaterial('terrain', scene);
+    const far = createWorldFarTerrain(scene, layout, material, smallProfile, () => false, {
+      maxAppliesPerFrame: 1,
+    });
+    far.follow({ cx: 1, cz: 1 }, false);
+    while (!far.isSettled()) far.follow({ cx: 1, cz: 1 });
+    expect(far.tileCount()).toBe(18);
+    // Mark an inner tile dirty (hasMesh: true) and move so outer ring gets unmeshed tiles
+    // (FarTerrainRing processes dirty notified tiles FIFO before newly added unmeshed tiles)
+    far.markChunkChanged({ cx: 1, cz: 1 });
+    far.follow({ cx: 32, cz: 1 }, false);
+    const outerUnsettledCount = () =>
+      far.unsettledTiles().filter((tile) => tile.tileChunks === 16).length;
+    // Andando, os tiles novos contam como cobertos (o anel de fora segue desenhando a área),
+    // então o que se mede é o anel de fora andando mesmo com o tile de dentro sujo na fila.
+    const unsettledBefore = outerUnsettledCount();
+    expect(unsettledBefore).toBeGreaterThan(0);
+    for (let frame = 0; frame < smallProfile.levels.length; frame += 1) {
+      far.follow({ cx: 32, cz: 1 });
+    }
+    expect(outerUnsettledCount()).toBeLessThan(unsettledBefore);
+    far.dispose();
+    scene.dispose();
+    engine.dispose();
+  });
 });

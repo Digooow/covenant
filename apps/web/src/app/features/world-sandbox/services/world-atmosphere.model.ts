@@ -21,7 +21,10 @@ export const WORLD_ATMOSPHERE = {
 
 /**
  * Raio do streaming de pedaços com natureza: com o detalhe máximo, 8 em qualquer
- * aparelho; sem ele, celular e lite 2, PC 3, ultra 4.
+ * aparelho; sem ele, celular e lite 3, Equilibrado 4, ultra 4. Lite e Equilibrado
+ * ganharam um anel em 2026-12-26 para árvores, pedras e arbustos de verdade irem
+ * mais longe (o jogador precisa enxergar o que está à distância); além do raio
+ * ficam os cartazes do horizonte.
  */
 export function worldNatureRadiusChunks(
   tier: HardwareTier,
@@ -29,8 +32,8 @@ export function worldNatureRadiusChunks(
   full: boolean = worldFullDetailFor(tier),
 ): number {
   if (full) return FULL_DETAIL_NATURE_RADIUS_CHUNKS;
-  if (tier === 'lite' || coarsePointer) return 2;
-  return tier === 'ultra' ? 4 : 3;
+  if (tier === 'lite' || coarsePointer) return 3;
+  return 4;
 }
 
 /**

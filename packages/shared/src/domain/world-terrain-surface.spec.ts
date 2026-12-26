@@ -53,6 +53,9 @@ describe('world-terrain-surface (relevo suave)', () => {
     expect(sampleSurfaceHeight(layout, spawn)).toBe(spawn.y);
     const edge = { x: spawn.x + layout.plazaRadiusM - 0.5, z: spawn.z };
     expect(sampleSurfaceHeight(layout, edge)).toBeCloseTo(spawn.y, 6);
+    expect(sampleSurfaceHeight(layout, { x: spawn.x + layout.plazaRadiusM, z: spawn.z })).toBe(
+      spawn.y,
+    );
     const outside = {
       x: spawn.x + layout.plazaRadiusM + WORLD_SURFACE_SHAPE.PLAZA_BLEND_M + 40,
       z: spawn.z,

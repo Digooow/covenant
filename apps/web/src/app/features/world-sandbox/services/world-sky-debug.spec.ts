@@ -13,7 +13,13 @@ describe('parseSkyDebugOverrides', () => {
     expect(parseSkyDebugOverrides('?ceuHora=ontem&clima=granizo', 0)).toEqual({
       clockOffsetMs: 0,
       condition: null,
+      hideSky: false,
     });
     expect(parseSkyDebugOverrides('', 0).condition).toBeNull();
+  });
+
+  it('esconde o domo do céu com ?semCeu', () => {
+    expect(parseSkyDebugOverrides('?semCeu', 0).hideSky).toBe(true);
+    expect(parseSkyDebugOverrides('?ceuHora=2026-12-26T01:14:00Z', 0).hideSky).toBe(false);
   });
 });

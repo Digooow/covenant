@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import type { WorldMapLayout, WorldVector3 } from '@covenant/shared';
 import { WorldAtlasMapLauncherComponent } from '../atlas-map/world-atlas-map-launcher.component';
+import { type HeadingSource } from '../compass/world-heading.reader';
 import { WorldFreeFlightHudComponent } from './world-free-flight-hud.component';
 import { WorldFreeFlightStore } from './world-free-flight.store';
 
@@ -15,7 +16,7 @@ import { WorldFreeFlightStore } from './world-free-flight.store';
   imports: [WorldAtlasMapLauncherComponent, WorldFreeFlightHudComponent],
   providers: [WorldFreeFlightStore],
   template: `
-    <cov-world-atlas-map-launcher [layout]="layout()" [locate]="locate()" />
+    <cov-world-atlas-map-launcher [layout]="layout()" [locate]="locate()" [heading]="heading()" />
     <cov-world-free-flight-hud [layout]="layout()" [locate]="locate()" />
   `,
   styles: ':host { display: contents; }',
@@ -24,4 +25,5 @@ export class WorldCreatorToolsComponent {
   readonly flight = inject(WorldFreeFlightStore);
   readonly layout = input.required<WorldMapLayout>();
   readonly locate = input<() => WorldVector3 | null>(() => null);
+  readonly heading = input<HeadingSource>(() => null);
 }

@@ -211,10 +211,15 @@ export interface CharacterInitialPreset {
   readonly allocation: Readonly<CharacterAttributeAllocation>;
 }
 
+function toAttributeTuple(values: readonly number[]): AttributeTuple {
+  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0] = values;
+  return [a, b, c, d, e, f, g];
+}
+
 export const CHARACTER_INITIAL_PRESETS: readonly CharacterInitialPreset[] =
   characterPresetsData.presets.map((preset) => ({
     key: preset.key as CharacterInitialPreset['key'],
     label: preset.label,
     hint: preset.hint,
-    allocation: createAttributeAllocation(preset.allocation as unknown as AttributeTuple),
+    allocation: createAttributeAllocation(toAttributeTuple(preset.allocation)),
   }));

@@ -3,7 +3,19 @@ import {
   type WorldMoveIntent,
   type WorldVector3,
 } from '../schemas/world-sync.schemas';
+import {
+  WORLD_COLLISION,
+  type SolidCircleObstacle,
+  clampToGroundClearance,
+  resolveSegmentAgainstCircles,
+} from './world-collision-rules';
 import { type WorldMapLayout, wrapPosition, wrappedPlanarDelta } from './world-map-layout';
+
+export interface AuthoritativeCollisionContext {
+  readonly obstacles?: readonly SolidCircleObstacle[];
+  readonly groundHeightM?: number;
+  readonly freeFlight?: boolean;
+}
 
 export interface AuthoritativeAnchor {
   readonly seq: number;
@@ -62,15 +74,57 @@ function planarDelta(
   return layout ? wrappedPlanarDelta(layout, from, to) : { x: to.x - from.x, z: to.z - from.z };
 }
 
+function applyCollisionChecks(
+  layout: WorldMapLayout | null,
+  from: WorldVector3,
+  candidate: WorldVector3,
+  collision?: AuthoritativeCollisionContext,
+): { readonly position: WorldVector3; readonly corrected: boolean } {
+  if (!collision) {
+    return { position: candidate, corrected: false };
+  }
+  let position = candidate;
+  let corrected = false;
+  if (!collision.freeFlight && collision.obstacles?.length) {
+    const obstacleCheck = resolveSegmentAgainstCircles(
+      layout,
+      from,
+      position,
+      WORLD_COLLISION.HERO_RADIUS_M,
+      collision.obstacles,
+    );
+    position = obstacleCheck.position;
+    corrected = obstacleCheck.blocked;
+  }
+  if (typeof collision.groundHeightM === 'number') {
+    const groundCheck = clampToGroundClearance(
+      position,
+      collision.groundHeightM,
+      collision.freeFlight,
+    );
+    position = groundCheck.position;
+    corrected = corrected || groundCheck.corrected;
+  }
+  return { position, corrected };
+}
+
 export function resolveAuthoritativeMove(
   anchor: AuthoritativeAnchor | null,
   intent: Pick<WorldMoveIntent, 'seq' | 'position'>,
   nowMs: number,
   layout: WorldMapLayout | null = null,
+  collision?: AuthoritativeCollisionContext,
 ): AuthoritativeMoveVerdict {
   const requested = settle(layout, intent.position);
   if (!anchor) {
-    return { kind: 'accepted', position: requested };
+    const ground =
+      typeof collision?.groundHeightM === 'number'
+        ? clampToGroundClearance(requested, collision.groundHeightM, collision.freeFlight)
+        : { position: requested, corrected: false };
+    return {
+      kind: ground.corrected ? 'corrected' : 'accepted',
+      position: ground.position,
+    };
   }
   if (intent.seq <= anchor.seq) {
     return { kind: 'stale' };
@@ -82,18 +136,19 @@ export function resolveAuthoritativeMove(
   const horizontalDistance = Math.hypot(dx, dz);
   const withinHorizontal = horizontalDistance <= allowed.horizontal;
   const withinVertical = Math.abs(dy) <= allowed.vertical;
-
-  if (withinHorizontal && withinVertical) {
-    return { kind: 'accepted', position: requested };
-  }
-
+  const speedCorrected = !withinHorizontal || !withinVertical;
   const horizontalScale = withinHorizontal ? 1 : allowed.horizontal / horizontalDistance;
+  const clamped = speedCorrected
+    ? settle(layout, {
+        x: anchor.position.x + dx * horizontalScale,
+        y: anchor.position.y + clamp(dy, -allowed.vertical, allowed.vertical),
+        z: anchor.position.z + dz * horizontalScale,
+      })
+    : requested;
+  const collided = applyCollisionChecks(layout, anchor.position, clamped, collision);
+  const finalPosition = collided.corrected ? settle(layout, collided.position) : clamped;
   return {
-    kind: 'corrected',
-    position: settle(layout, {
-      x: anchor.position.x + dx * horizontalScale,
-      y: anchor.position.y + clamp(dy, -allowed.vertical, allowed.vertical),
-      z: anchor.position.z + dz * horizontalScale,
-    }),
+    kind: speedCorrected || collided.corrected ? 'corrected' : 'accepted',
+    position: finalPosition,
   };
 }

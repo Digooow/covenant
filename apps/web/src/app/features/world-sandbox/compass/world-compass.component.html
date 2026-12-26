@@ -1,0 +1,35 @@
+@if (heading()) {
+  <figure class="world-compass" [attr.aria-label]="ariaLabel()">
+    <svg class="world-compass__dial" viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="world-compass__face" cx="50" cy="50" r="45" />
+      <g [attr.transform]="dialTransform()">
+        @for (tick of ticks; track tick) {
+          <line
+            class="world-compass__tick"
+            [class.world-compass__tick--major]="isMajorTick(tick)"
+            x1="50"
+            y1="8"
+            x2="50"
+            [attr.y2]="isMajorTick(tick) ? 15 : 12"
+            [attr.transform]="tickTransform(tick)"
+          />
+        }
+      </g>
+      @for (letter of letters(); track letter.label) {
+        <text
+          class="world-compass__letter"
+          [class.world-compass__letter--north]="letter.north"
+          [attr.x]="letter.x"
+          [attr.y]="letter.y"
+        >
+          {{ letter.label }}
+        </text>
+      }
+      <g [attr.transform]="heroTransform()">
+        <polygon class="world-compass__hero" points="50,39 56,59 50,55 44,59" />
+      </g>
+      <polygon class="world-compass__pointer" points="50,10 45,1 55,1" />
+    </svg>
+    <figcaption class="world-compass__readout" aria-hidden="true">{{ readout() }}</figcaption>
+  </figure>
+}

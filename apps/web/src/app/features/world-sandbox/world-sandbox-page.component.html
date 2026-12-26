@@ -21,8 +21,12 @@
           <span class="world-sandbox__count">· {{ sync.remoteCount() }} por perto</span>
         }
       </output>
-      <cov-world-creator-tools [layout]="mapLayout" [locate]="locatePlayer" />
-      <button type="button" class="cov-btn world-sandbox__reset" (click)="onResetCamera()">
+      <cov-world-creator-tools
+        [layout]="mapLayout"
+        [locate]="scene.locate"
+        [heading]="scene.heading"
+      />
+      <button type="button" class="cov-btn world-sandbox__reset" (click)="scene.resetCamera()">
         Recentrar câmera
       </button>
     </div>
@@ -41,6 +45,7 @@
 
   @if (sceneState() === 'ready' && !loading.visible()) {
     <cov-world-touch-controls />
+    <cov-world-compass [read]="scene.heading" />
   }
 
   <cov-world-perf-hud />

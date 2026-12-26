@@ -83,10 +83,6 @@ export function updateShaderPlanetCurve(
   material.setVector4(PLANET_CURVE_UNIFORM, scratch);
 }
 
-class PlanetCurvatureDefines extends MaterialDefines {
-  PLANET_CURVATURE = false;
-}
-
 const VERTEX_UPDATE_WORLDPOS = ['#ifdef PLANET_CURVATURE', PLANET_CURVE_GLSL_DROP, '#endif'].join(
   '\n',
 );
@@ -123,7 +119,7 @@ export class PlanetCurvaturePlugin extends MaterialPluginBase {
   }
 
   override prepareDefines(defines: MaterialDefines): void {
-    (defines as unknown as PlanetCurvatureDefines).PLANET_CURVATURE = true;
+    defines['PLANET_CURVATURE'] = true;
   }
 
   override getUniforms(shaderLanguage?: ShaderLanguage): {

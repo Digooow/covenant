@@ -9,7 +9,7 @@ import {
   openMeteoUrl,
   toWeatherSample,
 } from './open-meteo.weather-source';
-import { weatherConfig } from './weather-test.helpers';
+import { weatherConfig } from '../../testing/weather-test.helpers';
 
 const JOINVILLE = { latDeg: -26.3, lonDeg: -48.85 };
 const NOW = Date.parse('2026-12-22T00:00:00Z');

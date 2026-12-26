@@ -41,6 +41,7 @@ const TERRAIN_CALM = {
 } as const;
 const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
 const CARPET_UNIFORM = 'terrainCarpet';
+const CLOUD_SHADOW_UNIFORM = 'cloudShadow';
 
 export const TERRAIN_CARPET = {
   LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
@@ -68,10 +69,6 @@ const glslVec3 = (hex: string): string => {
 const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
 const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);
 
-class TerrainSplatDefines extends MaterialDefines {
-  TERRAIN_SPLAT = false;
-}
-
 const VERTEX_DEFINITIONS = [
   ...TERRAIN_SPLAT_ATTRIBUTES.map(
     ({ name, varying }) => `attribute vec4 ${name};\nvarying vec4 ${varying};`,
@@ -79,9 +76,7 @@ const VERTEX_DEFINITIONS = [
   'varying vec3 vTerrainFlatPos;',
 ].join('\n');
 
-const VERTEX_UPDATE_WORLDPOS = ['vTerrainFlatPos = worldPos.xyz;', PLANET_CURVE_GLSL_DROP].join(
-  '\n',
-);
+const VERTEX_UPDATE_WORLDPOS = `vTerrainFlatPos = worldPos.xyz;\n${PLANET_CURVE_GLSL_DROP}`;
 
 const VERTEX_MAIN_END = TERRAIN_SPLAT_ATTRIBUTES.map(
   ({ name, varying }) => `${varying} = ${name};`,
@@ -133,6 +128,7 @@ const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
   __CALM_START__: TERRAIN_CALM.START_M,
   __CALM_END__: TERRAIN_CALM.END_M,
   __CALM_MAX__: TERRAIN_CALM.MAX_SHARE,
+  __CLOUD_SHADOW_UNIFORM__: CLOUD_SHADOW_UNIFORM,
 });
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
@@ -140,6 +136,8 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly layers: TerrainTextureArray;
   private readonly tileGroups: readonly (readonly [string, number, number, number, number])[];
   private readonly curveScratch = new Vector4();
+  readonly cloudShadow = new Vector4(0, 0, 0, 0);
+  private readonly lastCloudShadow = new Vector4(Number.NaN, Number.NaN, Number.NaN, Number.NaN);
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
   private lastCarpetReachM = Number.NaN;
@@ -178,7 +176,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override prepareDefines(defines: MaterialDefines): void {
-    (defines as unknown as TerrainSplatDefines).TERRAIN_SPLAT = true;
+    defines['TERRAIN_SPLAT'] = true;
   }
 
   override getAttributes(attributes: string[]): void {
@@ -195,13 +193,11 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     fragment: string;
   } {
     return {
-      ubo: [...TILE_UNIFORMS, CARPET_UNIFORM, PLANET_CURVE_UNIFORM].map((name) => ({
-        name,
-        size: FLOATS_PER_VEC4,
-        type: 'vec4',
-      })),
+      ubo: [...TILE_UNIFORMS, CARPET_UNIFORM, PLANET_CURVE_UNIFORM, CLOUD_SHADOW_UNIFORM].map(
+        (name) => ({ name, size: FLOATS_PER_VEC4, type: 'vec4' }),
+      ),
       vertex: PLANET_CURVE_GLSL_UNIFORM,
-      fragment: [...TILE_UNIFORMS, CARPET_UNIFORM]
+      fragment: [...TILE_UNIFORMS, CARPET_UNIFORM, CLOUD_SHADOW_UNIFORM]
         .map((name) => `uniform vec4 ${name};`)
         .join('\n'),
     };
@@ -217,9 +213,8 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       }
       this.lastUbo = uniformBuffer;
       this.lastBuffer = currentBuffer;
-      this.lastCarpetReachM = Number.NaN;
-      this.lastCurveX = Number.NaN;
-      this.lastCurveZ = Number.NaN;
+      this.lastCarpetReachM = this.lastCurveX = this.lastCurveZ = Number.NaN;
+      this.lastCloudShadow.set(Number.NaN, Number.NaN, Number.NaN, Number.NaN);
     }
     if (!sameUbo || this.lastCarpetReachM !== this.carpetReachM) {
       uniformBuffer.updateFloat4(
@@ -236,6 +231,11 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
       this.lastCurveX = curve.x;
       this.lastCurveZ = curve.y;
+    }
+    const cs = this.cloudShadow;
+    if (!sameUbo || !this.lastCloudShadow.equals(cs)) {
+      uniformBuffer.updateFloat4(CLOUD_SHADOW_UNIFORM, cs.x, cs.y, cs.z, cs.w);
+      this.lastCloudShadow.copyFrom(cs);
     }
     uniformBuffer.setTexture(TERRAIN_SAMPLER, this.layers.texture);
   }
@@ -281,4 +281,20 @@ export function createTerrainSplatMaterial(
 export function setTerrainCarpetReach(material: StandardMaterial, reachM: number): void {
   const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
   if (plugin) plugin.carpetReachM = reachM;
+}
+
+const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+
+export function setTerrainCloudShadow(
+  material: StandardMaterial,
+  driftX: number,
+  driftZ: number,
+  coverStrength: number,
+  sunHeightFactor: number,
+): void {
+  const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+  if (!plugin) return;
+  const dx = Number.isFinite(driftX) ? driftX : 0;
+  const dz = Number.isFinite(driftZ) ? driftZ : 0;
+  plugin.cloudShadow.set(dx, dz, clamp01(coverStrength), clamp01(sunHeightFactor));
 }

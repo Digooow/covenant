@@ -1,7 +1,7 @@
 """Junta as fotos dos cartazes das plantas num atlas WebP e escreve o mapa para o jogo.
 
 Uso: python3 pack-plant-card-atlas.py <pasta-das-fotos> <atlas.webp> <mapa.json> <arquivo>...
-Cada planta ocupa duas células de 128 px (frente e lado) com 4 px de margem transparente; a cor
+Cada planta ocupa três células de 128 px (frente, lado e de cima) com 4 px de margem transparente; a cor
 das bordas é espalhada para fora da folha, para o mipmap não escurecer o contorno.
 """
 
@@ -14,6 +14,7 @@ from PIL import Image
 TILE = 128
 GUTTER = 4
 COLS = 8
+VIEWS = 3
 
 
 def bleed(rgba, rounds=12):
@@ -36,14 +37,14 @@ def bleed(rgba, rounds=12):
 
 def main(photo_dir, atlas_path, map_path, *names):
     frames = json.load(open(f'{photo_dir}/frames.json'))
-    cells = len(names) * 2
+    cells = len(names) * VIEWS
     rows = -(-cells // COLS)
     atlas = Image.new('RGBA', (COLS * TILE, rows * TILE), (0, 0, 0, 0))
     cards = {}
     for index, name in enumerate(names):
         views = []
-        for view in range(2):
-            cell = index * 2 + view
+        for view in range(VIEWS):
+            cell = index * VIEWS + view
             col, row = cell % COLS, cell // COLS
             photo = Image.open(f'{photo_dir}/{name}_{view}.png').convert('RGBA')
             atlas.paste(photo, (col * TILE + GUTTER, row * TILE + GUTTER))

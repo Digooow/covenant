@@ -4,9 +4,10 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import type { WorldVector3 } from '@covenant/shared';
+import { readNumberArray, toNum3 } from './world-data-tuple.util';
 import plazaData from './world-plaza.data.json';
+import { WORLD_STATIC_BODY } from './world-scenery-colliders';
 import { type ShadowCaster, type ShadowRemover, flatMaterial } from './world-scenery.view';
-import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 
 type BlockSpec = readonly [
   name: string,
@@ -16,13 +17,28 @@ type BlockSpec = readonly [
   rotationX: number,
 ];
 
-const BLOCKS = plazaData.blocks as unknown as readonly BlockSpec[];
+function toBlockSpec(entry: readonly unknown[]): BlockSpec {
+  return [
+    typeof entry[0] === 'string' ? entry[0] : '',
+    toNum3(readNumberArray(entry[1])),
+    toNum3(readNumberArray(entry[2])),
+    typeof entry[3] === 'number' ? entry[3] : 0,
+    typeof entry[4] === 'number' ? entry[4] : 0,
+  ];
+}
+
+function toPlazaRing(entry: readonly unknown[]): readonly [string, number, number] {
+  return [
+    typeof entry[0] === 'string' ? entry[0] : '',
+    typeof entry[1] === 'number' ? entry[1] : 0,
+    typeof entry[2] === 'number' ? entry[2] : 0,
+  ];
+}
+
+const BLOCKS: readonly BlockSpec[] = plazaData.blocks.map((entry) => toBlockSpec(entry));
 const PLAZA_DISC = plazaData.disc;
-const PLAZA_RINGS = plazaData.rings as unknown as readonly (readonly [
-  name: string,
-  radius: number,
-  color: number,
-])[];
+const PLAZA_RINGS: readonly (readonly [name: string, radius: number, color: number])[] =
+  plazaData.rings.map((entry) => toPlazaRing(entry));
 
 function createPlazaDiscs(scene: Scene, origin: WorldVector3): IDisposable[] {
   return PLAZA_RINGS.map(([name, radius, color], index) => {

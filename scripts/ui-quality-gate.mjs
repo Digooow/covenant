@@ -110,9 +110,6 @@ function buildAuthSessionPayload(authenticated) {
       mfaEnabled: false,
       hasPassword: true,
       role: 'ADMIN',
-      lastMapId: 'covenant-haven',
-      lastX: 400,
-      lastY: 320,
       createdAt: new Date().toISOString(),
     },
   };

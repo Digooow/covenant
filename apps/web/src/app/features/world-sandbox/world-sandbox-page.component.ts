@@ -39,7 +39,9 @@ import {
 } from './world-sandbox-hud.mappers';
 import { injectHudInventoryItems } from './world-sandbox-hud-inventory';
 import { createWorldLoadingState, mountWorldSandboxController } from './world-sandbox-mount.util';
+import { worldSceneReaders } from './world-scene-readers';
 import { WorldPerfHudComponent } from './perf-hud/world-perf-hud.component';
+import { WorldCompassComponent } from './compass/world-compass.component';
 import { WorldCreatorToolsComponent } from './free-flight/world-creator-tools.component';
 import { WORLD_LOADING_COMPONENTS } from './loading-screen/world-load-failure.component';
 import { WorldSyncStore } from './services/world-sync.store';
@@ -51,6 +53,7 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
   selector: 'cov-world-sandbox-page',
   imports: [
     SandboxHudComponent,
+    WorldCompassComponent,
     WorldCreatorToolsComponent,
     ...WORLD_LOADING_COMPONENTS,
     WorldPerfHudComponent,
@@ -145,8 +148,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
   }
 
   onHotbarSlotActivated = (slotIndex: number): void => this.lastActivatedSlot.set(slotIndex);
-  readonly locatePlayer = () => this.controllerSignal()?.localFeet?.() ?? null;
-  onResetCamera = (): void => this.controllerSignal()?.resetCamera();
+  readonly scene = worldSceneReaders(this.controllerSignal);
 
   ngOnDestroy(): void {
     this.disposed = true;

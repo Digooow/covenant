@@ -10,18 +10,21 @@ import {
   fillSectorMesh,
   releaseSectorMesh,
 } from './world-grass-sector-buffers';
-import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
+import {
+  type InstanceBatch,
+  TINT_FLOATS,
+  TRANSFORM_FLOATS,
+  writeInstanceMatrix,
+} from './world-grass-scatter.model';
 
 function batch(count: number, x = 0): InstanceBatch {
-  const matrices = new Float32Array(count * MATRIX_FLOATS);
+  const transforms = new Float32Array(count * TRANSFORM_FLOATS);
   for (let i = 0; i < count; i += 1) {
-    matrices[i * MATRIX_FLOATS] = 1;
-    matrices[i * MATRIX_FLOATS + 5] = 1;
-    matrices[i * MATRIX_FLOATS + 10] = 1;
-    matrices[i * MATRIX_FLOATS + 12] = x + i;
-    matrices[i * MATRIX_FLOATS + 15] = 1;
+    transforms[i * TRANSFORM_FLOATS] = 1;
+    transforms[i * TRANSFORM_FLOATS + 2] = 1;
+    transforms[i * TRANSFORM_FLOATS + 3] = x + i;
   }
-  return { matrices, tints: new Float32Array(count * TINT_FLOATS), count };
+  return { transforms, tints: new Float32Array(count * TINT_FLOATS), count };
 }
 
 function setup() {
@@ -115,6 +118,64 @@ describe('Grass sector buffers', () => {
     expect(positions(second)?.isDisposed).toBe(false);
     second.dispose();
     drainSectorPool([kit]);
+    dispose();
+  });
+
+  it('sends the GPU exactly the expanded matrices and tints while keeping no copy per sector', () => {
+    const { scene, kit, dispose } = setup();
+    const engine = scene.getEngine();
+    const uploads: { readonly floats: number[] }[] = [];
+    const snapshot = (data: unknown, byteLength?: number) => {
+      const view = data as Float32Array;
+      const count = byteLength === undefined ? view.length : byteLength / 4;
+      uploads.push({ floats: Array.from(view.subarray(0, count)) });
+    };
+    const create = engine.createDynamicVertexBuffer.bind(engine);
+    vi.spyOn(engine, 'createDynamicVertexBuffer').mockImplementation((data, label) => {
+      snapshot(data);
+      return create(data, label);
+    });
+    vi.spyOn(engine, 'updateDynamicVertexBuffer').mockImplementation((_buffer, data, _o, len) =>
+      snapshot(data, len),
+    );
+    const expectedMatrices = (batches: readonly InstanceBatch[]) => {
+      const out: number[] = [];
+      const matrix = new Float32Array(16);
+      for (const item of batches) {
+        for (let i = 0; i < item.count; i += 1) {
+          writeInstanceMatrix(item.transforms, i, matrix, 0);
+          out.push(...matrix);
+        }
+      }
+      return out;
+    };
+    const tinted = (count: number, x: number) => {
+      const item = batch(count, x);
+      item.tints.forEach((_, index) => (item.tints[index] = (index % 7) / 7 + x));
+      return item;
+    };
+    const a = acquireSectorMesh(scene, 'world-grass-a', kit);
+    const b = acquireSectorMesh(scene, 'world-grass-b', kit);
+    const steps: [typeof a, InstanceBatch[]][] = [
+      [a, [tinted(3, 1)]],
+      [b, [tinted(5, 20), tinted(2, 40)]],
+      [a, [tinted(2, 60)]],
+      [b, [tinted(400, 80)]],
+      [a, [tinted(3, 90)]],
+    ];
+    for (const [mesh, batches] of steps) {
+      uploads.length = 0;
+      const total = countInstances(batches);
+      fillSectorMesh(mesh, kit, batches, total);
+      const [matrices, tints] = uploads;
+      expect(matrices?.floats.slice(0, total * 16)).toEqual(expectedMatrices(batches));
+      const wanted = batches.flatMap((item) => Array.from(item.tints.subarray(0, item.count * 4)));
+      expect(tints?.floats.slice(0, total * 4)).toEqual(wanted);
+    }
+    const store = (mesh: typeof a) =>
+      (mesh as unknown as { _thinInstanceDataStorage: { matrixData: Float32Array } })
+        ._thinInstanceDataStorage.matrixData;
+    expect(store(a).buffer).toBe(store(b).buffer);
     dispose();
   });
 });

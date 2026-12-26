@@ -25,7 +25,7 @@ import { withBorderSkirts } from './world-far-terrain.model';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 import type { NatureKit } from './world-nature-kit.view';
 import { buildSpawnPlaza } from './world-plaza.view';
-import { buildSceneryColliders } from './world-scenery-colliders';
+import { WORLD_STATIC_BODY, buildSceneryColliders } from './world-scenery-colliders';
 import { footprintLookupFor } from './world-scenery-footprint.view';
 import { type SceneryPlacement, generateChunkScenery } from './world-scenery.model';
 import type { SceneryTemplates, ShadowCaster, ShadowRemover } from './world-scenery.view';
@@ -36,7 +36,6 @@ import {
   TERRAIN_GRID,
   type TerrainSurface,
 } from './world-terrain-surface.model';
-import { WORLD_STATIC_BODY } from './world-terrain.mesh';
 
 export interface StreamerContext {
   readonly scene: Scene;

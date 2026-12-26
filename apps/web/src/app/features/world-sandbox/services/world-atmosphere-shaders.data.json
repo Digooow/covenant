@@ -6,7 +6,7 @@
     "  float b = dot(ro, rd);",
     "  float c = dot(ro, ro) - r * r;",
     "  float d = b * b - c;",
-    "  if (d < 0.0) return vec2(1e9, -1e9);",
+    "  if (d < 0.0) return vec2(-1e9, -1e9);",
     "  d = sqrt(d);",
     "  return vec2(-b - d, -b + d);",
     "}",

@@ -7,6 +7,7 @@ import {
   PERF_LAB_MODES,
   PERF_LAB_PROFILES,
   compareWithBaseline,
+  evaluateDisposeLeakCheck,
   evaluateProfileAgainstTargets,
   parsePerfLabArgs,
 } from './perf-world-lab.model.mjs';
@@ -72,7 +73,9 @@ async function openProfileSession(browser, profileSpec) {
   await installSoloWorldSocket(page);
   const cdp = await context.newCDPSession(page);
   if (profileSpec.cpuThrottleRate > 1) {
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: profileSpec.cpuThrottleRate });
+    await cdp.send('Emulation.setCPUThrottlingRate', {
+      rate: profileSpec.cpuThrottleRate,
+    });
   }
   return { context, page, cdp, consoleErrors };
 }
@@ -89,6 +92,32 @@ async function saveTraceIfEnabled(cdp, traceChunks, profileId) {
   );
 }
 
+async function runDisposeLeakCheck(page) {
+  await page.evaluate(() => globalThis.__covenantWorldPerf?.close?.());
+  const leaveBtn = page.getByRole('button', {
+    name: 'Sair do mundo e desconectar',
+  });
+  if ((await leaveBtn.count()) > 0) {
+    await leaveBtn.click();
+  } else {
+    await page.goto(`${new URL(page.url()).origin}/inicio`, {
+      waitUntil: 'domcontentloaded',
+    });
+  }
+  await page.waitForURL(/\/inicio(?:[?#]|$)/, { timeout: 15_000 });
+  await page
+    .waitForSelector('canvas.world-sandbox__canvas', {
+      state: 'detached',
+      timeout: 5_000,
+    })
+    .catch(() => undefined);
+  await waitMs(250);
+  const rawCheck = await page.evaluate(
+    () => globalThis.__covenantWorldPerf?.getDisposeCheck?.() ?? null,
+  );
+  return evaluateDisposeLeakCheck(rawCheck);
+}
+
 async function collectProfile(browser, baseUrl, profileSpec, schedule, opts) {
   const { context, page, cdp, consoleErrors } = await openProfileSession(browser, profileSpec);
   const traceChunks = opts.trace ? [] : null;
@@ -96,14 +125,22 @@ async function collectProfile(browser, baseUrl, profileSpec, schedule, opts) {
     cdp.on('Tracing.dataCollected', (event) => traceChunks.push(...(event.value ?? [])));
   }
 
-  await page.goto(`${baseUrl}/mundo/explorar`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('canvas.world-sandbox__canvas', { state: 'visible', timeout: 30_000 });
+  await page.goto(`${baseUrl}/mundo/explorar`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.waitForSelector('canvas.world-sandbox__canvas', {
+    state: 'visible',
+    timeout: 30_000,
+  });
   await page.waitForFunction(
     () => (globalThis.__covenantWorldPerf?.getReport()?.snapshot.frames.totalFrames ?? 0) >= 5,
     { timeout: 30_000 },
   );
   await page.keyboard.press('Control+Shift+KeyP');
-  await page.waitForSelector('.perf-hud', { state: 'visible', timeout: 10_000 });
+  await page.waitForSelector('.perf-hud', {
+    state: 'visible',
+    timeout: 10_000,
+  });
   await page.evaluate(() => globalThis.__covenantWorldPerf?.reset());
 
   if (traceChunks) {
@@ -116,9 +153,12 @@ async function collectProfile(browser, baseUrl, profileSpec, schedule, opts) {
   const report = await page.evaluate(() => globalThis.__covenantWorldPerf?.getReport() ?? null);
   if (traceChunks) {
     fs.mkdirSync(CACHE_DIR, { recursive: true });
-    await page.screenshot({ path: path.join(CACHE_DIR, `perf-hud-${profileSpec.id}.png`) });
+    await page.screenshot({
+      path: path.join(CACHE_DIR, `perf-hud-${profileSpec.id}.png`),
+    });
   }
   await saveTraceIfEnabled(cdp, traceChunks, profileSpec.id);
+  const disposeLeakCheck = await runDisposeLeakCheck(page);
   await context.close();
 
   if (!report) {
@@ -131,6 +171,7 @@ async function collectProfile(browser, baseUrl, profileSpec, schedule, opts) {
     cpuThrottleRate: profileSpec.cpuThrottleRate,
     consoleErrors,
     report,
+    disposeLeakCheck,
     evaluation: evaluateProfileAgainstTargets(profileSpec.id, report),
   };
 }
@@ -146,16 +187,30 @@ function readHostMachineInfo() {
   };
 }
 
+function formatLeakLabel(leak) {
+  if (!leak) return 'n/d';
+  return leak.passed ? 'sem vazamento' : `LEAK (${leak.leaked.join(', ')})`;
+}
+
+function collectDisposeLeaks(results) {
+  return Object.values(results).filter(
+    (item) => item.disposeLeakCheck && !item.disposeLeakCheck.passed,
+  );
+}
+
 function printSummaryTable(results, comparison) {
   console.log('\n[perf:world] Resumo dos perfis medidos:');
   for (const item of Object.values(results)) {
     const { frames, cpu, gpu, memory } = item.report.snapshot;
     const status = item.evaluation.passed ? 'OK' : 'ABAIXO DA META';
+    const leakLabel = formatLeakLabel(item.disposeLeakCheck);
     console.log(
       `  - ${item.profile} (${item.tier}, CPU ${item.cpuThrottleRate}x) [${status}] | ` +
         `FPS méd ${frames.fpsAvg} | p95 ${frames.frameP95Ms} ms | p99 ${frames.frameP99Ms} ms | ` +
+        `longTasks ${item.report.longTasksLastMin} (${item.evaluation.longTasksPerMin}/min) | ` +
         `>50ms ${frames.framesOver50Ms} (${item.evaluation.over50PerMin}/min) | ` +
-        `chunk máx ${cpu.chunkMaxMs} ms | draws ${gpu.drawCalls} | heap ${memory.jsHeapUsedMb ?? 'n/d'} MB`,
+        `chunk máx ${cpu.chunkMaxMs} ms | draws ${gpu.drawCalls} | heap ${memory.jsHeapUsedMb ?? 'n/d'} MB | ` +
+        `dispose ${leakLabel}`,
     );
   }
   if (comparison.hasRegression) {
@@ -164,6 +219,13 @@ function printSummaryTable(results, comparison) {
       console.error(
         `  - ${reg.profileId} ${reg.metric}: base=${reg.baseline} -> atual=${reg.current} (+${reg.deltaPct}%)`,
       );
+    }
+  }
+  const leaks = collectDisposeLeaks(results);
+  if (leaks.length > 0) {
+    console.error('\n[perf:world] VAZAMENTOS PÓS-DISPOSE:');
+    for (const item of leaks) {
+      console.error(`  - ${item.profile}: ${item.disposeLeakCheck.leaked.join(', ')}`);
     }
   }
 }
@@ -176,7 +238,11 @@ async function main() {
   const launchArgs = opts.softwareGpu
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : ['--enable-webgl', '--ignore-gpu-blocklist'];
-  const browser = await chromium.launch({ headless: true, executablePath, args: launchArgs });
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath,
+    args: launchArgs,
+  });
 
   try {
     const results = {};
@@ -217,7 +283,8 @@ async function main() {
     }
     printSummaryTable(results, comparison);
     console.log(`[perf:world] Relatório salvo em ${outFile}`);
-    if (opts.failOnRegression && comparison.hasRegression) {
+    const hasLeak = collectDisposeLeaks(results).length > 0;
+    if (opts.failOnRegression && (comparison.hasRegression || hasLeak)) {
       process.exitCode = 1;
     }
   } finally {

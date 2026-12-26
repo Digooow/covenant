@@ -12,6 +12,7 @@ import {
   TerrainSplatPlugin,
   createTerrainSplatMaterial,
   setTerrainCarpetReach,
+  setTerrainCloudShadow,
 } from './world-terrain-splat.material';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { type TerrainTextureArray, terrainTextureUrl } from './world-terrain-texture-array';
@@ -83,6 +84,7 @@ describe('Terrain splat material', () => {
       'terrainTilesD',
       'terrainCarpet',
       'planetCurve',
+      'cloudShadow',
     ]);
     expect(plugin?.getUniforms().vertex).toContain('planetCurve');
     dispose();
@@ -162,5 +164,27 @@ describe('Terrain splat material', () => {
         `assets/game/textures/terrain/tex_terreno_${layer}.webp`,
       );
     }
+  });
+
+  it('defaults cloudShadow to off, clamps strengths, and substitutes clean GLSL', () => {
+    const { scene, dispose } = createTestScene();
+    const material = createTerrainSplatMaterial(
+      scene,
+      TERRAIN_TEXTURE_SIZES.LITE,
+      PAINTED_TERRAIN_LOOK,
+      (target) => fakeLayers(target, () => true),
+    );
+    const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+    expect(plugin?.cloudShadow.asArray()).toEqual([0, 0, 0, 0]);
+    setTerrainCloudShadow(material, 120, -45, 1.4, -0.2);
+    expect(plugin?.cloudShadow.asArray()).toEqual([120, -45, 1, 0]);
+    setTerrainCloudShadow(material, Number.NaN, Number.POSITIVE_INFINITY, Number.NaN, 0.65);
+    expect(plugin?.cloudShadow.asArray()).toEqual([0, 0, 0, 0.65]);
+    const fragment = plugin?.getCustomCode('fragment') ?? {};
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('float terrainCloudShadow(');
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).toContain('cloudShadow.z > 0.001');
+    expect(fragment['CUSTOM_FRAGMENT_UPDATE_DIFFUSE']).not.toContain('__CLOUD_SHADOW_UNIFORM__');
+    expect(plugin?.getUniforms().fragment).toContain('uniform vec4 cloudShadow;');
+    dispose();
   });
 });

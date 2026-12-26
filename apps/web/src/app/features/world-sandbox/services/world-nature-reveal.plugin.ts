@@ -14,10 +14,6 @@ const REVEAL_PLUGIN_PRIORITY = 210;
 const REVEAL_UNIFORM = 'natureReveal';
 const NO_REVEAL_FADE = [1_000_000, 1_000_010] as const;
 
-class NatureRevealDefines extends MaterialDefines {
-  NATURE_REVEAL = false;
-}
-
 /**
  * Mesmo corte da folhagem: o tronco ou a pedra fica inteiro até o limite seguro
  * (`natureReveal.y`) e dali em diante o cartaz do horizonte assume, sem dissolver.
@@ -110,7 +106,7 @@ export class NatureRevealPlugin extends MaterialPluginBase {
    * plantas do kit, mesmo sem nunca descartar nada, e com o detalhe máximo a faixa fica desligada.
    */
   override prepareDefines(defines: MaterialDefines): void {
-    (defines as unknown as NatureRevealDefines).NATURE_REVEAL = this.revealing;
+    defines['NATURE_REVEAL'] = this.revealing;
   }
 
   override getUniforms(shaderLanguage?: ShaderLanguage): {

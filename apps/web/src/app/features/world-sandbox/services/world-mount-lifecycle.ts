@@ -74,9 +74,30 @@ export function createWorldEngine(
     stencil: false,
     audioEngine: false,
     powerPreference: settings.powerPreference,
+    // Sem isso o Babylon guarda na memória uma cópia de cada imagem e textura (as dos modelos de
+    // todos os biomas inclusive) para refazer a cena se a placa perder o contexto. O jogo já
+    // remonta o mundo inteiro nesse caso (ver watchWebGlContextLost), então a cópia não serve.
+    doNotHandleContextLost: true,
   });
   applyWorldHardwareScaling(engine, tier);
   return engine;
+}
+
+/**
+ * Com `doNotHandleContextLost` o Babylon não ouve a perda de contexto do WebGL: este ouvinte
+ * avisa a página, que mostra o aviso e remonta o mundo do zero.
+ */
+export function watchWebGlContextLost(
+  engine: AbstractEngine,
+  canvas: HTMLCanvasElement,
+  onLost: () => void,
+): void {
+  const handler = (event: Event) => {
+    event.preventDefault();
+    onLost();
+  };
+  canvas.addEventListener('webglcontextlost', handler);
+  engine.onDisposeObservable.addOnce(() => canvas.removeEventListener('webglcontextlost', handler));
 }
 
 export interface WorldEngineFactoryDeps {
@@ -186,6 +207,10 @@ export function buildWorldSceneController(
       const frame = actions.lastFrame();
       return frame ? wrapPosition(world.layout, frame.position) : null;
     },
+    localHeading: () => ({
+      cameraRad: world.followCamera.heading(),
+      facingRad: world.character.yaw,
+    }),
     readPerfSnapshot: () => {
       if (!handles.perfProbe) throw new Error('Perf probe not attached');
       return handles.perfProbe.snapshot();

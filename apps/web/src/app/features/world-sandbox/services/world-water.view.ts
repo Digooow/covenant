@@ -22,6 +22,7 @@ import {
 import { WATER_DEPTH } from './world-water-depth.model';
 import { WATER_ICE } from './world-water-ice.model';
 import { type WaterDepthTextures, createWaterDepthTextures } from './world-water-depth.view';
+import { createUnderwaterController } from './world-water-underwater.view';
 import waterShaders from './world-water-shaders.data.json';
 
 /**
@@ -194,6 +195,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
       'time',
       'wind',
       'sunDirection',
+      'glintColor',
       'skyTint',
       'skyReady',
       'fallbackSky',
@@ -212,6 +214,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
   material.setFloat('ice', 0);
   material.setColor3('fallbackSky', FALLBACK_SKY);
   material.setColor3('skyTint', Color3.White());
+  material.setColor3('glintColor', Color3.White());
   material.setVector3('sunDirection', new Vector3(-0.3, -0.8, -0.5));
   material.setTexture('depthNear', depth.near);
   material.setTexture('depthFar', depth.far);
@@ -254,6 +257,7 @@ export function setWaterIce(scene: Scene, share: number): void {
 
 export interface FollowingWater {
   readonly follow: (x: number, z: number) => void;
+  readonly isSubmerged?: () => boolean;
   readonly dispose: () => void;
 }
 
@@ -270,6 +274,7 @@ export function createFollowingWater(
   water.position.y = layout.waterLevelM;
   const depth = createWaterDepthTextures(scene, layout);
   const handle = createWaterMaterial(scene, depth);
+  const underwater = createUnderwaterController(scene, layout.waterLevelM);
   WATER_BY_SCENE.set(scene, handle);
   water.material = handle.material;
   water.isPickable = false;
@@ -291,8 +296,10 @@ export function createFollowingWater(
       water.position.z = z;
       depth.follow(x, z);
     },
+    isSubmerged: () => underwater.isSubmerged(),
     dispose: () => {
       WATER_BY_SCENE.delete(scene);
+      underwater.dispose();
       water.dispose(false, false);
       handle.material.dispose();
       depth.dispose();

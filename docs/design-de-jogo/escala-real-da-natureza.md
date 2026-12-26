@@ -115,19 +115,36 @@ Os modelos atuais têm forma de árvore isolada. Para a mata fechada, o gerador 
 
 Metas de triângulos e memória continuam as do [doc 30 §4](../30-guia-de-estilo-do-mundo.md) e do [doc 29](../29-plano-desempenho-do-mundo-3d.md). A subida de escala só entra com antes e depois no `PerfHUD` nos perfis P1 a P4 e M1.
 
-### 9. Copa e espaçamento (feito em 2026-12-26)
+### 9. Copa, espaçamento e espécies (feito em 2026-12-26)
 
-Pedido do responsável: "numa floresta as árvores crescem e as folhas vão se expandindo até chegar nas folhas da árvore ao lado... não permita as árvores ficarem umas dentro da outra". Código em [`world-tree-canopy.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-tree-canopy.model.ts) e [`world-tree-canopy-chunk.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-tree-canopy-chunk.model.ts); números em `world-scenery-rules.data.json` (`canopy`).
+Pedidos do responsável: "as árvores crescem e as folhas vão se expandindo até chegar nas folhas da árvore ao lado... não permita as árvores ficarem umas dentro da outra" e, depois do teste, "identifique cada tipo de árvore e a cada bioma que elas aparecem... raridade... tamanho e densidade... para não ter uma arvorezinha de 2 metros no lado de uma de 50".
 
-- **Copa de cada árvore:** largura medida da caixa de cada modelo do Tripo (4º número de cada árvore em `world-nature-kit.data.json`) × `leafShare` (0,85: a caixa vai até a ponta do galho mais comprido) × escala.
-- **Quem fica:** a árvore some se uma árvore mais forte estiver a menos de `spacing` × (espaço das duas). O espaço é a copa ou 40% da altura (`minRoomShare`, para o pinheiro fino não lotar a mata). A adulta (8 m ou mais) sempre ganha da muda; entre adultas decide a sorte, para as espécies ficarem na proporção do bioma. Duas rodadas: na segunda, a adulta que sumiu por uma árvore que também sumiu volta se couber.
-- **Copa final:** cada par de vizinhas divide a distância entre elas na proporção da copa de cada uma. A copa cresce até encostar na vizinha e nunca cruza; sozinha, pode passar até 1,3× a largura do modelo (`maxSpread`). Vai para a cena como `spread` (largura ÷ largura do modelo; a altura não muda), no empacotamento, na sombra, nos colisores do tronco e no cartaz de longe.
-- **Divisa entre pedaços:** cada pedaço lê as árvores sorteadas da borda até onde a copa alcança (`CANOPY_REACH_M`), com cache por hexágono; dois pedaços vizinhos chegam à mesma floresta.
-- **Altura:** escala das árvores `0,9–1,35` (antes `0,6–1,3`) e do pinheiro `0,8–1,3` (antes `0,7–1,3`): carvalho-ancião de 20 a 30 m.
-- **Medido no pedaço mais denso (25 pedaços em volta de x 3775, z 9268):** de ~830 para ~100 árvores por hectare (1 a cada 12 m² → 1 a cada ~100 m²), copa média com 65% da largura do modelo (de 45% a 130%), pinheiro 30% (era 36%). Os cartazes de floresta de longe (`TREE_SAMPLE_SHARE` 0,25) seguem a mesma densidade.
+**Catálogo de espécies** ([`world-tree-species.data.json`](../../apps/web/src/app/features/world-sandbox/services/world-tree-species.data.json), lido por [`world-tree-species.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-tree-species.model.ts)):
+
+| Espécie | Modelo | Clima | Porte | Altura | Raridade | Densidade | Biomas (peso) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Pinheiro | pinheiro | frio | grande | 18–27 m | comum | fechada | floresta 0,5 · bosque 0,15 |
+| Ipê-amarelo | ipe-amarelo-b | tropical | grande | 15–20 m | comum | aberta | floresta 0,6 · bosque 0,6 · campo 0,3 |
+| Jacarandá | jacaranda-a | tropical | média | 12–16 m | comum | aberta | floresta 0,35 · bosque 0,7 · campo 0,5 |
+| Jacarandá-mimoso | jacaranda-c | tropical | média | 11–15 m | incomum | aberta | floresta 0,3 · bosque 0,6 · campo 0,5 |
+| Flamboyant | flamboyant | tropical | média | 10–13 m | comum | solitária | campo 1 · bosque 0,3 |
+| Flamboyant-de-copa-aberta | flamboyant-b | tropical | média | 9–12 m | incomum | solitária | campo 0,8 · bosque 0,2 |
+| Cerejeira | cerejeira-florida | temperado | pequena | 6–9 m | incomum | aberta | bosque 0,5 · campo 0,4 |
+| Glicínia | glicinia | temperado | pequena | 7–10 m | incomum | aberta | bosque 0,45 · campo 0,35 |
+| Carvalho-ancião | carvalho-anciao | temperado | grande | 20–28 m | raro | aberta | floresta 1 · bosque 0,6 |
+
+Portes: pequena 4–9 m, média 9–15 m, grande 15–25 m, gigante 25–60 m (nenhuma espécie gigante com modelo ainda). Peso da raridade: comum 1, incomum 0,45, raro 0,12, épico 0,03, lendário 0,006. Densidade multiplica o espaço em volta: fechada 0,9, aberta 1,15, solitária 1,35.
+
+- **Grupos de espécies:** a floresta é feita de manchas de ~120 m (Voronoi com centro sorteado, repete após a volta do mundo). Cada mancha tem uma dominante comum ou incomum (pelo peso do bioma × raridade), uma companheira do **mesmo clima** e porte vizinho, e às vezes uma rara. 80% das árvores são da dominante, 17% da companheira, 3% a rara. A idade da mancha decide quanto da faixa de altura as árvores dela já cresceram (variação de ±12%): árvores vizinhas têm altura parecida. As mudas de 2,6 m saíram da floresta.
+- **Copa de cada árvore:** largura medida da caixa de cada modelo do Tripo (4º número de cada árvore em `world-nature-kit.data.json`) × `leafShare` (0,75: a caixa vai até a ponta do galho mais comprido) × escala.
+- **Quem fica:** a árvore some se outra, de mais sorte, estiver a menos de `spacing` (0,75) × (espaço das duas). O espaço é a copa ou 40% da altura (`minRoomShare`), vezes a densidade da espécie. Duas rodadas: na segunda, quem sumiu por uma árvore que também sumiu volta se couber.
+- **Copa final:** cada par de vizinhas divide a distância na proporção da copa de cada uma, e a **árvore inteira** cresce até 15% ou fica menor até a copa encostar na vizinha, sem cruzar. Só a escala toda muda: a primeira versão espremia só a largura (até 45%) e as árvores ficavam achatadas.
+- **Divisa entre pedaços:** cada pedaço lê uma candidata por hexágono da borda até onde a copa alcança (`CANOPY_REACH_M`), com cache por hexágono; dois pedaços vizinhos chegam à mesma floresta.
+- **Longe:** os cartazes da floresta distante usam a mesma mancha, espécie e altura (`TREE_SAMPLE_SHARE` 0,15 para a densidade bater) e a mesma luz das copas de perto (ambiente + sol pelo `sunDirection`, mesmo `skyTint`), para a cor não mudar na distância.
+- **Medido (25 pedaços em volta de x 3775, z 9268 e de x −9238, z 20383):** de ~830 para ~45 árvores de copa por hectare, altura mediana 15–16 m (de 11 a 31 m), copas cobrindo ~64% do chão pela caixa do modelo. Depois que a região carrega, gerar um pedaço custa o mesmo que antes; a primeira carga de uma região lê a borda e demora mais.
 - **Árvores procedurais (modo de teste):** um galho principal a mais por árvore, que nasce mais baixo no tronco e mais aberto (ipê 5 → 6, carvalho 7 → 8), dentro do orçamento de triângulos.
 
-Para mais árvores, baixar `spacing` (as copas ficam mais finas); para copas mais largas, subir.
+Para mais árvores, baixar `spacing` (as vizinhas ficam com altura mais diferente); para copas mais soltas, subir. Uma espécie nova entra só pelo JSON quando o modelo dela existir no kit.
 
 ## Fórmulas
 

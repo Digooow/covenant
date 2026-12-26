@@ -20,6 +20,7 @@ import {
 } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
 import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
+import { attachLeafShell } from './world-leaf-shell.view';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { shrinkTextures, textureScaleForModel } from './world-texture-shrink';
 import { attachPlantBend } from './world-plant-bend.plugin';
@@ -184,13 +185,14 @@ async function loadTemplate(
     throw new Error(`Modelo de natureza vazio: ${model.file}.`);
   }
   standUpright(merged, model.heightM, model.slim);
-  merged.name = model.file;
-  merged.isVisible = false;
-  merged.setEnabled(false);
-  merged.isPickable = false;
+  const leafy = attachLeafShell(scene, merged, [model.file, tier, model.heightM]);
+  leafy.name = model.file;
+  leafy.isVisible = false;
+  leafy.setEnabled(false);
+  leafy.isPickable = false;
   for (const mesh of container.meshes) if (!mesh.isDisposed()) mesh.dispose(true);
   for (const node of container.transformNodes) node.dispose();
-  return merged;
+  return leafy;
 }
 
 function catalogFrom(pick: (model: NatureModel) => Mesh): Record<SceneryKind, readonly Mesh[]> {

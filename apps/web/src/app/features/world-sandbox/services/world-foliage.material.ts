@@ -42,16 +42,28 @@ export const FOLIAGE_WIND = foliageData.wind;
 /** Variante do shader das árvores procedurais: casca e cards com dados na cor do vértice. */
 export const CARDS_DEFINE = '#define CARDS';
 export const OPAQUE_FAR_DEFINE = '#define OPAQUE_FAR';
+/** Cachos de folhas virados para a câmera sobre a copa do modelo (ver `world-leaf-shell`). */
+export const SHELL_DEFINE = '#define SHELL';
 export type FoliageMaterialFlags =
-  boolean | { readonly cards?: boolean; readonly opaqueFar?: boolean };
+  boolean | { readonly cards?: boolean; readonly opaqueFar?: boolean; readonly shell?: boolean };
 
 function resolveFoliageFlags(flags: FoliageMaterialFlags): {
   readonly cards: boolean;
   readonly opaqueFar: boolean;
+  readonly shell: boolean;
 } {
   return typeof flags === 'boolean'
-    ? { cards: flags, opaqueFar: false }
-    : { cards: flags.cards === true, opaqueFar: flags.opaqueFar === true };
+    ? { cards: flags, opaqueFar: false, shell: false }
+    : {
+        cards: flags.cards === true,
+        opaqueFar: flags.opaqueFar === true,
+        shell: flags.shell === true,
+      };
+}
+
+function foliageAttributes(cards: boolean, shell: boolean): string[] {
+  if (shell) return ['position', 'normal', 'uv', 'uv2'];
+  return cards ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'];
 }
 const NO_DISTANCE_FADE = new Vector2(1_000_000, 1_000_010);
 const NEUTRAL_PALETTE: FoliagePalette = FOLIAGE_PALETTES.neutral;
@@ -66,15 +78,16 @@ export function createFoliageMaterial(
   detail = 0,
   flags: FoliageMaterialFlags = false,
 ): ShaderMaterial {
-  const { cards, opaqueFar } = resolveFoliageFlags(flags);
+  const { cards, opaqueFar, shell } = resolveFoliageFlags(flags);
   const defines: string[] = [];
   if (cards) defines.push(CARDS_DEFINE);
   if (opaqueFar) defines.push(OPAQUE_FAR_DEFINE);
+  if (shell) defines.push(SHELL_DEFINE);
   ensureFoliageShaderRegistered();
   const material = new ShaderMaterial(name, scene, FOLIAGE_SHADER_NAME, {
-    attributes: cards ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'],
+    attributes: foliageAttributes(cards, shell),
     uniforms: foliageData.uniforms,
-    samplers: ['leafTexture'],
+    samplers: shell ? ['leafTexture', 'tintTexture'] : ['leafTexture'],
     defines,
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;

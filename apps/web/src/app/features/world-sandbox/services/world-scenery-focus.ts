@@ -28,14 +28,16 @@ export interface RegionBounds {
   readonly maxZ: number;
 }
 
+/**
+ * Distância no chão (sem a altura) até o herói. Pedido do Rodrigo (2026-12-26, voando a 40,
+ * 128 e 172 m): com a distância em 3D (MEL-89, commit 31b5176) subir já trocava todas as árvores
+ * pela versão de fundo e apagava capim, flores e plantas; o detalhe tem que ser o mesmo do chão.
+ */
 export function placementDistanceM(
   focus: FocusPoint,
-  placement: { readonly x: number; readonly y: number; readonly z: number },
+  placement: { readonly x: number; readonly z: number },
 ): number {
-  const dx = placement.x - focus.x;
-  const dz = placement.z - focus.z;
-  if (focus.y === undefined) return Math.hypot(dx, dz);
-  return Math.hypot(dx, placement.y - focus.y, dz);
+  return Math.hypot(placement.x - focus.x, placement.z - focus.z);
 }
 
 /** Nível de cada planta pela distância dela até o herói; sem herói ainda, pelo pedaço. */
@@ -86,28 +88,20 @@ export function boundsOfBuckets(buckets: Iterable<TemplateAccumulator>): RegionB
 function distanceToBounds(bounds: RegionBounds, point: FocusPoint): number {
   const dx = Math.max(bounds.minX - point.x, 0, point.x - bounds.maxX);
   const dz = Math.max(bounds.minZ - point.z, 0, point.z - bounds.maxZ);
-  if (point.y === undefined || bounds.minY === undefined || bounds.maxY === undefined) {
-    return Math.hypot(dx, dz);
-  }
-  const dy = Math.max(bounds.minY - point.y, 0, point.y - bounds.maxY);
-  return Math.hypot(dx, dy, dz);
+  return Math.hypot(dx, dz);
 }
 
 function farthestInBounds(bounds: RegionBounds, point: FocusPoint): number {
   const dx = Math.max(Math.abs(point.x - bounds.minX), Math.abs(point.x - bounds.maxX));
   const dz = Math.max(Math.abs(point.z - bounds.minZ), Math.abs(point.z - bounds.maxZ));
-  if (point.y === undefined || bounds.minY === undefined || bounds.maxY === undefined) {
-    return Math.hypot(dx, dz);
-  }
-  const dy = Math.max(Math.abs(point.y - bounds.minY), Math.abs(point.y - bounds.maxY));
-  return Math.hypot(dx, dy, dz);
+  return Math.hypot(dx, dz);
 }
 
+/** Raio da sombra (até 68 m) e cortes do miúdo do chão (`world-scenery-region-index`). */
 const EXTRA_SWAP_RANGES: readonly (readonly [number, number])[] = [
   [0, 68],
-  [90, 106],
-  [120, 136],
-  [160, 176],
+  [140, 156],
+  [200, 216],
 ];
 
 /**

@@ -1,7 +1,7 @@
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, type Vector4 } from '@babylonjs/core/Maths/math.vector';
-import { CLOUD_DECK, type CloudDeck, deckThreshold } from '@covenant/shared';
+import { CLOUD_DECK, type CloudDeck, type HardwareTier, deckThreshold } from '@covenant/shared';
 import {
   ATMOSPHERE_FOG_DECLARATIONS,
   ATMOSPHERE_FOG_GLSL,
@@ -23,22 +23,67 @@ export const CLOUD_DECK_SHADER = {
    * planeta pequeno, a conta inteira lavava as nuvens de poucos quilômetros num azul pálido.
    */
   FOG_REACH: 0.22,
+  /**
+   * Volume (26/12): passos do pixel dentro da faixa por perfil, extinção da nuvem (1/m), pele
+   * macia da superfície (m), alcance máximo do raio (m), quanto a luz do sol some ao descer
+   * pela nuvem, passo do relevo (m) e alcance da sombra de um rolo no vizinho (fração da faixa).
+   */
+  STEPS: { ultra: 28, balanced: 20, lite: 12 } satisfies Record<HardwareTier, number>,
+  /** Passos de busca binária da superfície depois do primeiro passo que entra na nuvem. */
+  REFINE: 4,
+  /** Passo máximo (m) dentro da nuvem, depois da superfície. */
+  INNER_M: 70,
+  SIGMA: 0.008,
+  SKIN_M: 50,
+  MARCH_M: 14_000,
+  LIGHT_DEPTH: 3.5,
+  NORMAL_M: 60,
+  SHADOW: 0.5,
 } as const;
 
-function deckDefines(): string {
+function glslNumber(value: number): string {
+  const text = String(value);
+  return /[.e]/.test(text) ? text : `${text}.0`;
+}
+
+function deckDefines(tier: HardwareTier): string {
+  const rules: readonly (readonly [string, number])[] = [
+    ['DECK_EDGE', CLOUD_DECK.EDGE],
+    ['DECK_SOLID', CLOUD_DECK_SHADER.SOLID],
+    ['DECK_FADE_M', CLOUD_DECK.FADE_M],
+    ['DECK_FOG_REACH', CLOUD_DECK_SHADER.FOG_REACH],
+    ['DECK_RISE', CLOUD_DECK.RISE],
+    ['DECK_CORE', CLOUD_DECK.CORE],
+    ['DECK_BASE_FLAT', CLOUD_DECK.BASE_FLAT],
+    ['DECK_BILLOW_M', CLOUD_DECK.BILLOW_M],
+    ['DECK_BILLOW', CLOUD_DECK.BILLOW],
+    ['DECK_WARP_M', CLOUD_DECK.WARP_M],
+    ['DECK_WARP_PERIOD_M', CLOUD_DECK.WARP_PERIOD_M],
+    ['DECK_SIGMA', CLOUD_DECK_SHADER.SIGMA],
+    ['DECK_SKIN_M', CLOUD_DECK_SHADER.SKIN_M],
+    ['DECK_INNER_M', CLOUD_DECK_SHADER.INNER_M],
+    ['DECK_MARCH_M', CLOUD_DECK_SHADER.MARCH_M],
+    ['DECK_LIGHT_DEPTH', CLOUD_DECK_SHADER.LIGHT_DEPTH],
+    ['DECK_NORMAL_M', CLOUD_DECK_SHADER.NORMAL_M],
+    ['DECK_SHADOW', CLOUD_DECK_SHADER.SHADOW],
+  ];
   return [
-    `#define DECK_EDGE ${CLOUD_DECK.EDGE}`,
-    `#define DECK_SOLID ${CLOUD_DECK_SHADER.SOLID}`,
-    `#define DECK_FADE_M ${CLOUD_DECK.FADE_M.toFixed(1)}`,
-    `#define DECK_FOG_REACH ${CLOUD_DECK_SHADER.FOG_REACH}`,
+    `#define DECK_STEPS ${CLOUD_DECK_SHADER.STEPS[tier]}`,
+    `#define DECK_REFINE ${CLOUD_DECK_SHADER.REFINE}`,
+    `#define DECK_BILLOW_OCTAVES ${CLOUD_DECK.BILLOW_OCTAVES}`,
+    ...rules.map(([name, value]) => `#define ${name} ${glslNumber(value)}`),
   ].join('\n');
 }
 
 /** Troca as marcas comuns (ruído, luz, névoa) do shader das camadas e do véu. */
-export function deckShaderSource(lines: readonly string[], opaque: boolean): string {
+export function deckShaderSource(
+  lines: readonly string[],
+  opaque: boolean,
+  tier: HardwareTier,
+): string {
   return [
     opaque ? '#define DECK_OPAQUE' : '',
-    deckDefines(),
+    deckDefines(tier),
     lines
       .join('\n')
       .replace('__DECK_NOISE__', deckShaders.noise.join('\n'))

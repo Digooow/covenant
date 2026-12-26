@@ -4,8 +4,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cloudDecksFor } from '@covenant/shared';
-import { CLOUD_DECK_VIEW, createWorldCloudDecks } from './world-cloud-deck.view';
-import { deckShaderSource } from './world-cloud-deck.shader';
+import { CLOUD_DECK_VIEW, createWorldCloudDecks, deckSide } from './world-cloud-deck.view';
+import { CLOUD_DECK_SHADER, deckShaderSource } from './world-cloud-deck.shader';
 import { CLOUD_VEIL, veilDistance } from './world-cloud-veil.view';
 import { puffCover } from './world-cloud-puffs.model';
 import { worldNearFirstCompare } from './world-render-order.model';
@@ -58,9 +58,12 @@ describe('camadas grossas de nuvem e véu de dentro', () => {
     expect(decks.inside()).toBe(0);
     decks.update(frame((low.baseM + low.topM) / 2));
     expect(layer.solid.isVisible).toBe(false);
+    expect(layer.soft.position.y).toBe(low.baseM);
+    expect(created.getMeshByName('world-cloud-deck-low-wall')?.position.y).toBe(low.topM);
     expect(decks.inside()).toBeGreaterThan(0.95);
     expect(created.getMeshByName('world-cloud-veil-solid')?.isVisible).toBe(true);
     decks.update(frame(low.topM + 500));
+    expect(created.getMeshByName('world-cloud-deck-low-wall')?.isVisible).toBe(false);
     expect(layer.solid.isVisible).toBe(true);
     expect(layer.solid.position.y).toBe(low.topM);
     expect(decks.coverAbove()).toBe(0);
@@ -107,11 +110,31 @@ describe('camadas grossas de nuvem e véu de dentro', () => {
   });
 
   it('monta os shaders com o mesmo ruído da CPU e a passada opaca marcada', () => {
-    const solid = deckShaderSource(deckShaders.deckFragment, true);
+    const solid = deckShaderSource(deckShaders.deckFragment, true, 'ultra');
     expect(solid).toContain('#define DECK_OPAQUE');
     expect(solid).toContain('float deckHash');
+    expect(solid).toContain('vec3 deckColumn');
     expect(solid).not.toContain('__DECK_NOISE__');
-    expect(deckShaderSource(deckShaders.deckFragment, false)).not.toContain('#define DECK_OPAQUE');
+    expect(solid).not.toContain('__DECK_LIGHT__');
+    expect(deckShaderSource(deckShaders.deckFragment, false, 'ultra')).not.toContain(
+      '#define DECK_OPAQUE',
+    );
+  });
+
+  it('percorre a faixa por dentro com mais passos nos perfis mais fortes', () => {
+    const steps = (tier: 'ultra' | 'balanced' | 'lite'): number =>
+      Number(/#define DECK_STEPS (\d+)/.exec(deckShaderSource([], false, tier))?.[1]);
+    expect(steps('ultra')).toBe(CLOUD_DECK_SHADER.STEPS.ultra);
+    expect(steps('ultra')).toBeGreaterThan(steps('balanced'));
+    expect(steps('balanced')).toBeGreaterThan(steps('lite'));
+    expect(deckShaderSource([], false, 'lite')).toMatch(/#define DECK_FADE_M 180\.0/);
+  });
+
+  it('com a câmera na altura da camada mostra as paredes em volta (topo e base)', () => {
+    const [low] = cloudDecksFor(overcast);
+    expect(deckSide(low, (low?.baseM ?? 0) + 10)).toBe('band');
+    expect(deckSide(low, (low?.topM ?? 0) + 10)).toBe('top');
+    expect(deckSide(undefined, 10)).toBeNull();
   });
 
   it('tira as nuvens soltas quando a camada contínua fecha o céu e nunca desenha cirro solto', () => {

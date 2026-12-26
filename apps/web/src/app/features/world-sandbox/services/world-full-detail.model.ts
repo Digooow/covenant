@@ -48,10 +48,15 @@ export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
  * árvore segue com cerca de 1 triângulo por pixel coberto: a imagem é a mesma e a GPU para de
  * processar triângulos menores que um pixel. `band` espalha a troca (cada árvore troca na sua
  * distância) e `refocus` é quanto o herói anda antes de reavaliar.
+ *
+ * O MEL-89 (2026-12-26) baixou para 32 / 95 m e a versão de ~700 triângulos aparecia a poucos
+ * metros, facetada e chata vista de cima (relato do Rodrigo no mesmo dia). Agora as copas de
+ * todas as versões têm cachos de folhas (`world-leaf-shell`), que escondem as facetas, e a
+ * troca fica em 40 / 140 m, medida no chão.
  */
 export const FULL_DETAIL_TREE_DISTANCE_M = {
-  perto: 32,
-  meio: 95,
+  perto: 40,
+  meio: 140,
   band: 12,
   refocus: 16,
 } as const;

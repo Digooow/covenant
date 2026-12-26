@@ -13,8 +13,9 @@ import {
 const EPSILON_M = 1e-6;
 const FIELD_M = 160;
 const CANDIDATES = 900;
-const OAK_VARIANT = 0;
-const SAPLING_VARIANT = NATURE_KIT_CATALOG.tree.length - 1;
+/** Folga do espaço da espécie mais fechada (densidade 0,9) sobre o espaçamento de 0,75. */
+const MIN_FIT = 0.6;
+const MAX_GROW = 1.15;
 
 /** Sorteio fixo (LCG) para o teste não depender de `Math.random`. */
 function seeded(seed: number): () => number {
@@ -39,7 +40,7 @@ function randomTrees(count: number, seed: number): SceneryPlacement[] {
 }
 
 function crownRadius(placement: SceneryPlacement): number {
-  return treeCrown(placement).radiusM * (placement.spread ?? 1);
+  return treeCrown(placement).radiusM;
 }
 
 function overlaps(trees: readonly SceneryPlacement[]): number {
@@ -65,7 +66,6 @@ describe('world-tree-canopy.model', () => {
     expect(kept.length).toBeGreaterThan(20);
     expect(kept.length).toBeLessThan(CANDIDATES / 3);
     expect(overlaps(kept)).toBe(0);
-    for (const tree of kept) expect(tree.spread).toBeGreaterThan(0);
   });
 
   it('reaches the same trees when the field is split in two pieces that read the border', () => {
@@ -81,22 +81,16 @@ describe('world-tree-canopy.model', () => {
     expect([...left, ...right].sort()).toEqual([...whole].sort());
   });
 
-  it('gives the place to the adult tree, not to the sapling at its foot', () => {
-    const oak: SceneryPlacement = {
-      kind: 'tree',
-      x: 0,
-      y: 0,
-      z: 0,
-      scale: 1,
-      yawRad: 0,
-      variant: OAK_VARIANT,
-    };
-    const sapling: SceneryPlacement = { ...oak, x: 1, yawRad: 6, variant: SAPLING_VARIANT };
-    const kept = thinCanopy([
-      { placement: oak, owned: true },
-      { placement: sapling, owned: true },
-    ]);
-    expect(kept.map((tree) => tree.variant)).toEqual([OAK_VARIANT]);
+  it('grows or shrinks the whole tree to fit, never squeezing only its width', () => {
+    const trees = randomTrees(CANDIDATES, 5);
+    const kept = thinCanopy(trees.map((placement) => ({ placement, owned: true })));
+    const before = new Map(trees.map((tree) => [key({ ...tree, scale: 1 }), tree.scale]));
+    for (const tree of kept) {
+      const original = before.get(key({ ...tree, scale: 1 })) ?? 0;
+      expect(tree).not.toHaveProperty('spread');
+      expect(tree.scale / original).toBeGreaterThanOrEqual(MIN_FIT);
+      expect(tree.scale / original).toBeLessThanOrEqual(MAX_GROW + EPSILON_M);
+    }
   });
 
   it('reads each tree crown from the same model list as the nature kit', () => {

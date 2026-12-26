@@ -105,11 +105,9 @@ describe('Nature kit', () => {
     const material = first(kit.tree).material as MultiMaterial;
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);
     const adults = NATURE_KIT_CATALOG.tree.filter((model) => model.painted);
-    const young = NATURE_KIT_CATALOG.tree.filter((model) => !model.painted);
     expect(adults.every((model) => model.heightM >= 9 && model.heightM <= 24)).toBe(true);
-    expect(young.length).toBeGreaterThan(0);
-    expect(young.every((model) => model.heightM <= 4)).toBe(true);
-    expect(NATURE_KIT_CATALOG.tree.findIndex((model) => !model.painted)).toBe(adults.length);
+    // Sem mudas de 2 m no meio das adultas (2026-12-26): a floresta é feita por grupos de espécies.
+    expect(adults).toHaveLength(NATURE_KIT_CATALOG.tree.length);
     expect(NATURE_KIT_CATALOG.bush.some((model) => model.file.includes('arvore_muda'))).toBe(false);
     const treeSub = (first(kit.tree).material as MultiMaterial).subMaterials[0] as ShaderMaterial;
     expect(treeSub['_vectors2']['fadeRange'].x).toBeGreaterThan(100_000);

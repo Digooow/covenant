@@ -111,10 +111,14 @@ function subMaterialsOf(material: Material | null): (Material | null)[] {
   return material instanceof MultiMaterial ? material.subMaterials : [material];
 }
 
-function readShaderLeafTexture(material: ShaderMaterial): BaseTexture | null {
+/** `leafTexture` = textura do modelo; nos cachos de folhas a dele vem em `tintTexture`. */
+const MODEL_TEXTURE_SLOTS = ['leafTexture', 'tintTexture'] as const;
+type ModelTextureSlot = (typeof MODEL_TEXTURE_SLOTS)[number];
+
+function readShaderTexture(material: ShaderMaterial, slot: ModelTextureSlot): BaseTexture | null {
   const textures = Reflect.get(material, '_textures') as
     Record<string, BaseTexture | undefined> | undefined;
-  return textures?.['leafTexture'] ?? null;
+  return textures?.[slot] ?? null;
 }
 
 function replaceDuplicatePairTexture(
@@ -136,14 +140,25 @@ function replaceDuplicatePairTexture(
     return;
   }
   if (pertoMat instanceof ShaderMaterial && meioMat instanceof ShaderMaterial) {
-    const shared = readShaderLeafTexture(pertoMat);
-    const dup = readShaderLeafTexture(meioMat);
-    if (!shared) return;
-    inUse.add(shared);
-    if (!dup || dup === shared) return;
-    meioMat.setTexture('leafTexture', shared);
-    doomed.add(dup);
+    for (const slot of MODEL_TEXTURE_SLOTS) {
+      replaceDuplicateShaderTexture([pertoMat, meioMat], slot, doomed, inUse);
+    }
   }
+}
+
+function replaceDuplicateShaderTexture(
+  [pertoMat, meioMat]: readonly [ShaderMaterial, ShaderMaterial],
+  slot: ModelTextureSlot,
+  doomed: Set<BaseTexture>,
+  inUse: Set<BaseTexture>,
+): void {
+  const shared = readShaderTexture(pertoMat, slot);
+  const dup = readShaderTexture(meioMat, slot);
+  if (!shared) return;
+  inUse.add(shared);
+  if (!dup || dup === shared) return;
+  meioMat.setTexture(slot, shared);
+  doomed.add(dup);
 }
 
 /**

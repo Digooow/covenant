@@ -6,14 +6,14 @@ import { type ChunkKey, chunkKeyAt, tileHash } from './world-hex-chunk.model';
 import data from './world-horizon-forest.data.json';
 import {
   type BuildAcc,
-  CELL_MAP,
   INV_GRID,
   SPAN,
   growBounds,
   pushOwner,
 } from './world-horizon-impostor-acc.util';
 import { pushRealTiles } from './world-horizon-real-trees.model';
-import { groundFitsKind } from './world-scenery.model';
+import { WORLD_SCENERY_RULES, groundFitsKind } from './world-scenery.model';
+import { TREE_MODEL_KEYS, modelHeightM, standTreeAt } from './world-tree-species.model';
 import { chunkOrigin } from './world-terrain-surface.model';
 import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model';
 
@@ -81,9 +81,9 @@ interface CellSpec {
   readonly baseSz: number;
 }
 
-const TREE_POOL = data.treeWeights.flatMap(([cell, w]) =>
-  Array.from({ length: w ?? 0 }, () => cell ?? 0),
-);
+const SPECIES_BY_KEY = new Map(data.species.map((sp) => [sp.key, sp]));
+const TREE_VARIANTS = WORLD_SCENERY_RULES.VARIANT_COUNT;
+const NEAR_BAND_MID = data.rules.NEAR_SCALE_MIN + data.rules.NEAR_SCALE_SPAN * 0.5;
 
 function heightAt(
   pos: Float32Array,
@@ -116,26 +116,26 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
   const biome = territoryBiome(spec.layout, { x, z }, bw);
   const eco = BIOME_ECOLOGY[biome];
   let treeChance = 0;
-  let pineChance = 0;
   for (const [k, c] of eco.props) {
     if (k === 'tree' || k === 'pine') treeChance += c;
-    if (k === 'pine') pineChance += c;
   }
   if (treeChance <= 0) return;
   const grove = groveMaskAt(spec.layout, { x, z }, eco.groves);
   if (tileHash(sx, sz, 71 + salt) >= Math.min(1, treeChance * eco.propRolls * grove * bw[biome])) {
     return;
   }
-  const isPine = pineChance > 0 && tileHash(sx, sz, 97 + salt) < pineChance / treeChance;
-  if (!groundFitsKind(spec.layout, { x, z }, isPine ? 'pine' : 'tree', raw)) return;
-  const cell = isPine
-    ? data.pineCell
-    : (TREE_POOL[Math.floor(tileHash(sx, sz, 113 + salt) * TREE_POOL.length)] ?? 0);
-  const sp = CELL_MAP.get(cell) ?? data.species[0];
-  if (!sp) return;
-  const scaleMin = spec.band.scaleMin;
-  const scaleSpan = spec.band.scaleSpan;
-  const h = sp.heightM * sp.cellScale * (scaleMin + scaleSpan * tileHash(sx, sz, 131 + salt));
+  // Mesma espécie e altura do grupo de árvores do lugar (world-tree-species.model.ts): a
+  // floresta de longe tem as mesmas manchas da de perto, sem misturar tudo.
+  const rolls = [97, 113, 131].map((roll) => tileHash(sx, sz, roll + salt));
+  const look = standTreeAt(spec.layout, { x, z }, biome, rolls, TREE_VARIANTS);
+  if (!look || !groundFitsKind(spec.layout, { x, z }, look.kind, raw)) return;
+  const key =
+    look.kind === 'pine' ? 'pinheiro' : TREE_MODEL_KEYS[look.variant % TREE_MODEL_KEYS.length];
+  const sp = key ? SPECIES_BY_KEY.get(key) : undefined;
+  if (!sp || !key) return;
+  const cell = sp.cell;
+  const bandBoost = (spec.band.scaleMin + spec.band.scaleSpan * 0.5) / NEAR_BAND_MID;
+  const h = modelHeightM(key) * look.scale * sp.cellScale * bandBoost;
   const w = h * sp.aspect;
   const yaw = tileHash(sx, sz, 149 + salt) * Math.PI;
   const cs = Math.cos(yaw);

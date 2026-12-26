@@ -1,3 +1,4 @@
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -8,6 +9,7 @@ import { createWorldSkyDome } from './world-sky-dome.view';
 import { SKY_MOON, createWorldSkyMoon } from './world-sky-moon.view';
 import {
   createWorldSkyStars,
+  starVertexData,
   starBrightness,
   starColor,
   starFrameMatrix,
@@ -71,6 +73,18 @@ describe('céu real: domo, estrelas e lua', () => {
     stars.update({ ...frame, visibility: 1 });
     expect(stars.mesh.isVisible).toBe(true);
     expect(stars.mesh.getTotalVertices()).toBeGreaterThan(4_000);
+  });
+
+  it('desenha cada estrela como quadradinho de triângulos, sem ponto (o WebGPU só tem ponto de 1 px)', () => {
+    const stars = createWorldSkyStars(scene(), 900);
+    expect(stars.mesh.material?.fillMode).toBe(Constants.MATERIAL_TriangleFillMode);
+    const data = starVertexData([
+      { raDeg: 0, decDeg: 0, magnitude: 1, colorIndex: 0.6 },
+      { raDeg: 40, decDeg: 20, magnitude: 4, colorIndex: 0 },
+    ]);
+    expect(data.positions).toHaveLength(2 * 4 * 3);
+    expect(data.uvs).toEqual([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]);
+    expect(data.indices).toEqual([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
   });
 
   it('põe a lua na direção real e a esconde abaixo do horizonte', () => {

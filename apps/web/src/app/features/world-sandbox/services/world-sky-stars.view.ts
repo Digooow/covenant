@@ -1,7 +1,7 @@
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { Matrix, type Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector2, type Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
@@ -43,18 +43,34 @@ export function starBrightness(magnitude: number): number {
   return Math.max(SKY_STARS.MIN_BRIGHTNESS, linear ** SKY_STARS.BRIGHTNESS_CURVE);
 }
 
-function starVertexData(stars: readonly SkyStar[]): VertexData {
+/** Cantos do quadradinho de cada estrela (0 a 1, viram o brilho redondo no fragmento). */
+const STAR_CORNERS = [0, 0, 1, 0, 1, 1, 0, 1] as const;
+
+/**
+ * Cada estrela é um quadradinho do tamanho em pixels do antigo ponto, montado no vertex shader.
+ * O WebGPU só desenha pontos de 1 pixel, e o ponto maior invalidava o quadro inteiro (tela preta
+ * na Arc B580, 2026-12-26); no WebGL2 o céu fica igual.
+ */
+export function starVertexData(stars: readonly SkyStar[]): VertexData {
   const positions: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
   stars.forEach((star, index) => {
-    positions.push(...equatorialUnitVector(star));
-    colors.push(...starColor(star.colorIndex), starBrightness(star.magnitude));
-    indices.push(index);
+    const unit = equatorialUnitVector(star);
+    const color = [...starColor(star.colorIndex), starBrightness(star.magnitude)];
+    for (let corner = 0; corner < 4; corner += 1) {
+      positions.push(...unit);
+      colors.push(...color);
+    }
+    uvs.push(...STAR_CORNERS);
+    const base = index * 4;
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   });
   const data = new VertexData();
   data.positions = positions;
   data.colors = colors;
+  data.uvs = uvs;
   data.indices = indices;
   return data;
 }
@@ -101,7 +117,7 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
   Effect.ShadersStore[`${SKY_STARS.SHADER}VertexShader`] ??= skyShaders.starsVertex.join('\n');
   Effect.ShadersStore[`${SKY_STARS.SHADER}FragmentShader`] ??= skyShaders.starsFragment.join('\n');
   const material = new ShaderMaterial('world-sky-stars-mat', scene, SKY_STARS.SHADER, {
-    attributes: ['position', 'color'],
+    attributes: ['position', 'color', 'uv'],
     uniforms: [
       'viewProjection',
       'starFrame',
@@ -110,10 +126,10 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
       'visibility',
       'pointScale',
       'time',
+      'screenSize',
     ],
     needAlphaBlending: true,
   });
-  material.fillMode = Constants.MATERIAL_PointFillMode;
   material.alphaMode = Constants.ALPHA_ADD;
   material.disableDepthWrite = true;
   material.backFaceCulling = false;
@@ -125,6 +141,8 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
   const frameMatrix = Matrix.Identity();
+  const screen = new Vector2(1, 1);
+  const engine = scene.getEngine();
   return {
     mesh,
     update: (frame) => {
@@ -134,6 +152,8 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
       material.setVector3('cameraPos', frame.cameraPos);
       material.setFloat('visibility', frame.visibility);
       material.setFloat('time', frame.timeSec);
+      screen.set(engine.getRenderWidth(), engine.getRenderHeight());
+      material.setVector2('screenSize', screen);
     },
     dispose: () => {
       mesh.dispose(false, false);

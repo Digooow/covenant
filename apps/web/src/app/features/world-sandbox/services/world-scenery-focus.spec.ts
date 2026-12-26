@@ -23,13 +23,15 @@ describe('world-scenery-focus', () => {
   });
 
   it('swaps small plants at the same size on screen as a tree, without hiding any', () => {
-    const { perto, meio, band } = FULL_DETAIL_SMALL_DISTANCE_M;
+    const { perto, meio, band, cardBand } = FULL_DETAIL_SMALL_DISTANCE_M;
     const clover = (x: number) => ({ ...TREE, kind: 'grass' as const, x });
     const detail = (x: number, heightM: number) =>
       placementDetail({ x: 0, z: 0 }, clover(x), false, 1, true, heightM);
     expect(detail(perto - 1, 0.3)).toBe('perto');
     expect(detail(perto + band + 1, 0.3)).toBe('meio');
-    expect(detail(meio + band + 1, 0.3)).toBe('longe');
+    expect(detail(meio + cardBand / 2 + 1, 0.3)).toBe('longe');
+    // A troca para cartaz se espalha dos dois lados de `meio`: sem anel nítido.
+    expect(detail(meio - cardBand / 2 - 1, 0.3)).toBe('meio');
     expect(detail(30, 8)).toBe('perto');
     const underFoot = { minX: 0, maxX: 30, minZ: -10, maxZ: 10 };
     expect(regionNeedsRefocus(underFoot, { x: 0, z: 0 }, { x: 8, z: 0 }, 1, true)).toBe(true);

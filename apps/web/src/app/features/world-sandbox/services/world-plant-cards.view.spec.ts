@@ -30,7 +30,8 @@ describe('world-plant-cards.view', () => {
     // A foto de cima fica deitada no meio da planta, do tamanho da pegada do cartaz.
     expect(ys.slice(8)).toEqual([0.55, 0.55, 0.55, 0.55]);
     const normalYs = (geometry.normals ?? []).filter((_, i) => i % 3 === 1);
-    expect(normalYs.every((y) => y === 1)).toBe(true);
+    // Um pouco para cima, para a luz média do cartaz bater com a do tufo 3D.
+    expect(normalYs.every((y) => y > 0.15 && y < 0.25)).toBe(true);
     const us = (geometry.uvs ?? []).filter((_, i) => i % 2 === 0);
     const inner = (cardsData.tilePx - cardsData.gutterPx * 2) / (cardsData.cols * cardsData.tilePx);
     expect(Math.max(...us.slice(0, 4)) - Math.min(...us.slice(0, 4))).toBeCloseTo(inner);

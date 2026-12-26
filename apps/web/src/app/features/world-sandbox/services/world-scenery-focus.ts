@@ -51,7 +51,8 @@ function fullDetailAt(distanceM: number, roll: number, heightM: number): Scenery
   const { perto, meio, band } = small ? FULL_DETAIL_SMALL_DISTANCE_M : FULL_DETAIL_TREE_DISTANCE_M;
   const shift = roll * band;
   if (distanceM < perto + shift) return 'perto';
-  return distanceM < meio + shift ? 'meio' : 'longe';
+  const farShift = small ? (roll - 0.5) * FULL_DETAIL_SMALL_DISTANCE_M.cardBand : shift;
+  return distanceM < meio + farShift ? 'meio' : 'longe';
 }
 
 export function boundsOfBuckets(buckets: Iterable<TemplateAccumulator>): RegionBounds | undefined {
@@ -87,9 +88,16 @@ function straddlesFullDetailSwap(bounds: RegionBounds, point: FocusPoint): boole
   const { refocus } = FULL_DETAIL_TREE_DISTANCE_M;
   const nearest = distanceToBounds(bounds, point);
   const farthest = farthestInBounds(bounds, point);
-  return [FULL_DETAIL_TREE_DISTANCE_M, FULL_DETAIL_SMALL_DISTANCE_M].some(({ perto, meio, band }) =>
-    [perto, meio].some((swapM) => nearest <= swapM + band + refocus && farthest >= swapM - refocus),
-  );
+  const small = FULL_DETAIL_SMALL_DISTANCE_M;
+  const tree = FULL_DETAIL_TREE_DISTANCE_M;
+  // Cada troca vale de onde começa até onde termina (as plantas trocam espalhadas nessa faixa).
+  const swaps: readonly (readonly [number, number])[] = [
+    [tree.perto, tree.perto + tree.band],
+    [tree.meio, tree.meio + tree.band],
+    [small.perto, small.perto + small.band],
+    [small.meio - small.cardBand / 2, small.meio + small.cardBand / 2],
+  ];
+  return swaps.some(([from, to]) => nearest <= to + refocus && farthest >= from - refocus);
 }
 
 /** A região tem árvore que pode trocar de versão entre o foco antigo e o novo. */

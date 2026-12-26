@@ -46,6 +46,24 @@ function cellUv(cell: number): readonly [number, number, number, number] {
   return [left / width, (left + inner) / width, 1 - (top + inner) / height, 1 - top / height];
 }
 
+/**
+ * Normal de cada foto: deitada na direção da foto, com um pouco para cima. Assim a luz média do
+ * cartaz fica perto da do tufo 3D (folhas de todos os lados: ~0,25 da luz do sol a 20°, 45° e
+ * 70°, medido nos modelos `-lite`), e a troca de tufo para cartaz não vira um anel claro. Com a
+ * normal para cima o cartaz pegava 2 a 4 vezes mais sol que o tufo (relato do Rodrigo,
+ * 2026-12-26: o círculo em volta do herói mudava de cor ao se afastar).
+ */
+const NORMAL_LIFT = 0.2;
+function liftedNormal(x: number, z: number): readonly [number, number, number] {
+  const length = Math.hypot(x, NORMAL_LIFT, z);
+  return [x / length, NORMAL_LIFT / length, z / length];
+}
+const CARD_NORMALS: readonly (readonly [number, number, number])[] = [
+  liftedNormal(0, -1),
+  liftedNormal(-1, 0),
+  liftedNormal(0, -1),
+];
+
 /** Altura da foto de cima, em fração da altura da planta (o meio da massa de folhas). */
 const TOP_VIEW_HEIGHT = 0.55;
 
@@ -79,8 +97,7 @@ function cardCorners(view: number, half: number, top: number, flatY: number): nu
  * deitada, tirada de cima. Voando, a câmera olha o campo de cima: as fotos em pé viram duas linhas
  * finas e o capim de longe parecia falhado perto dos tufos 3D de perto, que de cima cobrem a
  * pegada inteira (relato do Rodrigo, 2026-12-26, voando a 109 m). Do chão a foto deitada fica de
- * lado e quase não aparece. As normais apontam para cima: com a normal do plano, o sol alto quase não acendia o cartaz e o capim de longe ficava
- * escuro, da cor do chão, parecendo falhado perto do capim dourado de perto.
+ * lado e quase não aparece.
  */
 export function plantCardGeometry(card: PlantCard, heightM: number): VertexData {
   const half = card.halfRatio * heightM;
@@ -95,7 +112,8 @@ export function plantCardGeometry(card: PlantCard, heightM: number): VertexData 
     for (const corner of cardCorners(view, half, top, flatY)) positions.push(...corner);
     const base = view * 4;
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    for (let i = 0; i < 4; i += 1) normals.push(0, 1, 0);
+    const normal = CARD_NORMALS[view] ?? [0, 1, 0];
+    for (let i = 0; i < 4; i += 1) normals.push(...normal);
     uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
   });
   const data = new VertexData();

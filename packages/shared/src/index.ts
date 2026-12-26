@@ -84,6 +84,32 @@ export {
   CHARACTER_SKIN_TONE_LABELS,
   cycleCharacterChoice,
 } from './domain/character-kit-choices';
+export {
+  WORLD_POISSON_LAYERS,
+  buildChunkShadeGrid,
+  generatePeriodicPoissonTile,
+  isExcludedByTrunks,
+  sampleChunkLightAt,
+  samplePoissonChunkPoints,
+  toroidalDistanceSq,
+  type CanopyShadeSource,
+  type ChunkShadeGrid,
+  type PoissonChunkParams,
+  type PoissonSamplePoint,
+  type WorldPoissonLayer,
+} from './domain/world-poisson-tile';
+export {
+  WORLD_HYDROLOGY,
+  computeHydrologyGrid,
+  hydrologyMoistureBonus,
+  sampleLakeAt,
+  sampleRiverAt,
+  verifyAllLandDrainsToWater,
+  type HydrologyGrid,
+  type HydrologyGridInput,
+  type LakeSample,
+  type RiverSample,
+} from './domain/world-hydrology';
 export * from './domain/world-generation';
 export * from './domain/sky-ephemeris';
 export * from './domain/world-season';
@@ -95,3 +121,55 @@ export * from './schemas/combat.schemas';
 export * from './domain/combat-rules';
 export * from './schemas/combat-realtime.schemas';
 export * from './domain/combat-realtime-rules';
+export {
+  WORLD_BUILDING,
+  BUILD_MODES,
+  BUILD_SNAP_MODES,
+  BLUEPRINT_CATEGORIES,
+  BLUEPRINT_IDS,
+  WORLD_BLUEPRINT_CATALOG,
+  BUILDING_REJECT_REASONS,
+  isBlueprintId,
+  snapPlacementPosition,
+  canPlaceBlueprint,
+  canDemolishPlacement,
+  cropGrowthProgress,
+  type BuildMode,
+  type BuildSnapMode,
+  type BlueprintCategory,
+  type BlueprintId,
+  type MaterialCost,
+  type WorldBlueprintDef,
+  type BuildingRejectReason,
+  type BuildingDecision,
+  type ActorFootprint,
+  type ExistingStructureFootprint,
+  type SettlementZone,
+  type CanPlaceBlueprintInput,
+  type CanDemolishPlacementInput,
+  type CropGrowthProgress,
+} from './domain/world-building-rules';
+export {
+  WORLD_BUILDING_SOCKET_EVENTS,
+  BUILD_ERROR_CODES,
+  BuildSnapModeSchema,
+  BuildModeSchema,
+  BuildBlueprintIdSchema,
+  BuildErrorCodeSchema,
+  BuildPlacementIdSchema,
+  BuildPlaceIntentSchema,
+  BuildMoveIntentSchema,
+  BuildRemoveIntentSchema,
+  BuildPlacementStateSchema,
+  BuildStateActionSchema,
+  BuildStateEventSchema,
+  BuildErrorEventSchema,
+  type BuildErrorCode,
+  type BuildPlaceIntent,
+  type BuildMoveIntent,
+  type BuildRemoveIntent,
+  type BuildPlacementState,
+  type BuildStateAction,
+  type BuildStateEvent,
+  type BuildErrorEvent,
+} from './schemas/world-building.schemas';

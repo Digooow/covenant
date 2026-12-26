@@ -1,11 +1,11 @@
-import '@babylonjs/core/Meshes/thinInstanceMesh';
-import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
-import { curvatureDropAt } from './world-curvature.model';
-import { createBatchMesh } from './world-scenery-batch-mesh';
+import {
+  acquirePooledBatchMesh,
+  applyBucketToBatchMesh,
+  disposeBatchPool,
+  recycleBatchMesh,
+} from './world-scenery-batch-mesh';
 import {
   type FocusPoint,
   type RegionBounds,
@@ -25,15 +25,10 @@ import {
 import type { SceneryPlacement } from './world-scenery.model';
 import {
   type PlacementContext,
-  type ShadowCaster,
   type TemplateAccumulator,
   accumulatePlacement,
   placementDetailFor,
 } from './world-scenery.view';
-
-const MATRIX_STRIDE = 16;
-const MAX_RECYCLED_PER_TEMPLATE = 2;
-const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
 
 interface RegionMeshEntry {
   readonly mesh: Mesh;
@@ -77,31 +72,10 @@ interface BatcherState {
   readonly regions: Map<string, RegionMeshes>;
   readonly recycled: Map<Mesh, Mesh[]>;
   readonly dirty: Set<string>;
+  readonly refocusDirty: Set<string>;
   focus: FocusPoint | null;
   totalObjects: number;
   drawnVersion: number;
-}
-
-function applyBucketToMesh(
-  mesh: Mesh,
-  bucket: TemplateAccumulator,
-  castShadows: boolean,
-  cast: ShadowCaster,
-): void {
-  mesh.isVisible = true;
-  mesh.isPickable = false;
-  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
-  // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
-  mesh.doNotSyncBoundingInfo = true;
-  mesh.thinInstanceSetBuffer('matrix', bucket.matrices.toExactFloat32Array(), MATRIX_STRIDE, true);
-  mesh.setBoundingInfo(
-    new BoundingInfo(
-      new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),
-      new Vector3(bucket.maxX, bucket.maxY, bucket.maxZ),
-    ),
-  );
-  mesh.freezeWorldMatrix();
-  if (castShadows && bucket.castsShadow) cast(mesh);
 }
 
 function meioMaxRingOf(state: BatcherState): number {
@@ -119,13 +93,16 @@ function refocus(state: BatcherState, x: number, z: number): boolean {
   if (!movedEnough(before, next, full)) return false;
   state.focus = next;
   if (!before) {
-    for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
-    return state.dirty.size > 0;
+    for (const regionKey of state.regions.keys()) {
+      if (!state.dirty.has(regionKey)) state.refocusDirty.add(regionKey);
+    }
+    return state.refocusDirty.size > 0;
   }
   let dirtied = false;
   for (const [regionKey, region] of state.regions) {
+    if (state.dirty.has(regionKey)) continue;
     if (!regionNeedsRefocus(region.bounds, before, next, meioMaxRingOf(state), full)) continue;
-    state.dirty.add(regionKey);
+    state.refocusDirty.add(regionKey);
     dirtied = true;
   }
   return dirtied;
@@ -145,25 +122,7 @@ function releaseRegionMesh(state: BatcherState, template: Mesh, entry: RegionMes
     state.context.removeShadow?.(entry.mesh);
     entry.castsShadow = false;
   }
-  const pool = state.recycled.get(template);
-  if ((pool?.length ?? 0) >= MAX_RECYCLED_PER_TEMPLATE || template.isDisposed()) {
-    entry.mesh.dispose(false, false);
-    return;
-  }
-  entry.mesh.isVisible = false;
-  entry.mesh.setEnabled(false);
-  if (pool) pool.push(entry.mesh);
-  else state.recycled.set(template, [entry.mesh]);
-}
-
-function acquireBatchMesh(state: BatcherState, template: Mesh, name: string): Mesh | null {
-  const pooled = state.recycled.get(template)?.pop();
-  if (pooled && !pooled.isDisposed()) {
-    pooled.setEnabled(true);
-    pooled.isVisible = true;
-    return pooled;
-  }
-  return createBatchMesh(template, name);
+  recycleBatchMesh(state.recycled, template, entry.mesh);
 }
 
 function collectRegionBuckets(
@@ -200,14 +159,18 @@ function syncRegionBuckets(
   for (const [template, bucket] of buckets) {
     const entry = existing.meshes.get(template);
     if (entry) {
-      applyBucketToMesh(entry.mesh, bucket, false, state.context.cast);
+      applyBucketToBatchMesh(entry.mesh, bucket, false, state.context.cast);
       continue;
     }
-    const mesh = acquireBatchMesh(state, template, `world-scenery-${regionKey}-${idx}`);
+    const mesh = acquirePooledBatchMesh(
+      state.recycled,
+      template,
+      `world-scenery-${regionKey}-${idx}`,
+    );
     idx += 1;
     if (!mesh) continue;
     existing.meshes.set(template, { mesh, castsShadow: isNear && bucket.castsShadow });
-    applyBucketToMesh(mesh, bucket, isNear, state.context.cast);
+    applyBucketToBatchMesh(mesh, bucket, isNear, state.context.cast);
   }
 }
 
@@ -244,15 +207,36 @@ function disposeBatcher(state: BatcherState): void {
     }
     region.meshes.clear();
   }
-  for (const pool of state.recycled.values()) {
-    for (const mesh of pool) mesh.dispose(false, false);
-  }
-  state.recycled.clear();
+  disposeBatchPool(state.recycled);
   state.regions.clear();
   state.regionChunks.clear();
   state.chunks.clear();
   state.dirty.clear();
+  state.refocusDirty.clear();
   state.totalObjects = 0;
+}
+
+function flushSet(
+  state: BatcherState,
+  source: Set<string>,
+  limit: number,
+  flushedStart: number,
+  budgetMs: number,
+  startedAt: number,
+  filter?: (key: string) => boolean,
+): number {
+  let flushed = flushedStart;
+  const overBudget = () =>
+    flushed > 0 && Number.isFinite(budgetMs) && performance.now() - startedAt >= budgetMs;
+  for (const regionKey of source) {
+    if (flushed >= limit || overBudget()) break;
+    if (filter && !filter(regionKey)) continue;
+    source.delete(regionKey);
+    state.refocusDirty.delete(regionKey);
+    rebuildRegion(state, regionKey);
+    flushed += 1;
+  }
+  return flushed;
 }
 
 function flushDirtyRegions(
@@ -260,22 +244,12 @@ function flushDirtyRegions(
   maxRegions: number,
   budgetMs = Number.POSITIVE_INFINITY,
 ): number {
-  let flushed = 0;
   const startedAt = Number.isFinite(budgetMs) ? performance.now() : 0;
-  const overBudget = () =>
-    flushed > 0 && Number.isFinite(budgetMs) && performance.now() - startedAt >= budgetMs;
-  for (const regionKey of state.dirty) {
-    if (flushed >= maxRegions || overBudget()) break;
-    if (!isNearRegionKey(regionKey)) continue;
-    state.dirty.delete(regionKey);
-    rebuildRegion(state, regionKey);
-    flushed += 1;
-  }
-  for (const regionKey of state.dirty) {
-    if (flushed >= maxRegions || overBudget()) break;
-    state.dirty.delete(regionKey);
-    rebuildRegion(state, regionKey);
-    flushed += 1;
+  let flushed = flushSet(state, state.dirty, maxRegions, 0, budgetMs, startedAt, isNearRegionKey);
+  flushed = flushSet(state, state.dirty, maxRegions, flushed, budgetMs, startedAt);
+  if (state.dirty.size === 0 && flushed < maxRegions) {
+    // Troca cosmética de LOD só roda sem pendência estrutural e no máximo 1 região por quadro.
+    flushed = flushSet(state, state.refocusDirty, flushed + 1, flushed, budgetMs, startedAt);
   }
   return flushed;
 }
@@ -288,6 +262,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     regions: new Map(),
     recycled: new Map(),
     dirty: new Set(),
+    refocusDirty: new Set(),
     focus: null,
     totalObjects: 0,
     drawnVersion: 0,
@@ -307,6 +282,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       dropStoredChunk(state, id);
     },
     markAllDirty: () => {
+      state.refocusDirty.clear();
       for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
       for (const chunk of state.chunks.values()) state.dirty.add(chunk.regionKey);
     },

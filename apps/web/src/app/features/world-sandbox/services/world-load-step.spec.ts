@@ -132,7 +132,8 @@ describe('world load step', () => {
 
     it('opens the loading screen when something raw stays on screen past the grace time', () => {
       const { parts, hold, readiness } = watchedParts(() => false);
-      runFrames(parts, WORLD_VIEW_WATCH.CHECK_EVERY_FRAMES * 8, 16);
+      const framesNeeded = Math.ceil(WORLD_VIEW_WATCH.DEFECT_GRACE_MS / 16) + 12;
+      runFrames(parts, framesNeeded, 16);
       expect(hold).toHaveBeenCalledWith('viagem', expect.any(Number));
       expect(readiness).toHaveBeenCalledWith(0, 0, view);
     });
@@ -156,6 +157,18 @@ describe('world load step', () => {
       expect(isViewClear(swap, false)).toBe(true);
       expect(isViewClear(swap, true)).toBe(false);
       expect(isViewClear({ ...swap, horizonWhole: false }, false)).toBe(false);
+    });
+
+    it('ignores pending scenery and grass while walking so streaming never freezes the player', () => {
+      const streaming = {
+        terrain: READY,
+        colliders: READY,
+        horizon: true,
+        sceneryPending: 4,
+        grass: { done: 2, total: 10 },
+      };
+      expect(isViewClear(streaming, false)).toBe(true);
+      expect(isViewClear(streaming, true)).toBe(false);
     });
 
     it('rests for a while after a loading screen that gave up', () => {

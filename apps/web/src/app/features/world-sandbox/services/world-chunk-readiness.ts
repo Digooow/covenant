@@ -42,7 +42,10 @@ function nearColliders(state: StreamerState, center: ChunkKey): WorldLoadCount {
  * terreno distante e dos cartazes de árvores (é a transição normal, não defeito).
  */
 export function watchedRadiusChunks(state: StreamerState): number {
-  return Math.max(WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS, state.viewRadiusChunks - 2);
+  return Math.min(
+    2,
+    Math.max(WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS, state.viewRadiusChunks - 2),
+  );
 }
 
 /**

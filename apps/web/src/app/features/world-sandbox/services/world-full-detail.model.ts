@@ -53,7 +53,7 @@ export const FULL_DETAIL_TREE_DISTANCE_M = {
   perto: 60,
   meio: 300,
   band: 12,
-  refocus: 8,
+  refocus: 16,
 } as const;
 
 /**

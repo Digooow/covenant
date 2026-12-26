@@ -13,6 +13,11 @@ import {
   roundPerf,
 } from '../../../core/engine-ports/world-perf.port';
 import { measureWorldGpuBreakdown } from './world-gpu-breakdown';
+import {
+  RollingMsWindow,
+  attachPurePhysicsTimer,
+  readPerfMemorySnapshot,
+} from './world-perf-window.model';
 
 export interface WorldStreamerPerfStats {
   readonly loadedChunks: number;
@@ -26,8 +31,6 @@ export interface WorldStreamerPerfStats {
   /** Por anel do terreno distante: com malha/na câmera/shader pronto (e erro do shader). */
   readonly farDiagnostics?: string;
 }
-
-const BYTES_PER_MIB = 1024 * 1024;
 
 interface EngineWithGlInfo {
   readonly isWebGPU?: boolean;
@@ -59,66 +62,6 @@ function readGpuRenderer(engine: AbstractEngine, backend: 'WebGPU' | 'WebGL2'): 
     console.debug(`[WorldPerf] Renderer da GPU indisponível (${reason}).`);
     return 'indisponível';
   }
-}
-
-function bufferKey(buffer: unknown): object | null {
-  return buffer && typeof buffer === 'object' ? buffer : null;
-}
-
-function estimateMeshGeometryBytes(scene: Scene): number {
-  let geoBytes = 0;
-  const counted = new Set<object>();
-  for (const mesh of scene.meshes) {
-    const thinCount =
-      'thinInstanceCount' in mesh && typeof mesh.thinInstanceCount === 'number'
-        ? mesh.thinInstanceCount
-        : 0;
-    if (thinCount > 0) geoBytes += thinCount * 80;
-    const geom =
-      'geometry' in mesh
-        ? (
-            mesh as {
-              geometry?: {
-                getVertexBuffers?: () => Record<
-                  string,
-                  { getIsInstanced?: () => boolean; getWrapperBuffer?: () => unknown }
-                >;
-                getIndexBuffer?: () => unknown;
-              };
-            }
-          ).geometry
-        : undefined;
-    const posBuf = bufferKey(geom?.getVertexBuffers?.()['position']?.getWrapperBuffer?.());
-    const idxBuf = bufferKey(geom?.getIndexBuffer?.());
-    const key = posBuf ?? idxBuf;
-    if (key) {
-      if (counted.has(key)) continue;
-      counted.add(key);
-    }
-    geoBytes += mesh.getTotalVertices() * 48 + mesh.getTotalIndices() * 4;
-  }
-  return geoBytes;
-}
-
-function readMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'] {
-  let texBytes = 0;
-  for (const tex of scene.textures) {
-    const { width, height } = tex.getSize();
-    texBytes += width * height * Math.max(1, tex.getInternalTexture()?.depth ?? 1) * 5.32;
-  }
-  const geoBytes = estimateMeshGeometryBytes(scene);
-  const mem = (
-    globalThis.performance as Performance & {
-      readonly memory?: { readonly usedJSHeapSize: number; readonly jsHeapSizeLimit: number };
-    }
-  ).memory;
-  return {
-    jsHeapUsedMb: mem ? roundPerf(mem.usedJSHeapSize / BYTES_PER_MIB, 1) : null,
-    jsHeapLimitMb: mem ? roundPerf(mem.jsHeapSizeLimit / BYTES_PER_MIB, 1) : null,
-    estTexturesMb: roundPerf(texBytes / BYTES_PER_MIB, 1),
-    estGeometryMb: roundPerf(geoBytes / BYTES_PER_MIB, 1),
-    sceneObjects: scene.meshes.length,
-  };
 }
 
 function supportsGpuTimer(engine: AbstractEngine, gl: EngineWithGlInfo): boolean {
@@ -162,6 +105,7 @@ function buildSnapshotPayload(
     readonly ground: WorldStreamerPerfStats | undefined;
     readonly network: WorldPerfNetworkMetrics | undefined;
     readonly workers: readonly { readonly id: string; readonly busyMs: number }[];
+    readonly physicsMs: number;
     readonly logicMs: number;
     readonly worldBuildMs: number;
   },
@@ -183,7 +127,7 @@ function buildSnapshotPayload(
     frames: ring.stats(performance.now()),
     cpu: {
       totalMs: totalCpuMs,
-      physicsMs: roundPerf(steadyMs(sceneInst.physicsTimeCounter)),
+      physicsMs: roundPerf(info.physicsMs),
       logicMs: roundPerf(info.logicMs),
       worldBuildMs: roundPerf(info.worldBuildMs),
       gpuSubmitMs: roundPerf(steadyMs(sceneInst.renderTimeCounter)),
@@ -202,7 +146,7 @@ function buildSnapshotPayload(
       renderer: info.renderer,
       backend: info.backend,
     },
-    memory: readMemorySnapshot(scene),
+    memory: readPerfMemorySnapshot(scene),
     world: {
       loadedChunks: g.loadedChunks,
       farTiles: g.farTiles,
@@ -241,6 +185,43 @@ function measureLayers(
   return measureWorldGpuBreakdown(scene, () => inst.gpuFrameTimeCounter.current);
 }
 
+function createCaptureState(
+  engine: AbstractEngine,
+  scene: Scene,
+  sceneInst: SceneInstrumentation,
+  physicsWindow: RollingMsWindow,
+  gpuTimerSupported: boolean,
+) {
+  let engineInst: EngineInstrumentation | null = null;
+  let detachPhysics: (() => void) | null = null;
+  const stopGpuTimer = (): void => {
+    if (!engineInst) return;
+    engineInst.captureGPUFrameTime = false;
+    engineInst.dispose();
+    engineInst = null;
+  };
+  return {
+    getEngineInst: () => engineInst,
+    setCapturing: (active: boolean): void => {
+      sceneInst.captureFrameTime = active;
+      sceneInst.captureRenderTime = active;
+      if (!active) {
+        detachPhysics?.();
+        detachPhysics = null;
+        stopGpuTimer();
+        return;
+      }
+      detachPhysics ??= attachPurePhysicsTimer(scene, physicsWindow);
+      if (gpuTimerSupported && !engineInst) engineInst = attachEngineGpuTimer(engine);
+    },
+    dispose: () => {
+      detachPhysics?.();
+      detachPhysics = null;
+      stopGpuTimer();
+    },
+  };
+}
+
 export function createWorldPerfProbe(params: {
   readonly engine: AbstractEngine;
   readonly scene: Scene;
@@ -250,24 +231,12 @@ export function createWorldPerfProbe(params: {
 }): WorldPerfProbe {
   const { engine, scene, readGroundStats, readNetworkMetrics, readWorkerStats } = params;
   const ring = new WorldPerfFrameRing();
+  const physicsWindow = new RollingMsWindow();
+  const logicWindow = new RollingMsWindow();
+  const worldBuildWindow = new RollingMsWindow();
   const { backend, renderer, gpuTimerSupported } = describeGpu(engine);
-  let engineInst: EngineInstrumentation | null = null;
   const sceneInst = new SceneInstrumentation(scene);
-  const stopGpuTimer = (): void => {
-    if (!engineInst) return;
-    engineInst.captureGPUFrameTime = false;
-    engineInst.dispose();
-    engineInst = null;
-  };
-  const setCapturing = (active: boolean): void => {
-    sceneInst.captureFrameTime = active;
-    sceneInst.capturePhysicsTime = active;
-    sceneInst.captureRenderTime = active;
-    if (!active) stopGpuTimer();
-    else if (gpuTimerSupported && !engineInst) engineInst = attachEngineGpuTimer(engine);
-  };
-  let logicMs = 0;
-  let worldBuildMs = 0;
+  const capture = createCaptureState(engine, scene, sceneInst, physicsWindow, gpuTimerSupported);
   let lastRenderEndMs = performance.now();
   const afterRenderObserver = scene.onAfterRenderObservable.add(() => {
     const now = performance.now();
@@ -276,32 +245,32 @@ export function createWorldPerfProbe(params: {
   });
 
   return {
-    recordLogicMs: (ms) => {
-      logicMs = ms;
-    },
-    recordWorldBuildMs: (ms) => {
-      worldBuildMs = ms;
-    },
+    recordLogicMs: (ms) => logicWindow.push(ms),
+    recordWorldBuildMs: (ms) => worldBuildWindow.push(ms),
     resetSession: () => {
       ring.reset(performance.now());
+      physicsWindow.reset();
+      logicWindow.reset();
+      worldBuildWindow.reset();
       lastRenderEndMs = performance.now();
     },
-    setCapturing,
-    measureGpuBreakdown: () => measureLayers(scene, setCapturing, () => engineInst),
+    setCapturing: capture.setCapturing,
+    measureGpuBreakdown: () => measureLayers(scene, capture.setCapturing, capture.getEngineInst),
     snapshot: () =>
-      buildSnapshotPayload(scene, sceneInst, engineInst, ring, {
+      buildSnapshotPayload(scene, sceneInst, capture.getEngineInst(), ring, {
         renderer,
         backend,
         ground: readGroundStats(),
         network: readNetworkMetrics(),
         workers: readWorkerStats?.() ?? [],
-        logicMs,
-        worldBuildMs,
+        physicsMs: physicsWindow.average(),
+        logicMs: logicWindow.average(),
+        worldBuildMs: worldBuildWindow.average(),
       }),
     dispose: () => {
       scene.onAfterRenderObservable.remove(afterRenderObserver);
       sceneInst.dispose();
-      stopGpuTimer();
+      capture.dispose();
     },
   };
 }

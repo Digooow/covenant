@@ -172,6 +172,31 @@ function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
   );
 }
 
+function syncNearStateIfNeeded(
+  state: StreamerState,
+  center: ChunkKey,
+  didHeavyWork: boolean,
+  skipSceneryColliders: boolean,
+): boolean {
+  if (didHeavyWork) {
+    state.nearSyncKey = undefined;
+    return true;
+  }
+  const nearKey = `${center.cx}:${center.cz}:${skipSceneryColliders ? 1 : 0}:${state.loaded.size}`;
+  if (state.nearSyncKey === nearKey) return false;
+  const changed = syncOneChunkNearState({
+    context: state.context,
+    batcher: state.batcher,
+    loaded: state.loaded,
+    perf: state.perf,
+    center,
+    activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
+    skipSceneryColliders,
+  });
+  if (!changed) state.nearSyncKey = nearKey;
+  return changed;
+}
+
 export function syncChunksAround(
   state: StreamerState,
   x: number,
@@ -200,17 +225,7 @@ export function syncChunksAround(
       : Number.POSITIVE_INFINITY,
   });
   if (didUnload) didHeavyWork = true;
-  if (!didHeavyWork) {
-    didHeavyWork = syncOneChunkNearState({
-      context: state.context,
-      batcher: state.batcher,
-      loaded: state.loaded,
-      perf: state.perf,
-      center,
-      activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
-      skipSceneryColliders,
-    });
-  }
+  didHeavyWork = syncNearStateIfNeeded(state, center, didHeavyWork, skipSceneryColliders);
   const hasBudget = () => performance.now() - startedAt < WORLD_STREAMING.FRAME_BUDGET_MS;
   const remainingBudget = () => WORLD_STREAMING.FRAME_BUDGET_MS - (performance.now() - startedAt);
   const flushed =

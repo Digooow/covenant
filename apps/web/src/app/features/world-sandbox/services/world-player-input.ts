@@ -37,8 +37,15 @@ export function bindOpticalZoomKey(
   return () => target.removeEventListener('keydown', onKeyDown);
 }
 
-function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
-  return (x, z) => Math.max(layout.waterLevelM, sampleSurfaceHeight(layout, { x, z }));
+function groundHeightSampler(
+  layout: WorldMapLayout,
+  fastHeight?: (x: number, z: number) => number | null,
+): GroundHeightSampler {
+  return (x, z) => {
+    const cached = fastHeight?.(x, z);
+    const height = cached ?? sampleSurfaceHeight(layout, { x, z });
+    return Math.max(layout.waterLevelM, height);
+  };
 }
 
 export function createWorldFollowCamera(
@@ -46,15 +53,34 @@ export function createWorldFollowCamera(
   options: WorldSandboxSceneOptions,
   layout: WorldMapLayout,
   spawn: Vector3,
+  fastHeight?: (x: number, z: number) => number | null,
 ): ChibiFollowCamera {
   return createChibiFollowCamera(
     scene,
     options.canvas,
     spawn,
-    groundHeightSampler(layout),
+    groundHeightSampler(layout, fastHeight),
     options.coarsePointer,
     options.tier,
   );
+}
+
+/** Configura câmera, limite de visão e troncos obstáculos a partir do `ground` montado. */
+export function setupWorldFollowCamera(
+  scene: Scene,
+  options: WorldSandboxSceneOptions,
+  layout: WorldMapLayout,
+  spawn: Vector3,
+  ground: {
+    readonly sampleHeight?: (x: number, z: number) => number | null;
+    readonly trunksNear?: Parameters<ChibiFollowCamera['useTrunks']>[0];
+  },
+  cameraMaxZ: number,
+): ChibiFollowCamera {
+  const followCamera = createWorldFollowCamera(scene, options, layout, spawn, ground.sampleHeight);
+  followCamera.camera.maxZ = cameraMaxZ;
+  if (ground.trunksNear) followCamera.useTrunks(ground.trunksNear);
+  return followCamera;
 }
 
 export interface WorldPlayerInput {

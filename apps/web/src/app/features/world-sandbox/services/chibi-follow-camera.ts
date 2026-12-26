@@ -16,8 +16,12 @@ import {
   type OrbitPose,
   type OrbitZoomState,
   type TrunkReader,
+  createOrbitFollowScratch,
+  invalidateOrbitClearance,
   radiusClearingGround,
   radiusClearingTrunks,
+  recordOrbitClearance,
+  shouldRefreshOrbitClearance,
   trackUserZoom,
 } from './world-camera-clearance.model';
 import { PLANET_CURVATURE, adaptiveCameraMinZ } from './world-curvature.model';
@@ -200,6 +204,30 @@ function configureOrbitControls(
   camera.attachControl(canvas, true);
 }
 
+function refreshOrbitIfDirty(
+  camera: ArcRotateCamera,
+  scratch: ReturnType<typeof createOrbitFollowScratch>,
+  groundHeightAt: GroundHeightSampler,
+  readTrunks: TrunkReader | undefined,
+  maxRadiusM: number,
+): void {
+  const { clearanceCache, zoom, pose } = scratch;
+  if (
+    !shouldRefreshOrbitClearance(
+      clearanceCache,
+      camera.target,
+      camera.alpha,
+      camera.beta,
+      camera.radius,
+    )
+  ) {
+    return;
+  }
+  clearOrbitFromGround(camera, zoom, pose, groundHeightAt, readTrunks, maxRadiusM);
+  syncCameraMinZ(camera, groundHeightAt);
+  recordOrbitClearance(clearanceCache, camera.target, camera.alpha, camera.beta, camera.radius);
+}
+
 export function createChibiFollowCamera(
   scene: Scene,
   canvas: HTMLCanvasElement,
@@ -219,16 +247,9 @@ export function createChibiFollowCamera(
     scene,
   );
   configureOrbitControls(camera, canvas, coarsePointer, maxRadiusM);
-
   const desired = target.clone();
   const lerpedTarget = target.clone();
-  const orbitPose: MutableOrbitPose = {
-    alpha: camera.alpha,
-    beta: camera.beta,
-    radius: camera.radius,
-    target: camera.target,
-  };
-  const zoom: OrbitZoomState = { desiredRadius: camera.radius, appliedRadius: camera.radius };
+  const scratch = createOrbitFollowScratch(camera.target, camera.alpha, camera.beta, camera.radius);
   const opticalZoom = createOpticalZoomState();
   let readTrunks: TrunkReader | undefined;
   camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
@@ -241,20 +262,22 @@ export function createChibiFollowCamera(
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
       camera.setTarget(lerpedTarget, false, false, true);
-      clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt, readTrunks, maxRadiusM);
+      refreshOrbitIfDirty(camera, scratch, groundHeightAt, readTrunks, maxRadiusM);
       syncCameraOpticalZoom(camera, opticalZoom, dtSec);
-      syncCameraMinZ(camera, groundHeightAt);
     },
     snapTo: (nextFeet) => {
       desired.set(nextFeet.x, nextFeet.y + WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, nextFeet.z);
       camera.target.copyFrom(desired);
       camera.getViewMatrix(true);
+      invalidateOrbitClearance(scratch.clearanceCache);
     },
     resetBehind: (yawRad) => {
       camera.alpha = alphaBehindYaw(camera.alpha, yawRad);
+      invalidateOrbitClearance(scratch.clearanceCache);
     },
     useTrunks: (reader) => {
       readTrunks = reader;
+      invalidateOrbitClearance(scratch.clearanceCache);
     },
     setOpticalZoom: (factor) => {
       setOpticalZoomLevel(opticalZoom, factor);

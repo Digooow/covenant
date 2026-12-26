@@ -27,6 +27,7 @@ import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
 import { refitSceneryColliders } from './world-scenery-collider-refit';
 import { footprintLookupFor } from './world-scenery-footprint.view';
 import { forEachTrunkNear } from './world-scenery-trunks.util';
+import { sampleChunkHeightField } from './world-terrain-heightfield.model';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 
 export type { WorldStreamerPerfStats } from './world-perf-probe';
@@ -62,6 +63,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       refitSceneryColliders(state, kit);
       batcher.markAllDirty();
       state.idleCenter = null;
+      state.nearSyncKey = undefined;
     },
     trunksNear: (x, z, reachM, visit) =>
       forEachTrunkNear(
@@ -73,6 +75,10 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
         visit,
         trunkFootprints,
       ),
+    sampleHeight: (x, z) => {
+      const chunk = loaded.get(chunkId(chunkKeyAt(context.layout, x, z)));
+      return chunk ? sampleChunkHeightField(chunk.heightField, x, z) : null;
+    },
     terrainMaterial: context.material,
     dispose: () => {
       for (const cancel of pending.values()) cancel();

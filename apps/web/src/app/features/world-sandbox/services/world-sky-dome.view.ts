@@ -6,12 +6,18 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 import type { AtmosphereLuts } from './world-atmosphere-luts.view';
-import { atmosphereGlslHeader } from './world-atmosphere.shaders';
+import {
+  ATMOSPHERE_FOG_DECLARATIONS,
+  ATMOSPHERE_FOG_UNIFORMS,
+  atmosphereGlslHeader,
+} from './world-atmosphere.shaders';
 import skyShaders from './world-sky-shaders.data.json';
 
 /**
  * Domo do céu real (MEL-62): a cor vem da tabela da atmosfera redonda (MEL-68), calculada da
- * altura real da câmera e disco do sol pela transmitância. As nuvens são elementos do mundo
+ * altura real da câmera e disco do sol pela transmitância. Rente ao horizonte (até ~8°) o domo
+ * passa para a mesma cor do ar que a névoa usa no chão distante (uniformes `atmoIn*`): sem isso a
+ * tabela pintava ali uma faixa lisa oliva de dia e preta à noite, colada no chão. As nuvens são elementos do mundo
  * (MEL-71, `world-clouds.view.ts`), fora do domo.
  */
 const SKY_DOME = {
@@ -38,7 +44,7 @@ function registerShaders(tier: HardwareTier): void {
   Effect.ShadersStore[vertex] ??= skyShaders.skyVertex.join('\n');
   Effect.ShadersStore[fragment] ??= skyShaders.skyFragment
     .join('\n')
-    .replace('__ATMO_HEADER__', atmosphereGlslHeader(tier));
+    .replace('__ATMO_HEADER__', `${atmosphereGlslHeader(tier)}\n${ATMOSPHERE_FOG_DECLARATIONS}`);
 }
 
 export function createWorldSkyDome(
@@ -50,7 +56,7 @@ export function createWorldSkyDome(
   registerShaders(tier);
   const material = new ShaderMaterial('world-sky-real-mat', scene, SKY_DOME.SHADER, {
     attributes: ['position'],
-    uniforms: ['worldViewProjection', 'sunDir', 'cameraPos'],
+    uniforms: ['worldViewProjection', 'sunDir', 'cameraPos', ...ATMOSPHERE_FOG_UNIFORMS],
     samplers: ['skyViewLut', 'transmittanceLut'],
   });
   material.setTexture('skyViewLut', luts.skyView);

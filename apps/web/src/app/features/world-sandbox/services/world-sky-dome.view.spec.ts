@@ -52,7 +52,17 @@ describe('world-sky-dome.view (MEL-80)', () => {
       expect(material.name).toBe('world-sky-real-mat');
       expect(material.backFaceCulling).toBe(false);
       expect(material.fogEnabled).toBe(false);
-      expect(material.options.uniforms).toEqual(['worldViewProjection', 'sunDir', 'cameraPos']);
+      expect(material.options.uniforms).toEqual([
+        'worldViewProjection',
+        'sunDir',
+        'cameraPos',
+        'atmoCam',
+        'atmoExtR',
+        'atmoExtM',
+        'atmoInSun',
+        'atmoInAway',
+        'atmoSun',
+      ]);
       expect(material.options.samplers).toEqual(['skyViewLut', 'transmittanceLut']);
     }
 
@@ -65,6 +75,8 @@ describe('world-sky-dome.view (MEL-80)', () => {
     expect(fragmentSource).toContain('skyViewLut');
     expect(fragmentSource).toContain('transmittanceLut');
     expect(fragmentSource).not.toContain('__ATMO_HEADER__');
+    expect(fragmentSource).toContain('uniform vec4 atmoInSun;');
+    expect(fragmentSource).toContain('horizonAir');
   });
 
   it('cria o domo sem erro em todos os perfis de hardware', () => {

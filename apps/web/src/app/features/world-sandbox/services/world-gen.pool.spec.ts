@@ -54,14 +54,14 @@ class CrashingWorker extends FakeWorker {
 }
 
 describe('World generation worker pool', () => {
-  it('caps worker count between 1 and 6 leaving headroom for the main thread and GPU', () => {
+  it('scales worker count up to 10 on large PCs while keeping headroom for main thread and GPU', () => {
     expect(resolveWorldGenWorkerCount(1)).toBe(1);
     expect(resolveWorldGenWorkerCount(2)).toBe(1);
     expect(resolveWorldGenWorkerCount(4)).toBe(3);
     expect(resolveWorldGenWorkerCount(8)).toBe(4);
-    expect(resolveWorldGenWorkerCount(12)).toBe(4);
-    expect(resolveWorldGenWorkerCount(16)).toBe(6);
-    expect(resolveWorldGenWorkerCount(32)).toBe(6);
+    expect(resolveWorldGenWorkerCount(12)).toBe(8);
+    expect(resolveWorldGenWorkerCount(16)).toBe(10);
+    expect(resolveWorldGenWorkerCount(32)).toBe(10);
   });
 
   it('produces transferable typed buffers for chunk, farTile and grassTile jobs', () => {
@@ -263,5 +263,78 @@ describe('World generation worker pool', () => {
     await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
     expect(cancelled).not.toHaveBeenCalled();
     expect(pool.queuedJobs()).toBe(0);
+  });
+
+  it('orders jobs by priority with FIFO tie-breaking in the binary min-heap (MEL-92)', async () => {
+    const order: number[] = [];
+    const pending: Array<() => void> = [];
+    const pool = createWorldGenPool(() => {
+      const w = new FakeWorker();
+      w.postMessage = (request) => {
+        order.push(request.id);
+        pending.push(() => {
+          const response = {
+            id: request.id,
+            kind: 'error' as const,
+            durationMs: 1,
+            message: 'ok',
+          };
+          (w as unknown as { emit: (t: string, e: unknown) => void }).emit('message', {
+            data: response,
+          });
+        });
+      };
+      return w as unknown as Worker;
+    }, 1);
+
+    pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: 0, cz: 0 }, 100, () => undefined);
+    const items = [
+      [50, 1],
+      [10, 2],
+      [30, 3],
+      [10, 4],
+      [20, 5],
+      [5, 6],
+      [10, 7],
+      [1, 8],
+    ] as const;
+    for (const [priority, cx] of items) {
+      pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx, cz: 0 }, priority, () => undefined);
+    }
+    while (pending.length > 0) pending.shift()?.();
+    await vi.waitFor(() => expect(order).toHaveLength(9));
+    // Primeiro job (id=1) entrou direto no worker; os 8 seguintes saem em ordem de prioridade + id.
+    expect(order).toEqual([1, 9, 7, 3, 5, 8, 6, 4, 2]);
+    pool.dispose();
+  });
+
+  it('limits concurrent workers in economy mode and expands immediately in burst mode (MEL-92)', () => {
+    const dispatched: number[] = [];
+    const callbacks: Array<() => void> = [];
+    const pool = createWorldGenPool(() => {
+      const w = new FakeWorker();
+      w.postMessage = (request) => {
+        dispatched.push(request.id);
+        callbacks.push(() => {
+          (w as unknown as { emit: (t: string, e: unknown) => void }).emit('message', {
+            data: { id: request.id, kind: 'error', durationMs: 1, message: 'done' },
+          });
+        });
+      };
+      return w as unknown as Worker;
+    }, 6);
+
+    pool.setMaxActiveWorkers?.(2);
+    for (let i = 0; i < 6; i += 1) {
+      pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: i, cz: 0 }, i, () => undefined);
+    }
+    expect(dispatched).toHaveLength(2);
+    expect(pool.queuedJobs()).toBe(4);
+
+    pool.setMaxActiveWorkers?.(6);
+    expect(dispatched).toHaveLength(6);
+    expect(pool.queuedJobs()).toBe(0);
+    while (callbacks.length > 0) callbacks.shift()?.();
+    pool.dispose();
   });
 });

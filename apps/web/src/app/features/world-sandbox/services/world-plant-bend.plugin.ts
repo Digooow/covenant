@@ -47,6 +47,12 @@ const PLANT_BEND_PLUGIN_SPEC: SingleVec4VertexPluginSpec = {
 
 export class PlantBendPlugin extends SingleVec4VertexPlugin {
   heightM = 0.5;
+  private lastUbo: UniformBuffer | null = null;
+  private lastBuffer: unknown = null;
+  private lastX = Number.NaN;
+  private lastY = Number.NaN;
+  private lastZ = Number.NaN;
+  private lastHeight = Number.NaN;
 
   constructor(material: PBRMaterial) {
     super(material, PLANT_BEND_PLUGIN_SPEC);
@@ -60,17 +66,40 @@ export class PlantBendPlugin extends SingleVec4VertexPlugin {
     return 'PlantBendPlugin';
   }
 
+  private isCached(
+    uniformBuffer: UniformBuffer,
+    currentBuffer: unknown,
+    hx: number,
+    hy: number,
+    hz: number,
+  ): boolean {
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    return (
+      sameUbo &&
+      this.lastX === hx &&
+      this.lastY === hy &&
+      this.lastZ === hz &&
+      this.lastHeight === this.heightM
+    );
+  }
+
   /** O herói é o alvo da câmera (o mesmo foco que a folhagem usa). */
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
     const cam = this.hostScene.activeCamera;
     const hero = cam instanceof TargetCamera ? cam.getTarget() : cam?.globalPosition;
-    uniformBuffer.updateFloat4(
-      BEND_UNIFORM,
-      hero?.x ?? 0,
-      hero?.y ?? -1e6,
-      hero?.z ?? 0,
-      this.heightM,
-    );
+    const hx = hero?.x ?? 0;
+    const hy = hero?.y ?? -1e6;
+    const hz = hero?.z ?? 0;
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    if (this.isCached(uniformBuffer, currentBuffer, hx, hy, hz)) return;
+    this.lastUbo = uniformBuffer;
+    this.lastBuffer = currentBuffer;
+    this.lastX = hx;
+    this.lastY = hy;
+    this.lastZ = hz;
+    this.lastHeight = this.heightM;
+    uniformBuffer.updateFloat4(BEND_UNIFORM, hx, hy, hz, this.heightM);
   }
 }
 

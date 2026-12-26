@@ -64,9 +64,9 @@ describe('shouldTryWebGpu', () => {
 });
 
 describe('worldEngineSettings', () => {
-  it('uses antialias and the fast GPU on desktop tiers only', () => {
+  it('disables swapchain antialias to avoid double MSAA and uses the fast GPU on desktop tiers only', () => {
     expect(worldEngineSettings('ultra', false)).toEqual({
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
     });
     expect(worldEngineSettings('lite', false)).toEqual({

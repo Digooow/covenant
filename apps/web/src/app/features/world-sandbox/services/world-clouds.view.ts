@@ -66,11 +66,7 @@ function registerCloudShaders(tier: HardwareTier): string {
   return name;
 }
 
-const CLOUD_LAYER_CODE: Readonly<Record<CloudLayer, number>> = {
-  low: 0,
-  mid: 1,
-  high: 2,
-};
+const CLOUD_LAYER_CODE: Readonly<Record<CloudLayer, number>> = { low: 0, mid: 1, high: 2 };
 /** Semente, lugar, vida, camada, tamanho e espessura: o tamanho muda com a cobertura. */
 const CLOUD_SIGNATURE_STRIDE = 7;
 const CLOUD_SEED_SCALE = 1_000;
@@ -86,19 +82,25 @@ function writeCloudInstanceBuffers(
     if (!cloud) continue;
     const height = cloud.topM - cloud.baseM;
     const at = index * 16;
-    matrices[at] = cloud.radiusXM * 2;
-    matrices[at + 5] = height;
-    matrices[at + 10] = cloud.radiusZM * 2;
-    matrices[at + 12] = cloud.frameX;
-    matrices[at + 13] = cloud.baseM + height / 2;
-    matrices[at + 14] = cloud.frameZ;
-    matrices[at + 15] = 1;
+    [matrices[at], matrices[at + 5], matrices[at + 10]] = [
+      cloud.radiusXM * 2,
+      height,
+      cloud.radiusZM * 2,
+    ];
+    [matrices[at + 12], matrices[at + 13], matrices[at + 14], matrices[at + 15]] = [
+      cloud.frameX,
+      cloud.baseM + height / 2,
+      cloud.frameZ,
+      1,
+    ];
     const look = CLOUDS.LOOK[cloud.layer];
     const dAt = index * 4;
-    data[dAt] = cloud.seed;
-    data[dAt + 1] = cloud.life * look.density;
-    data[dAt + 2] = cloudCharge(cloud);
-    data[dAt + 3] = look.flatness;
+    [data[dAt], data[dAt + 1], data[dAt + 2], data[dAt + 3]] = [
+      cloud.seed,
+      cloud.life * look.density,
+      cloudCharge(cloud),
+      look.flatness,
+    ];
   }
 }
 
@@ -113,19 +115,11 @@ export function cloudInstanceBuffers(clouds: readonly WorldCloud[]): {
   return { matrices, data };
 }
 
-function sortFarthestFirstInPlace(
-  clouds: WorldCloud[],
-  frameX: number,
-  frameZ: number,
-): WorldCloud[] {
-  clouds.sort((a, b) => {
-    const adx = a.frameX - frameX;
-    const adz = a.frameZ - frameZ;
-    const bdx = b.frameX - frameX;
-    const bdz = b.frameZ - frameZ;
-    return bdx * bdx + bdz * bdz - (adx * adx + adz * adz);
-  });
-  return clouds;
+function sortFarthestFirstInPlace(clouds: WorldCloud[], fx: number, fz: number): WorldCloud[] {
+  return clouds.sort(
+    (a, b) =>
+      (b.frameX - fx) ** 2 + (b.frameZ - fz) ** 2 - ((a.frameX - fx) ** 2 + (a.frameZ - fz) ** 2),
+  );
 }
 
 /** Ordena da mais longe para a mais perto, para a transparência das caixas somar certo. */
@@ -144,6 +138,22 @@ interface CloudBufferPool {
   count: number;
 }
 
+function writeSigSlot(sig: Int32Array, idx: number, value: number): boolean {
+  if (sig[idx] === value) return false;
+  sig[idx] = value;
+  return true;
+}
+
+function writeCloudSigRow(sig: Int32Array, at: number, cloud: WorldCloud): boolean {
+  let dirty = writeSigSlot(sig, at, Math.round(cloud.seed * CLOUD_SEED_SCALE));
+  dirty = writeSigSlot(sig, at + 1, Math.round(cloud.frameX)) || dirty;
+  dirty = writeSigSlot(sig, at + 2, Math.round(cloud.frameZ)) || dirty;
+  dirty = writeSigSlot(sig, at + 3, Math.round(cloud.life * CLOUD_LIFE_SCALE)) || dirty;
+  dirty = writeSigSlot(sig, at + 4, CLOUD_LAYER_CODE[cloud.layer]) || dirty;
+  dirty = writeSigSlot(sig, at + 5, Math.round(cloud.radiusXM + cloud.radiusZM)) || dirty;
+  return writeSigSlot(sig, at + 6, Math.round(cloud.topM - cloud.baseM)) || dirty;
+}
+
 function syncSignatureAndDirty(pool: CloudBufferPool, clouds: readonly WorldCloud[]): boolean {
   const needed = clouds.length * CLOUD_SIGNATURE_STRIDE;
   let dirty = clouds.length !== pool.count;
@@ -154,22 +164,7 @@ function syncSignatureAndDirty(pool: CloudBufferPool, clouds: readonly WorldClou
   const sig = pool.signature;
   for (let i = 0; i < clouds.length; i += 1) {
     const cloud = clouds[i];
-    if (!cloud) continue;
-    const at = i * CLOUD_SIGNATURE_STRIDE;
-    const values = [
-      Math.round(cloud.seed * CLOUD_SEED_SCALE),
-      Math.round(cloud.frameX),
-      Math.round(cloud.frameZ),
-      Math.round(cloud.life * CLOUD_LIFE_SCALE),
-      CLOUD_LAYER_CODE[cloud.layer],
-      Math.round(cloud.radiusXM + cloud.radiusZM),
-      Math.round(cloud.topM - cloud.baseM),
-    ];
-    for (let k = 0; k < CLOUD_SIGNATURE_STRIDE; k += 1) {
-      if (sig[at + k] === values[k]) continue;
-      dirty = true;
-      sig[at + k] = values[k] ?? 0;
-    }
+    if (cloud && writeCloudSigRow(sig, i * CLOUD_SIGNATURE_STRIDE, cloud)) dirty = true;
   }
   pool.count = clouds.length;
   return dirty;
@@ -215,11 +210,9 @@ export interface WorldClouds {
 
 function coverChanged(a: CloudCover | null, b: CloudCover): boolean {
   if (!a) return true;
-  const step = CLOUDS.COVER_STEP;
+  const s = CLOUDS.COVER_STEP;
   return (
-    Math.abs(a.low - b.low) > step ||
-    Math.abs(a.mid - b.mid) > step ||
-    Math.abs(a.high - b.high) > step
+    Math.abs(a.low - b.low) > s || Math.abs(a.mid - b.mid) > s || Math.abs(a.high - b.high) > s
   );
 }
 
@@ -265,6 +258,20 @@ function createCloudBufferPool(): CloudBufferPool {
   };
 }
 
+function createCloudEyeSync(scene: Scene, material: ShaderMaterial) {
+  const curve = new Vector4();
+  const camera = new Vector3();
+  const last = { x: Number.NaN, y: Number.NaN, z: Number.NaN };
+  return (eye: Vector3): void => {
+    if (eye.x === last.x && eye.y === last.y && eye.z === last.z) return;
+    last.x = eye.x;
+    last.y = eye.y;
+    last.z = eye.z;
+    updateShaderPlanetCurve(scene, material, curve);
+    material.setVector3('cameraPos', camera.copyFrom(eye));
+  };
+}
+
 export function createWorldClouds(
   scene: Scene,
   tier: HardwareTier,
@@ -281,13 +288,7 @@ export function createWorldClouds(
   mesh.thinInstanceSetBuffer('cloudData', pool.data, 4, false);
   mesh.thinInstanceCount = 0;
   const drift = new Vector2();
-  const curve = new Vector4();
-  const camera = new Vector3();
-  material.onBindObservable.add(() => {
-    updateShaderPlanetCurve(scene, material, curve);
-    const eye = scene.activeCamera?.globalPosition;
-    if (eye) material.setVector3('cameraPos', camera.copyFrom(eye));
-  });
+  const syncEye = createCloudEyeSync(scene, material);
   let lastRefreshMs = Number.NEGATIVE_INFINITY;
   let hasCover = false;
   const lastCover = { low: 0, mid: 0, high: 0 };
@@ -299,6 +300,7 @@ export function createWorldClouds(
       return precipitationShareAt(current, eye.x - offset.x, eye.z - offset.z, eye.y);
     },
     update: ({ eye, nowMs, cover, flash, shade = 0, rain = 0 }) => {
+      syncEye(eye);
       const offset = cloudDriftAt(nowMs);
       material.setVector2('cloudDrift', drift.set(offset.x, offset.z));
       material.setFloat('flash', flash).setFloat('deckShade', shade).setFloat('rainShade', rain);
@@ -310,9 +312,7 @@ export function createWorldClouds(
       }
       lastRefreshMs = nowMs;
       hasCover = true;
-      lastCover.low = cover.low;
-      lastCover.mid = cover.mid;
-      lastCover.high = cover.high;
+      [lastCover.low, lastCover.mid, lastCover.high] = [cover.low, cover.mid, cover.high];
       const clouds = sortFarthestFirstInPlace(
         cloudsInRegion({ centerX: eye.x, centerZ: eye.z, timeMs: nowMs, cover: puffCover(cover) }),
         eye.x - offset.x,

@@ -35,9 +35,14 @@ export class AtmosphereFogState {
   );
   /** Shaders próprios que já guardam as referências. */
   readonly fed = new WeakSet<ShaderMaterial>();
+  version = 0;
 
   private write(name: FogName, v: FogVec4): void {
-    this.values.get(name)?.set(v[0], v[1], v[2], v[3]);
+    const target = this.values.get(name);
+    if (!target) return;
+    if (target.x === v[0] && target.y === v[1] && target.z === v[2] && target.w === v[3]) return;
+    target.set(v[0], v[1], v[2], v[3]);
+    this.version += 1;
   }
 
   setCamera(camera: FogVec4): void {
@@ -89,6 +94,9 @@ const PBR_INJECTION_WGSL = [
 
 export class AtmosphereFogPlugin extends MaterialPluginBase {
   private readonly pbr: boolean;
+  private lastUbo: UniformBuffer | null = null;
+  private lastBuffer: unknown = null;
+  private lastVersion = -1;
 
   constructor(
     material: Material,
@@ -122,6 +130,13 @@ export class AtmosphereFogPlugin extends MaterialPluginBase {
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    if (sameUbo && this.lastVersion === this.state.version) return;
+    this.lastUbo = uniformBuffer;
+    this.lastBuffer = currentBuffer;
+    this.lastVersion = this.state.version;
     for (const [name, v] of this.state.values) uniformBuffer.updateFloat4(name, v.x, v.y, v.z, v.w);
   }
 

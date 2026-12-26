@@ -2,8 +2,9 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Scene } from '@babylonjs/core/scene';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atmosphereFogCamera, atmosphereFogUniforms } from './world-atmosphere-fog.model';
 import {
   AtmosphereFogPlugin,
@@ -82,5 +83,31 @@ describe('névoa da atmosfera nos materiais (MEL-69)', () => {
       }),
     );
     expect(state.values.get('atmoExtR')?.w).toBeGreaterThan(0);
+  });
+
+  it('evita reenviar UBO quando câmera e ar não mudaram (MEL-90)', () => {
+    const world = scene();
+    const state = enableAtmosphereFog(world);
+    const material = new StandardMaterial('fog-cache', world);
+    const plugin = material.pluginManager?.getPlugin<AtmosphereFogPlugin>('AtmosphereFog');
+    const buffer = {};
+    const updateFloat4 = vi.fn();
+    const ubo = {
+      useUbo: true,
+      getBuffer: () => buffer,
+      updateFloat4,
+    } as unknown as UniformBuffer;
+    plugin?.bindForSubMesh(ubo);
+    expect(updateFloat4).toHaveBeenCalledTimes(ATMOSPHERE_FOG_UNIFORMS.length);
+    updateFloat4.mockClear();
+    plugin?.bindForSubMesh(ubo);
+    expect(updateFloat4).not.toHaveBeenCalled();
+    state.setCamera(atmosphereFogCamera(1, 2, 3));
+    plugin?.bindForSubMesh(ubo);
+    expect(updateFloat4).toHaveBeenCalledTimes(ATMOSPHERE_FOG_UNIFORMS.length);
+    updateFloat4.mockClear();
+    state.setCamera(atmosphereFogCamera(1, 2, 3));
+    plugin?.bindForSubMesh(ubo);
+    expect(updateFloat4).not.toHaveBeenCalled();
   });
 });

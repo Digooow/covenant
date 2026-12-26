@@ -22,7 +22,8 @@ export function worldEngineSettings(
   coarsePointer: boolean,
 ): WorldEngineSettings {
   return {
-    antialias: tier !== 'lite',
+    // No balanced/ultra o DefaultRenderingPipeline já aplica MSAA 2x/4x no target próprio (MEL-91).
+    antialias: false,
     powerPreference: !coarsePointer && tier !== 'lite' ? 'high-performance' : 'default',
   };
 }

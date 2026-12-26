@@ -22,6 +22,7 @@ import {
   createCameraUniformCache,
   createSceneFogCache,
   grassWindVersions,
+  isGrassWindMoving,
   stepGrassWind,
 } from './world-wind.model';
 
@@ -41,16 +42,28 @@ export const FOLIAGE_WIND = foliageData.wind;
 /** Variante do shader das árvores procedurais: casca e cards com dados na cor do vértice. */
 export const CARDS_DEFINE = '#define CARDS';
 export const OPAQUE_FAR_DEFINE = '#define OPAQUE_FAR';
+/** Cachos de folhas virados para a câmera sobre a copa do modelo (ver `world-leaf-shell`). */
+export const SHELL_DEFINE = '#define SHELL';
 export type FoliageMaterialFlags =
-  boolean | { readonly cards?: boolean; readonly opaqueFar?: boolean };
+  boolean | { readonly cards?: boolean; readonly opaqueFar?: boolean; readonly shell?: boolean };
 
 function resolveFoliageFlags(flags: FoliageMaterialFlags): {
   readonly cards: boolean;
   readonly opaqueFar: boolean;
+  readonly shell: boolean;
 } {
   return typeof flags === 'boolean'
-    ? { cards: flags, opaqueFar: false }
-    : { cards: flags.cards === true, opaqueFar: flags.opaqueFar === true };
+    ? { cards: flags, opaqueFar: false, shell: false }
+    : {
+        cards: flags.cards === true,
+        opaqueFar: flags.opaqueFar === true,
+        shell: flags.shell === true,
+      };
+}
+
+function foliageAttributes(cards: boolean, shell: boolean): string[] {
+  if (shell) return ['position', 'normal', 'uv', 'uv2'];
+  return cards ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'];
 }
 const NO_DISTANCE_FADE = new Vector2(1_000_000, 1_000_010);
 const NEUTRAL_PALETTE: FoliagePalette = FOLIAGE_PALETTES.neutral;
@@ -65,15 +78,16 @@ export function createFoliageMaterial(
   detail = 0,
   flags: FoliageMaterialFlags = false,
 ): ShaderMaterial {
-  const { cards, opaqueFar } = resolveFoliageFlags(flags);
+  const { cards, opaqueFar, shell } = resolveFoliageFlags(flags);
   const defines: string[] = [];
   if (cards) defines.push(CARDS_DEFINE);
   if (opaqueFar) defines.push(OPAQUE_FAR_DEFINE);
+  if (shell) defines.push(SHELL_DEFINE);
   ensureFoliageShaderRegistered();
   const material = new ShaderMaterial(name, scene, FOLIAGE_SHADER_NAME, {
-    attributes: cards ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'],
+    attributes: foliageAttributes(cards, shell),
     uniforms: foliageData.uniforms,
-    samplers: ['leafTexture'],
+    samplers: shell ? ['leafTexture', 'tintTexture'] : ['leafTexture'],
     defines,
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
@@ -113,12 +127,14 @@ export function createFoliageMaterial(
 
 interface FoliageTickerEntry {
   readonly material: ShaderMaterial;
+  readonly hasCards: boolean;
   needsSync: boolean;
   windVersion: number;
 }
 
 interface FoliageTickerCtx {
   elapsedSec: number;
+  windMoving: boolean;
   eye: Vector3 | null;
   focus: Vector3 | null;
   readonly curveScratch: Vector4;
@@ -169,9 +185,17 @@ function updateCameraCache(
   }
 }
 
+function shouldTickFoliageTime(
+  entry: FoliageTickerEntry,
+  ctx: FoliageTickerCtx,
+  force: boolean,
+): boolean {
+  return force || entry.hasCards || ctx.windMoving;
+}
+
 function syncFoliageEntry(scene: Scene, entry: FoliageTickerEntry, ctx: FoliageTickerCtx): void {
   const force = entry.needsSync;
-  entry.material.setFloat('time', ctx.elapsedSec);
+  if (shouldTickFoliageTime(entry, ctx, force)) entry.material.setFloat('time', ctx.elapsedSec);
   if (force || entry.windVersion !== ctx.windVersion) {
     applyGrassWind(scene, entry.material, { wind: true, actors: false });
     entry.windVersion = ctx.windVersion;
@@ -197,6 +221,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     const camCache = createCameraUniformCache();
     const ctx: FoliageTickerCtx = {
       elapsedSec: 0,
+      windMoving: false,
       eye: null,
       focus: null,
       curveScratch: new Vector4(),
@@ -217,6 +242,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
       if (fogDensity !== null) ctx.appliedFogDensity = fogDensity;
       stepGrassWind(scene, Date.now());
       ctx.elapsedSec = (performance.now() - startedAt) / 1000;
+      ctx.windMoving = isGrassWindMoving(scene);
       ctx.eye = eye;
       ctx.focus = focus;
       ctx.fogDirty = fogDensity !== null;
@@ -226,7 +252,8 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     ticker = created;
     FOLIAGE_TICKERS.set(scene, ticker);
   }
-  const entry: FoliageTickerEntry = { material, needsSync: true, windVersion: -1 };
+  const hasCards = Boolean(material.options.defines?.includes(CARDS_DEFINE));
+  const entry: FoliageTickerEntry = { material, hasCards, needsSync: true, windVersion: -1 };
   ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
     const active = FOLIAGE_TICKERS.get(scene);

@@ -203,7 +203,7 @@ describe('world-scenery-batcher.view', () => {
     engine.dispose();
   });
 
-  it('culls distant micro-props beyond 140 m while keeping trees rendered', () => {
+  it('culls only tiny ground props far away (on the ground) while keeping trees rendered', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const batcher = createWorldSceneryBatcher({
@@ -218,13 +218,13 @@ describe('world-scenery-batcher.view', () => {
       { cx: 4, cz: 0 },
       [
         { ...ROCK, kind: 'pebbles', x: 200, z: 0 },
-        { ...ROCK, kind: 'flowers', x: 200, z: 10 },
-        { ...ROCK, kind: 'tree', x: 200, z: 20 },
+        { ...ROCK, kind: 'flowers', x: 260, z: 10 },
+        { ...ROCK, kind: 'tree', x: 260, z: 20 },
       ],
       false,
     );
     batcher.flush(8);
-    // Só a árvore (tronco + copa nos primitivos) entra além de 140 m.
+    // Pedrinhas saem além de ~140 m e flores além de ~200 m; a árvore (tronco + copa) fica.
     expect(drawnRocks(scene)).toBe(2);
     scene.dispose();
     engine.dispose();
@@ -257,7 +257,7 @@ describe('world-scenery-batcher.view', () => {
     engine.dispose();
   });
 
-  it('culls distant understory fern/bush in 3D flight and casts shadows via hidden -far proxy', () => {
+  it('keeps trees, ferns and bushes below when flying high; shadow proxy leaves with altitude', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const close = CreateBox('close-sh', { height: 10 }, scene);
@@ -296,11 +296,39 @@ describe('world-scenery-batcher.view', () => {
       far.getVertexBuffer('position')?.getBuffer(),
     );
 
-    // Subindo a 210 m: samambaia e arbusto somem sob as copas e o shadow proxy também sai.
+    // Subindo a 210 m: a distância é medida no chão, então nada troca nem some (pedido do
+    // Rodrigo, 2026-12-26); só o shadow proxy sai, porque a sombra desliga no alto.
     batcher.setFocus(0, 0, false, 210);
     batcher.flush(8);
-    expect(treeXsOf(scene, far).filter((x) => x === 10)).toHaveLength(1);
-    expect(drawnRocks(scene)).toBe(1);
+    expect(treeXsOf(scene, far).filter((x) => x === 10)).toHaveLength(0);
+    expect(treeXsOf(scene, close).filter((x) => x === 10)).toHaveLength(3);
+    expect(drawnRocks(scene)).toBe(3);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('reuses the GPU matrix buffer when rebuilding a region within capacity (MEL-90)', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setFocus(0, 0);
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK, { ...ROCK, x: 12 }], true);
+    batcher.flush(4);
+    const firstBatch = scene.meshes.find(
+      (mesh): mesh is Mesh => mesh instanceof Mesh && mesh.thinInstanceCount === 2,
+    );
+    const firstBuffer = firstBatch?.getVertexBuffer('world0')?.getWrapperBuffer();
+    expect(firstBuffer).toBeDefined();
+
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK, { ...ROCK, x: 14 }, { ...ROCK, x: 16 }], true);
+    batcher.flush(4);
+    expect(firstBatch?.thinInstanceCount).toBe(3);
+    expect(firstBatch?.getVertexBuffer('world0')?.getWrapperBuffer()).toBe(firstBuffer);
     scene.dispose();
     engine.dispose();
   });

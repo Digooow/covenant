@@ -16,6 +16,7 @@ import {
   precipitationVertexData,
 } from './world-precipitation.view';
 import { SKY_EFFECTS, createWorldSkyEffects, fogDensityForVisibility } from './world-sky-effects';
+import { WEATHER_FOG } from './world-weather-fog.model';
 import type { SkyLightState } from './world-sky-light.model';
 import type { SkyWeatherTarget } from './world-sky-weather.state';
 
@@ -83,7 +84,7 @@ describe('efeitos do clima real', () => {
 
   it('só põe neblina com visibilidade real baixa', () => {
     expect(fogDensityForVisibility(24_000)).toBe(0);
-    expect(fogDensityForVisibility(400)).toBeCloseTo(-Math.log(SKY_EFFECTS.FOG_CONTRAST) / 400, 9);
+    expect(fogDensityForVisibility(400)).toBeCloseTo(-Math.log(WEATHER_FOG.CONTRAST) / 400, 9);
   });
 
   it('liga a chuva, a neblina e o clarão do relâmpago', () => {

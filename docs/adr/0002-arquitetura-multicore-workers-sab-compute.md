@@ -6,7 +6,7 @@
 
 ## Contexto
 
-Com a adoção do WebGPU nativo (`ADR-0001`), o mundo `/mundo/explorar` já gerava terreno, horizonte e grama em um pool de Web Workers (`w-1`..`w-6` em `world-gen.pool.ts`), além de `world-water-depth.worker.ts` e `world-atlas-map.worker.ts`. Entretanto, o loop de cada frame ainda concentrava na thread principal:
+Com a adoção do WebGPU nativo (`ADR-0001`), o mundo `/mundo/explorar` já gerava terreno, horizonte e grama em um pool de Web Workers (`w-1`..`w-10` adaptativo em `world-gen.pool.ts`, `MEL-92`), além de `world-terrain-texture.worker.ts`, `world-water-depth.worker.ts` e `world-atlas-map.worker.ts`. Entretanto, o loop de cada frame ainda concentrava na thread principal:
 
 1. **Batching de cenário (`thinInstance`):** seleção de LOD, culling 3D de sub-bosque e montagem de matrizes `Float32Array` para regiões visuais e shadow proxies (`world-scenery-batcher.view.ts`).
 2. **Simulação de atores remotos:** interpolação temporal e encapsulamento toroidal executados no loop principal de render.
@@ -18,21 +18,21 @@ O site já envia `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embed
 
 ## Decisão
 
-Implementar uma arquitetura multi-core incremental em 5 frentes integradas (`MEL-90` a `MEL-94`), preservando o `PhysicsCharacterController` síncrono do herói (menor latência de input), compatibilidade total com WebGL2/CI/SwiftShader e encerramento determinístico de todos os workers (`workerCount === 0` no gate `MEL-29`):
+Implementar uma arquitetura multi-core incremental em 5 frentes integradas (`MEL-94` a `MEL-98`), preservando o `PhysicsCharacterController` síncrono do herói (menor latência de input), compatibilidade total com WebGL2/CI/SwiftShader e encerramento determinístico de todos os workers (`workerCount === 0` no gate `MEL-29`):
 
-1. **`MEL-90` — Pool de Workers de Batching de Cenário (`sb-1`, `sb-2`):**
+1. **`MEL-94` — Pool de Workers de Batching de Cenário (`sb-1`, `sb-2`):**
    - Extrair lógica pura de montagem (`buildRegionBatchBuffers` e `shouldCastShadowProxy`) para `world-scenery-batch.model.ts` (zero imports de Babylon, única fonte de verdade entre worker e fallback síncrono).
    - Replicar `SceneryCatalogSnapshot` e `PackedScenery` uma única vez por chunk para `world-scenery-batch.worker.ts`; em `refocus`, trafegar apenas `chunkIds` e foco, devolvendo `Float32Array` de matrizes via `Transferable` zero-copy.
    - `world-scenery-batcher.view.ts` aplica resultados prontos apenas com `thinInstanceSetBuffer` + `setBoundingInfo`, mantendo `flushSync` para o spawn inicial (`primeSpawnChunk`) e `pendingCount()` restrito a pendências estruturais (`hasAsyncWork()` separado para `canSkipFrame`).
-2. **`MEL-91` — Canal `SharedArrayBuffer` Lock-Free Double-Buffered + Worker de Simulação (`sim-1`):**
+2. **`MEL-95` — Canal `SharedArrayBuffer` Lock-Free Double-Buffered + Worker de Simulação (`sim-1`):**
    - Criar `world-sim-shared.model.ts` com cabeçalho `Int32Array` alinhado, plano de foco local e dois planos `Float32Array` de atores alternados atomicamente via `Atomics.store`/`Atomics.load`/`Atomics.add` (fallback automático para `ArrayBuffer` quando `!crossOriginIsolated`).
    - `world-sim.worker.ts` interpola atores remotos (`RemoteAvatarBuffer` + `nearestImageInto`) em loop de `16 ms` só enquanto houver atores registrados, publicando direto na memória compartilhada sem `postMessage` por frame.
-3. **`MEL-92` — Worker Dedicado de Física Espacial (`phys-1`):**
+3. **`MEL-96` — Worker Dedicado de Física Espacial (`phys-1`):**
    - `world-physics.worker.ts` mantém índice de `heightField` e colisores sólidos compactados (`Float32Array` stride 5) para consultas espaciais em lote (`sampleChunkHeightField` + `resolveSegmentAgainstCircles` de `@covenant/shared`) fora da thread principal.
    - `PhysicsCharacterController` do jogador permanece síncrono para evitar atraso de resposta de controle e manter compatibilidade com o Havok WASM single-threaded oficial (`@babylonjs/havok`).
-4. **`MEL-93` — WebGPU Compute Shader Culling (WGSL):**
+4. **`MEL-97` — WebGPU Compute Shader Culling (WGSL):**
    - `world-gpu-cull.compute.ts` fornece `WORLD_GPU_CULL_WGSL` (`@compute @workgroup_size(64)` testando 6 planos de frustum e distância máxima ao quadrado), `evaluateSpheresAgainstFrustum` (paridade CPU/testes) e `createWorldGpuCuller(engine, maxInstances)` retornando `null` com custo zero fora de WebGPU com `supportComputeShaders`.
-5. **`MEL-94` — Fundação `OffscreenCanvas` Render Worker:**
+5. **`MEL-98` — Fundação `OffscreenCanvas` Render Worker:**
    - `world-offscreen-canvas.model.ts` define detecção segura por opt-in explícito (`?renderWorker=1`, bloqueado em `webdriver`), protocolo discriminado `WorldRenderBridgeCommand`/`WorldRenderBridgeEvent` e codec de input bit-packed compatível com `SharedArrayBuffer`/`ArrayBuffer`.
 6. **Telemetria e zero duplicação:**
    - Extrair `WorkerBusyWindow` (`world-worker-metrics.util.ts`) compartilhado entre `world-gen.pool.ts`, `world-scenery-batch.pool.ts`, `world-sim.client.ts` e `world-physics.client.ts`.

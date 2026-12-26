@@ -27,7 +27,10 @@ import { type CloudVeil, createCloudVeil } from './world-cloud-veil.view';
 /**
  * Camadas grossas de nuvem (pedido do responsável, 26/12): o céu encoberto vira um teto
  * contínuo em cada altura (baixa, média e o cirro alto), com buracos onde a cobertura real não
- * fecha. De baixo se vê a base cinza (escura na chuva); de cima, o topo branco no lugar do chão.
+ * fecha. O plano é só onde o raio entra: o shader percorre a faixa por dentro e cada coluna é
+ * uma lente com altura, topo em rolos, relevo ao sol e sombra (as nuvens tinham largura e
+ * comprimento mas não profundidade). De baixo se vê a base cinza (escura na chuva); de cima, o
+ * topo branco no lugar do chão; de dentro da faixa, num buraco, as paredes em volta.
  * A parte cheia é opaca e desenhada antes de tudo: o teste de profundidade da GPU descarta o
  * chão escondido embaixo dela sem rodar o shader (voo por cima mais leve). As bordas macias vão
  * numa segunda passada transparente. Por dentro, o véu (`world-cloud-veil.view.ts`) fecha a vista.
@@ -44,21 +47,31 @@ export const CLOUD_DECK_VIEW = {
 
 const LAYERS: readonly CloudLayer[] = ['low', 'mid', 'high'];
 
-function registerDeckShader(opaque: boolean): string {
-  const name = `${CLOUD_DECK_VIEW.SHADER}${opaque ? 'Solid' : 'Soft'}`;
-  Effect.ShadersStore[`${name}VertexShader`] ??= deckShaderSource(deckShaders.deckVertex, opaque);
+function registerDeckShader(opaque: boolean, tier: HardwareTier): string {
+  const name = `${CLOUD_DECK_VIEW.SHADER}${opaque ? 'Solid' : 'Soft'}_${tier}`;
+  Effect.ShadersStore[`${name}VertexShader`] ??= deckShaderSource(
+    deckShaders.deckVertex,
+    opaque,
+    tier,
+  );
   Effect.ShadersStore[`${name}FragmentShader`] ??= deckShaderSource(
     deckShaders.deckFragment,
     opaque,
+    tier,
   );
   return name;
 }
 
-function deckMaterial(scene: Scene, layer: CloudLayer, opaque: boolean): ShaderMaterial {
+function deckMaterial(
+  scene: Scene,
+  layer: CloudLayer,
+  opaque: boolean,
+  tier: HardwareTier,
+): ShaderMaterial {
   const material = new ShaderMaterial(
     `world-cloud-deck-${layer}-${opaque ? 'solid' : 'soft'}`,
     scene,
-    registerDeckShader(opaque),
+    registerDeckShader(opaque, tier),
     {
       attributes: ['position'],
       uniforms: ['world', 'viewProjection', 'planetCurve', ...DECK_LIGHT_UNIFORMS],
@@ -76,6 +89,8 @@ function deckMaterial(scene: Scene, layer: CloudLayer, opaque: boolean): ShaderM
 interface DeckLayerMeshes {
   readonly solid: Mesh;
   readonly soft: Mesh;
+  /** Segundo plano macio: com a câmera dentro da faixa, um fica no topo e outro na base. */
+  readonly wall: Mesh;
   readonly shape: Vector4;
   readonly band: Vector4;
 }
@@ -98,7 +113,7 @@ function createLayerMeshes(
     [solid, true],
     [soft, false],
   ] as const) {
-    const material = deckMaterial(scene, layer, opaque);
+    const material = deckMaterial(scene, layer, opaque, tier);
     material.setVector4('deckShape', shape);
     material.setVector4('deckBand', band);
     mesh.material = material;
@@ -106,8 +121,10 @@ function createLayerMeshes(
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.isVisible = false;
   }
+  const wall = soft.clone(`world-cloud-deck-${layer}-wall`);
+  wall.isVisible = false;
   markWorldOccluder(solid);
-  return { solid, soft, shape, band };
+  return { solid, soft, wall, shape, band };
 }
 
 export interface CloudDecksFrame {
@@ -128,9 +145,16 @@ export interface WorldCloudDecks {
   readonly dispose: () => void;
 }
 
-/** Lado da camada que a câmera vê: base (de baixo), topo (de cima) ou nenhum (dentro). */
-function deckSide(deck: CloudDeck | undefined, eyeY: number): 'base' | 'top' | null {
-  if (!deck || (eyeY > deck.baseM && eyeY < deck.topM)) return null;
+/**
+ * Lado da camada que a câmera vê: base (de baixo), topo (de cima) ou a faixa (a câmera está
+ * na altura da camada; dentro da nuvem o véu fecha a vista, num buraco se veem as paredes).
+ */
+export function deckSide(
+  deck: CloudDeck | undefined,
+  eyeY: number,
+): 'base' | 'top' | 'band' | null {
+  if (!deck) return null;
+  if (eyeY > deck.baseM && eyeY < deck.topM) return 'band';
   if (eyeY >= deck.topM) return 'top';
   return deck.coverage >= CLOUD_DECK_VIEW.UNDERSIDE_MIN_COVERAGE ? 'base' : null;
 }
@@ -138,11 +162,13 @@ function deckSide(deck: CloudDeck | undefined, eyeY: number): 'base' | 'top' | n
 function placeLayer(meshes: DeckLayerMeshes, deck: CloudDeck | undefined, eye: Vector3): void {
   const side = deckSide(deck, eye.y);
   meshes.soft.isVisible = side !== null;
-  meshes.solid.isVisible = side !== null && (deck?.opacity ?? 0) >= 1;
+  meshes.wall.isVisible = side === 'band';
+  meshes.solid.isVisible = (side === 'top' || side === 'base') && (deck?.opacity ?? 0) >= 1;
   if (!deck || side === null) return;
   const y = side === 'top' ? deck.topM : deck.baseM;
   meshes.solid.position.set(eye.x, y, eye.z);
   meshes.soft.position.set(eye.x, y, eye.z);
+  meshes.wall.position.set(eye.x, deck.topM, eye.z);
   deckShapeOf(deck, meshes.shape);
   meshes.band.set(deck.baseM, deck.topM, deck.darkness, side === 'top' ? 1 : 0);
 }
@@ -161,22 +187,21 @@ export function createWorldCloudDecks(
   const layers = new Map(
     LAYERS.map((layer) => [layer, createLayerMeshes(scene, layer, radiusM, tier)]),
   );
-  const veil: CloudVeil = createCloudVeil(scene);
+  const veil: CloudVeil = createCloudVeil(scene, tier);
   const drift = new Vector2();
+  const deckMaterials: readonly ShaderMaterial[] = [
+    ...[...layers.values()].flatMap((m) => [m.solid.material, m.soft.material]),
+    ...veil.materials,
+  ].filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);
   let decks: CloudDeck[] = [];
   let above = 0;
   let inside = 0;
-  const allMaterials = (): ShaderMaterial[] =>
-    [
-      ...[...layers.values()].flatMap((m) => [m.solid.material, m.soft.material]),
-      ...veil.materials,
-    ].filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);
   return {
     update: ({ eye, nowMs, cover, storm, flash }) => {
       decks = cloudDecksFor(cover, storm);
       const offset = cloudDriftAt(nowMs);
       drift.set(offset.x, offset.z);
-      for (const material of allMaterials()) {
+      for (const material of deckMaterials) {
         material.setVector2('cloudDrift', drift);
         material.setFloat('flash', flash);
         material.setVector3('cameraPos', eye);
@@ -197,6 +222,7 @@ export function createWorldCloudDecks(
     inside: () => inside,
     dispose: () => {
       for (const meshes of layers.values()) {
+        meshes.wall.dispose();
         meshes.soft.dispose(false, true);
         meshes.solid.dispose(false, true);
       }

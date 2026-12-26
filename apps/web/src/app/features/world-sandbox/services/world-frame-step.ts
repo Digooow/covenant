@@ -27,6 +27,8 @@ import {
 } from './chibi-locomotion.model';
 import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { WorldFollowMotion } from './world-chunk-streamer.model';
 import type { WorldStreamerPerfStats } from './world-chunk-streamer';
 import type { WorldGenWorkerStat } from './world-gen.pool';
 import {
@@ -56,7 +58,13 @@ export interface WorldGround {
   readonly warmTargets?: () => ShaderWarmTarget[];
   /** Monta já o pedaço (malha + colisor) sob um ponto, para um pouso longe não cair no vazio. */
   readonly primeAt?: (x: number, z: number) => void;
-  readonly follow: (x: number, z: number, skipSceneryColliders?: boolean) => void;
+  readonly follow: (
+    x: number,
+    z: number,
+    skipSceneryColliders?: boolean,
+    motion?: WorldFollowMotion,
+  ) => void;
+  readonly terrainMaterial?: StandardMaterial;
   /** O que falta em volta do ponto: chão, colisores, horizonte, natureza e grama (com `view`, só o visível). */
   readonly readiness?: (x: number, z: number, view?: WorldViewWedge) => WorldGroundReadiness;
   /** Pedaço do ponto e o anel em volta já montados. */
@@ -207,6 +215,26 @@ function steerOrHold(
   return steerCharacter(parts, playerInput.read(), dtSec, flight);
 }
 
+function followGroundForFrame(
+  ground: WorldGround,
+  frame: LocalAvatarFrame,
+  flight: ReturnType<NonNullable<WorldFrameParts['freeFlight']>['read']> | undefined,
+): number {
+  const skipColliders = flight?.active === true && (flight.noclip || flight.speedMultiplier > 2);
+  const groundY = ground.sampleHeight?.(frame.position.x, frame.position.z);
+  const altitudeAboveGroundM =
+    groundY !== null && groundY !== undefined
+      ? Math.max(0, frame.position.y - groundY)
+      : frame.position.y;
+  const start = performance.now();
+  ground.follow(frame.position.x, frame.position.z, skipColliders, {
+    flying: flight?.active === true,
+    speedMps: Math.hypot(frame.velocity.x, frame.velocity.z),
+    altitudeAboveGroundM,
+  });
+  return performance.now() - start;
+}
+
 export function bindWorldFrameStep(
   parts: WorldFrameParts,
   playerInput: WorldFrameInput,
@@ -237,10 +265,7 @@ export function bindWorldFrameStep(
     followCamera.follow(avatar.root.position, dtSec);
     const view = followCamera.camera;
     parts.heroXray?.update(avatar.root, view.radius * Math.cos(view.beta));
-    const skipColliders = flight?.active === true && (flight.noclip || flight.speedMultiplier > 2);
-    const groundStart = performance.now();
-    ground.follow(frame.position.x, frame.position.z, skipColliders);
-    const groundMs = performance.now() - groundStart;
+    const groundMs = followGroundForFrame(ground, frame, flight);
     shadows.follow(frame.position.x, frame.position.y, frame.position.z);
     const nearby = exchangeWithPeers(
       sync,

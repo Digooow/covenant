@@ -5,6 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { describe, expect, it } from 'vitest';
 import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
 import type { NatureKit, NatureKitTemplates } from './world-nature-kit.util';
+import { packScenery } from './world-scenery-pack.model';
 import { SCENERY_KINDS, type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 import { createSceneryTemplates } from './world-scenery.view';
 
@@ -222,6 +223,31 @@ describe('world-scenery-batcher.view', () => {
     batcher.flush(8);
     // Só a árvore (tronco + copa nos primitivos) entra além de 140 m.
     expect(drawnRocks(scene)).toBe(2);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('accepts PackedScenery directly, skips refocus in fast flight, and flushes closest region first', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setFocus(0, 0);
+    const packed = packScenery([
+      { ...ROCK, kind: 'tree', x: 700, z: 0 },
+      { ...ROCK, kind: 'pebbles', x: 10, z: 0 },
+    ]);
+    batcher.setChunk('10:0', { cx: 10, cz: 0 }, packed, false);
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK], false);
+    expect(batcher.flush(1)).toBe(1);
+    expect(batcher.isChunkDrawn('0:0')).toBe(true);
+    expect(batcher.isChunkDrawn('10:0')).toBe(false);
+    expect(batcher.chunkPlacements({ cx: 10, cz: 0 })?.map((p) => p.kind)).toEqual(['tree']);
+    expect(batcher.setFocus(500, 0, true)).toBe(false);
     scene.dispose();
     engine.dispose();
   });

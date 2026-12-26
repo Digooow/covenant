@@ -142,3 +142,42 @@ export function unsettledFarTiles(
   }
   return result;
 }
+
+const MASK_COALESCE_MS = 140;
+
+/** Fila de ladrilhos sujos com coalescência para tiles que já têm malha cobrindo o chão. */
+export class DirtyFarQueue {
+  private readonly dirty = new Set<string>();
+  private readonly readyAt = new Map<string, number>();
+
+  get size(): number {
+    return this.dirty.size;
+  }
+
+  mark(id: string, hasMesh: boolean): void {
+    this.dirty.add(id);
+    if (!hasMesh) {
+      this.readyAt.delete(id);
+      return;
+    }
+    if (!this.readyAt.has(id)) this.readyAt.set(id, performance.now() + MASK_COALESCE_MS);
+  }
+
+  delete(id: string): void {
+    this.dirty.delete(id);
+    this.readyAt.delete(id);
+  }
+
+  clear(): void {
+    this.dirty.clear();
+    this.readyAt.clear();
+  }
+
+  entries(): Iterable<string> {
+    return this.dirty;
+  }
+
+  isDue(id: string, hasMesh: boolean, nowMs: number): boolean {
+    return !hasMesh || (this.readyAt.get(id) ?? 0) <= nowMs;
+  }
+}

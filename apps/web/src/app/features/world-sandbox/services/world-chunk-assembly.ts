@@ -1,9 +1,5 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
-import { PhysicsShapeHeightField } from '@babylonjs/core/Physics/v2/physicsShape';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, type WorldVector3, worldPeriod, wrapIndex } from '@covenant/shared';
 import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
@@ -25,10 +21,18 @@ import { withBorderSkirts } from './world-far-terrain.model';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 import type { NatureKit } from './world-nature-kit.view';
 import { buildSpawnPlaza } from './world-plaza.view';
-import { WORLD_STATIC_BODY, buildSceneryColliders } from './world-scenery-colliders';
-import { footprintLookupFor } from './world-scenery-footprint.view';
-import { type SceneryPlacement, generateChunkScenery } from './world-scenery.model';
-import { type PackedScenery, unpackScenery } from './world-scenery-pack.model';
+import { buildSceneryColliders, createHeightFieldCollider } from './world-scenery-colliders';
+import { SOLID_SCENERY_SHAPES, footprintLookupFor } from './world-scenery-footprint.view';
+import {
+  type SceneryKind,
+  type SceneryPlacement,
+  generateChunkScenery,
+} from './world-scenery.model';
+import {
+  type PackedScenery,
+  extractPackedPlacements,
+  packScenery,
+} from './world-scenery-pack.model';
 import type { SceneryTemplates, ShadowCaster, ShadowRemover } from './world-scenery.view';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
 import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
@@ -54,10 +58,20 @@ export interface LoadedChunk {
   readonly key: ChunkKey;
   readonly ground: readonly IDisposable[];
   readonly heightField: ChunkHeightField;
-  readonly placements: readonly SceneryPlacement[];
+  readonly packed: PackedScenery;
+  solidPlacements?: readonly SceneryPlacement[];
   colliders: readonly IDisposable[];
   nearActive: boolean;
   hasSceneryColliders?: boolean;
+}
+
+function isSolidSceneryKind(kind: SceneryKind): boolean {
+  return SOLID_SCENERY_SHAPES[kind] !== undefined;
+}
+
+function solidPlacementsOf(chunk: LoadedChunk): readonly SceneryPlacement[] {
+  chunk.solidPlacements ??= extractPackedPlacements(chunk.packed, isSolidSceneryKind);
+  return chunk.solidPlacements;
 }
 
 export interface ReadyChunkPayload {
@@ -67,27 +81,6 @@ export interface ReadyChunkPayload {
   readonly heightField: ChunkHeightField;
   readonly scenery: readonly SceneryPlacement[];
   readonly packedScenery?: PackedScenery;
-}
-
-function createHeightFieldCollider(scene: Scene, hf: ChunkHeightField): IDisposable[] {
-  if (!scene.getPhysicsEngine()) return [];
-  const shape = new PhysicsShapeHeightField(
-    hf.sizeX,
-    hf.sizeZ,
-    hf.samples,
-    hf.samples,
-    hf.heights,
-    scene,
-  );
-  shape.material = {
-    friction: WORLD_STATIC_BODY.friction,
-    restitution: WORLD_STATIC_BODY.restitution,
-  };
-  const anchor = new TransformNode(`world-hf-${hf.originX}:${hf.originZ}`, scene);
-  anchor.position.set(hf.originX + hf.sizeX / 2, 0, hf.originZ + hf.sizeZ / 2);
-  const body = new PhysicsBody(anchor, PhysicsMotionType.STATIC, false, scene);
-  body.shape = shape;
-  return [body, shape, anchor];
 }
 
 function plazaOriginFor(context: StreamerContext, key: ChunkKey): WorldVector3 | null {
@@ -145,13 +138,18 @@ export function assembleChunkOnMainThread(
     const plaza = plazaOrigin
       ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast, context.removeShadow)
       : [];
-    const placements = payload.packedScenery
-      ? unpackScenery(payload.packedScenery)
-      : payload.scenery;
-    batcher.setChunk(payload.id, payload.key, placements, options.near);
+    const packed = payload.packedScenery ?? packScenery(payload.scenery);
+    batcher.setChunk(payload.id, payload.key, packed, options.near);
     let colliders: IDisposable[] = [];
+    let solidPlacements: readonly SceneryPlacement[] | undefined;
     if (options.near && options.attachNow) {
-      const attached = attachChunkColliders(context, payload.key, payload.heightField, placements);
+      solidPlacements = extractPackedPlacements(packed, isSolidSceneryKind);
+      const attached = attachChunkColliders(
+        context,
+        payload.key,
+        payload.heightField,
+        solidPlacements,
+      );
       colliders = attached.colliders;
       colliderMs = attached.colliderMs;
     }
@@ -159,7 +157,8 @@ export function assembleChunkOnMainThread(
       key: payload.key,
       ground: [...plaza, mesh],
       heightField: payload.heightField,
-      placements,
+      packed,
+      solidPlacements,
       colliders,
       nearActive: options.near && options.attachNow,
       hasSceneryColliders: options.near && options.attachNow,
@@ -204,7 +203,7 @@ function updateChunkNear(
     opts.context,
     chunk.key,
     chunk.heightField,
-    chunk.placements,
+    solidPlacementsOf(chunk),
     opts.skipSceneryColliders,
   );
   chunk.colliders = attached.colliders;

@@ -197,16 +197,18 @@ export interface TemplateAccumulator {
 
 function pushInstance(
   bucket: TemplateAccumulator,
-  pos: readonly [number, number, number],
-  scale: readonly [number, number, number],
+  px: number,
+  py: number,
+  pz: number,
+  scale: number,
+  squashY: number,
   yawRad: number,
 ): void {
   const c = Math.cos(yawRad);
   const s = Math.sin(yawRad);
-  const [sx, sy, sz] = scale;
-  const [px, py, pz] = pos;
-  bucket.matrices.pushTransformY(px, py, pz, c, s, sx, sy);
-  const padXZ = bucket.bounds.radiusXZ * Math.max(sx, sz);
+  const sy = scale * squashY;
+  bucket.matrices.pushTransformY(px, py, pz, c, s, scale, sy);
+  const padXZ = bucket.bounds.radiusXZ * scale;
   const loY = py + bucket.bounds.minY * sy;
   const hiY = py + bucket.bounds.maxY * sy;
   if (px - padXZ < bucket.minX) bucket.minX = px - padXZ;
@@ -253,37 +255,38 @@ export function accumulatePlacement(
   placement: SceneryPlacement,
   level: PlacementLevel,
 ): void {
+  const scale = placement.scale;
   if (context.nature) {
     const catalog = natureCatalogFor(context.nature, level.detail);
     const template = pick(catalog[placement.kind], placement.variant);
     const bucket = bucketFor(buckets, template, NATURE_SHADOW_KINDS.has(placement.kind));
-    pushInstance(
-      bucket,
-      [placement.x, placement.y, placement.z],
-      [placement.scale, placement.scale, placement.scale],
-      placement.yawRad,
-    );
+    pushInstance(bucket, placement.x, placement.y, placement.z, scale, 1, placement.yawRad);
     return;
   }
   const { templates } = context;
   if (placement.kind === 'tree' || placement.kind === 'pine' || placement.kind === 'deadTree') {
-    const trunkY =
-      placement.y + (TREE_SHAPE.TRUNK_HEIGHT_M * placement.scale) / 2 - TREE_SHAPE.TRUNK_SINK_M;
+    const trunkY = placement.y + (TREE_SHAPE.TRUNK_HEIGHT_M * scale) / 2 - TREE_SHAPE.TRUNK_SINK_M;
     pushInstance(
       bucketFor(buckets, templates.trunk, true),
-      [placement.x, trunkY, placement.z],
-      [placement.scale, placement.scale, placement.scale],
+      placement.x,
+      trunkY,
+      placement.z,
+      scale,
+      1,
       0,
     );
     const crownY =
       placement.y +
       (TREE_SHAPE.TRUNK_HEIGHT_M * TREE_SHAPE.CROWN_OVERLAP_FACTOR +
         TREE_SHAPE.CROWN_HEIGHT_M / 2) *
-        placement.scale;
+        scale;
     pushInstance(
       bucketFor(buckets, pick(templates.crowns, placement.variant), true),
-      [placement.x, crownY, placement.z],
-      [placement.scale, placement.scale, placement.scale],
+      placement.x,
+      crownY,
+      placement.z,
+      scale,
+      1,
       placement.yawRad,
     );
     return;
@@ -291,8 +294,11 @@ export function accumulatePlacement(
   if (placement.kind === 'rock' || placement.kind === 'boulder') {
     pushInstance(
       bucketFor(buckets, pick(templates.rocks, placement.variant), true),
-      [placement.x, placement.y + ROCK_SHAPE.LIFT_FACTOR * placement.scale, placement.z],
-      [placement.scale, placement.scale * ROCK_SHAPE.SQUASH, placement.scale],
+      placement.x,
+      placement.y + ROCK_SHAPE.LIFT_FACTOR * scale,
+      placement.z,
+      scale,
+      ROCK_SHAPE.SQUASH,
       placement.yawRad,
     );
   }

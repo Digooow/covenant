@@ -1,6 +1,7 @@
 import type { LoadedChunk } from './world-chunk-assembly';
 import type { NatureKit } from './world-nature-kit.util';
 import { refitSceneryColliders } from './world-scenery-collider-refit';
+import { packScenery } from './world-scenery-pack.model';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 function chunk(hasSceneryColliders: boolean): LoadedChunk {
@@ -8,7 +9,7 @@ function chunk(hasSceneryColliders: boolean): LoadedChunk {
     key: { cx: 0, cz: 0 },
     ground: [],
     heightField: {} as LoadedChunk['heightField'],
-    placements: [],
+    packed: packScenery([]),
     colliders: [],
     nearActive: hasSceneryColliders,
     hasSceneryColliders,

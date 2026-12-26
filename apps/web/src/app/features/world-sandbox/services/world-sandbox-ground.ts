@@ -78,11 +78,12 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
       grass: grass.readiness?.(view) ?? { done: 1, total: 1 },
     }),
     isAreaLoaded: streamer.isAreaLoaded,
-    follow: (x, z, skipSceneryColliders) => {
-      streamer.update(x, z, skipSceneryColliders);
-      grass.update(x, z);
+    follow: (x, z, skipSceneryColliders, motion) => {
+      streamer.update(x, z, skipSceneryColliders, motion);
+      grass.update(x, z, motion);
       water.follow(x, z);
     },
+    terrainMaterial: streamer.terrainMaterial,
     perfStats: streamer.perfStats,
     resetPerf: streamer.resetPerf,
     workerStats: pool.workerStats,

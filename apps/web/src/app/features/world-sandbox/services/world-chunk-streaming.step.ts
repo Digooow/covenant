@@ -11,7 +11,11 @@ import {
 } from './world-chunk-assembly';
 import { prefetchAhead, takePrefetched } from './world-chunk-prefetch';
 import { syncRegion } from './world-chunk-region';
-import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.model';
+import {
+  type StreamerState,
+  WORLD_STREAMING,
+  type WorldFollowMotion,
+} from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 
@@ -88,16 +92,27 @@ function enqueueWantedChunks(
   state.enqueuedCenter = center;
 }
 
+function resolveApplyLimit(loadedSize: number, fastFlight: boolean): number {
+  if (loadedSize < WORLD_STREAMING.WARMUP_CHUNKS) return WORLD_STREAMING.WARMUP_APPLIES_PER_FRAME;
+  if (fastFlight) return WORLD_STREAMING.FAST_FLIGHT_BUILDS_PER_FRAME;
+  return WORLD_STREAMING.BUILDS_PER_FRAME;
+}
+
 /** Monta até o limite do quadro os pedaços que os workers já entregaram. */
-function applyPooledChunks(state: StreamerState, center: ChunkKey, startedAt: number): boolean {
-  const applyLimit =
-    state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS
-      ? WORLD_STREAMING.WARMUP_APPLIES_PER_FRAME
-      : WORLD_STREAMING.BUILDS_PER_FRAME;
+function applyPooledChunks(
+  state: StreamerState,
+  center: ChunkKey,
+  startedAt: number,
+  fastFlight: boolean,
+): boolean {
+  const applyLimit = resolveApplyLimit(state.loaded.size, fastFlight);
+  const frameBudgetMs = fastFlight
+    ? WORLD_STREAMING.FAST_FLIGHT_FRAME_BUDGET_MS
+    : WORLD_STREAMING.FRAME_BUDGET_MS;
   const unloadLimit = state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS;
   let appliedAny = false;
   for (let i = 0; i < applyLimit; i += 1) {
-    if (i > 0 && performance.now() - startedAt >= WORLD_STREAMING.FRAME_BUDGET_MS) break;
+    if (i > 0 && performance.now() - startedAt >= frameBudgetMs) break;
     const applied = applyReadyChunk({
       context: state.context,
       batcher: state.batcher,
@@ -120,12 +135,17 @@ function applyChunkStep(
   state: StreamerState,
   center: ChunkKey,
   startedAt: number,
-  flags: { readonly retryDue: boolean; readonly fast: boolean },
+  flags: {
+    readonly retryDue: boolean;
+    readonly prefetch: boolean;
+    readonly fastFlight: boolean;
+    readonly speedMps: number;
+  },
 ): boolean {
   if (state.pool?.isActive()) {
     enqueueWantedChunks(state, center, state.pool, flags.retryDue);
-    if (flags.fast) prefetchAhead(state, center, state.pool);
-    return applyPooledChunks(state, center, startedAt);
+    if (flags.prefetch) prefetchAhead(state, center, state.pool, flags.speedMps);
+    return applyPooledChunks(state, center, startedAt, flags.fastFlight);
   }
   for (const key of state.wantedAround(center)) {
     const id = chunkId(key);
@@ -197,22 +217,38 @@ function syncNearStateIfNeeded(
   return changed;
 }
 
+function resolveStreamingBudget(motion: WorldFollowMotion | undefined, skipColliders: boolean) {
+  const speedMps = motion?.speedMps ?? 0;
+  const isFlying = motion?.flying === true;
+  const fastFlight = isFlying && speedMps >= WORLD_STREAMING.FAST_FLIGHT_SPEED_MPS;
+  return {
+    speedMps,
+    fastFlight,
+    prefetch: isFlying || skipColliders,
+    frameBudgetMs: fastFlight
+      ? WORLD_STREAMING.FAST_FLIGHT_FRAME_BUDGET_MS
+      : WORLD_STREAMING.FRAME_BUDGET_MS,
+    maxUnloads: fastFlight
+      ? WORLD_STREAMING.FAST_FLIGHT_UNLOADS_PER_FRAME
+      : WORLD_STREAMING.UNLOADS_PER_FRAME,
+  };
+}
+
 export function syncChunksAround(
   state: StreamerState,
   x: number,
   z: number,
   skipSceneryColliders = false,
+  motion?: WorldFollowMotion,
 ): void {
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
-  state.batcher.setFocus(x, z);
+  const budget = resolveStreamingBudget(motion, skipSceneryColliders);
+  state.batcher.setFocus(x, z, budget.fastFlight);
   const retryDue = releaseDueChunkRetries(state);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();
-  let didHeavyWork = applyChunkStep(state, center, startedAt, {
-    retryDue,
-    fast: skipSceneryColliders,
-  });
+  let didHeavyWork = applyChunkStep(state, center, startedAt, { retryDue, ...budget });
   const didUnload = unloadDistantChunks({
     loaded: state.loaded,
     pending: state.pending,
@@ -220,14 +256,12 @@ export function syncChunksAround(
     onFarChanged: (key) => state.far.markChunkChanged(key),
     center,
     limitChunks: state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS,
-    maxUnloads: state.pool?.isActive()
-      ? WORLD_STREAMING.UNLOADS_PER_FRAME
-      : Number.POSITIVE_INFINITY,
+    maxUnloads: state.pool?.isActive() ? budget.maxUnloads : Number.POSITIVE_INFINITY,
   });
   if (didUnload) didHeavyWork = true;
   didHeavyWork = syncNearStateIfNeeded(state, center, didHeavyWork, skipSceneryColliders);
-  const hasBudget = () => performance.now() - startedAt < WORLD_STREAMING.FRAME_BUDGET_MS;
-  const remainingBudget = () => WORLD_STREAMING.FRAME_BUDGET_MS - (performance.now() - startedAt);
+  const hasBudget = () => performance.now() - startedAt < budget.frameBudgetMs;
+  const remainingBudget = () => budget.frameBudgetMs - (performance.now() - startedAt);
   const flushed =
     !didHeavyWork || hasBudget()
       ? state.batcher.flush(WORLD_STREAMING.SCENERY_FLUSHES_PER_FRAME, remainingBudget())

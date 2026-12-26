@@ -18,24 +18,40 @@ import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldViewWedge } from './world-view-wedge.model';
 import type { TrunkLookup } from './world-scenery-trunks.util';
 
+/** Contexto de movimento para adaptar prefetch, pausa de grama e orçamento durante o voo. */
+export interface WorldFollowMotion {
+  readonly flying?: boolean;
+  readonly speedMps?: number;
+  readonly altitudeAboveGroundM?: number;
+}
+
 /** Orçamentos e raios do streaming de pedaços do mundo (constantes, tipos e estado). */
 export const WORLD_STREAMING = {
   VIEW_RADIUS_CHUNKS: 2,
   UNLOAD_MARGIN_CHUNKS: 1,
   ACTIVE_PHYSICS_RADIUS_CHUNKS: 1,
   BUILDS_PER_FRAME: 2,
+  FAST_FLIGHT_BUILDS_PER_FRAME: 4,
   WARMUP_CHUNKS: 9,
   WARMUP_APPLIES_PER_FRAME: 2,
   FRAME_BUDGET_MS: 2.5,
+  FAST_FLIGHT_FRAME_BUDGET_MS: 3.5,
+  FAST_FLIGHT_SPEED_MPS: 42,
   SCENERY_FLUSHES_PER_FRAME: 2,
   UNLOADS_PER_FRAME: 2,
+  FAST_FLIGHT_UNLOADS_PER_FRAME: 6,
   /** Espera antes de pedir de novo um pedaço cuja geração falhou no worker. */
   FAILED_CHUNK_RETRY_MS: 5_000,
 } as const;
 
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
-  readonly update: (x: number, z: number, skipSceneryColliders?: boolean) => void;
+  readonly update: (
+    x: number,
+    z: number,
+    skipSceneryColliders?: boolean,
+    motion?: WorldFollowMotion,
+  ) => void;
   /** O que falta em volta do ponto (tela de carregamento); com `view`, só o que está na tela. */
   readonly readiness: (x: number, z: number, view?: WorldViewWedge) => WorldChunkReadiness;
   /** Pedaço do ponto e o anel em volta já montados. */

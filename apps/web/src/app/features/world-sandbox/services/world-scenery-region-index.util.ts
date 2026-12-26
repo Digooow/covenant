@@ -1,12 +1,45 @@
 import type { ChunkKey } from './world-hex-chunk.model';
-import type { SceneryPlacement } from './world-scenery.model';
+import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
+import {
+  type PackedScenery,
+  extractPackedPlacements,
+  isPackedScenery,
+  packScenery,
+} from './world-scenery-pack.model';
+import { TRUNK_OBSTACLE } from './world-scenery-trunks.util';
+
+const MICRO_PROP_CULL_M = 140;
+const MICRO_PROP_KINDS: ReadonlySet<SceneryKind> = new Set([
+  'pebbles',
+  'litter',
+  'flowers',
+  'grass',
+]);
+const TRUNK_CACHE = new WeakMap<PackedScenery, readonly SceneryPlacement[]>();
+
+export function isCulledMicroProp(
+  focus: { readonly x: number; readonly z: number } | null,
+  placement: SceneryPlacement,
+  near: boolean,
+): boolean {
+  if (near || !focus || !MICRO_PROP_KINDS.has(placement.kind)) return false;
+  return Math.hypot(placement.x - focus.x, placement.z - focus.z) > MICRO_PROP_CULL_M;
+}
+
+export function trunksOfPacked(packed: PackedScenery): readonly SceneryPlacement[] {
+  const cached = TRUNK_CACHE.get(packed);
+  if (cached) return cached;
+  const trunks = extractPackedPlacements(packed, (kind) => TRUNK_OBSTACLE[kind] !== undefined);
+  TRUNK_CACHE.set(packed, trunks);
+  return trunks;
+}
 
 const NEAR_REGION_SPAN_CHUNKS = 2;
 const FAR_REGION_SPAN_CHUNKS = 3;
 
 export interface StoredChunkScenery {
   readonly key: ChunkKey;
-  readonly placements: readonly SceneryPlacement[];
+  readonly packed: PackedScenery;
   near: boolean;
   regionKey: string;
   /** Região antiga que segue desenhando o pedaço até a nova ser montada (sem árvore sumindo). */
@@ -30,6 +63,35 @@ export function regionKeyFor(key: ChunkKey, near: boolean): string {
 
 export function isNearRegionKey(regionKey: string): boolean {
   return regionKey.startsWith('n:');
+}
+
+const REGION_CHUNK_ESTIMATE_X = 69;
+const REGION_CHUNK_ESTIMATE_Z = 60;
+
+/** Escolhe a região suja mais próxima do foco (respeitando `filter` quando informado). */
+export function pickClosestRegionKey(
+  source: ReadonlySet<string>,
+  focus: { readonly x: number; readonly z: number } | null,
+  filter?: (key: string) => boolean,
+): string | null {
+  let bestKey: string | null = null;
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (const key of source) {
+    if (filter && !filter(key)) continue;
+    if (!focus) return key;
+    const parts = key.split(':');
+    const span = parts[0] === 'n' ? NEAR_REGION_SPAN_CHUNKS : FAR_REGION_SPAN_CHUNKS;
+    const cx = (Number(parts[1]) + 0.5) * span * REGION_CHUNK_ESTIMATE_X;
+    const cz = (Number(parts[2]) + 0.5) * span * REGION_CHUNK_ESTIMATE_Z;
+    const dx = cx - focus.x;
+    const dz = cz - focus.z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      bestKey = key;
+    }
+  }
+  return bestKey;
 }
 
 function addToRegionIndex(
@@ -78,7 +140,7 @@ export function moveStoredChunkRegion(
 export function dropStoredChunk(state: ChunkRegionIndexState, id: string): void {
   const prev = state.chunks.get(id);
   if (!prev) return;
-  state.totalObjects -= prev.placements.length;
+  state.totalObjects -= prev.packed.count;
   removeFromRegionIndex(state.regionChunks, prev.regionKey, prev);
   state.dirty.add(prev.regionKey);
   if (prev.leftRegion) {
@@ -92,9 +154,12 @@ export function setStoredChunk(
   state: ChunkRegionIndexState,
   id: string,
   key: ChunkKey,
-  placements: readonly SceneryPlacement[],
+  placementsOrPacked: readonly SceneryPlacement[] | PackedScenery,
   near: boolean,
 ): void {
+  const packed = isPackedScenery(placementsOrPacked)
+    ? placementsOrPacked
+    : packScenery(placementsOrPacked);
   const nextRegion = regionKeyFor(key, near);
   const prev = state.chunks.get(id);
   /** Na mesma região, as árvores antigas seguem na tela até ela ser remontada. */
@@ -102,13 +167,13 @@ export function setStoredChunk(
   dropStoredChunk(state, id);
   const stored: StoredChunkScenery = {
     key,
-    placements,
+    packed,
     near,
     regionKey: nextRegion,
     drawn: wasDrawn,
   };
   state.chunks.set(id, stored);
   addToRegionIndex(state.regionChunks, nextRegion, stored);
-  state.totalObjects += placements.length;
+  state.totalObjects += packed.count;
   state.dirty.add(nextRegion);
 }

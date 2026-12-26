@@ -103,4 +103,12 @@ describe('world chunk prefetch', () => {
     prefetchAhead(state, center, pool);
     expect(queued.some((entry) => entry.key.cx === 0 && entry.key.cz === 5)).toBe(false);
   });
+
+  it('scales look-ahead horizon dynamically with flight speed up to MAX_AHEAD_CHUNKS', () => {
+    const { state, pool, queued } = setup();
+    prefetchAhead(state, center, pool, 400);
+    const maxCz = Math.max(...queued.map((entry) => entry.key.cz));
+    expect(maxCz).toBeGreaterThan(WORLD_PREFETCH.AHEAD_CHUNKS + 1);
+    expect(maxCz).toBeLessThanOrEqual(WORLD_PREFETCH.MAX_AHEAD_CHUNKS + 1);
+  });
 });

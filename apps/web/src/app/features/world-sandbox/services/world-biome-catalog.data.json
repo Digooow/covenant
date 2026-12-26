@@ -7,12 +7,13 @@
     ],
     "cover": [
       ["grass", 0.42],
-      ["bush", 0.16]
+      ["bush", 0.16],
+      ["flowers", 0.14]
     ],
-    "coverRolls": 2,
-    "groves": 0.18,
+    "coverRolls": 3,
+    "groves": 0.24,
     "bareGround": null,
-    "propRolls": 1
+    "propRolls": 2
   },
   "campoFlorido": {
     "carpet": [0.85, 0, 1, 0],
@@ -38,10 +39,10 @@
       ["bush", 0.22],
       ["litter", 0.12]
     ],
-    "coverRolls": 4,
+    "coverRolls": 5,
     "groves": 0.9,
     "bareGround": null,
-    "propRolls": 2
+    "propRolls": 3
   },
   "bosque": {
     "carpet": [0.9, 0.05, 0.06, 0.35],
@@ -57,17 +58,20 @@
       ["flowers", 0.06],
       ["litter", 0.08]
     ],
-    "coverRolls": 3,
-    "groves": 0.52,
+    "coverRolls": 4,
+    "groves": 0.6,
     "bareGround": null,
     "propRolls": 2
   },
   "planicie": {
     "carpet": [0.75, 0.35, 0, 0],
-    "props": [],
-    "cover": [["grass", 0.15]],
-    "coverRolls": 1,
-    "groves": 0,
+    "props": [["bush", 0.08]],
+    "cover": [
+      ["grass", 0.3],
+      ["flowers", 0.14]
+    ],
+    "coverRolls": 3,
+    "groves": 0.08,
     "bareGround": null,
     "propRolls": 1
   },
@@ -83,51 +87,55 @@
   "pantano": {
     "carpet": [0.35, 0, 0, 0.25],
     "props": [
-      ["deadTree", 0.06],
-      ["bush", 0.12]
+      ["deadTree", 0.1],
+      ["bush", 0.2]
     ],
-    "cover": [["reed", 0.6]],
-    "coverRolls": 3,
+    "cover": [
+      ["reed", 0.65],
+      ["fern", 0.2]
+    ],
+    "coverRolls": 4,
     "groves": 0.3,
     "bareGround": null,
-    "propRolls": 1
+    "propRolls": 2
   },
   "pedreira": {
     "carpet": [0, 0, 0, 0],
     "props": [
-      ["boulder", 0.12],
-      ["rock", 0.22]
+      ["boulder", 0.18],
+      ["rock", 0.32]
     ],
     "cover": [],
     "coverRolls": 0,
     "groves": 0,
     "bareGround": "cascalho",
-    "propRolls": 1
+    "propRolls": 2
   },
   "deserto": {
     "carpet": [0, 0, 0, 0],
     "props": [
-      ["rock", 0.03],
-      ["boulder", 0.012],
-      ["cactus", 0.05]
+      ["rock", 0.06],
+      ["boulder", 0.025],
+      ["cactus", 0.09],
+      ["deadTree", 0.015]
     ],
     "cover": [],
     "coverRolls": 0,
     "groves": 0,
     "bareGround": "areia",
-    "propRolls": 1
+    "propRolls": 2
   },
   "vulcanico": {
     "carpet": [0, 0, 0, 0],
     "props": [
-      ["boulder", 0.1],
-      ["rock", 0.12],
-      ["deadTree", 0.01]
+      ["boulder", 0.16],
+      ["rock", 0.2],
+      ["deadTree", 0.02]
     ],
     "cover": [],
     "coverRolls": 0,
     "groves": 0,
     "bareGround": "rocha",
-    "propRolls": 1
+    "propRolls": 2
   }
 }

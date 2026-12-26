@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   PACKED_SCENERY_STRIDE,
+  createScratchPlacement,
+  extractPackedPlacements,
+  forEachPackedPlacement,
+  isPackedScenery,
   packScenery,
   pushPackedSceneryBuffers,
   unpackScenery,
@@ -48,5 +52,29 @@ describe('world-scenery-pack.model', () => {
     const packed = packScenery([]);
     expect(packed.count).toBe(0);
     expect(unpackScenery(packed)).toEqual([]);
+  });
+
+  it('iterates packed placements reusing one scratch object and extracts matching kinds', () => {
+    const packed = packScenery(SAMPLE);
+    expect(isPackedScenery(packed)).toBe(true);
+    expect(isPackedScenery(SAMPLE)).toBe(false);
+
+    const scratch = createScratchPlacement();
+    const seenRefs = new Set<object>();
+    const seenKinds: string[] = [];
+    forEachPackedPlacement(packed, scratch, (placement) => {
+      seenRefs.add(placement);
+      seenKinds.push(placement.kind);
+    });
+    expect(seenRefs.size).toBe(1);
+    expect(seenKinds).toEqual(['tree', 'pebbles', 'cactus']);
+
+    const extracted = extractPackedPlacements(
+      packed,
+      (kind) => kind === 'tree' || kind === 'cactus',
+    );
+    expect(extracted.map((item) => item.kind)).toEqual(['tree', 'cactus']);
+    expect(extracted[0]?.variant).toBe(734);
+    expect(extracted[1]?.variant).toBe(1199);
   });
 });

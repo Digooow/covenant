@@ -5,6 +5,7 @@ import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
 import {
   PhysicsShapeContainer,
   PhysicsShapeCylinder,
+  PhysicsShapeHeightField,
 } from '@babylonjs/core/Physics/v2/physicsShape';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import {
@@ -15,9 +16,31 @@ import {
 } from './world-scenery-footprint.model';
 import { type FootprintLookup, SOLID_SCENERY_SHAPES } from './world-scenery-footprint.view';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
+import type { ChunkHeightField } from './world-terrain-surface.model';
 
 /** Corpo estático do terreno, da praça e dos colisores do cenário (Havok). */
 export const WORLD_STATIC_BODY = { mass: 0, friction: 0.8, restitution: 0 } as const;
+
+export function createHeightFieldCollider(scene: Scene, hf: ChunkHeightField): IDisposable[] {
+  if (!scene.getPhysicsEngine()) return [];
+  const shape = new PhysicsShapeHeightField(
+    hf.sizeX,
+    hf.sizeZ,
+    hf.samples,
+    hf.samples,
+    hf.heights,
+    scene,
+  );
+  shape.material = {
+    friction: WORLD_STATIC_BODY.friction,
+    restitution: WORLD_STATIC_BODY.restitution,
+  };
+  const anchor = new TransformNode(`world-hf-${hf.originX}:${hf.originZ}`, scene);
+  anchor.position.set(hf.originX + hf.sizeX / 2, 0, hf.originZ + hf.sizeZ / 2);
+  const body = new PhysicsBody(anchor, PhysicsMotionType.STATIC, false, scene);
+  body.shape = shape;
+  return [body, shape, anchor];
+}
 
 const footprintOf = (radiusM: number, heightM: number): SceneryFootprint => ({
   offsetX: 0,

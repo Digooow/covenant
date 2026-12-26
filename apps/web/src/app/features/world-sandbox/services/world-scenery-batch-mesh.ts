@@ -73,7 +73,7 @@ export function createBatchMesh(template: Mesh, name: string): Mesh | null {
   return mesh;
 }
 
-const MAX_RECYCLED_PER_TEMPLATE = 2;
+const MAX_RECYCLED_PER_TEMPLATE = 8;
 
 /** Reaproveita malhas de região para evitar alocar buffers GPU a cada troca de chunk. */
 export function acquirePooledBatchMesh(
@@ -96,6 +96,7 @@ export function recycleBatchMesh(recycled: Map<Mesh, Mesh[]>, template: Mesh, me
     mesh.dispose(false, false);
     return;
   }
+  mesh.thinInstanceCount = 0;
   mesh.isVisible = false;
   mesh.setEnabled(false);
   if (pool) pool.push(mesh);
@@ -120,7 +121,7 @@ export function applyBucketToBatchMesh(
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
   mesh.doNotSyncBoundingInfo = true;
-  mesh.thinInstanceSetBuffer('matrix', bucket.matrices.toExactFloat32Array(), MATRIX_STRIDE, true);
+  mesh.thinInstanceSetBuffer('matrix', bucket.matrices.toExactFloat32Array(), MATRIX_STRIDE, false);
   mesh.setBoundingInfo(
     new BoundingInfo(
       new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),

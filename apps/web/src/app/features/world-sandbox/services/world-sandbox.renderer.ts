@@ -269,6 +269,7 @@ export async function mountWorldSandboxScene(
       ...world,
       tier: options.tier,
       domeDiameterM: distances.skyDomeDiameterM,
+      terrainMaterial: world.ground.terrainMaterial,
       legacyDome,
     });
     const playerInput = createPausableInput(
@@ -285,11 +286,10 @@ export async function mountWorldSandboxScene(
     if (!engine.isWebGPU) watchWebGlContextLost(engine, canvas, options.onContextLost);
     resizeBabylonCanvas(canvas, engine);
     const renderFrame = () => scene.render();
+    const startLoop = () => engine.runRenderLoop(renderFrame);
+    const stopLoop = () => engine.stopRenderLoop(renderFrame);
     handles.suspension = bindWorldSceneSuspension(
-      {
-        start: () => engine.runRenderLoop(renderFrame),
-        stop: () => engine.stopRenderLoop(renderFrame),
-      },
+      { start: startLoop, stop: stopLoop },
       playerInput,
       () => resizeBabylonCanvas(canvas, engine),
       () => publishRestingPresence(sync, world.layout, lastFrame()),

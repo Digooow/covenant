@@ -1,10 +1,12 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
+import type { WorldFollowMotion } from './world-chunk-streamer.model';
 import type { WorldGenPool } from './world-gen.pool';
 import {
   type GrassFieldState,
   dropGrassTile,
   flushDirtySectors,
+  pauseGrassStreaming,
   storeGrassTile,
 } from './world-grass-field.state';
 import {
@@ -37,11 +39,13 @@ export const GRASS_STREAMING = {
   SECTOR_TILES: 4,
   MIN_MOVE_RECOMPUTE_M: 0.75,
   GRASS_PRIORITY_BASE: 50,
+  FAST_FLIGHT_SPEED_MPS: 42,
+  HIGH_ALTITUDE_M: 65,
 } as const;
 
 export interface GrassField {
   readonly prime?: (x: number, z: number) => void;
-  readonly update: (x: number, z: number) => void;
+  readonly update: (x: number, z: number, motion?: WorldFollowMotion) => void;
   readonly tileCount: () => number;
   /** Tiles de grama queridos já na tela; `done === total` só com tudo assentado. Com `view`, só os visíveis. */
   readonly readiness?: (view?: WorldViewWedge) => { readonly done: number; readonly total: number };
@@ -267,6 +271,11 @@ function primeGrassField(state: GrassFieldState, x: number, z: number, pool?: Wo
   if (pool?.isActive()) updateGrassAsync(state, pool, true);
 }
 
+const shouldPauseGrass = (motion?: WorldFollowMotion): boolean =>
+  motion?.flying === true &&
+  ((motion.speedMps ?? 0) >= GRASS_STREAMING.FAST_FLIGHT_SPEED_MPS ||
+    (motion.altitudeAboveGroundM ?? 0) >= GRASS_STREAMING.HIGH_ALTITUDE_M);
+
 export function createGrassField(
   scene: Scene,
   layout: WorldMapLayout,
@@ -302,7 +311,11 @@ export function createGrassField(
   return {
     prime: (x, z) => primeGrassField(state, x, z, pool),
     warmTargets: () => grassWarmTargets(scene, state.rings),
-    update: (x, z) => {
+    update: (x, z, motion) => {
+      if (shouldPauseGrass(motion)) {
+        pauseGrassStreaming(state);
+        return;
+      }
       const rescanned = refreshWanted(state, x, z);
       if (!rescanned && isGrassSettled(state)) return;
       const asyncMode = Boolean(pool?.isActive());

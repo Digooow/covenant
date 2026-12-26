@@ -22,10 +22,11 @@ export interface WorldLoadStep {
 export interface WorldViewWatch {
   frame: number;
   defectSinceMs: number | null;
+  outrunSinceMs?: number | null;
 }
 
 export function createViewWatch(): WorldViewWatch {
-  return { frame: 0, defectSinceMs: null };
+  return { frame: 0, defectSinceMs: null, outrunSinceMs: null };
 }
 
 export const WORLD_VIEW_WATCH = {
@@ -36,6 +37,8 @@ export const WORLD_VIEW_WATCH = {
    * streaming normal não pisca a tela; só um buraco persistente de fato segura o jogo.
    */
   DEFECT_GRACE_MS: 1_200,
+  /** Graça extra antes de segurar o voo quando falta chunk local mas há buraco no horizonte. */
+  OUTRUN_GRACE_MS: 1_500,
   /** Depois de um carregamento que soltou sem terminar, a vigia descansa (não prende em laço). */
   AFTER_GIVE_UP_MS: 30_000,
 } as const;
@@ -81,9 +84,22 @@ function readWorldLoad(
   z: number,
   flying: boolean,
 ): WorldLoadReadiness {
+  const isTravel = load.gate.reason() === 'viagem';
   // Na viagem (voo rápido, pulo longe, algo cru na tela) basta o que está na tela ficar pronto.
-  const view = load.gate.reason() === 'viagem' ? (load.view?.() ?? undefined) : undefined;
+  const view = isTravel ? (load.view?.() ?? undefined) : undefined;
   const ground = parts.ground.readiness?.(x, z, view) ?? GROUND_WITHOUT_READINESS;
+  // Em viagem voando, nunca trava esperando grama/cenário invisíveis nem sobreposição passageira.
+  if (isTravel && flying) {
+    return {
+      ...ground,
+      colliders: READY,
+      grass: READY,
+      sceneryPending: 0,
+      horizon: ground.horizonWhole ?? ground.horizon,
+      ...load.sceneReadiness(),
+      position: load.positionSettled(),
+    };
+  }
   // Voando, o herói não pisa no chão e os colisores de pedras e troncos ficam desligados.
   const colliders = flying ? READY : ground.colliders;
   return {
@@ -116,21 +132,46 @@ export function stepWorldLoad(
   return result;
 }
 
-/** Voo mais rápido que o mapa: o pedaço sob o herói ainda não chegou, então segura e carrega. */
-export function holdIfOutrun(parts: WorldFrameParts, flying: boolean, nowMs: number): void {
-  const load = parts.load;
-  if (!flying || !load || load.gate.holding()) return;
-  const { x, z } = parts.character.feetPosition();
-  if (parts.ground.isAreaLoaded?.(x, z) === false) load.gate.hold('viagem', nowMs);
+function clearOutrun(watch: WorldViewWatch | undefined): void {
+  if (watch) watch.outrunSinceMs = null;
 }
 
-/** Tudo que está na tela pronto: andando a pé só exige chão firme/terreno/sem buraco; voando exige tudo. */
-export function isViewClear(ground: WorldGroundReadiness, flying: boolean): boolean {
-  if (!isDone(ground.terrain)) return false;
-  if (!flying) {
-    return isDone(ground.colliders) && (ground.horizonWhole ?? ground.horizon);
+function isOutrunCoveredByFar(
+  parts: WorldFrameParts,
+  load: WorldLoadStep,
+  x: number,
+  z: number,
+): boolean {
+  const view = load.view?.();
+  return Boolean(view && parts.ground.readiness?.(x, z, view).horizonWhole === true);
+}
+
+/**
+ * Voo mais rápido que o mapa: só segura se o terreno distante deixar buraco real na tela
+ * além da graça de `OUTRUN_GRACE_MS` (sobrepor/streaming de chunks não trava o voo).
+ */
+export function holdIfOutrun(parts: WorldFrameParts, flying: boolean, nowMs: number): void {
+  const load = parts.load;
+  const watch = load?.viewWatch;
+  if (!flying || !load || load.gate.holding()) return clearOutrun(watch);
+  const { x, z } = parts.character.feetPosition();
+  if (parts.ground.isAreaLoaded?.(x, z) !== false) return clearOutrun(watch);
+  if (isOutrunCoveredByFar(parts, load, x, z)) return clearOutrun(watch);
+  if (!watch) {
+    load.gate.hold('viagem', nowMs);
+    return;
   }
-  return ground.horizon && ground.sceneryPending === 0 && isDone(ground.grass);
+  watch.outrunSinceMs ??= nowMs;
+  if (nowMs - watch.outrunSinceMs < WORLD_VIEW_WATCH.OUTRUN_GRACE_MS) return;
+  watch.outrunSinceMs = null;
+  load.gate.hold('viagem', nowMs);
+}
+
+/** Tudo que está na tela pronto: voando basta não haver buraco; andando exige chão firme. */
+export function isViewClear(ground: WorldGroundReadiness, flying: boolean): boolean {
+  if (flying) return ground.horizonWhole ?? ground.horizon;
+  if (!isDone(ground.terrain)) return false;
+  return isDone(ground.colliders) && (ground.horizonWhole ?? ground.horizon);
 }
 
 /**

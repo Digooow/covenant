@@ -16,36 +16,27 @@ import {
 import {
   type StoredChunkScenery,
   dropStoredChunk,
+  isCulledMicroProp,
   isNearRegionKey,
   moveStoredChunkRegion,
+  pickClosestRegionKey,
   regionKeyFor,
   removeFromRegionIndex,
   setStoredChunk,
+  trunksOfPacked,
 } from './world-scenery-region-index.util';
-import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
+import {
+  type PackedScenery,
+  createScratchPlacement,
+  forEachPackedPlacement,
+} from './world-scenery-pack.model';
+import type { SceneryPlacement } from './world-scenery.model';
 import {
   type PlacementContext,
   type TemplateAccumulator,
   accumulatePlacement,
   placementDetailFor,
 } from './world-scenery.view';
-
-const MICRO_PROP_CULL_M = 140;
-const MICRO_PROP_KINDS: ReadonlySet<SceneryKind> = new Set([
-  'pebbles',
-  'litter',
-  'flowers',
-  'grass',
-]);
-
-function isCulledMicroProp(
-  focus: FocusPoint | null,
-  placement: SceneryPlacement,
-  near: boolean,
-): boolean {
-  if (near || !focus || !MICRO_PROP_KINDS.has(placement.kind)) return false;
-  return Math.hypot(placement.x - focus.x, placement.z - focus.z) > MICRO_PROP_CULL_M;
-}
 
 interface RegionMeshEntry {
   readonly mesh: Mesh;
@@ -61,12 +52,12 @@ export interface WorldSceneryBatcher {
   readonly setChunk: (
     id: string,
     key: ChunkKey,
-    placements: readonly SceneryPlacement[],
+    placements: readonly SceneryPlacement[] | PackedScenery,
     near: boolean,
   ) => void;
   readonly setChunkNear: (id: string, near: boolean) => void;
   /** Posição do herói; devolve `true` quando alguma região precisa ser remontada. */
-  readonly setFocus: (x: number, z: number) => boolean;
+  readonly setFocus: (x: number, z: number, skipRefocus?: boolean) => boolean;
   readonly pendingCount: () => number;
   readonly removeChunk: (id: string) => void;
   readonly markAllDirty: () => void;
@@ -103,8 +94,12 @@ function fullDetailOf(state: BatcherState): boolean {
   return state.context.nature?.fullDetail ?? false;
 }
 
-function refocus(state: BatcherState, x: number, z: number): boolean {
+function refocus(state: BatcherState, x: number, z: number, skipRefocus = false): boolean {
   const next = { x, z };
+  if (skipRefocus) {
+    state.focus = next;
+    return false;
+  }
   const before = state.focus;
   const full = fullDetailOf(state);
   if (!movedEnough(before, next, full)) return false;
@@ -150,6 +145,7 @@ function collectRegionBuckets(
   const members = state.regionChunks.get(regionKey);
   if (!members) return buckets;
   const near = isNearRegionKey(regionKey);
+  const scratch = createScratchPlacement();
   for (const chunk of members) {
     if (chunk.regionKey === regionKey && chunk.leftRegion) {
       const oldRegion = chunk.leftRegion;
@@ -157,11 +153,11 @@ function collectRegionBuckets(
       removeFromRegionIndex(state.regionChunks, oldRegion, chunk);
       state.dirty.add(oldRegion);
     }
-    for (const placement of chunk.placements) {
-      if (isCulledMicroProp(state.focus, placement, near)) continue;
+    forEachPackedPlacement(chunk.packed, scratch, (placement) => {
+      if (isCulledMicroProp(state.focus, placement, near)) return;
       const detail = placementDetailFor(state.context, state.focus, placement, near);
       accumulatePlacement(buckets, state.context, placement, { detail, near });
-    }
+    });
   }
   return buckets;
 }
@@ -246,9 +242,9 @@ function flushSet(
   let flushed = flushedStart;
   const overBudget = () =>
     flushed > 0 && Number.isFinite(budgetMs) && performance.now() - startedAt >= budgetMs;
-  for (const regionKey of source) {
-    if (flushed >= limit || overBudget()) break;
-    if (filter && !filter(regionKey)) continue;
+  while (flushed < limit && !overBudget()) {
+    const regionKey = pickClosestRegionKey(source, state.focus, filter);
+    if (!regionKey) break;
     source.delete(regionKey);
     state.refocusDirty.delete(regionKey);
     rebuildRegion(state, regionKey);
@@ -293,7 +289,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       entry.near = near;
       moveChunkRegion(state, entry);
     },
-    setFocus: (x, z) => refocus(state, x, z),
+    setFocus: (x, z, skipRefocus) => refocus(state, x, z, skipRefocus),
     pendingCount: () => state.dirty.size,
     removeChunk: (id) => {
       if (state.chunks.get(id)?.drawn) state.drawnVersion += 1;
@@ -309,7 +305,10 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     drawnVersion: () => state.drawnVersion,
     drawnChunks: () => drawnKeys(state),
     isChunkDrawn: (id) => state.chunks.get(id)?.drawn ?? true,
-    chunkPlacements: (key) => state.chunks.get(chunkId(key))?.placements,
+    chunkPlacements: (key) => {
+      const entry = state.chunks.get(chunkId(key));
+      return entry ? trunksOfPacked(entry.packed) : undefined;
+    },
     dispose: () => disposeBatcher(state),
   };
 }

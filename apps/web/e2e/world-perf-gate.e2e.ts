@@ -91,8 +91,10 @@ async function verifyAttachedPerfMetrics(page: Page): Promise<void> {
 
 async function verifyCleanDisposeOnExit(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Sair do mundo e desconectar' }).click();
-  await expect(page).toHaveURL(/\/inicio(?:[?#]|$)/);
-  await expect(page.locator('canvas.world-sandbox__canvas')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/inicio(?:[?#]|$)/, { timeout: WORLD_FRAME_POLL_TIMEOUT_MS });
+  await expect(page.locator('canvas.world-sandbox__canvas')).toHaveCount(0, {
+    timeout: WORLD_FRAME_POLL_TIMEOUT_MS,
+  });
 
   await page.waitForFunction(
     () => (globalThis as PerfBridgeGlobal).__covenantWorldPerf === undefined,

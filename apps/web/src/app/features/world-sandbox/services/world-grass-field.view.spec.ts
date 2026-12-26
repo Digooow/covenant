@@ -109,6 +109,29 @@ describe('Grass field view', () => {
     dispose();
   });
 
+  it('pauses grass streaming and cancels pending jobs during fast flight or high altitude', () => {
+    const { scene, dispose } = createTestScene();
+    const cancel = vi.fn();
+    const enqueueGrassTile = vi.fn(() => cancel);
+    const pool = { isActive: () => true, enqueueGrassTile } as unknown as WorldGenPool;
+    const field = createGrassField(scene, layout, 'lite', pool);
+
+    field.update(-309, 20);
+    const firstAsk = enqueueGrassTile.mock.calls.length;
+    expect(firstAsk).toBeGreaterThan(0);
+
+    field.update(-200, 20, { flying: true, speedMps: GRASS_STREAMING.FAST_FLIGHT_SPEED_MPS });
+    expect(cancel).toHaveBeenCalledTimes(firstAsk);
+    expect(enqueueGrassTile).toHaveBeenCalledTimes(firstAsk);
+
+    field.update(-100, 20, { flying: true, speedMps: 5, altitudeAboveGroundM: 80 });
+    expect(enqueueGrassTile).toHaveBeenCalledTimes(firstAsk);
+
+    field.update(-100, 20, { flying: true, speedMps: 10, altitudeAboveGroundM: 10 });
+    expect(enqueueGrassTile.mock.calls.length).toBeGreaterThan(firstAsk);
+    dispose();
+  });
+
   it('disposes every tile mesh and material', () => {
     const { scene, dispose } = createTestScene();
     const field = createGrassField(scene, layout, 'ultra');

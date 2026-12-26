@@ -3,6 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -10,6 +11,12 @@ import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyShaderLight, attachWorldSky, prepareWorldBackdrop } from './world-sky.controller';
 import { skyLightState } from './world-sky-light.model';
+import { PAINTED_TERRAIN_LOOK } from './world-terrain-layers';
+import {
+  TERRAIN_TEXTURE_SIZES,
+  type TerrainSplatPlugin,
+  createTerrainSplatMaterial,
+} from './world-terrain-splat.material';
 
 function setup(clockIso: string) {
   vi.stubGlobal(
@@ -131,6 +138,49 @@ describe('attachWorldSky', () => {
     for (const mesh of meshes) {
       expect(mesh?.isDisposed(), `${mesh?.name} deve ser descartada`).toBe(true);
     }
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('atualiza cloudShadow no material do terreno durante o dia com nuvens (MEL-71)', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('sem rede no teste'))),
+    );
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    scene.activeCamera = new ArcRotateCamera('cam', 0, 1, 10, Vector3.Zero(), scene);
+    const sun = new DirectionalLight('world-sun', new Vector3(0, -1, 0), scene);
+    const hemi = new HemisphericLight('world-hemi', new Vector3(0, 1, 0), scene);
+    const terrainMaterial = createTerrainSplatMaterial(
+      scene,
+      TERRAIN_TEXTURE_SIZES.LITE,
+      PAINTED_TERRAIN_LOOK,
+      (target) => ({ texture: new Texture(null, target), isLoaded: () => true }),
+    );
+    const sky = attachWorldSky({
+      scene,
+      layout: getWorldMapLayout(DEFAULT_WORLD_MAP_ID),
+      tier: 'balanced',
+      domeDiameterM: 1000,
+      terrainMaterial,
+      shadows: {
+        cast: vi.fn(),
+        remove: vi.fn(),
+        castTree: vi.fn(),
+        follow: vi.fn(),
+        refresh: vi.fn(),
+        dispose: vi.fn(),
+      },
+      clock: () => Date.parse('2026-12-21T15:13:00Z'),
+    });
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(sun.intensity).toBeGreaterThan(0.5);
+    expect(hemi.intensity).toBeGreaterThan(0);
+    const plugin = terrainMaterial.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+    expect(plugin?.cloudShadow.z).toBeGreaterThan(0);
+    expect(plugin?.cloudShadow.w).toBeGreaterThan(0);
+    sky.dispose();
     scene.dispose();
     engine.dispose();
   });

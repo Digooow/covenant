@@ -38,7 +38,8 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
   let trunkFootprints = footprintLookupFor(context.nature);
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
-    update: (x, z, skipSceneryColliders) => syncChunksAround(state, x, z, skipSceneryColliders),
+    update: (x, z, skipSceneryColliders, motion) =>
+      syncChunksAround(state, x, z, skipSceneryColliders, motion),
     readiness: (x, z, view) =>
       view ? readChunkReadinessInView(state, x, z, view) : readChunkReadiness(state, x, z),
     isAreaLoaded: (x, z) => isAreaAroundLoaded(state, x, z),

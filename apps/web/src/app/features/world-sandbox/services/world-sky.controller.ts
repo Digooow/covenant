@@ -1,8 +1,9 @@
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import {
@@ -14,6 +15,7 @@ import {
   skySnapshotAt,
 } from '@covenant/shared';
 import { enableAtmosphereFog } from './world-atmosphere-fog.plugin';
+import { writeCloudShadowUniform } from './world-cloud-shadow.model';
 import { applyWorldHaze } from './world-look.view';
 import { dimNatureGlow } from './world-night-glow.model';
 import { createSeasonTracker, seasonGroupFor, seasonTint } from './world-season-tint.model';
@@ -31,6 +33,7 @@ import { type SkyLightState, skyLightState } from './world-sky-light.model';
 import { type SkyWeatherTarget, createSkyWeatherState } from './world-sky-weather.state';
 import { applyWorldSky } from './world-sky.view';
 import type { WorldShadows } from './world-shadows.view';
+import { setTerrainCloudShadow } from './world-terrain-splat.material';
 import { setWaterIce, setWaterWind } from './world-water.view';
 import { waterIceShare } from './world-water-ice.model';
 import { startWorldWeatherFeed } from './world-weather.client';
@@ -53,6 +56,8 @@ export interface WorldSkyOptions {
   readonly shadows: WorldShadows;
   /** Domo antigo de cores fixas, descartado quando o céu real monta. */
   readonly legacyDome?: Mesh;
+  /** Material do terreno para projetar sombras móveis de nuvens (MEL-71). */
+  readonly terrainMaterial?: StandardMaterial;
   readonly clock?: () => number;
 }
 
@@ -179,7 +184,35 @@ function createSkyRuntime(options: WorldSkyOptions) {
     now,
     hideSky: debug.hideSky,
     s,
+    cloudShadowScratch: new Vector4(0, 0, 0, 0),
+    cloudElapsedSec: 0,
   };
+}
+
+function updateTerrainCloudShadow(
+  rt: ReturnType<typeof createSkyRuntime>,
+  target: SkyWeatherTarget,
+  sunAltitudeDeg: number,
+  dtSec: number,
+): void {
+  const mat = rt.options.terrainMaterial;
+  if (!mat) return;
+  rt.cloudElapsedSec += dtSec;
+  const coverage = Math.min(
+    1,
+    target.cloudLow * 0.85 + target.cloudMid * 0.5 + target.cloudHigh * 0.15,
+  );
+  const windSpeed = target.wind?.speedMps ?? 0;
+  const windX = (target.wind?.dirX ?? 0) * windSpeed;
+  const windZ = (target.wind?.dirZ ?? 0) * windSpeed;
+  const cs = writeCloudShadowUniform(rt.cloudShadowScratch, {
+    windX,
+    windZ,
+    elapsedSec: rt.cloudElapsedSec,
+    coverage,
+    sunElevation: Math.sin((sunAltitudeDeg * Math.PI) / 180),
+  });
+  setTerrainCloudShadow(mat, cs.x, cs.y, cs.z, cs.w);
 }
 
 function stepSkyFrame(rt: ReturnType<typeof createSkyRuntime>): void {
@@ -208,6 +241,7 @@ function stepSkyFrame(rt: ReturnType<typeof createSkyRuntime>): void {
     setWaterIce(options.scene, waterIceShare(feed.climate(), feed.current()?.temperatureC ?? null));
   }
   drawSky(layers, astro, target, eye, nowMs, s);
+  updateTerrainCloudShadow(rt, target, astro.snapshot.sun.altitudeDeg, dtSec);
   const precipitationShare = layers.clouds.precipitationShare(eye, nowMs);
   layers.effects.update({
     target,

@@ -202,3 +202,13 @@ export function flushDirtySectors(
     syncNearSpeciesFlowers(state.scene, near, state.nearTiles, state.nearFlowerMeshes, quadrants);
   }
 }
+
+export function pauseGrassStreaming(state: GrassFieldState): void {
+  if (state.pending.size > 0) {
+    for (const cancel of state.pending.values()) cancel();
+    state.pending.clear();
+  }
+  state.ready.length = 0;
+  state.readyHead = 0;
+  state.lastScanX = Number.NaN;
+}

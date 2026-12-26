@@ -7,9 +7,11 @@ import { type StreamerState, WORLD_STREAMING } from './world-chunk-streamer.mode
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
+import { packScenery } from './world-scenery-pack.model';
 import { worldChunkSize } from './world-view-profile.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
+const EMPTY_PACKED = packScenery([]);
 
 interface QueuedChunk {
   readonly key: ChunkKey;
@@ -23,7 +25,7 @@ function loadedAt(key: ChunkKey): LoadedChunk {
     key,
     ground: [],
     heightField: {} as never,
-    placements: [],
+    packed: EMPTY_PACKED,
     colliders: [],
     nearActive: true,
     hasSceneryColliders: true,
@@ -238,5 +240,18 @@ describe('world chunk streaming step', () => {
     syncChunksAround(state, (center.cx + 1.5) * size.x, (center.cz + 0.5) * size.z);
     expect(far.cancel).toHaveBeenCalled();
     expect(queued.slice(asked).some((entry) => chunkId(entry.key) === chunkId(far.key))).toBe(true);
+  });
+
+  it('prefetches ahead in slow flight and skips cosmetic refocus in fast flight', () => {
+    const { state, queued, batcher } = setup({ region: true });
+    const center = chunkKeyAt(layout, 0, 0);
+    state.loaded.set(chunkId(center), loadedAt(center));
+    syncChunksAround(state, 0, 0, false, { flying: true, speedMps: 14 });
+    expect(batcher.setFocus).toHaveBeenCalledWith(0, 0, false);
+    expect(queued.some((entry) => entry.key.cz - center.cz > 1)).toBe(true);
+
+    batcher.setFocus.mockClear();
+    syncChunksAround(state, 10, 0, true, { flying: true, speedMps: 120 });
+    expect(batcher.setFocus).toHaveBeenCalledWith(10, 0, true);
   });
 });

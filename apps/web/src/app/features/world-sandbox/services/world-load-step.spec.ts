@@ -80,7 +80,7 @@ describe('world load step', () => {
     expect(flying.parts.character.settleOnGround).not.toHaveBeenCalled();
   });
 
-  it('holds a flight that outran the map and ignores walking or loaded ground', () => {
+  it('holds a flight that outran the map after grace when there is a hole, ignores loaded ground', () => {
     const outrun = fakeParts({ areaLoaded: false });
     runUntilReleased(outrun.parts, true);
     holdIfOutrun(outrun.parts, false, 300);
@@ -93,6 +93,65 @@ describe('world load step', () => {
     runUntilReleased(loaded.parts, true);
     holdIfOutrun(loaded.parts, true, 300);
     expect(loaded.gate.holding()).toBe(false);
+  });
+
+  it('does not hold flight when far terrain covers the view or during outrun grace', () => {
+    const view = createViewWedge({
+      position: { x: 0, z: 0 },
+      forward: { x: 0, y: 0, z: 1 },
+      fovRad: 1,
+      aspect: 1,
+    });
+    const covered = fakeParts({ areaLoaded: false });
+    runUntilReleased(covered.parts, true);
+    const coveredParts = {
+      ...covered.parts,
+      ground: {
+        ...covered.parts.ground,
+        readiness: () => ({
+          terrain: { done: 0, total: 1 },
+          colliders: READY,
+          horizon: false,
+          horizonWhole: true,
+          sceneryPending: 5,
+          grass: { done: 0, total: 4 },
+        }),
+      },
+      load: {
+        ...covered.parts.load,
+        view: () => view,
+        viewWatch: createViewWatch(),
+      },
+    } as unknown as WorldFrameParts;
+    holdIfOutrun(coveredParts, true, 1_000);
+    holdIfOutrun(coveredParts, true, 5_000);
+    expect(covered.gate.holding()).toBe(false);
+
+    const hole = fakeParts({ areaLoaded: false });
+    runUntilReleased(hole.parts, true);
+    const holeParts = {
+      ...hole.parts,
+      ground: {
+        ...hole.parts.ground,
+        readiness: () => ({
+          terrain: { done: 0, total: 1 },
+          colliders: READY,
+          horizon: false,
+          horizonWhole: false,
+          sceneryPending: 0,
+          grass: READY,
+        }),
+      },
+      load: {
+        ...hole.parts.load,
+        view: () => view,
+        viewWatch: createViewWatch(),
+      },
+    } as unknown as WorldFrameParts;
+    holdIfOutrun(holeParts, true, 1_000);
+    expect(hole.gate.holding()).toBe(false);
+    holdIfOutrun(holeParts, true, 1_000 + WORLD_VIEW_WATCH.OUTRUN_GRACE_MS);
+    expect(hole.gate.holding()).toBe(true);
   });
 
   describe('view watch', () => {
@@ -145,7 +204,7 @@ describe('world load step', () => {
       expect(hold).not.toHaveBeenCalled();
     });
 
-    it('lets a far tile swap pass on foot but not in flight, and never a hole', () => {
+    it('allows far tile overlap both on foot and in flight, never a hole', () => {
       const swap = {
         terrain: READY,
         colliders: READY,
@@ -155,11 +214,12 @@ describe('world load step', () => {
         grass: READY,
       };
       expect(isViewClear(swap, false)).toBe(true);
-      expect(isViewClear(swap, true)).toBe(false);
+      expect(isViewClear(swap, true)).toBe(true);
       expect(isViewClear({ ...swap, horizonWhole: false }, false)).toBe(false);
+      expect(isViewClear({ ...swap, horizonWhole: false }, true)).toBe(false);
     });
 
-    it('ignores pending scenery and grass while walking so streaming never freezes the player', () => {
+    it('ignores pending scenery and grass while walking or flying so streaming never freezes', () => {
       const streaming = {
         terrain: READY,
         colliders: READY,
@@ -168,7 +228,30 @@ describe('world load step', () => {
         grass: { done: 2, total: 10 },
       };
       expect(isViewClear(streaming, false)).toBe(true);
-      expect(isViewClear(streaming, true)).toBe(false);
+      expect(isViewClear(streaming, true)).toBe(true);
+    });
+
+    it('releases travel flight immediately without waiting for grass or scenery', () => {
+      const { parts, gate } = fakeParts({});
+      runUntilReleased(parts, true);
+      gate.hold('viagem', 1_000);
+      const flightTravelParts = {
+        ...parts,
+        ground: {
+          ...parts.ground,
+          readiness: () => ({
+            terrain: READY,
+            colliders: { done: 0, total: 9 },
+            horizon: false,
+            horizonWhole: true,
+            sceneryPending: 12,
+            grass: { done: 0, total: 20 },
+          }),
+        },
+      } as unknown as WorldFrameParts;
+      const ticks = runUntilReleased(flightTravelParts, true);
+      expect(ticks).toBe(WORLD_LOAD_LIMITS.SETTLE_TICKS - 1);
+      expect(gate.holding()).toBe(false);
     });
 
     it('rests for a while after a loading screen that gave up', () => {

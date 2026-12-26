@@ -160,4 +160,31 @@ describe('FarTerrainRing', () => {
     expect(changed.length).toBeGreaterThan(0);
     dispose();
   });
+
+  it('coalesces mask rebuilds when a tile already has a mesh covering the ground', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const { ring, queued, answer, dispose } = setup(true);
+    try {
+      ring.follow({ cx: 0, cz: 0 });
+      ring.step(0);
+      const target = queued.find((entry) => entry.tile.cx === 0 && entry.tile.cz === 0);
+      if (!target) throw new Error('expected center tile');
+      answer(target);
+      ring.step(Number.POSITIVE_INFINITY);
+      const before = queued.length;
+
+      ring.markChunkChanged({ cx: 0, cz: 0 });
+      ring.markChunkChanged({ cx: 1, cz: 0 });
+      ring.step(0);
+      expect(queued).toHaveLength(before);
+      expect(ring.isSettled()).toBe(false);
+
+      now.mockReturnValue(1_200);
+      ring.step(0);
+      expect(queued).toHaveLength(before + 1);
+    } finally {
+      now.mockRestore();
+      dispose();
+    }
+  });
 });

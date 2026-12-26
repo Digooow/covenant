@@ -13,6 +13,10 @@ import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 export const WORLD_PREFETCH = {
   /** Quantos pedaços à frente fica o centro previsto. */
   AHEAD_CHUNKS: 4,
+  /** Alcance máximo do centro previsto em voo de alta velocidade. */
+  MAX_AHEAD_CHUNKS: 12,
+  /** Velocidade (m/s) para cada pedaço extra de antecipação à frente. */
+  SPEED_PER_EXTRA_CHUNK_MPS: 40,
   /** Pedidos antecipados no worker ao mesmo tempo (o raio normal sempre vem antes na fila). */
   MAX_PENDING: 32,
   /** Folga de resultados guardados além da faixa na memória (os mais antigos saem primeiro). */
@@ -104,8 +108,8 @@ export function isKnown(state: StreamerState, id: string): boolean {
 }
 
 /** Pedidos antigos que ficaram fora do caminho (o herói virou) saem da fila do worker. */
-function dropStalePrefetches(state: StreamerState, ahead: ChunkKey): void {
-  const limit = state.viewRadiusChunks + WORLD_PREFETCH.AHEAD_CHUNKS;
+function dropStalePrefetches(state: StreamerState, ahead: ChunkKey, aheadChunks: number): void {
+  const limit = state.viewRadiusChunks + aheadChunks;
   for (const [id, entry] of state.prefetch.pending) {
     if (entry.region || !isFarFrom(ahead, entry.key, limit)) continue;
     entry.cancel();
@@ -151,18 +155,30 @@ export function regionRadiusOf(state: Pick<StreamerState, 'viewRadiusChunks'>): 
   return state.viewRadiusChunks + extra;
 }
 
-/** Na troca de pedaço durante o voo rápido, pede ao worker a faixa que vai entrar na frente. */
-export function prefetchAhead(state: StreamerState, center: ChunkKey, pool: WorldGenPool): void {
+/** Na troca de pedaço durante o voo, pede ao worker a faixa que vai entrar na frente. */
+export function prefetchAhead(
+  state: StreamerState,
+  center: ChunkKey,
+  pool: WorldGenPool,
+  speedMps = 0,
+): void {
   const { prefetch } = state;
   if (prefetch.lastCenter?.cx === center.cx && prefetch.lastCenter.cz === center.cz) return;
   prefetch.lastCenter = center;
+  const aheadChunks = Math.min(
+    WORLD_PREFETCH.MAX_AHEAD_CHUNKS,
+    Math.max(
+      WORLD_PREFETCH.AHEAD_CHUNKS,
+      Math.round(WORLD_PREFETCH.AHEAD_CHUNKS + speedMps / WORLD_PREFETCH.SPEED_PER_EXTRA_CHUNK_MPS),
+    ),
+  );
   const heading = { x: state.headingX, z: state.headingZ };
   const ahead = {
-    cx: center.cx + Math.round(heading.x * WORLD_PREFETCH.AHEAD_CHUNKS),
-    cz: center.cz + Math.round(heading.z * WORLD_PREFETCH.AHEAD_CHUNKS),
+    cx: center.cx + Math.round(heading.x * aheadChunks),
+    cz: center.cz + Math.round(heading.z * aheadChunks),
   };
   if (ahead.cx === center.cx && ahead.cz === center.cz) return;
-  dropStalePrefetches(state, ahead);
+  dropStalePrefetches(state, ahead, aheadChunks);
   const entering = state
     .wantedAround(ahead)
     .filter(

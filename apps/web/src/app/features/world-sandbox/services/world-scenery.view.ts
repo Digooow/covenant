@@ -144,7 +144,7 @@ export interface PlacementContext {
   nature: NatureKit | null;
 }
 
-const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
+export const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
   'tree',
   'pine',
   'deadTree',
@@ -195,7 +195,7 @@ export interface TemplateAccumulator {
   maxZ: number;
 }
 
-function pushInstance(
+export function pushInstance(
   bucket: TemplateAccumulator,
   px: number,
   py: number,
@@ -220,7 +220,7 @@ function pushInstance(
   bucket.count += 1;
 }
 
-function bucketFor(
+export function bucketFor(
   buckets: Map<Mesh, TemplateAccumulator>,
   template: Mesh,
   castsShadow: boolean,

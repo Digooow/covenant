@@ -50,8 +50,8 @@ export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
  * distância) e `refocus` é quanto o herói anda antes de reavaliar.
  */
 export const FULL_DETAIL_TREE_DISTANCE_M = {
-  perto: 60,
-  meio: 300,
+  perto: 32,
+  meio: 95,
   band: 12,
   refocus: 16,
 } as const;
@@ -65,16 +65,16 @@ export const FULL_DETAIL_TREE_DISTANCE_M = {
  * 12 m para a troca nunca ficar mais perto que o passo de reavaliação de 8 m). Nada some.
  */
 export const FULL_DETAIL_SMALL_DISTANCE_M = {
-  maxHeightM: 2,
+  maxHeightM: 2.5,
   perto: 12,
-  meio: 60,
+  meio: 45,
   band: 3,
   /**
    * A troca de tufo para cartaz se espalha de `meio - cardBand / 2` a `meio + cardBand / 2`, cada
    * planta na sua distância (média igual, mesmo custo): com 3 m de faixa a troca formava um anel
    * nítido em volta do herói (relato do Rodrigo, 2026-12-26, voando a 145 m).
    */
-  cardBand: 28,
+  cardBand: 16,
 } as const;
 
 /**

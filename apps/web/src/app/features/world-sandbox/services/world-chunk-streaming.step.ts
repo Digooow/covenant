@@ -244,7 +244,7 @@ export function syncChunksAround(
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
   const budget = resolveStreamingBudget(motion, skipSceneryColliders);
-  state.batcher.setFocus(x, z, budget.fastFlight);
+  state.batcher.setFocus(x, z, budget.fastFlight, motion?.focusY);
   const retryDue = releaseDueChunkRetries(state);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();

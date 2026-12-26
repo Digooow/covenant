@@ -7,6 +7,7 @@ import {
   FOLIAGE_PALETTES,
   FOLIAGE_SIGHT,
   FOLIAGE_WIND,
+  OPAQUE_FAR_DEFINE,
   createFoliageMaterial,
   createPaintedFoliageMaterial,
   setFoliageFadeRange,
@@ -97,6 +98,15 @@ describe('Foliage material', () => {
     expect(painted(plain).y).toBeCloseTo(PAINTED_TREE_LOOK.SHADE_FLOOR, 5);
     expect(painted(dark).y).toBeCloseTo(PAINTED_TREE_LOOK.SHADE_FLOOR * 1.5, 5);
     expect(painted(dark).z).toBeCloseTo(PAINTED_TREE_LOOK.SUN_GAIN * 1.5, 5);
+    dispose();
+  });
+
+  it('adds OPAQUE_FAR define on mid/far painted trees so hardware Early-Z stays active', () => {
+    const { scene, dispose } = createTestScene();
+    const near = createPaintedFoliageMaterial(scene, 'perto', null, 18);
+    const far = createPaintedFoliageMaterial(scene, 'longe', null, 18, 1, { opaqueFar: true });
+    expect(near.options.defines).not.toContain(OPAQUE_FAR_DEFINE);
+    expect(far.options.defines).toContain(OPAQUE_FAR_DEFINE);
     dispose();
   });
 });

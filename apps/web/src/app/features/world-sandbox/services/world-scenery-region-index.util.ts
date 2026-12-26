@@ -1,4 +1,6 @@
 import type { ChunkKey } from './world-hex-chunk.model';
+import { type FocusPoint, placementDistanceM } from './world-scenery-focus';
+import { treeRoll } from './world-scenery-detail.model';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 import {
   type PackedScenery,
@@ -8,22 +10,25 @@ import {
 } from './world-scenery-pack.model';
 import { TRUNK_OBSTACLE } from './world-scenery-trunks.util';
 
-const MICRO_PROP_CULL_M = 140;
-const MICRO_PROP_KINDS: ReadonlySet<SceneryKind> = new Set([
-  'pebbles',
-  'litter',
-  'flowers',
-  'grass',
-]);
+const UNDERSTORY_CULL_BAND_M = 16;
+const UNDERSTORY_CULL_M: Readonly<Partial<Record<SceneryKind, number>>> = {
+  pebbles: 90,
+  litter: 90,
+  grass: 120,
+  flowers: 120,
+  fern: 120,
+  bush: 160,
+};
 const TRUNK_CACHE = new WeakMap<PackedScenery, readonly SceneryPlacement[]>();
 
-export function isCulledMicroProp(
-  focus: { readonly x: number; readonly z: number } | null,
-  placement: SceneryPlacement,
-  near: boolean,
-): boolean {
-  if (near || !focus || !MICRO_PROP_KINDS.has(placement.kind)) return false;
-  return Math.hypot(placement.x - focus.x, placement.z - focus.z) > MICRO_PROP_CULL_M;
+export function isCulledMicroProp(focus: FocusPoint | null, placement: SceneryPlacement): boolean {
+  if (!focus) return false;
+  const cullM = UNDERSTORY_CULL_M[placement.kind];
+  if (cullM === undefined) return false;
+  return (
+    placementDistanceM(focus, placement) >
+    cullM + treeRoll(placement.x, placement.z) * UNDERSTORY_CULL_BAND_M
+  );
 }
 
 export function trunksOfPacked(packed: PackedScenery): readonly SceneryPlacement[] {
@@ -35,7 +40,7 @@ export function trunksOfPacked(packed: PackedScenery): readonly SceneryPlacement
 }
 
 const NEAR_REGION_SPAN_CHUNKS = 2;
-const FAR_REGION_SPAN_CHUNKS = 3;
+const FAR_REGION_SPAN_CHUNKS = 4;
 
 export interface StoredChunkScenery {
   readonly key: ChunkKey;

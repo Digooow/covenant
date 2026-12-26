@@ -39,10 +39,10 @@
       ["bush", 0.22],
       ["litter", 0.12]
     ],
-    "coverRolls": 5,
+    "coverRolls": 3,
     "groves": 0.9,
     "bareGround": null,
-    "propRolls": 3
+    "propRolls": 2
   },
   "bosque": {
     "carpet": [0.9, 0.05, 0.06, 0.35],

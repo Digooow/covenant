@@ -51,6 +51,7 @@ import type { ShaderWarmTarget } from './world-shader-warmup';
 
 const MAX_FRAME_DT_SEC = 1 / 20;
 const CAMERA_SNAP_DISTANCE_M = 6;
+const HIGH_FLIGHT_COLLIDER_SKIP_M = 35;
 
 export interface WorldGround {
   readonly ready?: () => Promise<void>;
@@ -219,20 +220,25 @@ function followGroundForFrame(
   ground: WorldGround,
   frame: LocalAvatarFrame,
   flight: ReturnType<NonNullable<WorldFrameParts['freeFlight']>['read']> | undefined,
-): number {
-  const skipColliders = flight?.active === true && (flight.noclip || flight.speedMultiplier > 2);
+): { readonly groundMs: number; readonly altitudeAboveGroundM: number } {
   const groundY = ground.sampleHeight?.(frame.position.x, frame.position.z);
   const altitudeAboveGroundM =
     groundY !== null && groundY !== undefined
       ? Math.max(0, frame.position.y - groundY)
       : frame.position.y;
+  const skipColliders =
+    flight?.active === true &&
+    (flight.noclip ||
+      flight.speedMultiplier > 2 ||
+      altitudeAboveGroundM > HIGH_FLIGHT_COLLIDER_SKIP_M);
   const start = performance.now();
   ground.follow(frame.position.x, frame.position.z, skipColliders, {
     flying: flight?.active === true,
     speedMps: Math.hypot(frame.velocity.x, frame.velocity.z),
     altitudeAboveGroundM,
+    focusY: frame.position.y,
   });
-  return performance.now() - start;
+  return { groundMs: performance.now() - start, altitudeAboveGroundM };
 }
 
 export function bindWorldFrameStep(
@@ -265,8 +271,8 @@ export function bindWorldFrameStep(
     followCamera.follow(avatar.root.position, dtSec);
     const view = followCamera.camera;
     parts.heroXray?.update(avatar.root, view.radius * Math.cos(view.beta));
-    const groundMs = followGroundForFrame(ground, frame, flight);
-    shadows.follow(frame.position.x, frame.position.y, frame.position.z);
+    const { groundMs, altitudeAboveGroundM } = followGroundForFrame(ground, frame, flight);
+    shadows.follow(frame.position.x, frame.position.y, frame.position.z, altitudeAboveGroundM);
     const nearby = exchangeWithPeers(
       sync,
       layout,

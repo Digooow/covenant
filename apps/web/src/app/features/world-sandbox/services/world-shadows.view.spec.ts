@@ -5,7 +5,11 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WORLD_SHADOW_RULES, createWorldShadows } from './world-shadows.view';
+import {
+  SHADOW_HIGH_ALTITUDE_SKIP_M,
+  WORLD_SHADOW_RULES,
+  createWorldShadows,
+} from './world-shadows.view';
 
 describe('createWorldShadows', () => {
   const disposables: (() => void)[] = [];
@@ -70,5 +74,23 @@ describe('createWorldShadows', () => {
   it('disables shadow generation on lite tier', () => {
     const { sun } = setup('lite');
     expect(sun.getShadowGenerator()).toBeNull();
+  });
+
+  it('pauses shadow map refreshes above high altitude and refreshes immediately on descent', () => {
+    const { sun, shadows } = setup('ultra');
+    const shadowMap = sun.getShadowGenerator()?.getShadowMap();
+    if (!shadowMap) throw new Error('Shadow map missing');
+    const resetSpy = vi.spyOn(shadowMap, 'resetRefreshCounter');
+
+    shadows.follow(0, 0, 0, 2);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+
+    shadows.follow(10, 120, 10, SHADOW_HIGH_ALTITUDE_SKIP_M + 5);
+    shadows.follow(20, 150, 20, SHADOW_HIGH_ALTITUDE_SKIP_M + 20);
+    shadows.refresh();
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+
+    shadows.follow(20, 10, 20, 10);
+    expect(resetSpy).toHaveBeenCalledTimes(2);
   });
 });

@@ -23,6 +23,7 @@ export interface WorldFollowMotion {
   readonly flying?: boolean;
   readonly speedMps?: number;
   readonly altitudeAboveGroundM?: number;
+  readonly focusY?: number;
 }
 
 /** Orçamentos e raios do streaming de pedaços do mundo (constantes, tipos e estado). */

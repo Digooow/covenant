@@ -11,13 +11,14 @@ export interface WorldShadows {
   readonly cast: (mesh: AbstractMesh) => void;
   readonly remove: (mesh: AbstractMesh) => void;
   readonly castTree: (root: TransformNode) => void;
-  readonly follow: (x: number, y: number, z: number) => void;
+  readonly follow: (x: number, y: number, z: number, altitudeAboveGroundM?: number) => void;
   /** Redesenha o mapa de sombras (o sol do céu real andou). */
   readonly refresh: () => void;
   readonly dispose: () => void;
 }
 
 export const WORLD_SHADOW_RULES = skyData.shadows;
+export const SHADOW_HIGH_ALTITUDE_SKIP_M = 70;
 
 const ACTOR_MOVE_DIRTY_M = 0.25;
 
@@ -53,7 +54,7 @@ function snapCoord(value: number): number {
 
 interface ShadowRefreshTracker {
   readonly markDirty: (force?: boolean) => void;
-  readonly follow: (x: number, y: number, z: number) => void;
+  readonly follow: (x: number, y: number, z: number, altitudeAboveGroundM?: number) => void;
 }
 
 function createShadowRefreshTracker(
@@ -69,6 +70,7 @@ function createShadowRefreshTracker(
   let lastActorZ = Number.NaN;
   let framesSinceRefresh = minFramesBetweenRefresh;
   let dirty = true;
+  let pausedByAltitude = false;
   const backScratch = new Vector3();
   const refreshIfDue = (force: boolean): void => {
     if (!shadowMap || !dirty) return;
@@ -80,14 +82,23 @@ function createShadowRefreshTracker(
   return {
     markDirty: (force = false) => {
       dirty = true;
-      refreshIfDue(force);
+      if (!pausedByAltitude) refreshIfDue(force);
     },
-    follow: (x, y, z) => {
+    follow: (x, y, z, altitudeAboveGroundM) => {
+      if (
+        altitudeAboveGroundM !== undefined &&
+        altitudeAboveGroundM > SHADOW_HIGH_ALTITUDE_SKIP_M
+      ) {
+        pausedByAltitude = true;
+        return;
+      }
+      const resumed = pausedByAltitude;
+      pausedByAltitude = false;
       framesSinceRefresh += 1;
       const sx = snapCoord(x);
       const sy = Math.round(y * 2) / 2;
       const sz = snapCoord(z);
-      const sunMoved = sx !== lastSnapX || sy !== lastSnapY || sz !== lastSnapZ;
+      const sunMoved = resumed || sx !== lastSnapX || sy !== lastSnapY || sz !== lastSnapZ;
       if (sunMoved) {
         lastSnapX = sx;
         lastSnapY = sy;

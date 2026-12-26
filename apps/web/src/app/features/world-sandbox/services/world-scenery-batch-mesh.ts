@@ -11,6 +11,7 @@ import type { ShadowCaster, TemplateAccumulator } from './world-scenery.view';
 
 const MATRIX_STRIDE = 16;
 const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
+const VISUAL_LAYER_MASK = 0x0fffffff;
 
 /**
  * Geometria própria que reaproveita os buffers da GPU do modelo. Com a mesma `Geometry`,
@@ -97,6 +98,7 @@ export function recycleBatchMesh(recycled: Map<Mesh, Mesh[]>, template: Mesh, me
     return;
   }
   mesh.thinInstanceCount = 0;
+  mesh.layerMask = VISUAL_LAYER_MASK;
   mesh.isVisible = false;
   mesh.setEnabled(false);
   if (pool) pool.push(mesh);
@@ -118,6 +120,7 @@ export function applyBucketToBatchMesh(
 ): void {
   mesh.isVisible = true;
   mesh.isPickable = false;
+  mesh.layerMask = VISUAL_LAYER_MASK;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
   mesh.doNotSyncBoundingInfo = true;

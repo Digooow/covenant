@@ -40,6 +40,18 @@ export const FOLIAGE_PALETTES = foliageData.palettes as Readonly<
 export const FOLIAGE_WIND = foliageData.wind;
 /** Variante do shader das árvores procedurais: casca e cards com dados na cor do vértice. */
 export const CARDS_DEFINE = '#define CARDS';
+export const OPAQUE_FAR_DEFINE = '#define OPAQUE_FAR';
+export type FoliageMaterialFlags =
+  boolean | { readonly cards?: boolean; readonly opaqueFar?: boolean };
+
+function resolveFoliageFlags(flags: FoliageMaterialFlags): {
+  readonly cards: boolean;
+  readonly opaqueFar: boolean;
+} {
+  return typeof flags === 'boolean'
+    ? { cards: flags, opaqueFar: false }
+    : { cards: flags.cards === true, opaqueFar: flags.opaqueFar === true };
+}
 const NO_DISTANCE_FADE = new Vector2(1_000_000, 1_000_010);
 const NEUTRAL_PALETTE: FoliagePalette = FOLIAGE_PALETTES.neutral;
 export const FOLIAGE_SIGHT = foliageData.sight;
@@ -51,14 +63,18 @@ export function createFoliageMaterial(
   palette: FoliagePalette,
   heightM: number,
   detail = 0,
-  cards = false,
+  flags: FoliageMaterialFlags = false,
 ): ShaderMaterial {
+  const { cards, opaqueFar } = resolveFoliageFlags(flags);
+  const defines: string[] = [];
+  if (cards) defines.push(CARDS_DEFINE);
+  if (opaqueFar) defines.push(OPAQUE_FAR_DEFINE);
   ensureFoliageShaderRegistered();
   const material = new ShaderMaterial(name, scene, FOLIAGE_SHADER_NAME, {
     attributes: cards ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'],
     uniforms: foliageData.uniforms,
     samplers: ['leafTexture'],
-    defines: cards ? [CARDS_DEFINE] : [],
+    defines,
   });
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   if (leafTexture) material.setTexture('leafTexture', leafTexture);
@@ -229,9 +245,9 @@ export function createPaintedFoliageMaterial(
   texture: BaseTexture | null,
   heightM: number,
   albedoGain = 1,
-  cards = false,
+  flags: FoliageMaterialFlags = false,
 ): ShaderMaterial {
-  const material = createFoliageMaterial(scene, name, texture, NEUTRAL_PALETTE, heightM, 0, cards);
+  const material = createFoliageMaterial(scene, name, texture, NEUTRAL_PALETTE, heightM, 0, flags);
   material.setVector3(
     'wind',
     new Vector3(

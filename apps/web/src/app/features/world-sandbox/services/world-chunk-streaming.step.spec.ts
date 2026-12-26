@@ -246,12 +246,12 @@ describe('world chunk streaming step', () => {
     const { state, queued, batcher } = setup({ region: true });
     const center = chunkKeyAt(layout, 0, 0);
     state.loaded.set(chunkId(center), loadedAt(center));
-    syncChunksAround(state, 0, 0, false, { flying: true, speedMps: 14 });
-    expect(batcher.setFocus).toHaveBeenCalledWith(0, 0, false);
+    syncChunksAround(state, 0, 0, false, { flying: true, speedMps: 14, focusY: 12 });
+    expect(batcher.setFocus).toHaveBeenCalledWith(0, 0, false, 12);
     expect(queued.some((entry) => entry.key.cz - center.cz > 1)).toBe(true);
 
     batcher.setFocus.mockClear();
-    syncChunksAround(state, 10, 0, true, { flying: true, speedMps: 120 });
-    expect(batcher.setFocus).toHaveBeenCalledWith(10, 0, true);
+    syncChunksAround(state, 10, 0, true, { flying: true, speedMps: 120, focusY: 210 });
+    expect(batcher.setFocus).toHaveBeenCalledWith(10, 0, true, 210);
   });
 });

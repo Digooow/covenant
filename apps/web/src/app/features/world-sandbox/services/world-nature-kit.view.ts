@@ -77,7 +77,12 @@ function foliagePaletteFor(model: NatureModel, material: Material): FoliagePalet
   return model.foliage ?? match[1];
 }
 
-function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void {
+function dressPrimitive(
+  scene: Scene,
+  model: NatureModel,
+  primitive: Mesh,
+  fileTier: TreeFileTier,
+): void {
   const material = primitive.material;
   if (!material) return;
   if (model.painted && material instanceof PBRMaterial) {
@@ -87,6 +92,7 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
       material.albedoTexture,
       model.heightM,
       model.albedoGain,
+      { opaqueFar: fileTier === 'lite' || fileTier === 'far' },
     );
     return;
   }
@@ -164,7 +170,7 @@ async function loadTemplate(
   await shrinkTextures(container.textures, textureScale);
   const primitives = bakedPrimitives(container);
   const originals = primitives.map((primitive) => primitive.material);
-  for (const primitive of primitives) dressPrimitive(scene, model, primitive);
+  for (const primitive of primitives) dressPrimitive(scene, model, primitive, tier);
   disposeReplacedMaterials(
     originals,
     primitives.map((primitive) => primitive.material),

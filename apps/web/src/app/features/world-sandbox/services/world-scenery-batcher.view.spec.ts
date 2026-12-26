@@ -29,7 +29,10 @@ function kitGroup(template: Mesh): NatureKitTemplates {
 function treeXsOf(scene: Scene, template: Mesh): number[] {
   const model = template.getVertexBuffer('position')?.getBuffer();
   return scene.meshes
-    .filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh !== template && mesh.isEnabled())
+    .filter(
+      (mesh): mesh is Mesh =>
+        mesh instanceof Mesh && mesh !== template && mesh.isEnabled() && mesh.layerMask !== 0,
+    )
     .filter((mesh) => mesh.thinInstanceCount > 0)
     .filter((mesh) => mesh.getVertexBuffer('position')?.getBuffer() === model)
     .flatMap((mesh) => mesh.thinInstanceGetWorldMatrices().map((matrix) => matrix.m[12] ?? 0))
@@ -125,18 +128,18 @@ describe('world-scenery-batcher.view', () => {
       { cx: 0, cz: 0 },
       [
         { ...tree, x: 10, z: 0 },
-        { ...tree, kind: 'grass', scale: 0.1, x: 40, z: 0 },
+        { ...tree, kind: 'grass', scale: 0.1, x: 30, z: 0 },
+        { ...tree, x: 75, z: 0 },
         { ...tree, x: 200, z: 0 },
-        { ...tree, x: 400, z: 0 },
       ],
       true,
     );
     batcher.setFocus(0, 0);
     batcher.flush(8);
     expect(treeXsOf(scene, close)).toEqual([10]);
-    // O capim de 1 m a 40 m já usa a versão do meio; a árvore de 10 m só a partir de 60 m.
-    expect(treeXsOf(scene, meio)).toEqual([40, 200]);
-    expect(treeXsOf(scene, far)).toEqual([400]);
+    // O capim de 1 m a 30 m já usa a versão do meio; a árvore de 10 m só a partir de 32 m.
+    expect(treeXsOf(scene, meio)).toEqual([30, 75]);
+    expect(treeXsOf(scene, far)).toEqual([200]);
     scene.dispose();
     engine.dispose();
   });
@@ -248,6 +251,56 @@ describe('world-scenery-batcher.view', () => {
     expect(batcher.isChunkDrawn('10:0')).toBe(false);
     expect(batcher.chunkPlacements({ cx: 10, cz: 0 })?.map((p) => p.kind)).toEqual(['tree']);
     expect(batcher.setFocus(500, 0, true)).toBe(false);
+    // Ao sair do voo rápido, deve agendar refocus das regiões existentes.
+    expect(batcher.setFocus(500, 0, false)).toBe(true);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('culls distant understory fern/bush in 3D flight and casts shadows via hidden -far proxy', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const close = CreateBox('close-sh', { height: 10 }, scene);
+    const meio = CreateBox('meio-sh', { height: 10 }, scene);
+    const far = CreateBox('far-sh', { height: 10 }, scene);
+    const nature: NatureKit = {
+      ...kitGroup(meio),
+      close: kitGroup(close),
+      lod: kitGroup(far),
+      meioMaxRing: 1,
+      fullDetail: true,
+    };
+    const casters: Mesh[] = [];
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: (mesh) => casters.push(mesh as Mesh),
+      nature,
+    });
+    batcher.setFocus(0, 0, false, 0);
+    batcher.setChunk(
+      '0:0',
+      { cx: 0, cz: 0 },
+      [
+        { ...ROCK, kind: 'tree', x: 10, y: 0, z: 0 },
+        { ...ROCK, kind: 'fern', x: 10, y: 0, z: 5 },
+        { ...ROCK, kind: 'bush', x: 10, y: 0, z: 10 },
+      ],
+      true,
+    );
+    batcher.flush(8);
+    expect(casters).toHaveLength(1);
+    expect(casters[0]?.name).toContain('world-scenery-shadow-');
+    expect(casters[0]?.layerMask).toBe(0);
+    expect(casters[0]?.getVertexBuffer('position')?.getBuffer()).toBe(
+      far.getVertexBuffer('position')?.getBuffer(),
+    );
+
+    // Subindo a 210 m: samambaia e arbusto somem sob as copas e o shadow proxy também sai.
+    batcher.setFocus(0, 0, false, 210);
+    batcher.flush(8);
+    expect(treeXsOf(scene, far).filter((x) => x === 10)).toHaveLength(1);
+    expect(drawnRocks(scene)).toBe(1);
     scene.dispose();
     engine.dispose();
   });

@@ -1,11 +1,6 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
-import {
-  acquirePooledBatchMesh,
-  applyBucketToBatchMesh,
-  disposeBatchPool,
-  recycleBatchMesh,
-} from './world-scenery-batch-mesh';
+import { disposeBatchPool } from './world-scenery-batch-mesh';
 import {
   type FocusPoint,
   type RegionBounds,
@@ -32,19 +27,24 @@ import {
 } from './world-scenery-pack.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import {
+  type VisualRegionEntry,
+  accumulateShadowProxy,
+  canUseShadowProxy,
+  disposeRegionShadowProxies,
+  shouldCastShadowProxy,
+  syncRegionShadowProxies,
+  syncVisualRegionBuckets,
+} from './world-scenery-shadow.util';
+import {
   type PlacementContext,
   type TemplateAccumulator,
   accumulatePlacement,
   placementDetailFor,
 } from './world-scenery.view';
 
-interface RegionMeshEntry {
-  readonly mesh: Mesh;
-  castsShadow: boolean;
-}
-
 interface RegionMeshes {
-  readonly meshes: Map<Mesh, RegionMeshEntry>;
+  readonly meshes: Map<Mesh, VisualRegionEntry>;
+  readonly shadowMeshes: Map<Mesh, Mesh>;
   bounds?: RegionBounds;
 }
 
@@ -57,7 +57,7 @@ export interface WorldSceneryBatcher {
   ) => void;
   readonly setChunkNear: (id: string, near: boolean) => void;
   /** Posição do herói; devolve `true` quando alguma região precisa ser remontada. */
-  readonly setFocus: (x: number, z: number, skipRefocus?: boolean) => boolean;
+  readonly setFocus: (x: number, z: number, skipRefocus?: boolean, y?: number) => boolean;
   readonly pendingCount: () => number;
   readonly removeChunk: (id: string) => void;
   readonly markAllDirty: () => void;
@@ -82,6 +82,8 @@ interface BatcherState {
   readonly dirty: Set<string>;
   readonly refocusDirty: Set<string>;
   focus: FocusPoint | null;
+  lastRefocusedFocus: FocusPoint | null;
+  deferredRefocus: boolean;
   totalObjects: number;
   drawnVersion: number;
 }
@@ -94,17 +96,27 @@ function fullDetailOf(state: BatcherState): boolean {
   return state.context.nature?.fullDetail ?? false;
 }
 
-function refocus(state: BatcherState, x: number, z: number, skipRefocus = false): boolean {
-  const next = { x, z };
+function refocus(
+  state: BatcherState,
+  x: number,
+  z: number,
+  skipRefocus = false,
+  y?: number,
+): boolean {
+  const next: FocusPoint = y === undefined ? { x, z } : { x, y, z };
   if (skipRefocus) {
     state.focus = next;
+    state.deferredRefocus = true;
     return false;
   }
-  const before = state.focus;
+  const before = state.lastRefocusedFocus;
   const full = fullDetailOf(state);
-  if (!movedEnough(before, next, full)) return false;
+  const wasDeferred = state.deferredRefocus;
+  if (!wasDeferred && !movedEnough(before, next, full)) return false;
   state.focus = next;
-  if (!before) {
+  state.lastRefocusedFocus = next;
+  state.deferredRefocus = false;
+  if (!before || wasDeferred) {
     for (const regionKey of state.regions.keys()) {
       if (!state.dirty.has(regionKey)) state.refocusDirty.add(regionKey);
     }
@@ -129,17 +141,10 @@ function moveChunkRegion(state: BatcherState, chunk: StoredChunkScenery): void {
   );
 }
 
-function releaseRegionMesh(state: BatcherState, template: Mesh, entry: RegionMeshEntry): void {
-  if (entry.castsShadow) {
-    state.context.removeShadow?.(entry.mesh);
-    entry.castsShadow = false;
-  }
-  recycleBatchMesh(state.recycled, template, entry.mesh);
-}
-
 function collectRegionBuckets(
   state: BatcherState,
   regionKey: string,
+  shadowBuckets: Map<Mesh, TemplateAccumulator> | null,
 ): Map<Mesh, TemplateAccumulator> {
   const buckets = new Map<Mesh, TemplateAccumulator>();
   const members = state.regionChunks.get(regionKey);
@@ -154,59 +159,52 @@ function collectRegionBuckets(
       state.dirty.add(oldRegion);
     }
     forEachPackedPlacement(chunk.packed, scratch, (placement) => {
-      if (isCulledMicroProp(state.focus, placement, near)) return;
+      if (isCulledMicroProp(state.focus, placement)) return;
       const detail = placementDetailFor(state.context, state.focus, placement, near);
       accumulatePlacement(buckets, state.context, placement, { detail, near });
+      if (shadowBuckets && shouldCastShadowProxy(state.focus, placement)) {
+        accumulateShadowProxy(shadowBuckets, state.context, placement);
+      }
     });
   }
   return buckets;
 }
 
-function syncRegionBuckets(
-  state: BatcherState,
-  regionKey: string,
-  isNear: boolean,
-  existing: RegionMeshes,
-  buckets: Map<Mesh, TemplateAccumulator>,
-): void {
-  let idx = 0;
-  for (const [template, bucket] of buckets) {
-    const entry = existing.meshes.get(template);
-    if (entry) {
-      applyBucketToBatchMesh(entry.mesh, bucket, false, state.context.cast);
-      continue;
-    }
-    const mesh = acquirePooledBatchMesh(
-      state.recycled,
-      template,
-      `world-scenery-${regionKey}-${idx}`,
-    );
-    idx += 1;
-    if (!mesh) continue;
-    existing.meshes.set(template, { mesh, castsShadow: isNear && bucket.castsShadow });
-    applyBucketToBatchMesh(mesh, bucket, isNear, state.context.cast);
-  }
-}
-
 function rebuildRegion(state: BatcherState, regionKey: string): void {
   const isNear = isNearRegionKey(regionKey);
-  const buckets = collectRegionBuckets(state, regionKey);
-  const existing: RegionMeshes = state.regions.get(regionKey) ?? { meshes: new Map() };
+  const useProxy = isNear && canUseShadowProxy(state.context);
+  const shadowBuckets = useProxy ? new Map<Mesh, TemplateAccumulator>() : null;
+  const buckets = collectRegionBuckets(state, regionKey, shadowBuckets);
+  const existing: RegionMeshes = state.regions.get(regionKey) ?? {
+    meshes: new Map(),
+    shadowMeshes: new Map(),
+  };
   existing.bounds = boundsOfBuckets(buckets.values());
-  for (const [template, entry] of existing.meshes) {
-    if (!buckets.has(template)) {
-      releaseRegionMesh(state, template, entry);
-      existing.meshes.delete(template);
-    }
-  }
-  syncRegionBuckets(state, regionKey, isNear, existing, buckets);
+  syncVisualRegionBuckets(
+    state.context,
+    state.recycled,
+    regionKey,
+    isNear && !useProxy,
+    existing.meshes,
+    buckets,
+  );
+  syncRegionShadowProxies(
+    state.context,
+    state.recycled,
+    regionKey,
+    existing.shadowMeshes,
+    shadowBuckets,
+  );
   for (const chunk of state.regionChunks.get(regionKey) ?? []) {
     if (chunk.regionKey !== regionKey || chunk.drawn) continue;
     chunk.drawn = true;
     state.drawnVersion += 1;
   }
-  if (existing.meshes.size === 0) state.regions.delete(regionKey);
-  else state.regions.set(regionKey, existing);
+  if (existing.meshes.size === 0 && existing.shadowMeshes.size === 0) {
+    state.regions.delete(regionKey);
+  } else {
+    state.regions.set(regionKey, existing);
+  }
 }
 
 function* drawnKeys(state: BatcherState): Iterable<ChunkKey> {
@@ -219,6 +217,7 @@ function disposeBatcher(state: BatcherState): void {
       if (entry.castsShadow) state.context.removeShadow?.(entry.mesh);
       entry.mesh.dispose(false, false);
     }
+    disposeRegionShadowProxies(state.context, region.shadowMeshes);
     region.meshes.clear();
   }
   disposeBatchPool(state.recycled);
@@ -278,6 +277,8 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
     dirty: new Set(),
     refocusDirty: new Set(),
     focus: null,
+    lastRefocusedFocus: null,
+    deferredRefocus: false,
     totalObjects: 0,
     drawnVersion: 0,
   };
@@ -289,7 +290,7 @@ export function createWorldSceneryBatcher(context: PlacementContext): WorldScene
       entry.near = near;
       moveChunkRegion(state, entry);
     },
-    setFocus: (x, z, skipRefocus) => refocus(state, x, z, skipRefocus),
+    setFocus: (x, z, skipRefocus, y) => refocus(state, x, z, skipRefocus, y),
     pendingCount: () => state.dirty.size,
     removeChunk: (id) => {
       if (state.chunks.get(id)?.drawn) state.drawnVersion += 1;

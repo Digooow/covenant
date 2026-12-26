@@ -4,6 +4,7 @@ import { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { setFoliageFadeRange } from './world-foliage.material';
@@ -45,6 +46,30 @@ const FRAGMENT_MAIN_BEGIN = `
 #endif
 `;
 
+const VERTEX_DEFINITIONS_WGSL = `
+#ifdef NATURE_REVEAL
+varying vNatureRevealSeed: vec2f;
+#endif
+`;
+
+const VERTEX_MAIN_END_WGSL = `
+#ifdef NATURE_REVEAL
+  vertexOutputs.vNatureRevealSeed = finalWorld[3].xz;
+#endif
+`;
+
+const FRAGMENT_DEFINITIONS_WGSL = `
+#ifdef NATURE_REVEAL
+varying vNatureRevealSeed: vec2f;
+#endif
+`;
+
+const FRAGMENT_MAIN_BEGIN_WGSL = `
+#ifdef NATURE_REVEAL
+  if (distance(fragmentInputs.vNatureRevealSeed, uniforms.${REVEAL_UNIFORM}.zw) > uniforms.${REVEAL_UNIFORM}.y) { discard; }
+#endif
+`;
+
 /**
  * Dissolve por distância para os modelos PBR da natureza (troncos, pedras, rochas):
  * acompanha `focusPos.xz` do jogador para troncos não divergirem das copas no voo alto.
@@ -70,6 +95,10 @@ export class NatureRevealPlugin extends MaterialPluginBase {
     return 'NatureRevealPlugin';
   }
 
+  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
+    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
+  }
+
   /** Com a faixa desligada (detalhe máximo, sem dissolver), o shader nem leva o corte. */
   get revealing(): boolean {
     return this.startM < NO_REVEAL_FADE[0];
@@ -84,14 +113,14 @@ export class NatureRevealPlugin extends MaterialPluginBase {
     (defines as unknown as NatureRevealDefines).NATURE_REVEAL = this.revealing;
   }
 
-  override getUniforms(): {
+  override getUniforms(shaderLanguage?: ShaderLanguage): {
     ubo: { name: string; size: number; type: string }[];
-    fragment: string;
+    fragment?: string;
   } {
-    return {
-      ubo: [{ name: REVEAL_UNIFORM, size: 4, type: 'vec4' }],
-      fragment: `uniform vec4 ${REVEAL_UNIFORM};`,
-    };
+    const ubo = [{ name: REVEAL_UNIFORM, size: 4, type: 'vec4' }];
+    return shaderLanguage === ShaderLanguage.WGSL
+      ? { ubo }
+      : { ubo, fragment: `uniform vec4 ${REVEAL_UNIFORM};` };
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
@@ -120,17 +149,21 @@ export class NatureRevealPlugin extends MaterialPluginBase {
     uniformBuffer.updateFloat4(REVEAL_UNIFORM, this.startM, this.endM, fx, fz);
   }
 
-  override getCustomCode(shaderType: string): Record<string, string> | null {
+  override getCustomCode(
+    shaderType: string,
+    shaderLanguage?: ShaderLanguage,
+  ): Record<string, string> | null {
+    const wgsl = shaderLanguage === ShaderLanguage.WGSL;
     if (shaderType === 'vertex') {
       return {
-        CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFINITIONS,
-        CUSTOM_VERTEX_MAIN_END: VERTEX_MAIN_END,
+        CUSTOM_VERTEX_DEFINITIONS: wgsl ? VERTEX_DEFINITIONS_WGSL : VERTEX_DEFINITIONS,
+        CUSTOM_VERTEX_MAIN_END: wgsl ? VERTEX_MAIN_END_WGSL : VERTEX_MAIN_END,
       };
     }
     if (shaderType !== 'fragment') return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFINITIONS,
-      CUSTOM_FRAGMENT_MAIN_BEGIN: FRAGMENT_MAIN_BEGIN,
+      CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? FRAGMENT_DEFINITIONS_WGSL : FRAGMENT_DEFINITIONS,
+      CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? FRAGMENT_MAIN_BEGIN_WGSL : FRAGMENT_MAIN_BEGIN,
     };
   }
 }

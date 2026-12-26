@@ -1,4 +1,5 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { Scene } from '@babylonjs/core/scene';
 import {
   PAINTED_TERRAIN_LOOK,
@@ -140,6 +141,18 @@ describe('Terrain splat material', () => {
     expect(plugin?.isReadyForSubMesh()).toBe(false);
     loaded = true;
     expect(plugin?.isReadyForSubMesh()).toBe(true);
+    dispose();
+  });
+
+  it('forces GLSL on the terrain material so sampler2DArray stays compatible with WebGPU', () => {
+    const { scene, dispose } = createTestScene();
+    const material = createTerrainSplatMaterial(
+      scene,
+      TERRAIN_TEXTURE_SIZES.LITE,
+      PAINTED_TERRAIN_LOOK,
+      (target) => ({ texture: new Texture(null, target), isLoaded: () => true }),
+    );
+    expect(material.shaderLanguage).toBe(ShaderLanguage.GLSL);
     dispose();
   });
 

@@ -1,5 +1,7 @@
 import { Constants } from '@babylonjs/core/Engines/constants';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Matrix, type Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -98,8 +100,17 @@ export interface WorldSkyStars {
 }
 
 export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStars {
-  Effect.ShadersStore[`${SKY_STARS.SHADER}VertexShader`] ??= skyShaders.starsVertex.join('\n');
-  Effect.ShadersStore[`${SKY_STARS.SHADER}FragmentShader`] ??= skyShaders.starsFragment.join('\n');
+  const isWebGpu = scene.getEngine().isWebGPU;
+  if (isWebGpu) {
+    ShaderStore.ShadersStoreWGSL[`${SKY_STARS.SHADER}VertexShader`] ??=
+      skyShaders.starsVertexWgsl.join('\n');
+    ShaderStore.ShadersStoreWGSL[`${SKY_STARS.SHADER}FragmentShader`] ??=
+      skyShaders.starsFragmentWgsl.join('\n');
+  } else {
+    Effect.ShadersStore[`${SKY_STARS.SHADER}VertexShader`] ??= skyShaders.starsVertex.join('\n');
+    Effect.ShadersStore[`${SKY_STARS.SHADER}FragmentShader`] ??=
+      skyShaders.starsFragment.join('\n');
+  }
   const material = new ShaderMaterial('world-sky-stars-mat', scene, SKY_STARS.SHADER, {
     attributes: ['position', 'color'],
     uniforms: [
@@ -112,6 +123,7 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
       'time',
     ],
     needAlphaBlending: true,
+    shaderLanguage: isWebGpu ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
   });
   material.fillMode = Constants.MATERIAL_PointFillMode;
   material.alphaMode = Constants.ALPHA_ADD;
@@ -121,6 +133,7 @@ export function createWorldSkyStars(scene: Scene, radiusM: number): WorldSkyStar
   material.setFloat('pointScale', SKY_STARS.POINT_SCALE);
   const mesh = new Mesh('world-sky-stars', scene);
   starVertexData(skyStarCatalog()).applyToMesh(mesh);
+  mesh.geometry?.clearCachedData();
   mesh.material = material;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;

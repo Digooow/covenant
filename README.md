@@ -47,7 +47,7 @@
 
 ## Pipeline 3D, `ATLAS-82` e Devkit IA
 
-- **Renderização 3D Self-Hosted:** `/assets/draco/` e `/assets/havok/HavokPhysics.wasm` copiados no `prestart`/`prebuild` via [`scripts/sync-draco-assets.mjs`](scripts/sync-draco-assets.mjs), com fallback 2D/SVG para `webglcontextlost` e perfil `LITE`.
+- **Renderização 3D Self-Hosted (`ADR-0001`):** `/assets/draco/`, `/assets/havok/HavokPhysics.wasm`, `/assets/babylon-webgpu/{glslang,twgsl}/` e `/assets/ktx2/` (`@babylonjs/ktx2decoder@9.38.0`, zero CDN externo) sincronizados no `prestart`/`prebuild` via [`scripts/sync-draco-assets.mjs`](scripts/sync-draco-assets.mjs), com fallback automático `WebGPU → WebGL2` (`?motor=webgpu|webgl2|auto`), liberação de cópias CPU pós-upload (`clearCachedData()`), decodificação sequencial de `ImageBitmap` no terreno e fallback 2D/SVG para `webglcontextlost` e perfil `LITE`.
 - **Pipeline Blender & Paleta `ATLAS-82`:** [`scripts/blender/atlas_studio_addon.py`](scripts/blender/atlas_studio_addon.py) + [`scripts/blender/atlas-palette.json`](scripts/blender/atlas-palette.json) + portão [`scripts/game-assets-gate.mjs`](scripts/game-assets-gate.mjs) (`npm run assets:gate`).
 - **Configuração MCP & Skills Blender:** [`.mcp.json`](.mcp.json) e [`.vscode/mcp.json`](.vscode/mcp.json) registram `covenant-devkit` (`COVENANT_REPO_ROOT`) e `blender` (`uvx mcp-for-blender`); as skills `blender-core`, `blender-stylized-npr`, `blender-character-rigging`, `blender-animation`, `blender-game-optimization`, `blender-export-pipelines` e `blender-asset-qa` (`EL4CTEO/blender-skills`) ficam instaladas em `.agents/skills/`, `.claude/skills/` e `.gemini/skills/` junto às instruções de [`GEMINI.md`](GEMINI.md).
 
@@ -119,7 +119,7 @@ covenant/
 
 ## Documentação
 
-- [Contrato de Engenharia (`ARCHITECTURE.md`)](docs/ARCHITECTURE.md)
+- [Contrato de Engenharia (`ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [ADR-0001 (Web GPU-First)](docs/adr/0001-arquitetura-web-alto-desempenho.md)
 - [Fila Prioritária de Melhorias](docs/00-fila-prioritaria-melhorias.md)
 - [Visão Geral e Roadmap](docs/00-visao-geral-e-roadmap.md)
 - [Arquitetura do Monorepo](docs/01-arquitetura-monorepo-e-padroes.md)

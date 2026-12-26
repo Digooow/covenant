@@ -99,6 +99,7 @@ export const ATMOSPHERE_FOG_UNIFORMS = [
 
 export const ATMOSPHERE_FOG_DECLARATIONS = atmosphereShaders.fogDeclarations.join('\n');
 export const ATMOSPHERE_FOG_FUNCTIONS = atmosphereShaders.fogFunctions.join('\n');
+export const ATMOSPHERE_FOG_FUNCTIONS_WGSL = atmosphereShaders.fogFunctionsWgsl.join('\n');
 
 /** Declarações + funções da névoa, para os shaders próprios (grama, copas, horizonte). */
 export const ATMOSPHERE_FOG_GLSL = `${ATMOSPHERE_FOG_DECLARATIONS}\n${ATMOSPHERE_FOG_FUNCTIONS}`;

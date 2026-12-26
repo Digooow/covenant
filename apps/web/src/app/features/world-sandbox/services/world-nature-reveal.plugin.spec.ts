@@ -1,5 +1,6 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { Scene } from '@babylonjs/core/scene';
 import { describe, expect, it } from 'vitest';
 import { attachNatureReveal, setNatureRevealRange } from './world-nature-reveal.plugin';
@@ -15,6 +16,14 @@ describe('world-nature-reveal.plugin', () => {
     expect(fragment['CUSTOM_FRAGMENT_MAIN_BEGIN']).toContain('> natureReveal.y) discard');
     expect(Object.values(fragment).join('\n')).not.toContain('smoothstep');
     expect(Object.values(fragment).join('\n')).not.toContain('gl_FragCoord');
+    expect(plugin.isCompatible(ShaderLanguage.WGSL)).toBe(true);
+    expect(plugin.getUniforms(ShaderLanguage.WGSL).fragment).toBeUndefined();
+    expect(
+      plugin.getCustomCode('vertex', ShaderLanguage.WGSL)?.['CUSTOM_VERTEX_MAIN_END'],
+    ).toContain('vertexOutputs.vNatureRevealSeed');
+    expect(
+      plugin.getCustomCode('fragment', ShaderLanguage.WGSL)?.['CUSTOM_FRAGMENT_MAIN_BEGIN'],
+    ).toContain('discard;');
     scene.dispose();
     engine.dispose();
   });

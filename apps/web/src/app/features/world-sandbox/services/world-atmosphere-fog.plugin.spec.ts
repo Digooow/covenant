@@ -1,4 +1,5 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Scene } from '@babylonjs/core/scene';
@@ -48,6 +49,11 @@ describe('névoa da atmosfera nos materiais (MEL-69)', () => {
     expect(code?.['CUSTOM_FRAGMENT_BEFORE_FOG']).toContain('atmoFogCurved');
     expect(code?.['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('float atmoColumn');
     expect(plugin?.getCustomCode('vertex')).toBeNull();
+    expect(plugin?.isCompatible(ShaderLanguage.WGSL)).toBe(true);
+    expect(plugin?.getUniforms(ShaderLanguage.WGSL).fragment).toBeUndefined();
+    const wgslCode = plugin?.getCustomCode('fragment', ShaderLanguage.WGSL);
+    expect(wgslCode?.['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('fn atmoFogCurved');
+    expect(wgslCode?.['CUSTOM_FRAGMENT_BEFORE_FOG']).toContain('fragmentInputs.vPositionW');
   });
 
   it('muda os valores no lugar e entrega uma vez aos shaders próprios', () => {

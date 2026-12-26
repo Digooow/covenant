@@ -71,6 +71,34 @@
     "  gl_FragColor = vec4(vColor, glow);",
     "}"
   ],
+  "starsVertexWgsl": [
+    "attribute position: vec3f;",
+    "attribute color: vec4f;",
+    "uniform viewProjection: mat4x4f;",
+    "uniform starFrame: mat4x4f;",
+    "uniform cameraPos: vec3f;",
+    "uniform radius: f32;",
+    "uniform visibility: f32;",
+    "uniform pointScale: f32;",
+    "uniform time: f32;",
+    "varying vColor: vec3f;",
+    "@vertex",
+    "fn main(input: VertexInputs) -> FragmentInputs {",
+    "  let dir = (uniforms.starFrame * vec4f(vertexInputs.position, 0.0)).xyz;",
+    "  let lowSky = smoothstep(-0.02, 0.22, dir.y);",
+    "  let rate = 1.7 + fract(vertexInputs.position.x * 91.7) * 2.9;",
+    "  let twinkle = 0.86 + 0.14 * sin(uniforms.time * rate + vertexInputs.position.z * 37.0);",
+    "  vertexOutputs.vColor = vertexInputs.color.rgb * vertexInputs.color.a * uniforms.visibility * lowSky * twinkle;",
+    "  vertexOutputs.position = uniforms.viewProjection * vec4f(uniforms.cameraPos + dir * uniforms.radius, 1.0);",
+    "}"
+  ],
+  "starsFragmentWgsl": [
+    "varying vColor: vec3f;",
+    "@fragment",
+    "fn main(input: FragmentInputs) -> FragmentOutputs {",
+    "  fragmentOutputs.color = vec4f(fragmentInputs.vColor, 1.0);",
+    "}"
+  ],
   "moonVertex": [
     "precision highp float;",
     "attribute vec3 position;",

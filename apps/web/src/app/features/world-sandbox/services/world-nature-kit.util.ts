@@ -69,6 +69,20 @@ export function disposeNatureKit(kit: NatureKit): void {
   disposeUniqueMeshes(all);
 }
 
+/**
+ * Solta as cópias em memória JS dos vértices/índices dos templates do kit após medir as pegadas
+ * sólidas e subir os buffers para a GPU; `createBatchMesh` compartilha apenas os buffers da GPU.
+ */
+export function releaseNatureKitCpuGeometry(kit: NatureKit): void {
+  const unique = new Set<Mesh>();
+  for (const group of natureKitGroups(kit)) {
+    for (const kind of SCENERY_KINDS) for (const mesh of group[kind]) unique.add(mesh);
+  }
+  for (const mesh of unique) {
+    if (!mesh.isDisposed()) mesh.geometry?.clearCachedData();
+  }
+}
+
 /** Uma malha de lote escondida por modelo de cada bioma, com uma instância, para compilar o efeito. */
 export function natureWarmTargets(kit: NatureKit): ShaderWarmTarget[] {
   const templates = new Set<Mesh>();

@@ -1,5 +1,6 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { Scene } from '@babylonjs/core/scene';
 import { describe, expect, it } from 'vitest';
 import { NATURE_KIT_CATALOG } from './world-nature-kit.catalog';
@@ -48,6 +49,13 @@ describe('world-plant-cards.view', () => {
     const code = alpha?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_MAIN_BEGIN'] ?? '';
     expect(code).toContain('plantCardMip * 0.08');
     expect(code).toContain('< 0.5) discard');
+    expect(alpha?.isCompatible(ShaderLanguage.WGSL)).toBe(true);
+    const wgslCode =
+      alpha?.getCustomCode('fragment', ShaderLanguage.WGSL)?.['CUSTOM_FRAGMENT_MAIN_BEGIN'] ?? '';
+    expect(wgslCode).toContain('textureSample(albedoSampler, albedoSamplerSampler');
+    expect(wgslCode).toContain('dpdx(');
+    expect(wgslCode).toContain('dpdy(');
+    expect(wgslCode).toContain('discard;');
     scene.dispose();
     engine.dispose();
   });

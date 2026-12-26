@@ -271,7 +271,7 @@ export function createTerrainSplatMaterial(
     createTerrainTextureArray(s, l, sz, undefined, aniso),
   anisotropy: number = DEFAULT_TERRAIN_ANISOTROPY,
 ): StandardMaterial {
-  const material = new StandardMaterial(`world-terrain-${look.id}`, scene);
+  const material = new StandardMaterial(`world-terrain-${look.id}`, scene, true);
   material.diffuseColor = Color3.White();
   material.specularColor = Color3.Black();
   TerrainSplatPlugin.attach(material, look, createLayers(scene, look, textureSize, anisotropy));

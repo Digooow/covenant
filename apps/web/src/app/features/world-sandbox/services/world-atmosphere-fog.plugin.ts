@@ -2,6 +2,7 @@ import { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { RegisterMaterialPlugin } from '@babylonjs/core/Materials/materialPluginManager';
 import type { Material } from '@babylonjs/core/Materials/material';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
@@ -11,6 +12,7 @@ import type { AtmosphereFogUniforms, FogVec4 } from './world-atmosphere-fog.mode
 import {
   ATMOSPHERE_FOG_DECLARATIONS,
   ATMOSPHERE_FOG_FUNCTIONS,
+  ATMOSPHERE_FOG_FUNCTIONS_WGSL,
   ATMOSPHERE_FOG_UNIFORMS,
 } from './world-atmosphere.shaders';
 
@@ -73,6 +75,22 @@ const PBR_INJECTION = [
   '#endif',
 ].join('\n');
 
+const STANDARD_INJECTION_WGSL = [
+  '#ifdef ATMOSPHERE_FOG',
+  'color = vec4f(atmoFogCurved(color.rgb, fragmentInputs.vPositionW), color.a);',
+  '#endif',
+].join('\n');
+
+const PBR_INJECTION_WGSL = [
+  '#ifdef ATMOSPHERE_FOG',
+  '#ifdef IMAGEPROCESSINGPOSTPROCESS',
+  'finalColor = vec4f(toLinearSpaceVec3(atmoFogCurved(toGammaSpaceVec3(max(finalColor.rgb, vec3f(0.0))), fragmentInputs.vPositionW)), finalColor.a);',
+  '#else',
+  'finalColor = vec4f(atmoFogCurved(finalColor.rgb, fragmentInputs.vPositionW), finalColor.a);',
+  '#endif',
+  '#endif',
+].join('\n');
+
 export class AtmosphereFogPlugin extends MaterialPluginBase {
   private readonly pbr: boolean;
 
@@ -89,27 +107,45 @@ export class AtmosphereFogPlugin extends MaterialPluginBase {
     return 'AtmosphereFogPlugin';
   }
 
+  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
+    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
+  }
+
   override prepareDefines(defines: MaterialDefines, _scene: Scene, mesh: AbstractMesh): void {
     (defines as unknown as AtmosphereFogDefines).ATMOSPHERE_FOG =
       this._material.fogEnabled && mesh.applyFog;
   }
 
-  override getUniforms(): {
+  override getUniforms(shaderLanguage?: ShaderLanguage): {
     ubo: { name: string; size: number; type: string }[];
-    fragment: string;
+    fragment?: string;
   } {
-    return {
-      ubo: ATMOSPHERE_FOG_UNIFORMS.map((name) => ({ name, size: 4, type: 'vec4' })),
-      fragment: ATMOSPHERE_FOG_DECLARATIONS,
-    };
+    const ubo = ATMOSPHERE_FOG_UNIFORMS.map((name) => ({ name, size: 4, type: 'vec4' }));
+    return shaderLanguage === ShaderLanguage.WGSL
+      ? { ubo }
+      : { ubo, fragment: ATMOSPHERE_FOG_DECLARATIONS };
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
     for (const [name, v] of this.state.values) uniformBuffer.updateFloat4(name, v.x, v.y, v.z, v.w);
   }
 
-  override getCustomCode(shaderType: string): Record<string, string> | null {
+  override getCustomCode(
+    shaderType: string,
+    shaderLanguage?: ShaderLanguage,
+  ): Record<string, string> | null {
     if (shaderType !== 'fragment') return null;
+    if (shaderLanguage === ShaderLanguage.WGSL) {
+      return this.pbr
+        ? {
+            CUSTOM_FRAGMENT_DEFINITIONS: ATMOSPHERE_FOG_FUNCTIONS_WGSL,
+            CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: PBR_INJECTION_WGSL,
+          }
+        : {
+            CUSTOM_FRAGMENT_DEFINITIONS: ATMOSPHERE_FOG_FUNCTIONS_WGSL,
+            CUSTOM_FRAGMENT_BEFORE_FOG: STANDARD_INJECTION_WGSL,
+          };
+    }
     if (this.pbr) {
       return {
         CUSTOM_FRAGMENT_DEFINITIONS: ATMOSPHERE_FOG_FUNCTIONS,

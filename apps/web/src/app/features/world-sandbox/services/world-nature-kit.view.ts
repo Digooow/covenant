@@ -10,6 +10,7 @@ import '@babylonjs/loaders/glTF';
 import {
   color3FromHexInt,
   ensureSelfHostedDraco,
+  ensureSelfHostedKtx2,
 } from '../../../core/engine-ports/babylon-stage.util';
 import {
   type FoliagePalette,
@@ -62,6 +63,7 @@ export type NatureContainerLoader = (url: string, scene: Scene) => Promise<Asset
 
 const loadNatureContainer: NatureContainerLoader = (url, scene) => {
   ensureSelfHostedDraco();
+  ensureSelfHostedKtx2();
   return LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
 };
 

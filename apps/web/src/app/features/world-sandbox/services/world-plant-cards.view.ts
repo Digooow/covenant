@@ -108,6 +108,7 @@ export function createPlantCardTemplates(
     if (!card) continue;
     const mesh = new Mesh(`${model.file}-cartaz`, scene);
     plantCardGeometry(card, model.heightM).applyToMesh(mesh);
+    mesh.geometry?.clearCachedData();
     mesh.material = material;
     mesh.isVisible = false;
     mesh.isPickable = false;

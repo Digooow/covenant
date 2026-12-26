@@ -83,11 +83,33 @@ export function prepareWorldBackdrop(
 
 const COS_SHADOW_TURN = Math.cos((SKY_CONTROLLER.SHADOW_TURN_DEG * Math.PI) / 180);
 
+interface ShaderLightUniformFlags {
+  readonly skyTint: boolean;
+  readonly sunDirection: boolean;
+  readonly glintColor: boolean;
+  readonly keyLight: boolean;
+}
+
 const SKY_SCRATCH = new Color3(1, 1, 1);
 const GLINT_SCRATCH = new Color3(1, 1, 1);
 const KEY_SCRATCH = new Color3(1, 1, 1);
 const SHADER_DIR_SCRATCH = new Vector3(0, -1, 0);
 const MATERIAL_TINT_CACHE = new WeakMap<ShaderMaterial, Color3>();
+const SHADER_UNIFORM_FLAGS = new WeakMap<ShaderMaterial, ShaderLightUniformFlags>();
+
+function uniformFlagsOf(material: ShaderMaterial): ShaderLightUniformFlags {
+  const cached = SHADER_UNIFORM_FLAGS.get(material);
+  if (cached) return cached;
+  const uniforms = material.options.uniforms;
+  const flags: ShaderLightUniformFlags = {
+    skyTint: uniforms.includes('skyTint'),
+    sunDirection: uniforms.includes('sunDirection'),
+    glintColor: uniforms.includes('glintColor'),
+    keyLight: uniforms.includes('keyLight'),
+  };
+  SHADER_UNIFORM_FLAGS.set(material, flags);
+  return flags;
+}
 
 function syncLightRefs(scene: Scene, refs: SkyLightRefs): void {
   const sunDead = !refs.sun || refs.sun.isDisposed();
@@ -141,13 +163,13 @@ export function applyShaderLight(scene: Scene, light: SkyLightState, season?: Se
       dimNatureGlow(material, SKY_SCRATCH);
       continue;
     }
-    const u = material.options.uniforms;
-    if (u.includes('skyTint')) {
+    const flags = uniformFlagsOf(material);
+    if (flags.skyTint) {
       material.setColor3('skyTint', tintFor(material, SKY_SCRATCH, season));
     }
-    if (u.includes('sunDirection')) material.setVector3('sunDirection', SHADER_DIR_SCRATCH);
-    if (u.includes('glintColor')) material.setColor3('glintColor', GLINT_SCRATCH);
-    if (u.includes('keyLight')) material.setColor3('keyLight', KEY_SCRATCH);
+    if (flags.sunDirection) material.setVector3('sunDirection', SHADER_DIR_SCRATCH);
+    if (flags.glintColor) material.setColor3('glintColor', GLINT_SCRATCH);
+    if (flags.keyLight) material.setColor3('keyLight', KEY_SCRATCH);
     syncCardSeason(material, season);
   }
 }
@@ -252,7 +274,10 @@ function stepSkyFrame(rt: ReturnType<typeof createSkyRuntime>): void {
     dtSec,
     precipitationShare,
   });
-  if (rt.hideSky) showSkyBackdropProbe(options.scene, layers.dome.mesh);
+  if (rt.hideSky) {
+    options.scene.autoClear = true;
+    showSkyBackdropProbe(options.scene, layers.dome.mesh);
+  }
 }
 
 export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {

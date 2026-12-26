@@ -64,6 +64,11 @@ export class GrowableFloat32 {
     this.cursor = i + 16;
   }
 
+  /** Vista direta sem alocação dos floats já escritos (uso síncrono antes de novo `push`). */
+  subarray(): Float32Array {
+    return this.buffer.subarray(0, this.cursor);
+  }
+
   /** Retorna um `Float32Array` de tamanho exato (seguro para `Transferable` e GPU). */
   toExactFloat32Array(): Float32Array {
     if (this.cursor === 0) return new Float32Array(0);

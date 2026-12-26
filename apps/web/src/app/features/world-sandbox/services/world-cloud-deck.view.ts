@@ -163,20 +163,19 @@ export function createWorldCloudDecks(
   );
   const veil: CloudVeil = createCloudVeil(scene);
   const drift = new Vector2();
+  const deckMaterials: readonly ShaderMaterial[] = [
+    ...[...layers.values()].flatMap((m) => [m.solid.material, m.soft.material]),
+    ...veil.materials,
+  ].filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);
   let decks: CloudDeck[] = [];
   let above = 0;
   let inside = 0;
-  const allMaterials = (): ShaderMaterial[] =>
-    [
-      ...[...layers.values()].flatMap((m) => [m.solid.material, m.soft.material]),
-      ...veil.materials,
-    ].filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);
   return {
     update: ({ eye, nowMs, cover, storm, flash }) => {
       decks = cloudDecksFor(cover, storm);
       const offset = cloudDriftAt(nowMs);
       drift.set(offset.x, offset.z);
-      for (const material of allMaterials()) {
+      for (const material of deckMaterials) {
         material.setVector2('cloudDrift', drift);
         material.setFloat('flash', flash);
         material.setVector3('cameraPos', eye);

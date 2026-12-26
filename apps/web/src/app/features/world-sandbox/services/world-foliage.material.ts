@@ -22,6 +22,7 @@ import {
   createCameraUniformCache,
   createSceneFogCache,
   grassWindVersions,
+  isGrassWindMoving,
   stepGrassWind,
 } from './world-wind.model';
 
@@ -113,12 +114,14 @@ export function createFoliageMaterial(
 
 interface FoliageTickerEntry {
   readonly material: ShaderMaterial;
+  readonly hasCards: boolean;
   needsSync: boolean;
   windVersion: number;
 }
 
 interface FoliageTickerCtx {
   elapsedSec: number;
+  windMoving: boolean;
   eye: Vector3 | null;
   focus: Vector3 | null;
   readonly curveScratch: Vector4;
@@ -169,9 +172,17 @@ function updateCameraCache(
   }
 }
 
+function shouldTickFoliageTime(
+  entry: FoliageTickerEntry,
+  ctx: FoliageTickerCtx,
+  force: boolean,
+): boolean {
+  return force || entry.hasCards || ctx.windMoving;
+}
+
 function syncFoliageEntry(scene: Scene, entry: FoliageTickerEntry, ctx: FoliageTickerCtx): void {
   const force = entry.needsSync;
-  entry.material.setFloat('time', ctx.elapsedSec);
+  if (shouldTickFoliageTime(entry, ctx, force)) entry.material.setFloat('time', ctx.elapsedSec);
   if (force || entry.windVersion !== ctx.windVersion) {
     applyGrassWind(scene, entry.material, { wind: true, actors: false });
     entry.windVersion = ctx.windVersion;
@@ -197,6 +208,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     const camCache = createCameraUniformCache();
     const ctx: FoliageTickerCtx = {
       elapsedSec: 0,
+      windMoving: false,
       eye: null,
       focus: null,
       curveScratch: new Vector4(),
@@ -217,6 +229,7 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
       if (fogDensity !== null) ctx.appliedFogDensity = fogDensity;
       stepGrassWind(scene, Date.now());
       ctx.elapsedSec = (performance.now() - startedAt) / 1000;
+      ctx.windMoving = isGrassWindMoving(scene);
       ctx.eye = eye;
       ctx.focus = focus;
       ctx.fogDirty = fogDensity !== null;
@@ -226,7 +239,8 @@ function registerFoliageTicker(scene: Scene, material: ShaderMaterial): void {
     ticker = created;
     FOLIAGE_TICKERS.set(scene, ticker);
   }
-  const entry: FoliageTickerEntry = { material, needsSync: true, windVersion: -1 };
+  const hasCards = Boolean(material.options.defines?.includes(CARDS_DEFINE));
+  const entry: FoliageTickerEntry = { material, hasCards, needsSync: true, windVersion: -1 };
   ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
     const active = FOLIAGE_TICKERS.get(scene);

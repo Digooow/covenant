@@ -6,15 +6,15 @@ import { isAutomatedBrowser } from './world-full-detail.model';
 
 /**
  * Motor gráfico do mundo (pedido do Rodrigo, 2026-12-25: "pode colocar o webgpu no covenant").
- * Por enquanto o padrão é o WebGL2 (`WEBGPU_BY_DEFAULT = false`): no primeiro teste (Arc B580,
- * Opera) o `ForceGLSL` global deixou a cena preta. Com os plugins de material e estrelas em WGSL
- * nativo (só o terreno usa `forceGLSL = true`), `?motor=webgpu` (ou `?renderer=webgpu`) liga o
- * WebGPU com volta automática ao WebGL2; `?motor=webgl2` força o WebGL2.
+ * Com plugins de material e estrelas em WGSL nativo e fallback automático ao WebGL2, desktop real
+ * com `navigator.gpu` sobe em WebGPU por padrão (`WEBGPU_BY_DEFAULT = true`, MEL-93); `?motor=webgl2`
+ * força WebGL2 para testes A/B e navegadores automatizados (`webdriver`) ficam em WebGL2 para
+ * estabilidade do CI/SwiftShader.
  */
 export type WorldBackendChoice = 'auto' | 'webgpu' | 'webgl2';
 
-/** WebGPU sem precisar do `?motor=webgpu` (avaliado após benchmark real no Chromium Arc B580). */
-export const WEBGPU_BY_DEFAULT = false;
+/** WebGPU ligado por padrão em navegadores reais com `navigator.gpu` (fallback automático ao WebGL2). */
+export const WEBGPU_BY_DEFAULT = true;
 
 /** Chave opcional em `localStorage` para fixar o motor durante testes A/B. */
 export const RENDERER_PREFERENCE_STORAGE_KEY = 'covenant_renderer_pref';
@@ -91,7 +91,8 @@ export function worldEngineSettings(
   coarsePointer: boolean,
 ): WorldEngineSettings {
   return {
-    antialias: tier !== 'lite',
+    // No balanced/ultra o DefaultRenderingPipeline já aplica MSAA 2x/4x no target próprio (MEL-91).
+    antialias: false,
     powerPreference: !coarsePointer && tier !== 'lite' ? 'high-performance' : 'default',
   };
 }

@@ -4,9 +4,17 @@ import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import { TERRAIN_LAYERS, type TerrainLook } from './world-terrain-layers';
+import {
+  TERRAIN_TEXTURE_RGBA_CHANNELS,
+  decodeTerrainBlobsIntoPacked,
+  fetchTerrainLayerBlob,
+} from './world-terrain-texture-decode.util';
+import type {
+  TerrainTextureWorkerRequest,
+  TerrainTextureWorkerResponse,
+} from './world-terrain-texture.worker';
 
 const TERRAIN_TEXTURE_FORMAT = 'webp';
-const RGBA_CHANNELS = 4;
 export const DEFAULT_TERRAIN_ANISOTROPY = 4;
 const FALLBACK_GREY = 150;
 
@@ -15,48 +23,6 @@ export function terrainTextureUrl(
   layer: (typeof TERRAIN_LAYERS)[number],
 ): string {
   return `${look.textureRoot}/tex_terreno_${look.textureFor[layer]}.${TERRAIN_TEXTURE_FORMAT}`;
-}
-
-async function fetchLayerBlob(url: string, signal: AbortSignal): Promise<Blob> {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`Textura de terreno indisponível: ${url}`);
-  return response.blob();
-}
-
-async function decodeLayerInto(
-  blob: Blob,
-  size: number,
-  context: OffscreenCanvasRenderingContext2D,
-  packed: Uint8Array,
-  offset: number,
-): Promise<void> {
-  const bitmap = await createImageBitmap(blob, {
-    resizeWidth: size,
-    resizeHeight: size,
-    resizeQuality: 'high',
-  });
-  try {
-    context.drawImage(bitmap, 0, 0);
-    packed.set(context.getImageData(0, 0, size, size).data, offset);
-  } finally {
-    // Libera imediatamente o bitmap decodificado para não acumular todas as camadas na RAM/GPU.
-    bitmap.close();
-  }
-}
-
-async function decodeBlobsIntoPacked(blobs: readonly Blob[], size: number): Promise<Uint8Array> {
-  const layerBytes = size * size * RGBA_CHANNELS;
-  const packed = new Uint8Array(layerBytes * blobs.length);
-  const canvas = new OffscreenCanvas(size, size);
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('Canvas 2D indisponível para montar as texturas do terreno.');
-  // Decodifica uma camada por vez via cadeia de Promises (evita pico de N ImageBitmaps e no-await-in-loop).
-  await blobs.reduce<Promise<void>>(
-    (chain, blob, index) =>
-      chain.then(() => decodeLayerInto(blob, size, context, packed, index * layerBytes)),
-    Promise.resolve(),
-  );
-  return packed;
 }
 
 export interface TerrainArrayTexture extends BaseTexture {
@@ -80,6 +46,79 @@ export type TerrainTextureArrayFactory = (
   size: number,
   anisotropy?: number,
 ) => TerrainTextureArray;
+
+export type TerrainTextureWorkerFactory = () => Worker | null;
+
+const defaultWorkerFactory: TerrainTextureWorkerFactory = () =>
+  typeof Worker === 'function' &&
+  typeof OffscreenCanvas === 'function' &&
+  Boolean(globalThis.location?.href)
+    ? new Worker(new URL('./world-terrain-texture.worker', import.meta.url), { type: 'module' })
+    : null;
+
+function resolveAbsoluteUrls(urls: readonly string[]): string[] {
+  const base =
+    globalThis.document?.baseURI ??
+    (globalThis.location?.origin ? `${globalThis.location.origin}/` : undefined);
+  return base ? urls.map((url) => new URL(url, base).href) : [...urls];
+}
+
+function decodeViaWorker(
+  worker: Worker,
+  urls: readonly string[],
+  size: number,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (cb: () => void): void => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      worker.terminate();
+      cb();
+    };
+    const onAbort = (): void => finish(() => reject(new DOMException('Aborted', 'AbortError')));
+    signal.addEventListener('abort', onAbort, { once: true });
+    worker.addEventListener('message', (event: MessageEvent<TerrainTextureWorkerResponse>) => {
+      const data = event.data;
+      if (data.ok) finish(() => resolve(data.packed));
+      else finish(() => reject(new Error(data.reason)));
+    });
+    worker.addEventListener('error', (event) => {
+      finish(() => reject(new Error(event.message || 'TerrainTextureWorkerError')));
+    });
+    const request: TerrainTextureWorkerRequest = { urls: resolveAbsoluteUrls(urls), size };
+    worker.postMessage(request);
+  });
+}
+
+async function decodeOnMainThread(
+  urls: readonly string[],
+  size: number,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  const blobs = await Promise.all(urls.map((url) => fetchTerrainLayerBlob(url, signal)));
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  return decodeTerrainBlobsIntoPacked(blobs, size);
+}
+
+async function loadPackedTerrainLayers(
+  urls: readonly string[],
+  size: number,
+  signal: AbortSignal,
+  createWorker: TerrainTextureWorkerFactory,
+): Promise<Uint8Array> {
+  let worker: Worker | null = null;
+  try {
+    worker = createWorker();
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.debug(`[TerrainTextureArray] Worker indisponível, decodificando na main (${reason}).`);
+  }
+  if (!worker) return decodeOnMainThread(urls, size, signal);
+  return decodeViaWorker(worker, urls, size, signal);
+}
 
 function createBabylonTextureArray(
   scene: Scene,
@@ -109,9 +148,10 @@ export function createTerrainTextureArray(
   size: number,
   createTexture: TerrainArrayTextureFactory = createBabylonTextureArray,
   anisotropy: number = DEFAULT_TERRAIN_ANISOTROPY,
+  createWorker: TerrainTextureWorkerFactory = defaultWorkerFactory,
 ): TerrainTextureArray {
   let loaded = false;
-  const layerBytes = size * size * RGBA_CHANNELS;
+  const layerBytes = size * size * TERRAIN_TEXTURE_RGBA_CHANNELS;
   const texture = createTexture(scene, size, anisotropy);
   const abortController = new AbortController();
   const originalDispose = texture.dispose.bind(texture);
@@ -120,17 +160,10 @@ export function createTerrainTextureArray(
     originalDispose();
   };
   scene.onDisposeObservable.addOnce(() => abortController.abort());
-  void Promise.all(
-    TERRAIN_LAYERS.map((layer) =>
-      fetchLayerBlob(terrainTextureUrl(look, layer), abortController.signal),
-    ),
-  )
-    .then((blobs) => {
-      if (scene.isDisposed || abortController.signal.aborted) return null;
-      return decodeBlobsIntoPacked(blobs, size);
-    })
+  const urls = TERRAIN_LAYERS.map((layer) => terrainTextureUrl(look, layer));
+  void loadPackedTerrainLayers(urls, size, abortController.signal, createWorker)
     .then((packed) => {
-      if (!packed || scene.isDisposed) return;
+      if (scene.isDisposed || abortController.signal.aborted) return;
       texture.update(packed);
       loaded = true;
     })

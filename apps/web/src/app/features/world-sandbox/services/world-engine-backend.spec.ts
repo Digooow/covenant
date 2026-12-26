@@ -41,13 +41,14 @@ describe('readWorldBackendChoice', () => {
 });
 
 describe('shouldTryWebGpu', () => {
-  it('keeps WebGL2 by default and tries WebGPU only when asked for', () => {
-    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }))).toBe(false);
+  it('tries WebGPU by default when navigator.gpu is available and allows opting out', () => {
+    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }))).toBe(true);
+    expect(shouldTryWebGpu('webgl2', fakeNavigator({ gpu: {} }))).toBe(false);
     expect(shouldTryWebGpu('webgpu', fakeNavigator({ gpu: {} }))).toBe(true);
   });
 
-  it('tries WebGPU by default once it is switched on', () => {
-    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }), true)).toBe(true);
+  it('respects an explicit false override for WebGL2 default testing', () => {
+    expect(shouldTryWebGpu('auto', fakeNavigator({ gpu: {} }), false)).toBe(false);
   });
 
   it('skips WebGPU without navigator.gpu or when WebGL2 is asked for', () => {
@@ -63,9 +64,9 @@ describe('shouldTryWebGpu', () => {
 });
 
 describe('worldEngineSettings', () => {
-  it('uses antialias and the fast GPU on desktop tiers only', () => {
+  it('disables swapchain antialias to avoid double MSAA and uses the fast GPU on desktop tiers only', () => {
     expect(worldEngineSettings('ultra', false)).toEqual({
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
     });
     expect(worldEngineSettings('lite', false)).toEqual({

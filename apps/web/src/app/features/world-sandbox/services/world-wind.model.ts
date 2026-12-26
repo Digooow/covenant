@@ -190,6 +190,11 @@ export function grassWindVersions(scene: Scene): {
   return { windVersion: state.windVersion, actorsVersion: state.actorsVersion };
 }
 
+export function isGrassWindMoving(scene: Scene): boolean {
+  const { bend } = stateFor(scene);
+  return bend.x * bend.x + bend.y * bend.y > 0.0001 * 0.0001;
+}
+
 export function applyGrassWind(
   scene: Scene,
   material: ShaderMaterial,

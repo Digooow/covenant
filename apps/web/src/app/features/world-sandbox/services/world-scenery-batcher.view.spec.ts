@@ -304,4 +304,30 @@ describe('world-scenery-batcher.view', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('reuses the GPU matrix buffer when rebuilding a region within capacity (MEL-90)', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setFocus(0, 0);
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK, { ...ROCK, x: 12 }], true);
+    batcher.flush(4);
+    const firstBatch = scene.meshes.find(
+      (mesh): mesh is Mesh => mesh instanceof Mesh && mesh.thinInstanceCount === 2,
+    );
+    const firstBuffer = firstBatch?.getVertexBuffer('world0')?.getWrapperBuffer();
+    expect(firstBuffer).toBeDefined();
+
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [ROCK, { ...ROCK, x: 14 }, { ...ROCK, x: 16 }], true);
+    batcher.flush(4);
+    expect(firstBatch?.thinInstanceCount).toBe(3);
+    expect(firstBatch?.getVertexBuffer('world0')?.getWrapperBuffer()).toBe(firstBuffer);
+    scene.dispose();
+    engine.dispose();
+  });
 });

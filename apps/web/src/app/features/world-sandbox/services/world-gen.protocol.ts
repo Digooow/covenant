@@ -99,6 +99,8 @@ export interface WorldGenPool {
   readonly workerStats: () => readonly WorldGenWorkerStat[];
   /** Jobs esperando um worker livre (os cancelados saem da fila na hora). */
   readonly queuedJobs: () => number;
+  /** Limita dinamicamente quantos workers ficam ativos ao mesmo tempo (econômico vs burst). */
+  readonly setMaxActiveWorkers?: (limit: number) => void;
   readonly enqueueChunk: (
     mapId: WorldMapId,
     key: ChunkKey,

@@ -39,6 +39,29 @@ describe('world view wedge', () => {
       aspect: 1,
     });
     expect(down.allAround).toBe(true);
+    expect(down.zoomFactor).toBe(1);
     expect(isRectInView(down, square(0, -500))).toBe(true);
+  });
+
+  it('narrows the angular margin proportionally when optical zoom is active', () => {
+    const base = createViewWedge({
+      position: { x: 0, z: 0 },
+      forward: { x: 0, y: 0, z: 1 },
+      fovRad: Math.PI / 4,
+      aspect: 16 / 9,
+    });
+    const zoomed = createViewWedge({
+      position: { x: 0, z: 0 },
+      forward: { x: 0, y: 0, z: 1 },
+      fovRad: 2 * Math.atan(Math.tan(Math.PI / 8) / 4),
+      aspect: 16 / 9,
+      zoomFactor: 4,
+    });
+    expect(base.zoomFactor).toBe(1);
+    expect(zoomed.zoomFactor).toBe(4);
+    expect(zoomed.halfRad).toBeLessThan(base.halfRad);
+    expect(isRectInView(zoomed, square(0, 800))).toBe(true);
+    expect(isRectInView(base, square(550, 800))).toBe(true);
+    expect(isRectInView(zoomed, square(550, 800))).toBe(false);
   });
 });

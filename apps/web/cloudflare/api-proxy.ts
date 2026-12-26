@@ -45,9 +45,12 @@ export function stripUpstreamDomainAttribute(rawSetCookie: string): string {
 }
 
 function readAllSetCookieHeaders(headers: Headers): string[] {
-  const extended = headers as unknown as HeadersWithOptionalSetCookie;
-  if (typeof extended.getSetCookie === 'function') {
-    return extended.getSetCookie();
+  const getter: unknown = Reflect.get(headers, 'getSetCookie');
+  if (typeof getter === 'function') {
+    const bound = (headers as HeadersWithOptionalSetCookie).getSetCookie;
+    if (bound) {
+      return bound.call(headers);
+    }
   }
   const single = headers.get('set-cookie');
   return single ? [single] : [];

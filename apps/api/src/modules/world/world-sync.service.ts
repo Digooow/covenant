@@ -146,15 +146,17 @@ export class WorldSyncService {
     if (isWorldConnectionRateLimited(connection, nowMs))
       return { kind: 'ignored' };
 
-    const verdict = resolveAuthoritativeMove(
-      connection.anchor,
-      intent,
-      nowMs,
-      connection.layout,
-    );
-    if (verdict.kind === 'stale') {
-      return { kind: 'ignored' };
-    }
+    const { anchor, layout } = connection;
+    const raw = resolveAuthoritativeMove(anchor, intent, nowMs, layout);
+    if (raw.kind === 'stale') return { kind: 'ignored' };
+    const { x, z } = raw.position;
+    const clamped = { seq: intent.seq, position: raw.position };
+    const col = resolveAuthoritativeMove(anchor, clamped, nowMs, layout, {
+      groundHeightM: sampleSurfaceGround(layout, x, z),
+      freeFlight: false,
+    });
+    if (col.kind === 'stale') return { kind: 'ignored' };
+    const verdict = col.kind === 'accepted' ? raw : col;
 
     connection.anchor = {
       seq: intent.seq,
@@ -235,9 +237,7 @@ export class WorldSyncService {
     nowMs = Date.now(),
   ): Promise<WorldAvatarLeft | null> {
     const connection = this.connections.get(connectionId);
-    if (!connection) {
-      return null;
-    }
+    if (!connection) return null;
     this.connections.delete(connectionId);
     const { account, mapId } = connection;
     await saveLastPositionSafe({

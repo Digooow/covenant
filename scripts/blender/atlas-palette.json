@@ -14,7 +14,8 @@
     "L": { "cellPx": 96, "maxMeters": 2.75 },
     "XL": { "cellPx": 128, "maxMeters": 3.75 },
     "XXL": { "cellPx": 192, "maxMeters": 5.75 },
-    "Colossal": { "cellPx": 256, "maxMeters": 7.75 }
+    "Colossal": { "cellPx": 256, "maxMeters": 7.75 },
+    "Titanica": { "cellPx": 256, "maxMeters": 45 }
   },
   "familias": {
     "ardosia": { "row": 0, "passos": ["#0e1116", "#151922", "#1c1f26", "#2a354d"] },

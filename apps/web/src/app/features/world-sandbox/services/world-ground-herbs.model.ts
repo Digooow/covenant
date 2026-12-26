@@ -8,6 +8,7 @@ import {
   pushSculptedPetal,
   seededUnit,
 } from './world-botanical-primitives.model';
+import { toNum4 } from './world-data-tuple.util';
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
 import { coverNoise } from './world-ground-cover.model';
 import { PLANT_PAINT } from './world-flower-species.model';
@@ -20,7 +21,6 @@ import {
   valueNoise,
 } from './world-grass-variety.model';
 
-type Rosette = readonly [number, number, number, number];
 const { SEED_GRASS, BROADLEAF, HERB_SCATTER } = plantData;
 
 /**
@@ -84,7 +84,7 @@ export function seedGrassGeometry(): PlantGeometry {
 
 export function broadleafGeometry(): PlantGeometry {
   const geo = emptyPlantGeometry();
-  pushRosette(geo, BROADLEAF.LOW_LEAVES, BROADLEAF.LOW_LEAF as unknown as Rosette, BROADLEAF.SEED);
+  pushRosette(geo, BROADLEAF.LOW_LEAVES, toNum4(BROADLEAF.LOW_LEAF), BROADLEAF.SEED);
   for (let i = 0; i < BROADLEAF.UPRIGHT_LEAVES; i += 1) {
     const yaw =
       (i / BROADLEAF.UPRIGHT_LEAVES) * Math.PI * 2 +

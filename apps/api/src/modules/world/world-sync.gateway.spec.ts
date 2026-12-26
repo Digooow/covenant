@@ -15,7 +15,7 @@ import {
   ACCOUNT,
   createGateway,
   createSocket,
-} from './world-sync-test.helpers';
+} from '../../testing/world-sync-test.helpers';
 
 describe('WorldSyncGateway (/ws/world-sync)', () => {
   it('parses the session cookie without regex and rejects oversized headers', () => {

@@ -55,9 +55,6 @@ function handleApiMock(pathname, res) {
         mfaEnabled: false,
         hasPassword: true,
         role: 'ADMIN',
-        lastMapId: 'porto-alvor',
-        lastX: 0,
-        lastY: 0,
         createdAt: new Date().toISOString(),
       },
     });

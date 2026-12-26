@@ -24,19 +24,34 @@ export interface WorldPerfSamplerHandle {
   readonly measureGpu?: () => Promise<WorldGpuBreakdown | null>;
 }
 
-interface GlobalWithPerfBridge {
-  __covenantWorldPerf?: {
-    readonly getReport: () => WorldPerfReport | null;
-    readonly reset: () => void;
-    readonly open: () => void;
-    readonly close: () => void;
-  };
-  readonly PressureObserver?: new (
-    cb: (records: readonly { readonly state: string }[]) => void,
-  ) => {
-    observe: (source: 'cpu', options?: { sampleInterval?: number }) => Promise<void>;
-    disconnect: () => void;
-  };
+export interface WorldPerfDisposeCheck {
+  readonly hasPort: boolean;
+  readonly meshCount: number;
+  readonly materialCount: number;
+  readonly textureCount: number;
+  readonly workerCount: number;
+}
+
+interface WorldPerfBridge {
+  readonly getReport: () => WorldPerfReport | null;
+  readonly getDisposeCheck: () => WorldPerfDisposeCheck;
+  readonly reset: () => void;
+  readonly open: () => void;
+  readonly close: () => void;
+}
+
+type PressureObserverCtor = new (cb: (records: readonly { readonly state: string }[]) => void) => {
+  observe: (source: 'cpu', options?: { sampleInterval?: number }) => Promise<void>;
+  disconnect: () => void;
+};
+
+declare global {
+  var __covenantWorldPerf: WorldPerfBridge | undefined;
+}
+
+function readPressureObserverCtor(): PressureObserverCtor | undefined {
+  const value: unknown = Object.getOwnPropertyDescriptor(globalThis, 'PressureObserver')?.value;
+  return typeof value === 'function' ? (value as PressureObserverCtor) : undefined;
 }
 
 const VALID_PRESSURES = new Set<WorldPerfCpuPressure>(['nominal', 'fair', 'serious', 'critical']);
@@ -98,8 +113,9 @@ export class WorldPerfStore implements OnDestroy {
     sampler.setCapturing?.(this.visible());
     this.refreshNow();
     if (this.visible()) this.startPolling();
-    (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf = {
+    globalThis.__covenantWorldPerf = {
       getReport: () => this.buildReport(),
+      getDisposeCheck: () => this.getDisposeCheck(),
       reset: () => this.resetSession(),
       open: () => this.open(),
       close: () => this.close(),
@@ -125,7 +141,7 @@ export class WorldPerfStore implements OnDestroy {
     this.pressureObserver?.disconnect();
     this.longTaskObserver = this.pressureObserver = null;
     this.stopPolling();
-    if (this.isBrowser) delete (globalThis as unknown as GlobalWithPerfBridge).__covenantWorldPerf;
+    if (this.isBrowser) delete globalThis.__covenantWorldPerf;
   }
 
   /** O painel só atualiza a cada 250 ms enquanto está aberto e há um mundo ligado. */
@@ -137,6 +153,20 @@ export class WorldPerfStore implements OnDestroy {
   private stopPolling(): void {
     if (this.pollHandle !== null) clearInterval(this.pollHandle);
     this.pollHandle = null;
+  }
+
+  getDisposeCheck(): WorldPerfDisposeCheck {
+    const snap = this.sampler?.read();
+    if (!this.sampler || !snap) {
+      return { hasPort: false, meshCount: 0, materialCount: 0, textureCount: 0, workerCount: 0 };
+    }
+    return {
+      hasPort: true,
+      meshCount: snap.memory.sceneObjects,
+      materialCount: 0,
+      textureCount: snap.gpu.textures,
+      workerCount: snap.workers.length,
+    };
   }
 
   buildReport(): WorldPerfReport | null {
@@ -225,8 +255,8 @@ export class WorldPerfStore implements OnDestroy {
         this.longTaskObserver = null;
       }
     }
-    const PressureCtor = (globalThis as unknown as GlobalWithPerfBridge).PressureObserver;
-    if (typeof PressureCtor !== 'function') return;
+    const PressureCtor = readPressureObserverCtor();
+    if (!PressureCtor) return;
     try {
       const obs = new PressureCtor((records) => {
         const state = records.at(-1)?.state as WorldPerfCpuPressure | undefined;

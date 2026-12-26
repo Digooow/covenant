@@ -14,6 +14,8 @@ export interface WorldViewWedge {
   readonly halfRad: number;
   /** Tudo a esta distância da câmera conta como visível (o chão sob ela e logo em volta). */
   readonly nearM: number;
+  /** Fator de ampliação óptica aplicado à margem do cone (1 = visão normal). */
+  readonly zoomFactor: number;
 }
 
 export interface WorldRect {
@@ -37,13 +39,20 @@ export interface WorldViewSource {
   /** Campo de visão vertical em radianos e proporção largura/altura da tela. */
   readonly fovRad: number;
   readonly aspect: number;
+  /** Fator de ampliação óptica opcional (valores > 1 estreitam a folga angular). */
+  readonly zoomFactor?: number;
+}
+
+function normalizeZoomFactor(zoomFactor: number | undefined): number {
+  return zoomFactor !== undefined && Number.isFinite(zoomFactor) && zoomFactor > 1 ? zoomFactor : 1;
 }
 
 export function createViewWedge(source: WorldViewSource): WorldViewWedge {
   const { position, forward } = source;
+  const zoomFactor = normalizeZoomFactor(source.zoomFactor);
   const planar = Math.hypot(forward.x, forward.z);
   const halfHorizontal = Math.atan(Math.tan(source.fovRad / 2) * Math.max(source.aspect, 0.1));
-  const halfRad = Math.min(Math.PI, halfHorizontal + WORLD_VIEW_WEDGE.MARGIN_RAD);
+  const halfRad = Math.min(Math.PI, halfHorizontal + WORLD_VIEW_WEDGE.MARGIN_RAD / zoomFactor);
   return {
     x: position.x,
     z: position.z,
@@ -52,6 +61,7 @@ export function createViewWedge(source: WorldViewSource): WorldViewWedge {
     dirZ: planar > 0 ? forward.z / planar : 1,
     halfRad,
     nearM: WORLD_VIEW_WEDGE.NEAR_M,
+    zoomFactor,
   };
 }
 

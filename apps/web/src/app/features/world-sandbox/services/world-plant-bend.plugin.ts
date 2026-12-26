@@ -12,10 +12,6 @@ const BEND_UNIFORM = 'plantBend';
 /** Plantas até esta altura (m) se afastam quando o herói passa; árvores e pedras não. */
 export const PLANT_BEND_MAX_HEIGHT_M = 1.5;
 
-class PlantBendDefines extends MaterialDefines {
-  PLANT_BEND = false;
-}
-
 /**
  * Flor e planta baixa se afastam do herói (até ~1 m) e se dobram, crescendo
  * do pé para a ponta, como a grama: o herói passa pelo meio do campo.
@@ -46,7 +42,7 @@ export class PlantBendPlugin extends MaterialPluginBase {
   }
 
   override prepareDefines(defines: MaterialDefines): void {
-    (defines as unknown as PlantBendDefines).PLANT_BEND = true;
+    defines['PLANT_BEND'] = true;
   }
 
   override getUniforms(): {

@@ -219,7 +219,7 @@
 
 ### Próximos passos (o que realmente resta)
 
-- **Auditoria `2026-12-25` (novos itens de código/config/testes):** rastreados em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) como **`MEL-74` a `MEL-80`** (`MEL-74`–`MEL-78` **concluídos** em `2026-12-25`; restam `MEL-79` e `MEL-80`).
+- **Auditoria `2026-12-25` (novos itens de código/config/testes):** rastreados em [`docs/00-fila-prioritaria-melhorias.md`](00-fila-prioritaria-melhorias.md) como **`MEL-74` a `MEL-80`** (`MEL-74`–`MEL-79` **concluídos** em `2026-12-25`; em `MEL-80` restam os 3 achados visuais do Chromium).
 - **Da lista anterior de `2026-12-22`:** `0` pendências de código sem decisão. Em `2026-12-23` foram fechados trava da origem (desligada até configurar o segredo), guard global sem importar `modules/auth`, contrato `AccountProfile` sem as colunas da era 2D, vigia de FPS fora do carregamento e alocações por quadro do streaming e dos avatares remotos.
 - **❓ Dependem de decisão ou acesso externo do Rodrigo:**
   1. **Azure / Billing (`INF-2`, `INF-3`, `INF-8`):** `minReplicas=0` vs. manter `1`, alertas de orçamento/cota em todos os serviços e `acr purge` agendado.
@@ -253,5 +253,5 @@
 | **`MEL-76`** | **P1** | ✅ Concluído (`2026-12-25`): malha radial de água (`524.288` → `5.616 / 7.744 / 10.160` tris, sag `0,0295 m` até `5 km`) + zero alocações por quadro em céu, efeitos, chuva, tornado e nuvens (dirty-check + buffers reutilizáveis). |
 | **`MEL-77`** | **P1** | ✅ Concluído (`2026-12-25`): `world-weather.client.ts` separa `AbortError` e aplica backoff curto (`15s → 120s`) + `AtlasMapPainter` valida `session`/worker e recupera apenas a faixa com erro sem descartar progresso. |
 | **`MEL-78`** | **P1** | ✅ Concluído (`2026-12-25`): `docker-compose.yml` profile `app` com `API_NODE_ENV:-development`, `mcp-session.factory.ts` sem `process.env` (via `ConfigService`), `pruneMemoryBudget` (hoje/ontem UTC) e razão `cameraMaxZ/minZ` `3,09×` melhor (`102.400:1` em `r = 9 m`). |
-| **`MEL-79`** | **P2** | `274` arquivos achatados, `124/613` micro-arquivos, `44` `as unknown as`, `world-terrain.mesh.ts`, `*-test.helpers.ts` em `src/modules/`, ESLint/`globals` duplicados, `combat-arena` e 4 colunas mortas em `Account`. |
-| **`MEL-80`** | **P1** | Specs faltantes (`world-water-depth.view.ts`, `world-sky-dome.view.ts`, descarte em `world-sky.controller.spec.ts`, falha em `createCharacter`, erro transitório em `crafting.service.spec.ts`) e validação browser de `MEL-68`–`MEL-73`. |
+| **`MEL-79`** | **P2** | ✅ Concluído (`2026-12-25`, exceto subpastas de `MEL-41`): stub `world-terrain.mesh.ts` removido, `*-test.helpers.ts` em `apps/api/src/testing/`, ESLint duplicado removido da API, `globals` alinhado (`^17.0.0`), `as unknown as` em produção `37 → 3` e 4 colunas 2D mortas removidas em `MEL-67`. |
+| **`MEL-80`** | **P1** | 🔄 Onda 3 revalidada no Chromium (`0` erros de console/rede/overflow): corrigidos `576:0/0/0` (`576:2/2/0`..`12/10/0` via *round-robin* prioritário em `world-far-terrain.ts`) e moiré concêntrico a `1355–1405 m` (`detailFade`/`iceWideFade` em `world-water-shaders.data.json`); pendentes (tratados paralelamente em `origin/main` `7d39025`/`720cf31`/`ef443c5`) faixa verde-oliva inferior do *sky LUT* e quadriculado/corte de grama em `172 m`. |

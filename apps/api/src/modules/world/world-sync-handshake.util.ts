@@ -87,3 +87,64 @@ export async function runGuardedWorldEvent(
     });
   }
 }
+
+export interface WorldSocketActor {
+  readonly connectionId: string;
+  readonly accountId: string;
+}
+
+export interface ResolveWorldActionActorParams {
+  readonly client: {
+    readonly id: string;
+    readonly data: { readonly account?: WorldSocketIdentity };
+  };
+  readonly limiter: { tryConsume(key: string, nowMs: number): boolean };
+  readonly onUnauthenticated: () => void;
+  readonly onRateLimited: () => void;
+  readonly nowMs?: number;
+}
+
+export function resolveWorldActionActor(
+  params: ResolveWorldActionActorParams,
+): WorldSocketActor | null {
+  const account = params.client.data.account;
+  if (!account) {
+    params.onUnauthenticated();
+    return null;
+  }
+  if (
+    !params.limiter.tryConsume(params.client.id, params.nowMs ?? Date.now())
+  ) {
+    params.onRateLimited();
+    return null;
+  }
+  return { connectionId: params.client.id, accountId: account.accountId };
+}
+
+export interface RunGuardedSocketActionParams {
+  readonly logger: Pick<StructuredLoggerService, 'emitEvent'>;
+  readonly context: string;
+  readonly errorCode: string;
+  readonly label: string;
+  readonly event: string;
+  readonly action: () => Promise<void>;
+  readonly onFailure: () => void;
+}
+
+export async function runGuardedSocketAction(
+  params: RunGuardedSocketActionParams,
+): Promise<void> {
+  try {
+    await params.action();
+  } catch (error) {
+    params.logger.emitEvent(
+      'error',
+      `${params.label} handler "${params.event}" failed: ${formatUnknownError(error)}`,
+      {
+        context: params.context,
+        errorCode: params.errorCode,
+      },
+    );
+    params.onFailure();
+  }
+}

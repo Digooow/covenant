@@ -9,12 +9,16 @@ import {
   CRAFT_SOCKET_EVENTS,
   CraftCharacterRequestSchema,
   CraftStartRequestSchema,
-  formatUnknownError,
 } from '@covenant/shared';
 import { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
 import type { WorldSyncSocket } from '../world/world-sync.gateway';
+import {
+  type WorldSocketActor,
+  resolveWorldActionActor,
+  runGuardedSocketAction,
+} from '../world/world-sync-handshake.util';
 import { WorldJoinRateLimiter } from '../world/world-sync-join.util';
-import { type CraftActor, CraftingService } from './crafting.service';
+import { CraftingService } from './crafting.service';
 import { type CraftResult, craftError } from './crafting-outcome.util';
 
 /** Pedidos de criação por socket a cada 10 s (começar, buscar e cancelar somados). */
@@ -100,37 +104,29 @@ export class CraftingGateway implements OnGatewayDisconnect {
     });
   }
 
-  private actorOf(client: WorldSyncSocket): CraftActor | null {
-    const account = client.data.account;
-    if (!account) {
-      this.emitError(client, 'unauthenticated');
-      return null;
-    }
-    if (!this.limiter.tryConsume(client.id, Date.now())) {
-      this.emitError(client, 'rate_limited');
-      return null;
-    }
-    return { connectionId: client.id, accountId: account.accountId };
+  private actorOf(client: WorldSyncSocket): WorldSocketActor | null {
+    return resolveWorldActionActor({
+      client,
+      limiter: this.limiter,
+      onUnauthenticated: () => this.emitError(client, 'unauthenticated'),
+      onRateLimited: () => this.emitError(client, 'rate_limited'),
+    });
   }
 
-  private async runGuarded(
+  private runGuarded(
     client: WorldSyncSocket,
     event: string,
     action: () => Promise<void>,
   ): Promise<void> {
-    try {
-      await action();
-    } catch (error) {
-      this.logger.emitEvent(
-        'error',
-        `Crafting handler "${event}" failed: ${formatUnknownError(error)}`,
-        {
-          context: CraftingGateway.name,
-          errorCode: 'CRAFT_GATEWAY_HANDLER_FAILED',
-        },
-      );
-      this.emitError(client, 'unavailable');
-    }
+    return runGuardedSocketAction({
+      logger: this.logger,
+      context: CraftingGateway.name,
+      errorCode: 'CRAFT_GATEWAY_HANDLER_FAILED',
+      label: 'Crafting',
+      event,
+      action,
+      onFailure: () => this.emitError(client, 'unavailable'),
+    });
   }
 
   private reply<T>(

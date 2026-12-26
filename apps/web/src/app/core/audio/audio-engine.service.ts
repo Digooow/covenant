@@ -129,9 +129,10 @@ export class AudioEngineService implements OnDestroy {
       }
       return this.audioCtx;
     }
+    const webkitCtor: unknown = Reflect.get(globalThis, 'webkitAudioContext');
     const Ctor =
       globalThis.AudioContext ??
-      (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      (typeof webkitCtor === 'function' ? (webkitCtor as typeof AudioContext) : undefined);
     if (typeof Ctor !== 'function') return null;
     try {
       this.audioCtx = new Ctor();

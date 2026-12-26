@@ -1,3 +1,4 @@
+import { toNum3, toUnionKeyed } from './world-data-tuple.util';
 import { coverNoise } from './world-ground-cover.model';
 import paletteData from './world-grass-palettes.data.json';
 
@@ -10,13 +11,32 @@ import paletteData from './world-grass-palettes.data.json';
 
 export type Rgb = readonly [number, number, number];
 
+const TINT_GROUP_KEYS = ['clover', 'lawnMat', 'weeds', 'seedGrass', 'broadleaf'] as const;
+const RAW_TINT_GROUPS: Readonly<
+  Record<(typeof TINT_GROUP_KEYS)[number], readonly (readonly number[])[]>
+> = paletteData;
+
+function toOddBlade(entry: readonly unknown[]): readonly [number, Rgb] {
+  const chance = typeof entry[0] === 'number' ? entry[0] : 0;
+  const rgb = Array.isArray(entry[1])
+    ? toNum3(entry[1].filter((v): v is number => typeof v === 'number'))
+    : toNum3([]);
+  return [chance, rgb];
+}
+
 /** Paletas de cor (multiplicadores RGB) em dados: verde do pasto, oliva, palha, lâminas soltas e ervas. */
-export const GRASS_PALETTES = paletteData as unknown as {
+export const GRASS_PALETTES: {
   readonly meadowHues: readonly Rgb[];
   readonly olive: Rgb;
   readonly straw: Rgb;
   readonly oddBlades: readonly (readonly [number, Rgb])[];
-} & Readonly<Record<'clover' | 'lawnMat' | 'weeds' | 'seedGrass' | 'broadleaf', readonly Rgb[]>>;
+} & Readonly<Record<'clover' | 'lawnMat' | 'weeds' | 'seedGrass' | 'broadleaf', readonly Rgb[]>> = {
+  meadowHues: paletteData.meadowHues.map((rgb) => toNum3(rgb)),
+  olive: toNum3(paletteData.olive),
+  straw: toNum3(paletteData.straw),
+  oddBlades: paletteData.oddBlades.map((entry) => toOddBlade(entry)),
+  ...toUnionKeyed(TINT_GROUP_KEYS, (key) => RAW_TINT_GROUPS[key].map((rgb) => toNum3(rgb))),
+};
 const {
   meadowHues: MEADOW_HUES,
   olive: OLIVE,

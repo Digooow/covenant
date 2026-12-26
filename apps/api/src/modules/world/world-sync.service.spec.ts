@@ -388,4 +388,27 @@ describe('WorldSyncService (sincronização autoritativa)', () => {
     });
     expect(shared.logger.emitEvent).toHaveBeenCalled();
   });
+
+  it('corrects underground moves back up to the sampled terrain ground height', async () => {
+    const { service } = createService();
+    const { spawn } = await service.join('socket-1', ACCOUNT, MAP_ID, 0);
+    const undergroundIntent: WorldMoveIntent = {
+      mapId: MAP_ID,
+      seq: 1,
+      position: {
+        x: spawn.position.x,
+        y: spawn.position.y - 2,
+        z: spawn.position.z,
+      },
+      velocity: { x: 0, y: 0, z: 0 },
+      yawRad: 0,
+      locomotion: 'walk',
+    };
+
+    const outcome = await service.move('socket-1', undergroundIntent, 1_000);
+    expect(outcome.kind).toBe('broadcast');
+    if (outcome.kind !== 'broadcast') return;
+    expect(outcome.correction).not.toBeNull();
+    expect(outcome.state.position.y).toBeCloseTo(spawn.position.y, 5);
+  });
 });

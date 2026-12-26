@@ -1,3 +1,4 @@
+import { toNum3, toUnionKeyed } from './world-data-tuple.util';
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
 import { coverNoise } from './world-ground-cover.model';
 import { FLOWER_SPECIES, type FlowerSpecies } from './world-flower-species.model';
@@ -5,9 +6,12 @@ import flowerData from './world-flower-scatter.data.json';
 
 type Rgb = readonly [number, number, number];
 const WHITE: Rgb = [1, 1, 1];
-export const FLOWER_PALETTES = flowerData.palettes as unknown as Readonly<
-  Record<FlowerSpecies, readonly Rgb[]>
->;
+const RAW_PALETTES: Readonly<Record<FlowerSpecies, readonly (readonly number[])[]>> =
+  flowerData.palettes;
+export const FLOWER_PALETTES: Readonly<Record<FlowerSpecies, readonly Rgb[]>> = toUnionKeyed(
+  FLOWER_SPECIES,
+  (species) => RAW_PALETTES[species].map((entry) => toNum3(entry)),
+);
 const WEED_POOL = flowerData.weedPool as readonly FlowerSpecies[];
 const BLOOM_POOL = flowerData.bloomPool as readonly FlowerSpecies[];
 const FLOWER_RULES = flowerData.rules;

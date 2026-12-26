@@ -7,10 +7,10 @@ import {
 import type {
   WeatherCacheEntry,
   WeatherCacheStore,
-} from './weather-cache.store';
-import type { WeatherClimateSource } from './weather-source.port';
-import type { StructuredLoggerService } from '../../common/telemetry/structured-logger.service';
-import type { ApiEnvConfig } from '../../config/env.schema';
+} from '../modules/weather/weather-cache.store';
+import type { WeatherClimateSource } from '../modules/weather/weather-source.port';
+import type { StructuredLoggerService } from '../common/telemetry/structured-logger.service';
+import type { ApiEnvConfig } from '../config/env.schema';
 
 export function weatherConfig(
   overrides: Partial<Record<keyof ApiEnvConfig, unknown>> = {},

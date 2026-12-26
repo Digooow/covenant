@@ -24,8 +24,10 @@ import {
   BIOME_ECOLOGY,
   type BiomeEcology,
   type PropOdds,
+  SCENERY_KINDS,
   type SceneryKind,
 } from './world-biome-catalog.model';
+import { toNum2, toUnionKeyed } from './world-data-tuple.util';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
 import { ROOTED_KINDS, rootedHeight } from './world-scenery-rooting.model';
 import {
@@ -56,9 +58,11 @@ export const WORLD_SCENERY_RULES = {
   VARIANT_COUNT: 1200,
 } as const;
 
-const SCALE_RANGES = rulesData.scaleRanges as unknown as Readonly<
-  Record<SceneryKind, readonly [number, number]>
->;
+const RAW_SCALE_RANGES: Readonly<Record<string, readonly number[]>> = rulesData.scaleRanges;
+const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = toUnionKeyed(
+  SCENERY_KINDS,
+  (kind) => toNum2(RAW_SCALE_RANGES[kind] ?? [1, 1]),
+);
 
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);
 

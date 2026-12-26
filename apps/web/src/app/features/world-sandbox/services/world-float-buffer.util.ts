@@ -24,6 +24,15 @@ export class GrowableFloat32 {
     this.cursor = i + 4;
   }
 
+  push2(a: number, b: number): void {
+    this.ensure(2);
+    const out = this.buffer;
+    const i = this.cursor;
+    out[i] = a;
+    out[i + 1] = b;
+    this.cursor = i + 2;
+  }
+
   pushTransformY(
     x: number,
     y: number,

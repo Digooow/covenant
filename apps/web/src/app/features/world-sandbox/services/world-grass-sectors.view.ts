@@ -8,7 +8,7 @@ import {
   releaseSectorMesh,
 } from './world-grass-sector-buffers';
 import type { GrassRing, LayerKit, LayerName, StoredGrassTile } from './world-grass-rings.view';
-import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
+import { type InstanceBatch, TINT_FLOATS, TRANSFORM_FLOATS } from './world-grass-scatter.model';
 
 function createLayerMesh(scene: Scene, name: string, kit: LayerKit, batch: InstanceBatch): Mesh {
   const mesh = acquireSectorMesh(scene, name, kit);
@@ -46,11 +46,11 @@ function scatterBatchIntoSpecies(
     const cursor = cursors[id] ?? 0;
     cursors[id] = cursor + 1;
     copyFloats(
-      target.matrices,
-      cursor * MATRIX_FLOATS,
-      batch.matrices,
-      i * MATRIX_FLOATS,
-      MATRIX_FLOATS,
+      target.transforms,
+      cursor * TRANSFORM_FLOATS,
+      batch.transforms,
+      i * TRANSFORM_FLOATS,
+      TRANSFORM_FLOATS,
     );
     copyFloats(target.tints, cursor * TINT_FLOATS, batch.tints, tBase, TINT_FLOATS);
   }
@@ -71,7 +71,7 @@ function splitFlowersBySpecies(batches: readonly InstanceBatch[]): Map<number, I
     const count = counts[id] ?? 0;
     if (count > 0) {
       out.set(id, {
-        matrices: new Float32Array(count * MATRIX_FLOATS),
+        transforms: new Float32Array(count * TRANSFORM_FLOATS),
         tints: new Float32Array(count * TINT_FLOATS),
         count,
       });

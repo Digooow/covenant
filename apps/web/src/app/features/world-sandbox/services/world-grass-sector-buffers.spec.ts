@@ -10,18 +10,16 @@ import {
   fillSectorMesh,
   releaseSectorMesh,
 } from './world-grass-sector-buffers';
-import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
+import { type InstanceBatch, TINT_FLOATS, TRANSFORM_FLOATS } from './world-grass-scatter.model';
 
 function batch(count: number, x = 0): InstanceBatch {
-  const matrices = new Float32Array(count * MATRIX_FLOATS);
+  const transforms = new Float32Array(count * TRANSFORM_FLOATS);
   for (let i = 0; i < count; i += 1) {
-    matrices[i * MATRIX_FLOATS] = 1;
-    matrices[i * MATRIX_FLOATS + 5] = 1;
-    matrices[i * MATRIX_FLOATS + 10] = 1;
-    matrices[i * MATRIX_FLOATS + 12] = x + i;
-    matrices[i * MATRIX_FLOATS + 15] = 1;
+    transforms[i * TRANSFORM_FLOATS] = 1;
+    transforms[i * TRANSFORM_FLOATS + 2] = 1;
+    transforms[i * TRANSFORM_FLOATS + 3] = x + i;
   }
-  return { matrices, tints: new Float32Array(count * TINT_FLOATS), count };
+  return { transforms, tints: new Float32Array(count * TINT_FLOATS), count };
 }
 
 function setup() {

@@ -8,8 +8,13 @@ import {
 } from './world-ground-cover.model';
 import { samplePaddedHeights } from './world-terrain-heightfield.model';
 
+/**
+ * Tufos de um tile, no formato compacto: por tufo, `scaleXZ·cos`, `scaleXZ·sin`, `scaleY`, x, y, z
+ * (6 números em vez dos 16 da matriz). A matriz só é montada no buffer do setor, que vai à placa:
+ * os tiles guardados para remontar os setores ocupavam ~350 MB no Ultra só em matrizes.
+ */
 export interface InstanceBatch {
-  readonly matrices: Float32Array;
+  readonly transforms: Float32Array;
   readonly tints: Float32Array;
   readonly count: number;
 }
@@ -28,16 +33,44 @@ export interface SampleGrid extends HeightGrid {
 }
 
 export const MATRIX_FLOATS = 16;
+export const TRANSFORM_FLOATS = 6;
 export const TINT_FLOATS = 4;
 
+/** Monta a matriz do tufo `index` (giro em Y e escala) a partir do formato compacto. */
+export function writeInstanceMatrix(
+  transforms: Float32Array,
+  index: number,
+  out: Float32Array,
+  at: number,
+): void {
+  const i = index * TRANSFORM_FLOATS;
+  const a = transforms[i] ?? 0;
+  const b = transforms[i + 1] ?? 0;
+  out[at] = a;
+  out[at + 1] = 0;
+  out[at + 2] = -b;
+  out[at + 3] = 0;
+  out[at + 4] = 0;
+  out[at + 5] = transforms[i + 2] ?? 0;
+  out[at + 6] = 0;
+  out[at + 7] = 0;
+  out[at + 8] = b;
+  out[at + 9] = 0;
+  out[at + 10] = a;
+  out[at + 11] = 0;
+  out[at + 12] = transforms[i + 3] ?? 0;
+  out[at + 13] = transforms[i + 4] ?? 0;
+  out[at + 14] = transforms[i + 5] ?? 0;
+  out[at + 15] = 1;
+}
+
 export class BatchWriter {
-  private readonly matrices = new GrowableFloat32(256);
+  private readonly transforms = new GrowableFloat32(96);
   private readonly tints = new GrowableFloat32(64);
 
   add(x: number, y: number, z: number, yaw: number, spread: number, lift: number): void {
-    const c = Math.cos(yaw);
-    const s = Math.sin(yaw);
-    this.matrices.pushTransformY(x, y, z, c, s, spread, lift);
+    this.transforms.push4(spread * Math.cos(yaw), spread * Math.sin(yaw), lift, x);
+    this.transforms.push2(y, z);
   }
 
   tint(r: number, g: number, b: number, a: number): void {
@@ -46,9 +79,9 @@ export class BatchWriter {
 
   build(): InstanceBatch {
     return {
-      matrices: this.matrices.toExactFloat32Array(),
+      transforms: this.transforms.toExactFloat32Array(),
       tints: this.tints.toExactFloat32Array(),
-      count: this.matrices.length / MATRIX_FLOATS,
+      count: this.transforms.length / TRANSFORM_FLOATS,
     };
   }
 }

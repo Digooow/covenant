@@ -1,9 +1,11 @@
 import type { LayerKit, GrassRing } from './world-grass-rings.view';
 import { acquireSectorMesh, fillSectorMesh, releaseSectorMesh } from './world-grass-sector-buffers';
-import { type ShaderWarmTarget, WARMUP_IDENTITY_MATRIX } from './world-shader-warmup';
+import type { ShaderWarmTarget } from './world-shader-warmup';
 import type { Scene } from '@babylonjs/core/scene';
 
 const TINT = new Float32Array([1, 1, 1, 1]);
+/** Um tufo na origem, sem giro e escala 1, no formato compacto. */
+const ONE_TUFT = new Float32Array([1, 0, 1, 0, 0, 0]);
 
 /**
  * Uma malha de setor por tipo de grama e flor de todos os anéis (inclusive as de
@@ -21,12 +23,7 @@ export function grassWarmTargets(scene: Scene, rings: readonly GrassRing[]): Sha
   for (const kit of kits) {
     const mesh = acquireSectorMesh(scene, `world-grass-warmup-${index}`, kit);
     index += 1;
-    fillSectorMesh(
-      mesh,
-      kit,
-      [{ matrices: WARMUP_IDENTITY_MATRIX.slice(), tints: TINT.slice(), count: 1 }],
-      1,
-    );
+    fillSectorMesh(mesh, kit, [{ transforms: ONE_TUFT.slice(), tints: TINT.slice(), count: 1 }], 1);
     mesh.isVisible = false;
     targets.push({
       mesh,

@@ -164,7 +164,7 @@ export function collectTransferableBuffers(response: WorldGenResponse): ArrayBuf
     }
   } else if (response.kind === 'grassTile') {
     for (const batch of Object.values(response.scatter)) {
-      seen.add(batch.matrices.buffer as ArrayBuffer);
+      seen.add(batch.transforms.buffer as ArrayBuffer);
       seen.add(batch.tints.buffer as ArrayBuffer);
     }
   }

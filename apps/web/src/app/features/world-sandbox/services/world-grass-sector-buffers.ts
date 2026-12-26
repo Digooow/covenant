@@ -6,7 +6,12 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { attachKitGeometry, disposeKitGeometry } from './world-grass-kit-geometry';
 import type { LayerKit } from './world-grass-rings.view';
-import { type InstanceBatch, MATRIX_FLOATS, TINT_FLOATS } from './world-grass-scatter.model';
+import {
+  type InstanceBatch,
+  MATRIX_FLOATS,
+  TINT_FLOATS,
+  writeInstanceMatrix,
+} from './world-grass-scatter.model';
 
 /**
  * Buffers e malhas reaproveitados dos setores de grama (só motor): remontar um setor reescreve o
@@ -112,8 +117,10 @@ function concatInto(target: SectorBuffers, batches: readonly InstanceBatch[]): v
   let tOffset = 0;
   for (const batch of batches) {
     if (batch.count <= 0) continue;
-    target.matrices.set(batch.matrices.subarray(0, batch.count * MATRIX_FLOATS), mOffset);
-    mOffset += batch.count * MATRIX_FLOATS;
+    for (let i = 0; i < batch.count; i += 1) {
+      writeInstanceMatrix(batch.transforms, i, target.matrices, mOffset);
+      mOffset += MATRIX_FLOATS;
+    }
     if (target.tints.length > 0 && batch.tints.length > 0) {
       target.tints.set(batch.tints.subarray(0, batch.count * TINT_FLOATS), tOffset);
     }

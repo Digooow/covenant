@@ -2,6 +2,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, getWorldMapLayout, sampleSurfaceHeight } from '@covenant/shared';
 import type { WorldSandboxSceneOptions } from '../../../core/engine-ports/world-sandbox.port';
+import { isTypingTarget } from '../../../shared/dom/typing-target.util';
 import type { ChibiCharacterController } from './chibi-character.controller';
 import {
   type ChibiFollowCamera,
@@ -15,6 +16,26 @@ import { type ChibiInputState, mergeChibiInputs } from './chibi-locomotion.model
 import { bindClickToMove, withClickToMove } from './click-to-move';
 import { bindMouseOrbitDrag } from './mouse-orbit-drag';
 import { bindRightButtonGuard } from './right-button-guard';
+import { nextOpticalZoomFactor } from './world-optical-zoom.model';
+
+const OPTICAL_ZOOM_KEY = 'KeyZ';
+
+/** Atalho `Z` para alternar o zoom óptico (1× -> 2× -> 4× -> 1×) fora de campos de texto. */
+export function bindOpticalZoomKey(
+  target: Window,
+  canvas: HTMLCanvasElement,
+  followCamera: Pick<ChibiFollowCamera, 'opticalZoomFactor' | 'setOpticalZoom'>,
+): () => void {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.code !== OPTICAL_ZOOM_KEY || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!canvas.isConnected || isTypingTarget(event.target)) return;
+    event.preventDefault();
+    followCamera.setOpticalZoom(nextOpticalZoomFactor(followCamera.opticalZoomFactor()));
+  };
+  target.addEventListener('keydown', onKeyDown);
+  return () => target.removeEventListener('keydown', onKeyDown);
+}
 
 function groundHeightSampler(layout: WorldMapLayout): GroundHeightSampler {
   return (x, z) => Math.max(layout.waterLevelM, sampleSurfaceHeight(layout, { x, z }));
@@ -64,6 +85,7 @@ export function bindWorldPlayerInput(
     camera: followCamera.camera,
     onReset: () => followCamera.resetBehind(character.yaw),
   });
+  const unbindOpticalZoomKey = bindOpticalZoomKey(globalThis.window, options.canvas, followCamera);
   return {
     read: () =>
       withClickToMove(
@@ -78,6 +100,7 @@ export function bindWorldPlayerInput(
       releaseRightButton();
       releaseOrbitDrag();
       unbindRightClickReset();
+      unbindOpticalZoomKey();
     },
   };
 }

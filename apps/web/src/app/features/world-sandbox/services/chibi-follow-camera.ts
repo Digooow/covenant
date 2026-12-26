@@ -20,6 +20,14 @@ import {
   trackUserZoom,
 } from './world-camera-clearance.model';
 import { PLANET_CURVATURE, adaptiveCameraMinZ } from './world-curvature.model';
+import {
+  OPTICAL_ZOOM,
+  type OpticalZoomState,
+  createOpticalZoomState,
+  fovRadForZoom,
+  setOpticalZoomLevel,
+  stepOpticalZoom,
+} from './world-optical-zoom.model';
 
 export type { GroundHeightSampler, OrbitPose } from './world-camera-clearance.model';
 
@@ -127,6 +135,37 @@ export interface ChibiFollowCamera {
   readonly resetBehind: (yawRad: number) => void;
   /** Troncos das árvores em volta: a câmera encosta neles em vez de atravessar. */
   readonly useTrunks: (readTrunks: TrunkReader) => void;
+  /** Define o nível de ampliação óptica alvo (`1×`, `2×`, `4×`). */
+  readonly setOpticalZoom: (factor: number) => void;
+  /** Nível de ampliação óptica alvo atual. */
+  readonly opticalZoomFactor: () => number;
+}
+
+const BASE_FOV_RAD = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
+
+function syncCameraOpticalZoom(
+  camera: ArcRotateCamera,
+  opticalZoom: OpticalZoomState,
+  dtSec: number,
+): void {
+  const factor = stepOpticalZoom(opticalZoom, dtSec);
+  const nextFov = fovRadForZoom(BASE_FOV_RAD, factor);
+  const delta = Math.abs(nextFov - camera.fov);
+  const settled = factor === opticalZoom.targetFactor && delta > 0;
+  if (delta > OPTICAL_ZOOM.EPSILON || settled) {
+    camera.fov = nextFov;
+  }
+}
+
+function syncCameraMinZ(camera: ArcRotateCamera, groundHeightAt: GroundHeightSampler): void {
+  const horizontal = camera.radius * Math.sin(camera.beta);
+  const eyeX = camera.target.x + horizontal * Math.cos(camera.alpha);
+  const eyeZ = camera.target.z + horizontal * Math.sin(camera.alpha);
+  const eyeY = camera.target.y + camera.radius * Math.cos(camera.beta);
+  const nextMinZ = adaptiveCameraMinZ(eyeY - groundHeightAt(eyeX, eyeZ), camera.radius);
+  if (Math.abs(nextMinZ - camera.minZ) >= PLANET_CURVATURE.MIN_CAMERA_NEAR_DELTA_M) {
+    camera.minZ = nextMinZ;
+  }
 }
 
 function configureOrbitControls(
@@ -134,7 +173,7 @@ function configureOrbitControls(
   canvas: HTMLCanvasElement,
   coarsePointer: boolean,
 ): void {
-  camera.fov = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
+  camera.fov = BASE_FOV_RAD;
   camera.minZ = adaptiveCameraMinZ(0, WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M);
   camera.maxZ = 200;
   camera.lowerRadiusLimit = CAMERA_CLEARANCE.MIN_RADIUS_M;
@@ -175,6 +214,7 @@ export function createChibiFollowCamera(
     target: camera.target,
   };
   const zoom: OrbitZoomState = { desiredRadius: camera.radius, appliedRadius: camera.radius };
+  const opticalZoom = createOpticalZoomState();
   let readTrunks: TrunkReader | undefined;
   camera.angularSensibilityX = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
   camera.angularSensibilityY = WORLD_FOLLOW_CAMERA.DRAG_SENSIBILITY;
@@ -187,14 +227,8 @@ export function createChibiFollowCamera(
       Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
       camera.setTarget(lerpedTarget, false, false, true);
       clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt, readTrunks);
-      const horizontal = camera.radius * Math.sin(camera.beta);
-      const eyeX = camera.target.x + horizontal * Math.cos(camera.alpha);
-      const eyeZ = camera.target.z + horizontal * Math.sin(camera.alpha);
-      const eyeY = camera.target.y + camera.radius * Math.cos(camera.beta);
-      const nextMinZ = adaptiveCameraMinZ(eyeY - groundHeightAt(eyeX, eyeZ), camera.radius);
-      if (Math.abs(nextMinZ - camera.minZ) >= PLANET_CURVATURE.MIN_CAMERA_NEAR_DELTA_M) {
-        camera.minZ = nextMinZ;
-      }
+      syncCameraOpticalZoom(camera, opticalZoom, dtSec);
+      syncCameraMinZ(camera, groundHeightAt);
     },
     snapTo: (nextFeet) => {
       desired.set(nextFeet.x, nextFeet.y + WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, nextFeet.z);
@@ -207,6 +241,10 @@ export function createChibiFollowCamera(
     useTrunks: (reader) => {
       readTrunks = reader;
     },
+    setOpticalZoom: (factor) => {
+      setOpticalZoomLevel(opticalZoom, factor);
+    },
+    opticalZoomFactor: () => opticalZoom.targetFactor,
   };
 }
 

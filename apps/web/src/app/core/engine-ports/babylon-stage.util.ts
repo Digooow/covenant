@@ -1,10 +1,13 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
+import { Effect } from '@babylonjs/core/Materials/effect';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -15,6 +18,12 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { KhronosTextureContainer2 } from '@babylonjs/core/Misc/khronosTextureContainer2';
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
+import {
+  type GraphicsBackendChoice,
+  createWebGpuEngineCore,
+  readGraphicsBackendChoice,
+  shouldTryWebGpu,
+} from './babylon-backend.util';
 import stageShaders from './babylon-stage-shaders.data.json';
 
 export interface StageHologramPalette {
@@ -23,10 +32,19 @@ export interface StageHologramPalette {
   readonly accent: number;
 }
 
+export interface StageEngineFactoryDeps {
+  readonly choice?: GraphicsBackendChoice;
+  readonly createWebGpu?: typeof createWebGpuEngineCore;
+}
+
 let dracoConfigured = false;
 let ktx2Configured = false;
 
+const PAVILION_SHADOW_SHADER = 'covenantPavilionShadow';
 const BEAM_VERTEX_SHADER = stageShaders.beamVertex.join('\n');
+const SHADOW_FRAGMENT_SHADER = stageShaders.shadowFragment.join('\n');
+const BEAM_VERTEX_SHADER_WGSL = stageShaders.beamVertexWgsl.join('\n');
+const SHADOW_FRAGMENT_SHADER_WGSL = stageShaders.shadowFragmentWgsl.join('\n');
 
 export function ensureSelfHostedDraco(): void {
   if (dracoConfigured) return;
@@ -65,33 +83,66 @@ export function color3FromHexInt(hex: number): Color3 {
   return new Color3(r, g, b);
 }
 
-export function createBabylonStageAndCamera(canvas: HTMLCanvasElement, tier: HardwareTier) {
-  ensureSelfHostedDraco();
-  const engine = new Engine(canvas, tier === 'ultra', {
+function createStageSceneAndCamera(engine: AbstractEngine, tier: HardwareTier) {
+  const pixelRatio = Math.min(globalThis.devicePixelRatio || 1, tier === 'ultra' ? 2 : 1.5);
+  engine.setHardwareScalingLevel(1 / pixelRatio);
+  try {
+    const scene = new Scene(engine);
+    scene.useRightHandedSystem = true;
+    scene.clearColor = new Color4(0, 0, 0, 0);
+    scene.imageProcessingConfiguration.toneMappingEnabled = true;
+    scene.imageProcessingConfiguration.toneMappingType =
+      ImageProcessingConfiguration.TONEMAPPING_ACES;
+    scene.imageProcessingConfiguration.exposure = 1.12;
+
+    const camera = new FreeCamera('stage-camera', new Vector3(0, 0.85, 3.65), scene);
+    camera.fov = (38 * Math.PI) / 180;
+    camera.minZ = 0.1;
+    camera.maxZ = 40;
+    camera.setTarget(new Vector3(0, 0.14, 0));
+
+    return { engine, scene, camera };
+  } catch (error) {
+    engine.dispose();
+    throw error;
+  }
+}
+
+function createWebGlStageEngine(canvas: HTMLCanvasElement, tier: HardwareTier): Engine {
+  return new Engine(canvas, tier === 'ultra', {
     preserveDrawingBuffer: false,
     stencil: false,
     audioEngine: false,
     doNotHandleContextLost: false,
     powerPreference: tier === 'ultra' ? 'high-performance' : 'default',
   });
-  const pixelRatio = Math.min(globalThis.devicePixelRatio || 1, tier === 'ultra' ? 2 : 1.5);
-  engine.setHardwareScalingLevel(1 / pixelRatio);
+}
 
-  const scene = new Scene(engine);
-  scene.useRightHandedSystem = true;
-  scene.clearColor = new Color4(0, 0, 0, 0);
-  scene.imageProcessingConfiguration.toneMappingEnabled = true;
-  scene.imageProcessingConfiguration.toneMappingType =
-    ImageProcessingConfiguration.TONEMAPPING_ACES;
-  scene.imageProcessingConfiguration.exposure = 1.12;
+export function createBabylonStageAndCamera(canvas: HTMLCanvasElement, tier: HardwareTier) {
+  ensureSelfHostedDraco();
+  ensureSelfHostedKtx2();
+  const engine = createWebGlStageEngine(canvas, tier);
+  return createStageSceneAndCamera(engine, tier);
+}
 
-  const camera = new FreeCamera('stage-camera', new Vector3(0, 0.85, 3.65), scene);
-  camera.fov = (38 * Math.PI) / 180;
-  camera.minZ = 0.1;
-  camera.maxZ = 40;
-  camera.setTarget(new Vector3(0, 0.14, 0));
-
-  return { engine, scene, camera };
+/** Cria o palco do estúdio em WebGPU por padrão, com fallback automático para WebGL2. */
+export async function createBabylonStageAndCameraAsync(
+  canvas: HTMLCanvasElement,
+  tier: HardwareTier,
+  deps: StageEngineFactoryDeps = {},
+) {
+  ensureSelfHostedDraco();
+  ensureSelfHostedKtx2();
+  const choice = deps.choice ?? readGraphicsBackendChoice(globalThis.location?.search);
+  let engine: AbstractEngine | null = null;
+  if (shouldTryWebGpu(choice, globalThis.navigator)) {
+    engine = await (deps.createWebGpu ?? createWebGpuEngineCore)(canvas, {
+      antialias: tier === 'ultra',
+      powerPreference: tier === 'ultra' ? 'high-performance' : 'default',
+      logTag: 'StageEngine',
+    });
+  }
+  return createStageSceneAndCamera(engine ?? createWebGlStageEngine(canvas, tier), tier);
 }
 
 export function addBabylonStageLights(
@@ -124,15 +175,25 @@ export function addBabylonStageLights(
   return rimLight;
 }
 
-const SHADOW_FRAGMENT_SHADER = stageShaders.shadowFragment.join('\n');
+function registerPavilionShadowShaders(isWebGpu: boolean): void {
+  const store = isWebGpu ? ShaderStore.ShadersStoreWGSL : Effect.ShadersStore;
+  store[`${PAVILION_SHADOW_SHADER}VertexShader`] ??= isWebGpu
+    ? BEAM_VERTEX_SHADER_WGSL
+    : BEAM_VERTEX_SHADER;
+  store[`${PAVILION_SHADOW_SHADER}FragmentShader`] ??= isWebGpu
+    ? SHADOW_FRAGMENT_SHADER_WGSL
+    : SHADOW_FRAGMENT_SHADER;
+}
 
 export function createPavilionContactShadow(scene: Scene): Mesh {
-  const mat = new ShaderMaterial(
-    'pavilion-shadow-shader',
-    scene,
-    { vertexSource: BEAM_VERTEX_SHADER, fragmentSource: SHADOW_FRAGMENT_SHADER },
-    { attributes: ['position', 'uv'], uniforms: ['worldViewProjection'], needAlphaBlending: true },
-  );
+  const isWebGpu = scene.getEngine().isWebGPU;
+  registerPavilionShadowShaders(isWebGpu);
+  const mat = new ShaderMaterial('pavilion-shadow-shader', scene, PAVILION_SHADOW_SHADER, {
+    attributes: ['position', 'uv'],
+    uniforms: ['worldViewProjection'],
+    needAlphaBlending: true,
+    shaderLanguage: isWebGpu ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
+  });
   mat.backFaceCulling = false;
   mat.disableDepthWrite = true;
   const disc = CreateDisc('pavilion-contact-shadow', { radius: 0.44, tessellation: 32 }, scene);
@@ -162,7 +223,7 @@ export function resizeBabylonCanvas(
   engine.resize();
 }
 
-export function disposeBabylonStage(scene: Scene, engine: Engine): void {
+export function disposeBabylonStage(scene: Scene, engine: AbstractEngine): void {
   scene.dispose();
   engine.dispose();
 }

@@ -1,5 +1,5 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CharacterBodyModel, CharacterKitLook, CharacterOriginKey } from '@covenant/shared';
@@ -7,7 +7,7 @@ import {
   type StageHologramPalette,
   addBabylonStageLights,
   color3FromHexInt,
-  createBabylonStageAndCamera,
+  createBabylonStageAndCameraAsync,
   createPavilionContactShadow,
   disposeBabylonStage,
   resizeBabylonCanvas,
@@ -134,7 +134,7 @@ function presentStageLook(
 function buildController(params: {
   readonly options: CharacterHologramSceneOptions;
   readonly scene: Scene;
-  readonly engine: Engine;
+  readonly engine: AbstractEngine;
   readonly stage: ReturnType<typeof buildStageObjects>;
   readonly runtime: StudioAvatarRuntime;
   readonly state: StageOrbitState;
@@ -143,25 +143,15 @@ function buildController(params: {
   readonly startLoop: () => void;
   readonly showLook?: typeof showStudioLook;
 }): CharacterHologramSceneController {
-  const {
-    options,
-    scene,
-    engine,
-    stage,
-    runtime,
-    state,
-    controls,
-    cleanupListeners,
-    startLoop,
-    showLook,
-  } = params;
+  const { options, scene, engine, stage, runtime, state, controls, cleanupListeners, startLoop } =
+    params;
   let activeLook: CharacterKitLook = options.look;
   let activeOrigin = options.originKey;
   return {
     setLook(nextLook) {
       activeLook = nextLook;
       applyStagePalette(stage, activeLook.bodyModel, activeOrigin);
-      presentStageLook(runtime, activeLook, state, options, startLoop, showLook);
+      presentStageLook(runtime, activeLook, state, options, startLoop, params.showLook);
       startLoop();
     },
     setOriginKey(nextOrigin) {
@@ -224,18 +214,27 @@ function bindAndStartStage(params: {
   return { startLoop, controls, cleanupListeners };
 }
 
+interface CharacterStageCreated {
+  readonly engine: AbstractEngine;
+  readonly scene: Scene;
+  readonly camera: FreeCamera;
+}
+
 export interface CharacterHologramMountDeps {
-  readonly createStage?: typeof createBabylonStageAndCamera;
+  readonly createStage?: (
+    canvas: HTMLCanvasElement,
+    tier: CharacterHologramSceneOptions['tier'],
+  ) => CharacterStageCreated | Promise<CharacterStageCreated>;
   readonly addLights?: typeof addBabylonStageLights;
   readonly showLook?: typeof showStudioLook;
 }
 
-export function mountCharacterHologramScene(
+export async function mountCharacterHologramScene(
   options: CharacterHologramSceneOptions,
   deps: CharacterHologramMountDeps = {},
-): CharacterHologramSceneController {
+): Promise<CharacterHologramSceneController> {
   const f = resolveStageFraming(options.stageStyle);
-  const { engine, scene, camera } = (deps.createStage ?? createBabylonStageAndCamera)(
+  const { engine, scene, camera } = await (deps.createStage ?? createBabylonStageAndCameraAsync)(
     options.canvas,
     options.tier,
   );
@@ -262,7 +261,15 @@ export function mountCharacterHologramScene(
       onLowFps: options.onLowFps,
     });
     const bound = bindAndStartStage({ options, state, runtime, framing: f, renderFrame, resize });
-    cleanupListeners = bound.cleanupListeners;
+    const contextLostObserver = engine.onContextLostObservable.add(() => {
+      if (state.rafId !== null) cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+      options.onContextLost();
+    });
+    cleanupListeners = () => {
+      engine.onContextLostObservable.remove(contextLostObserver);
+      bound.cleanupListeners();
+    };
     presentStageLook(runtime, options.look, state, options, bound.startLoop, deps.showLook);
     return buildController({
       options,

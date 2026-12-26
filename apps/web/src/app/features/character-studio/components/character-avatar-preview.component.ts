@@ -24,6 +24,7 @@ import {
   type CharacterHologramMediaState,
   type CharacterHologramSceneController,
 } from '../../../core/engine-ports/avatar-stage.port';
+import { hasGraphicsSupport } from '../../../core/engine-ports/babylon-backend.util';
 import { QualityStore } from '../../../core/stores/quality.store';
 
 @Component({
@@ -78,7 +79,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
     () =>
       this.isBrowser &&
       this.quality.tier() !== 'lite' &&
-      this.quality.profile().webgl2Supported &&
+      hasGraphicsSupport(this.quality.profile().webgl2Supported) &&
       !this.webglLost() &&
       !this.initFailed(),
   );
@@ -160,7 +161,7 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
       if (this.disposed || !this.canUseWebGl() || this.canvasRef()?.nativeElement !== canvas) {
         return;
       }
-      const mounted = mount({
+      const mounted = await mount({
         canvas,
         tier: this.quality.tier(),
         reducedMotion: this.quality.reducedMotion(),
@@ -183,6 +184,10 @@ export class CharacterAvatarPreviewComponent implements OnDestroy {
           if (!this.disposed) this.quality.downgradeAutoTier();
         },
       });
+      if (this.disposed || !this.canUseWebGl() || this.canvasRef()?.nativeElement !== canvas) {
+        mounted.dispose();
+        return;
+      }
       this.controllerSignal.set(mounted);
     } catch {
       this.initFailed.set(true);

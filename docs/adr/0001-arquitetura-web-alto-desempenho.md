@@ -20,13 +20,13 @@ As medições de referência registradas em [`docs/perf/world-perf-baseline.json
 
 Manter a stack atual (**TypeScript + Angular 22 + Babylon.js 9 + Havok WASM + NestJS 11 + `@covenant/shared`**) e evoluir na direção **GPU-first na Web** em frentes incrementais:
 
-1. **WebGPU nativo (`WGSL`) sobre `world-engine-backend.ts` existente:**
+1. **WebGPU nativo (`WGSL`) por padrão com fallback automático para WebGL2 (`babylon-backend.util.ts` + `world-engine-backend.ts` + `babylon-stage.util.ts`):**
    - Remover o `ForceGLSL` global (`StandardMaterial.ForceGLSL` / `PBRBaseMaterial.ForceGLSL`) para que materiais PBR/glTF (árvores, rochas, avatares) e `StandardMaterial` rodem em **WGSL nativo** no WebGPU.
-   - Migrar os 5 plugins de material do mundo (`AtmosphereFogPlugin`, `PlanetCurvaturePlugin`, `NatureRevealPlugin`, `PlantBendPlugin`, `PlantCardAlphaPlugin`) e `world-sky-stars.view.ts` para suportar `ShaderLanguage.WGSL` nativo junto do GLSL.
+   - Migrar os 5 plugins de material do mundo (`AtmosphereFogPlugin`, `PlanetCurvaturePlugin`, `NatureRevealPlugin`, `PlantBendPlugin`, `PlantCardAlphaPlugin`), `world-sky-stars.view.ts` e a sombra de contato do pavilhão (`createPavilionContactShadow` em `babylon-stage.util.ts`) para suportar `ShaderLanguage.WGSL` nativo junto do GLSL.
    - Manter `forceGLSL = true` (3º argumento do construtor de `StandardMaterial`) **exclusivamente** no material do terreno (`createTerrainSplatMaterial`), pois `TerrainSplatPlugin` usa `sampler2DArray` GLSL customizado convertido via `glslang` → `twgsl`.
-   - Reaproveitar `/assets/babylon-webgpu/{glslang,twgsl}/` (carregamento **estritamente sequencial** pelo global `Module` compartilhado), dynamic `import()` de `webgpuEngine` e descarte (`engine?.dispose()`) no `catch` de `createWebGpuWorldEngine`.
+   - Reaproveitar `/assets/babylon-webgpu/{glslang,twgsl}/` (carregamento **estritamente sequencial** pelo global `Module` compartilhado, com cache singleton por aba), dynamic `import()` de `webgpuEngine`, timeouts em todas as etapas (`IsSupportedAsync`, conversores e `initAsync`) e descarte (`engine?.dispose()`) no `catch` de `createWebGpuEngineCore`.
    - Aceitar `?motor=webgpu|webgl2|auto`, alias `?renderer=webgpu|webgl2|auto` e preferência opcional em `localStorage` (`covenant_renderer_pref`).
-   - Manter `WEBGPU_BY_DEFAULT` controlado por evidência real em Chromium (Arc B580): só ativar por padrão quando o visual estiver íntegro e igualar ou superar o WebGL2 em FPS/`p99`.
+   - Ativar **`WEBGPU_BY_DEFAULT = true`** em `/mundo/explorar` e no Estúdio `/personagem` para navegadores reais com `navigator.gpu`, com fallback automático para WebGL2 caso WebGPU falhe, não exista ou estoure timeout (mantendo `webdriver` em WebGL2 para estabilidade do CI/SwiftShader).
 2. **Deixar na aba só o essencial (liberação de cópias CPU pós-upload):**
    - Chamar `mesh.geometry?.clearCachedData()` em malhas estáticas após o upload para a GPU: estrelas (`world-sky-stars.view.ts`), água radial (`world-water.view.ts`), praça (`world-plaza.view.ts`), cartazes de plantas (`world-plant-cards.view.ts`) e templates do kit da natureza (`world-nature-kit.util.ts`) — neste último caso **somente após** `prepareSceneryFootprints(kit)` medir e cachear as pegadas de troncos/rochas em `world-scenery-collider-refit.ts`.
    - Em `world-terrain-texture-array.ts`, manter o `fetch` paralelo dos `.webp`, mas decodificar **1 `ImageBitmap` por vez** via cadeia de `Promise` (evitando `no-await-in-loop`), fechando cada bitmap imediatamente no `finally`.

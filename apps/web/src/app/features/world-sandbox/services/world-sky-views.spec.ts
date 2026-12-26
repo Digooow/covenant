@@ -6,9 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAtmosphereLuts } from './world-atmosphere-luts.view';
 import { createWorldClouds } from './world-clouds.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
-import { SKY_MOON, createWorldSkyMoon } from './world-sky-moon.view';
+import { starsVisibility } from './world-sky-layers';
+import { SKY_MILKY_WAY, createWorldSkyMilkyWay } from './world-sky-milkyway.view';
+import { SKY_MOON, createWorldSkyMoon, moonAboveHorizon } from './world-sky-moon.view';
+import { SKY_MOON_GLOW_LOOK, SKY_SUN_LOOK, createSkyGlow } from './world-sky-sun.view';
 import {
+  SKY_STARS,
   createWorldSkyStars,
+  skyStarsFor,
   starVertexData,
   starBrightness,
   starColor,
@@ -62,21 +67,75 @@ describe('céu real: domo, estrelas e lua', () => {
   });
 
   it('cria as estrelas e esconde a malha quando não há estrelas visíveis', () => {
-    const stars = createWorldSkyStars(scene(), 900);
+    const stars = createWorldSkyStars(scene(), 900, 'lite');
     const frame = {
       frameRows: [1, 0, 0, 0, 1, 0, 0, 0, 1],
       cameraPos: Vector3.Zero(),
       timeSec: 0,
+      horizonY: 0,
     };
     stars.update({ ...frame, visibility: 0 });
     expect(stars.mesh.isVisible).toBe(false);
     stars.update({ ...frame, visibility: 1 });
     expect(stars.mesh.isVisible).toBe(true);
-    expect(stars.mesh.getTotalVertices()).toBeGreaterThan(4_000);
+    expect(stars.mesh.getTotalVertices()).toBeGreaterThan(4 * SKY_STARS.MILKY_WAY_COUNT.lite);
+    expect(stars.mesh.alphaIndex).toBe(SKY_STARS.ORDER);
+  });
+
+  it('enche o céu com as estrelas fracas da Via Láctea, mais no Ultra', () => {
+    expect(skyStarsFor('ultra').length).toBeGreaterThan(skyStarsFor('lite').length);
+    expect(skyStarsFor('lite').length).toBeGreaterThan(SKY_STARS.MILKY_WAY_COUNT.lite);
+    expect(starBrightness(9)).toBeGreaterThan(0);
+  });
+
+  it('mostra estrelas de dia só no voo alto, onde o ar acaba', () => {
+    expect(starsVisibility(0, 2)).toBe(0);
+    expect(starsVisibility(0, 12_000)).toBe(1);
+    expect(starsVisibility(0.4, 2)).toBeCloseTo(0.4, 6);
+    expect(starsVisibility(0, 8_000)).toBeGreaterThan(0);
+  });
+
+  it('cria a Via Láctea por perfil e a esconde sem estrelas', () => {
+    const milky = createWorldSkyMilkyWay(scene(), 'balanced', 900);
+    const frame = {
+      frameRows: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      cameraPos: Vector3.Zero(),
+      horizonY: 0,
+    };
+    milky.update({ ...frame, visibility: 0 });
+    expect(milky.mesh.isVisible).toBe(false);
+    milky.update({ ...frame, visibility: 1 });
+    expect(milky.mesh.isVisible).toBe(true);
+    expect(milky.mesh.alphaIndex).toBe(SKY_MILKY_WAY.ORDER);
+    milky.dispose();
+    expect(milky.mesh.isDisposed()).toBe(true);
+  });
+
+  it('desenha o sol gigante e o brilho da lua num quadro que some sem força', () => {
+    const created = scene();
+    const luts = createAtmosphereLuts(created, 'lite');
+    const sun = createSkyGlow(created, {
+      name: 'sol',
+      tier: 'lite',
+      luts,
+      radiusM: 300,
+      look: SKY_SUN_LOOK,
+    });
+    const frame = { dir: [0, 1, 0] as const, cameraPos: Vector3.Zero(), veil: 0, timeSec: 0 };
+    sun.update({ ...frame, strength: 1 });
+    expect(sun.mesh.isVisible).toBe(true);
+    expect(sun.mesh.getTotalVertices()).toBe(4);
+    expect(SKY_SUN_LOOK.discRadiusDeg * 2).toBeGreaterThan(0.53 * 6);
+    sun.update({ ...frame, strength: 0 });
+    expect(sun.mesh.isVisible).toBe(false);
+    expect(SKY_MOON_GLOW_LOOK.discPower).toBe(0);
+    expect(SKY_MOON_GLOW_LOOK.discRadiusDeg).toBeCloseTo(SKY_MOON.ANGULAR_DIAMETER_DEG / 2, 6);
+    sun.dispose();
+    expect(sun.mesh.isDisposed()).toBe(true);
   });
 
   it('desenha cada estrela como quadradinho de triângulos, sem ponto (o WebGPU só tem ponto de 1 px)', () => {
-    const stars = createWorldSkyStars(scene(), 900);
+    const stars = createWorldSkyStars(scene(), 900, 'lite');
     expect(stars.mesh.material?.fillMode).toBe(Constants.MATERIAL_TriangleFillMode);
     const data = starVertexData([
       { raDeg: 0, decDeg: 0, magnitude: 1, colorIndex: 0.6 },
@@ -88,13 +147,26 @@ describe('céu real: domo, estrelas e lua', () => {
   });
 
   it('põe a lua na direção real e a esconde abaixo do horizonte', () => {
-    const moon = createWorldSkyMoon(scene(), 1000);
-    const frame = { sunDir: [0, 1, 0] as const, cameraPos: new Vector3(5, 2, 5), veil: 0 };
+    const moon = createWorldSkyMoon(scene(), 1000, 'lite');
+    const frame = {
+      sunDir: [0, 1, 0] as const,
+      northPole: [0, 0.5, 0.86] as const,
+      cameraPos: new Vector3(5, 2, 5),
+      illumination: 1,
+      veil: 0,
+    };
     moon.update({ ...frame, moonDir: [0, 1, 0] });
     expect(moon.mesh.position.y).toBeCloseTo(1002, 6);
     expect(SKY_MOON.ANGULAR_DIAMETER_DEG).toBeGreaterThan(0.52);
     moon.update({ ...frame, moonDir: [0, -0.5, 0.86] });
     expect(moon.mesh.isVisible).toBe(false);
+    expect(moon.mesh.alphaIndex).toBe(SKY_MOON.ORDER);
+  });
+
+  it('esconde a lua só quando ela desce atrás da curva do planeta vista daquela altura', () => {
+    expect(moonAboveHorizon(-0.1, 2)).toBe(false);
+    expect(moonAboveHorizon(-0.1, 11_885)).toBe(true);
+    expect(moonAboveHorizon(-0.7, 11_885)).toBe(false);
   });
 
   it('evita reenviar buffers de nuvens idênticas para a GPU (MEL-76)', () => {

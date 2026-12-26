@@ -12,10 +12,14 @@ export const SKY_LIGHT = {
   DAY_ALT: 8,
   /** Até esta altura o sol ainda tinge a luz de dourado (manhã e fim de tarde longos). */
   GOLDEN_ALT: 24,
-  /** Piso de luz à noite sem lua (o jogador ainda enxerga o chão). */
+  /** Piso de luz à noite sem lua: a luz das estrelas e da Via Láctea (o jogador enxerga o chão). */
   NIGHT_FLOOR: 0.14,
-  MOON_GAIN: 0.22,
-  MOON_KEY: 0.3,
+  /** Quanto o céu encoberto tira da luz das estrelas (o piso nunca some de todo). */
+  STARLIGHT_CLOUD_DIM: 0.3,
+  MOON_GAIN: 0.26,
+  MOON_KEY: 0.36,
+  /** Brilho da lua refletido na água, perto da força do luar (o do sol fica inteiro). */
+  MOON_GLINT: 0.7,
   CLOUD_SUN_DIM: 0.75,
   CLOUD_AMBIENT_DIM: 0.3,
   /** Sol mais forte que o céu: encosta virada para o sol clara, a do outro lado azulada. */
@@ -58,6 +62,12 @@ export interface SkyLightState {
   readonly skyTint: Rgb;
   /** Visibilidade das estrelas (0 a 1): some no crepúsculo e com nuvens. */
   readonly starVisibility: number;
+  /**
+   * Cor e força do brilho do astro refletido na água: o sol inteiro, a lua só com a força do
+   * luar e nada quando os dois estão abaixo do horizonte. Antes a lua acendia na água um brilho
+   * do tamanho e da força do sol (o "sol baixo" visto do voo alto, 26/12).
+   */
+  readonly glintColor: Rgb;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -87,7 +97,8 @@ export function skyLightState(
   const overcast = Math.max(clouds.cloudLow, clouds.cloudMid);
   const cloudDim = 1 - SKY_LIGHT.CLOUD_SUN_DIM * overcast;
   const moonLight = moonUp * moonIllumination * (1 - day);
-  const nightLevel = SKY_LIGHT.NIGHT_FLOOR + SKY_LIGHT.MOON_GAIN * moonLight;
+  const starlight = SKY_LIGHT.NIGHT_FLOOR * (1 - SKY_LIGHT.STARLIGHT_CLOUD_DIM * overcast);
+  const nightLevel = starlight + SKY_LIGHT.MOON_GAIN * moonLight;
   const level =
     (nightLevel + (1 - nightLevel) * day) * (1 - SKY_LIGHT.CLOUD_AMBIENT_DIM * overcast);
   const useMoon = sun.altitudeDeg < SKY_LIGHT.HORIZON_ALT && moon.altitudeDeg > 0;
@@ -104,6 +115,9 @@ export function skyLightState(
     lightDir: [-source.x, -Math.max(source.y, 0.05), -source.z],
     keyIntensity: useMoon ? moonKey : sunKey,
     keyColor: useMoon ? COLORS.MOON : mixRgb(COLORS.NOON_SUN, COLORS.GOLDEN_SUN, golden),
+    glintColor: useMoon
+      ? scaleRgb(COLORS.MOON, SKY_LIGHT.MOON_GLINT * moonLight * cloudDim)
+      : scaleRgb(COLORS.DAY_TINT, sunUp * cloudDim),
     fillIntensity:
       SKY_LIGHT.FILL_INTENSITY *
       (SKY_LIGHT.NIGHT_FILL_SHARE + (1 - SKY_LIGHT.NIGHT_FILL_SHARE) * level),

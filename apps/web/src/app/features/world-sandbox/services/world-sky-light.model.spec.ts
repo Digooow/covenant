@@ -67,4 +67,21 @@ describe('skyLightState', () => {
     const noon = skyLightState(at(60), at(-20), 0, CLEAR);
     expect(night.fillIntensity).toBeGreaterThan(noon.fillIntensity * 0.7);
   });
+
+  it('acende na água o brilho do sol inteiro e o da lua só com a força do luar', () => {
+    const noon = skyLightState(at(60), at(-20), 0, CLEAR);
+    expect(noon.glintColor).toEqual([1, 1, 1]);
+    const moonNight = skyLightState(at(-40), at(40), 1, CLEAR);
+    expect(Math.max(...moonNight.glintColor)).toBeLessThan(0.75);
+    expect(moonNight.glintColor[2]).toBeGreaterThan(moonNight.glintColor[0]);
+    const dark = skyLightState(at(-40), at(-20), 1, CLEAR);
+    expect(dark.glintColor).toEqual([0, 0, 0]);
+  });
+
+  it('tira parte da luz das estrelas quando o céu fecha', () => {
+    const clear = skyLightState(at(-40), at(-20), 0, CLEAR);
+    const overcast = skyLightState(at(-40), at(-20), 0, { cloudLow: 1, cloudMid: 0 });
+    expect(Math.max(...overcast.skyTint)).toBeLessThan(Math.max(...clear.skyTint));
+    expect(Math.max(...overcast.skyTint)).toBeGreaterThan(0);
+  });
 });

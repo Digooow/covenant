@@ -66,6 +66,26 @@ Calculada no cliente, por função pura em `@covenant/shared/domain/sky-ephemeri
 
 Fonte do catálogo de estrelas: dados do `d3-celestial` (Olaf Frohn, licença BSD-3, derivados do catálogo Hipparcos/HYG), compactados em `packages/shared/src/domain/data/sky-stars.data.json` com o aviso de licença ao lado.
 
+#### 3.1 Sol, lua, estrelas e Via Láctea como camadas próprias (pedido do responsável, 2026-12-26)
+
+O responsável pediu um céu "mais carregado de estrelas", com sol e lua "mais bonitos e proeminentes", o sol "no espaço, distante e gigantesco", andando pelo céu com a hora real e servindo de fonte de luz, junto com a lua e as estrelas. Cada astro virou uma camada com a sua estrutura (como já existe para o vento), montadas juntas em `world-sky-layers.ts`:
+
+| Camada        | Arquivo                                                           | Como                                                                                                                                                                                                                                                                                                                     |
+| :------------ | :---------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sol           | `world-sky-sun.view.ts` (`SKY_SUN_LOOK`)                          | disco de 4° (7,5× o real) com borda escurecida e granulação, coroa com raios e halo largo; a cor vem da transmitância do ar (dourado e vermelho perto do horizonte); a curva do planeta tapa o disco pixel a pixel; o halo encolhe no voo alto, onde o ar acaba. Sai do domo, que antes desenhava um disco de 1°         |
+| Lua           | `world-sky-moon.view.ts`                                          | disco de 2,4° (4,5× o real), fase pela direção real do sol, mares e crateras claras (Tycho, Copérnico) no lugar da face visível, norte da lua apontado para o polo celeste (no hemisfério sul ela aparece "de cabeça para baixo"), luz cinzenta da Terra no lado escuro; grava profundidade para tapar as estrelas atrás |
+| Brilho da lua | `world-sky-sun.view.ts` (`SKY_MOON_GLOW_LOOK`)                    | o mesmo quadro do sol, só com coroa e halo em volta do disco, pela fração iluminada                                                                                                                                                                                                                                      |
+| Estrelas      | `world-sky-stars.view.ts` + `@covenant/shared` `sky-milky-way.ts` | as ~5.000 do catálogo mais 45.000 (Ultra), 26.000 (Equilibrado) ou 12.000 (Lite) estrelas fracas (magnitude 6,5 a 9) geradas sempre iguais, concentradas no plano real da galáxia e perto do centro (Sagitário)                                                                                                          |
+| Via Láctea    | `world-sky-milkyway.view.ts`                                      | esfera no referencial das estrelas; o fragmento acha a latitude galáctica (polo J2000) e pinta a faixa, o bojo dourado e as faixas escuras de poeira                                                                                                                                                                     |
+
+Regras novas:
+
+- As estrelas e a Via Láctea descem até a curva do planeta vista da altura da câmera (`horizonY`), e no voo alto aparecem também de dia: a partir de 5 km, cheias a 12 km, onde o céu fica preto (`starsVisibility`).
+- Luz: o sol continua a luz direcional de dia; à noite a lua assume com força pela fração iluminada (`MOON_KEY` 0,36, `MOON_GAIN` 0,26). O piso da noite é a luz das estrelas e da Via Láctea, que perde até 30% com o céu encoberto (`STARLIGHT_CLOUD_DIM`).
+- Brilho na água (`glintColor`): o sol inteiro; a lua só com a força do luar e azulada; nada com os dois abaixo do horizonte. Antes a lua acendia no mar um brilho do tamanho e da força do sol: era o "sol baixo" que aparecia visto do voo alto em 26/12.
+- Correção na conta do ar (`atmoRaySphere` em `world-atmosphere-shaders.data.json`): um raio que errava a esfera voltava como acerto. A tabela de transmitância apagava a luz do alto do ar sempre que o sol estava baixo (crepúsculo escuro) e, no voo alto, a tabela do céu tratava como chão os raios quase horizontais. Agora o erro volta como erro.
+- Ordem das camadas transparentes (`alphaIndex`): lua (0), Via Láctea (1), estrelas (2), sol (3), brilho da lua (4); nuvens, água e chuva vêm depois. Distâncias em fração do diâmetro do domo: brilho 0,34 < lua 0,44 < estrelas 0,46 < domo 0,5, para nenhum quadro ficar atrás do domo.
+
 ### 4. Clima real (backend)
 
 #### 4.1 Fontes

@@ -194,6 +194,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
       'time',
       'wind',
       'sunDirection',
+      'glintColor',
       'skyTint',
       'skyReady',
       'fallbackSky',
@@ -212,6 +213,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
   material.setFloat('ice', 0);
   material.setColor3('fallbackSky', FALLBACK_SKY);
   material.setColor3('skyTint', Color3.White());
+  material.setColor3('glintColor', Color3.White());
   material.setVector3('sunDirection', new Vector3(-0.3, -0.8, -0.5));
   material.setTexture('depthNear', depth.near);
   material.setTexture('depthFar', depth.far);

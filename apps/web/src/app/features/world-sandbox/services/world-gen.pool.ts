@@ -24,15 +24,15 @@ export type {
 } from './world-gen.protocol';
 
 /**
- * Teto contido de workers (MEL-82): evita que 12 workers saturem o escalonador do SO
- * (`cpuPressure: critical`) e atrasem a thread principal e o WebGPU.
+ * Teto de workers em modo burst (MEL-92): em PCs grandes libera até 10 núcleos no
+ * carregamento/voo rápido e reduz para econômico (4 ativos) na caminhada calma.
  */
-const MAX_WORKERS = 6;
+const MAX_WORKERS = 10;
 /** Até 11 núcleos, o teto antigo: a thread principal e a GPU do navegador seguem com folga. */
 const MAX_WORKERS_SMALL_PC = 4;
 const LARGE_PC_CORES = 12;
 /** Núcleos deixados livres num PC grande (thread principal, GPU, áudio e sistema). */
-const LARGE_PC_RESERVED_CORES = 8;
+const LARGE_PC_RESERVED_CORES = 4;
 const BUSY_WINDOW_MS = 1_000;
 const MAX_RECENT_WORK_SAMPLES = 64;
 const MAX_JOB_RETRIES = 2;
@@ -99,6 +99,7 @@ function spawnWorkerSlots(
 
 interface PoolHandleState extends JobQueueState {
   readonly slots: WorkerSlot[];
+  maxActiveWorkers: number;
   nextId: number;
   disposed: boolean;
   readonly dispatch: () => void;
@@ -213,6 +214,14 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
       return state.slots.map((slot) => ({ id: slot.id, busyMs: pruneWorkSamples(slot, now) }));
     },
     queuedJobs: () => state.queue.length - state.cancelledInQueue,
+    setMaxActiveWorkers: (limit) => {
+      const next = Number.isFinite(limit)
+        ? Math.max(1, Math.min(Math.floor(limit), MAX_WORKERS))
+        : MAX_WORKERS;
+      if (next === state.maxActiveWorkers) return;
+      state.maxActiveWorkers = next;
+      state.dispatch();
+    },
     // A resposta do worker já tem o formato do resultado; só filtramos pelo tipo do job.
     enqueueChunk: (mapId, key, priority, onDone, onFailure) =>
       enqueuePoolJob(
@@ -252,19 +261,26 @@ export function createWorldGenPool(
   spawnWorker: WorldGenWorkerFactory = defaultWorldGenWorkerFactory,
   workerCount: number = resolveWorldGenWorkerCount(),
 ): WorldGenPool {
-  const state = {
+  const state: PoolHandleState = {
     slots: [] as WorkerSlot[],
     queue: [] as QueuedJob[],
     cancelledInQueue: 0,
+    maxActiveWorkers: MAX_WORKERS,
     nextId: 1,
     disposed: false,
     dispatch: (): void => {
       if (state.disposed) return;
+      let busyCount = 0;
+      for (const slot of state.slots) {
+        if (slot.activeJob) busyCount += 1;
+      }
       for (const slot of state.slots) {
         if (slot.activeJob) continue;
+        if (busyCount >= state.maxActiveWorkers) return;
         const next = shiftLiveJob(state);
         if (!next) return;
         slot.activeJob = next;
+        busyCount += 1;
         const transfer =
           next.request.kind === 'farTile' ? [next.request.openMask.buffer] : undefined;
         slot.worker.postMessage(next.request, transfer ? { transfer } : undefined);

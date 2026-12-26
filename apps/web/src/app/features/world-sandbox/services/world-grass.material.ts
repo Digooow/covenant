@@ -85,19 +85,19 @@ interface GrassSceneTicker {
 const GRASS_TICKERS = new WeakMap<Scene, GrassSceneTicker>();
 
 interface GrassTickerCtx {
-  readonly elapsedSec: number;
-  readonly cameraPos: Vector3 | null;
-  readonly focus: Vector3 | null;
+  elapsedSec: number;
+  cameraPos: Vector3 | null;
+  focus: Vector3 | null;
   readonly curveScratch: Vector4;
-  readonly eyeChanged: boolean;
-  readonly focusChanged: boolean;
-  readonly pixelSpan: number;
-  readonly pixelSpanChanged: boolean;
-  readonly curveChanged: boolean;
-  readonly fogDensity: number | null;
-  readonly appliedFogDensity: number;
-  readonly windVersion: number;
-  readonly actorsVersion: number;
+  eyeChanged: boolean;
+  focusChanged: boolean;
+  pixelSpan: number;
+  pixelSpanChanged: boolean;
+  curveChanged: boolean;
+  fogDensity: number | null;
+  appliedFogDensity: number;
+  windVersion: number;
+  actorsVersion: number;
 }
 
 function syncGrassFogAndWind(
@@ -148,6 +148,24 @@ interface TrackOptions {
   readonly bladePivot?: boolean;
 }
 
+function createGrassTickerCtx(): GrassTickerCtx {
+  return {
+    elapsedSec: 0,
+    cameraPos: null,
+    focus: null,
+    curveScratch: new Vector4(),
+    eyeChanged: false,
+    focusChanged: false,
+    pixelSpan: 0,
+    pixelSpanChanged: false,
+    curveChanged: false,
+    fogDensity: null,
+    appliedFogDensity: 0,
+    windVersion: -1,
+    actorsVersion: -1,
+  };
+}
+
 function trackFrame(scene: Scene, material: ShaderMaterial, opts: TrackOptions): void {
   let ticker = GRASS_TICKERS.get(scene);
   if (!ticker) {
@@ -155,36 +173,31 @@ function trackFrame(scene: Scene, material: ShaderMaterial, opts: TrackOptions):
     const startedAt = performance.now();
     const fog = createSceneFogCache();
     const camCache = createCameraUniformCache();
-    const curveScratch = new Vector4();
-    let appliedFogDensity = 0;
+    const ctx = createGrassTickerCtx();
     let lastPixelSpan = -1;
     const created: GrassSceneTicker = { entries, startedAt, observer: null };
     created.observer = scene.onBeforeRenderObservable.add(() => {
-      const elapsedSec = (performance.now() - startedAt) / 1000;
       const camera = scene.activeCamera;
       const cameraPos = camera?.globalPosition ?? null;
       const focus = camera instanceof TargetCamera ? camera.getTarget() : cameraPos;
       const camDiff = diffCameraUniforms(camCache, cameraPos, focus);
       const fogDensity = checkSceneFogChanged(scene, fog);
-      if (fogDensity !== null) appliedFogDensity = fogDensity;
+      if (fogDensity !== null) ctx.appliedFogDensity = fogDensity;
       stepGrassWind(scene, Date.now());
       const { windVersion, actorsVersion } = grassWindVersions(scene);
       const pixelSpan = pixelSpanOf(scene);
-      const pixelSpanChanged = pixelSpan !== lastPixelSpan;
+      ctx.pixelSpan = pixelSpan;
+      ctx.pixelSpanChanged = pixelSpan !== lastPixelSpan;
       lastPixelSpan = pixelSpan;
-      const ctx = {
-        pixelSpan,
-        pixelSpanChanged,
-        elapsedSec,
-        cameraPos,
-        focus,
-        curveScratch,
-        ...camDiff,
-        fogDensity,
-        appliedFogDensity,
-        windVersion,
-        actorsVersion,
-      };
+      ctx.elapsedSec = (performance.now() - startedAt) / 1000;
+      ctx.cameraPos = cameraPos;
+      ctx.focus = focus;
+      ctx.eyeChanged = camDiff.eyeChanged;
+      ctx.focusChanged = camDiff.focusChanged;
+      ctx.curveChanged = camDiff.curveChanged;
+      ctx.fogDensity = fogDensity;
+      ctx.windVersion = windVersion;
+      ctx.actorsVersion = actorsVersion;
       for (const entry of entries) syncGrassEntry(scene, entry, ctx);
     });
     ticker = created;

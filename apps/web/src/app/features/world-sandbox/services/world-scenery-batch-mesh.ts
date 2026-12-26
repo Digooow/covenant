@@ -10,8 +10,11 @@ import { curvatureDropAt } from './world-curvature.model';
 import type { ShadowCaster, TemplateAccumulator } from './world-scenery.view';
 
 const MATRIX_STRIDE = 16;
+const BATCH_BUFFER_HEADROOM = 1.25;
+const MIN_BATCH_INSTANCES = 4;
 const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
 const VISUAL_LAYER_MASK = 0x0fffffff;
+const BATCH_MATRIX_BUFFERS = new WeakMap<Mesh, Float32Array>();
 
 /**
  * Geometria própria que reaproveita os buffers da GPU do modelo. Com a mesma `Geometry`,
@@ -124,7 +127,23 @@ export function applyBucketToBatchMesh(
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
   mesh.doNotSyncBoundingInfo = true;
-  mesh.thinInstanceSetBuffer('matrix', bucket.matrices.toExactFloat32Array(), MATRIX_STRIDE, false);
+  const src = bucket.matrices.subarray();
+  const existing = BATCH_MATRIX_BUFFERS.get(mesh);
+  if (existing !== undefined && existing.length >= src.length) {
+    existing.set(src, 0);
+    mesh.thinInstanceCount = bucket.count;
+    mesh.thinInstanceBufferUpdated('matrix');
+  } else {
+    const capacityInstances = Math.max(
+      MIN_BATCH_INSTANCES,
+      Math.ceil(bucket.count * BATCH_BUFFER_HEADROOM),
+    );
+    const backing = new Float32Array(capacityInstances * MATRIX_STRIDE);
+    backing.set(src, 0);
+    BATCH_MATRIX_BUFFERS.set(mesh, backing);
+    mesh.thinInstanceSetBuffer('matrix', backing, MATRIX_STRIDE, false);
+    mesh.thinInstanceCount = bucket.count;
+  }
   mesh.setBoundingInfo(
     new BoundingInfo(
       new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),

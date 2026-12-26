@@ -20,6 +20,21 @@ import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 
 const MS_PER_SECOND = 1_000;
+const WORKER_ECONOMY_LIMIT = 4;
+const WORKER_BURST_LIMIT = 10;
+const WORKER_BURST_QUEUE_THRESHOLD = 16;
+
+function syncWorkerConcurrency(
+  state: StreamerState,
+  pool: WorldGenPool,
+  fastFlight: boolean,
+): void {
+  const needsBurst =
+    state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS ||
+    fastFlight ||
+    pool.queuedJobs() > WORKER_BURST_QUEUE_THRESHOLD;
+  pool.setMaxActiveWorkers?.(needsBurst ? WORKER_BURST_LIMIT : WORKER_ECONOMY_LIMIT);
+}
 
 /** Tira o pedaço de `pending` e agenda nova tentativa depois da espera de falha. */
 function markChunkFailed(state: StreamerState, id: string, reason: string): void {
@@ -143,6 +158,7 @@ function applyChunkStep(
   },
 ): boolean {
   if (state.pool?.isActive()) {
+    syncWorkerConcurrency(state, state.pool, flags.fastFlight);
     enqueueWantedChunks(state, center, state.pool, flags.retryDue);
     if (flags.prefetch) prefetchAhead(state, center, state.pool, flags.speedMps);
     return applyPooledChunks(state, center, startedAt, flags.fastFlight);

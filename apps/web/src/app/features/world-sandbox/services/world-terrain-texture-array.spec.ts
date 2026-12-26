@@ -150,4 +150,77 @@ describe('Terrain texture array', () => {
     expect(calls).toBe(2);
     expect(close).toHaveBeenCalledTimes(1);
   });
+
+  it('decodes textures in a dedicated worker and terminates it on completion (MEL-92)', async () => {
+    const packed = new Uint8Array(SIZE * SIZE * 4 * TERRAIN_LAYERS.length).fill(42);
+    const terminate = vi.fn();
+    let onMessage: ((event: MessageEvent) => void) | null = null;
+    let postedUrls: string[] = [];
+    const worker = {
+      addEventListener: (type: string, cb: (event: MessageEvent) => void) => {
+        if (type === 'message') onMessage = cb;
+      },
+      postMessage: (msg: { readonly urls: readonly string[] }) => {
+        postedUrls = [...msg.urls];
+        queueMicrotask(() => onMessage?.({ data: { ok: true, packed } } as MessageEvent));
+      },
+      terminate,
+    } as unknown as Worker;
+
+    const layers = createTerrainTextureArray(
+      scene,
+      PAINTED_TERRAIN_LOOK,
+      SIZE,
+      (target) => createFakeArrayTexture(target, uploads),
+      4,
+      () => worker,
+    );
+    await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
+    expect(uploads[0]).toBe(packed);
+    expect(postedUrls[0]).toMatch(/\/assets\/game\/textures\/terrain\/tex_terreno_/);
+    expect(postedUrls[0]).not.toContain('/mundo/assets/');
+    expect(terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('terminates the texture worker on dispose and falls back to grey on worker failure (MEL-92)', async () => {
+    const terminateA = vi.fn();
+    const pendingWorker = {
+      addEventListener: vi.fn(),
+      postMessage: vi.fn(),
+      terminate: terminateA,
+    } as unknown as Worker;
+    const disposed = createTerrainTextureArray(
+      scene,
+      PAINTED_TERRAIN_LOOK,
+      SIZE,
+      (target) => createFakeArrayTexture(target, uploads),
+      4,
+      () => pendingWorker,
+    );
+    disposed.texture.dispose();
+    expect(terminateA).toHaveBeenCalledTimes(1);
+
+    const terminateB = vi.fn();
+    let onError: ((event: { message?: string }) => void) | null = null;
+    const failingWorker = {
+      addEventListener: (type: string, cb: (event: { message?: string }) => void) => {
+        if (type === 'error') onError = cb;
+      },
+      postMessage: () => {
+        queueMicrotask(() => onError?.({ message: 'worker crashed' }));
+      },
+      terminate: terminateB,
+    } as unknown as Worker;
+    const fallback = createTerrainTextureArray(
+      scene,
+      PAINTED_TERRAIN_LOOK,
+      SIZE,
+      (target) => createFakeArrayTexture(target, uploads),
+      4,
+      () => failingWorker,
+    );
+    await vi.waitFor(() => expect(fallback.isLoaded()).toBe(true));
+    expect(terminateB).toHaveBeenCalledTimes(1);
+    expect(uploads[0]?.every((v) => v === 150)).toBe(true);
+  });
 });

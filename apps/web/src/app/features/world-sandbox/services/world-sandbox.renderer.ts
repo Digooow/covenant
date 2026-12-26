@@ -222,7 +222,11 @@ function createWorldLoad(
 
 function createWorldScene(engine: AbstractEngine): Scene {
   try {
-    return new Scene(engine);
+    const scene = new Scene(engine);
+    scene.skipPointerMovePicking = true;
+    // O domo do céu cobre 100% do fundo; mantém o clear apenas de depth/stencil (MEL-91).
+    scene.autoClear = false;
+    return scene;
   } catch (error) {
     engine.dispose();
     throw error;
@@ -252,7 +256,6 @@ export async function mountWorldSandboxScene(
     ? deps.createEngine(canvas, options)
     : await createWorldEngineAsync(canvas, options.tier, Engine, options.coarsePointer);
   const scene = createWorldScene(engine);
-  scene.skipPointerMovePicking = true;
   const handles = createMountCleanupHandles(engine, scene);
 
   try {

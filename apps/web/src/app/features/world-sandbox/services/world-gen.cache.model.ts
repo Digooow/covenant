@@ -24,26 +24,10 @@ export interface WorldGenCacheStore {
   write(key: string, value: WorldGenResponse, bytes: number): void;
 }
 
-/** Duas somas de 32 bits sobre a máscara (64 bits, com a contagem junto). */
-function maskHash(mask: Uint8Array): string {
-  let fnv = 0x811c9dc5;
-  let djb = 5381;
-  for (const byte of mask) {
-    fnv = Math.imul(fnv ^ byte, 0x01000193) >>> 0;
-    djb = (Math.imul(djb, 33) + byte) >>> 0;
-  }
-  return `${fnv.toString(16)}${djb.toString(16)}`;
-}
-
-/** Chave do resultado no cache; null para o que não é guardado. */
+/** Chave do resultado no cache; só chunks são guardados (`farTile` varia pela `openMask` e gera thrashing). */
 export function worldGenCacheKey(request: WorldGenRequest): string | null {
   if (request.kind === 'chunk') {
     return `chunk|${request.mapId}|${request.key.cx},${request.key.cz}`;
-  }
-  if (request.kind === 'farTile') {
-    const { level, tile } = request;
-    const mask = `${request.openCount}:${maskHash(request.openMask)}`;
-    return `far|${request.mapId}|${level.tileChunks}x${level.cells}|${tile.cx},${tile.cz}|${mask}`;
   }
   return null;
 }

@@ -54,10 +54,10 @@ const ring = (key: ChunkKey, center: ChunkKey) =>
   Math.max(Math.abs(key.cx - center.cx), Math.abs(key.cz - center.cz));
 
 describe('world chunk region', () => {
-  it('keeps a region twice the screen radius, up to the full-detail extra', () => {
-    expect(regionRadiusOf({ viewRadiusChunks: 8 })).toBe(16);
+  it('keeps a bounded region beyond the screen radius, up to the configured extra', () => {
+    expect(regionRadiusOf({ viewRadiusChunks: 8 })).toBe(10);
     expect(regionRadiusOf({ viewRadiusChunks: 2 })).toBe(4);
-    expect(regionRadiusOf({ viewRadiusChunks: 12 })).toBe(20);
+    expect(regionRadiusOf({ viewRadiusChunks: 12 })).toBe(14);
   });
 
   it('asks a few at a time for every region chunk outside the screen radius, behind it', () => {
@@ -94,7 +94,7 @@ describe('world chunk region', () => {
     syncRegion(state, { cx: 0, cz: 0 }, pool);
     for (let index = 0; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
     const first = queued.length;
-    const moved = { cx: 0, cz: 4 };
+    const moved = { cx: 0, cz: 3 };
     state.enqueuedCenter = moved;
     syncRegion(state, moved, pool);
     for (let index = first; index < queued.length; index += 1) queued[index]?.onDone(RESULT);
@@ -107,8 +107,8 @@ describe('world chunk region', () => {
     expect(
       again.every((key) => ring(key, old) > memoryRadiusOf(state) || ring(key, old) <= VIEW),
     ).toBe(true);
-    expect(state.prefetch.cached.has(chunkId({ cx: 0, cz: 4 + memoryRadiusOf(state) }))).toBe(true);
-    expect(state.prefetch.onDisk.has(chunkId({ cx: 0, cz: -memoryRadiusOf(state) }))).toBe(true);
+    expect(state.prefetch.cached.has(chunkId({ cx: 0, cz: 3 + memoryRadiusOf(state) }))).toBe(true);
+    expect(state.prefetch.onDisk.has(chunkId({ cx: 0, cz: 3 - REGION }))).toBe(true);
     expect(state.prefetch.onDisk.has(chunkId({ cx: 0, cz: -REGION }))).toBe(false);
   });
 

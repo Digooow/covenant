@@ -97,8 +97,9 @@ export async function openWorldGenCacheStore(
     },
     write(key, value, bytes) {
       const id = `${version}|${key}`;
-      db.transaction(PAYLOADS, 'readwrite').objectStore(PAYLOADS).put({ value, bytes }, id);
-      touch(id, bytes);
+      const tx = db.transaction([PAYLOADS, USAGE], 'readwrite');
+      tx.objectStore(PAYLOADS).put({ value, bytes }, id);
+      tx.objectStore(USAGE).put({ key: id, version, bytes, at: Date.now() } satisfies CacheUsage);
       writes += 1;
       if (writes % WORLD_GEN_CACHE.TRIM_EVERY_WRITES === 0)
         void trim(db, version).catch(() => undefined);

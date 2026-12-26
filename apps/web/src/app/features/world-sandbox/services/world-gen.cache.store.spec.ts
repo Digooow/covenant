@@ -94,4 +94,29 @@ describe('world gen cache store', () => {
     expect(await workerScriptVersion('https://x/worker-1.js', 'https://x', 'fp-a')).toBeNull();
     expect(warnSpy).toHaveBeenCalledOnce();
   });
+
+  it('writes payload and usage inside a single readwrite IndexedDB transaction', async () => {
+    const put = vi.fn();
+    const transaction = vi.fn(() => ({
+      objectStore: () => ({ put, get: vi.fn(), getAll: vi.fn() }),
+    }));
+    const fakeDb = {
+      transaction,
+      objectStoreNames: { contains: () => true },
+    } as unknown as IDBDatabase;
+    const factory = {
+      open: () => {
+        const req: Partial<IDBOpenDBRequest> & { result?: IDBDatabase } = { result: fakeDb };
+        queueMicrotask(() => req.onsuccess?.call(req as IDBOpenDBRequest, new Event('success')));
+        return req as IDBOpenDBRequest;
+      },
+    } as unknown as IDBFactory;
+    const store = await openWorldGenCacheStore('v1', factory);
+    expect(store).not.toBeNull();
+    transaction.mockClear();
+    store?.write('chunk|test|0,0', { id: 1, kind: 'error', durationMs: 0, message: 'x' }, 12);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(transaction).toHaveBeenCalledWith(['payloads', 'usage'], 'readwrite');
+    expect(put).toHaveBeenCalledTimes(2);
+  });
 });

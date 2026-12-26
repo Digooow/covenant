@@ -245,8 +245,7 @@ function floodLakeBasin(
   seen[start] = 1;
   const refLevel = spill[start] ?? 0;
   let minLevel = refLevel;
-  for (let head = 0; head < queue.length; head += 1) {
-    const curr = queue[head] ?? 0;
+  for (const curr of queue) {
     minLevel = Math.min(minLevel, spill[curr] ?? minLevel);
     const cx = curr % dims.width;
     const cz = Math.trunc(curr / dims.width);

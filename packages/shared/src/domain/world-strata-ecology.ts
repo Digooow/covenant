@@ -71,10 +71,10 @@ interface LayerEcologySpec {
 }
 
 const LAYER_ECOLOGY: Readonly<Record<WorldPoissonLayer, LayerEcologySpec>> = {
-  emergente: { minLight: 0.7, canopyRatio: 0.34, shadeStrength: 0.45, salt: 0x11a3_4b71 },
-  dossel: { minLight: 0.45, canopyRatio: 0.32, shadeStrength: 0.38, salt: 0x22b4_5c83 },
-  subBosque: { minLight: 0.12, canopyRatio: 0.28, shadeStrength: 0.22, salt: 0x33c5_6d95 },
-  arbusto: { minLight: 0.05, canopyRatio: 0.2, shadeStrength: 0.1, salt: 0x44d6_7ea7 },
+  emergente: { minLight: 0.7, canopyRatio: 0.34, shadeStrength: 0.45, salt: 0x11a34b71 },
+  dossel: { minLight: 0.45, canopyRatio: 0.32, shadeStrength: 0.38, salt: 0x22b45c83 },
+  subBosque: { minLight: 0.12, canopyRatio: 0.28, shadeStrength: 0.22, salt: 0x33c56d95 },
+  arbusto: { minLight: 0.05, canopyRatio: 0.2, shadeStrength: 0.1, salt: 0x44d67ea7 },
 };
 
 const SPECIES_MIN_LIGHT: Readonly<Partial<Record<FloraSpeciesKey, number>>> = {

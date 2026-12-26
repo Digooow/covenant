@@ -150,11 +150,10 @@ export class WorldBuildingRepository {
     };
   }
 
-  async deductMaterials(
-    input: DeductMaterialsInput,
-  ): Promise<DeductMaterialsResult> {
+  deductMaterials(input: DeductMaterialsInput): Promise<DeductMaterialsResult> {
     const planned = planMaterialDeduction(input.items, input.costs);
-    if (planned.status !== 'ok') return { status: 'insufficient' };
+    if (planned.status !== 'ok')
+      return Promise.resolve({ status: 'insufficient' });
     const { updates, deleteIds } = planned.plan;
     return this.prisma.$transaction(async (tx) => {
       const claimed = await tx.character.updateMany({

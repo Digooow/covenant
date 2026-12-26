@@ -85,7 +85,7 @@ export interface CommitGatherInput {
   readonly training: ReturnType<typeof applySkillTrainingAction>;
 }
 
-export async function commitGatherOutcome(
+export function commitGatherOutcome(
   prisma: PrismaService,
   input: CommitGatherInput,
 ): Promise<number | null> {

@@ -113,7 +113,7 @@ async function startCompiler(name: keyof CompilerGlobals): Promise<unknown> {
   await Tools.LoadBabylonScriptAsync(`${WEBGPU_COMPILER_BASE}/${name}/${name}.js`);
   const factory = (globalThis as CompilerGlobals)[name];
   if (typeof factory !== 'function') {
-    throw new Error(`conversor de shader ${name} ausente`);
+    throw new TypeError(`conversor de shader ${name} ausente`);
   }
   return factory(`${WEBGPU_COMPILER_BASE}/${name}/${name}.wasm`);
 }

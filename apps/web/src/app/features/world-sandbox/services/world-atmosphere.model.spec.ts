@@ -24,7 +24,7 @@ describe('World atmosphere', () => {
     expect(worldNatureRadiusChunks('balanced', true, false)).toBe(3);
     expect(worldNatureRadiusChunks('balanced', false, false)).toBe(4);
     expect(worldNatureRadiusChunks('ultra', false, false)).toBe(4);
-    expect(worldNatureRadiusChunks('lite', true, true)).toBe(8);
+    expect(worldNatureRadiusChunks('lite', true, true)).toBe(6);
   });
 
   it('ends the reveal before the edge of the loaded chunks, so nothing pops in', () => {

@@ -36,8 +36,8 @@ export function worldFullDetailFor(
   return enabled && tier === 'ultra';
 }
 
-/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo. */
-export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 8;
+/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (MEL-83: 8 → 6). */
+export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
 
 /**
  * Malha de cada árvore pelo tamanho dela na tela (detalhe máximo, 2026-12-22): nenhuma árvore

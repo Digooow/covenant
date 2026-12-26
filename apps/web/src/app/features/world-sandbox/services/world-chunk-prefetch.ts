@@ -127,7 +127,8 @@ export function receivePrefetched(
     key,
     surface: result.surface,
     heightField: result.heightField,
-    scenery: result.scenery,
+    ...(result.packedScenery ? { packedScenery: result.packedScenery } : {}),
+    scenery: result.scenery ?? [],
   };
   if (state.loaded.has(id)) return;
   // Chegou depois de o pedaço entrar no raio: vai direto para a fila de montagem.

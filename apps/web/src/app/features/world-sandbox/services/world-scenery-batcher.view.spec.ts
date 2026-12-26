@@ -198,4 +198,31 @@ describe('world-scenery-batcher.view', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('culls distant micro-props beyond 140 m while keeping trees rendered', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setFocus(0, 0);
+    batcher.setChunk(
+      '4:0',
+      { cx: 4, cz: 0 },
+      [
+        { ...ROCK, kind: 'pebbles', x: 200, z: 0 },
+        { ...ROCK, kind: 'flowers', x: 200, z: 10 },
+        { ...ROCK, kind: 'tree', x: 200, z: 20 },
+      ],
+      false,
+    );
+    batcher.flush(8);
+    // Só a árvore (tronco + copa nos primitivos) entra além de 140 m.
+    expect(drawnRocks(scene)).toBe(2);
+    scene.dispose();
+    engine.dispose();
+  });
 });

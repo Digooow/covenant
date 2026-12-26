@@ -77,7 +77,8 @@ function enqueueWantedChunks(
           key,
           surface: result.surface,
           heightField: result.heightField,
-          scenery: result.scenery,
+          ...(result.packedScenery ? { packedScenery: result.packedScenery } : {}),
+          scenery: result.scenery ?? [],
         });
       },
       (reason) => markChunkFailed(state, id, reason),

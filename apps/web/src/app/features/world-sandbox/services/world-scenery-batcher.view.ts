@@ -22,13 +22,30 @@ import {
   removeFromRegionIndex,
   setStoredChunk,
 } from './world-scenery-region-index.util';
-import type { SceneryPlacement } from './world-scenery.model';
+import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 import {
   type PlacementContext,
   type TemplateAccumulator,
   accumulatePlacement,
   placementDetailFor,
 } from './world-scenery.view';
+
+const MICRO_PROP_CULL_M = 140;
+const MICRO_PROP_KINDS: ReadonlySet<SceneryKind> = new Set([
+  'pebbles',
+  'litter',
+  'flowers',
+  'grass',
+]);
+
+function isCulledMicroProp(
+  focus: FocusPoint | null,
+  placement: SceneryPlacement,
+  near: boolean,
+): boolean {
+  if (near || !focus || !MICRO_PROP_KINDS.has(placement.kind)) return false;
+  return Math.hypot(placement.x - focus.x, placement.z - focus.z) > MICRO_PROP_CULL_M;
+}
 
 interface RegionMeshEntry {
   readonly mesh: Mesh;
@@ -141,6 +158,7 @@ function collectRegionBuckets(
       state.dirty.add(oldRegion);
     }
     for (const placement of chunk.placements) {
+      if (isCulledMicroProp(state.focus, placement, near)) continue;
       const detail = placementDetailFor(state.context, state.focus, placement, near);
       accumulatePlacement(buckets, state.context, placement, { detail, near });
     }

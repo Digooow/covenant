@@ -4,6 +4,7 @@ import type { FarTerrainLevel } from './world-view-profile.model';
 import type { TileKey, TileScatter } from './world-grass-scatter.model';
 import type { ChunkKey } from './world-hex-chunk.model';
 import type { SceneryPlacement } from './world-scenery.model';
+import { type PackedScenery, pushPackedSceneryBuffers } from './world-scenery-pack.model';
 import type { ChunkHeightField, TerrainSurface } from './world-terrain-surface.model';
 
 export type GrassRingName = 'close' | 'near' | 'far' | 'horizon';
@@ -40,7 +41,8 @@ export type WorldGenResponse =
       readonly durationMs: number;
       readonly surface: TerrainSurface;
       readonly heightField: ChunkHeightField;
-      readonly scenery: readonly SceneryPlacement[];
+      readonly scenery?: readonly SceneryPlacement[];
+      readonly packedScenery?: PackedScenery;
     }
   | {
       readonly id: number;
@@ -66,7 +68,8 @@ export type WorldGenResponse =
 export interface WorldGenChunkResult {
   readonly surface: TerrainSurface;
   readonly heightField: ChunkHeightField;
-  readonly scenery: readonly SceneryPlacement[];
+  readonly scenery?: readonly SceneryPlacement[];
+  readonly packedScenery?: PackedScenery;
   readonly durationMs: number;
 }
 
@@ -155,6 +158,7 @@ export function collectTransferableBuffers(response: WorldGenResponse): ArrayBuf
   if (response.kind === 'chunk') {
     pushSurfaceBuffers(response.surface, seen);
     seen.add(response.heightField.heights.buffer as ArrayBuffer);
+    if (response.packedScenery) pushPackedSceneryBuffers(response.packedScenery, seen);
   } else if (response.kind === 'farTile') {
     if (response.surface) pushSurfaceBuffers(response.surface, seen);
     if (response.impostors) {

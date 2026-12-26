@@ -82,7 +82,7 @@ const TRIPO = {
   heliconia: tripoPlant('floresta-heliconia', 1.5),
   samambaiaA: tripoPlant('floresta-samambaia-a', 0.85),
   samambaiaB: tripoPlant('floresta-samambaia-b', 1.1),
-  samambaiaAcu: tripoPlant('floresta-samambaia-acu', 2.2, false),
+  samambaiaAcu: tripoPlant('floresta-samambaia-acu', 4, false),
   rochaMusgo: tripoPlant('floresta-rocha-musgo-b', 1.2, false),
   rochaMusgoA: tripoPlant('floresta-rocha-musgo-a', 1, false),
   troncoCaido: tripoPlant('floresta-tronco-caido', 0.55, false),
@@ -120,6 +120,15 @@ const TREES = Object.fromEntries(
 const weighted = (entries: readonly (readonly [NatureModel, number])[]): NatureModel[] =>
   entries.flatMap(([model, weight]) => Array.from({ length: weight }, () => model));
 
+/**
+ * Árvores novas (mudas do Tripo) no meio das adultas, depois delas na lista do sorteio: o
+ * cartaz de longe conta as adultas primeiro (`world-horizon-real-trees.model.ts`).
+ */
+const YOUNG_TREES = natureData.youngTrees.map(
+  ([name, heightM, weight]) =>
+    [tripoPlant(String(name), Number(heightM), false), Number(weight)] as const,
+);
+
 export const FOLIAGE_BY_MATERIAL: readonly (readonly [string, FoliagePalette])[] = [
   ['Leaves_Pine', FOLIAGE_PALETTES.pine],
   ['Leaves_TwistedTree', FOLIAGE_PALETTES.autumn],
@@ -139,9 +148,12 @@ const ROCKS = [
 ];
 
 export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureModel[]>> = {
-  tree: weighted(
-    natureData.treeWeights.map(([key, weight]) => [TREES[key as TreeKey], Number(weight)]),
-  ),
+  tree: weighted([
+    ...natureData.treeWeights.map(
+      ([key, weight]) => [TREES[key as TreeKey], Number(weight)] as const,
+    ),
+    ...YOUNG_TREES,
+  ]),
   pine: [TREES.pinheiro],
   rock: ROCKS,
   boulder: [TRIPO.rochaCinza, TRIPO.rochaSeca, TRIPO.rochaMusgoA, TRIPO.rochaMusgo],
@@ -177,7 +189,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
   ],
   tallGrass: [TRIPO.capimAlto, TRIPO.capimDourado],
   reed: [TRIPO.juncos, TRIPO.taboa],
-  deadTree: [natureModel('env_nature_twistedtree-1', 4.4, WITHERED_PALETTE)],
+  deadTree: [natureModel('env_nature_twistedtree-1', 8, WITHERED_PALETTE)],
   flowers: [
     TRIPO.margaridas,
     TRIPO.tulipas,

@@ -102,9 +102,12 @@ describe('Nature kit', () => {
     expect(urls).toContain('/assets/game/models/env/nature/env_nature_twistedtree-1.glb');
     const material = first(kit.tree).material as MultiMaterial;
     expect(material.subMaterials.every((sub) => sub instanceof ShaderMaterial)).toBe(true);
-    expect(
-      NATURE_KIT_CATALOG.tree.every((model) => model.heightM >= 3 && model.heightM <= 10.5),
-    ).toBe(true);
+    const adults = NATURE_KIT_CATALOG.tree.filter((model) => model.painted);
+    const young = NATURE_KIT_CATALOG.tree.filter((model) => !model.painted);
+    expect(adults.every((model) => model.heightM >= 9 && model.heightM <= 24)).toBe(true);
+    expect(young.length).toBeGreaterThan(0);
+    expect(young.every((model) => model.heightM <= 4)).toBe(true);
+    expect(NATURE_KIT_CATALOG.tree.findIndex((model) => !model.painted)).toBe(adults.length);
     expect(NATURE_KIT_CATALOG.bush.some((model) => model.file.includes('arvore_muda'))).toBe(false);
     const treeSub = (first(kit.tree).material as MultiMaterial).subMaterials[0] as ShaderMaterial;
     expect(treeSub['_vectors2']['fadeRange'].x).toBeGreaterThan(100_000);
@@ -217,14 +220,15 @@ describe('Nature kit', () => {
       /_(carvalho|jovem-fino|retorcido|raizes|gigante|betula|salgueiro|acacia|bordo-misto|ipe-roxo|ipe-amarelo|cerejeira)$/;
     const forest = NATURE_KIT_CATALOG.tree.map((model) => model.file);
     expect(forest.filter((file) => oldSpecies.test(file))).toEqual([]);
-    for (const model of NATURE_KIT_CATALOG.tree) {
+    for (const model of NATURE_KIT_CATALOG.tree.filter((tree) => tree.painted)) {
       expect(model.albedoGain).toBeGreaterThanOrEqual(1);
       expect(model.albedoGain).toBeLessThanOrEqual(2);
     }
   });
 
   it('gives every Tripo tree species one file per tier', () => {
-    const trees = new Set([...NATURE_KIT_CATALOG.tree, ...NATURE_KIT_CATALOG.pine]);
+    const adults = NATURE_KIT_CATALOG.tree.filter((model) => model.painted);
+    const trees = new Set([...adults, ...NATURE_KIT_CATALOG.pine]);
     expect(trees.size).toBeGreaterThanOrEqual(9);
     for (const model of trees) {
       expect(natureModelUrl(model, 'ultra')).toMatch(/\/env_arvore_[a-z-]+-ultra\.glb$/);

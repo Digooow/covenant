@@ -20,10 +20,18 @@ const REAL_TREE_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine', 'dead
 type NatureTreeKey = keyof typeof natureData.trees;
 const SPECIES_BY_KEY = new Map(data.species.map((sp) => [sp.key, sp]));
 const FALLBACK = data.speciesFallback as Readonly<Record<string, string>>;
-/** Mesma lista sorteada do kit da natureza (`variant % tamanho`). */
-const KIT_TREE_KEYS = natureData.treeWeights.flatMap(([key, weight]) =>
-  Array.from({ length: Number(weight) }, () => String(key) as NatureTreeKey),
-);
+/**
+ * Mesma lista sorteada do kit da natureza (`variant % tamanho`): adultas e depois as árvores
+ * novas (`null`), que são baixas e não ganham cartaz de longe.
+ */
+const KIT_TREE_KEYS: readonly (NatureTreeKey | null)[] = [
+  ...natureData.treeWeights.flatMap(([key, weight]) =>
+    Array.from({ length: Number(weight) }, () => String(key) as NatureTreeKey),
+  ),
+  ...natureData.youngTrees.flatMap(([, , weight]) =>
+    Array.from({ length: Number(weight) }, () => null),
+  ),
+];
 
 function realTreeLook(placement: SceneryPlacement): { cell: number; heightM: number } | null {
   if (placement.kind === 'deadTree') {
@@ -32,10 +40,11 @@ function realTreeLook(placement: SceneryPlacement): { cell: number; heightM: num
       heightM: data.rules.DEAD_TREE_HEIGHT_M,
     };
   }
-  const key: NatureTreeKey =
+  const key =
     placement.kind === 'pine'
       ? 'pinheiro'
-      : (KIT_TREE_KEYS[placement.variant % KIT_TREE_KEYS.length] ?? 'carvalho');
+      : KIT_TREE_KEYS[placement.variant % KIT_TREE_KEYS.length];
+  if (!key) return null;
   const species = SPECIES_BY_KEY.get(key) ?? SPECIES_BY_KEY.get(FALLBACK[key] ?? 'carvalho');
   if (!species) return null;
   return { cell: species.cell, heightM: Number(natureData.trees[key][1]) };

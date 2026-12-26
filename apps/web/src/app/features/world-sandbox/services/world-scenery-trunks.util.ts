@@ -1,18 +1,25 @@
 import type { WorldMapLayout } from '@covenant/shared';
 import { type ChunkKey, chunkKeyAt } from './world-hex-chunk.model';
+import { type SceneryFootprint, placedFootprintCenter } from './world-scenery-footprint.model';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 
 /**
  * Troncos das árvores perto de um ponto, para a câmera encostar neles em vez de atravessar.
- * Raio e altura do tronco em escala 1 (a escala de cada árvore multiplica).
+ * Com o kit da natureza, raio e altura saem da pegada medida no modelo (a mesma do colisor);
+ * sem ele, estes valores em escala 1 (a escala de cada árvore multiplica).
  */
 export const TRUNK_OBSTACLE: Readonly<
   Partial<Record<SceneryKind, { readonly radiusM: number; readonly heightM: number }>>
 > = {
-  tree: { radiusM: 0.36, heightM: 10.5 },
-  pine: { radiusM: 0.3, heightM: 12 },
-  deadTree: { radiusM: 0.28, heightM: 8 },
+  tree: { radiusM: 0.5, heightM: 16 },
+  pine: { radiusM: 0.5, heightM: 22 },
+  deadTree: { radiusM: 0.3, heightM: 8 },
 };
+
+/** Pegada medida do modelo da árvore (ver `footprintLookupFor`), quando o kit já carregou. */
+export type TrunkFootprints = (placement: SceneryPlacement) => SceneryFootprint | undefined;
+
+const NO_TRUNK_FOOTPRINTS: TrunkFootprints = () => undefined;
 
 export type TrunkVisit = (
   x: number,
@@ -38,21 +45,26 @@ export function trunkPlacements(
   return trunks;
 }
 
-function visitChunkTrunks(
-  placements: readonly SceneryPlacement[],
-  x: number,
-  z: number,
-  reachM: number,
-  visit: TrunkVisit,
-): void {
+interface TrunkQuery {
+  readonly x: number;
+  readonly z: number;
+  readonly reachM: number;
+  readonly visit: TrunkVisit;
+  readonly footprints: TrunkFootprints;
+}
+
+function visitChunkTrunks(placements: readonly SceneryPlacement[], query: TrunkQuery): void {
+  const { x, z, reachM } = query;
   for (const trunk of trunkPlacements(placements)) {
-    const shape = TRUNK_OBSTACLE[trunk.kind];
+    const measured = query.footprints(trunk);
+    const shape = measured ?? TRUNK_OBSTACLE[trunk.kind];
     if (!shape) continue;
     const radiusM = shape.radiusM * trunk.scale;
-    if (Math.abs(trunk.x - x) > reachM + radiusM || Math.abs(trunk.z - z) > reachM + radiusM) {
+    const center = measured ? placedFootprintCenter(trunk, measured) : trunk;
+    if (Math.abs(center.x - x) > reachM + radiusM || Math.abs(center.z - z) > reachM + radiusM) {
       continue;
     }
-    visit(trunk.x, trunk.z, trunk.y, radiusM, shape.heightM * trunk.scale);
+    query.visit(center.x, center.z, trunk.y, radiusM, shape.heightM * trunk.scale);
   }
 }
 
@@ -63,13 +75,15 @@ export function forEachTrunkNear(
   z: number,
   reachM: number,
   visit: TrunkVisit,
+  footprints: TrunkFootprints = NO_TRUNK_FOOTPRINTS,
 ): void {
+  const query: TrunkQuery = { x, z, reachM, visit, footprints };
   const low = chunkKeyAt(layout, x - reachM, z - reachM);
   const high = chunkKeyAt(layout, x + reachM, z + reachM);
   for (let cz = Math.min(low.cz, high.cz); cz <= Math.max(low.cz, high.cz); cz++) {
     for (let cx = Math.min(low.cx, high.cx); cx <= Math.max(low.cx, high.cx); cx++) {
       const placements = readChunk({ cx, cz });
-      if (placements) visitChunkTrunks(placements, x, z, reachM, visit);
+      if (placements) visitChunkTrunks(placements, query);
     }
   }
 }

@@ -1,6 +1,8 @@
 # Escala Real da Natureza
 
-> Status: Aprovado (código pendente, `MEL-44`) · Atualizado: 2026-12-20 · Camada: Mundo · Prioridade: Alta
+> Status: Aprovado (alturas das árvores no código em 2026-12-26; densidade pendente, `MEL-44`) · Atualizado: 2026-12-26 · Camada: Mundo · Prioridade: Alta
+>
+> **Atualização (2026-12-26):** pedido do responsável ("arvore de 1.5 metro... pode fazer algumas assim parecendo arvores novas mas faça grandes também"). As árvores do Tripo agora são escaladas para a altura adulta da espécie (`heightM` em `world-nature-kit.data.json`: carvalho-ancião 22 m, ipê-amarelo 16 m, jacarandá 14 a 15 m, flamboyant 11,5 a 12 m, glicínia 10 m, cerejeira 9 m, pinheiro 22 m) e a escala por instância vai de 0,6 a 1,3 (pinheiro 0,7 a 1,3): **~5 a 29 m**, com as menores fazendo o papel de jovens. Mudas do Tripo (`floresta-muda`, `youngTrees`, 2,6 m × 0,6 a 1,3 = **1,6 a 3,4 m**) entram no sorteio das árvores (3 de 24 vagas; o carvalho-ancião passa de 9 para 6 vagas para a lista dividir as 1.200 variações por igual) e não ganham cartaz de longe. A samambaia-açu passa de 2,2 m para 4 m (3,6 a 5,8 m) e a árvore seca de 4,4 m para 8 m. Colisão e câmera usam a pegada medida no modelo (`footprintLookupFor`), então o tronco acompanha a altura. Os cartazes de longe (`world-horizon-forest.data.json`) usam as mesmas alturas, com as faixas de escala reduzidas para o tamanho absoluto ficar perto do anterior. A densidade da floresta (§8) ainda não mudou.
 
 ## Resumo
 

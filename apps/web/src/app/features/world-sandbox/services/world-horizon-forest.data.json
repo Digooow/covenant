@@ -5,7 +5,7 @@
     {
       "key": "carvalhoAnciao",
       "slug": "carvalho-anciao",
-      "heightM": 10.5,
+      "heightM": 22,
       "cell": 0,
       "cellScale": 1.1668,
       "aspect": 1.1007
@@ -13,7 +13,7 @@
     {
       "key": "glicinia",
       "slug": "glicinia",
-      "heightM": 7.5,
+      "heightM": 10,
       "cell": 1,
       "cellScale": 1.111,
       "aspect": 1.0481
@@ -21,7 +21,7 @@
     {
       "key": "flamboyant",
       "slug": "flamboyant",
-      "heightM": 9,
+      "heightM": 12,
       "cell": 2,
       "cellScale": 1.298,
       "aspect": 1.2245
@@ -29,7 +29,7 @@
     {
       "key": "flamboyantB",
       "slug": "flamboyant-b",
-      "heightM": 8.6,
+      "heightM": 11.5,
       "cell": 3,
       "cellScale": 1.4119,
       "aspect": 1.332
@@ -37,7 +37,7 @@
     {
       "key": "jacarandaA",
       "slug": "jacaranda-a",
-      "heightM": 9.4,
+      "heightM": 15,
       "cell": 4,
       "cellScale": 1.06,
       "aspect": 0.9926
@@ -45,7 +45,7 @@
     {
       "key": "jacarandaB",
       "slug": "jacaranda-c",
-      "heightM": 9,
+      "heightM": 14,
       "cell": 5,
       "cellScale": 1.06,
       "aspect": 0.96
@@ -53,7 +53,7 @@
     {
       "key": "cerejeiraFlorida",
       "slug": "cerejeira-florida",
-      "heightM": 7,
+      "heightM": 9,
       "cell": 6,
       "cellScale": 1.1953,
       "aspect": 1.1276
@@ -61,7 +61,7 @@
     {
       "key": "ipeAmareloB",
       "slug": "ipe-amarelo-b",
-      "heightM": 8,
+      "heightM": 16,
       "cell": 7,
       "cellScale": 1.06,
       "aspect": 0.999
@@ -69,7 +69,7 @@
     {
       "key": "pinheiro",
       "slug": "pinheiro",
-      "heightM": 10.2,
+      "heightM": 22,
       "cell": 8,
       "cellScale": 1.06,
       "aspect": 0.5141
@@ -77,14 +77,14 @@
     {
       "key": "retorcido",
       "slug": "retorcido",
-      "heightM": 7.2,
+      "heightM": 10,
       "cell": 9,
       "cellScale": 1.06,
       "aspect": 0.7657
     }
   ],
   "treeWeights": [
-    [0, 9],
+    [0, 6],
     [1, 3],
     [2, 2],
     [3, 2],
@@ -102,12 +102,12 @@
     "NEAR_REF_CELLS": 16,
     "WIDE_REF_CELLS": 16,
     "MACRO_REF_CELLS": 24,
-    "NEAR_SCALE_MIN": 1.08,
-    "NEAR_SCALE_SPAN": 0.48,
-    "WIDE_SCALE_MIN": 1.55,
-    "WIDE_SCALE_SPAN": 0.75,
-    "MACRO_SCALE_MIN": 2.8,
-    "MACRO_SCALE_SPAN": 1.6,
+    "NEAR_SCALE_MIN": 0.75,
+    "NEAR_SCALE_SPAN": 0.5,
+    "WIDE_SCALE_MIN": 0.95,
+    "WIDE_SCALE_SPAN": 0.45,
+    "MACRO_SCALE_MIN": 1.5,
+    "MACRO_SCALE_SPAN": 0.8,
     "SHORE_MARGIN_M": 0.8,
     "ALPHA_CUTOFF": 0.35,
     "SINK_SHARE": 0.06,
@@ -115,7 +115,7 @@
     "FLOWER_SAMPLES_SCALE": 2,
     "FLOWER_WIDTH_M": 2.4,
     "FLOWER_HEIGHT_M": 0.7,
-    "DEAD_TREE_HEIGHT_M": 4.4
+    "DEAD_TREE_HEIGHT_M": 8
   },
   "quadUvs": [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1],
   "quadIndices": [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],

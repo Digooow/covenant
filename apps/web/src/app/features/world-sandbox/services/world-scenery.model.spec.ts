@@ -12,12 +12,18 @@ import {
 } from '@covenant/shared';
 import { bareFloorDecides, bareShare, fitsSubstrate } from './world-biome-ecology.model';
 import { chunkKeyAt } from './world-hex-chunk.model';
-import { WORLD_SCENERY_RULES, generateChunkScenery, groundFitsKind } from './world-scenery.model';
+import {
+  WORLD_SCENERY_RULES,
+  generateChunkScenery,
+  groundFitsKind,
+  placementSpread,
+} from './world-scenery.model';
 import {
   bareFloorFromHeight,
   splatWeightsAt,
   surfaceGradientAt,
 } from './world-terrain-surface.model';
+import { treeCrown } from './world-tree-canopy.model';
 
 const layout = getWorldMapLayout(DEFAULT_WORLD_MAP_ID);
 const PURE_SHARE = 0.95;
@@ -37,6 +43,9 @@ const QUARRY_POINT = siteOf('pedreira');
 /** Os pesos dos biomas são interpolados numa grade, então a trilha varia milésimos no ponto. */
 const TRAIL_EPSILON = 1e-3;
 const TALL_KINDS = new Set(['tree', 'pine', 'deadTree']);
+/** Pedaço de 16 × 16 hexágonos de 2,5 m (área de cada hexágono: 3√3/2 · r²). */
+const CHUNK_AREA_M2 = 16 * 16 * ((3 * Math.sqrt(3)) / 2) * 2.5 ** 2;
+const CLOSED_CANOPY_SHARE = 0.2;
 
 function sceneryAround(point: { x: number; z: number }) {
   return generateChunkScenery(layout, chunkKeyAt(layout, point.x, point.z));
@@ -52,8 +61,14 @@ describe('World scenery by biome', () => {
   it('grows a closed forest where the forest biome rules and almost no trees in the desert', () => {
     const forestTrees = sceneryAround(FOREST_POINT).filter((item) => TALL_KINDS.has(item.kind));
     const desertTrees = sceneryAround(DESERT_POINT).filter((item) => TALL_KINDS.has(item.kind));
-    expect(forestTrees.length).toBeGreaterThan(60);
-    expect(desertTrees.length).toBeLessThan(forestTrees.length / 10);
+    // Copas que encostam umas nas outras (2026-12-26): menos troncos, cada um com copa larga.
+    const crownArea = forestTrees.reduce(
+      (sum, tree) => sum + Math.PI * (treeCrown(tree).radiusM * placementSpread(tree)) ** 2,
+      0,
+    );
+    expect(crownArea / CHUNK_AREA_M2).toBeGreaterThan(CLOSED_CANOPY_SHARE);
+    expect(forestTrees.length).toBeGreaterThan(6);
+    expect(desertTrees.length).toBeLessThan(forestTrees.length / 4);
   });
 
   it('keeps trails clear of scenery but scatters loose 3D stones on them', () => {

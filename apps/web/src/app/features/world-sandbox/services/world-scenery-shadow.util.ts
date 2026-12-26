@@ -6,7 +6,7 @@ import {
   recycleBatchMesh,
 } from './world-scenery-batch-mesh';
 import type { FocusPoint } from './world-scenery-focus';
-import type { SceneryPlacement } from './world-scenery.model';
+import { type SceneryPlacement, placementSpread } from './world-scenery.model';
 import {
   NATURE_SHADOW_KINDS,
   type PlacementContext,
@@ -53,7 +53,9 @@ export function accumulateShadowProxy(
   );
   if (!template) return;
   const bucket = bucketFor(shadowBuckets, template, true);
-  pushInstance(bucket, placement.x, placement.y, placement.z, placement.scale, 1, placement.yawRad);
+  const spread = placementSpread(placement);
+  const { x, y, z, scale, yawRad } = placement;
+  pushInstance(bucket, x, y, z, scale * spread, 1 / spread, yawRad);
 }
 
 export function applyShadowProxyMesh(

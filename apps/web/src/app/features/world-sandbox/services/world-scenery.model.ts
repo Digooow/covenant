@@ -1,5 +1,6 @@
 import {
   type BiomeWeights,
+  type HexIndex,
   type PlanarPoint,
   type WorldBiome,
   type WorldMapLayout,
@@ -30,6 +31,8 @@ import {
 import { toNum2, toUnionKeyed } from './world-data-tuple.util';
 import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
 import { ROOTED_KINDS, rootedHeight } from './world-scenery-rooting.model';
+import { CANOPY_KINDS } from './world-tree-canopy.model';
+import { chunkCanopy } from './world-tree-canopy-chunk.model';
 import {
   bareFloorFromHeight,
   splatWeightsAt,
@@ -47,6 +50,13 @@ export interface SceneryPlacement {
   readonly scale: number;
   readonly yawRad: number;
   readonly variant: number;
+  /** Largura da copa ÷ largura do modelo (só árvores; ver `world-tree-canopy.model.ts`). */
+  readonly spread?: number;
+}
+
+/** Largura ÷ altura da instância: a escala de largura é `scale × spread`, a de altura é `scale`. */
+export function placementSpread(placement: SceneryPlacement): number {
+  return placement.spread ?? 1;
 }
 
 export const WORLD_SCENERY_RULES = {
@@ -65,6 +75,7 @@ const SCALE_RANGES: Readonly<Record<SceneryKind, readonly [number, number]>> = t
 );
 
 const TALL_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine']);
+const ALL_KINDS: ReadonlySet<SceneryKind> = new Set(SCENERY_KINDS);
 
 /** Pedras soltas do chão: vão na trilha e no chão nu de qualquer bioma, como modelos 3D. */
 const GROUND_STONES = rulesData.groundStones;
@@ -216,18 +227,31 @@ function hexRolls(hex: HexContext, ecology: BiomeEcology) {
   );
 }
 
-function hexPlacements(
-  hex: HexContext,
-  kinds: ReadonlySet<SceneryKind> | undefined,
-): SceneryPlacement[] {
+function hexPlacements(hex: HexContext, kinds: ReadonlySet<SceneryKind>): SceneryPlacement[] {
   const ecology = sharpenBiomeWeights(hex.biomes);
   const biome = territoryBiome(hex.layout, hex.center, ecology);
   const owner: Ownership = { biome, weight: ecology[biome] };
   return hexRolls(hex, BIOME_ECOLOGY[biome]).flatMap((roll) => {
-    if (kinds && !kinds.has(roll.kind)) return [];
+    if (!kinds.has(roll.kind)) return [];
     const placement = placementAt(hex, roll, owner);
     return placement ? [placement] : [];
   });
+}
+
+function hexScenery(
+  layout: WorldMapLayout,
+  index: HexIndex,
+  kinds: ReadonlySet<SceneryKind>,
+): SceneryPlacement[] {
+  const col = wrapIndex(index.col, layout.columns);
+  const row = wrapIndex(index.row, layout.rows);
+  const seedSalt = Math.round(layout.terrainSeed * 1000);
+  const random: HexRandom = (salt) => tileHash(col, row, salt + seedSalt);
+  const height = hexTerrainHeight(layout, index.col, index.row);
+  if (height <= layout.waterLevelM) return [];
+  const center = hexCenter(layout.hexRadiusM, index.col, index.row);
+  const biomes = sampleBiomeWeights(layout, center);
+  return hexPlacements({ layout, center, height, random, biomes }, kinds);
 }
 
 /**
@@ -239,15 +263,15 @@ export function generateChunkScenery(
   key: ChunkKey,
   kinds?: ReadonlySet<SceneryKind>,
 ): readonly SceneryPlacement[] {
-  const seedSalt = Math.round(layout.terrainSeed * 1000);
-  return chunkHexes(layout, key).flatMap((index) => {
-    const col = wrapIndex(index.col, layout.columns);
-    const row = wrapIndex(index.row, layout.rows);
-    const random: HexRandom = (salt) => tileHash(col, row, salt + seedSalt);
-    const height = hexTerrainHeight(layout, index.col, index.row);
-    if (height <= layout.waterLevelM) return [];
-    const center = hexCenter(layout.hexRadiusM, index.col, index.row);
-    const biomes = sampleBiomeWeights(layout, center);
-    return hexPlacements({ layout, center, height, random, biomes }, kinds);
-  });
+  const wanted = kinds ?? ALL_KINDS;
+  const ground = new Set([...wanted].filter((kind) => !CANOPY_KINDS.has(kind)));
+  const placements =
+    ground.size > 0
+      ? chunkHexes(layout, key).flatMap((index) => hexScenery(layout, index, ground))
+      : [];
+  if (![...wanted].some((kind) => CANOPY_KINDS.has(kind))) return placements;
+  for (const tree of chunkCanopy(layout, key, hexScenery)) {
+    if (wanted.has(tree.kind)) placements.push(tree);
+  }
+  return placements;
 }

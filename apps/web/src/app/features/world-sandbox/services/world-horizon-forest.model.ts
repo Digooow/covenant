@@ -201,7 +201,10 @@ function pushFlowers(
 
 function fillCell(acc: BuildAcc, spec: CellSpec, col: number, row: number): void {
   if (spec.band.skipCovered) {
-    for (let i = 0; i < spec.band.samples; i += 1) pushTree(acc, spec, col, row, i);
+    // Árvores de verdade com copa que encosta na vizinha ficam bem mais espaçadas (2026-12-26):
+    // o cartaz de longe segue a mesma densidade, para a floresta não mudar ao chegar perto.
+    const trees = Math.max(1, Math.round(spec.band.samples * data.rules.TREE_SAMPLE_SHARE));
+    for (let i = 0; i < trees; i += 1) pushTree(acc, spec, col, row, i);
   }
   const cx = spec.originX + (col + 0.5) * spec.stepX;
   const cz = spec.originZ + (row + 0.5) * spec.stepZ;

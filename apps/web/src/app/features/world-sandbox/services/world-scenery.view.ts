@@ -12,7 +12,7 @@ import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
 import type { SceneryDetail } from './world-scenery-detail.model';
 import { type FocusPoint, placementDetail } from './world-scenery-focus';
-import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
+import { type SceneryKind, type SceneryPlacement, placementSpread } from './world-scenery.model';
 import shapesData from './world-scenery-shapes.data.json';
 
 /** Árvore e pedra de primitivas, usadas enquanto o kit de natureza carrega. */
@@ -260,7 +260,16 @@ export function accumulatePlacement(
     const catalog = natureCatalogFor(context.nature, level.detail);
     const template = pick(catalog[placement.kind], placement.variant);
     const bucket = bucketFor(buckets, template, NATURE_SHADOW_KINDS.has(placement.kind));
-    pushInstance(bucket, placement.x, placement.y, placement.z, scale, 1, placement.yawRad);
+    const spread = placementSpread(placement);
+    pushInstance(
+      bucket,
+      placement.x,
+      placement.y,
+      placement.z,
+      scale * spread,
+      1 / spread,
+      placement.yawRad,
+    );
     return;
   }
   const { templates } = context;

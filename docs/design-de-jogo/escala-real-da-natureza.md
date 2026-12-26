@@ -115,6 +115,20 @@ Os modelos atuais têm forma de árvore isolada. Para a mata fechada, o gerador 
 
 Metas de triângulos e memória continuam as do [doc 30 §4](../30-guia-de-estilo-do-mundo.md) e do [doc 29](../29-plano-desempenho-do-mundo-3d.md). A subida de escala só entra com antes e depois no `PerfHUD` nos perfis P1 a P4 e M1.
 
+### 9. Copa e espaçamento (feito em 2026-12-26)
+
+Pedido do responsável: "numa floresta as árvores crescem e as folhas vão se expandindo até chegar nas folhas da árvore ao lado... não permita as árvores ficarem umas dentro da outra". Código em [`world-tree-canopy.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-tree-canopy.model.ts) e [`world-tree-canopy-chunk.model.ts`](../../apps/web/src/app/features/world-sandbox/services/world-tree-canopy-chunk.model.ts); números em `world-scenery-rules.data.json` (`canopy`).
+
+- **Copa de cada árvore:** largura medida da caixa de cada modelo do Tripo (4º número de cada árvore em `world-nature-kit.data.json`) × `leafShare` (0,85: a caixa vai até a ponta do galho mais comprido) × escala.
+- **Quem fica:** a árvore some se uma árvore mais forte estiver a menos de `spacing` × (espaço das duas). O espaço é a copa ou 40% da altura (`minRoomShare`, para o pinheiro fino não lotar a mata). A adulta (8 m ou mais) sempre ganha da muda; entre adultas decide a sorte, para as espécies ficarem na proporção do bioma. Duas rodadas: na segunda, a adulta que sumiu por uma árvore que também sumiu volta se couber.
+- **Copa final:** cada par de vizinhas divide a distância entre elas na proporção da copa de cada uma. A copa cresce até encostar na vizinha e nunca cruza; sozinha, pode passar até 1,3× a largura do modelo (`maxSpread`). Vai para a cena como `spread` (largura ÷ largura do modelo; a altura não muda), no empacotamento, na sombra, nos colisores do tronco e no cartaz de longe.
+- **Divisa entre pedaços:** cada pedaço lê as árvores sorteadas da borda até onde a copa alcança (`CANOPY_REACH_M`), com cache por hexágono; dois pedaços vizinhos chegam à mesma floresta.
+- **Altura:** escala das árvores `0,9–1,35` (antes `0,6–1,3`) e do pinheiro `0,8–1,3` (antes `0,7–1,3`): carvalho-ancião de 20 a 30 m.
+- **Medido no pedaço mais denso (25 pedaços em volta de x 3775, z 9268):** de ~830 para ~100 árvores por hectare (1 a cada 12 m² → 1 a cada ~100 m²), copa média com 65% da largura do modelo (de 45% a 130%), pinheiro 30% (era 36%). Os cartazes de floresta de longe (`TREE_SAMPLE_SHARE` 0,25) seguem a mesma densidade.
+- **Árvores procedurais (modo de teste):** um galho principal a mais por árvore, que nasce mais baixo no tronco e mais aberto (ipê 5 → 6, carvalho 7 → 8), dentro do orçamento de triângulos.
+
+Para mais árvores, baixar `spacing` (as copas ficam mais finas); para copas mais largas, subir.
+
 ## Fórmulas
 
 | Variável | Significado | Unidade | Faixa |

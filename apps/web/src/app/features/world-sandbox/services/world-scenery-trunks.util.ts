@@ -1,7 +1,7 @@
 import type { WorldMapLayout } from '@covenant/shared';
 import { type ChunkKey, chunkKeyAt } from './world-hex-chunk.model';
 import { type SceneryFootprint, placedFootprintCenter } from './world-scenery-footprint.model';
-import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
+import { type SceneryKind, type SceneryPlacement, placementSpread } from './world-scenery.model';
 
 /**
  * Troncos das árvores perto de um ponto, para a câmera encostar neles em vez de atravessar.
@@ -59,7 +59,7 @@ function visitChunkTrunks(placements: readonly SceneryPlacement[], query: TrunkQ
     const measured = query.footprints(trunk);
     const shape = measured ?? TRUNK_OBSTACLE[trunk.kind];
     if (!shape) continue;
-    const radiusM = shape.radiusM * trunk.scale;
+    const radiusM = shape.radiusM * trunk.scale * placementSpread(trunk);
     const center = measured ? placedFootprintCenter(trunk, measured) : trunk;
     if (Math.abs(center.x - x) > reachM + radiusM || Math.abs(center.z - z) > reachM + radiusM) {
       continue;

@@ -1,7 +1,7 @@
 {
   "scaleRanges": {
-    "tree": [0.6, 1.3],
-    "pine": [0.7, 1.3],
+    "tree": [0.9, 1.35],
+    "pine": [0.8, 1.3],
     "rock": [0.55, 1.35],
     "boulder": [1.6, 2.8],
     "bush": [0.85, 1.45],
@@ -31,5 +31,15 @@
     "trailMin": 0.2,
     "salt": 307,
     "bareChance": 0.45
+  },
+  "canopy": {
+    "spacing": 0.45,
+    "adultM": 8,
+    "minRoomShare": 0.4,
+    "maxSpread": 1.3,
+    "leafShare": 0.85,
+    "deadTreeHeightM": 8,
+    "deadTreeRatio": 0.75,
+    "cacheHexes": 150000
   }
 }

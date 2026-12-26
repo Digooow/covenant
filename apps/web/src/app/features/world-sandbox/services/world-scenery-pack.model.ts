@@ -1,7 +1,7 @@
 import { SCENERY_KINDS, type SceneryKind, type SceneryPlacement } from './world-scenery.model';
 
-/** Número de floats por objeto empacado: `[x, y, z, scale, yawRad]`. */
-export const PACKED_SCENERY_STRIDE = 5;
+/** Número de floats por objeto empacado: `[x, y, z, scale, yawRad, spread]`. */
+export const PACKED_SCENERY_STRIDE = 6;
 
 const KIND_TO_CODE = new Map<SceneryKind, number>(SCENERY_KINDS.map((kind, idx) => [kind, idx]));
 
@@ -31,25 +31,31 @@ export function packScenery(placements: readonly SceneryPlacement[]): PackedScen
     floats[base + 2] = p.z;
     floats[base + 3] = p.scale;
     floats[base + 4] = p.yawRad;
+    floats[base + 5] = p.spread ?? 1;
     variants[i] = p.variant;
   }
   return { count, kinds, floats, variants };
 }
 
+function placementAt(packed: PackedScenery, index: number, kind: SceneryKind): SceneryPlacement {
+  const base = index * PACKED_SCENERY_STRIDE;
+  return {
+    kind,
+    x: packed.floats[base] ?? 0,
+    y: packed.floats[base + 1] ?? 0,
+    z: packed.floats[base + 2] ?? 0,
+    scale: packed.floats[base + 3] ?? 1,
+    yawRad: packed.floats[base + 4] ?? 0,
+    spread: packed.floats[base + 5] ?? 1,
+    variant: packed.variants[index] ?? 0,
+  };
+}
+
 export function unpackScenery(packed: PackedScenery): SceneryPlacement[] {
   const out: SceneryPlacement[] = [];
   for (let i = 0; i < packed.count; i += 1) {
-    const base = i * PACKED_SCENERY_STRIDE;
     const kind = SCENERY_KINDS[packed.kinds[i] ?? 0] ?? SCENERY_KINDS[0];
-    out.push({
-      kind,
-      x: packed.floats[base] ?? 0,
-      y: packed.floats[base + 1] ?? 0,
-      z: packed.floats[base + 2] ?? 0,
-      scale: packed.floats[base + 3] ?? 1,
-      yawRad: packed.floats[base + 4] ?? 0,
-      variant: packed.variants[i] ?? 0,
-    });
+    out.push(placementAt(packed, i, kind));
   }
   return out;
 }
@@ -62,6 +68,7 @@ export interface MutableSceneryPlacement {
   scale: number;
   yawRad: number;
   variant: number;
+  spread: number;
 }
 
 export function isPackedScenery(
@@ -79,6 +86,7 @@ export function createScratchPlacement(): MutableSceneryPlacement {
     scale: 1,
     yawRad: 0,
     variant: 0,
+    spread: 1,
   };
 }
 
@@ -95,6 +103,7 @@ function readPackedInto(
   target.scale = packed.floats[base + 3] ?? 1;
   target.yawRad = packed.floats[base + 4] ?? 0;
   target.variant = packed.variants[index] ?? 0;
+  target.spread = packed.floats[base + 5] ?? 1;
 }
 
 /** Percorre o SoA reutilizando um único objeto `scratch` (zero alocações por placement). */
@@ -118,16 +127,7 @@ export function extractPackedPlacements(
   for (let i = 0; i < packed.count; i += 1) {
     const kind = SCENERY_KINDS[packed.kinds[i] ?? 0] ?? SCENERY_KINDS[0];
     if (!predicate(kind)) continue;
-    const base = i * PACKED_SCENERY_STRIDE;
-    out.push({
-      kind,
-      x: packed.floats[base] ?? 0,
-      y: packed.floats[base + 1] ?? 0,
-      z: packed.floats[base + 2] ?? 0,
-      scale: packed.floats[base + 3] ?? 1,
-      yawRad: packed.floats[base + 4] ?? 0,
-      variant: packed.variants[i] ?? 0,
-    });
+    out.push(placementAt(packed, i, kind));
   }
   return out;
 }

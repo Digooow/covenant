@@ -29,6 +29,12 @@ export interface FootprintPlacement {
   readonly z: number;
   readonly scale: number;
   readonly yawRad: number;
+  /** Largura da copa ÷ largura do modelo: afina o tronco junto, como na tela. */
+  readonly spread?: number;
+}
+
+function widthScale(placement: FootprintPlacement): number {
+  return placement.scale * (placement.spread ?? 1);
 }
 
 export const SCENERY_COLLISION = {
@@ -183,8 +189,8 @@ export function placedFootprintCenter(
   const s = Math.sin(placement.yawRad);
   const { offsetX: ox, offsetZ: oz } = footprint;
   return {
-    x: placement.x + placement.scale * (c * ox + s * oz),
-    z: placement.z + placement.scale * (c * oz - s * ox),
+    x: placement.x + widthScale(placement) * (c * ox + s * oz),
+    z: placement.z + widthScale(placement) * (c * oz - s * ox),
   };
 }
 
@@ -201,7 +207,7 @@ export function trunkCollider(
     x: center.x,
     y: placement.y - SCENERY_COLLISION.BASE_SINK_M,
     z: center.z,
-    radiusM: Math.max(SCENERY_COLLISION.MIN_RADIUS_M, footprint.radiusM * placement.scale),
+    radiusM: Math.max(SCENERY_COLLISION.MIN_RADIUS_M, footprint.radiusM * widthScale(placement)),
     heightM: top + SCENERY_COLLISION.BASE_SINK_M,
   };
 }
@@ -218,7 +224,7 @@ export function rockCollider(
     x: center.x,
     y: placement.y - SCENERY_COLLISION.BASE_SINK_M,
     z: center.z,
-    radiusM: Math.max(SCENERY_COLLISION.MIN_RADIUS_M, footprint.radiusM * placement.scale),
+    radiusM: Math.max(SCENERY_COLLISION.MIN_RADIUS_M, footprint.radiusM * widthScale(placement)),
     heightM: visibleHeightM + SCENERY_COLLISION.BASE_SINK_M,
   };
 }

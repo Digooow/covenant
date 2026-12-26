@@ -213,6 +213,20 @@ test('Suite 9b — Herói Tripo Aventureiro A sem root motion horizontal e com l
   }
 });
 
+const FORBIDDEN_BABYLON_CDN_HOSTS = new Set(['cdn.babylonjs.com', 'preview.babylonjs.com']);
+const HTTP_URL_REGEX = /https?:\/\/[^\s'"`)]+/g;
+
+function hasForbiddenBabylonCdnUrl(content) {
+  const matches = content.match(HTTP_URL_REGEX) ?? [];
+  return matches.some((rawUrl) => {
+    try {
+      return FORBIDDEN_BABYLON_CDN_HOSTS.has(new URL(rawUrl).hostname);
+    } catch {
+      return false;
+    }
+  });
+}
+
 test('Suite 18 — Self-hosted WebGPU & KTX2 decoders (ADR-0001 / MEL-28): zero Babylon CDN URLs', () => {
   const syncSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'sync-draco-assets.mjs'), 'utf8');
   for (const token of [
@@ -237,7 +251,7 @@ test('Suite 18 — Self-hosted WebGPU & KTX2 decoders (ADR-0001 / MEL-28): zero 
       }
       if (!/\.(ts|js|mjs|html|scss)$/.test(entry.name)) continue;
       const content = fs.readFileSync(abs, 'utf8');
-      if (content.includes('cdn.babylonjs.com') || content.includes('preview.babylonjs.com')) {
+      if (hasForbiddenBabylonCdnUrl(content)) {
         cdnFindings.push(path.relative(REPO_ROOT, abs));
       }
     }

@@ -46,9 +46,40 @@ function cellUv(cell: number): readonly [number, number, number, number] {
   return [left / width, (left + inner) / width, 1 - (top + inner) / height, 1 - top / height];
 }
 
+/** Altura da foto de cima, em fração da altura da planta (o meio da massa de folhas). */
+const TOP_VIEW_HEIGHT = 0.55;
+
+function cardCorners(view: number, half: number, top: number, flatY: number): number[][] {
+  if (view === 0) {
+    return [
+      [-half, 0, 0],
+      [half, 0, 0],
+      [half, top, 0],
+      [-half, top, 0],
+    ];
+  }
+  if (view === 1) {
+    return [
+      [0, 0, -half],
+      [0, 0, half],
+      [0, top, half],
+      [0, top, -half],
+    ];
+  }
+  return [
+    [-half, flatY, -half],
+    [half, flatY, -half],
+    [half, flatY, half],
+    [-half, flatY, half],
+  ];
+}
+
 /**
- * Duas fotos cruzadas: a frente no plano XY e o lado no plano ZY, base no chão. As normais apontam
- * para cima: com a normal do plano, o sol alto quase não acendia o cartaz e o capim de longe ficava
+ * Duas fotos cruzadas em pé (a frente no plano XY e o lado no plano ZY, base no chão) e uma
+ * deitada, tirada de cima. Voando, a câmera olha o campo de cima: as fotos em pé viram duas linhas
+ * finas e o capim de longe parecia falhado perto dos tufos 3D de perto, que de cima cobrem a
+ * pegada inteira (relato do Rodrigo, 2026-12-26, voando a 109 m). Do chão a foto deitada fica de
+ * lado e quase não aparece. As normais apontam para cima: com a normal do plano, o sol alto quase não acendia o cartaz e o capim de longe ficava
  * escuro, da cor do chão, parecendo falhado perto do capim dourado de perto.
  */
 export function plantCardGeometry(card: PlantCard, heightM: number): VertexData {
@@ -57,23 +88,13 @@ export function plantCardGeometry(card: PlantCard, heightM: number): VertexData 
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
-  card.cells.slice(0, 2).forEach((cell, view) => {
+  const indices: number[] = [];
+  card.cells.slice(0, 3).forEach((cell, view) => {
     const [u0, u1, v0, v1] = cellUv(cell);
-    const corners =
-      view === 0
-        ? [
-            [-half, 0, 0],
-            [half, 0, 0],
-            [half, top, 0],
-            [-half, top, 0],
-          ]
-        : [
-            [0, 0, -half],
-            [0, 0, half],
-            [0, top, half],
-            [0, top, -half],
-          ];
-    for (const corner of corners) positions.push(...corner);
+    const flatY = heightM * TOP_VIEW_HEIGHT;
+    for (const corner of cardCorners(view, half, top, flatY)) positions.push(...corner);
+    const base = view * 4;
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     for (let i = 0; i < 4; i += 1) normals.push(0, 1, 0);
     uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
   });
@@ -81,7 +102,7 @@ export function plantCardGeometry(card: PlantCard, heightM: number): VertexData 
   data.positions = positions;
   data.normals = normals;
   data.uvs = uvs;
-  data.indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+  data.indices = indices;
   return data;
 }
 

@@ -20,13 +20,15 @@ describe('world-plant-cards.view', () => {
     expect(NATURE_KIT_CATALOG.tree.some((model) => models.has(model))).toBe(false);
   });
 
-  it('crosses two photos of the plant, standing on the ground, in 4 triangles', () => {
-    const card = { cells: [0, 1], halfRatio: 0.6 };
+  it('crosses two standing photos of the plant and lays one seen from above, in 6 triangles', () => {
+    const card = { cells: [0, 1, 2], halfRatio: 0.6 };
     const geometry = plantCardGeometry(card, 1);
-    expect(geometry.indices).toHaveLength(12);
+    expect(geometry.indices).toHaveLength(18);
     const ys = (geometry.positions ?? []).filter((_, i) => i % 3 === 1);
     expect(Math.min(...ys)).toBe(0);
     expect(Math.max(...ys)).toBeCloseTo(1.2);
+    // A foto de cima fica deitada no meio da planta, do tamanho da pegada do cartaz.
+    expect(ys.slice(8)).toEqual([0.55, 0.55, 0.55, 0.55]);
     const normalYs = (geometry.normals ?? []).filter((_, i) => i % 3 === 1);
     expect(normalYs.every((y) => y === 1)).toBe(true);
     const us = (geometry.uvs ?? []).filter((_, i) => i % 2 === 0);
@@ -43,7 +45,7 @@ describe('world-plant-cards.view', () => {
     expect(meshes).toHaveLength(plantCardModels().size);
     expect(dressed).toHaveLength(1);
     expect(new Set(meshes.map((mesh) => mesh.material)).size).toBe(1);
-    expect(meshes.every((mesh) => !mesh.isVisible && mesh.getTotalIndices() === 12)).toBe(true);
+    expect(meshes.every((mesh) => !mesh.isVisible && mesh.getTotalIndices() === 18)).toBe(true);
     const alpha = dressed[0]?.pluginManager?.getPlugin('PlantCardAlpha');
     const code = alpha?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_MAIN_BEGIN'] ?? '';
     expect(code).toContain('plantCardMip * 0.08');

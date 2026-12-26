@@ -1,10 +1,10 @@
 """Fotos dos cartazes das plantas pequenas de longe (pedido do Rodrigo, 2026-12-25).
 
 Roda dentro do Blender: para cada planta, carrega o OBJ do -ultra (ver plant-glb-to-obj.py),
-põe a base no chão com a altura do catálogo e tira duas fotos ortográficas (frente e lado) só
-com a cor da textura, sem luz, com fundo transparente. O jogo acende o cartaz com a luz da cena.
+põe a base no chão com a altura do catálogo e tira três fotos ortográficas (frente, lado e de
+cima) só com a cor da textura, sem luz, com fundo transparente. O jogo acende o cartaz com a luz da cena.
 Uso: blender -b --python build-plant-card-atlas.py -- <pasta-dos-obj> <saida> <arquivo:altura>...
-Escreve <saida>/<arquivo>_<0|1>.png e <saida>/frames.json com a meia largura de cada foto.
+Escreve <saida>/<arquivo>_<0|1|2>.png e <saida>/frames.json com a meia largura de cada foto.
 """
 
 import json
@@ -77,9 +77,14 @@ def shoot(scene, half, out_png, angle_deg):
     holder = bpy.data.objects.new('foto', camera)
     scene.collection.objects.link(holder)
     scene.camera = holder
-    angle = math.radians(angle_deg)
-    holder.location = (math.sin(angle) * 20, -math.cos(angle) * 20, half)
-    holder.rotation_euler = (math.radians(90), 0, angle)
+    if angle_deg is None:
+        # De cima: visto do alto, as duas fotos em pé ficam de lado e quase somem.
+        holder.location = (0, 0, 20)
+        holder.rotation_euler = (0, 0, 0)
+    else:
+        angle = math.radians(angle_deg)
+        holder.location = (math.sin(angle) * 20, -math.cos(angle) * 20, half)
+        holder.rotation_euler = (math.radians(90), 0, angle)
     scene.render.filepath = out_png
     bpy.ops.render.render(write_still=True)
 
@@ -91,7 +96,7 @@ def main(args):
         name, height = spec.split(':')
         scene = reset_scene()
         half = place_plant(f'{source_dir}/{name}.obj', f'{source_dir}/{name}.png', float(height))
-        for view, angle in enumerate((0, 90)):
+        for view, angle in enumerate((0, 90, None)):
             shoot(scene, half, f'{out_dir}/{name}_{view}.png', angle)
         frames[name] = {'halfM': round(half, 4), 'heightM': float(height)}
     json.dump(frames, open(f'{out_dir}/frames.json', 'w'), indent=2)

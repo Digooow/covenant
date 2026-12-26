@@ -21,6 +21,10 @@ export interface NatureModel {
   readonly bends?: boolean;
   /** Arquivos por nível (-ultra, -balanced, -lite, -far), como as árvores, sem o material delas. */
   readonly tiered?: boolean;
+  /** Cor que multiplica a textura (o cartaz de longe sai com a mesma cor, ver o atlas). */
+  readonly tint?: readonly [number, number, number];
+  /** Escala na largura (X e Z): menor que 1 afina folhas e touceira sem mudar a altura. */
+  readonly slim?: number;
 }
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
@@ -61,7 +65,10 @@ const TRIPO = {
   lavanda: tripoPlant('campoFlorido-tufo-lavanda', 0.6),
   capim: tripoPlant('campo-tufo-capim', 0.42),
   capimFino: tripoPlant('bosque-tufo-capim-fino', 0.55),
-  capimAlto: tripoPlant('capimAlto-tufo-capim-alto', 1.1),
+  // Trigo maduro (pedido do Rodrigo, 2026-12-26: "está branco... as folhas são mais fininhas e
+  // delicadas e também são bem amarelas"). Era 1,1 m × escala 1,8 a 2,8 (2 a 3 m de altura);
+  // trigo de verdade fica entre 0,6 e 1,2 m. Com 0,5 m fica de ~0,9 a 1,4 m.
+  capimAlto: { ...tripoPlant('capimAlto-tufo-capim-alto', 0.5), tint: [1, 0.8, 0.4], slim: 0.55 },
   frutinhas: tripoPlant('bosque-arbusto-frutinhas', 0.8, false),
   azaleia: tripoPlant('bosque-azaleia', 1.2, false),
   hortensia: tripoPlant('bosque-hortensia', 1.1, false),

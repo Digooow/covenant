@@ -4,6 +4,7 @@ import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF';
@@ -102,17 +103,23 @@ function dressPrimitive(scene: Scene, model: NatureModel, primitive: Mesh): void
 }
 
 /** Mesmo acabamento das plantas do Tripo: luz direta, brilho da própria cor e curvatura. */
-function dressNatureLook(material: PBRMaterial): void {
+function dressNatureLook(material: PBRMaterial, tint?: NatureModel['tint']): void {
   material.backFaceCulling = false;
   material.environmentIntensity = 0;
   material.directIntensity = NATURE_LOOK.DIRECT_INTENSITY;
-  markNatureGlow(material, color3FromHexInt(NATURE_LOOK.EMISSIVE));
+  const glow = color3FromHexInt(NATURE_LOOK.EMISSIVE);
+  if (tint) {
+    // A cor entra na luz e no brilho próprio (o brilho usa a mesma textura).
+    material.albedoColor = new Color3(...tint);
+    glow.multiplyInPlace(material.albedoColor);
+  }
+  markNatureGlow(material, glow);
   material.emissiveTexture = material.albedoTexture;
 }
 
 function brighten(material: Material | null, model: NatureModel): void {
   if (!(material instanceof PBRMaterial)) return;
-  dressNatureLook(material);
+  dressNatureLook(material, model.tint);
   attachNatureReveal(material);
   if (model.bends) attachPlantBend(material, model.heightM);
   attachPlanetCurvature(material);
@@ -129,12 +136,13 @@ function bakedPrimitives(container: AssetContainer): Mesh[] {
   return primitives;
 }
 
-function standUpright(mesh: Mesh, heightM: number): void {
+function standUpright(mesh: Mesh, heightM: number, slim = 1): void {
   const bounds = mesh.getBoundingInfo().boundingBox;
   const scale = heightM / Math.max(bounds.maximum.y - bounds.minimum.y, Number.EPSILON);
   const center = bounds.center;
-  mesh.position.set(-center.x * scale, -bounds.minimum.y * scale, -center.z * scale);
-  mesh.scaling.setAll(scale);
+  const wide = scale * slim;
+  mesh.position.set(-center.x * wide, -bounds.minimum.y * scale, -center.z * wide);
+  mesh.scaling.set(wide, scale, wide);
   mesh.bakeCurrentTransformIntoVertices();
 }
 
@@ -166,7 +174,7 @@ async function loadTemplate(
     container.dispose();
     throw new Error(`Modelo de natureza vazio: ${model.file}.`);
   }
-  standUpright(merged, model.heightM);
+  standUpright(merged, model.heightM, model.slim);
   merged.name = model.file;
   merged.isVisible = false;
   merged.setEnabled(false);

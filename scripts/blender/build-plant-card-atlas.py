@@ -3,7 +3,8 @@
 Roda dentro do Blender: para cada planta, carrega o OBJ do -ultra (ver plant-glb-to-obj.py),
 põe a base no chão com a altura do catálogo e tira três fotos ortográficas (frente, lado e de
 cima) só com a cor da textura, sem luz, com fundo transparente. O jogo acende o cartaz com a luz da cena.
-Uso: blender -b --python build-plant-card-atlas.py -- <pasta-dos-obj> <saida> <arquivo:altura>...
+Uso: blender -b --python build-plant-card-atlas.py -- <pasta-dos-obj> <saida> <arquivo:altura[:largura[:r,g,b]]>...
+`largura` e `r,g,b` repetem o `slim` e o `tint` do catálogo (ex.: o trigo, 0.55 e 1,0.8,0.4).
 Escreve <saida>/<arquivo>_<0|1|2>.png e <saida>/frames.json com a meia largura de cada foto.
 """
 
@@ -34,7 +35,7 @@ def reset_scene():
     return scene
 
 
-def unlit_material(png):
+def unlit_material(png, tint=(1.0, 1.0, 1.0)):
     material = bpy.data.materials.new('cor')
     material.use_nodes = True
     nodes = material.node_tree.nodes
@@ -43,20 +44,25 @@ def unlit_material(png):
     texture = nodes.new('ShaderNodeTexImage')
     texture.image = bpy.data.images.load(png)
     emission = nodes.new('ShaderNodeEmission')
-    links.new(texture.outputs['Color'], emission.inputs['Color'])
+    tinted = nodes.new('ShaderNodeMixRGB')
+    tinted.blend_type = 'MULTIPLY'
+    tinted.inputs['Fac'].default_value = 1.0
+    tinted.inputs['Color2'].default_value = (*tint, 1.0)
+    links.new(texture.outputs['Color'], tinted.inputs['Color1'])
+    links.new(tinted.outputs['Color'], emission.inputs['Color'])
     links.new(emission.outputs[0], nodes['Material Output'].inputs['Surface'])
     return material
 
 
-def place_plant(obj_path, png, height):
+def place_plant(obj_path, png, height, slim=1.0, tint=(1.0, 1.0, 1.0)):
     bpy.ops.wm.obj_import(filepath=obj_path)
     plant = bpy.context.selected_objects[0]
     plant.data.materials.clear()
-    plant.data.materials.append(unlit_material(png))
+    plant.data.materials.append(unlit_material(png, tint))
     bpy.context.view_layer.update()
     corners = [plant.matrix_world @ mathutils.Vector(c) for c in plant.bound_box]
     scale = height / (max(v.z for v in corners) - min(v.z for v in corners))
-    plant.scale = (scale, scale, scale)
+    plant.scale = (scale * slim, scale * slim, scale)
     bpy.context.view_layer.update()
     corners = [plant.matrix_world @ mathutils.Vector(c) for c in plant.bound_box]
     plant.location = (
@@ -93,9 +99,11 @@ def main(args):
     source_dir, out_dir, *specs = args
     frames = {}
     for spec in specs:
-        name, height = spec.split(':')
+        name, height, *extra = spec.split(':')
+        slim = float(extra[0]) if extra else 1.0
+        tint = tuple(float(v) for v in extra[1].split(',')) if len(extra) > 1 else (1.0, 1.0, 1.0)
         scene = reset_scene()
-        half = place_plant(f'{source_dir}/{name}.obj', f'{source_dir}/{name}.png', float(height))
+        half = place_plant(f'{source_dir}/{name}.obj', f'{source_dir}/{name}.png', float(height), slim, tint)
         for view, angle in enumerate((0, 90, None)):
             shoot(scene, half, f'{out_dir}/{name}_{view}.png', angle)
         frames[name] = {'halfM': round(half, 4), 'heightM': float(height)}

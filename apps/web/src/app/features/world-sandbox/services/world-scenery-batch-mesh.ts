@@ -1,7 +1,16 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import { curvatureDropAt } from './world-curvature.model';
+import type { ShadowCaster, TemplateAccumulator } from './world-scenery.view';
+
+const MATRIX_STRIDE = 16;
+const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
 
 /**
  * Geometria própria que reaproveita os buffers da GPU do modelo. Com a mesma `Geometry`,
@@ -62,4 +71,62 @@ export function createBatchMesh(template: Mesh, name: string): Mesh | null {
     mesh.addLODLevel(lod.distanceOrScreenCoverage, lod.mesh);
   }
   return mesh;
+}
+
+const MAX_RECYCLED_PER_TEMPLATE = 2;
+
+/** Reaproveita malhas de região para evitar alocar buffers GPU a cada troca de chunk. */
+export function acquirePooledBatchMesh(
+  recycled: Map<Mesh, Mesh[]>,
+  template: Mesh,
+  name: string,
+): Mesh | null {
+  const pooled = recycled.get(template)?.pop();
+  if (pooled && !pooled.isDisposed()) {
+    pooled.setEnabled(true);
+    pooled.isVisible = true;
+    return pooled;
+  }
+  return createBatchMesh(template, name);
+}
+
+export function recycleBatchMesh(recycled: Map<Mesh, Mesh[]>, template: Mesh, mesh: Mesh): void {
+  const pool = recycled.get(template);
+  if ((pool?.length ?? 0) >= MAX_RECYCLED_PER_TEMPLATE || template.isDisposed()) {
+    mesh.dispose(false, false);
+    return;
+  }
+  mesh.isVisible = false;
+  mesh.setEnabled(false);
+  if (pool) pool.push(mesh);
+  else recycled.set(template, [mesh]);
+}
+
+export function disposeBatchPool(recycled: Map<Mesh, Mesh[]>): void {
+  for (const pool of recycled.values()) {
+    for (const mesh of pool) mesh.dispose(false, false);
+  }
+  recycled.clear();
+}
+
+export function applyBucketToBatchMesh(
+  mesh: Mesh,
+  bucket: TemplateAccumulator,
+  castShadows: boolean,
+  cast: ShadowCaster,
+): void {
+  mesh.isVisible = true;
+  mesh.isPickable = false;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
+  mesh.doNotSyncBoundingInfo = true;
+  mesh.thinInstanceSetBuffer('matrix', bucket.matrices.toExactFloat32Array(), MATRIX_STRIDE, true);
+  mesh.setBoundingInfo(
+    new BoundingInfo(
+      new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),
+      new Vector3(bucket.maxX, bucket.maxY, bucket.maxZ),
+    ),
+  );
+  mesh.freezeWorldMatrix();
+  if (castShadows && bucket.castsShadow) cast(mesh);
 }

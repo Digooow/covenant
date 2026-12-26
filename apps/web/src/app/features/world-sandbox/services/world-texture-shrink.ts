@@ -14,8 +14,20 @@ export const LITE_CLOSE_TEXTURE_SCALE = 0.5;
 /** Textura menor que isto fica como está: não vale o trabalho de decodificar de novo. */
 export const SHRINK_MIN_SIZE_PX = 256;
 
+/** Plantas e pedrinhas baixas (até 2 m) não precisam de textura 1024 px mesmo no Ultra (MEL-85). */
+export const MICRO_PROP_MAX_HEIGHT_M = 2;
+
 export function closeTextureScaleFor(deviceTier: HardwareTier, fileTier: TreeFileTier): number {
   return deviceTier === 'lite' && fileTier === 'ultra' ? LITE_CLOSE_TEXTURE_SCALE : 1;
+}
+
+export function textureScaleForModel(
+  deviceTier: HardwareTier,
+  fileTier: TreeFileTier,
+  modelHeightM: number,
+): number {
+  if (closeTextureScaleFor(deviceTier, fileTier) < 1) return LITE_CLOSE_TEXTURE_SCALE;
+  return modelHeightM <= MICRO_PROP_MAX_HEIGHT_M ? LITE_CLOSE_TEXTURE_SCALE : 1;
 }
 
 export type ShrinkDecoder = (image: Blob, width: number, height: number) => Promise<ImageBitmap>;

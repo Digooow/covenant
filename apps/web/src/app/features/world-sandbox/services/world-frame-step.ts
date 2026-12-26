@@ -66,6 +66,8 @@ export interface WorldGround {
   readonly workerStats?: () => readonly WorldGenWorkerStat[];
   /** Troncos em volta de um ponto: a câmera encosta neles em vez de atravessar. */
   readonly trunksNear?: TrunkLookup;
+  /** Altura rápida via `heightField` do chunk carregado (null fora da área). */
+  readonly sampleHeight?: (x: number, z: number) => number | null;
   readonly dispose: () => void;
 }
 

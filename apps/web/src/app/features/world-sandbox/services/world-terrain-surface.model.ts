@@ -53,7 +53,7 @@ export const TERRAIN_GRID = {
   CELLS_X: 44,
   CELLS_Z: 44,
   SLOPE_PROBE_M: 1.2,
-  COLLIDER_SAMPLES: 45,
+  COLLIDER_SAMPLES: 25,
 } as const;
 
 const SPLAT_RULES = {

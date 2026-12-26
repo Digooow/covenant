@@ -99,29 +99,28 @@ const closeRingOf = (radiusM: number): GrassProfile =>
   );
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearRingOf(64),
-  balanced: nearRingOf(48),
-  lite: nearRingOf(30),
+  ultra: nearRingOf(52),
+  balanced: nearRingOf(44),
+  lite: nearRingOf(28),
 };
 
 /** A grama fina e densa de perto do herói vai até `radiusM - 6` m do herói, voando ou não. */
 export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: closeRingOf(36),
-  balanced: closeRingOf(28),
-  lite: closeRingOf(20),
+  ultra: closeRingOf(26),
+  balanced: closeRingOf(22),
+  lite: closeRingOf(16),
 };
 
 /**
- * Grama e flores de longe: o mesmo alcance e a mesma parte de flores do Ultra em todos os níveis
- * (pedido do Rodrigo, 2026-12-26: o jogador precisa enxergar os biomas à distância, isso é vantagem
- * de jogo). O Lite e o Equilibrado só põem menos tufos por m² nesses anéis.
+ * Grama e flores de longe: alcance equilibrado para manter leitura dos biomas sem gerar milhares
+ * de tiles além de ~340 m, onde o carpete procedural (`TERRAIN_CARPET`) assume sem emenda.
  */
-const FAR_REACH = { radiusM: 320, flowerShare: 0.28, horizonRadiusM: 1200 } as const;
+const FAR_REACH = { radiusM: 180, flowerShare: 0.28, horizonRadiusM: 340 } as const;
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.radiusM, 5, 12, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
-  balanced: farProfile([FAR_REACH.radiusM, 3.5, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
-  lite: farProfile([FAR_REACH.radiusM, 2, 8, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  ultra: farProfile([FAR_REACH.radiusM, 4, 12, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  balanced: farProfile([FAR_REACH.radiusM, 2.8, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  lite: farProfile([FAR_REACH.radiusM, 1.6, 8, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;

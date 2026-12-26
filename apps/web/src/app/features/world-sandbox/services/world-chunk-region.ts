@@ -22,7 +22,7 @@ export const WORLD_REGION = {
    * o pedaço que entrava na vista esperava um worker livre e a tela de carregamento
    * abria a cada poucos segundos andando; assim sobram workers para o que é urgente.
    */
-  MAX_IN_FLIGHT: 2,
+  MAX_IN_FLIGHT: 1,
 } as const;
 
 function sameKey(a: ChunkKey | null, b: ChunkKey): boolean {

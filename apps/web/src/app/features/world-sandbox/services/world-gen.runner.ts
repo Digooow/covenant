@@ -12,6 +12,7 @@ import {
   HORIZON_GRASS_PROFILES,
 } from './world-ground-cover.model';
 import { generateChunkScenery } from './world-scenery.model';
+import { packScenery } from './world-scenery-pack.model';
 import { TERRAIN_GRID } from './world-terrain-surface.model';
 import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
 import type { GrassRingName, WorldGenRequest, WorldGenResponse } from './world-gen.protocol';
@@ -36,7 +37,7 @@ export function executeWorldGenRequest(request: WorldGenRequest): WorldGenRespon
       durationMs: performance.now() - startedAt,
       surface,
       heightField: built.heightField,
-      scenery,
+      packedScenery: packScenery(scenery),
     };
   }
   if (request.kind === 'farTile') {

@@ -1,5 +1,6 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Observable } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorldPerfProbe } from './world-perf-probe';
@@ -195,6 +196,40 @@ describe('world-perf-probe', () => {
     expect(probe.snapshot().memory.estGeometryMb).toBe(single);
     probe.dispose();
     oneMesh.meshes = [];
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('measures pure physics time without including pre-registered afterPhysics game loop work', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const mutableScene = scene as unknown as {
+      onBeforePhysicsObservable: Observable<Scene>;
+      onAfterPhysicsObservable: Observable<Scene>;
+    };
+    mutableScene.onBeforePhysicsObservable = new Observable<Scene>();
+    mutableScene.onAfterPhysicsObservable = new Observable<Scene>();
+    let nowMs = 100;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    scene.onAfterPhysicsObservable.add(() => {
+      // Simula o game loop (bindWorldFrameStep) rodando 25 ms depois do Havok.
+      nowMs += 25;
+    });
+    const probe = createWorldPerfProbe({
+      engine: engine as unknown as Engine,
+      scene,
+      readGroundStats: () => undefined,
+      readNetworkMetrics: () => undefined,
+    });
+    probe.setCapturing(true);
+    scene.onBeforePhysicsObservable.notifyObservers(scene);
+    nowMs += 1.5; // Só o passo Havok
+    scene.onAfterPhysicsObservable.notifyObservers(scene);
+    expect(probe.snapshot().cpu.physicsMs).toBeCloseTo(1.5, 2);
+
+    probe.resetSession();
+    expect(probe.snapshot().cpu.physicsMs).toBe(0);
+    probe.dispose();
     scene.dispose();
     engine.dispose();
   });

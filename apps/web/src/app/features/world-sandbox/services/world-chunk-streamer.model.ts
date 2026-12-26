@@ -47,6 +47,8 @@ export interface WorldChunkStreamer {
   readonly useNatureKit: (kit: NatureKit) => void;
   /** Troncos das árvores já guardadas em volta do ponto (obstáculos da câmera). */
   readonly trunksNear: TrunkLookup;
+  /** Altura rápida via interpolação bilinear no `heightField` carregado (null fora dos chunks). */
+  readonly sampleHeight: (x: number, z: number) => number | null;
   readonly terrainMaterial: StandardMaterial;
   readonly dispose: () => void;
 }
@@ -91,6 +93,8 @@ export interface StreamerState {
   readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
   /** Última cobertura enviada aos cartazes do horizonte (versão do lote e pedaço do herói). */
   readonly realCoverage: { version: number; cx: number; cz: number };
+  /** Chave do último `syncOneChunkNearState` concluído (evita varrer `loaded` todo quadro). */
+  nearSyncKey?: string;
   /** Pedaços gerados antes da hora no voo rápido (pedidos e resultados guardados). */
   readonly prefetch: ChunkPrefetch;
 }

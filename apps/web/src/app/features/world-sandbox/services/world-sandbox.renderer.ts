@@ -37,7 +37,7 @@ import { isAutomatedBrowser } from './world-full-detail.model';
 import { type WorldLoadGate, createWorldLoadGate } from './world-load-gate.model';
 import { createViewWatch } from './world-load-step';
 import { createCameraViewReader } from './world-camera-view';
-import { bindWorldPlayerInput, createWorldFollowCamera } from './world-player-input';
+import { bindWorldPlayerInput, setupWorldFollowCamera } from './world-player-input';
 import { createSceneReadinessReader, measureSceneReadiness } from './world-scene-readiness';
 import { createShaderWarmup, hiddenEffectTargets } from './world-shader-warmup';
 import {
@@ -166,9 +166,8 @@ async function assembleWorld(
       : new ChibiCharacterController(scene, spawn, groundProbe);
     local = await loadHeroAndNature({ options, scene, kit, shadows, ground, gate, deps });
     shadows.castTree(local.current().root);
-    const followCamera = createWorldFollowCamera(scene, options, layout, spawn);
-    followCamera.camera.maxZ = viewDistancesFor(options).cameraMaxZ;
-    if (ground.trunksNear) followCamera.useTrunks(ground.trunksNear);
+    const maxZ = viewDistancesFor(options).cameraMaxZ;
+    const followCamera = setupWorldFollowCamera(scene, options, layout, spawn, ground, maxZ);
     worldLook = applyWorldLook(scene, followCamera.camera, options.tier);
     followCamera.resetBehind(0);
     heroXray = createHeroXray(scene);

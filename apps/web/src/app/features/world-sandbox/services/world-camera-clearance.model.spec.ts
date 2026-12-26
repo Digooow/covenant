@@ -11,8 +11,12 @@ import {
   type OrbitZoomState,
   TRUNK_CLEARANCE,
   type TrunkReader,
+  createOrbitClearanceCache,
+  invalidateOrbitClearance,
   radiusClearingGround,
   radiusClearingTrunks,
+  recordOrbitClearance,
+  shouldRefreshOrbitClearance,
   trackUserZoom,
 } from './world-camera-clearance.model';
 
@@ -141,6 +145,21 @@ describe('World camera ground clearance', () => {
       expect(camera.radius).toBeLessThan(3.5);
       clearOrbitFromGround(camera, zoom, pose, FLAT);
       expect(camera.radius).toBeCloseTo(9);
+    });
+  });
+
+  describe('orbit clearance cache', () => {
+    it('skips redundant ground probes when pose is unchanged and refreshes on move or invalidation', () => {
+      const cache = createOrbitClearanceCache();
+      const target = { x: 1, y: 2, z: 3 };
+      expect(shouldRefreshOrbitClearance(cache, target, 0.5, 1, 9)).toBe(true);
+      recordOrbitClearance(cache, target, 0.5, 1, 9);
+      expect(shouldRefreshOrbitClearance(cache, target, 0.5, 1, 9)).toBe(false);
+      expect(shouldRefreshOrbitClearance(cache, { x: 1.0005, y: 2, z: 3 }, 0.5, 1, 9)).toBe(false);
+      expect(shouldRefreshOrbitClearance(cache, { x: 1.01, y: 2, z: 3 }, 0.5, 1, 9)).toBe(true);
+      expect(shouldRefreshOrbitClearance(cache, target, 0.51, 1, 9)).toBe(true);
+      invalidateOrbitClearance(cache);
+      expect(shouldRefreshOrbitClearance(cache, target, 0.5, 1, 9)).toBe(true);
     });
   });
 });

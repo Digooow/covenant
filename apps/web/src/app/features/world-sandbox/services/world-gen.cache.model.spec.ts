@@ -62,13 +62,9 @@ function mapStore() {
 }
 
 describe('world gen cache', () => {
-  it('keys chunks and far tiles, with the open mask, and leaves grass out', () => {
+  it('keys chunks and skips far tiles and grass', () => {
     expect(worldGenCacheKey(chunk)).toBe(`chunk|${DEFAULT_WORLD_MAP_ID}|3,-2`);
-    const a = worldGenCacheKey(far([1, 0, 1, 1]));
-    expect(a).toContain('far|');
-    expect(a).toContain('16x64|1,2|3:');
-    expect(worldGenCacheKey(far([1, 1, 0, 1]))).not.toBe(a);
-    expect(worldGenCacheKey(far([1, 0, 1, 1]))).toBe(a);
+    expect(worldGenCacheKey(far([1, 0, 1, 1]))).toBeNull();
     expect(worldGenCacheKey(grass)).toBeNull();
   });
 

@@ -16,20 +16,18 @@ export const WORLD_PREFETCH = {
   /** Pedidos antecipados no worker ao mesmo tempo (o raio normal sempre vem antes na fila). */
   MAX_PENDING: 32,
   /** Folga de resultados guardados além da faixa na memória (os mais antigos saem primeiro). */
-  CACHE_SLACK: 64,
+  CACHE_SLACK: 16,
   /** Prioridade bem atrás do raio normal, do terreno distante e da grama. */
   PRIORITY_BASE: 10_000,
   /**
-   * Região gerada além do raio da tela, no máximo o próprio raio: com o raio 8 do detalhe
-   * máximo (Ultra), 33 × 33 pedaços (~2,2 × 2 km); no Lite (raio 2), 9 × 9 pedaços. Fica no
-   * disco do navegador (cache dos workers), não na memória.
+   * Região extra pré-gerada além do raio da tela (MEL-82): contida em 2 pedaços para não
+   * disparar centenas de gerações e escritas no IndexedDB andando.
    */
-  REGION_EXTRA_CHUNKS: 8,
+  REGION_EXTRA_CHUNKS: 2,
   /**
    * Faixa logo além do raio da tela que fica pronta na memória, para montar sem esperar.
-   * A região inteira na memória somava ~350 MB e a aba chegava a 3,4 GB no teste local.
    */
-  MEMORY_EXTRA_CHUNKS: 3,
+  MEMORY_EXTRA_CHUNKS: 1,
 } as const;
 
 interface PendingPrefetch {
@@ -129,7 +127,8 @@ export function receivePrefetched(
     key,
     surface: result.surface,
     heightField: result.heightField,
-    scenery: result.scenery,
+    ...(result.packedScenery ? { packedScenery: result.packedScenery } : {}),
+    scenery: result.scenery ?? [],
   };
   if (state.loaded.has(id)) return;
   // Chegou depois de o pedaço entrar no raio: vai direto para a fila de montagem.

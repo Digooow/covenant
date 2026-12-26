@@ -2,11 +2,13 @@ import { AssetContainer } from '@babylonjs/core/assetContainer';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import {
   NATURE_KIT_CATALOG,
+  disposeNatureKit,
   loadNatureKit,
   natureModelUrl,
   natureWarmTargets,
@@ -268,6 +270,39 @@ describe('Nature kit', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(calls).toBeGreaterThan(1);
     expect(scene.meshes.filter((mesh) => !mesh.isDisposed())).toHaveLength(0);
+    dispose();
+  });
+
+  it('deduplicates perto/meio LOD textures and disposes shared textures safely', async () => {
+    const { scene, dispose } = createTestScene();
+    const createdTex: Texture[] = [];
+    const kit = await loadNatureKit(
+      scene,
+      'ultra',
+      (url) => {
+        const container = fakeContainer(scene, 'arvore_pintada');
+        const crown = container.meshes[1];
+        if (crown?.material instanceof PBRMaterial) {
+          const tex = new Texture(null, scene);
+          tex.name = url;
+          createdTex.push(tex);
+          crown.material.albedoTexture = tex;
+        }
+        return Promise.resolve(container);
+      },
+      true,
+    );
+    const pertoMat = (first(kit.close?.tree ?? []).material as MultiMaterial)
+      .subMaterials[1] as ShaderMaterial;
+    const meioMat = (first(kit.tree).material as MultiMaterial).subMaterials[1] as ShaderMaterial;
+    const pertoTex = Reflect.get(pertoMat, '_textures')?.['leafTexture'];
+    const meioTex = Reflect.get(meioMat, '_textures')?.['leafTexture'];
+    expect(pertoTex).toBeDefined();
+    expect(meioTex).toBe(pertoTex);
+    disposeNatureKit(kit);
+    expect(
+      createdTex.every((tex) => tex.getInternalTexture() === null || tex.isReady() === false),
+    ).toBe(true);
     dispose();
   });
 });

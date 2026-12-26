@@ -33,9 +33,9 @@ export const WORLD_VIEW_WATCH = {
   CHECK_EVERY_FRAMES: 6,
   /**
    * Defeito precisa durar isto para abrir o carregamento: um pedaço que chega no
-   * quadro seguinte não pisca a tela, um buraco que fica, sim.
+   * streaming normal não pisca a tela; só um buraco persistente de fato segura o jogo.
    */
-  DEFECT_GRACE_MS: 300,
+  DEFECT_GRACE_MS: 1_200,
   /** Depois de um carregamento que soltou sem terminar, a vigia descansa (não prende em laço). */
   AFTER_GIVE_UP_MS: 30_000,
 } as const;
@@ -124,16 +124,13 @@ export function holdIfOutrun(parts: WorldFrameParts, flying: boolean, nowMs: num
   if (parts.ground.isAreaLoaded?.(x, z) === false) load.gate.hold('viagem', nowMs);
 }
 
-/** Tudo que está na tela pronto: pedaços, natureza, terreno distante, grama e (andando) chão firme. */
+/** Tudo que está na tela pronto: andando a pé só exige chão firme/terreno/sem buraco; voando exige tudo. */
 export function isViewClear(ground: WorldGroundReadiness, flying: boolean): boolean {
-  return (
-    isDone(ground.terrain) &&
-    (flying || isDone(ground.colliders)) &&
-    // Andando, só buraco no terreno distante conta; voando alto, troca de tile também aparece.
-    (flying ? ground.horizon : (ground.horizonWhole ?? ground.horizon)) &&
-    ground.sceneryPending === 0 &&
-    isDone(ground.grass)
-  );
+  if (!isDone(ground.terrain)) return false;
+  if (!flying) {
+    return isDone(ground.colliders) && (ground.horizonWhole ?? ground.horizon);
+  }
+  return ground.horizon && ground.sceneryPending === 0 && isDone(ground.grass);
 }
 
 /**

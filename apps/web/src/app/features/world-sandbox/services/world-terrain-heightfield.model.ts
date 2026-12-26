@@ -197,3 +197,31 @@ export function buildTerrainSurfaceWithHeightField(
     heightField: packChunkHeightField(heights, spec),
   };
 }
+
+/**
+ * Amostragem bilinear O(1) do `ChunkHeightField` já gerado (eixo Z invertido conforme `packChunkHeightField`).
+ * Retorna `null` fora dos limites do chunk para o chamador cair em `sampleSurfaceHeight`.
+ */
+export function sampleChunkHeightField(hf: ChunkHeightField, x: number, z: number): number | null {
+  if (x < hf.originX || x > hf.originX + hf.sizeX || z < hf.originZ || z > hf.originZ + hf.sizeZ) {
+    return null;
+  }
+  const samples = hf.samples;
+  if (samples < 2 || hf.heights.length < samples * samples) return null;
+  const maxStep = samples - 1;
+  const fx = ((x - hf.originX) / hf.sizeX) * maxStep;
+  const fz = ((z - hf.originZ) / hf.sizeZ) * maxStep;
+  const x0 = Math.min(samples - 2, Math.max(0, Math.floor(fx)));
+  const z0 = Math.min(samples - 2, Math.max(0, Math.floor(fz)));
+  const ux = fx - x0;
+  const vz = fz - z0;
+  const r0 = (samples - 1 - z0) * samples;
+  const r1 = (samples - 1 - (z0 + 1)) * samples;
+  const h00 = hf.heights[r0 + x0] ?? 0;
+  const h10 = hf.heights[r0 + x0 + 1] ?? h00;
+  const h01 = hf.heights[r1 + x0] ?? h00;
+  const h11 = hf.heights[r1 + x0 + 1] ?? h10;
+  const top = h00 + (h10 - h00) * ux;
+  const bottom = h01 + (h11 - h01) * ux;
+  return top + (bottom - top) * vz;
+}

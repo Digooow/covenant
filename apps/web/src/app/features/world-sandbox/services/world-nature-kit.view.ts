@@ -21,7 +21,7 @@ import {
 import { attachPlanetCurvature } from './world-curvature.model';
 import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
-import { closeTextureScaleFor, shrinkTextures } from './world-texture-shrink';
+import { shrinkTextures, textureScaleForModel } from './world-texture-shrink';
 import { attachPlantBend } from './world-plant-bend.plugin';
 import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
 import {
@@ -42,6 +42,7 @@ import {
 import { buildProceduralTreeTemplate } from './world-tree-procedural.view';
 import {
   type NatureKit,
+  deduplicateNatureLodTextures,
   disposeReplacedMaterials,
   disposeUniqueMeshes,
   firstRejection,
@@ -267,7 +268,7 @@ export async function loadNatureKit(
           await loadTemplate(scene, model, [
             fileTier,
             loadContainer,
-            closeTextureScaleFor(tier, fileTier),
+            textureScaleForModel(tier, fileTier, model.heightM),
           ]),
         ),
       ),
@@ -276,6 +277,9 @@ export async function loadNatureKit(
   if (failure) {
     for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
+  }
+  if (byDetail.perto !== byDetail.meio) {
+    deduplicateNatureLodTextures(loaded.get(byDetail.perto), loaded.get(byDetail.meio));
   }
   cards.addTo(scene, loaded);
   const treeTiers = [...new Set([byDetail.perto, byDetail.meio, byDetail.longe])];

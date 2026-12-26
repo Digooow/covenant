@@ -28,6 +28,7 @@ import { buildSpawnPlaza } from './world-plaza.view';
 import { WORLD_STATIC_BODY, buildSceneryColliders } from './world-scenery-colliders';
 import { footprintLookupFor } from './world-scenery-footprint.view';
 import { type SceneryPlacement, generateChunkScenery } from './world-scenery.model';
+import { type PackedScenery, unpackScenery } from './world-scenery-pack.model';
 import type { SceneryTemplates, ShadowCaster, ShadowRemover } from './world-scenery.view';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
 import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
@@ -65,6 +66,7 @@ export interface ReadyChunkPayload {
   readonly surface: TerrainSurface;
   readonly heightField: ChunkHeightField;
   readonly scenery: readonly SceneryPlacement[];
+  readonly packedScenery?: PackedScenery;
 }
 
 function createHeightFieldCollider(scene: Scene, hf: ChunkHeightField): IDisposable[] {
@@ -143,15 +145,13 @@ export function assembleChunkOnMainThread(
     const plaza = plazaOrigin
       ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast, context.removeShadow)
       : [];
-    batcher.setChunk(payload.id, payload.key, payload.scenery, options.near);
+    const placements = payload.packedScenery
+      ? unpackScenery(payload.packedScenery)
+      : payload.scenery;
+    batcher.setChunk(payload.id, payload.key, placements, options.near);
     let colliders: IDisposable[] = [];
     if (options.near && options.attachNow) {
-      const attached = attachChunkColliders(
-        context,
-        payload.key,
-        payload.heightField,
-        payload.scenery,
-      );
+      const attached = attachChunkColliders(context, payload.key, payload.heightField, placements);
       colliders = attached.colliders;
       colliderMs = attached.colliderMs;
     }
@@ -159,7 +159,7 @@ export function assembleChunkOnMainThread(
       key: payload.key,
       ground: [...plaza, mesh],
       heightField: payload.heightField,
-      placements: payload.scenery,
+      placements,
       colliders,
       nearActive: options.near && options.attachNow,
       hasSceneryColliders: options.near && options.attachNow,

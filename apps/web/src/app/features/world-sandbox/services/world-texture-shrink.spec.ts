@@ -3,9 +3,11 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
 import {
   LITE_CLOSE_TEXTURE_SCALE,
+  MICRO_PROP_MAX_HEIGHT_M,
   type ShrinkDecoder,
   closeTextureScaleFor,
   shrinkTextures,
+  textureScaleForModel,
 } from './world-texture-shrink';
 
 const SIZE_PX = 1024;
@@ -40,6 +42,15 @@ describe('Texture shrink for the Lite close-up models', () => {
     expect(closeTextureScaleFor('lite', 'lite')).toBe(1);
     expect(closeTextureScaleFor('balanced', 'ultra')).toBe(1);
     expect(closeTextureScaleFor('ultra', 'ultra')).toBe(1);
+  });
+
+  it('shrinks micro-prop textures (<= 2 m) even on balanced and ultra tiers', () => {
+    expect(textureScaleForModel('ultra', 'ultra', MICRO_PROP_MAX_HEIGHT_M)).toBe(
+      LITE_CLOSE_TEXTURE_SCALE,
+    );
+    expect(textureScaleForModel('balanced', 'lite', 0.8)).toBe(LITE_CLOSE_TEXTURE_SCALE);
+    expect(textureScaleForModel('ultra', 'ultra', 12)).toBe(1);
+    expect(textureScaleForModel('lite', 'ultra', 12)).toBe(LITE_CLOSE_TEXTURE_SCALE);
   });
 
   it('reloads each texture from its own image at half the size', async () => {

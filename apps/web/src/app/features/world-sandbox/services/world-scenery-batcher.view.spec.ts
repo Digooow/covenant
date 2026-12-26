@@ -162,4 +162,67 @@ describe('world-scenery-batcher.view', () => {
     scene.dispose();
     engine.dispose();
   });
+
+  it('builds new structural chunks before cosmetic refocus LOD updates', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const close = CreateBox('close-tree-prio', { height: 10 }, scene);
+    const meio = CreateBox('meio-tree-prio', { height: 10 }, scene);
+    const far = CreateBox('far-tree-prio', { height: 10 }, scene);
+    const nature: NatureKit = {
+      ...kitGroup(meio),
+      close: kitGroup(close),
+      lod: kitGroup(far),
+      meioMaxRing: 1,
+      fullDetail: true,
+    };
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature,
+    });
+    const tree: SceneryPlacement = { ...ROCK, kind: 'tree', x: 60, z: 0 };
+    batcher.setChunk('0:0', { cx: 0, cz: 0 }, [tree], true);
+    batcher.setFocus(0, 0);
+    batcher.flush(8);
+    // Dispara refocus na região já desenhada (árvore em x=60 cruza perto->meio ao andar).
+    batcher.setFocus(20, 0);
+    expect(batcher.pendingCount()).toBe(0);
+    // Novo chunk estrutural entra e deve ser desenhado antes do refocus.
+    batcher.setChunk('9:9', { cx: 9, cz: 9 }, [{ ...ROCK, x: 700, z: 0 }], false);
+    expect(batcher.pendingCount()).toBe(1);
+    expect(batcher.flush(1)).toBe(1);
+    expect(batcher.isChunkDrawn('9:9')).toBe(true);
+    expect(batcher.pendingCount()).toBe(0);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('culls distant micro-props beyond 140 m while keeping trees rendered', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const batcher = createWorldSceneryBatcher({
+      scene,
+      templates: createSceneryTemplates(scene),
+      cast: () => undefined,
+      nature: null,
+    });
+    batcher.setFocus(0, 0);
+    batcher.setChunk(
+      '4:0',
+      { cx: 4, cz: 0 },
+      [
+        { ...ROCK, kind: 'pebbles', x: 200, z: 0 },
+        { ...ROCK, kind: 'flowers', x: 200, z: 10 },
+        { ...ROCK, kind: 'tree', x: 200, z: 20 },
+      ],
+      false,
+    );
+    batcher.flush(8);
+    // Só a árvore (tronco + copa nos primitivos) entra além de 140 m.
+    expect(drawnRocks(scene)).toBe(2);
+    scene.dispose();
+    engine.dispose();
+  });
 });

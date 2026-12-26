@@ -151,3 +151,71 @@ export function radiusClearingTrunks(
   );
   return Math.max(minRadiusM, nearest);
 }
+
+const CLEARANCE_EPS = 1e-3;
+
+export interface OrbitClearanceCache {
+  valid: boolean;
+  tx: number;
+  ty: number;
+  tz: number;
+  alpha: number;
+  beta: number;
+  radius: number;
+}
+
+export function createOrbitClearanceCache(): OrbitClearanceCache {
+  return { valid: false, tx: 0, ty: 0, tz: 0, alpha: 0, beta: 0, radius: 0 };
+}
+
+export function invalidateOrbitClearance(cache: OrbitClearanceCache): void {
+  cache.valid = false;
+}
+
+export function recordOrbitClearance(
+  cache: OrbitClearanceCache,
+  target: OrbitPose['target'],
+  alpha: number,
+  beta: number,
+  radius: number,
+): void {
+  cache.valid = true;
+  cache.tx = target.x;
+  cache.ty = target.y;
+  cache.tz = target.z;
+  cache.alpha = alpha;
+  cache.beta = beta;
+  cache.radius = radius;
+}
+
+export function shouldRefreshOrbitClearance(
+  cache: OrbitClearanceCache,
+  target: OrbitPose['target'],
+  alpha: number,
+  beta: number,
+  radius: number,
+): boolean {
+  if (!cache.valid) return true;
+  return (
+    Math.abs(target.x - cache.tx) > CLEARANCE_EPS ||
+    Math.abs(target.y - cache.ty) > CLEARANCE_EPS ||
+    Math.abs(target.z - cache.tz) > CLEARANCE_EPS ||
+    Math.abs(alpha - cache.alpha) > CLEARANCE_EPS ||
+    Math.abs(beta - cache.beta) > CLEARANCE_EPS ||
+    Math.abs(radius - cache.radius) > CLEARANCE_EPS
+  );
+}
+
+/** Mantém o estado mutável de zoom/pose/cache da câmera orbital sem inflar `chibi-follow-camera.ts`. */
+export function createOrbitFollowScratch(
+  target: OrbitPose['target'],
+  alpha: number,
+  beta: number,
+  radius: number,
+) {
+  return {
+    pose: { alpha, beta, radius, target },
+    zoom: { desiredRadius: radius, appliedRadius: radius } as OrbitZoomState,
+    clearanceCache: createOrbitClearanceCache(),
+  };
+}

@@ -54,12 +54,12 @@ export const WORLD_VIEW_PROFILES: Readonly<Record<HardwareTier, WorldViewProfile
   },
 };
 
-/** Detalhe máximo: células de ~9 m perto, ~17 m no meio e ~35 m no macro, até ~23 km. */
+/** Detalhe máximo (MEL-84): células otimizadas mantendo cobertura contínua até ~23 km e planeta 69 km. */
 export const WORLD_FULL_VIEW_PROFILE: WorldViewProfile = {
   levels: [
     { tileChunks: 4, cells: 32, radiusTiles: 4 },
-    { tileChunks: 16, cells: 64, radiusTiles: 3 },
-    { tileChunks: 48, cells: 96, radiusTiles: 6 },
+    { tileChunks: 16, cells: 48, radiusTiles: 3 },
+    { tileChunks: 48, cells: 48, radiusTiles: 4 },
     { ...PLANET_LEVEL, cells: 48 },
   ],
 };

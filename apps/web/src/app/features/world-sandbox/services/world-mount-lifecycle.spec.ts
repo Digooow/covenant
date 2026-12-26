@@ -10,6 +10,7 @@ import {
   createMountCleanupHandles,
   createWorldEngine,
   disposeWorldMountResources,
+  watchWebGlContextLost,
 } from './world-mount-lifecycle';
 import type { WorldPerfProbe } from './world-perf-probe';
 
@@ -72,6 +73,22 @@ function frameAt(x: number, z: number): LocalAvatarFrame {
   };
 }
 
+describe('watchWebGlContextLost', () => {
+  it('tells the page when the WebGL context is lost and stops listening once the engine goes', () => {
+    const engine = new NullEngine();
+    const canvas = document.createElement('canvas');
+    const onLost = vi.fn();
+    watchWebGlContextLost(engine, canvas, onLost);
+    const event = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(event);
+    expect(onLost).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+    engine.dispose();
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    expect(onLost).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('createWorldEngine', () => {
   const canvas = {} as HTMLCanvasElement;
 
@@ -84,6 +101,7 @@ describe('createWorldEngine', () => {
         powerPreference: 'high-performance',
         audioEngine: false,
         stencil: false,
+        doNotHandleContextLost: true,
       });
     } finally {
       rec.cleanup();

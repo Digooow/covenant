@@ -146,17 +146,30 @@ describe('world-strata-ecology (MEL-45 + MEL-73 unified top-down flora)', () => 
       biome: 'floresta',
     });
 
-    const start = performance.now();
-    const res = generateChunkFloraStrata({
+    // Mediana de 7 execuções aquecidas evita flake de agendamento sob carga paralela no CI
+    const samplesMs: number[] = [];
+    let res = generateChunkFloraStrata({
       seed: 9001,
       originX: 128,
       originZ: -64,
       sizeM: 69,
       biome: 'floresta',
     });
-    const elapsedMs = performance.now() - start;
+    for (let run = 0; run < 7; run += 1) {
+      const start = performance.now();
+      res = generateChunkFloraStrata({
+        seed: 9001,
+        originX: 128 + run * 64,
+        originZ: -64,
+        sizeM: 69,
+        biome: 'floresta',
+      });
+      samplesMs.push(performance.now() - start);
+    }
+    samplesMs.sort((a, b) => a - b);
+    const medianMs = samplesMs[Math.trunc(samplesMs.length / 2)] ?? Number.POSITIVE_INFINITY;
 
     expect(res.instances.length).toBeGreaterThan(20);
-    expect(elapsedMs).toBeLessThan(8);
+    expect(medianMs).toBeLessThan(8);
   });
 });

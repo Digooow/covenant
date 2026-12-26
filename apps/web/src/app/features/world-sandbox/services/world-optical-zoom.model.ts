@@ -76,7 +76,8 @@ export function fovRadForZoom(baseFovRad: number, zoomFactor: number): number {
 }
 
 export function nextOpticalZoomFactor(currentFactor: number): number {
-  const index = OPTICAL_ZOOM.LEVELS.findIndex((level) => level === currentFactor);
+  const levels: readonly number[] = OPTICAL_ZOOM.LEVELS;
+  const index = levels.indexOf(currentFactor);
   const nextIndex = (index + 1) % OPTICAL_ZOOM.LEVELS.length;
   return OPTICAL_ZOOM.LEVELS[nextIndex] ?? OPTICAL_ZOOM.DEFAULT_FACTOR;
 }

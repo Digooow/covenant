@@ -37,7 +37,7 @@ import { RedisService } from '../../infra/redis.service';
 const MS_PER_SECOND = 1000;
 const MIN_STATE_TTL_SEC = 7 * 24 * 60 * 60;
 const STATE_TTL_GRACE_SEC = 24 * 60 * 60;
-const UINT32_SCALE = 0x1_0000_0000;
+const UINT32_SCALE = 4_294_967_296;
 const RARITY_HMAC_PURPOSE = 'gather-rarity-v1';
 const TOOL_BONUS_PER_TIER = 3;
 

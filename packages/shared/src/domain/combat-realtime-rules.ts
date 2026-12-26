@@ -225,7 +225,7 @@ export interface WorldCreatureCamp {
   readonly creatures: readonly WorldCampCreatureSpawn[];
 }
 
-const UINT32_SCALE = 0x1_0000_0000;
+const UINT32_SCALE = 4_294_967_296;
 const TAU = Math.PI * 2;
 const CAMP_SPREAD_M = 2.6;
 const CAMP_ARCHETYPES: readonly WorldCreatureArchetypeId[] = [

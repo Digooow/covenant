@@ -1,7 +1,7 @@
 import type { HydrologyGrid } from './world-hydrology';
 
 export const HYDROLOGY_CODEC = {
-  MAGIC: 0x4856_4f43, // 'COVH' little-endian (0x43, 0x4f, 0x56, 0x48)
+  MAGIC: 0x48564f43, // 'COVH' little-endian (0x43, 0x4f, 0x56, 0x48)
   VERSION: 1,
   FLAG_PERIODIC: 1,
   HEADER_BYTES: 36,
@@ -9,7 +9,7 @@ export const HYDROLOGY_CODEC = {
   ORIGIN_BYTES: 16,
   BYTES_PER_CELL_ARRAYS: 48,
   LIST_COUNT: 4,
-  UINT32_MAX: 0xffff_ffff,
+  UINT32_MAX: 0xffffffff,
   FNV_OFFSET: 2_166_136_261,
   FNV_PRIME: 16_777_619,
 } as const;

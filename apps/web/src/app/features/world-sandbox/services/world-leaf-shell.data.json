@@ -1,0 +1,41 @@
+{
+  "atlas": "/assets/game/textures/env/tex_env_folhagem_atlas.webp",
+  "cells": {
+    "folhaLarga": [0, 1],
+    "carvalho": [2, 3],
+    "miuda": [4, 5],
+    "agulha": [6, 7],
+    "cincoPetalas": [8, 9],
+    "trombeta": [10, 11],
+    "pendente": [12, 13],
+    "flamboyant": [14, 15]
+  },
+  "tiers": {
+    "ultra": { "count": 1, "size": 1 },
+    "balanced": { "count": 0.65, "size": 1.2 },
+    "lite": { "count": 0.55, "size": 1.4 },
+    "far": { "count": 0.26, "size": 2.1 }
+  },
+  "models": {
+    "env_arvore_flamboyant": ["miuda", "flamboyant", 1700, 1.5, 0.35, 0.3, 220],
+    "env_arvore_flamboyant-b": ["miuda", "flamboyant", 1700, 1.5, 0.35, 0.3, 220],
+    "env_arvore_jacaranda-a": ["miuda", "trombeta", 1900, 1.6, 0.35, 0.3, 300],
+    "env_arvore_jacaranda-c": ["miuda", "trombeta", 1800, 1.5, 0.35, 0.3, 280],
+    "env_arvore_ipe-amarelo-b": ["folhaLarga", "trombeta", 2100, 1.4, 0.4, 0.3, 320],
+    "env_arvore_cerejeira-florida": ["folhaLarga", "cincoPetalas", 1600, 1.1, 0.35, 0.25, 260],
+    "env_arvore_glicinia": ["folhaLarga", "pendente", 1500, 1.2, 0.2, 0.25, 200],
+    "env_arvore_carvalho-anciao": ["carvalho", "cincoPetalas", 2200, 1.8, 0.35, 0.3, 160],
+    "env_arvore_pinheiro": ["agulha", "agulha", 1500, 1.6, 0.2, 0.1, 120]
+  },
+  "rules": {
+    "jitter": 0.3,
+    "push": 0.2,
+    "spin": 1,
+    "hangSpin": 0.06,
+    "trunkClear": 0.05,
+    "litterReachM": 2.2,
+    "litterLiftM": 0.1,
+    "litterSize": 0.55,
+    "roundShare": 0.45
+  }
+}

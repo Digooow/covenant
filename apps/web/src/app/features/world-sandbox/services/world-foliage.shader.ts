@@ -5,6 +5,7 @@ import { WORLD_WIND_HEIGHT } from '@covenant/shared';
 import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP } from './world-curvature.model';
 import foliageShaders from './world-foliage-shaders.data.json';
+import { LEAF_SHELL_RULES } from './world-leaf-shell.model';
 import { GRASS_WIND } from './world-wind.model';
 
 export const PAINTED_TREE_LOOK = {
@@ -27,7 +28,8 @@ const FOLIAGE_VERTEX = foliageShaders.vertex
   .replace('__GRASS_MAX_TIP_BEND__', glslFloat(GRASS_WIND.MAX_TIP_BEND_M))
   .replace('__TREE_BASE_FREQ_HZ__', glslFloat(WORLD_WIND_HEIGHT.TREE_BASE_FREQ_HZ))
   .replace('__TREE_REF_HEIGHT_M__', glslFloat(WORLD_WIND_HEIGHT.TREE_REF_HEIGHT_M))
-  .replace('__TREE_SWAY_SHARE__', glslFloat(WORLD_WIND_HEIGHT.TREE_SWAY_SHARE));
+  .replace('__TREE_SWAY_SHARE__', glslFloat(WORLD_WIND_HEIGHT.TREE_SWAY_SHARE))
+  .replace('__SHELL_LITTER_SIZE__', glslFloat(LEAF_SHELL_RULES.litterSize));
 /**
  * Linha câmera → personagem: só as folhas no caminho ficam vazadas em pontilhado (parte fica),
  * nada some com a câmera acima da copa e as folhas coladas na lente abrem.

@@ -12,6 +12,7 @@ import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { DracoCompression } from '@babylonjs/core/Meshes/Compression/dracoCompression';
 import { DracoDecoder } from '@babylonjs/core/Meshes/Compression/dracoDecoder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { KhronosTextureContainer2 } from '@babylonjs/core/Misc/khronosTextureContainer2';
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
 import stageShaders from './babylon-stage-shaders.data.json';
@@ -23,6 +24,7 @@ export interface StageHologramPalette {
 }
 
 let dracoConfigured = false;
+let ktx2Configured = false;
 
 const BEAM_VERTEX_SHADER = stageShaders.beamVertex.join('\n');
 
@@ -36,6 +38,24 @@ export function ensureSelfHostedDraco(): void {
   };
   DracoDecoder.DefaultConfiguration = { ...DracoDecoder.DefaultConfiguration, ...decoderConfig };
   DracoCompression.Configuration = { decoder: { ...decoderConfig } };
+}
+
+/** Auto-hospeda o decoder e os transcoders `.ktx2` / Basis Universal (zero CDN externo). */
+export function ensureSelfHostedKtx2(): void {
+  if (ktx2Configured) return;
+  ktx2Configured = true;
+  KhronosTextureContainer2.URLConfig = {
+    jsDecoderModule: '/assets/ktx2/babylon.ktx2Decoder.js',
+    wasmUASTCToASTC: '/assets/ktx2/uastc_astc.wasm',
+    wasmUASTCToBC7: '/assets/ktx2/uastc_bc7.wasm',
+    wasmUASTCToRGBA_UNORM: '/assets/ktx2/uastc_rgba8_unorm_v2.wasm',
+    wasmUASTCToRGBA_SRGB: '/assets/ktx2/uastc_rgba8_srgb_v2.wasm',
+    wasmUASTCToR8_UNORM: '/assets/ktx2/uastc_r8_unorm.wasm',
+    wasmUASTCToRG8_UNORM: '/assets/ktx2/uastc_rg8_unorm.wasm',
+    jsMSCTranscoder: '/assets/ktx2/msc_basis_transcoder.js',
+    wasmMSCTranscoder: '/assets/ktx2/msc_basis_transcoder.wasm',
+    wasmZSTDDecoder: '/assets/ktx2/zstddec.wasm',
+  };
 }
 
 export function color3FromHexInt(hex: number): Color3 {

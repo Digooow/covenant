@@ -1,5 +1,7 @@
 import { Constants } from '@babylonjs/core/Engines/constants';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Matrix, Vector2, type Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -132,13 +134,24 @@ export function skyStarsFor(tier: HardwareTier): readonly SkyStar[] {
   return [...skyStarCatalog(), ...milkyWayStars(SKY_STARS.MILKY_WAY_COUNT[tier])];
 }
 
+function registerStarShaders(isWebGpu: boolean): void {
+  const store = isWebGpu ? ShaderStore.ShadersStoreWGSL : Effect.ShadersStore;
+  store[`${SKY_STARS.SHADER}VertexShader`] ??= (
+    isWebGpu ? skyShaders.starsVertexWgsl : skyShaders.starsVertex
+  ).join('\n');
+  store[`${SKY_STARS.SHADER}FragmentShader`] ??= (
+    isWebGpu ? skyShaders.starsFragmentWgsl : skyShaders.starsFragment
+  ).join('\n');
+}
+
 export function createWorldSkyStars(
   scene: Scene,
   radiusM: number,
   tier: HardwareTier,
 ): WorldSkyStars {
-  Effect.ShadersStore[`${SKY_STARS.SHADER}VertexShader`] ??= skyShaders.starsVertex.join('\n');
-  Effect.ShadersStore[`${SKY_STARS.SHADER}FragmentShader`] ??= skyShaders.starsFragment.join('\n');
+  const engine = scene.getEngine();
+  const isWebGpu = engine.isWebGPU;
+  registerStarShaders(isWebGpu);
   const material = new ShaderMaterial('world-sky-stars-mat', scene, SKY_STARS.SHADER, {
     attributes: ['position', 'color', 'uv'],
     uniforms: [
@@ -153,6 +166,7 @@ export function createWorldSkyStars(
       'horizonY',
     ],
     needAlphaBlending: true,
+    shaderLanguage: isWebGpu ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
   });
   material.alphaMode = Constants.ALPHA_ADD;
   material.disableDepthWrite = true;
@@ -161,13 +175,13 @@ export function createWorldSkyStars(
   material.setFloat('pointScale', SKY_STARS.POINT_SCALE);
   const mesh = new Mesh('world-sky-stars', scene);
   starVertexData(skyStarsFor(tier)).applyToMesh(mesh);
+  mesh.geometry?.clearCachedData();
   mesh.material = material;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.alphaIndex = SKY_STARS.ORDER;
   const frameMatrix = Matrix.Identity();
   const screen = new Vector2(1, 1);
-  const engine = scene.getEngine();
   return {
     mesh,
     update: (frame) => {

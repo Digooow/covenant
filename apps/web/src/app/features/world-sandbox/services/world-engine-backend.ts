@@ -1,21 +1,23 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
-import { PBRBaseMaterial } from '@babylonjs/core/Materials/PBR/pbrBaseMaterial';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import { Tools } from '@babylonjs/core/Misc/tools';
 import type { HardwareTier } from '@covenant/shared';
 import { isAutomatedBrowser } from './world-full-detail.model';
 
 /**
  * Motor gráfico do mundo (pedido do Rodrigo, 2026-12-25: "pode colocar o webgpu no covenant").
- * Por enquanto o padrão é o WebGL2: no primeiro teste dele (Arc B580, Opera) o WebGPU deixou a
- * cena toda preta. `?motor=webgpu` liga o WebGPU para testar (com volta ao WebGL2 quando o
- * navegador ou a placa não têm, ou algo falha antes de tocar no canvas); `?motor=webgl2` força
- * o WebGL2. Quando o WebGPU estiver certo, `WEBGPU_BY_DEFAULT` passa a `true`.
+ * Por enquanto o padrão é o WebGL2 (`WEBGPU_BY_DEFAULT = false`): no primeiro teste (Arc B580,
+ * Opera) o `ForceGLSL` global deixou a cena preta. Com os plugins de material e estrelas em WGSL
+ * nativo (só o terreno usa `forceGLSL = true`), `?motor=webgpu` (ou `?renderer=webgpu`) liga o
+ * WebGPU com volta automática ao WebGL2; `?motor=webgl2` força o WebGL2.
  */
 export type WorldBackendChoice = 'auto' | 'webgpu' | 'webgl2';
 
-/** WebGPU sem precisar do `?motor=webgpu` (desligado até a tela preta ser resolvida). */
+/** WebGPU sem precisar do `?motor=webgpu` (avaliado após benchmark real no Chromium Arc B580). */
 export const WEBGPU_BY_DEFAULT = false;
+
+/** Chave opcional em `localStorage` para fixar o motor durante testes A/B. */
+export const RENDERER_PREFERENCE_STORAGE_KEY = 'covenant_renderer_pref';
 
 /**
  * Os shaders do jogo são GLSL; no WebGPU o Babylon converte cada um para WGSL com o glslang e o
@@ -44,9 +46,33 @@ export interface WorldEngineSettings {
   readonly powerPreference: 'high-performance' | 'default';
 }
 
-export function readWorldBackendChoice(search: string | undefined): WorldBackendChoice {
-  const motor = new URLSearchParams(search ?? '').get('motor')?.trim().toLowerCase();
-  return motor === 'webgpu' || motor === 'webgl2' ? motor : 'auto';
+function parseBackendChoice(value: string | null | undefined): WorldBackendChoice | null {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === 'webgpu' || normalized === 'webgl2' || normalized === 'auto') {
+    return normalized;
+  }
+  return null;
+}
+
+function readStoredBackendChoice(storage?: Pick<Storage, 'getItem'> | null): string | null {
+  try {
+    return storage?.getItem(RENDERER_PREFERENCE_STORAGE_KEY) ?? null;
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.debug(`[WorldEngine] Preferência de renderer indisponível (${reason}).`);
+    return null;
+  }
+}
+
+export function readWorldBackendChoice(
+  search: string | undefined,
+  storage: Pick<Storage, 'getItem'> | null = globalThis.localStorage ?? null,
+): WorldBackendChoice {
+  const params = new URLSearchParams(search ?? '');
+  const fromQuery =
+    parseBackendChoice(params.get('motor')) ?? parseBackendChoice(params.get('renderer'));
+  if (fromQuery) return fromQuery;
+  return parseBackendChoice(readStoredBackendChoice(storage)) ?? 'auto';
 }
 
 /** WebGPU quando pedido (ou ligado por padrão), com `navigator.gpu`, fora do navegador dos testes. */
@@ -103,36 +129,27 @@ async function loadShaderCompilers(): Promise<LoadedCompilers> {
   return { glslang, twgsl };
 }
 
-/**
- * Os plugins de material do mundo (névoa, curvatura, vento, revelação, chão) são GLSL. No WebGPU
- * o Babylon cria os materiais padrão em WGSL e recusa plugin GLSL, então os materiais padrão e os
- * do glTF seguem no GLSL convertido.
- */
-function keepMaterialsOnGlsl(): void {
-  StandardMaterial.ForceGLSL = true;
-  PBRBaseMaterial.ForceGLSL = true;
-}
-
 /** Cria o motor WebGPU, ou devolve null para o chamador usar o WebGL2. */
 export async function createWebGpuWorldEngine(
   canvas: HTMLCanvasElement,
   settings: WorldEngineSettings,
 ): Promise<AbstractEngine | null> {
+  let engine: WebGPUEngine | null = null;
   try {
     const [{ WebGPUEngine }, { WebGPUTintWASM }] = await Promise.all([
       import('@babylonjs/core/Engines/webgpuEngine'),
       import('@babylonjs/core/Engines/WebGPU/webgpuTintWASM'),
     ]);
     if (!(await WebGPUEngine.IsSupportedAsync)) return null;
-    // O GLSL do jogo lê texturas dentro de `if` (água, nuvens); o WGSL recusa isso por regra de
-    // uniformidade. O resultado na tela é o mesmo do WebGL2, então a checagem fica desligada.
+    // O GLSL do jogo lê texturas dentro de `if` (água, nuvens, terreno); o WGSL recusa isso por
+    // regra de uniformidade. O resultado na tela é o mesmo do WebGL2, então fica desligada.
     WebGPUTintWASM.DisableUniformityAnalysis = true;
     const compilers = await withTimeout(
       loadShaderCompilers(),
       WEBGPU_PREPARE_TIMEOUT_MS,
       'conversores do WebGPU',
     );
-    const engine = new WebGPUEngine(canvas, {
+    engine = new WebGPUEngine(canvas, {
       antialias: settings.antialias,
       stencil: false,
       audioEngine: false,
@@ -145,9 +162,9 @@ export async function createWebGpuWorldEngine(
       { glslang: Promise.resolve(compilers.glslang) },
       { twgsl: compilers.twgsl },
     );
-    keepMaterialsOnGlsl();
     return engine;
   } catch (error) {
+    engine?.dispose();
     const reason = error instanceof Error ? error.name : 'UnknownError';
     console.warn(`[WorldEngine] WebGPU indisponível, usando WebGL2 (${reason}).`);
     return null;

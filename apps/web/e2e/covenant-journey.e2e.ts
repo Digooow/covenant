@@ -398,7 +398,7 @@ test.describe('Covenant Real Browser E2E Journeys', () => {
     await page.keyboard.press('KeyM');
     const map = page.locator('dialog.atlas-map');
     await expect(map).toBeVisible();
-    await expect(map.locator('.atlas-map__marker--player')).toBeVisible();
+    await expect(map.locator('.atlas-map__arrow, .atlas-map__marker--player')).toBeVisible();
 
     const surface = map.locator('.atlas-map__surface');
     const box = await surface.boundingBox();

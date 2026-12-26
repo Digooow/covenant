@@ -260,6 +260,27 @@ Pacote estritamente **sem redução visual** (mesma geometria, texturas, sombras
 
 - _Nota (`P1`/`M1` em `--mode=quick` de 15 s):_ com `fpsCurrent` já acima das metas (`P1`: `38,8 FPS`, `gpuMs 7,76 ms`, `181` draws; `M1`: `54,3 FPS`, `gpuMs 10,8 ms`, `188` draws), os médias baixas do modo curto vêm do aquecimento inicial dos `10 km` de tiles sob throttling `3×`/`4×`. Próximo salto estrutural sem perda visual: **`MEL-28`** (`WebGPUEngine` + shaders WGSL + _compute culling_ + texturas `.ktx2` reduzindo `~69 MiB` de VRAM crua).
 
+### 7.8. WebGPU WGSL nativo, liberação de RAM CPU e infra `.ktx2` (`MEL-28` · 2026-12-26)
+
+Primeira entrega da direção GPU-first na Web ([`ADR-0001`](adr/0001-arquitetura-web-alto-desempenho.md)): removido o `ForceGLSL` global de [`world-engine-backend.ts`](../apps/web/src/app/features/world-sandbox/services/world-engine-backend.ts), migrados os 5 plugins (`AtmosphereFogPlugin`, `PlanetCurvaturePlugin`, `NatureRevealPlugin`, `PlantBendPlugin`, `PlantCardAlphaPlugin`) + `world-sky-stars.view.ts` para **WGSL nativo** (mantendo `new StandardMaterial(..., true)` apenas no terreno por `sampler2DArray`), liberadas cópias CPU pós-upload (`clearCachedData()` em estrelas, água radial, praça, cartazes e no kit após `prepareSceneryFootprints`), trocada a decodificação do terreno para 1 `ImageBitmap` por vez (`world-terrain-texture-array.ts`) e auto-hospedado o transcoder `@babylonjs/ktx2decoder@9.38.0` em `/assets/ktx2/`.
+
+Comparação real no Chromium (Intel Arc B580, `2026-12-25T15:00:00Z`, `1440×900`, `ultra` auto-detectado, mesmos **`396` draws**, **`20.230.481` triângulos** e **`168` tiles** de horizonte `longe 4:77/12/12 16:45/13/13 48:21/8/8 576:25/25/25`):
+
+| Métrica | `WebGL2` (`ANGLE D3D11`) | `WebGPU` (`xe-2hpg`, WGSL nativo) | Variação |
+| :-- | :--: | :--: | :--: |
+| FPS atual pós-carga | `51,0` | **`71,9`** | **`+41,0%`** |
+| Tempo GPU (`gpuMs`) | `19,19 ms` (`Gargalo: GPU`) | **`7,39 ms`** (`Gargalo: CPU`) | **`−61,5%` (2,6×)** |
+| CPU principal | `18,84 ms` | **`17,37 ms`** | **`−7,8%`** |
+| `p95` / `p99` acumulado | `25,2 / 64,7 ms` | `23,2 / 201,3 ms` | `p95` melhor; `p99` maior no arranque |
+| Quadros `>33 ms` / `>50 ms` | `25 / 13` | **`12 / 11`** | **`−52%` / `−15%`** |
+| Heap JS | `886,7 MB` | **`739,1 MB`** | **`−147,6 MB` (`−16,6%`)** |
+| VRAM est. geometria | `360,4 MB` | **`312,4 MB`** | **`−48,0 MB` (`−13,3%`)** |
+| Erros JS / WGSL / rede / overflow | `0 / n/a / 0 / false` | **`0 / 0 / 0 / false`** | Idêntico pixel a pixel |
+
+- **Mobile (`375×812`, `?motor=webgpu`, pré-medida):** `WebGPU · xe-2hpg` ativo, `40,5 FPS`, **`4,96 ms` GPU**, `259` draws, `13,17 M` tris, `0` erros JS/WGSL e `overflowX: false`.
+- **Decisão sobre `WEBGPU_BY_DEFAULT`:** mantido em **`false`** neste PR porque o `p99` acumulado do arranque (`201,3 ms` vs `64,7 ms`) e o `pior 5s` (`1175,9 ms` vs `820,1 ms`) ainda sofrem com a conversão inicial `glslang`→`twgsl` dos shaders GLSL remanescentes, e falta revalidar no Opera do responsável (onde o `ForceGLSL` global causava tela preta). `?motor=webgpu` já está 100% funcional, visualmente indistinguível do WebGL2 e `2,6×` mais rápido na GPU.
+- **Próximo passo (`MEL-28` Parte 2):** converter as camadas de terreno (`~555,6 MB` est. de texturas no `ultra`) e texturas de `.glb` para `.ktx2` (`UASTC`/`ETC1S`) usando o transcoder já auto-hospedado em `/assets/ktx2/`.
+
 ---
 
 ## 8. Orçamentos para crescer: gráficos melhores, mais jogadores, magias e monstros

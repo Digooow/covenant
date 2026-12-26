@@ -1,6 +1,7 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -71,6 +72,11 @@ describe('world-curvature.model', () => {
     expect(first?.getCustomCode('vertex')?.['CUSTOM_VERTEX_UPDATE_WORLDPOS']).toContain(
       'worldPos.y -=',
     );
+    expect(first?.isCompatible(ShaderLanguage.WGSL)).toBe(true);
+    expect(first?.getUniforms(ShaderLanguage.WGSL).vertex).toBeUndefined();
+    expect(
+      first?.getCustomCode('vertex', ShaderLanguage.WGSL)?.['CUSTOM_VERTEX_UPDATE_WORLDPOS'],
+    ).toContain(`uniforms.${PLANET_CURVE_UNIFORM}`);
     expect(first?.getCustomCode('fragment')).toBeNull();
     dispose();
   });

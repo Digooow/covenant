@@ -52,6 +52,7 @@ function isExcludedParityDir(rel) {
     rel.startsWith('apps/web/public/assets/draco') ||
     rel.startsWith('apps/web/public/assets/havok') ||
     rel.startsWith('apps/web/public/assets/babylon-webgpu') ||
+    rel.startsWith('apps/web/public/assets/ktx2') ||
     rel.startsWith('art-source') ||
     rel === 'docs/privado' ||
     rel.startsWith('docs/privado/') ||

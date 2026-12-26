@@ -212,3 +212,36 @@ test('Suite 9b — Herói Tripo Aventureiro A sem root motion horizontal e com l
     assert.ok(seamDist <= 0.01, `${anim.name} tem salto na emenda de loop (${seamDist} m)`);
   }
 });
+
+test('Suite 18 — Self-hosted WebGPU & KTX2 decoders (ADR-0001 / MEL-28): zero Babylon CDN URLs', () => {
+  const syncSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'sync-draco-assets.mjs'), 'utf8');
+  for (const token of [
+    'draco_decoder_gltf.wasm',
+    'HavokPhysics.wasm',
+    'babylon-webgpu',
+    'glslang.wasm',
+    'twgsl.wasm',
+    'babylon.ktx2Decoder.js',
+    'msc_basis_transcoder.wasm',
+    'zstddec.wasm',
+  ]) {
+    assert.ok(syncSrc.includes(token), `sync-draco-assets.mjs must self-host ${token}`);
+  }
+  const cdnFindings = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(abs);
+        continue;
+      }
+      if (!/\.(ts|js|mjs|html|scss)$/.test(entry.name)) continue;
+      const content = fs.readFileSync(abs, 'utf8');
+      if (content.includes('cdn.babylonjs.com') || content.includes('preview.babylonjs.com')) {
+        cdnFindings.push(path.relative(REPO_ROOT, abs));
+      }
+    }
+  };
+  walk(path.join(REPO_ROOT, 'apps', 'web', 'src'));
+  assert.deepEqual(cdnFindings, [], `External Babylon CDN references found: ${cdnFindings}`);
+});

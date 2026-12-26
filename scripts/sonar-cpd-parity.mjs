@@ -10,6 +10,7 @@ const DEFAULT_EXCLUDED_PREFIXES = [
   'apps/api/prisma/migrations/',
   'apps/web/public/assets/draco/',
   'apps/web/public/assets/babylon-webgpu/',
+  'apps/web/public/assets/ktx2/',
 ];
 const DEFAULT_EXCLUDED_SUFFIXES = ['.spec.ts', '.e2e-spec.ts'];
 const SOURCE_EXTENSION_REGEX = /\.(?:ts|js|mjs|cjs)$/;

@@ -126,7 +126,8 @@ function collectTargetFiles(relPath, out = []) {
     if (
       childRel.startsWith('apps/web/public/assets/draco/') ||
       childRel.startsWith('apps/web/public/assets/havok/') ||
-      childRel.startsWith('apps/web/public/assets/babylon-webgpu/')
+      childRel.startsWith('apps/web/public/assets/babylon-webgpu/') ||
+      childRel.startsWith('apps/web/public/assets/ktx2/')
     ) {
       continue;
     }

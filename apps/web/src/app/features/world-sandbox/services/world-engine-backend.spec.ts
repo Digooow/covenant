@@ -16,14 +16,27 @@ function fakeNavigator(fields: { gpu?: unknown; webdriver?: boolean }): TestNavi
 
 describe('readWorldBackendChoice', () => {
   it('reads ?motor=webgpu and ?motor=webgl2 in any case', () => {
-    expect(readWorldBackendChoice('?motor=WebGPU')).toBe('webgpu');
-    expect(readWorldBackendChoice('?x=1&motor=webgl2')).toBe('webgl2');
+    expect(readWorldBackendChoice('?motor=WebGPU', null)).toBe('webgpu');
+    expect(readWorldBackendChoice('?x=1&motor=webgl2', null)).toBe('webgl2');
+  });
+
+  it('supports ?renderer alias and localStorage preference fallback', () => {
+    const store = { getItem: () => 'webgpu' };
+    expect(readWorldBackendChoice('?renderer=webgl2', store)).toBe('webgl2');
+    expect(readWorldBackendChoice('?renderer=WebGPU', null)).toBe('webgpu');
+    expect(readWorldBackendChoice('', store)).toBe('webgpu');
+    const broken = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(readWorldBackendChoice('', broken)).toBe('auto');
   });
 
   it('falls back to auto for missing or unknown values', () => {
-    expect(readWorldBackendChoice('')).toBe('auto');
-    expect(readWorldBackendChoice(undefined)).toBe('auto');
-    expect(readWorldBackendChoice('?motor=vulkan')).toBe('auto');
+    expect(readWorldBackendChoice('', null)).toBe('auto');
+    expect(readWorldBackendChoice(undefined, null)).toBe('auto');
+    expect(readWorldBackendChoice('?motor=vulkan', null)).toBe('auto');
   });
 });
 

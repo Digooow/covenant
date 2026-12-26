@@ -3,6 +3,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
@@ -86,6 +87,13 @@ const VERTEX_UPDATE_WORLDPOS = ['#ifdef PLANET_CURVATURE', PLANET_CURVE_GLSL_DRO
   '\n',
 );
 
+const VERTEX_UPDATE_WORLDPOS_WGSL = [
+  '#ifdef PLANET_CURVATURE',
+  `  let planetCurveDelta = worldPos.xz - uniforms.${PLANET_CURVE_UNIFORM}.xy;`,
+  `  worldPos.y -= dot(planetCurveDelta, planetCurveDelta) * uniforms.${PLANET_CURVE_UNIFORM}.z;`,
+  '#endif',
+].join('\n');
+
 export class PlanetCurvaturePlugin extends MaterialPluginBase {
   private readonly hostScene: Scene;
   private readonly scratch = new Vector4(0, 0, PLANET_CURVATURE.INV_TWO_RADIUS, 0);
@@ -106,18 +114,22 @@ export class PlanetCurvaturePlugin extends MaterialPluginBase {
     return 'PlanetCurvaturePlugin';
   }
 
+  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
+    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
+  }
+
   override prepareDefines(defines: MaterialDefines): void {
     defines['PLANET_CURVATURE'] = true;
   }
 
-  override getUniforms(): {
+  override getUniforms(shaderLanguage?: ShaderLanguage): {
     ubo: { name: string; size: number; type: string }[];
-    vertex: string;
+    vertex?: string;
   } {
-    return {
-      ubo: [{ name: PLANET_CURVE_UNIFORM, size: 4, type: 'vec4' }],
-      vertex: PLANET_CURVE_GLSL_UNIFORM,
-    };
+    const ubo = [{ name: PLANET_CURVE_UNIFORM, size: 4, type: 'vec4' }];
+    return shaderLanguage === ShaderLanguage.WGSL
+      ? { ubo }
+      : { ubo, vertex: PLANET_CURVE_GLSL_UNIFORM };
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
@@ -133,9 +145,14 @@ export class PlanetCurvaturePlugin extends MaterialPluginBase {
     uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
   }
 
-  override getCustomCode(shaderType: string): Record<string, string> | null {
+  override getCustomCode(
+    shaderType: string,
+    shaderLanguage?: ShaderLanguage,
+  ): Record<string, string> | null {
     if (shaderType !== 'vertex') return null;
-    return { CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_UPDATE_WORLDPOS };
+    const code =
+      shaderLanguage === ShaderLanguage.WGSL ? VERTEX_UPDATE_WORLDPOS_WGSL : VERTEX_UPDATE_WORLDPOS;
+    return { CUSTOM_VERTEX_UPDATE_WORLDPOS: code };
   }
 }
 

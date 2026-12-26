@@ -1,6 +1,6 @@
 import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
 import type { StreamerState } from './world-chunk-streamer.model';
-import type { NatureKit } from './world-nature-kit.util';
+import { type NatureKit, releaseNatureKitCpuGeometry } from './world-nature-kit.util';
 import { prepareSceneryFootprints } from './world-scenery-footprint.view';
 
 /**
@@ -13,6 +13,7 @@ export function refitSceneryColliders(
   kit: NatureKit,
 ): number {
   measureWorldPerfSpan('world:scenery-footprints', () => prepareSceneryFootprints(kit));
+  releaseNatureKitCpuGeometry(kit);
   let refits = 0;
   for (const chunk of state.loaded.values()) {
     if (!chunk.hasSceneryColliders) continue;

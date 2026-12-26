@@ -23,37 +23,39 @@ async function fetchLayerBlob(url: string, signal: AbortSignal): Promise<Blob> {
   return response.blob();
 }
 
+async function decodeLayerInto(
+  blob: Blob,
+  size: number,
+  context: OffscreenCanvasRenderingContext2D,
+  packed: Uint8Array,
+  offset: number,
+): Promise<void> {
+  const bitmap = await createImageBitmap(blob, {
+    resizeWidth: size,
+    resizeHeight: size,
+    resizeQuality: 'high',
+  });
+  try {
+    context.drawImage(bitmap, 0, 0);
+    packed.set(context.getImageData(0, 0, size, size).data, offset);
+  } finally {
+    // Libera imediatamente o bitmap decodificado para não acumular todas as camadas na RAM/GPU.
+    bitmap.close();
+  }
+}
+
 async function decodeBlobsIntoPacked(blobs: readonly Blob[], size: number): Promise<Uint8Array> {
   const layerBytes = size * size * RGBA_CHANNELS;
   const packed = new Uint8Array(layerBytes * blobs.length);
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas 2D indisponível para montar as texturas do terreno.');
-  const settled = await Promise.allSettled(
-    blobs.map((blob) =>
-      createImageBitmap(blob, {
-        resizeWidth: size,
-        resizeHeight: size,
-        resizeQuality: 'high',
-      }),
-    ),
+  // Decodifica uma camada por vez via cadeia de Promises (evita pico de N ImageBitmaps e no-await-in-loop).
+  await blobs.reduce<Promise<void>>(
+    (chain, blob, index) =>
+      chain.then(() => decodeLayerInto(blob, size, context, packed, index * layerBytes)),
+    Promise.resolve(),
   );
-  const bitmaps = settled.map((result) =>
-    result.status === 'fulfilled' ? result.value : undefined,
-  );
-  const failure = settled.find((result) => result.status === 'rejected');
-  try {
-    // Uma camada que não decodificou não pode deixar as outras abertas na GPU.
-    if (failure) throw failure.reason;
-    for (let index = 0; index < bitmaps.length; index += 1) {
-      const bitmap = bitmaps[index];
-      if (!bitmap) continue;
-      context.drawImage(bitmap, 0, 0);
-      packed.set(context.getImageData(0, 0, size, size).data, index * layerBytes);
-    }
-  } finally {
-    for (const bitmap of bitmaps) bitmap?.close();
-  }
   return packed;
 }
 

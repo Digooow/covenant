@@ -154,6 +154,7 @@ export function createRadialWaterMesh(
 ): Mesh {
   const mesh = new Mesh('world-water', scene);
   buildRadialWaterData(outerRadiusM, tierSubdivisions).applyToMesh(mesh);
+  mesh.geometry?.clearCachedData();
   return mesh;
 }
 

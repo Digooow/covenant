@@ -1,6 +1,7 @@
 import { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import cardsData from './world-plant-cards.data.json';
 
 const PLUGIN_NAME = 'PlantCardAlpha';
@@ -35,14 +36,37 @@ export class PlantCardAlphaPlugin extends MaterialPluginBase {
     return 'PlantCardAlphaPlugin';
   }
 
+  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
+    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
+  }
+
   override prepareDefines(defines: MaterialDefines): void {
     (defines as unknown as PlantCardAlphaDefines).PLANT_CARD_ALPHA = true;
   }
 
-  override getCustomCode(shaderType: string): Record<string, string> | null {
+  override getCustomCode(
+    shaderType: string,
+    shaderLanguage?: ShaderLanguage,
+  ): Record<string, string> | null {
     if (shaderType !== 'fragment') return null;
     const w = glslFloat(cardsData.cols * cardsData.tilePx);
     const h = glslFloat(cardsData.rows * cardsData.tilePx);
+    const boost = glslFloat(PLANT_CARD_ALPHA_BOOST_PER_MIP);
+    const cutoff = glslFloat(PLANT_CARD_ALPHA_CUTOFF);
+    if (shaderLanguage === ShaderLanguage.WGSL) {
+      return {
+        CUSTOM_FRAGMENT_MAIN_BEGIN: `
+#if defined(PLANT_CARD_ALPHA) && defined(ALBEDO)
+  let plantCardTexel = fragmentInputs.vAlbedoUV * vec2f(${w}, ${h});
+  let plantCardDx = dpdx(plantCardTexel);
+  let plantCardDy = dpdy(plantCardTexel);
+  let plantCardMip = max(0.5 * log2(max(dot(plantCardDx, plantCardDx), dot(plantCardDy, plantCardDy))), 0.0);
+  let plantCardAlpha = textureSample(albedoSampler, albedoSamplerSampler, fragmentInputs.vAlbedoUV).a * (1.0 + plantCardMip * ${boost});
+  if (plantCardAlpha < ${cutoff}) { discard; }
+#endif
+`,
+      };
+    }
     return {
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #if defined(PLANT_CARD_ALPHA) && defined(ALBEDO)
@@ -50,8 +74,8 @@ export class PlantCardAlphaPlugin extends MaterialPluginBase {
   vec2 plantCardDx = dFdx(plantCardTexel);
   vec2 plantCardDy = dFdy(plantCardTexel);
   float plantCardMip = max(0.5 * log2(max(dot(plantCardDx, plantCardDx), dot(plantCardDy, plantCardDy))), 0.0);
-  float plantCardAlpha = texture2D(albedoSampler, vAlbedoUV).a * (1.0 + plantCardMip * ${glslFloat(PLANT_CARD_ALPHA_BOOST_PER_MIP)});
-  if (plantCardAlpha < ${glslFloat(PLANT_CARD_ALPHA_CUTOFF)}) discard;
+  float plantCardAlpha = texture2D(albedoSampler, vAlbedoUV).a * (1.0 + plantCardMip * ${boost});
+  if (plantCardAlpha < ${cutoff}) discard;
 #endif
 `,
     };

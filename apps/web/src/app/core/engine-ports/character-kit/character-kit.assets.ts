@@ -4,7 +4,7 @@ import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF';
-import { ensureSelfHostedDraco } from '../babylon-stage.util';
+import { ensureSelfHostedDraco, ensureSelfHostedKtx2 } from '../babylon-stage.util';
 
 export interface CharacterKitAssets {
   readonly scene: Scene;
@@ -18,6 +18,7 @@ export type CharacterKitContainerLoader = (url: string, scene: Scene) => Promise
 
 const loadGlbContainer: CharacterKitContainerLoader = (url, scene) => {
   ensureSelfHostedDraco();
+  ensureSelfHostedKtx2();
   return LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
 };
 

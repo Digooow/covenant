@@ -57,6 +57,7 @@ function createPlazaDiscs(scene: Scene, origin: WorldVector3): IDisposable[] {
     disc.receiveShadows = true;
     disc.freezeWorldMatrix();
     disc.doNotSyncBoundingInfo = true;
+    disc.geometry?.clearCachedData();
     return { dispose: () => disc.dispose(false, true) };
   });
 }
@@ -76,6 +77,7 @@ function createTrainingBlocks(
     mesh.freezeWorldMatrix();
     mesh.doNotSyncBoundingInfo = true;
     const body = new PhysicsAggregate(mesh, PhysicsShapeType.BOX, WORLD_STATIC_BODY, scene);
+    mesh.geometry?.clearCachedData();
     cast(mesh);
     mesh.receiveShadows = true;
     return [

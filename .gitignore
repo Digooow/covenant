@@ -76,6 +76,7 @@ test-results/
 playwright-report/
 apps/web/public/assets/draco/
 apps/web/public/assets/babylon-webgpu/
+apps/web/public/assets/ktx2/
 apps/web/public/assets/havok/
 
 # Documentos e notas locais privados (nao versionados)

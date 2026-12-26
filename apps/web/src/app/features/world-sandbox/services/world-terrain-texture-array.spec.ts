@@ -80,7 +80,43 @@ describe('Terrain texture array', () => {
     expect(uploads[0]?.every((value) => value === uploads[0]?.[0])).toBe(true);
   });
 
-  it('closes the decoded bitmaps when another layer fails to decode', async () => {
+  it('decodes one bitmap at a time and closes it right after packing', async () => {
+    const pixel = new Uint8ClampedArray(SIZE * SIZE * 4).fill(9);
+    let openBitmaps = 0;
+    let maxOpenBitmaps = 0;
+    const close = vi.fn(() => {
+      openBitmaps -= 1;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob()) })),
+    );
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => {
+        openBitmaps += 1;
+        maxOpenBitmaps = Math.max(maxOpenBitmaps, openBitmaps);
+        return Promise.resolve({ close });
+      }),
+    );
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return { drawImage: vi.fn(), getImageData: () => ({ data: pixel }) };
+        }
+      },
+    );
+    const layers = createTerrainTextureArray(scene, PAINTED_TERRAIN_LOOK, SIZE, (target) =>
+      createFakeArrayTexture(target, uploads),
+    );
+    await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
+    expect(maxOpenBitmaps).toBe(1);
+    expect(openBitmaps).toBe(0);
+    expect(close).toHaveBeenCalledTimes(TERRAIN_LAYERS.length);
+  });
+
+  it('closes the decoded bitmap and aborts remaining layers when one fails to decode', async () => {
     const close = vi.fn();
     let calls = 0;
     vi.stubGlobal(
@@ -100,7 +136,10 @@ describe('Terrain texture array', () => {
       'OffscreenCanvas',
       class {
         getContext() {
-          return { drawImage: vi.fn(), getImageData: vi.fn() };
+          return {
+            drawImage: vi.fn(),
+            getImageData: () => ({ data: new Uint8ClampedArray(SIZE * SIZE * 4) }),
+          };
         }
       },
     );
@@ -108,6 +147,7 @@ describe('Terrain texture array', () => {
       createFakeArrayTexture(target, uploads),
     );
     await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
-    expect(close).toHaveBeenCalledTimes(TERRAIN_LAYERS.length - 1);
+    expect(calls).toBe(2);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

@@ -161,5 +161,31 @@
     "  vec2 dd = p.xz - atmoCam.xz;",
     "  return atmoFogFlat(color, vec3(p.x, p.y + dot(dd, dd) * atmoCam.w, p.z));",
     "}"
+  ],
+  "fogFunctionsWgsl": [
+    "fn atmoColumn(h0: f32, h1: f32, invH: f32) -> f32 {",
+    "  if (invH <= 0.0) { return 1.0; }",
+    "  let a = exp(-max(h0, 0.0) * invH);",
+    "  let b = exp(-max(h1, 0.0) * invH);",
+    "  let dh = h1 - h0;",
+    "  return select((a - b) / (dh * invH), a, abs(dh) < 1.0);",
+    "}",
+    "fn atmoFogFlat(color: vec3f, p: vec3f) -> vec3f {",
+    "  let d = p - uniforms.atmoCam.xyz;",
+    "  let dist = length(d);",
+    "  if (dist < 0.5) { return color; }",
+    "  let h0 = uniforms.atmoCam.y;",
+    "  let h1 = p.y;",
+    "  let tau = dist * (uniforms.atmoExtR.rgb * atmoColumn(h0, h1, uniforms.atmoExtR.w)",
+    "    + vec3f(uniforms.atmoExtM.x * atmoColumn(h0, h1, uniforms.atmoExtM.y) + uniforms.atmoExtM.z * atmoColumn(h0, h1, uniforms.atmoExtM.w)));",
+    "  let keep = exp(-tau);",
+    "  let toward = pow(clamp(dot(d / dist, uniforms.atmoSun.xyz) * 0.5 + 0.5, 0.0, 1.0), uniforms.atmoSun.w);",
+    "  let add = mix(uniforms.atmoInAway.rgb, uniforms.atmoInSun.rgb, toward) * (vec3f(1.0) - keep);",
+    "  return color * keep + add;",
+    "}",
+    "fn atmoFogCurved(color: vec3f, p: vec3f) -> vec3f {",
+    "  let dd = p.xz - uniforms.atmoCam.xz;",
+    "  return atmoFogFlat(color, vec3f(p.x, p.y + dot(dd, dd) * uniforms.atmoCam.w, p.z));",
+    "}"
   ]
 }

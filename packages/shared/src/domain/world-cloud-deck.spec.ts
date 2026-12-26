@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   CLOUD_DECK,
   cloudDecksFor,
+  deckColumnAt,
   deckDensityAt,
   deckHash,
   deckNoise,
   deckViewAt,
+  deckWarpedFrame,
 } from './world-cloud-deck';
 
 function coveredShare(coverage: number): number {
@@ -61,12 +63,50 @@ describe('world-cloud-deck', () => {
     const low = decks[0];
     if (!low) throw new Error('camada baixa ausente');
     const middle = (low.baseM + low.topM) / 2;
-    expect(deckViewAt(decks, 100, 200, middle).inside).toBeGreaterThan(0.95);
-    expect(deckViewAt(decks, 100, 200, middle).insideLayer).toBe('low');
+    const column = deckColumnAt(low, ...deckWarpedFrame(1_200, 900, middle));
+    expect(column.topM - middle).toBeGreaterThan(CLOUD_DECK.FADE_M);
+    expect(deckViewAt(decks, 1_200, 900, middle).inside).toBeGreaterThan(0.95);
+    expect(deckViewAt(decks, 1_200, 900, middle).insideLayer).toBe('low');
     expect(deckViewAt(decks, 100, 200, low.baseM - 10).inside).toBe(0);
     expect(deckViewAt(decks, 100, 200, low.topM + 10).inside).toBe(0);
     const edge = deckViewAt(decks, 100, 200, low.baseM + CLOUD_DECK.FADE_M / 3).inside;
     expect(edge).toBeGreaterThan(0);
     expect(edge).toBeLessThan(0.9);
+  });
+
+  it('dá altura de verdade à camada: lente fina na borda e cheia no miolo', () => {
+    const [deck] = cloudDecksFor({ low: 0.8, mid: 0, high: 0 });
+    if (!deck) throw new Error('camada baixa ausente');
+    let thin = 0;
+    let tall = 0;
+    for (let i = 0; i < 400; i += 1) {
+      const column = deckColumnAt(deck, i * 517 - 3_000, i * 311 + 90);
+      expect(column.bottomM).toBeGreaterThanOrEqual(deck.baseM - 1e-6);
+      expect(column.topM).toBeLessThanOrEqual(deck.topM + 1e-6);
+      expect(column.topM).toBeGreaterThanOrEqual(column.bottomM);
+      const height = column.topM - column.bottomM;
+      if (column.density <= 0) expect(height).toBe(0);
+      if (column.density > 0.99 && height > (deck.topM - deck.baseM) * 0.6) tall += 1;
+      if (column.density > 0 && column.density < 0.5) thin += height;
+    }
+    expect(tall).toBeGreaterThan(0);
+    expect(thin / 400).toBeLessThan(deck.topM - deck.baseM);
+  });
+
+  it('acima do topo da lente a câmera está fora da nuvem, mesmo dentro da faixa', () => {
+    const decks = cloudDecksFor({ low: 0.8, mid: 0, high: 0 });
+    const deck = decks[0];
+    if (!deck) throw new Error('camada baixa ausente');
+    for (let i = 0; i < 200; i += 1) {
+      const x = i * 733 + 11;
+      const z = i * 419 - 7;
+      const column = deckColumnAt(deck, ...deckWarpedFrame(x, z, deck.baseM + 400));
+      if (column.topM + 20 >= deck.topM || column.topM < deck.baseM + 400) continue;
+      const above = deckColumnAt(deck, ...deckWarpedFrame(x, z, column.topM + 10));
+      if (above.topM >= column.topM + 10) continue;
+      expect(deckViewAt(decks, x, z, column.topM + 10).inside).toBe(0);
+      return;
+    }
+    throw new Error('nenhuma coluna baixa encontrada');
   });
 });

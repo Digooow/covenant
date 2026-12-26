@@ -4,7 +4,7 @@ import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import type { CloudDeck } from '@covenant/shared';
+import type { CloudDeck, HardwareTier } from '@covenant/shared';
 import deckShaders from './world-cloud-deck-shaders.data.json';
 import {
   DECK_LIGHT_UNIFORMS,
@@ -44,20 +44,27 @@ export interface CloudVeil {
   readonly dispose: () => void;
 }
 
-function registerVeilShader(opaque: boolean): string {
-  const name = `${CLOUD_VEIL.SHADER}${opaque ? 'Solid' : 'Soft'}`;
+function registerVeilShader(opaque: boolean, tier: HardwareTier): string {
+  const name = `${CLOUD_VEIL.SHADER}${opaque ? 'Solid' : 'Soft'}_${tier}`;
   const source = (lines: readonly string[]): string =>
-    `#define DECK_VEIL_SOLID ${CLOUD_VEIL.SOLID}\n${deckShaderSource(lines, opaque)}`;
+    `#define DECK_VEIL_SOLID ${CLOUD_VEIL.SOLID}\n${deckShaderSource(lines, opaque, tier)}`;
   Effect.ShadersStore[`${name}VertexShader`] ??= source(deckShaders.veilVertex);
   Effect.ShadersStore[`${name}FragmentShader`] ??= source(deckShaders.veilFragment);
   return name;
 }
 
-function veilMesh(scene: Scene, opaque: boolean, shape: Vector4, band: Vector4): Mesh {
+interface VeilMeshOptions {
+  readonly opaque: boolean;
+  readonly tier: HardwareTier;
+  readonly shape: Vector4;
+  readonly band: Vector4;
+}
+
+function veilMesh(scene: Scene, { opaque, tier, shape, band }: VeilMeshOptions): Mesh {
   const material = new ShaderMaterial(
     `world-cloud-veil-${opaque ? 'solid' : 'soft'}`,
     scene,
-    registerVeilShader(opaque),
+    registerVeilShader(opaque, tier),
     {
       attributes: ['position'],
       uniforms: ['world', 'viewProjection', ...DECK_LIGHT_UNIFORMS],
@@ -86,10 +93,10 @@ export function veilDistance(minZ: number, orbitRadius: number | null): number {
   return Math.max(CLOUD_VEIL.MIN_DISTANCE_M, minZ * 1.5, pastHero);
 }
 
-export function createCloudVeil(scene: Scene): CloudVeil {
+export function createCloudVeil(scene: Scene, tier: HardwareTier): CloudVeil {
   const shape = new Vector4(1, 1, 1, 0);
   const band = new Vector4(0, 0, 0, 0);
-  const meshes = [veilMesh(scene, true, shape, band), veilMesh(scene, false, shape, band)];
+  const meshes = [true, false].map((opaque) => veilMesh(scene, { opaque, tier, shape, band }));
   const materials = meshes
     .map((mesh) => mesh.material)
     .filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);

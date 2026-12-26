@@ -10,6 +10,7 @@ import {
   weatherShare,
 } from './world-atmosphere-fog.model';
 import { PLANET_CURVATURE } from './world-curvature.model';
+import atmosphereShaders from './world-atmosphere-shaders.data.json';
 
 const CLEAR: AtmosphereFogInput = {
   cameraHeightM: 2,
@@ -93,6 +94,28 @@ describe('perspectiva aérea pela atmosfera (MEL-69)', () => {
     const horizon = atmosphereFogApply(grass, camera, [0, 30, 4_760], fog);
     expect(near[2]).toBeLessThan(0.15);
     expect(horizon[2]).toBeGreaterThan(horizon[0]);
-    expect(horizon[2]).toBeGreaterThan(0.7);
+    expect(horizon[2]).toBeGreaterThan(0.5);
+    const edge = atmosphereFogApply(grass, camera, [0, 30, 6_600], fog);
+    expect(edge[2]).toBeGreaterThan(0.75);
+  });
+
+  it('deixa o cenário a poucos quilômetros visível e usa a altura da neblina do clima', () => {
+    const clear = atmosphereFogUniforms(CLEAR);
+    const blueAt3Km = Math.exp(-3_000 * ((clear.extR[2] ?? 0) + (clear.extM[0] ?? 0)));
+    expect(blueAt3Km).toBeGreaterThan(0.7);
+    expect(clear.extM[3]).toBeCloseTo(1 / ATMOSPHERE_FOG.WEATHER_SCALE_M, 12);
+    const fog = atmosphereFogUniforms({ ...CLEAR, weatherDensity: 0.01, weatherScaleM: 150 });
+    expect(fog.extM[3]).toBeCloseTo(1 / 150, 12);
+  });
+
+  it('usa no shader os mesmos números do véu da curva do planeta', () => {
+    const glsl = atmosphereShaders.fogFunctions.join('\n');
+    const wgsl = atmosphereShaders.fogFunctionsWgsl.join('\n');
+    const tau = ATMOSPHERE_FOG.HORIZON_TAU.map((v) => v.toFixed(1)).join(', ');
+    for (const source of [glsl, wgsl]) {
+      expect(source).toContain(`max(h0, ${ATMOSPHERE_FOG.HORIZON_MIN_HEIGHT_M.toFixed(1)})`);
+      expect(source).toContain(`smoothstep(${ATMOSPHERE_FOG.HORIZON_START}, 1.0, dist / horizonM)`);
+      expect(source).toContain(tau);
+    }
   });
 });

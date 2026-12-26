@@ -47,6 +47,7 @@ export function createSkyAtmosphere(scene: Scene, tier: HardwareTier): SkyAtmosp
         moonDir: dirs.moonDir,
         moonPower: dirs.moonPower,
         weatherDensity: weather.density,
+        weatherScaleM: weather.scaleM,
         weatherColor: weather.color,
       });
       fog.setAir(uniforms);

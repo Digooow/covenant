@@ -119,7 +119,7 @@ covenant/
 
 ## Documentação
 
-- [Contrato de Engenharia (`ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [ADR-0001 (Web GPU-First)](docs/adr/0001-arquitetura-web-alto-desempenho.md)
+- [Contrato de Engenharia (`ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [ADR-0001 (Web GPU-First)](docs/adr/0001-arquitetura-web-alto-desempenho.md) · [ADR-0002 (Multi-Core: Workers, `SharedArrayBuffer`, Compute)](docs/adr/0002-arquitetura-multicore-workers-sab-compute.md)
 - [Fila Prioritária de Melhorias](docs/00-fila-prioritaria-melhorias.md)
 - [Visão Geral e Roadmap](docs/00-visao-geral-e-roadmap.md)
 - [Arquitetura do Monorepo](docs/01-arquitetura-monorepo-e-padroes.md)

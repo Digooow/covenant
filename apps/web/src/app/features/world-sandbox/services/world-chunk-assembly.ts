@@ -1,5 +1,4 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, type WorldVector3, worldPeriod, wrapIndex } from '@covenant/shared';
 import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
@@ -21,8 +20,13 @@ import { withBorderSkirts } from './world-far-terrain.model';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 import type { NatureKit } from './world-nature-kit.view';
 import { buildSpawnPlaza } from './world-plaza.view';
-import { buildSceneryColliders, createHeightFieldCollider } from './world-scenery-colliders';
+import {
+  buildSceneryColliders,
+  createHeightFieldCollider,
+  sceneryCollidersOf,
+} from './world-scenery-colliders';
 import { SOLID_SCENERY_SHAPES, footprintLookupFor } from './world-scenery-footprint.view';
+import type { WorldPhysicsClient } from './world-physics.client';
 import {
   type SceneryKind,
   type SceneryPlacement,
@@ -49,6 +53,7 @@ export interface StreamerContext {
   readonly templates: SceneryTemplates;
   readonly cast: ShadowCaster;
   readonly removeShadow?: ShadowRemover;
+  readonly physicsClient?: WorldPhysicsClient;
   nature: NatureKit | null;
   readonly spawn: WorldVector3;
   readonly spawnKey: ChunkKey;
@@ -83,38 +88,33 @@ export interface ReadyChunkPayload {
   readonly packedScenery?: PackedScenery;
 }
 
-function plazaOriginFor(context: StreamerContext, key: ChunkKey): WorldVector3 | null {
-  const { layout, spawn, spawnKey } = context;
-  const chunksX = layout.columns / layout.chunkHexes;
-  const chunksZ = layout.rows / layout.chunkHexes;
-  const sameX = wrapIndex(key.cx, chunksX) === wrapIndex(spawnKey.cx, chunksX);
-  const sameZ = wrapIndex(key.cz, chunksZ) === wrapIndex(spawnKey.cz, chunksZ);
+function plazaOriginFor(ctx: StreamerContext, key: ChunkKey): WorldVector3 | null {
+  const chunksX = ctx.layout.columns / ctx.layout.chunkHexes;
+  const chunksZ = ctx.layout.rows / ctx.layout.chunkHexes;
+  const sameX = wrapIndex(key.cx, chunksX) === wrapIndex(ctx.spawnKey.cx, chunksX);
+  const sameZ = wrapIndex(key.cz, chunksZ) === wrapIndex(ctx.spawnKey.cz, chunksZ);
   if (!sameX || !sameZ) return null;
-  const period = worldPeriod(layout);
+  const period = worldPeriod(ctx.layout);
   return {
-    x: spawn.x + ((key.cx - spawnKey.cx) / chunksX) * period.x,
-    y: spawn.y,
-    z: spawn.z + ((key.cz - spawnKey.cz) / chunksZ) * period.z,
+    x: ctx.spawn.x + ((key.cx - ctx.spawnKey.cx) / chunksX) * period.x,
+    y: ctx.spawn.y,
+    z: ctx.spawn.z + ((key.cz - ctx.spawnKey.cz) / chunksZ) * period.z,
   };
 }
 
 function attachChunkColliders(
-  context: StreamerContext,
+  ctx: StreamerContext,
   key: ChunkKey,
-  heightField: ChunkHeightField,
-  placements: readonly SceneryPlacement[],
+  hf: ChunkHeightField,
+  solids: readonly SceneryPlacement[],
   skipScenery = false,
 ): { readonly colliders: IDisposable[]; readonly colliderMs: number } {
+  const name = `world-${chunkId(key)}-colliders`;
+  const lookup = footprintLookupFor(ctx.nature);
+  ctx.physicsClient?.syncChunk(chunkId(key), hf, sceneryCollidersOf(solids, lookup));
   const span = measureWorldPerfSpan('world:chunk-collider', () => [
-    ...createHeightFieldCollider(context.scene, heightField),
-    ...(skipScenery
-      ? []
-      : buildSceneryColliders(
-          context.scene,
-          placements,
-          `world-${chunkId(key)}-colliders`,
-          footprintLookupFor(context.nature),
-        )),
+    ...createHeightFieldCollider(ctx.scene, hf),
+    ...(skipScenery ? [] : buildSceneryColliders(ctx.scene, solids, name, lookup)),
   ]);
   return { colliders: span.result, colliderMs: span.durationMs };
 }
@@ -127,7 +127,7 @@ export function assembleChunkOnMainThread(
 ): { readonly chunk: LoadedChunk; readonly totalMs: number; readonly colliderMs: number } {
   let colliderMs = 0;
   const { result: chunk, durationMs: totalMs } = measureWorldPerfSpan('world:chunk-build', () => {
-    const mesh: Mesh = createTerrainMesh(
+    const mesh = createTerrainMesh(
       context.scene,
       `world-chunk-${payload.id}`,
       payload.surface,
@@ -140,28 +140,21 @@ export function assembleChunkOnMainThread(
       : [];
     const packed = payload.packedScenery ?? packScenery(payload.scenery);
     batcher.setChunk(payload.id, payload.key, packed, options.near);
-    let colliders: IDisposable[] = [];
-    let solidPlacements: readonly SceneryPlacement[] | undefined;
-    if (options.near && options.attachNow) {
-      solidPlacements = extractPackedPlacements(packed, isSolidSceneryKind);
-      const attached = attachChunkColliders(
-        context,
-        payload.key,
-        payload.heightField,
-        solidPlacements,
-      );
-      colliders = attached.colliders;
-      colliderMs = attached.colliderMs;
-    }
+    const attach = options.near && options.attachNow;
+    const solids = attach ? extractPackedPlacements(packed, isSolidSceneryKind) : undefined;
+    const attached = solids
+      ? attachChunkColliders(context, payload.key, payload.heightField, solids)
+      : null;
+    if (attached) colliderMs = attached.colliderMs;
     return {
       key: payload.key,
       ground: [...plaza, mesh],
       heightField: payload.heightField,
       packed,
-      solidPlacements,
-      colliders,
-      nearActive: options.near && options.attachNow,
-      hasSceneryColliders: options.near && options.attachNow,
+      solidPlacements: solids,
+      colliders: attached?.colliders ?? [],
+      nearActive: attach,
+      hasSceneryColliders: attach,
     };
   });
   return { chunk, totalMs, colliderMs };
@@ -174,7 +167,13 @@ export function generateChunkSyncPayload(layout: WorldMapLayout, key: ChunkKey):
   return { id: chunkId(key), key, surface, heightField: built.heightField, scenery };
 }
 
-export function releaseChunk(batcher: WorldSceneryBatcher, id: string, chunk: LoadedChunk): void {
+export function releaseChunk(
+  batcher: WorldSceneryBatcher,
+  id: string,
+  chunk: LoadedChunk,
+  physicsClient?: WorldPhysicsClient,
+): void {
+  physicsClient?.removeChunk(id);
   for (const part of chunk.colliders) part.dispose();
   batcher.removeChunk(id);
   for (const part of chunk.ground) part.dispose();
@@ -199,11 +198,12 @@ function updateChunkNear(
     chunk.hasSceneryColliders = false;
     return;
   }
+  const solids = solidPlacementsOf(chunk);
   const attached = attachChunkColliders(
     opts.context,
     chunk.key,
     chunk.heightField,
-    solidPlacementsOf(chunk),
+    solids,
     opts.skipSceneryColliders,
   );
   chunk.colliders = attached.colliders;
@@ -236,6 +236,7 @@ export function unloadDistantChunks(opts: {
   readonly pending: Map<string, () => void>;
   readonly batcher: WorldSceneryBatcher;
   readonly onFarChanged: (key: ChunkKey) => void;
+  readonly physicsClient?: WorldPhysicsClient;
   readonly center: ChunkKey;
   readonly limitChunks: number;
   readonly maxUnloads?: number;
@@ -245,7 +246,7 @@ export function unloadDistantChunks(opts: {
   for (const [id, chunk] of opts.loaded) {
     if (unloaded >= maxUnloads) break;
     if (!isFarFrom(opts.center, chunk.key, opts.limitChunks)) continue;
-    releaseChunk(opts.batcher, id, chunk);
+    releaseChunk(opts.batcher, id, chunk, opts.physicsClient);
     opts.loaded.delete(id);
     opts.onFarChanged(chunk.key);
     unloaded += 1;
@@ -258,6 +259,18 @@ export function unloadDistantChunks(opts: {
     opts.pending.delete(id);
   }
   return unloaded > 0;
+}
+
+function resetQueueIfDrained(
+  queue: ReadyChunkPayload[],
+  head: { value: number } | undefined,
+  force: boolean,
+): void {
+  if (!head) return;
+  if (force ? head.value > 0 : head.value >= queue.length) {
+    queue.length = 0;
+    head.value = 0;
+  }
 }
 
 export function applyReadyChunk(opts: {
@@ -273,9 +286,8 @@ export function applyReadyChunk(opts: {
   readonly onFarChanged: (key: ChunkKey) => void;
 }): boolean {
   const head = opts.readyHeadRef;
-  while ((head ? head.value : 0) < opts.readyQueue.length) {
-    const idx = head ? head.value : 0;
-    const next = opts.readyQueue[idx];
+  while ((head?.value ?? 0) < opts.readyQueue.length) {
+    const next = opts.readyQueue[head?.value ?? 0];
     if (head) head.value += 1;
     else opts.readyQueue.shift();
     if (!next || opts.loaded.has(next.id) || isFarFrom(opts.center, next.key, opts.unloadLimit))
@@ -288,17 +300,9 @@ export function applyReadyChunk(opts: {
     opts.loaded.set(next.id, built.chunk);
     recordChunkBuild(opts.perf, built.totalMs, built.colliderMs);
     opts.onFarChanged(next.key);
-    const isExhausted = head !== undefined && head.value >= opts.readyQueue.length;
-    if (head && isExhausted) {
-      opts.readyQueue.length = 0;
-      head.value = 0;
-    }
+    resetQueueIfDrained(opts.readyQueue, head, false);
     return true;
   }
-  const hasDrainedHead = (head?.value ?? 0) > 0;
-  if (head && hasDrainedHead) {
-    opts.readyQueue.length = 0;
-    head.value = 0;
-  }
+  resetQueueIfDrained(opts.readyQueue, head, true);
   return false;
 }

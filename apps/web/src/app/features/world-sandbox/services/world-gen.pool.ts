@@ -12,6 +12,7 @@ import {
   insertByPriority,
   shiftLiveJob,
 } from './world-gen.queue';
+import { WorkerBusyWindow } from './world-worker-metrics.util';
 
 export type {
   WorldGenChunkResult,
@@ -33,8 +34,6 @@ const MAX_WORKERS_SMALL_PC = 4;
 const LARGE_PC_CORES = 12;
 /** Núcleos deixados livres num PC grande (thread principal, GPU, áudio e sistema). */
 const LARGE_PC_RESERVED_CORES = 8;
-const BUSY_WINDOW_MS = 1_000;
-const MAX_RECENT_WORK_SAMPLES = 64;
 const MAX_JOB_RETRIES = 2;
 const NO_WORKERS_REASON = 'nenhum worker de geração disponível';
 const noopFailure: WorldGenFailureHandler = () => undefined;
@@ -43,7 +42,7 @@ interface WorkerSlot {
   readonly id: string;
   readonly worker: Worker;
   activeJob: QueuedJob | null;
-  readonly recentWork: { readonly atMs: number; readonly durationMs: number }[];
+  readonly busy: WorkerBusyWindow;
 }
 
 export function resolveWorldGenWorkerCount(cores?: number | null): number {
@@ -58,16 +57,6 @@ const defaultWorldGenWorkerFactory: WorldGenWorkerFactory = () =>
   typeof Worker === 'function'
     ? new Worker(new URL('./world-gen.worker', import.meta.url), { type: 'module' })
     : null;
-
-function pruneWorkSamples(slot: WorkerSlot, nowMs: number): number {
-  const cutoff = nowMs - BUSY_WINDOW_MS;
-  while (slot.recentWork.length > 0 && (slot.recentWork[0]?.atMs ?? nowMs) < cutoff) {
-    slot.recentWork.shift();
-  }
-  let total = 0;
-  for (const sample of slot.recentWork) total += sample.durationMs;
-  return Number(total.toFixed(1));
-}
 
 function spawnWorkerSlots(
   spawnWorker: WorldGenWorkerFactory,
@@ -87,7 +76,12 @@ function spawnWorkerSlots(
       break;
     }
     if (!worker) break;
-    const slot: WorkerSlot = { id: `w-${i + 1}`, worker, activeJob: null, recentWork: [] };
+    const slot: WorkerSlot = {
+      id: `w-${i + 1}`,
+      worker,
+      activeJob: null,
+      busy: new WorkerBusyWindow(),
+    };
     worker.addEventListener('message', (event: MessageEvent<WorldGenResponse>) =>
       onMessage(slot, event),
     );
@@ -152,8 +146,7 @@ function handleWorkerMessage(
 ): void {
   const job = slot.activeJob;
   slot.activeJob = null;
-  if (slot.recentWork.length >= MAX_RECENT_WORK_SAMPLES) slot.recentWork.shift();
-  slot.recentWork.push({ atMs: performance.now(), durationMs: event.data.durationMs });
+  slot.busy.record(event.data.durationMs, performance.now());
   if (!state.disposed && job && !job.cancelled && job.id === event.data.id) {
     if (event.data.kind === 'error') {
       failPoolJob(state, job, event.data.message);
@@ -210,7 +203,7 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
     isActive: () => !state.disposed && state.slots.length > 0,
     workerStats: () => {
       const now = performance.now();
-      return state.slots.map((slot) => ({ id: slot.id, busyMs: pruneWorkSamples(slot, now) }));
+      return state.slots.map((slot) => ({ id: slot.id, busyMs: slot.busy.busyMs(now) }));
     },
     queuedJobs: () => state.queue.length - state.cancelledInQueue,
     // A resposta do worker já tem o formato do resultado; só filtramos pelo tipo do job.

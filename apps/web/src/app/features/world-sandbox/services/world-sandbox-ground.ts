@@ -18,6 +18,9 @@ import {
   loadNatureKit,
   natureWarmTargets,
 } from './world-nature-kit.view';
+import { type WorldPhysicsClient, createWorldPhysicsClient } from './world-physics.client';
+import { type SceneryBatchPool, createSceneryBatchPool } from './world-scenery-batch.pool';
+import { type WorldSimClient, createWorldSimClient } from './world-sim.client';
 import type { WorldShadows } from './world-shadows.view';
 import {
   TERRAIN_ANISOTROPY,
@@ -48,6 +51,9 @@ interface GroundHandleDeps {
   readonly spawn: Vector3;
   readonly shadows: WorldShadows;
   readonly pool: ReturnType<typeof createWorldGenPool>;
+  readonly batchPool: SceneryBatchPool;
+  readonly simClient: WorldSimClient;
+  readonly physicsClient: WorldPhysicsClient;
   readonly streamer: ReturnType<typeof createWorldChunkStreamer>;
   readonly water: ReturnType<typeof createFollowingWater>;
   readonly grass: ReturnType<typeof createGrassField>;
@@ -55,8 +61,33 @@ interface GroundHandleDeps {
   readonly state: { disposed: boolean; kit: NatureKit | null };
 }
 
+function collectWorkerStats(deps: GroundHandleDeps) {
+  return [
+    ...deps.pool.workerStats(),
+    ...deps.batchPool.workerStats(),
+    ...deps.simClient.workerStats(),
+    ...deps.physicsClient.workerStats(),
+  ];
+}
+
+function disposeGroundDeps(deps: GroundHandleDeps): void {
+  deps.state.disposed = true;
+  if (deps.state.kit) {
+    disposeNatureKit(deps.state.kit);
+    deps.state.kit = null;
+  }
+  deps.water.dispose();
+  deps.grass.dispose();
+  deps.streamer.dispose();
+  deps.batchPool.dispose();
+  deps.simClient.dispose();
+  deps.physicsClient.dispose();
+  deps.pool.dispose();
+  deps.shadows.dispose();
+}
+
 function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
-  const { scene, spawn, shadows, pool, streamer, water, grass, natureReady, state } = deps;
+  const { scene, spawn, simClient, streamer, water, grass, natureReady, state } = deps;
   return {
     ready: async () => {
       await natureReady;
@@ -69,10 +100,10 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
       streamer.prime(x, z);
       grass.prime?.(x, z);
     },
-    warmTargets: () => {
-      if (state.disposed || scene.isDisposed) return [];
-      return [...(state.kit ? natureWarmTargets(state.kit) : []), ...(grass.warmTargets?.() ?? [])];
-    },
+    warmTargets: () =>
+      state.disposed || scene.isDisposed
+        ? []
+        : [...(state.kit ? natureWarmTargets(state.kit) : []), ...(grass.warmTargets?.() ?? [])],
     readiness: (x, z, view) => ({
       ...streamer.readiness(x, z, view),
       grass: grass.readiness?.(view) ?? { done: 1, total: 1 },
@@ -84,23 +115,13 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
       water.follow(x, z);
     },
     terrainMaterial: streamer.terrainMaterial,
+    syncSimulation: (x, y, z, nowMs) => simClient.setLocalFocus(x, y, z, nowMs),
     perfStats: streamer.perfStats,
     resetPerf: streamer.resetPerf,
-    workerStats: pool.workerStats,
+    workerStats: () => collectWorkerStats(deps),
     trunksNear: streamer.trunksNear,
     sampleHeight: streamer.sampleHeight,
-    dispose: () => {
-      state.disposed = true;
-      if (state.kit) {
-        disposeNatureKit(state.kit);
-        state.kit = null;
-      }
-      water.dispose();
-      grass.dispose();
-      streamer.dispose();
-      pool.dispose();
-      shadows.dispose();
-    },
+    dispose: () => disposeGroundDeps(deps),
   };
 }
 
@@ -116,12 +137,17 @@ export function createWorldGround(
     tier === 'ultra' ? TERRAIN_TEXTURE_SIZES.FULL : TERRAIN_TEXTURE_SIZES.BALANCED;
   const view = worldViewProfileFor(tier);
   const pool = createWorldGenPool();
+  const batchPool = createSceneryBatchPool();
+  const simClient = createWorldSimClient(layout.mapId);
+  const physicsClient = createWorldPhysicsClient();
   const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view, {
     terrainTextureSize,
     terrainAnisotropy: TERRAIN_ANISOTROPY[tier],
     view,
     viewRadiusChunks: worldNatureRadiusChunks(tier, coarsePointer),
     pool,
+    batchPool,
+    physicsClient,
     removeShadow: shadows.remove,
   });
   setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
@@ -140,6 +166,9 @@ export function createWorldGround(
     spawn,
     shadows,
     pool,
+    batchPool,
+    simClient,
+    physicsClient,
     streamer,
     water,
     grass,

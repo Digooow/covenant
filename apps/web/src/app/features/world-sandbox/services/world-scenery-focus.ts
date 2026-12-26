@@ -11,7 +11,6 @@ import {
   WORLD_FULL_DETAIL,
 } from './world-full-detail.model';
 import type { SceneryPlacement } from './world-scenery.model';
-import type { TemplateAccumulator } from './world-scenery.view';
 
 export interface FocusPoint {
   readonly x: number;
@@ -68,7 +67,58 @@ function fullDetailAt(distanceM: number, roll: number, heightM: number): Scenery
   return distanceM < meio + farShift ? 'meio' : 'longe';
 }
 
-export function boundsOfBuckets(buckets: Iterable<TemplateAccumulator>): RegionBounds | undefined {
+export interface BucketBoundsLike {
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+}
+
+export interface TransformBucketLike extends BucketBoundsLike {
+  readonly matrices: {
+    pushTransformY: (
+      x: number,
+      y: number,
+      z: number,
+      c: number,
+      s: number,
+      scaleXZ: number,
+      scaleY: number,
+    ) => void;
+  };
+  count: number;
+}
+
+export function expandTransformBucket(
+  bucket: TransformBucketLike,
+  bounds: { readonly radiusXZ: number; readonly minY: number; readonly maxY: number },
+  transform: {
+    readonly px: number;
+    readonly py: number;
+    readonly pz: number;
+    readonly scale: number;
+    readonly squashY: number;
+    readonly yawRad: number;
+  },
+): void {
+  const { px, py, pz, scale, squashY, yawRad } = transform;
+  const sy = scale * squashY;
+  bucket.matrices.pushTransformY(px, py, pz, Math.cos(yawRad), Math.sin(yawRad), scale, sy);
+  const padXZ = bounds.radiusXZ * scale;
+  const loY = py + bounds.minY * sy;
+  const hiY = py + bounds.maxY * sy;
+  if (px - padXZ < bucket.minX) bucket.minX = px - padXZ;
+  if (px + padXZ > bucket.maxX) bucket.maxX = px + padXZ;
+  if (loY < bucket.minY) bucket.minY = loY;
+  if (hiY > bucket.maxY) bucket.maxY = hiY;
+  if (pz - padXZ < bucket.minZ) bucket.minZ = pz - padXZ;
+  if (pz + padXZ > bucket.maxZ) bucket.maxZ = pz + padXZ;
+  bucket.count += 1;
+}
+
+export function boundsOfBuckets(buckets: Iterable<BucketBoundsLike>): RegionBounds | undefined {
   let bounds: RegionBounds | undefined;
   for (const bucket of buckets) {
     bounds = {

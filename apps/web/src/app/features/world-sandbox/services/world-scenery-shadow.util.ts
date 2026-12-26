@@ -1,14 +1,18 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { natureCatalogFor } from './world-nature-kit.util';
 import {
+  type BucketUploadData,
   acquirePooledBatchMesh,
   applyBucketToBatchMesh,
   recycleBatchMesh,
 } from './world-scenery-batch-mesh';
-import type { FocusPoint } from './world-scenery-focus';
+export {
+  SHADOW_ALTITUDE_MAX_M,
+  SHADOW_CASTER_RADIUS_M,
+  shouldCastShadowProxy,
+} from './world-scenery-batch.model';
 import type { SceneryPlacement } from './world-scenery.model';
 import {
-  NATURE_SHADOW_KINDS,
   type PlacementContext,
   type ShadowCaster,
   type TemplateAccumulator,
@@ -16,8 +20,6 @@ import {
   pushInstance,
 } from './world-scenery.view';
 
-export const SHADOW_CASTER_RADIUS_M = 60;
-export const SHADOW_ALTITUDE_MAX_M = 70;
 export const DEFAULT_LAYER_MASK = 0x0fffffff;
 export const SHADOW_ONLY_LAYER_MASK = 0;
 
@@ -27,18 +29,6 @@ function pickShadowTemplate(items: readonly Mesh[], variant: number): Mesh | nul
 
 export function canUseShadowProxy(context: PlacementContext): boolean {
   return Boolean(context.nature?.lod);
-}
-
-export function shouldCastShadowProxy(
-  focus: FocusPoint | null,
-  placement: SceneryPlacement,
-): boolean {
-  if (!NATURE_SHADOW_KINDS.has(placement.kind)) return false;
-  if (!focus) return true;
-  if (Math.hypot(placement.x - focus.x, placement.z - focus.z) > SHADOW_CASTER_RADIUS_M) {
-    return false;
-  }
-  return focus.y === undefined || Math.abs(focus.y - placement.y) <= SHADOW_ALTITUDE_MAX_M;
 }
 
 export function accumulateShadowProxy(
@@ -58,7 +48,7 @@ export function accumulateShadowProxy(
 
 export function applyShadowProxyMesh(
   mesh: Mesh,
-  bucket: TemplateAccumulator,
+  bucket: BucketUploadData,
   cast: ShadowCaster,
 ): void {
   applyBucketToBatchMesh(mesh, bucket, true, cast);
@@ -70,9 +60,9 @@ export function syncRegionShadowProxies(
   recycled: Map<Mesh, Mesh[]>,
   regionKey: string,
   shadowMeshes: Map<Mesh, Mesh>,
-  shadowBuckets: Map<Mesh, TemplateAccumulator> | null,
+  shadowBuckets: Map<Mesh, BucketUploadData> | null,
 ): void {
-  const activeBuckets = shadowBuckets ?? new Map<Mesh, TemplateAccumulator>();
+  const activeBuckets = shadowBuckets ?? new Map<Mesh, BucketUploadData>();
   for (const [template, mesh] of shadowMeshes) {
     if (activeBuckets.has(template)) continue;
     context.removeShadow?.(mesh);
@@ -120,7 +110,7 @@ export function syncVisualRegionBuckets(
   regionKey: string,
   visualShadows: boolean,
   entries: Map<Mesh, VisualRegionEntry>,
-  buckets: Map<Mesh, TemplateAccumulator>,
+  buckets: Map<Mesh, BucketUploadData>,
 ): void {
   for (const [template, entry] of entries) {
     if (buckets.has(template)) continue;

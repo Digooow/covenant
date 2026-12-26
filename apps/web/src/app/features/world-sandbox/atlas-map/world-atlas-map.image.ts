@@ -17,7 +17,7 @@ export const ATLAS_MAP_IMAGE = {
   IDLE_TIMEOUT_MS: 200,
 } as const;
 
-const GOLDEN_RATIO_FRACTION = 0.618_033_988_75;
+const GOLDEN_RATIO_FRACTION = 0.61803398875;
 
 export function bakedAtlasMapUrl(mapId: WorldMapId): string {
   return `${ATLAS_MAP_IMAGE.BAKED_DIR}/atlas-mapa-${mapId}.png`;

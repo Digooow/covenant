@@ -11,8 +11,8 @@ import { GrowableFloat32 } from './world-float-buffer.util';
 import { natureCatalogFor } from './world-nature-kit.util';
 import type { NatureKit } from './world-nature-kit.view';
 import type { SceneryDetail } from './world-scenery-detail.model';
-import { type FocusPoint, placementDetail } from './world-scenery-focus';
-import { type SceneryKind, type SceneryPlacement } from './world-scenery.model';
+import { type FocusPoint, expandTransformBucket, placementDetail } from './world-scenery-focus';
+import { type SceneryPlacement } from './world-scenery.model';
 import shapesData from './world-scenery-shapes.data.json';
 
 /** Árvore e pedra de primitivas, usadas enquanto o kit de natureza carrega. */
@@ -144,14 +144,8 @@ export interface PlacementContext {
   nature: NatureKit | null;
 }
 
-export const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
-  'tree',
-  'pine',
-  'deadTree',
-  'rock',
-  'boulder',
-  'cactus',
-]);
+import { NATURE_SHADOW_KINDS } from './world-scenery-batch.model';
+export { NATURE_SHADOW_KINDS };
 
 interface TemplateBounds {
   readonly radiusXZ: number;
@@ -204,20 +198,7 @@ export function pushInstance(
   squashY: number,
   yawRad: number,
 ): void {
-  const c = Math.cos(yawRad);
-  const s = Math.sin(yawRad);
-  const sy = scale * squashY;
-  bucket.matrices.pushTransformY(px, py, pz, c, s, scale, sy);
-  const padXZ = bucket.bounds.radiusXZ * scale;
-  const loY = py + bucket.bounds.minY * sy;
-  const hiY = py + bucket.bounds.maxY * sy;
-  if (px - padXZ < bucket.minX) bucket.minX = px - padXZ;
-  if (px + padXZ > bucket.maxX) bucket.maxX = px + padXZ;
-  if (loY < bucket.minY) bucket.minY = loY;
-  if (hiY > bucket.maxY) bucket.maxY = hiY;
-  if (pz - padXZ < bucket.minZ) bucket.minZ = pz - padXZ;
-  if (pz + padXZ > bucket.maxZ) bucket.maxZ = pz + padXZ;
-  bucket.count += 1;
+  expandTransformBucket(bucket, bucket.bounds, { px, py, pz, scale, squashY, yawRad });
 }
 
 export function bucketFor(

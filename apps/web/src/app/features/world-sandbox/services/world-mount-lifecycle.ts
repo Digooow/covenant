@@ -207,6 +207,10 @@ export function buildWorldSceneController(
       const frame = actions.lastFrame();
       return frame ? wrapPosition(world.layout, frame.position) : null;
     },
+    localHeading: () => ({
+      cameraRad: world.followCamera.heading(),
+      facingRad: world.character.yaw,
+    }),
     readPerfSnapshot: () => {
       if (!handles.perfProbe) throw new Error('Perf probe not attached');
       return handles.perfProbe.snapshot();

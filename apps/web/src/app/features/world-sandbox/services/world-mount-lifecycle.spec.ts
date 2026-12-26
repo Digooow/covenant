@@ -57,7 +57,7 @@ function recordingEngineCtor() {
 function fakeWorld(): WorldFrameParts {
   return {
     layout,
-    followCamera: { resetBehind: vi.fn() },
+    followCamera: { resetBehind: vi.fn(), heading: () => 0.25 },
     character: { yaw: 1.5, dispose: vi.fn() },
     stamina: { setMax: vi.fn() },
     ground: { resetPerf: vi.fn(), dispose: vi.fn(), follow: vi.fn() },
@@ -279,6 +279,10 @@ describe('buildWorldSceneController', () => {
     const { controller, world } = setup();
     controller.resetCamera();
     expect(world.followCamera.resetBehind).toHaveBeenCalledWith(1.5);
+  });
+
+  it('reports where the camera and the character are facing for the compass', () => {
+    expect(setup().controller.localHeading?.()).toEqual({ cameraRad: 0.25, facingRad: 1.5 });
   });
 
   it('fails to read perf before the probe is attached', () => {

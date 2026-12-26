@@ -128,6 +128,32 @@ describe('WorldAtlasMapComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.raster().view.kind).toBe('arredores');
   });
+
+  it('turns the player dot into an arrow pointing where the hero faces (north = up)', async () => {
+    let facingRad = 0;
+    const fixture = TestBed.createComponent(WorldAtlasMapComponent);
+    fixture.componentRef.setInput('layout', layout);
+    fixture.componentRef.setInput('player', { x: spawn.x, z: spawn.z });
+    fixture.componentRef.setInput('readHeading', () => ({ cameraRad: 0, facingRad }));
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.atlas-map__marker--player')).not.toBeNull();
+
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    facingRad = Math.PI / 2;
+    await nextFrame();
+    await nextFrame();
+    fixture.detectChanges();
+    const arrow = host.querySelector<HTMLElement>('.atlas-map__arrow');
+    expect(host.querySelector('.atlas-map__marker--player')).toBeNull();
+    expect(arrow?.style.transform).toBe('translate(-50%, -50%) rotate(90deg)');
+
+    facingRad = Math.PI;
+    await nextFrame();
+    await nextFrame();
+    fixture.detectChanges();
+    expect(arrow?.style.transform).toBe('translate(-50%, -50%) rotate(180deg)');
+  });
 });
 
 describe('WorldAtlasMapLauncherComponent', () => {

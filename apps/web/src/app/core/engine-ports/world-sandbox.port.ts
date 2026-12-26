@@ -43,6 +43,15 @@ export interface WorldSyncPort {
   readonly readNetworkMetrics?: () => WorldPerfNetworkMetrics;
 }
 
+/**
+ * Para onde a câmera e o herói estão virados, em radianos a partir do norte (+z),
+ * girando no sentido horário visto de cima (leste = +x = π/2).
+ */
+export interface WorldViewHeading {
+  readonly cameraRad: number;
+  readonly facingRad: number;
+}
+
 /** MEL-34: voo livre do criador (ADMIN/`dev:web`), lido pelo renderer a cada quadro. */
 export interface FreeFlightState {
   readonly active: boolean;
@@ -129,6 +138,8 @@ export interface WorldSandboxSceneController {
   readonly setSuspended: (suspended: boolean) => void;
   readonly localPosition: () => WorldPlanarPoint | null;
   readonly localFeet?: () => WorldVector3 | null;
+  /** Direção da câmera e do herói, lida a cada quadro pela bússola e pelo mapa. */
+  readonly localHeading?: () => WorldViewHeading | null;
   readonly readPerfSnapshot?: () => WorldPerfSnapshot;
   readonly resetPerfSession?: () => void;
   readonly setPerfCapture?: (active: boolean) => void;

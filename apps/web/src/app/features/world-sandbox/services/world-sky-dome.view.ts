@@ -11,11 +11,12 @@ import {
   ATMOSPHERE_FOG_UNIFORMS,
   atmosphereGlslHeader,
 } from './world-atmosphere.shaders';
+import { skyHorizonGlslConstants } from './world-sky-horizon.model';
 import skyShaders from './world-sky-shaders.data.json';
 
 /**
  * Domo do céu real (MEL-62): a cor vem da tabela da atmosfera redonda (MEL-68), calculada da
- * altura real da câmera e disco do sol pela transmitância. Rente ao horizonte (até ~8°) o domo
+ * altura real da câmera e disco do sol pela transmitância. Rente ao horizonte (até ~17°, `world-sky-horizon.model.ts`) o domo
  * passa para a mesma cor do ar que a névoa usa no chão distante (uniformes `atmoIn*`): sem isso a
  * tabela pintava ali uma faixa lisa oliva de dia e preta à noite, colada no chão. As nuvens são elementos do mundo
  * (MEL-71, `world-clouds.view.ts`), fora do domo.
@@ -44,7 +45,8 @@ function registerShaders(tier: HardwareTier): void {
   Effect.ShadersStore[vertex] ??= skyShaders.skyVertex.join('\n');
   Effect.ShadersStore[fragment] ??= skyShaders.skyFragment
     .join('\n')
-    .replace('__ATMO_HEADER__', `${atmosphereGlslHeader(tier)}\n${ATMOSPHERE_FOG_DECLARATIONS}`);
+    .replace('__ATMO_HEADER__', `${atmosphereGlslHeader(tier)}\n${ATMOSPHERE_FOG_DECLARATIONS}`)
+    .replace('__SKY_HORIZON_CONSTANTS__', skyHorizonGlslConstants());
 }
 
 export function createWorldSkyDome(

@@ -153,7 +153,7 @@ export function findNearestTarget(
   players: Iterable<CombatPlayerRuntime>,
 ): CombatPlayerRuntime | null {
   let closest: CombatPlayerRuntime | null = null;
-  let closestDist = COMBAT_REALTIME.CREATURE_AGGRO_M;
+  let closestDist: number = COMBAT_REALTIME.CREATURE_AGGRO_M;
   for (const player of players) {
     if (
       player.mapId !== creature.mapId ||

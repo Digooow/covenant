@@ -51,23 +51,26 @@ function createHarness() {
     'emitEvent'
   >;
   const gateway = new WorldCombatGateway(
-    simulation as WorldCombatSimulationService,
-    worldSync as WorldSyncService,
-    logger as StructuredLoggerService,
+    simulation as unknown as WorldCombatSimulationService,
+    worldSync as unknown as WorldSyncService,
+    logger as unknown as StructuredLoggerService,
   );
   return { simulation, worldSync, logger, gateway };
 }
+
+const asSocket = (socket: FakeSocket): WorldSyncSocket =>
+  socket as unknown as WorldSyncSocket;
 
 describe('WorldCombatGateway', () => {
   it('encaminha intenções válidas de ataque, guarda e esquiva ao serviço', async () => {
     const { simulation, gateway } = createHarness();
     const socket = createSocket();
 
-    await gateway.handleAttack(socket as WorldSyncSocket, {
+    await gateway.handleAttack(asSocket(socket), {
       targetId: 'mob:0:0:0:0',
     });
-    await gateway.handleGuard(socket as WorldSyncSocket, { active: true });
-    await gateway.handleDodge(socket as WorldSyncSocket, { dirX: 1, dirZ: 0 });
+    await gateway.handleGuard(asSocket(socket), { active: true });
+    await gateway.handleDodge(asSocket(socket), { dirX: 1, dirZ: 0 });
 
     expect(simulation.handleAttack).toHaveBeenCalledTimes(1);
     expect(simulation.handleGuard).toHaveBeenCalledTimes(1);
@@ -79,10 +82,10 @@ describe('WorldCombatGateway', () => {
     const anon = createSocket(false);
     const bad = createSocket(true);
 
-    await gateway.handleAttack(anon as WorldSyncSocket, {
+    await gateway.handleAttack(asSocket(anon), {
       targetId: 'mob:0:0:0:0',
     });
-    await gateway.handleAttack(bad as WorldSyncSocket, {
+    await gateway.handleAttack(asSocket(bad), {
       targetId: 'mob:0:0:0:0',
       extra: 1,
     });
@@ -103,7 +106,7 @@ describe('WorldCombatGateway', () => {
     const socket = createSocket(true);
 
     for (let i = 0; i < COMBAT_REALTIME.MAX_INTENTS_PER_SEC + 1; i += 1) {
-      await gateway.handleGuard(socket as WorldSyncSocket, { active: true });
+      await gateway.handleGuard(asSocket(socket), { active: true });
     }
     expect(simulation.handleGuard).toHaveBeenCalledTimes(
       COMBAT_REALTIME.MAX_INTENTS_PER_SEC,
@@ -113,12 +116,12 @@ describe('WorldCombatGateway', () => {
       expect.objectContaining({ code: 'rate_limited' }),
     );
 
-    gateway.handleDisconnect(socket as WorldSyncSocket);
+    gateway.handleDisconnect(asSocket(socket));
     expect(simulation.markPlayerDisconnected).toHaveBeenCalledWith(
       ACCOUNT_ID,
       expect.any(Number),
     );
-    await gateway.handleGuard(socket as WorldSyncSocket, { active: false });
+    await gateway.handleGuard(asSocket(socket), { active: false });
     expect(simulation.handleGuard).toHaveBeenCalledTimes(
       COMBAT_REALTIME.MAX_INTENTS_PER_SEC + 1,
     );
@@ -132,7 +135,7 @@ describe('WorldCombatGateway', () => {
       error: { code: 'unknown_target', message: 'Alvo desconhecido.' },
     });
 
-    await gateway.handleAttack(socket as WorldSyncSocket, {
+    await gateway.handleAttack(asSocket(socket), {
       targetId: 'mob:9:9:0:0',
     });
     expect(socket.emit).toHaveBeenCalledWith(COMBAT_SOCKET_EVENTS.SYNC_ERROR, {
@@ -148,7 +151,7 @@ describe('WorldCombatGateway', () => {
       throw new Error('sim crash');
     });
 
-    await gateway.handleAttack(socket as WorldSyncSocket, {
+    await gateway.handleAttack(asSocket(socket), {
       targetId: 'mob:0:0:0:0',
     });
     expect(logger.emitEvent).toHaveBeenCalledWith(

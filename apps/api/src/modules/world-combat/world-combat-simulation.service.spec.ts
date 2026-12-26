@@ -61,9 +61,9 @@ function createHarness() {
   };
 
   const service = new WorldCombatSimulationService(
-    leases as WorldCombatLeaseStore,
-    prisma as PrismaService,
-    logger as StructuredLoggerService,
+    leases as unknown as WorldCombatLeaseStore,
+    prisma as unknown as PrismaService,
+    logger as unknown as StructuredLoggerService,
   );
   service.setEmitter(emitter);
   service.setCritRollProvider(() => 0.99);

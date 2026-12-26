@@ -102,7 +102,7 @@ export function createFrameScratch(lastFrameMs: number) {
     northPole,
     cover,
     dirs: { sunDir, moonDir, moonPower: 0 },
-    clouds: { eye: origin, nowMs: 0, cover, flash: 0, shade: 0 },
+    clouds: { eye: origin, nowMs: 0, cover, flash: 0, shade: 0, rain: 0 },
     decks: { eye: origin, nowMs: 0, cover, flash: 0, storm: 0 },
     dome: { sunDir, cameraPos: origin },
     stars: { frameRows, cameraPos: origin, visibility: 0, timeSec: 0, horizonY: 0 },
@@ -189,6 +189,7 @@ export function drawSky(
   s.decks.storm = stormShare(target);
   layers.decks.update(s.decks);
   s.clouds.shade = layers.decks.coverAbove();
+  s.clouds.rain = s.decks.storm;
   layers.clouds.update(s.clouds);
   const stars = s.stars;
   [stars.frameRows, stars.cameraPos, stars.timeSec] = [astro.frameRows, eye, nowMs / 1000];

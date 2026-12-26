@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cloudCharge,
   CLOUD_FIELD,
   type WorldCloud,
   cloudDriftAt,
@@ -103,5 +104,37 @@ describe('campo de nuvens (MEL-71)', () => {
     expect(precipitationShareAt([rainy], 600, 0, 20)).toBeGreaterThan(0);
     expect(precipitationShareAt([rainy], 600, 0, 20)).toBeLessThan(1);
     expect(precipitationShareAt([cirrus], 0, 0, 20)).toBe(0);
+    const thin: WorldCloud = { ...rainy, topM: 1_800 };
+    expect(precipitationShareAt([thin], 0, 0, 20)).toBe(0);
+  });
+
+  it('carrega as nuvens grossas e crescidas, nunca as finas nem o cirro', () => {
+    const base: WorldCloud = {
+      frameX: 0,
+      frameZ: 0,
+      baseM: 1_500,
+      topM: 2_900,
+      radiusXM: 800,
+      radiusZM: 600,
+      layer: 'low',
+      seed: 0.3,
+      life: 1,
+    };
+    expect(cloudCharge(base)).toBe(1);
+    expect(cloudCharge({ ...base, topM: 1_850 })).toBe(0);
+    expect(cloudCharge({ ...base, life: 0.2 })).toBeLessThan(0.5);
+    expect(cloudCharge({ ...base, layer: 'high' })).toBe(0);
+  });
+
+  it('faz as nuvens crescerem e se juntarem quando a cobertura sobe', () => {
+    const area = (cover: number): number =>
+      cloudsInRegion({
+        centerX: 0,
+        centerZ: 0,
+        timeMs: NOON,
+        cover: { low: cover, mid: 0, high: 0 },
+        radiusM: 8_000,
+      }).reduce((sum, cloud) => sum + cloud.radiusXM * cloud.radiusZM, 0);
+    expect(area(0.9)).toBeGreaterThan(area(0.4) * 2.5);
   });
 });

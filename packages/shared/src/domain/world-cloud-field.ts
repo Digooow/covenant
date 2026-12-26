@@ -118,7 +118,8 @@ function cloudInCell(q: CellQuery): WorldCloud | null {
   const phase = clock - cycle;
   const r = (salt: number): number => hash(cx * 31 + salt, cz * 17 - salt, layerIndex, cycle);
   const base = lerp(rule.baseM, r(1));
-  const radius = lerp(rule.radiusM, r(2)) * (0.7 + 0.6 * cover);
+  // Com a cobertura subindo as nuvens crescem e encostam umas nas outras, fechando o céu.
+  const radius = lerp(rule.radiusM, r(2)) * (0.55 + 1.05 * cover);
   const turn = r(3) < 0.5;
   return {
     frameX: (cx + 0.15 + 0.7 * r(4)) * rule.cellM,
@@ -200,12 +201,27 @@ export function cloudsInRegion(query: CloudRegionQuery): WorldCloud[] {
   });
 }
 
+/** Espessura (m) a partir da qual a nuvem começa a ficar carregada e onde fica cheia de água. */
+const CHARGE_THICKNESS_M: readonly [number, number] = [400, 1_200];
+
+/**
+ * Quanto a nuvem está carregada (0 a 1): as grossas e crescidas seguram água e escurecem por
+ * baixo; as finas nunca chovem (pedido do responsável, 26/12: nuvens que se juntam, ficam
+ * carregadas e viram chuva). O cirro alto nunca carrega.
+ */
+export function cloudCharge(cloud: WorldCloud): number {
+  if (cloud.layer === 'high') return 0;
+  const [thin, full] = CHARGE_THICKNESS_M;
+  const t = Math.min(1, Math.max(0, (cloud.topM - cloud.baseM - thin) / (full - thin)));
+  return t * t * (3 - 2 * t) * Math.min(1, cloud.life * 1.6);
+}
+
 /** Camadas que chovem: as baixas (cúmulo, nimbo) e as médias grossas. */
 const RAINY_LAYERS: ReadonlySet<CloudLayer> = new Set<CloudLayer>(['low', 'mid']);
 
 /**
- * Quanto da chuva real cai neste ponto (0 a 1): só embaixo de uma nuvem que chove, mais forte
- * no miolo e no meio da vida dela. Acima da base da nuvem não chove em volta de quem voa.
+ * Quanto da chuva real cai neste ponto (0 a 1): só embaixo de uma nuvem carregada
+ * (`cloudCharge`), mais forte no miolo e no meio da vida dela. Acima da base da nuvem não chove em volta de quem voa.
  * `frameX/frameZ` estão no referencial das nuvens (posição no mundo menos `cloudDriftAt`).
  */
 export function precipitationShareAt(
@@ -222,7 +238,7 @@ export function precipitationShareAt(
     const reach = Math.hypot(dx, dz);
     if (reach >= 1) continue;
     const core = 1 - Math.max(0, (reach - 0.55) / 0.45);
-    share = Math.max(share, core * core * Math.min(1, cloud.life * 1.6));
+    share = Math.max(share, core * core * cloudCharge(cloud));
   }
   return share;
 }

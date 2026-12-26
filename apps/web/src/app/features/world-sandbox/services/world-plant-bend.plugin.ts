@@ -1,10 +1,7 @@
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
-import { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
-import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
-import type { Scene } from '@babylonjs/core/scene';
+import { SingleVec4VertexPlugin, type SingleVec4VertexPluginSpec } from './world-curvature.model';
 
 const BEND_PLUGIN_NAME = 'PlantBend';
 /** Depois da curvatura do planeta (190); a ordem não muda o resultado à vista. */
@@ -39,36 +36,28 @@ const VERTEX_UPDATE_WORLDPOS_WGSL = `
 #endif
 `;
 
-export class PlantBendPlugin extends MaterialPluginBase {
-  private readonly hostScene: Scene;
+const PLANT_BEND_PLUGIN_SPEC: SingleVec4VertexPluginSpec = {
+  pluginName: BEND_PLUGIN_NAME,
+  priority: BEND_PLUGIN_PRIORITY,
+  defineName: 'PLANT_BEND',
+  uniformName: BEND_UNIFORM,
+  vertexGlsl: VERTEX_UPDATE_WORLDPOS,
+  vertexWgsl: VERTEX_UPDATE_WORLDPOS_WGSL,
+};
+
+export class PlantBendPlugin extends SingleVec4VertexPlugin {
   heightM = 0.5;
 
   constructor(material: PBRMaterial) {
-    super(material, BEND_PLUGIN_NAME, BEND_PLUGIN_PRIORITY, { PLANT_BEND: false });
-    this.hostScene = material.getScene();
-    this._enable(true);
+    super(material, PLANT_BEND_PLUGIN_SPEC);
+  }
+
+  protected override pluginSpec(): SingleVec4VertexPluginSpec {
+    return PLANT_BEND_PLUGIN_SPEC;
   }
 
   override getClassName(): string {
     return 'PlantBendPlugin';
-  }
-
-  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
-    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
-  }
-
-  override prepareDefines(defines: MaterialDefines): void {
-    defines['PLANT_BEND'] = true;
-  }
-
-  override getUniforms(shaderLanguage?: ShaderLanguage): {
-    ubo: { name: string; size: number; type: string }[];
-    vertex?: string;
-  } {
-    const ubo = [{ name: BEND_UNIFORM, size: 4, type: 'vec4' }];
-    return shaderLanguage === ShaderLanguage.WGSL
-      ? { ubo }
-      : { ubo, vertex: `uniform vec4 ${BEND_UNIFORM};` };
   }
 
   /** O herói é o alvo da câmera (o mesmo foco que a folhagem usa). */
@@ -82,16 +71,6 @@ export class PlantBendPlugin extends MaterialPluginBase {
       hero?.z ?? 0,
       this.heightM,
     );
-  }
-
-  override getCustomCode(
-    shaderType: string,
-    shaderLanguage?: ShaderLanguage,
-  ): Record<string, string> | null {
-    if (shaderType !== 'vertex') return null;
-    const code =
-      shaderLanguage === ShaderLanguage.WGSL ? VERTEX_UPDATE_WORLDPOS_WGSL : VERTEX_UPDATE_WORLDPOS;
-    return { CUSTOM_VERTEX_UPDATE_WORLDPOS: code };
   }
 }
 

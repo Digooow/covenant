@@ -94,8 +94,71 @@ const VERTEX_UPDATE_WORLDPOS_WGSL = [
   '#endif',
 ].join('\n');
 
-export class PlanetCurvaturePlugin extends MaterialPluginBase {
-  private readonly hostScene: Scene;
+export interface SingleVec4VertexPluginSpec {
+  readonly pluginName: string;
+  readonly priority: number;
+  readonly defineName: string;
+  readonly uniformName: string;
+  readonly vertexGlsl: string;
+  readonly vertexWgsl: string;
+}
+
+/**
+ * Base compartilhada para plugins de vértice que leem um único `vec4` e
+ * suportam GLSL e WGSL nativo (elimina duplicação entre curvatura e dobra).
+ */
+export abstract class SingleVec4VertexPlugin extends MaterialPluginBase {
+  protected readonly hostScene: Scene;
+
+  constructor(material: StandardMaterial | PBRMaterial, spec: SingleVec4VertexPluginSpec) {
+    super(material, spec.pluginName, spec.priority, { [spec.defineName]: false });
+    this.hostScene = material.getScene();
+    this._enable(true);
+  }
+
+  /** Subclasses retornam o spec via método para estar pronto já dentro de `super()`. */
+  protected abstract pluginSpec(): SingleVec4VertexPluginSpec;
+
+  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
+    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
+  }
+
+  override prepareDefines(defines: MaterialDefines): void {
+    defines[this.pluginSpec().defineName] = true;
+  }
+
+  override getUniforms(shaderLanguage?: ShaderLanguage): {
+    ubo: { name: string; size: number; type: string }[];
+    vertex?: string;
+  } {
+    const uniformName = this.pluginSpec().uniformName;
+    const ubo = [{ name: uniformName, size: 4, type: 'vec4' }];
+    return shaderLanguage === ShaderLanguage.WGSL
+      ? { ubo }
+      : { ubo, vertex: `uniform vec4 ${uniformName};` };
+  }
+
+  override getCustomCode(
+    shaderType: string,
+    shaderLanguage?: ShaderLanguage,
+  ): Record<string, string> | null {
+    if (shaderType !== 'vertex') return null;
+    const spec = this.pluginSpec();
+    const code = shaderLanguage === ShaderLanguage.WGSL ? spec.vertexWgsl : spec.vertexGlsl;
+    return { CUSTOM_VERTEX_UPDATE_WORLDPOS: code };
+  }
+}
+
+const PLANET_CURVE_PLUGIN_SPEC: SingleVec4VertexPluginSpec = {
+  pluginName: PLANET_CURVE_PLUGIN_NAME,
+  priority: PLANET_CURVE_PLUGIN_PRIORITY,
+  defineName: 'PLANET_CURVATURE',
+  uniformName: PLANET_CURVE_UNIFORM,
+  vertexGlsl: VERTEX_UPDATE_WORLDPOS,
+  vertexWgsl: VERTEX_UPDATE_WORLDPOS_WGSL,
+};
+
+export class PlanetCurvaturePlugin extends SingleVec4VertexPlugin {
   private readonly scratch = new Vector4(0, 0, PLANET_CURVATURE.INV_TWO_RADIUS, 0);
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
@@ -103,33 +166,15 @@ export class PlanetCurvaturePlugin extends MaterialPluginBase {
   private lastCurveZ = Number.NaN;
 
   constructor(material: StandardMaterial | PBRMaterial) {
-    super(material, PLANET_CURVE_PLUGIN_NAME, PLANET_CURVE_PLUGIN_PRIORITY, {
-      PLANET_CURVATURE: false,
-    });
-    this.hostScene = material.getScene();
-    this._enable(true);
+    super(material, PLANET_CURVE_PLUGIN_SPEC);
+  }
+
+  protected override pluginSpec(): SingleVec4VertexPluginSpec {
+    return PLANET_CURVE_PLUGIN_SPEC;
   }
 
   override getClassName(): string {
     return 'PlanetCurvaturePlugin';
-  }
-
-  override isCompatible(shaderLanguage: ShaderLanguage): boolean {
-    return shaderLanguage === ShaderLanguage.GLSL || shaderLanguage === ShaderLanguage.WGSL;
-  }
-
-  override prepareDefines(defines: MaterialDefines): void {
-    defines['PLANET_CURVATURE'] = true;
-  }
-
-  override getUniforms(shaderLanguage?: ShaderLanguage): {
-    ubo: { name: string; size: number; type: string }[];
-    vertex?: string;
-  } {
-    const ubo = [{ name: PLANET_CURVE_UNIFORM, size: 4, type: 'vec4' }];
-    return shaderLanguage === ShaderLanguage.WGSL
-      ? { ubo }
-      : { ubo, vertex: PLANET_CURVE_GLSL_UNIFORM };
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
@@ -143,16 +188,6 @@ export class PlanetCurvaturePlugin extends MaterialPluginBase {
     this.lastCurveX = curve.x;
     this.lastCurveZ = curve.y;
     uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);
-  }
-
-  override getCustomCode(
-    shaderType: string,
-    shaderLanguage?: ShaderLanguage,
-  ): Record<string, string> | null {
-    if (shaderType !== 'vertex') return null;
-    const code =
-      shaderLanguage === ShaderLanguage.WGSL ? VERTEX_UPDATE_WORLDPOS_WGSL : VERTEX_UPDATE_WORLDPOS;
-    return { CUSTOM_VERTEX_UPDATE_WORLDPOS: code };
   }
 }
 

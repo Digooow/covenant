@@ -104,3 +104,5 @@ Pedido do responsável: "priorize deixar leve aproximando a tela ao invez de pio
 
 Medido na nuvem (Chromium com placa por software, 1366 × 768, Lite, 6 min): navegador ~1,9 GB (processo da aba ~0,7 GB, processo da placa ~1 GB), 8,1 M triângulos, 12,7 mil objetos. Em relação ao §8 o aumento vem quase todo das texturas dos modelos `-ultra` das árvores (~380 MB decodificadas, contra ~75 MB dos `-lite`).
 
+Escolha do responsável (2026-12-26, "Reduzir as texturas"): no Lite os modelos `-ultra` de perto carregam com as texturas pela metade ([`world-texture-shrink.ts`](../apps/web/src/app/features/world-sandbox/services/world-texture-shrink.ts)): depois de carregar o arquivo, cada textura é decodificada de novo em 50% do tamanho a partir da própria imagem do arquivo. Equilibrado e Ultra seguem com a textura inteira. Medido na mesma rodada (Lite, 5 min): texturas de ~480 para ~235 MB e navegador inteiro ~1,65 GB.
+

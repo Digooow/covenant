@@ -19,6 +19,7 @@ import {
 import { attachPlanetCurvature } from './world-curvature.model';
 import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
+import { closeTextureScaleFor, shrinkTextures } from './world-texture-shrink';
 import { attachPlantBend } from './world-plant-bend.plugin';
 import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
 import {
@@ -140,7 +141,7 @@ function standUpright(mesh: Mesh, heightM: number): void {
 async function loadTemplate(
   scene: Scene,
   model: NatureModel,
-  [tier, loadContainer]: readonly [TreeFileTier, NatureContainerLoader],
+  [tier, loadContainer, textureScale = 1]: readonly [TreeFileTier, NatureContainerLoader, number?],
 ): Promise<Mesh> {
   if (scene.isDisposed) throw new Error(`Cena descartada ao carregar ${model.file}.`);
   const container = await loadContainer(natureModelUrl(model, tier), scene);
@@ -149,6 +150,7 @@ async function loadTemplate(
     throw new Error(`Cena descartada após carregar ${model.file}.`);
   }
   container.addAllToScene();
+  await shrinkTextures(container.textures, textureScale);
   const primitives = bakedPrimitives(container);
   const originals = primitives.map((primitive) => primitive.material);
   for (const primitive of primitives) dressPrimitive(scene, model, primitive);
@@ -250,7 +252,14 @@ export async function loadNatureKit(
       .filter((model) => fileTier === tier || model.painted || model.tiered)
       .filter((model) => !cards.replaces(fileTier, model))
       .map(async (model) =>
-        meshes.set(model, await loadTemplate(scene, model, [fileTier, loadContainer])),
+        meshes.set(
+          model,
+          await loadTemplate(scene, model, [
+            fileTier,
+            loadContainer,
+            closeTextureScaleFor(tier, fileTier),
+          ]),
+        ),
       ),
   );
   const failure = firstRejection(await Promise.allSettled(jobs));

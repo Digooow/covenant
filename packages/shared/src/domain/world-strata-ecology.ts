@@ -1,5 +1,4 @@
 import { type WorldBiome, dominantBiome, sampleBiomeWeights } from './world-biome-field';
-import type { SolidCircleObstacle } from './world-collision-rules';
 import {
   type FloraSpeciesKey,
   type FloraSpecimen,
@@ -13,10 +12,10 @@ import {
   WORLD_POISSON_LAYERS,
   type WorldPoissonLayer,
   buildChunkShadeGrid,
-  isExcludedByTrunks,
   sampleChunkLightAt,
   samplePoissonChunkPoints,
 } from './world-poisson-tile';
+import { TrunkSpatialIndex, stampCanopiesIntoShadeGrid } from './world-strata-spatial';
 
 export const WORLD_STRATA_LAYER_ORDER: readonly WorldPoissonLayer[] = [
   'emergente',
@@ -187,7 +186,7 @@ interface LayerContext {
   readonly input: ChunkFloraStrataInput;
   readonly layer: WorldPoissonLayer;
   readonly shadeGrid: ChunkShadeGrid;
-  readonly trunks: SolidCircleObstacle[];
+  readonly trunks: TrunkSpatialIndex;
   readonly canopies: CanopyShadeSource[];
   readonly rejected: { shade: number; trunk: number; water: number; biome: number };
   readonly marginM: number;
@@ -230,12 +229,12 @@ function evaluateCandidate(
     species,
     ctx.input.globalHeightMultiplier,
   );
-  if (isExcludedByTrunks(point, ctx.trunks, ctx.marginM + specimen.trunkRadiusM)) {
+  if (ctx.trunks.isExcluded(point, ctx.marginM + specimen.trunkRadiusM)) {
     ctx.rejected.trunk += 1;
     return null;
   }
   const canopyRadiusM = Math.max(MIN_CANOPY_RADIUS_M, specimen.heightM * layerSpec.canopyRatio);
-  ctx.trunks.push({ x: point.x, z: point.z, radiusM: specimen.trunkRadiusM });
+  ctx.trunks.add({ x: point.x, z: point.z, radiusM: specimen.trunkRadiusM });
   ctx.canopies.push({
     x: point.x,
     z: point.z,
@@ -257,8 +256,7 @@ function evaluateCandidate(
 export function generateChunkFloraStrata(input: ChunkFloraStrataInput): ChunkFloraStrataResult {
   const shadeCellM = input.shadeCellM ?? WORLD_POISSON_LAYERS.SHADE_CELL_M;
   const marginM = input.trunkMarginM ?? WORLD_POISSON_LAYERS.TRUNK_EXCLUSION_MARGIN_M;
-  const trunks: SolidCircleObstacle[] = [];
-  const canopies: CanopyShadeSource[] = [];
+  const trunks = new TrunkSpatialIndex();
   const rejected = { shade: 0, trunk: 0, water: 0, biome: 0 };
   const byLayer: Record<WorldPoissonLayer, FloraStrataInstance[]> = {
     emergente: [],
@@ -267,7 +265,7 @@ export function generateChunkFloraStrata(input: ChunkFloraStrataInput): ChunkFlo
     arbusto: [],
   };
   const instances: FloraStrataInstance[] = [];
-  let shadeGrid = buildChunkShadeGrid(input.originX, input.originZ, input.sizeM, [], shadeCellM);
+  const shadeGrid = buildChunkShadeGrid(input.originX, input.originZ, input.sizeM, [], shadeCellM);
 
   for (const layer of WORLD_STRATA_LAYER_ORDER) {
     const candidates = samplePoissonChunkPoints({
@@ -277,6 +275,7 @@ export function generateChunkFloraStrata(input: ChunkFloraStrataInput): ChunkFlo
       originZ: input.originZ,
       sizeM: input.sizeM,
     });
+    const canopies: CanopyShadeSource[] = [];
     const ctx: LayerContext = { input, layer, shadeGrid, trunks, canopies, rejected, marginM };
     for (const point of candidates) {
       const created = evaluateCandidate(ctx, point);
@@ -284,13 +283,7 @@ export function generateChunkFloraStrata(input: ChunkFloraStrataInput): ChunkFlo
       byLayer[layer].push(created);
       instances.push(created);
     }
-    shadeGrid = buildChunkShadeGrid(
-      input.originX,
-      input.originZ,
-      input.sizeM,
-      canopies,
-      shadeCellM,
-    );
+    stampCanopiesIntoShadeGrid(shadeGrid, canopies);
   }
   return { instances, byLayer, shadeGrid, rejected };
 }

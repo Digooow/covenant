@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   LOCAL_PORTS,
   buildLocalEnv,
+  clearStaleWebViteCache,
   fillEnvTemplate,
   findBusyPorts,
   isLocalDatabaseUrl,
@@ -76,5 +80,28 @@ describe('local-stack', () => {
     assert.equal(needsShell('npm.cmd', 'win32'), true);
     assert.equal(needsShell('npm', 'linux'), false);
     assert.equal(needsShell('/usr/bin/docker', 'linux'), false);
+  });
+
+  it('limpa apps/web/.angular/cache apenas quando existe, evitando @covenant/shared obsoleto', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'covenant-local-stack-'));
+    try {
+      assert.equal(clearStaleWebViteCache(tempRoot), false);
+      const staleFile = path.join(
+        tempRoot,
+        'apps',
+        'web',
+        '.angular',
+        'cache',
+        'vite',
+        'deps',
+        '@covenant_shared.js',
+      );
+      fs.mkdirSync(path.dirname(staleFile), { recursive: true });
+      fs.writeFileSync(staleFile, 'export {};');
+      assert.equal(clearStaleWebViteCache(tempRoot), true);
+      assert.equal(fs.existsSync(path.join(tempRoot, 'apps', 'web', '.angular', 'cache')), false);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });

@@ -1579,6 +1579,11 @@ test('Suite 11 — Auth Autofill Semantics & Unit Test Environment Isolation Gua
   const webArchitect = angularJson.projects['covenant-web'].architect;
   assert.equal(webArchitect.test.options.buildTarget, 'covenant-web:build:test');
   assert.equal(webArchitect.build.configurations.test.fileReplacements, undefined);
+  assert.ok(
+    Array.isArray(webArchitect.serve.options.prebundle?.exclude) &&
+      webArchitect.serve.options.prebundle.exclude.includes('@covenant/shared'),
+    'apps/web/angular.json deve excluir @covenant/shared do prebundle do Vite dev-server',
+  );
 
   const authDialogHtml = fs.readFileSync(
     path.join(

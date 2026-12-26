@@ -218,6 +218,17 @@ async function startInfrastructure(docker, env) {
 
 const DB_HINT = `Se foi P1000 (senha), algo diferente do banco do modo local responde na porta ${LOCAL_PORTS.POSTGRES_PORT} (veja \`docker ps --filter publish=${LOCAL_PORTS.POSTGRES_PORT}\`); se o banco do modo local tiver dados velhos, \`npm run local:reset\` apaga só ele.`;
 
+/**
+ * Apaga o cache do dev-server Vite/Angular (`apps/web/.angular/cache`) para evitar que um bundle
+ * antigo de `@covenant/shared` em `vite/deps` fique sem exports recém-criados após `build:shared`.
+ */
+export function clearStaleWebViteCache(repoRoot = REPO_ROOT) {
+  const cacheDir = path.join(repoRoot, 'apps', 'web', '.angular', 'cache');
+  if (!fs.existsSync(cacheDir)) return false;
+  fs.rmSync(cacheDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+  return true;
+}
+
 function prepareWorkspace(env) {
   const steps = [
     [['run', 'build:shared'], 'build do @covenant/shared'],
@@ -228,6 +239,9 @@ function prepareWorkspace(env) {
   for (const [args, label, hint] of steps) {
     log(`${label}...`);
     runOrFail(NPM_COMMAND, args, env, label, hint);
+  }
+  if (clearStaleWebViteCache()) {
+    log('cache do Vite/Angular limpo para refletir @covenant/shared.');
   }
 }
 

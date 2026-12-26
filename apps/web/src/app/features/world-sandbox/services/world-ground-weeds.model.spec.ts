@@ -60,7 +60,7 @@ describe('Ground weeds model', () => {
     };
     expect(mat(cellWith(MEADOW))).toBeGreaterThan(weedCount(cellWith(MEADOW)));
     expect(mat(cellWith({ lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1 }))).toBe(0);
-    expect(mat(cellWith(MEADOW, GRASS_PROFILES.lite))).toBeLessThan(mat(cellWith(MEADOW)));
+    expect(mat(cellWith(MEADOW, GRASS_PROFILES.lite))).toBe(mat(cellWith(MEADOW)));
   });
 
   it('paints a small yellow floret on the low weed', () => {
@@ -77,8 +77,8 @@ describe('Ground weeds model', () => {
     expect(weedCount(cellWith(MEADOW, FAR_GRASS_PROFILES.ultra))).toBe(0);
   });
 
-  it('scales with the tier and stays deterministic', () => {
-    expect(weedCount(cellWith(MEADOW, GRASS_PROFILES.lite))).toBeLessThan(
+  it('keeps the same weeds up close on every tier and stays deterministic', () => {
+    expect(weedCount(cellWith(MEADOW, GRASS_PROFILES.lite))).toBe(
       weedCount(cellWith(MEADOW, GRASS_PROFILES.ultra)),
     );
     expect(weedCount(cellWith(MEADOW))).toBe(weedCount(cellWith(MEADOW)));

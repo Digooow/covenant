@@ -4,6 +4,7 @@ import {
   type OrbitCameraState,
   WORLD_FOLLOW_CAMERA,
   clearOrbitFromGround,
+  worldFollowMaxRadiusM,
 } from './chibi-follow-camera';
 import {
   CAMERA_CLEARANCE,
@@ -83,6 +84,18 @@ describe('World camera ground clearance', () => {
     camera.beta = 1;
     clearOrbitFromGround(camera, zoom, pose, FLAT);
     expect(camera.radius).toBeCloseTo(9);
+  });
+
+  it('keeps the camera closer in the light tiers and leaves Ultra at the full zoom', () => {
+    expect(worldFollowMaxRadiusM('lite')).toBeLessThan(worldFollowMaxRadiusM('balanced'));
+    expect(worldFollowMaxRadiusM('balanced')).toBeLessThan(worldFollowMaxRadiusM('ultra'));
+    expect(worldFollowMaxRadiusM('ultra')).toBe(WORLD_FOLLOW_CAMERA.MAX_RADIUS_M);
+
+    const camera = orbitCamera(1, 30);
+    const zoom: OrbitZoomState = { desiredRadius: 30, appliedRadius: 30 };
+    const liteMax = worldFollowMaxRadiusM('lite');
+    clearOrbitFromGround(camera, zoom, freshPose(camera), FLAT, undefined, liteMax);
+    expect(camera.radius).toBeCloseTo(liteMax);
   });
 
   it('still rises above high ground behind it when looking from above', () => {

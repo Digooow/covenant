@@ -10,6 +10,7 @@ import {
   worldSpawnPosition,
 } from '@covenant/shared';
 import {
+  CLOSE_GRASS_PROFILES,
   FAR_GRASS_PROFILES,
   GRASS_PROFILES,
   type GroundCover,
@@ -41,12 +42,16 @@ const FOREST_POINT = siteOf('floresta', 0.9);
 const FLOWER_POINT = siteOf('campoFlorido', 0.6);
 
 describe('Ground cover model', () => {
-  it('gives the richest grass to ultra and the lightest to lite', () => {
+  it('keeps the same close-up grass on every tier and only shortens its reach', () => {
     const { ultra, balanced, lite } = GRASS_PROFILES;
     expect(ultra.radiusM).toBeGreaterThan(balanced.radiusM);
     expect(balanced.radiusM).toBeGreaterThan(lite.radiusM);
-    expect(ultra.clumpsPerM2).toBeGreaterThan(lite.clumpsPerM2);
-    expect(lite.shaftChance).toBe(0);
+    for (const profile of [balanced, lite]) {
+      expect({ ...profile, radiusM: ultra.radiusM }).toEqual(ultra);
+    }
+    const close = CLOSE_GRASS_PROFILES;
+    expect(close.lite.radiusM).toBeLessThan(close.ultra.radiusM);
+    expect({ ...close.lite, radiusM: close.ultra.radiusM }).toEqual(close.ultra);
   });
 
   it('reaches at least half again as far with the same blade look on every tier', () => {
@@ -98,7 +103,7 @@ describe('Ground cover model', () => {
     expect(forest?.bare).toBeGreaterThan(0.2);
     expect(meadow?.bare ?? 1).toBeLessThan(forest?.bare ?? 0);
     expect(groundCoverAt(layout, QUARRY_POINT)?.bare ?? 0).toBe(0);
-    expect(GRASS_PROFILES.ultra.lowPerM2).toBeGreaterThan(GRASS_PROFILES.lite.lowPerM2);
+    expect(GRASS_PROFILES.lite.lowPerM2).toBe(GRASS_PROFILES.ultra.lowPerM2);
   });
 
   it('grows nothing under water', () => {

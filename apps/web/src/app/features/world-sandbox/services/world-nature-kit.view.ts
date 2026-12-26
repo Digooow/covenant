@@ -17,7 +17,7 @@ import {
   createPaintedFoliageMaterial,
 } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
-import { treeFilesByDetail, worldFullDetailFor } from './world-full-detail.model';
+import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { attachPlantBend } from './world-plant-bend.plugin';
 import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
@@ -234,7 +234,7 @@ export async function loadNatureKit(
   scene: Scene,
   tier: HardwareTier,
   loadContainer: NatureContainerLoader = loadNatureContainer,
-  full: boolean = worldFullDetailFor(tier),
+  full: boolean = WORLD_FULL_DETAIL,
   procedural: ProceduralTreeMode | null = readProceduralTreeMode(globalThis.location?.search ?? ''),
 ): Promise<NatureKit> {
   const swapped = new Set(procedural ? NATURE_KIT_CATALOG.tree : []);

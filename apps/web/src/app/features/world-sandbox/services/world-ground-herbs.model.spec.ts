@@ -78,11 +78,9 @@ describe('Ground herbs model', () => {
     expect(dryLeaf + wetLeaf).toBe(0);
   });
 
-  it('grows nothing in the desert or in the far ring and less on lite', () => {
+  it('grows nothing in the desert or in the far ring and the same up close on lite', () => {
     expect(herbCounts(DESERT)).toEqual([0, 0]);
     expect(herbCounts(WET, FAR_GRASS_PROFILES.ultra)).toEqual([0, 0]);
-    const lite = herbCounts(WET, GRASS_PROFILES.lite);
-    const ultra = herbCounts(WET);
-    expect(lite[0]).toBeLessThan(ultra[0]);
+    expect(herbCounts(WET, GRASS_PROFILES.lite)).toEqual(herbCounts(WET));
   });
 });

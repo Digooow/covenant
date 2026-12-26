@@ -24,9 +24,10 @@ export const WORLD_FULL_DETAIL =
   FULL_DETAIL_ENABLED && !isAutomatedBrowser(globalThis.navigator as Navigator | undefined);
 
 /**
- * Detalhe máximo só no nível Ultra (pedido do Rodrigo, 2026-12-25: "pode cortar" o Lite e o
- * Equilibrado para caber em celular e PC fraco). No Lite e no Equilibrado voltam os perfis
- * por aparelho: menos plantas, alcance menor e as versões leves dos modelos.
+ * Alcance máximo só no nível Ultra (pedido do Rodrigo, 2026-12-25: "pode cortar" o Lite e o
+ * Equilibrado para caber em celular e PC fraco). No Lite e no Equilibrado a natureza, a grama
+ * e o terreno fino vão menos longe e a câmera afasta menos; de perto a qualidade é a mesma do
+ * Ultra ("priorize deixar leve aproximando a tela ao invez de piorar a qualidade grafica").
  */
 export function worldFullDetailFor(
   tier: HardwareTier,

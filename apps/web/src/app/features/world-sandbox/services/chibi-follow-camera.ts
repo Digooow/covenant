@@ -7,6 +7,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
+import type { HardwareTier } from '@covenant/shared';
 import { bindCanvasSecondaryClick } from '../../../core/engine-ports/canvas-pointer.util';
 import { cameraHeadingFromAlpha, shortestAngleDelta } from './chibi-locomotion.model';
 import {
@@ -38,6 +39,21 @@ export const WORLD_FOLLOW_CAMERA = {
   GROUND_CLEARANCE_M: 0.6,
   DRAG_SENSIBILITY: 2500,
 } as const;
+
+/**
+ * Até onde o jogador afasta a câmera em cada nível. Nas versões leves a câmera fica mais perto:
+ * o que está em volta continua com qualidade alta e o alcance menor deixa de aparecer na tela.
+ * O Ultra afasta até o limite cheio.
+ */
+export const WORLD_FOLLOW_MAX_RADIUS_BY_TIER: Readonly<Record<HardwareTier, number>> = {
+  lite: 14,
+  balanced: 20,
+  ultra: WORLD_FOLLOW_CAMERA.MAX_RADIUS_M,
+};
+
+export function worldFollowMaxRadiusM(tier: HardwareTier): number {
+  return WORLD_FOLLOW_MAX_RADIUS_BY_TIER[tier];
+}
 
 export const CAMERA_ROTATE_BUTTON = { MOUSE: 2, MOUSE_ALTERNATE: 1, TOUCH: 0 } as const;
 
@@ -97,15 +113,11 @@ export function clearOrbitFromGround(
   pose: MutableOrbitPose,
   groundHeightAt: GroundHeightSampler,
   readTrunks?: TrunkReader,
+  maxRadiusM: number = WORLD_FOLLOW_CAMERA.MAX_RADIUS_M,
 ): void {
   pose.alpha = camera.alpha;
   pose.target = camera.target;
-  pose.radius = trackUserZoom(
-    zoom,
-    camera.radius,
-    WORLD_FOLLOW_CAMERA.MIN_RADIUS_M,
-    WORLD_FOLLOW_CAMERA.MAX_RADIUS_M,
-  );
+  pose.radius = trackUserZoom(zoom, camera.radius, WORLD_FOLLOW_CAMERA.MIN_RADIUS_M, maxRadiusM);
   pose.beta = camera.beta;
   if (pose.beta <= WORLD_FOLLOW_CAMERA.HORIZON_BETA_RAD) {
     pose.beta = betaClearingGround(pose, groundHeightAt);
@@ -133,12 +145,13 @@ function configureOrbitControls(
   camera: ArcRotateCamera,
   canvas: HTMLCanvasElement,
   coarsePointer: boolean,
+  maxRadiusM: number,
 ): void {
   camera.fov = (WORLD_FOLLOW_CAMERA.FOV_DEG * Math.PI) / 180;
   camera.minZ = adaptiveCameraMinZ(0, WORLD_FOLLOW_CAMERA.DEFAULT_RADIUS_M);
   camera.maxZ = 200;
   camera.lowerRadiusLimit = CAMERA_CLEARANCE.MIN_RADIUS_M;
-  camera.upperRadiusLimit = WORLD_FOLLOW_CAMERA.MAX_RADIUS_M;
+  camera.upperRadiusLimit = maxRadiusM;
   camera.lowerBetaLimit = WORLD_FOLLOW_CAMERA.MIN_BETA_RAD;
   camera.upperBetaLimit = WORLD_FOLLOW_CAMERA.MAX_BETA_RAD;
   camera.wheelDeltaPercentage = 0.01;
@@ -154,7 +167,9 @@ export function createChibiFollowCamera(
   feet: Vector3,
   groundHeightAt: GroundHeightSampler,
   coarsePointer: boolean,
+  tier: HardwareTier = 'ultra',
 ): ChibiFollowCamera {
+  const maxRadiusM = worldFollowMaxRadiusM(tier);
   const target = feet.add(new Vector3(0, WORLD_FOLLOW_CAMERA.TARGET_HEIGHT_M, 0));
   const camera = new ArcRotateCamera(
     'world-follow-camera',
@@ -164,7 +179,7 @@ export function createChibiFollowCamera(
     target,
     scene,
   );
-  configureOrbitControls(camera, canvas, coarsePointer);
+  configureOrbitControls(camera, canvas, coarsePointer, maxRadiusM);
 
   const desired = target.clone();
   const lerpedTarget = target.clone();
@@ -186,7 +201,7 @@ export function createChibiFollowCamera(
       const t = 1 - Math.exp(-WORLD_FOLLOW_CAMERA.FOLLOW_RATE_PER_SEC * Math.max(0, dtSec));
       Vector3.LerpToRef(camera.target, desired, t, lerpedTarget);
       camera.setTarget(lerpedTarget, false, false, true);
-      clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt, readTrunks);
+      clearOrbitFromGround(camera, zoom, orbitPose, groundHeightAt, readTrunks, maxRadiusM);
       const horizontal = camera.radius * Math.sin(camera.beta);
       const eyeX = camera.target.x + horizontal * Math.cos(camera.alpha);
       const eyeZ = camera.target.z + horizontal * Math.sin(camera.alpha);

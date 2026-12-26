@@ -12,7 +12,10 @@ export interface NatureKit extends NatureKitTemplates {
   readonly close?: NatureKitTemplates;
   readonly lod?: NatureKitTemplates;
   readonly meioMaxRing?: number;
-  /** Detalhe máximo (só no Ultra): troca de versão pelo tamanho na tela, sem limite de anel. */
+  /**
+   * Malha pelo tamanho na tela em todos os níveis (2026-12-25): de perto o Lite e o Equilibrado
+   * usam os mesmos modelos do Ultra; o que eles cortam é o alcance da natureza e a câmera.
+   */
   readonly fullDetail?: boolean;
 }
 

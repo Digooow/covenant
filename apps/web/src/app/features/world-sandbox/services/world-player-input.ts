@@ -32,6 +32,7 @@ export function createWorldFollowCamera(
     spawn,
     groundHeightSampler(layout),
     options.coarsePointer,
+    options.tier,
   );
 }
 

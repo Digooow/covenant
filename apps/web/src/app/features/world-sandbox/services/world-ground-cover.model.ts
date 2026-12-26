@@ -76,17 +76,39 @@ export const GROUND_COVER_RULES = {
   SHAFT_FOREST_MIN: 0.8,
 } as const;
 
+/**
+ * Grama perto do herói: a mesma densidade em todos os níveis (pedido do Rodrigo, 2026-12-25:
+ * "priorize deixar leve aproximando a tela ao invez de piorar a qualidade grafica"). O Lite e o
+ * Equilibrado cortam só o raio, junto com a câmera mais perto (`WORLD_FOLLOW_MAX_RADIUS_BY_TIER`).
+ */
+const NEAR_LOOK = { clumpsPerM2: 16, blades: 15, lowPerM2: 10, shaftChance: 0.6, weedsPerM2: 3.2 };
+const CLOSE_LOOK = { clumpsPerM2: 34, blades: 10, lowPerM2: 16 };
+
+const nearRingOf = (radiusM: number): GrassProfile =>
+  nearProfile([radiusM, NEAR_LOOK.clumpsPerM2, NEAR_LOOK.blades, NEAR_LOOK.lowPerM2], 0, 0, [
+    NEAR_LOOK.shaftChance,
+    NEAR_LOOK.weedsPerM2,
+  ]);
+
+const closeRingOf = (radiusM: number): GrassProfile =>
+  nearProfile(
+    [radiusM, CLOSE_LOOK.clumpsPerM2, CLOSE_LOOK.blades, CLOSE_LOOK.lowPerM2],
+    0,
+    0,
+    [0, 0],
+  );
+
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([64, 16, 15, 10], 0, 0, [0.6, 3.2]),
-  balanced: nearProfile([48, 12, 12, 7], 0, 0, [0.35, 2.4]),
-  lite: nearProfile([30, 8, 10, 4], 0, 0, [0, 1.2]),
+  ultra: nearRingOf(64),
+  balanced: nearRingOf(48),
+  lite: nearRingOf(30),
 };
 
 /** A grama fina e densa de perto do herói vai até `radiusM - 6` m do herói, voando ou não. */
 export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearProfile([36, 34, 10, 16], 0, 0, [0, 0]),
-  balanced: nearProfile([28, 26, 8, 12], 0, 0, [0, 0]),
-  lite: nearProfile([20, 18, 6, 8], 0, 0, [0, 0]),
+  ultra: closeRingOf(36),
+  balanced: closeRingOf(28),
+  lite: closeRingOf(20),
 };
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {

@@ -124,11 +124,11 @@ describe('Grass scatter model', () => {
     expect(Array.from(second.grass.matrices)).toEqual(Array.from(first.grass.matrices));
   });
 
-  it('places fewer clumps on lite than on ultra', () => {
+  it('places as many clumps per tile on lite as on ultra (lite only reaches less far)', () => {
     const ultra = scatterGrassTile(layout, meadow, GRASS_PROFILES.ultra);
     const lite = scatterGrassTile(layout, meadow, GRASS_PROFILES.lite);
-    expect(lite.grass.count).toBeLessThan(ultra.grass.count);
-    expect(lite.shafts.count).toBe(0);
+    expect(lite.grass.count).toBe(ultra.grass.count);
+    expect(lite.shafts.count).toBe(ultra.shafts.count);
   });
 
   it('keeps every clump inside its tile', () => {

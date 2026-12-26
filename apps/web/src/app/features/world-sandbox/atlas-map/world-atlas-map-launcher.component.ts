@@ -3,9 +3,11 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { type WorldMapLayout, type WorldPlanarPoint } from '@covenant/shared';
 import { environment } from '../../../../environments/environment';
@@ -14,6 +16,7 @@ import { isTypingTarget } from '../../../shared/dom/typing-target.util';
 import { type HeadingSource } from '../compass/world-heading.reader';
 import { WorldSyncStore } from '../services/world-sync.store';
 import { type AtlasMapPeer, WorldAtlasMapComponent } from './world-atlas-map.component';
+import { AtlasMapRasterStore } from './world-atlas-map.store';
 
 export const ATLAS_MAP_TOGGLE_CODE = 'KeyM';
 
@@ -63,6 +66,15 @@ export class WorldAtlasMapLauncherComponent {
   readonly open = signal(false);
   readonly player = signal<WorldPlanarPoint | null>(null);
   readonly peers = signal<readonly AtlasMapPeer[]>([]);
+
+  constructor() {
+    const rasters = inject(AtlasMapRasterStore);
+    // Deixa o mapa do mundo pronto enquanto o jogo carrega: ao apertar M ele já abre cheio.
+    effect(() => {
+      const layout = this.layout();
+      if (this.available()) untracked(() => void rasters.prepare(layout));
+    });
+  }
 
   toggle(): void {
     if (this.open()) {

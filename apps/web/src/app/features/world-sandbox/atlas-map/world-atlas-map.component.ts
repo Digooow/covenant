@@ -30,11 +30,11 @@ import { type HeadingSource, injectHeadingSignal } from '../compass/world-headin
 import { AtlasMapPainter } from './world-atlas-map.painter';
 import {
   type AtlasMapFraction,
-  AtlasMapRasterCache,
   type AtlasMapViewKind,
   atlasFractionOf,
   atlasPointAt,
 } from './world-atlas-map.model';
+import { AtlasMapRasterStore } from './world-atlas-map.store';
 
 export interface AtlasMapPeer {
   readonly name: string;
@@ -87,13 +87,14 @@ export class WorldAtlasMapComponent {
   readonly progress = signal(0);
   readonly hoverLabel = signal<string | null>(null);
 
-  private readonly cache = computed(() => new AtlasMapRasterCache(this.layout()));
-  readonly raster = computed(() =>
-    this.cache().rasterFor(
+  private readonly store = inject(AtlasMapRasterStore);
+  readonly raster = computed(() => {
+    this.store.revision();
+    return this.store.cacheFor(this.layout()).rasterFor(
       this.viewKind(),
       untracked(() => this.player()),
-    ),
-  );
+    );
+  });
   readonly playerMarker = computed(() => this.markerFor('Você', this.player()));
   private readonly heading = injectHeadingSignal(() => this.readHeading());
   /** `null` sem direção conhecida: aí o jogador aparece como bolinha, não como seta. */
@@ -122,6 +123,10 @@ export class WorldAtlasMapComponent {
       if (dialog?.isConnected && !dialog.open && typeof dialog.showModal === 'function') {
         dialog.showModal();
       }
+    });
+    effect(() => {
+      const layout = this.layout();
+      untracked(() => void this.store.prepare(layout));
     });
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;
@@ -180,6 +185,7 @@ export class WorldAtlasMapComponent {
     this.painter.start(raster, () => {
       context?.putImageData(new ImageData(raster.rgba, pixels, pixels), 0, 0);
       this.progress.set(raster.progress);
+      this.store.remember(raster);
     });
   }
 }

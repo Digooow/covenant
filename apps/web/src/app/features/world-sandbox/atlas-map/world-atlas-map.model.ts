@@ -1,4 +1,5 @@
 import {
+  type AtlasMapColor,
   type WorldMapId,
   type WorldMapLayout,
   type WorldPlanarPoint,
@@ -148,6 +149,23 @@ export class AtlasMapRaster {
     }
   }
 
+  /** Troca o mapa inteiro por uma imagem pronta (do disco ou do arquivo gerado no build). */
+  fill(rgba: Uint8ClampedArray): void {
+    if (rgba.length !== this.rgba.length) return;
+    this.rgba.set(rgba);
+    this.painted = this.total;
+    this.absorbed = 0;
+  }
+
+  /** Cor que o pixel `index` teria ao ser pintado agora (serve para conferir uma imagem pronta). */
+  colorAt(index: number): AtlasMapColor {
+    const { pixels, sizeM } = this.view;
+    const col = index % pixels;
+    const row = Math.floor(index / pixels);
+    const point = atlasPointAt(this.view, { u: (col + 0.5) / pixels, v: (row + 0.5) / pixels });
+    return sampleAtlasMapColor(this.layout, point, sizeM / pixels);
+  }
+
   absorb(slice: AtlasMapPaintSlice): void {
     this.rgba.set(slice.rgba, slice.start * ATLAS_MAP_CONFIG.RGBA_STRIDE);
     this.absorbed += slice.rgba.length / ATLAS_MAP_CONFIG.RGBA_STRIDE;
@@ -165,11 +183,7 @@ export class AtlasMapRaster {
   }
 
   private paintPixel(index: number): void {
-    const { pixels, sizeM } = this.view;
-    const col = index % pixels;
-    const row = Math.floor(index / pixels);
-    const point = atlasPointAt(this.view, { u: (col + 0.5) / pixels, v: (row + 0.5) / pixels });
-    const [red, green, blue] = sampleAtlasMapColor(this.layout, point, sizeM / pixels);
+    const [red, green, blue] = this.colorAt(index);
     const offset = index * ATLAS_MAP_CONFIG.RGBA_STRIDE;
     this.rgba[offset] = red;
     this.rgba[offset + 1] = green;

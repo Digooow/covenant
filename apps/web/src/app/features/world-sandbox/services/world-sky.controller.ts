@@ -23,7 +23,7 @@ import { type SkyLightDirs, createSkyAtmosphere } from './world-sky-atmosphere';
 import { createWorldClouds } from './world-clouds.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
 import { createWorldSkyEffects } from './world-sky-effects';
-import { readSkyDebugOverrides } from './world-sky-debug';
+import { readSkyDebugOverrides, showSkyBackdropProbe } from './world-sky-debug';
 import { type SkyLightState, skyLightState } from './world-sky-light.model';
 import { createWorldSkyMoon } from './world-sky-moon.view';
 import { createWorldSkyStars } from './world-sky-stars.view';
@@ -264,6 +264,7 @@ function createSkyRuntime(options: WorldSkyOptions) {
     weather: createSkyWeatherState(debug.condition),
     seasons: createSeasonTracker(),
     now,
+    hideSky: debug.hideSky,
     s,
   };
 }
@@ -304,6 +305,7 @@ function stepSkyFrame(rt: ReturnType<typeof createSkyRuntime>): void {
     dtSec,
     precipitationShare,
   });
+  if (rt.hideSky) showSkyBackdropProbe(options.scene, layers.dome.mesh);
 }
 
 export function attachWorldSky(options: WorldSkyOptions): WorldSkyController {

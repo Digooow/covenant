@@ -56,11 +56,37 @@ export function computeBatchBounds(
  */
 const SECTOR_BUFFER_HEADROOM = 1.25;
 
-/** Buffers de instâncias de cada setor, reaproveitados enquanto couberem. */
+/**
+ * Rascunho único onde as matrizes e cores de um setor são montadas antes de ir para a placa.
+ * Cada setor guardava a própria cópia na memória (~520 MB no Ultra) só para remontar no lugar;
+ * agora o buffer do Babylon aponta para um pedaço deste rascunho, que é reescrito e reenviado
+ * logo antes de cada envio. A placa recebe exatamente os mesmos números de antes.
+ */
+interface SectorScratch {
+  matrices: Float32Array;
+  tints: Float32Array;
+  /** Muda quando o rascunho cresce: um setor com buffer do rascunho antigo refaz o buffer. */
+  generation: number;
+}
+
+const SCRATCH: SectorScratch = {
+  matrices: new Float32Array(0),
+  tints: new Float32Array(0),
+  generation: 0,
+};
+
+function ensureScratch(capacity: number): void {
+  if (SCRATCH.matrices.length >= capacity * MATRIX_FLOATS) return;
+  const size = Math.max(capacity, (SCRATCH.matrices.length / MATRIX_FLOATS) * 2);
+  SCRATCH.matrices = new Float32Array(size * MATRIX_FLOATS);
+  SCRATCH.tints = new Float32Array(size * TINT_FLOATS);
+  SCRATCH.generation += 1;
+}
+
+/** Quantas instâncias o buffer do setor comporta e de qual rascunho ele é. */
 interface SectorBuffers {
-  readonly matrices: Float32Array;
-  readonly tints: Float32Array;
   readonly capacity: number;
+  readonly generation: number;
 }
 
 const SECTOR_BUFFERS = new WeakMap<Mesh, SectorBuffers>();
@@ -112,17 +138,17 @@ export function countInstances(batches: readonly InstanceBatch[]): number {
   return total;
 }
 
-function concatInto(target: SectorBuffers, batches: readonly InstanceBatch[]): void {
+function concatInto(batches: readonly InstanceBatch[], tinted: boolean): void {
   let mOffset = 0;
   let tOffset = 0;
   for (const batch of batches) {
     if (batch.count <= 0) continue;
     for (let i = 0; i < batch.count; i += 1) {
-      writeInstanceMatrix(batch.transforms, i, target.matrices, mOffset);
+      writeInstanceMatrix(batch.transforms, i, SCRATCH.matrices, mOffset);
       mOffset += MATRIX_FLOATS;
     }
-    if (target.tints.length > 0 && batch.tints.length > 0) {
-      target.tints.set(batch.tints.subarray(0, batch.count * TINT_FLOATS), tOffset);
+    if (tinted && batch.tints.length > 0) {
+      SCRATCH.tints.set(batch.tints.subarray(0, batch.count * TINT_FLOATS), tOffset);
     }
     tOffset += batch.count * TINT_FLOATS;
   }
@@ -141,30 +167,49 @@ export function fillSectorMesh(
   reserve = 0,
 ): void {
   const current = SECTOR_BUFFERS.get(mesh);
-  if (current !== undefined && current.capacity >= total) {
-    concatInto(current, batches);
+  if (
+    current !== undefined &&
+    current.capacity >= total &&
+    current.generation === SCRATCH.generation
+  ) {
+    // O buffer do setor aponta para o rascunho: escreve nele e reenvia só o que mudou.
+    concatInto(batches, kit.tinted);
     mesh.thinInstanceCount = total;
     mesh.thinInstanceBufferUpdated('matrix');
     if (kit.tinted) mesh.thinInstanceBufferUpdated('tint');
-    mesh.setBoundingInfo(computeBatchBounds(current.matrices, total, kit.topPadM));
+    mesh.setBoundingInfo(computeBatchBounds(SCRATCH.matrices, total, kit.topPadM));
     return;
   }
-  const capacity = Math.max(Math.ceil(total * SECTOR_BUFFER_HEADROOM), Math.ceil(reserve));
-  const fresh: SectorBuffers = {
-    matrices: new Float32Array(capacity * MATRIX_FLOATS),
-    tints: new Float32Array(kit.tinted ? capacity * TINT_FLOATS : 0),
-    capacity,
-  };
-  concatInto(fresh, batches);
-  SECTOR_BUFFERS.set(mesh, fresh);
+  const capacity = Math.max(
+    Math.ceil(total * SECTOR_BUFFER_HEADROOM),
+    Math.ceil(reserve),
+    current?.capacity ?? 0,
+  );
+  ensureScratch(capacity);
+  SCRATCH.matrices.fill(0, 0, capacity * MATRIX_FLOATS);
+  if (kit.tinted) SCRATCH.tints.fill(0, 0, capacity * TINT_FLOATS);
+  concatInto(batches, kit.tinted);
+  SECTOR_BUFFERS.set(mesh, { capacity, generation: SCRATCH.generation });
   mesh.isVisible = true;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = false;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   mesh.doNotSyncBoundingInfo = true;
-  mesh.thinInstanceSetBuffer('matrix', fresh.matrices, MATRIX_FLOATS, false);
-  if (kit.tinted) mesh.thinInstanceSetBuffer('tint', fresh.tints, TINT_FLOATS, false);
+  mesh.thinInstanceSetBuffer(
+    'matrix',
+    SCRATCH.matrices.subarray(0, capacity * MATRIX_FLOATS),
+    MATRIX_FLOATS,
+    false,
+  );
+  if (kit.tinted) {
+    mesh.thinInstanceSetBuffer(
+      'tint',
+      SCRATCH.tints.subarray(0, capacity * TINT_FLOATS),
+      TINT_FLOATS,
+      false,
+    );
+  }
   mesh.thinInstanceCount = total;
-  mesh.setBoundingInfo(computeBatchBounds(fresh.matrices, total, kit.topPadM));
+  mesh.setBoundingInfo(computeBatchBounds(SCRATCH.matrices, total, kit.topPadM));
   mesh.freezeWorldMatrix();
 }

@@ -111,18 +111,25 @@ export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> 
   lite: closeRingOf(20),
 };
 
+/**
+ * Grama e flores de longe: o mesmo alcance e a mesma parte de flores do Ultra em todos os níveis
+ * (pedido do Rodrigo, 2026-12-26: o jogador precisa enxergar os biomas à distância, isso é vantagem
+ * de jogo). O Lite e o Equilibrado só põem menos tufos por m² nesses anéis.
+ */
+const FAR_REACH = { radiusM: 320, flowerShare: 0.28, horizonRadiusM: 1200 } as const;
+
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([320, 5, 12, 0], 0.28, [FAR_GRID, 1]),
-  balanced: farProfile([240, 3.5, 10, 0], 0.2, [FAR_GRID, 1]),
-  lite: farProfile([140, 2, 8, 0], 0.12, [FAR_GRID, 1]),
+  ultra: farProfile([FAR_REACH.radiusM, 5, 12, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  balanced: farProfile([FAR_REACH.radiusM, 3.5, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  lite: farProfile([FAR_REACH.radiusM, 2, 8, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([1200, 1, 8, 0], 0, horizon),
-  balanced: farProfile([900, 0.7, 6, 0], 0, horizon),
-  lite: farProfile([500, 0.4, 5, 0], 0, horizon),
+  ultra: farProfile([FAR_REACH.horizonRadiusM, 1, 8, 0], 0, horizon),
+  balanced: farProfile([FAR_REACH.horizonRadiusM, 0.7, 6, 0], 0, horizon),
+  lite: farProfile([FAR_REACH.horizonRadiusM, 0.4, 5, 0], 0, horizon),
 };
 
 export interface GroundCover {

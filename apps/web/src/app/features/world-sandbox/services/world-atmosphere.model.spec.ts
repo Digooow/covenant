@@ -19,10 +19,10 @@ function fogAt(density: number, distanceM: number): number {
 }
 
 describe('World atmosphere', () => {
-  it('streams nature 2 chunks on phones and lite, 3 on PC and 4 on ultra', () => {
-    expect(worldNatureRadiusChunks('lite', false, false)).toBe(2);
-    expect(worldNatureRadiusChunks('balanced', true, false)).toBe(2);
-    expect(worldNatureRadiusChunks('balanced', false, false)).toBe(3);
+  it('streams nature 3 chunks on phones and lite and 4 on balanced and ultra', () => {
+    expect(worldNatureRadiusChunks('lite', false, false)).toBe(3);
+    expect(worldNatureRadiusChunks('balanced', true, false)).toBe(3);
+    expect(worldNatureRadiusChunks('balanced', false, false)).toBe(4);
     expect(worldNatureRadiusChunks('ultra', false, false)).toBe(4);
     expect(worldNatureRadiusChunks('lite', true, true)).toBe(8);
   });

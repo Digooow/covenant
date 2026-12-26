@@ -22,15 +22,15 @@
     "ipeAmareloB": ["ipe-amarelo-b", 16, 1.0, 0.99],
     "glicinia": ["glicinia", 10, 1.0, 0.89]
   },
-  "youngTrees": [["floresta-muda", 2.6, 3, 0.79]],
+  "youngTrees": [["floresta-muda", 2.6, 0, 0.79]],
   "treeWeights": [
-    ["carvalhoAnciao", 6],
-    ["glicinia", 3],
-    ["flamboyant", 2],
-    ["flamboyantB", 2],
-    ["jacarandaA", 2],
-    ["jacarandaB", 2],
-    ["cerejeiraFlorida", 2],
-    ["ipeAmareloB", 2]
+    ["carvalhoAnciao", 1],
+    ["glicinia", 1],
+    ["flamboyant", 1],
+    ["flamboyantB", 1],
+    ["jacarandaA", 1],
+    ["jacarandaB", 1],
+    ["cerejeiraFlorida", 1],
+    ["ipeAmareloB", 1]
   ]
 }

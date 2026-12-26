@@ -1,0 +1,138 @@
+{
+  "rarityWeights": {
+    "comum": 1,
+    "incomum": 0.45,
+    "raro": 0.12,
+    "epico": 0.03,
+    "lendario": 0.006
+  },
+  "sizeClasses": {
+    "pequena": [4, 9],
+    "media": [9, 15],
+    "grande": [15, 25],
+    "gigante": [25, 60]
+  },
+  "densityRoom": {
+    "fechada": 0.9,
+    "aberta": 1.15,
+    "solitaria": 1.35
+  },
+  "stand": {
+    "cellM": 120,
+    "jitter": 0.8,
+    "dominantShare": 0.8,
+    "companionShare": 0.17,
+    "heightSpread": 0.12,
+    "salt": 9173
+  },
+  "species": [
+    {
+      "key": "pinheiro",
+      "name": "Pinheiro",
+      "model": "pinheiro",
+      "kind": "pine",
+      "climate": "frio",
+      "size": "grande",
+      "heightM": [18, 27],
+      "rarity": "comum",
+      "density": "fechada",
+      "biomes": { "floresta": 0.5, "bosque": 0.15 }
+    },
+    {
+      "key": "ipeAmarelo",
+      "name": "Ipê-amarelo",
+      "model": "ipeAmareloB",
+      "kind": "tree",
+      "climate": "tropical",
+      "size": "grande",
+      "heightM": [15, 20],
+      "rarity": "comum",
+      "density": "aberta",
+      "biomes": { "floresta": 0.6, "bosque": 0.6, "campo": 0.3 }
+    },
+    {
+      "key": "jacaranda",
+      "name": "Jacarandá",
+      "model": "jacarandaA",
+      "kind": "tree",
+      "climate": "tropical",
+      "size": "media",
+      "heightM": [12, 16],
+      "rarity": "comum",
+      "density": "aberta",
+      "biomes": { "floresta": 0.35, "bosque": 0.7, "campo": 0.5 }
+    },
+    {
+      "key": "jacarandaMimoso",
+      "name": "Jacarandá-mimoso",
+      "model": "jacarandaB",
+      "kind": "tree",
+      "climate": "tropical",
+      "size": "media",
+      "heightM": [11, 15],
+      "rarity": "incomum",
+      "density": "aberta",
+      "biomes": { "floresta": 0.3, "bosque": 0.6, "campo": 0.5 }
+    },
+    {
+      "key": "flamboyant",
+      "name": "Flamboyant",
+      "model": "flamboyant",
+      "kind": "tree",
+      "climate": "tropical",
+      "size": "media",
+      "heightM": [10, 13],
+      "rarity": "comum",
+      "density": "solitaria",
+      "biomes": { "campo": 1, "bosque": 0.3 }
+    },
+    {
+      "key": "flamboyantAmarelo",
+      "name": "Flamboyant-de-copa-aberta",
+      "model": "flamboyantB",
+      "kind": "tree",
+      "climate": "tropical",
+      "size": "media",
+      "heightM": [9, 12],
+      "rarity": "incomum",
+      "density": "solitaria",
+      "biomes": { "campo": 0.8, "bosque": 0.2 }
+    },
+    {
+      "key": "cerejeira",
+      "name": "Cerejeira",
+      "model": "cerejeiraFlorida",
+      "kind": "tree",
+      "climate": "temperado",
+      "size": "pequena",
+      "heightM": [6, 9],
+      "rarity": "incomum",
+      "density": "aberta",
+      "biomes": { "bosque": 0.5, "campo": 0.4 }
+    },
+    {
+      "key": "glicinia",
+      "name": "Glicínia",
+      "model": "glicinia",
+      "kind": "tree",
+      "climate": "temperado",
+      "size": "pequena",
+      "heightM": [7, 10],
+      "rarity": "incomum",
+      "density": "aberta",
+      "biomes": { "bosque": 0.45, "campo": 0.35 }
+    },
+    {
+      "key": "carvalhoAnciao",
+      "name": "Carvalho-ancião",
+      "model": "carvalhoAnciao",
+      "kind": "tree",
+      "climate": "temperado",
+      "size": "grande",
+      "heightM": [20, 28],
+      "rarity": "raro",
+      "density": "aberta",
+      "biomes": { "floresta": 1, "bosque": 0.6 }
+    }
+  ]
+}

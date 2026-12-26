@@ -33,6 +33,7 @@ import { type ChunkKey, chunkHexes, tileHash } from './world-hex-chunk.model';
 import { ROOTED_KINDS, rootedHeight } from './world-scenery-rooting.model';
 import { CANOPY_KINDS } from './world-tree-canopy.model';
 import { chunkCanopy } from './world-tree-canopy-chunk.model';
+import { standTreeAt } from './world-tree-species.model';
 import {
   bareFloorFromHeight,
   splatWeightsAt,
@@ -50,13 +51,6 @@ export interface SceneryPlacement {
   readonly scale: number;
   readonly yawRad: number;
   readonly variant: number;
-  /** Largura da copa ÷ largura do modelo (só árvores; ver `world-tree-canopy.model.ts`). */
-  readonly spread?: number;
-}
-
-/** Largura ÷ altura da instância: a escala de largura é `scale × spread`, a de altura é `scale`. */
-export function placementSpread(placement: SceneryPlacement): number {
-  return placement.spread ?? 1;
 }
 
 export const WORLD_SCENERY_RULES = {
@@ -189,18 +183,43 @@ function placementAt(hex: HexContext, roll: PropRoll, owner: Ownership): Scenery
   if (!clearsTrail(hex, roll, point, owner)) return null;
   const groundY = sampleSurfaceHeight(layout, point);
   if (!survivesEcology(hex, roll, point, groundY, owner)) return null;
+  const look = TALL_KINDS.has(roll.kind)
+    ? standTreeLook(hex, roll, point, owner)
+    : plainLook(hex, roll);
+  if (!look) return null;
+  const rooted = ROOTED_KINDS.has(look.kind);
+  return {
+    ...look,
+    x: point.x,
+    y: rooted ? rootedHeight(layout, point, groundY, look.scale) : groundY,
+    z: point.z,
+    yawRad: random(SCENERY_SALTS.YAW + roll.salt) * TAU,
+  };
+}
+
+interface PlacementLook {
+  readonly kind: SceneryKind;
+  readonly scale: number;
+  readonly variant: number;
+}
+
+function plainLook(hex: HexContext, roll: PropRoll): PlacementLook {
   const { kind, salt } = roll;
-  const scale = lerp(SCALE_RANGES[kind], random(SCENERY_SALTS.SCALE + salt));
-  const rooted = ROOTED_KINDS.has(kind);
   return {
     kind,
-    x: point.x,
-    y: rooted ? rootedHeight(layout, point, groundY, scale) : groundY,
-    z: point.z,
-    scale,
-    yawRad: random(SCENERY_SALTS.YAW + salt) * TAU,
-    variant: Math.floor(random(SCENERY_SALTS.VARIANT + salt) * WORLD_SCENERY_RULES.VARIANT_COUNT),
+    scale: lerp(SCALE_RANGES[kind], hex.random(SCENERY_SALTS.SCALE + salt)),
+    variant: Math.floor(
+      hex.random(SCENERY_SALTS.VARIANT + salt) * WORLD_SCENERY_RULES.VARIANT_COUNT,
+    ),
   };
+}
+
+/** Árvore e pinheiro saem do grupo de espécies do lugar (`world-tree-species.model.ts`). */
+function standTreeLook(hex: HexContext, roll: PropRoll, point: PlanarPoint, owner: Ownership) {
+  const rolls = [SCENERY_SALTS.SPECIES, SCENERY_SALTS.SCALE, SCENERY_SALTS.VARIANT].map((salt) =>
+    hex.random(salt + roll.salt),
+  );
+  return standTreeAt(hex.layout, point, owner.biome, rolls, WORLD_SCENERY_RULES.VARIANT_COUNT);
 }
 
 function hexRolls(hex: HexContext, ecology: BiomeEcology) {

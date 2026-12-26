@@ -1,13 +1,15 @@
 import natureData from './world-nature-kit.data.json';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 import rulesData from './world-scenery-rules.data.json';
+import { TREE_SPECIES, densityRoom, speciesOfPlacement } from './world-tree-species.model';
 
 /**
  * Copa das árvores (pedido do Rodrigo, 2026-12-26: "numa floresta as árvores crescem e as folhas
  * vão se expandindo até chegar nas folhas da árvore ao lado... não permita as árvores ficarem umas
  * dentro da outra"). Cada árvore sorteada tem uma copa (largura do modelo × escala). Quem nasceria
  * perto demais de uma árvore mais forte some. As que ficam dividem a distância entre elas na
- * proporção da copa de cada uma: a copa cresce até encostar na vizinha, sem cruzar.
+ * proporção da copa de cada uma e a árvore inteira cresce (ou fica menor) até a copa encostar na
+ * vizinha, sem cruzar. Só a escala toda muda: espremer a largura achatava as árvores (26/12).
  */
 export const CANOPY_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine', 'deadTree']);
 
@@ -55,26 +57,33 @@ export function treeCrown(placement: SceneryPlacement): { heightM: number; radiu
 }
 
 function largestCrownRadiusM(): number {
-  const tallest = (kind: 'tree' | 'pine' | 'deadTree', crowns: readonly (readonly number[])[]) =>
-    Math.max(...crowns.map(([h = 0, share = 0]) => h * share)) * (SCALE_RANGES[kind][1] ?? 1);
-  return Math.max(
-    tallest('tree', TREE_CROWNS),
-    tallest('pine', [PINE_CROWN]),
-    tallest('deadTree', [DEAD_TREE_CROWN]),
-  );
+  const crownOfSpecies = TREE_SPECIES.map((species) => {
+    const [heightM, share] = species.kind === 'pine' ? PINE_CROWN : crownOfModel(species.model);
+    return (species.heightM[1] / heightM) * heightM * share;
+  });
+  const dead = DEAD_TREE_CROWN[0] * DEAD_TREE_CROWN[1] * (SCALE_RANGES.deadTree[1] ?? 1);
+  return Math.max(dead, ...crownOfSpecies) * CANOPY.maxGrow;
+}
+
+function crownOfModel(model: keyof typeof natureData.trees): readonly [number, number] {
+  const entry = natureData.trees[model];
+  return [Number(entry[1]), (Number(entry[3]) / 2) * CANOPY.leafShare];
 }
 
 export const LARGEST_CROWN_RADIUS_M = largestCrownRadiusM();
 
 /** A segunda rodada olha a primeira, que olha as candidatas: três espaços mínimos de alcance. */
 const CANOPY_ROUNDS_DEPTH = 3;
+/** Maior folga de densidade (espécie solitária pede mais espaço em volta). */
+const MAX_ROOM = Math.max(1, ...TREE_SPECIES.map((species) => densityRoom(species)));
+const LARGEST_ROOM_M = LARGEST_CROWN_RADIUS_M * MAX_ROOM;
 
 /**
  * Até onde uma árvore do pedaço ainda depende das vizinhas: a copa dela encosta numa vizinha
  * (duas copas máximas) e essa vizinha pode ter sumido por outra (o espaço mínimo).
  */
 export const CANOPY_REACH_M =
-  LARGEST_CROWN_RADIUS_M * 2 * (CANOPY.maxSpread + CANOPY.spacing * CANOPY_ROUNDS_DEPTH);
+  LARGEST_CROWN_RADIUS_M * 2 * (1 + CANOPY.spacing * CANOPY_ROUNDS_DEPTH * MAX_ROOM);
 
 export interface CanopyCandidate {
   readonly placement: SceneryPlacement;
@@ -88,23 +97,22 @@ interface CrownSite {
   readonly radiusM: number;
   /** Espaço que a árvore pede em volta: a copa, ou uma parte da altura se a copa for fina. */
   readonly roomM: number;
-  readonly adult: boolean;
   readonly rank: number;
 }
 
 const TAU = Math.PI * 2;
 
 /**
- * Quem fica com o lugar: a adulta sempre ganha da muda; entre adultas, decide a sorte (o giro,
- * já sorteado). Pela altura, a floresta virava só carvalho e pinheiro; assim as espécies ficam
- * na proporção do bioma e as mudas só nascem nas clareiras.
+ * Quem fica com o lugar: decide a sorte (o giro, já sorteado). Pela altura, a floresta virava só
+ * carvalho e pinheiro. O espaço pedido vem da copa (ou de parte da altura, se a copa for fina) e
+ * da densidade da espécie (fechada, aberta, solitária).
  */
 function crownSite(candidate: CanopyCandidate): CrownSite {
-  const { heightM, radiusM } = treeCrown(candidate.placement);
-  const luck = candidate.placement.yawRad / TAU;
-  const adult = heightM >= CANOPY.adultM;
-  const roomM = Math.max(radiusM, heightM * CANOPY.minRoomShare);
-  return { ...candidate, radiusM, roomM, adult, rank: (adult ? 1 : 0) + luck };
+  const { placement } = candidate;
+  const { heightM, radiusM } = treeCrown(placement);
+  const room = densityRoom(speciesOfPlacement(placement.kind, placement.variant));
+  const roomM = Math.max(radiusM, heightM * CANOPY.minRoomShare) * room;
+  return { ...candidate, radiusM, roomM, rank: placement.yawRad / TAU };
 }
 
 function outranks(a: CrownSite, b: CrownSite): boolean {
@@ -173,41 +181,89 @@ function crowds(site: CrownSite, other: CrownSite): boolean {
   return gap(site, other) < CANOPY.spacing * (site.roomM + other.roomM);
 }
 
-function nearRoom(site: CrownSite, grid: SiteGrid): CrownSite[] {
-  return grid.near(site, CANOPY.spacing * (site.roomM + LARGEST_CROWN_RADIUS_M));
+/** Vizinhas perto demais (o espaço das duas), lidas uma vez da grade. */
+function crowdingNeighbours(site: CrownSite, grid: SiteGrid): CrownSite[] {
+  return grid
+    .near(site, CANOPY.spacing * (site.roomM + LARGEST_ROOM_M))
+    .filter((other) => crowds(site, other));
 }
 
-/** Some quem tem uma árvore mais forte mais perto que o espaço mínimo entre as duas. */
-function survives(site: CrownSite, grid: SiteGrid): boolean {
-  return nearRoom(site, grid).every((other) => !outranks(other, site) || !crowds(site, other));
+interface Box {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+function ownedBox(sites: readonly CrownSite[]): Box {
+  const owned = sites.filter((site) => site.owned).map((site) => site.placement);
+  return {
+    minX: Math.min(...owned.map((p) => p.x)),
+    maxX: Math.max(...owned.map((p) => p.x)),
+    minZ: Math.min(...owned.map((p) => p.z)),
+    maxZ: Math.max(...owned.map((p) => p.z)),
+  };
+}
+
+function boxGap(box: Box, site: CrownSite): number {
+  const { x, z } = site.placement;
+  const dx = Math.max(box.minX - x, 0, x - box.maxX);
+  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
+  return Math.hypot(dx, dz);
 }
 
 /**
- * Duas rodadas: a primeira deixa as mais fortes; na segunda, a adulta que sumiu por uma árvore
- * que também sumiu volta, se couber entre as que ficaram. Fecha as clareiras sem cruzar copas.
+ * Duas rodadas: a primeira deixa as de mais sorte; na segunda, quem sumiu por uma árvore que
+ * também sumiu volta, se couber entre as que ficaram. Fecha as clareiras sem cruzar copas.
+ * Cada rodada só é decidida até onde a seguinte ainda olha (o resto da borda é só vizinha).
  */
 function standingSites(sites: readonly CrownSite[], cellM: number): CrownSite[] {
-  const all = new SiteGrid(sites, cellM);
-  const first = sites.filter((site) => survives(site, all));
-  const firstGrid = new SiteGrid(first, cellM);
-  const chosen = new Set(first);
-  const room = sites.filter(
-    (site) =>
-      site.adult &&
-      !chosen.has(site) &&
-      nearRoom(site, firstGrid).every((other) => !crowds(site, other)),
+  if (!sites.some((site) => site.owned)) return [];
+  const box = ownedBox(sites);
+  const fitReach = LARGEST_CROWN_RADIUS_M * 2;
+  const roomReach = CANOPY.spacing * LARGEST_ROOM_M * 2;
+  const crowding = crowdingMap(
+    sites,
+    cellM,
+    (site) => boxGap(box, site) <= fitReach + roomReach * 2,
   );
-  const roomGrid = new SiteGrid(room, cellM);
-  return [...first, ...room.filter((site) => survives(site, roomGrid))];
+  const first = new Set<CrownSite>();
+  for (const [site, near] of crowding) {
+    if (near.every((other) => !outranks(other, site))) first.add(site);
+  }
+  const room = new Set<CrownSite>();
+  for (const [site, near] of crowding) {
+    const inReach = boxGap(box, site) <= fitReach + roomReach;
+    if (inReach && !first.has(site) && near.every((other) => !first.has(other))) room.add(site);
+  }
+  const fits = (site: CrownSite) => boxGap(box, site) <= fitReach;
+  const second = [...room].filter(
+    (site) =>
+      fits(site) &&
+      (crowding.get(site) ?? []).every((other) => !room.has(other) || !outranks(other, site)),
+  );
+  return [...[...first].filter((site) => fits(site)), ...second];
+}
+
+/** Vizinhas perto demais de cada árvore que alguma rodada ainda precisa decidir. */
+function crowdingMap(
+  sites: readonly CrownSite[],
+  cellM: number,
+  needed: (site: CrownSite) => boolean,
+): Map<CrownSite, CrownSite[]> {
+  const grid = new SiteGrid(sites, cellM);
+  const crowding = new Map<CrownSite, CrownSite[]>();
+  for (const site of sites) if (needed(site)) crowding.set(site, crowdingNeighbours(site, grid));
+  return crowding;
 }
 
 /**
- * Copa final ÷ copa do modelo: cresce até encostar na vizinha, dividindo o espaço na proporção
- * das duas, e pode passar um pouco do modelo para fechar a clareira (copa mais larga).
+ * Quanto a árvore inteira cresce (acima de 1) ou fica menor (abaixo de 1) para a copa encostar
+ * na vizinha: cada par divide a distância na proporção das copas, então nenhuma cruza a outra.
  */
-function crownSpread(site: CrownSite, grid: SiteGrid): number {
-  let radius = site.radiusM * CANOPY.maxSpread;
-  for (const other of grid.near(site, (site.radiusM + LARGEST_CROWN_RADIUS_M) * CANOPY.maxSpread)) {
+function crownFit(site: CrownSite, grid: SiteGrid): number {
+  let radius = site.radiusM * CANOPY.maxGrow;
+  for (const other of grid.near(site, site.radiusM * CANOPY.maxGrow + LARGEST_CROWN_RADIUS_M)) {
     const share = (gap(site, other) * site.radiusM) / (site.radiusM + other.radiusM);
     if (share < radius) radius = share;
   }
@@ -215,9 +271,9 @@ function crownSpread(site: CrownSite, grid: SiteGrid): number {
 }
 
 /**
- * Árvores do pedaço que ficam, cada uma com `spread` (largura da copa ÷ largura do modelo).
- * As candidatas da borda entram só como vizinhas: assim dois pedaços lado a lado chegam ao
- * mesmo resultado, sem árvore repetida ou faltando na divisa.
+ * Árvores do pedaço que ficam, com a escala já ajustada à copa das vizinhas. As candidatas da
+ * borda entram só como vizinhas: assim dois pedaços lado a lado chegam ao mesmo resultado,
+ * sem árvore repetida ou faltando na divisa.
  */
 export function thinCanopy(candidates: readonly CanopyCandidate[]): SceneryPlacement[] {
   const cellM = Math.max(1, LARGEST_CROWN_RADIUS_M);
@@ -228,5 +284,5 @@ export function thinCanopy(candidates: readonly CanopyCandidate[]): SceneryPlace
   const kept = new SiteGrid(standing, cellM);
   return standing
     .filter((site) => site.owned)
-    .map((site) => ({ ...site.placement, spread: crownSpread(site, kept) }));
+    .map((site) => ({ ...site.placement, scale: site.placement.scale * crownFit(site, kept) }));
 }

@@ -14,7 +14,6 @@ import {
   type SceneryKind,
   type SceneryPlacement,
   generateChunkScenery,
-  placementSpread,
 } from './world-scenery.model';
 
 const REAL_TREE_KINDS: ReadonlySet<SceneryKind> = new Set(['tree', 'pine', 'deadTree']);
@@ -57,7 +56,7 @@ function pushRealTree(acc: BuildAcc, key: ChunkKey, placement: SceneryPlacement)
   const sp = look ? CELL_MAP.get(look.cell) : undefined;
   if (!look || !sp) return;
   const h = look.heightM * placement.scale * sp.cellScale;
-  const w = h * sp.aspect * placementSpread(placement);
+  const w = h * sp.aspect;
   const { x, y, z } = placement;
   acc.matrices.pushTransformY(
     x,

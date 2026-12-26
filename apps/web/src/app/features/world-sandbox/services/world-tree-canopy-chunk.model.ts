@@ -22,6 +22,7 @@ export type HexSceneryReader = (
 ) => readonly SceneryPlacement[];
 
 const CACHE_HEXES = rulesData.canopy.cacheHexes;
+const CANDIDATES_PER_HEX = rulesData.canopy.candidatesPerHex;
 const NO_TREES: readonly SceneryPlacement[] = [];
 const TREE_CACHE = new WeakMap<WorldMapLayout, Map<string, readonly SceneryPlacement[]>>();
 
@@ -39,7 +40,9 @@ function hexTrees(
   const id = `${index.col}:${index.row}`;
   const cached = cache.get(id);
   if (cached) return cached;
-  const found = read(layout, index, CANOPY_KINDS);
+  // Uma candidata por hexágono (1 a cada ~16 m²) já sobra para copas de 10 a 30 m de largura,
+  // e a metade das candidatas deixa o espaçamento bem mais rápido.
+  const found = read(layout, index, CANOPY_KINDS).slice(0, CANDIDATES_PER_HEX);
   const trees = found.length > 0 ? found : NO_TREES;
   if (cache.size >= CACHE_HEXES) {
     const oldest = cache.keys().next().value;

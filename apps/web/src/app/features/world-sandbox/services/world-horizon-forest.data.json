@@ -113,7 +113,7 @@
     "SINK_SHARE": 0.06,
     "CELL_UV_PAD": 0.0025,
     "FLOWER_SAMPLES_SCALE": 2,
-    "TREE_SAMPLE_SHARE": 0.25,
+    "TREE_SAMPLE_SHARE": 0.15,
     "FLOWER_WIDTH_M": 2.4,
     "FLOWER_HEIGHT_M": 0.7,
     "DEAD_TREE_HEIGHT_M": 8
@@ -137,7 +137,8 @@
     "atmoExtM",
     "atmoInSun",
     "atmoInAway",
-    "atmoSun"
+    "atmoSun",
+    "sunDirection"
   ],
   "vertexShader": [
     "precision highp float;",
@@ -189,6 +190,7 @@
     "uniform vec3 cameraPos;",
     "uniform vec3 fogColor;",
     "uniform vec3 skyTint;",
+    "uniform vec3 sunDirection;",
     "uniform float fogDensity;",
     "uniform float alphaCutoff;",
     "varying vec2 vUv;",
@@ -210,9 +212,11 @@
     "  } else {",
     "    vec4 tex = texture2D(atlasTex, vUv);",
     "    if (tex.a < alphaCutoff) discard;",
-    "    vec3 lifted = pow(max(tex.rgb, vec3(0.001)), vec3(0.95));",
-    "    float crown = mix(0.76, 1.08, smoothstep(0.08, 0.85, vLocalY));",
-    "    col = lifted * vTint * crown * vec3(0.96, 0.98, 0.91) * skyTint;",
+    "    vec3 lifted = pow(max(tex.rgb, vec3(0.001)), vec3(0.92));",
+    "    float canopyAo = mix(0.68, 1.04, smoothstep(0.12, 0.78, vLocalY));",
+    "    vec3 ambient = mix(vec3(0.68, 0.78, 0.84), vec3(0.96, 1.0, 1.05), 0.82) * canopyAo;",
+    "    float wrapSun = clamp((-sunDirection.y * 0.64 + 0.4) * 0.71428571, 0.0, 1.0);",
+    "    col = lifted * vTint * (ambient * 0.56 + vec3(1.12, 1.05, 0.9) * wrapSun * 0.58) * skyTint;",
     "  }",
     "  col = col * vFogKeep + vFogAdd;",
     "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);",

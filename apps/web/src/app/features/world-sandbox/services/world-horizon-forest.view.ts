@@ -161,6 +161,8 @@ export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem
   mat.setFloat('alphaCutoff', data.rules.ALPHA_CUTOFF);
   mat.setColor3('fogColor', scene.fogColor);
   mat.setColor3('skyTint', Color3.White());
+  // Mesma luz das copas de perto (ambiente + sol), para o cartaz não mudar de cor na distância.
+  mat.setVector3('sunDirection', new Vector3(0, -1, 0));
   mat.setFloat('fogDensity', scene.fogMode === Scene.FOGMODE_EXP ? scene.fogDensity : 0);
   updateShaderPlanetCurve(scene, mat, curveScratch);
   mat.backFaceCulling = false;

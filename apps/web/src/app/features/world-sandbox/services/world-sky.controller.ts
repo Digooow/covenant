@@ -80,6 +80,7 @@ const COS_SHADOW_TURN = Math.cos((SKY_CONTROLLER.SHADOW_TURN_DEG * Math.PI) / 18
 
 const SKY_SCRATCH = new Color3(1, 1, 1);
 const GLINT_SCRATCH = new Color3(1, 1, 1);
+const KEY_SCRATCH = new Color3(1, 1, 1);
 const SHADER_DIR_SCRATCH = new Vector3(0, -1, 0);
 const MATERIAL_TINT_CACHE = new WeakMap<ShaderMaterial, Color3>();
 
@@ -127,6 +128,8 @@ function tintFor(material: ShaderMaterial, sky: Color3, season?: SeasonWeights):
 export function applyShaderLight(scene: Scene, light: SkyLightState, season?: SeasonWeights): void {
   SKY_SCRATCH.set(light.skyTint[0], light.skyTint[1], light.skyTint[2]);
   GLINT_SCRATCH.set(light.glintColor[0], light.glintColor[1], light.glintColor[2]);
+  const [kr, kg, kb] = light.keyColor;
+  KEY_SCRATCH.set(kr * light.keyIntensity, kg * light.keyIntensity, kb * light.keyIntensity);
   SHADER_DIR_SCRATCH.set(light.lightDir[0], light.lightDir[1], light.lightDir[2]).normalize();
   for (const material of scene.materials) {
     if (!(material instanceof ShaderMaterial)) {
@@ -139,6 +142,7 @@ export function applyShaderLight(scene: Scene, light: SkyLightState, season?: Se
     }
     if (u.includes('sunDirection')) material.setVector3('sunDirection', SHADER_DIR_SCRATCH);
     if (u.includes('glintColor')) material.setColor3('glintColor', GLINT_SCRATCH);
+    if (u.includes('keyLight')) material.setColor3('keyLight', KEY_SCRATCH);
     syncCardSeason(material, season);
   }
 }

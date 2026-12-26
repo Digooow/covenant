@@ -5,6 +5,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier, SkySnapshot, WorldMapLayout } from '@covenant/shared';
 import { horizonDipRad } from './world-atmosphere-air.model';
 import { type SkyLightDirs, createSkyAtmosphere } from './world-sky-atmosphere';
+import { createWorldCloudDecks } from './world-cloud-deck.view';
 import { createWorldClouds } from './world-clouds.view';
 import { createWorldSkyDome } from './world-sky-dome.view';
 import { createWorldSkyEffects } from './world-sky-effects';
@@ -26,9 +27,13 @@ export const SKY_LAYERS = {
   MOON_RADIUS_SHARE: 0.44,
   STAR_RADIUS_SHARE: 0.46,
   MOON_SKY_SHARE: 0.015,
-  /** Quanto as nuvens baixas escondem a lua e o disco do sol. */
-  MOON_VEIL_SHARE: 0.9,
-  SUN_VEIL_SHARE: 0.85,
+  /** Quanto as camadas de nuvem acima da câmera escondem a lua e o disco do sol. */
+  MOON_VEIL_SHARE: 0.95,
+  SUN_VEIL_SHARE: 0.9,
+  /** Camadas de nuvem até a borda da vista (fração do diâmetro do domo). */
+  DECK_RADIUS_SHARE: 0.45,
+  /** Chuva (mm/h) que deixa a base da camada no cinza mais escuro. */
+  STORM_RAIN_MM_H: 8,
   /** De dia o brilho em volta da lua quase some no céu claro. */
   MOON_GLOW_DAY_SHARE: 0.25,
   /** No voo alto o ar acaba e as estrelas aparecem mesmo de dia, como no espaço. */
@@ -65,6 +70,7 @@ export function createSkyLayers(options: SkyLayersOptions) {
     atmosphere,
     dome: createWorldSkyDome(scene, d, tier, atmosphere.luts),
     clouds: createWorldClouds(scene, tier, atmosphere.luts),
+    decks: createWorldCloudDecks(scene, tier, d * SKY_LAYERS.DECK_RADIUS_SHARE),
     milkyWay: createWorldSkyMilkyWay(scene, tier, d * SKY_LAYERS.STAR_RADIUS_SHARE),
     stars: createWorldSkyStars(scene, d * SKY_LAYERS.STAR_RADIUS_SHARE, tier),
     sun: glow('world-sky-sun', SKY_SUN_LOOK),
@@ -96,7 +102,8 @@ export function createFrameScratch(lastFrameMs: number) {
     northPole,
     cover,
     dirs: { sunDir, moonDir, moonPower: 0 },
-    clouds: { eye: origin, nowMs: 0, cover, flash: 0 },
+    clouds: { eye: origin, nowMs: 0, cover, flash: 0, shade: 0 },
+    decks: { eye: origin, nowMs: 0, cover, flash: 0, storm: 0 },
     dome: { sunDir, cameraPos: origin },
     stars: { frameRows, cameraPos: origin, visibility: 0, timeSec: 0, horizonY: 0 },
     sunGlow: { ...glowFrame, veil: 0, strength: 1, timeSec: 0 },
@@ -136,6 +143,12 @@ export function starsVisibility(nightVisibility: number, cameraHeightM: number):
   return Math.max(nightVisibility, t * t * (3 - 2 * t));
 }
 
+/** Quanto a chuva e a tempestade escurecem a base das camadas (0 a 1). */
+export function stormShare(target: SkyWeatherTarget): number {
+  if (target.condition === 'thunderstorm') return 1;
+  return Math.min(1, Math.max(0, target.precipitationMmH / SKY_LAYERS.STORM_RAIN_MM_H));
+}
+
 function drawLights(
   layers: SkyLayers,
   astro: SkyAstroFrame,
@@ -146,12 +159,13 @@ function drawLights(
 ): void {
   const timeSec = nowMs / 1000;
   [s.sunGlow.cameraPos, s.sunGlow.timeSec] = [eye, timeSec];
-  s.sunGlow.veil = target.cloudLow * SKY_LAYERS.SUN_VEIL_SHARE;
+  const coverAbove = layers.decks.coverAbove();
+  s.sunGlow.veil = coverAbove * SKY_LAYERS.SUN_VEIL_SHARE;
   layers.sun.update(s.sunGlow);
   const illumination = astro.snapshot.moonState.illumination;
   const night = 1 - astro.light.day;
   [s.moonGlow.cameraPos, s.moonGlow.timeSec] = [eye, timeSec];
-  s.moonGlow.veil = target.cloudLow * SKY_LAYERS.MOON_VEIL_SHARE;
+  s.moonGlow.veil = coverAbove * SKY_LAYERS.MOON_VEIL_SHARE;
   s.moonGlow.strength =
     illumination * (SKY_LAYERS.MOON_GLOW_DAY_SHARE + (1 - SKY_LAYERS.MOON_GLOW_DAY_SHARE) * night);
   s.moonGlow.strength *= layers.moon.mesh.isVisible ? 1 : 0;
@@ -171,6 +185,10 @@ export function drawSky(
   layers.dome.update(s.dome);
   [s.cover.low, s.cover.mid, s.cover.high] = [target.cloudLow, target.cloudMid, target.cloudHigh];
   [s.clouds.eye, s.clouds.nowMs, s.clouds.flash] = [eye, nowMs, target.flash];
+  [s.decks.eye, s.decks.nowMs, s.decks.flash] = [eye, nowMs, target.flash];
+  s.decks.storm = stormShare(target);
+  layers.decks.update(s.decks);
+  s.clouds.shade = layers.decks.coverAbove();
   layers.clouds.update(s.clouds);
   const stars = s.stars;
   [stars.frameRows, stars.cameraPos, stars.timeSec] = [astro.frameRows, eye, nowMs / 1000];
@@ -180,7 +198,7 @@ export function drawSky(
   layers.stars.update(stars);
   s.moon.cameraPos = eye;
   s.moon.illumination = astro.snapshot.moonState.illumination;
-  s.moon.veil = target.cloudLow * SKY_LAYERS.MOON_VEIL_SHARE;
+  s.moon.veil = layers.decks.coverAbove() * SKY_LAYERS.MOON_VEIL_SHARE;
   layers.moon.update(s.moon);
   drawLights(layers, astro, target, eye, nowMs, s);
 }

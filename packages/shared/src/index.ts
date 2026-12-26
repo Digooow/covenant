@@ -129,6 +129,7 @@ export * from './domain/sky-ephemeris';
 export * from './domain/world-season';
 export * from './domain/sky-star-catalog';
 export * from './domain/sky-milky-way';
+export * from './domain/world-cloud-deck';
 export * from './domain/sky-meteor-showers';
 export * from './domain/world-weather';
 export * from './schemas/world-weather.schemas';

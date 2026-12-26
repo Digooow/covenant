@@ -77,6 +77,7 @@ function veilMesh(scene: Scene, { opaque, tier, shape, band }: VeilMeshOptions):
   prepareDeckLight(material);
   material.setVector4('deckShape', shape);
   material.setVector4('deckBand', band);
+  material.freeze();
   const mesh = CreatePlane(`world-cloud-veil-${opaque ? 'solid' : 'soft'}`, { size: 1 }, scene);
   mesh.material = material;
   mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;

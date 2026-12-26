@@ -65,6 +65,7 @@ export function createWorldSkyDome(
   material.setTexture('transmittanceLut', luts.transmittance);
   material.backFaceCulling = false;
   material.fogEnabled = false;
+  material.freeze();
   const mesh = CreateSphere(
     'world-sky-real',
     { diameter: diameterM, segments: SKY_DOME.SEGMENTS, sideOrientation: Mesh.BACKSIDE },
@@ -75,6 +76,7 @@ export function createWorldSkyDome(
   mesh.isPickable = false;
   mesh.applyFog = false;
   mesh.alwaysSelectAsActiveMesh = true;
+  mesh.doNotSyncBoundingInfo = true;
   const sun = new Vector3();
   return {
     mesh,

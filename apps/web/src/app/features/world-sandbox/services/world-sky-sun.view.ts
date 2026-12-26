@@ -137,6 +137,7 @@ function glowMaterial(name: string, scene: Scene, tier: HardwareTier, look: SkyG
     'halo',
     new Vector4(look.coronaDeg * DEG, look.coronaPower, look.glareDeg * DEG, look.glarePower),
   );
+  material.freeze();
   return material;
 }
 

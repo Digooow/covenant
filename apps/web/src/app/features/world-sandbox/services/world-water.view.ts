@@ -229,6 +229,7 @@ function createWaterMaterial(scene: Scene, depth: WaterDepthTextures): WaterHand
     if (eye) material.setVector3('cameraPos', camera.copyFrom(eye));
     material.setFloat('time', (performance.now() / 1000) % WAVE_CLOCK_PERIOD_S);
   });
+  material.freeze();
   return { material, wind, skyBound: false };
 }
 

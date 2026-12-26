@@ -49,6 +49,8 @@ export const WORLD_STREAMING = {
 
 export interface WorldChunkStreamer {
   readonly prime: (x: number, z: number) => void;
+  /** Dispara a geração dos chunks em volta do spawn nos workers antes de montar o kit de natureza. */
+  readonly prewarm?: (x: number, z: number) => void;
   readonly update: (
     x: number,
     z: number,

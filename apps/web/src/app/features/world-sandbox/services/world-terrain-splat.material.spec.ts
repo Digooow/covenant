@@ -187,4 +187,18 @@ describe('Terrain splat material', () => {
     expect(plugin?.getUniforms().fragment).toContain('uniform vec4 cloudShadow;');
     dispose();
   });
+
+  it('includes lossless shader math guards for snow, edge noise and shared distance/normal', () => {
+    const { scene, dispose } = createTestScene();
+    const plugin = pluginOf(scene);
+    const defs = plugin?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_DEFINITIONS'] ?? '';
+    const diffuse = plugin?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_UPDATE_DIFFUSE'] ?? '';
+    expect(defs).toContain('if (position.y <= 720.0) return 0.0;');
+    expect(defs).toContain('dot(w, vec4(1.0) - w) <= 0.0001');
+    const distCalls = diffuse.match(/distance\(vTerrainFlatPos, vEyePosition\.xyz\)/g) ?? [];
+    expect(distCalls).toHaveLength(1);
+    expect(diffuse).not.toContain('terrainNormal');
+    expect(diffuse).toContain('terrainUp');
+    dispose();
+  });
 });

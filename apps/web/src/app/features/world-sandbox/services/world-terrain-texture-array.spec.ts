@@ -223,4 +223,81 @@ describe('Terrain texture array', () => {
     expect(terminateB).toHaveBeenCalledTimes(1);
     expect(uploads[0]?.every((v) => v === 150)).toBe(true);
   });
+
+  it('resolves relative asset URLs from origin root even on nested routes (MEL-99)', async () => {
+    const previousPath = globalThis.location.pathname;
+    globalThis.history.replaceState({}, '', '/mundo/explorar');
+    const packed = new Uint8Array(SIZE * SIZE * 4 * TERRAIN_LAYERS.length).fill(11);
+    let postedUrls: string[] = [];
+    let onMessage: ((event: MessageEvent) => void) | null = null;
+    const terminate = vi.fn();
+    const worker = {
+      addEventListener: (type: string, cb: (event: MessageEvent) => void) => {
+        if (type === 'message') onMessage = cb;
+      },
+      postMessage: (msg: { readonly urls: readonly string[] }) => {
+        postedUrls = [...msg.urls];
+        queueMicrotask(() => onMessage?.({ data: { ok: true, packed } } as MessageEvent));
+      },
+      terminate,
+    } as unknown as Worker;
+    try {
+      const layers = createTerrainTextureArray(
+        scene,
+        PAINTED_TERRAIN_LOOK,
+        SIZE,
+        (target) => createFakeArrayTexture(target, uploads),
+        4,
+        () => worker,
+      );
+      await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
+      expect(postedUrls[0]).toMatch(/^https?:\/\/[^/]+\/assets\/game\/textures\/terrain\//);
+      expect(postedUrls[0]).not.toContain('/mundo/assets/');
+      expect(terminate).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.history.replaceState({}, '', previousPath);
+    }
+  });
+
+  it('falls back to main-thread decoding when the worker fails and fetch succeeds (MEL-99)', async () => {
+    const pixel = new Uint8ClampedArray(SIZE * SIZE * 4).fill(33);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob()) })),
+    );
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.resolve({ close: vi.fn() })),
+    );
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return { drawImage: vi.fn(), getImageData: () => ({ data: pixel }) };
+        }
+      },
+    );
+    const terminate = vi.fn();
+    let onError: ((event: { message?: string }) => void) | null = null;
+    const failingWorker = {
+      addEventListener: (type: string, cb: (event: { message?: string }) => void) => {
+        if (type === 'error') onError = cb;
+      },
+      postMessage: () => {
+        queueMicrotask(() => onError?.({ message: 'worker crashed' }));
+      },
+      terminate,
+    } as unknown as Worker;
+    const layers = createTerrainTextureArray(
+      scene,
+      PAINTED_TERRAIN_LOOK,
+      SIZE,
+      (target) => createFakeArrayTexture(target, uploads),
+      4,
+      () => failingWorker,
+    );
+    await vi.waitFor(() => expect(layers.isLoaded()).toBe(true));
+    expect(terminate).toHaveBeenCalledTimes(1);
+    expect(uploads[0]?.[0]).toBe(33);
+  });
 });

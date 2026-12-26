@@ -38,6 +38,8 @@ export function createWebGpuWorldEngine(
     // O GLSL do jogo lê texturas dentro de `if` (água, nuvens, terreno); o WGSL recusa isso por
     // regra de uniformidade. O resultado na tela é o mesmo do WebGL2, então fica desligada.
     disableUniformityAnalysis: true,
+    // Paridade com WebGL2: a página remonta o mundo inteiro em `onContextLostObservable`.
+    doNotHandleContextLost: true,
     logTag: 'WorldEngine',
   });
 }

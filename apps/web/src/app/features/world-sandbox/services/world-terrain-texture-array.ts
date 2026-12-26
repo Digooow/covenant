@@ -56,11 +56,17 @@ const defaultWorkerFactory: TerrainTextureWorkerFactory = () =>
     ? new Worker(new URL('./world-terrain-texture.worker', import.meta.url), { type: 'module' })
     : null;
 
+function resolveAbsoluteUrl(url: string): string {
+  const origin = globalThis.location?.origin;
+  if (/^https?:\/\//i.test(url) || url.startsWith('/')) {
+    return origin ? new URL(url, origin).href : url;
+  }
+  // App usa `<base href="/">`: URLs relativas (`assets/...`) devem resolver na raiz, não em `/mundo/...`.
+  return origin ? new URL(`/${url}`, origin).href : url;
+}
+
 function resolveAbsoluteUrls(urls: readonly string[]): string[] {
-  const base =
-    globalThis.document?.baseURI ??
-    (globalThis.location?.origin ? `${globalThis.location.origin}/` : undefined);
-  return base ? urls.map((url) => new URL(url, base).href) : [...urls];
+  return urls.map((url) => resolveAbsoluteUrl(url));
 }
 
 function decodeViaWorker(
@@ -117,7 +123,14 @@ async function loadPackedTerrainLayers(
     console.debug(`[TerrainTextureArray] Worker indisponível, decodificando na main (${reason}).`);
   }
   if (!worker) return decodeOnMainThread(urls, size, signal);
-  return decodeViaWorker(worker, urls, size, signal);
+  try {
+    return await decodeViaWorker(worker, urls, size, signal);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    const reason = error instanceof Error ? error.message : 'UnknownError';
+    console.warn(`[TerrainTextureArray] Fallback para decodificação principal (${reason}).`);
+    return decodeOnMainThread(urls, size, signal);
+  }
 }
 
 function createBabylonTextureArray(

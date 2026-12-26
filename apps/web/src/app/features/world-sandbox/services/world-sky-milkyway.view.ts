@@ -66,6 +66,7 @@ export function createWorldSkyMilkyWay(
   material.disableDepthWrite = true;
   material.backFaceCulling = false;
   material.setFloat('radius', radiusM);
+  material.freeze();
   const mesh = CreateSphere(
     'world-sky-milkyway',
     { diameter: 2, segments: SKY_MILKY_WAY.QUALITY[tier].segments },

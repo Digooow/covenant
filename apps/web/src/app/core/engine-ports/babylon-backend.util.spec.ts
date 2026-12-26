@@ -131,6 +131,7 @@ describe('createWebGpuEngineCore', () => {
           antialias: false,
           powerPreference: 'high-performance',
           disableUniformityAnalysis: true,
+          doNotHandleContextLost: true,
         },
         {
           loadWebGpuModule: () =>
@@ -142,6 +143,7 @@ describe('createWebGpuEngineCore', () => {
         },
       );
       expect(result).toBe(engineProxy);
+      expect(engineProxy.doNotHandleContextLost).toBe(true);
       expect(tint.WebGPUTintWASM.DisableUniformityAnalysis).toBe(true);
       expect(initAsync).toHaveBeenCalledTimes(1);
     } finally {

@@ -246,6 +246,7 @@ function createCloudMaterial(
   material.setTexture('transmittanceLut', luts.transmittance);
   material.setFloat('skyReady', 1);
   prepareDeckLight(material);
+  material.freeze();
   return material;
 }
 
@@ -283,6 +284,7 @@ export function createWorldClouds(
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.doNotSyncBoundingInfo = true;
+  mesh.freezeWorldMatrix();
   const pool = createCloudBufferPool();
   mesh.thinInstanceSetBuffer('matrix', pool.matrices, 16, false);
   mesh.thinInstanceSetBuffer('cloudData', pool.data, 4, false);

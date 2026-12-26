@@ -80,6 +80,7 @@ export function createWorldEngine(
     doNotHandleContextLost: true,
   });
   applyWorldHardwareScaling(engine, tier);
+  engine.disablePerformanceMonitorInBackground = true;
   return engine;
 }
 
@@ -119,10 +120,48 @@ export async function createWorldEngineAsync(
     const gpu = await (deps.createWebGpu ?? createWebGpuWorldEngine)(canvas, settings);
     if (gpu) {
       applyWorldHardwareScaling(gpu, tier);
+      gpu.disablePerformanceMonitorInBackground = true;
       return gpu;
     }
   }
   return createWorldEngine(canvas, tier, engineCtor, coarsePointer);
+}
+
+/** Desativa subsistemas não usados no mundo aberto para reduzir custo por quadro na CPU. */
+export function configureWorldScene(scene: Scene): void {
+  scene.skipPointerMovePicking = true;
+  // O domo do céu cobre 100% do fundo; mantém o clear apenas de depth/stencil (MEL-91).
+  // O modo debug `hideSky` restaura `scene.autoClear = true`.
+  scene.autoClear = false;
+  scene.constantlyUpdateMeshUnderPointer = false;
+  scene.particlesEnabled = false;
+  scene.spritesEnabled = false;
+  scene.lensFlaresEnabled = false;
+  scene.probesEnabled = false;
+  scene.pointerDownPredicate = () => false;
+  scene.pointerUpPredicate = () => false;
+}
+
+export function createWorldScene(
+  engine: AbstractEngine,
+  sceneCtor: new (engine: AbstractEngine) => Scene,
+): Scene {
+  try {
+    const scene = new sceneCtor(engine);
+    configureWorldScene(scene);
+    return scene;
+  } catch (error) {
+    engine.dispose();
+    throw error;
+  }
+}
+
+export function preloadHavokAsync(disabled: boolean, load: () => Promise<unknown>): void {
+  if (disabled) return;
+  void load().catch((error: unknown) => {
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.debug(`[WorldSandboxRenderer] Pré-carga do Havok falhou (${reason}).`);
+  });
 }
 
 export function disposeWorldMountResources(handles: WorldMountCleanupHandles): void {

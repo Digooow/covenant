@@ -58,7 +58,6 @@ interface BatchPoolState {
   readonly queue: BatchJob[];
   readonly latestVersion: Map<string, number>;
   catalog: SceneryCatalogSnapshot | null;
-  readonly chunks: Map<string, PackedScenery>;
   nextJobId: number;
   disposed: boolean;
 }
@@ -199,7 +198,6 @@ function cancelQueuedRegion(state: BatchPoolState, regionKey: string): void {
 function disposeBatchPoolState(state: BatchPoolState): void {
   state.disposed = true;
   state.queue.length = 0;
-  state.chunks.clear();
   state.latestVersion.clear();
   for (const slot of state.slots) {
     slot.activeJob = null;
@@ -217,7 +215,6 @@ export function createSceneryBatchPool(
     queue: [],
     latestVersion: new Map(),
     catalog: null,
-    chunks: new Map(),
     nextJobId: 1,
     disposed: false,
   };
@@ -235,12 +232,10 @@ export function createSceneryBatchPool(
     },
     upsertChunk: (id, packed) => {
       if (state.disposed) return;
-      state.chunks.set(id, packed);
       broadcast(state, { kind: 'upsertChunk', id, packed });
     },
     removeChunk: (id) => {
       if (state.disposed) return;
-      state.chunks.delete(id);
       broadcast(state, { kind: 'removeChunk', id });
     },
     requestRegion: (request, priority, onDone, onFailure) => {

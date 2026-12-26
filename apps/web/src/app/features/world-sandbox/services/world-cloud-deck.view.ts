@@ -83,6 +83,7 @@ function deckMaterial(
   prepareDeckLight(material);
   const curve = new Vector4();
   material.onBindObservable.add(() => updateShaderPlanetCurve(scene, material, curve));
+  material.freeze();
   return material;
 }
 
@@ -123,6 +124,8 @@ function createLayerMeshes(
   }
   const wall = soft.clone(`world-cloud-deck-${layer}-wall`);
   wall.isVisible = false;
+  // Após os clones compartilharem a geometria, solta a cópia CPU da malha (nunca mais é lida em CPU).
+  solid.geometry?.clearCachedData();
   markWorldOccluder(solid);
   return { solid, soft, wall, shape, band };
 }

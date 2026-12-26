@@ -18,11 +18,10 @@ import {
  * buffer que a malha já tem e um setor que esvazia guarda a malha para o próximo, em vez de
  * alocar arrays de vários MB e buffers novos na GPU a cada passo do herói.
  */
-export function computeBatchBounds(
-  matrices: Float32Array,
-  count: number,
-  topPadM: number,
-): BoundingInfo {
+const MIN_SCRATCH = new Vector3();
+const MAX_SCRATCH = new Vector3();
+
+function writeBatchBounds(matrices: Float32Array, count: number, topPadM: number): void {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let minZ = Number.POSITIVE_INFINITY;
@@ -42,10 +41,17 @@ export function computeBatchBounds(
     if (z > maxZ) maxZ = z;
   }
   const padXZ = 4;
-  return new BoundingInfo(
-    new Vector3(minX - padXZ, minY - 0.5, minZ - padXZ),
-    new Vector3(maxX + padXZ, maxY + topPadM, maxZ + padXZ),
-  );
+  MIN_SCRATCH.set(minX - padXZ, minY - 0.5, minZ - padXZ);
+  MAX_SCRATCH.set(maxX + padXZ, maxY + topPadM, maxZ + padXZ);
+}
+
+export function computeBatchBounds(
+  matrices: Float32Array,
+  count: number,
+  topPadM: number,
+): BoundingInfo {
+  writeBatchBounds(matrices, count, topPadM);
+  return new BoundingInfo(MIN_SCRATCH.clone(), MAX_SCRATCH.clone());
 }
 
 /**
@@ -159,11 +165,7 @@ function expandBoundsFromMatrix(bounds: MutableBounds, matrices: Float32Array, a
   if (z > bounds.maxZ) bounds.maxZ = z;
 }
 
-function concatInto(
-  batches: readonly InstanceBatch[],
-  tinted: boolean,
-  topPadM: number,
-): BoundingInfo {
+function concatInto(batches: readonly InstanceBatch[], tinted: boolean, topPadM: number): void {
   let mOffset = 0;
   let tOffset = 0;
   const bounds: MutableBounds = {
@@ -188,10 +190,8 @@ function concatInto(
     tOffset += batch.count * TINT_FLOATS;
   }
   const padXZ = 4;
-  return new BoundingInfo(
-    new Vector3(bounds.minX - padXZ, bounds.minY - 0.5, bounds.minZ - padXZ),
-    new Vector3(bounds.maxX + padXZ, bounds.maxY + topPadM, bounds.maxZ + padXZ),
-  );
+  MIN_SCRATCH.set(bounds.minX - padXZ, bounds.minY - 0.5, bounds.minZ - padXZ);
+  MAX_SCRATCH.set(bounds.maxX + padXZ, bounds.maxY + topPadM, bounds.maxZ + padXZ);
 }
 
 /**
@@ -213,11 +213,11 @@ export function fillSectorMesh(
     current.generation === SCRATCH.generation
   ) {
     // O buffer do setor aponta para o rascunho: escreve nele e reenvia só o que mudou.
-    const bounds = concatInto(batches, kit.tinted, kit.topPadM);
+    concatInto(batches, kit.tinted, kit.topPadM);
     mesh.thinInstanceCount = total;
     mesh.thinInstanceBufferUpdated('matrix');
     if (kit.tinted) mesh.thinInstanceBufferUpdated('tint');
-    mesh.setBoundingInfo(bounds);
+    mesh.getBoundingInfo().reConstruct(MIN_SCRATCH, MAX_SCRATCH);
     return;
   }
   const capacity = Math.max(
@@ -228,7 +228,7 @@ export function fillSectorMesh(
   ensureScratch(capacity);
   SCRATCH.matrices.fill(0, 0, capacity * MATRIX_FLOATS);
   if (kit.tinted) SCRATCH.tints.fill(0, 0, capacity * TINT_FLOATS);
-  const bounds = concatInto(batches, kit.tinted, kit.topPadM);
+  concatInto(batches, kit.tinted, kit.topPadM);
   SECTOR_BUFFERS.set(mesh, { capacity, generation: SCRATCH.generation });
   mesh.isVisible = true;
   mesh.isPickable = false;
@@ -250,6 +250,6 @@ export function fillSectorMesh(
     );
   }
   mesh.thinInstanceCount = total;
-  mesh.setBoundingInfo(bounds);
+  mesh.setBoundingInfo(new BoundingInfo(MIN_SCRATCH.clone(), MAX_SCRATCH.clone()));
   mesh.freezeWorldMatrix();
 }

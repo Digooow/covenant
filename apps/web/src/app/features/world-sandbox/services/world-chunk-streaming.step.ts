@@ -59,7 +59,7 @@ function releaseDueChunkRetries(state: StreamerState): boolean {
   return released;
 }
 
-function enqueueWantedChunks(
+export function enqueueWantedChunks(
   state: StreamerState,
   center: ChunkKey,
   pool: WorldGenPool,

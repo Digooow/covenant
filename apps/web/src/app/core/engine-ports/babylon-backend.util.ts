@@ -44,6 +44,7 @@ export interface WebGpuEngineCoreOptions {
   readonly antialias: boolean;
   readonly powerPreference: 'high-performance' | 'default';
   readonly disableUniformityAnalysis?: boolean;
+  readonly doNotHandleContextLost?: boolean;
   readonly timeoutMs?: number;
   readonly logTag?: string;
 }
@@ -172,6 +173,24 @@ export function resetWebGpuShaderCompilersForTest(): void {
   compilersPromise = null;
 }
 
+function instantiateWebGpuEngine(
+  WebGPUEngineCtor: WebGpuModuleLike['WebGPUEngine'],
+  canvas: HTMLCanvasElement,
+  options: WebGpuEngineCoreOptions,
+) {
+  const engine = new WebGPUEngineCtor(canvas, {
+    antialias: options.antialias,
+    stencil: false,
+    audioEngine: false,
+    powerPreference:
+      options.powerPreference === 'high-performance' ? 'high-performance' : undefined,
+    enableAllFeatures: true,
+    setMaximumLimits: true,
+  });
+  if (options.doNotHandleContextLost) engine.doNotHandleContextLost = true;
+  return engine;
+}
+
 /** Cria o motor WebGPU com timeouts e cleanup determinístico, ou devolve `null` para fallback WebGL2. */
 export async function createWebGpuEngineCore(
   canvas: HTMLCanvasElement,
@@ -199,17 +218,12 @@ export async function createWebGpuEngineCore(
     if (options.disableUniformityAnalysis && tintModule) {
       tintModule.WebGPUTintWASM.DisableUniformityAnalysis = true;
     }
-    const loadCompilers = deps.loadCompilers ?? loadWebGpuShaderCompilers;
-    const compilers = await withBackendTimeout(loadCompilers(), timeoutMs, 'conversores do WebGPU');
-    engine = new WebGPUEngine(canvas, {
-      antialias: options.antialias,
-      stencil: false,
-      audioEngine: false,
-      powerPreference:
-        options.powerPreference === 'high-performance' ? 'high-performance' : undefined,
-      enableAllFeatures: true,
-      setMaximumLimits: true,
-    });
+    const compilers = await withBackendTimeout(
+      (deps.loadCompilers ?? loadWebGpuShaderCompilers)(),
+      timeoutMs,
+      'conversores do WebGPU',
+    );
+    engine = instantiateWebGpuEngine(WebGPUEngine, canvas, options);
     await withBackendTimeout(
       engine.initAsync({ glslang: Promise.resolve(compilers.glslang) }, { twgsl: compilers.twgsl }),
       timeoutMs,

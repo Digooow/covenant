@@ -23,7 +23,7 @@ function copyFloats(
   srcOffset: number,
   count: number,
 ): void {
-  for (let k = 0; k < count; k += 1) dst[dstOffset + k] = src[srcOffset + k] ?? 0;
+  dst.set(src.subarray(srcOffset, srcOffset + count), dstOffset);
 }
 
 function clampSpeciesId(value: number | undefined, maxId: number): number {

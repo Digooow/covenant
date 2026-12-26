@@ -173,6 +173,7 @@ export function createWorldSkyStars(
   material.backFaceCulling = false;
   material.setFloat('radius', radiusM);
   material.setFloat('pointScale', SKY_STARS.POINT_SCALE);
+  material.freeze();
   const mesh = new Mesh('world-sky-stars', scene);
   starVertexData(skyStarsFor(tier)).applyToMesh(mesh);
   mesh.geometry?.clearCachedData();

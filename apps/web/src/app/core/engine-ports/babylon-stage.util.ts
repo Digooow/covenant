@@ -46,6 +46,15 @@ const SHADOW_FRAGMENT_SHADER = stageShaders.shadowFragment.join('\n');
 const BEAM_VERTEX_SHADER_WGSL = stageShaders.beamVertexWgsl.join('\n');
 const SHADOW_FRAGMENT_SHADER_WGSL = stageShaders.shadowFragmentWgsl.join('\n');
 
+export function resolveAssetDecoderWorkers(cores?: number | null): number {
+  const available = cores ?? globalThis.navigator?.hardwareConcurrency ?? 2;
+  if (!Number.isFinite(available) || available <= 1) return 1;
+  const whole = Math.floor(available);
+  if (whole >= 12) return 6;
+  if (whole >= 8) return 4;
+  return Math.max(1, Math.min(4, Math.floor(whole / 2)));
+}
+
 export function ensureSelfHostedDraco(): void {
   if (dracoConfigured) return;
   dracoConfigured = true;
@@ -53,6 +62,7 @@ export function ensureSelfHostedDraco(): void {
     wasmUrl: '/assets/draco/draco_wasm_wrapper_gltf.js',
     wasmBinaryUrl: '/assets/draco/draco_decoder_gltf.wasm',
     fallbackUrl: '/assets/draco/draco_decoder_gltf.js',
+    numWorkers: resolveAssetDecoderWorkers(),
   };
   DracoDecoder.DefaultConfiguration = { ...DracoDecoder.DefaultConfiguration, ...decoderConfig };
   DracoCompression.Configuration = { decoder: { ...decoderConfig } };
@@ -62,6 +72,7 @@ export function ensureSelfHostedDraco(): void {
 export function ensureSelfHostedKtx2(): void {
   if (ktx2Configured) return;
   ktx2Configured = true;
+  KhronosTextureContainer2.DefaultNumWorkers = resolveAssetDecoderWorkers();
   KhronosTextureContainer2.URLConfig = {
     jsDecoderModule: '/assets/ktx2/babylon.ktx2Decoder.js',
     wasmUASTCToASTC: '/assets/ktx2/uastc_astc.wasm',

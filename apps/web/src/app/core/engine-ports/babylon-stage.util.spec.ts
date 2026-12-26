@@ -9,6 +9,7 @@ import {
   createBabylonStageAndCameraAsync,
   createPavilionContactShadow,
   disposeBabylonStage,
+  resolveAssetDecoderWorkers,
 } from './babylon-stage.util';
 
 describe('createBabylonStageAndCameraAsync', () => {
@@ -53,6 +54,16 @@ describe('createBabylonStageAndCameraAsync', () => {
       }),
     ).rejects.toThrow();
     expect(createWebGpu).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveAssetDecoderWorkers', () => {
+  it('scales decoder workers by logical core count with safe bounds', () => {
+    expect(resolveAssetDecoderWorkers(1)).toBe(1);
+    expect(resolveAssetDecoderWorkers(4)).toBe(2);
+    expect(resolveAssetDecoderWorkers(8)).toBe(4);
+    expect(resolveAssetDecoderWorkers(16)).toBe(6);
+    expect(resolveAssetDecoderWorkers(Number.NaN)).toBe(1);
   });
 });
 

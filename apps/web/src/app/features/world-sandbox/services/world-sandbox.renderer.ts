@@ -3,7 +3,10 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { type CharacterKitLook, getWorldMapLayout } from '@covenant/shared';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { enableStageHavokPhysics } from '../../../core/engine-ports/babylon-physics.util';
+import {
+  enableStageHavokPhysics,
+  loadHavokModule,
+} from '../../../core/engine-ports/babylon-physics.util';
 import { resizeBabylonCanvas } from '../../../core/engine-ports/babylon-stage.util';
 import { createCharacterKitAssets } from '../../../core/engine-ports/character-kit/character-kit.assets';
 import type {
@@ -51,6 +54,8 @@ import {
   buildWorldSceneController,
   createMountCleanupHandles,
   createWorldEngineAsync,
+  createWorldScene,
+  preloadHavokAsync,
   watchWebGlContextLost,
   disposeWorldMountResources,
 } from './world-mount-lifecycle';
@@ -165,6 +170,7 @@ async function assembleWorld(
       ? deps.createCharacter(scene, spawn, groundProbe)
       : new ChibiCharacterController(scene, spawn, groundProbe);
     local = await loadHeroAndNature({ options, scene, kit, shadows, ground, gate, deps });
+    if (!scene.isDisposed) scene.cleanCachedTextureBuffer();
     shadows.castTree(local.current().root);
     const maxZ = viewDistancesFor(options).cameraMaxZ;
     const followCamera = setupWorldFollowCamera(scene, options, layout, spawn, ground, maxZ);
@@ -220,19 +226,6 @@ function createWorldLoad(
   };
 }
 
-function createWorldScene(engine: AbstractEngine): Scene {
-  try {
-    const scene = new Scene(engine);
-    scene.skipPointerMovePicking = true;
-    // O domo do céu cobre 100% do fundo; mantém o clear apenas de depth/stencil (MEL-91).
-    scene.autoClear = false;
-    return scene;
-  } catch (error) {
-    engine.dispose();
-    throw error;
-  }
-}
-
 function attachWorldResize(canvas: HTMLCanvasElement, resize: () => void): ResizeObserver {
   if (typeof ResizeObserver === 'function') {
     const observer = new ResizeObserver(resize);
@@ -252,10 +245,11 @@ export async function mountWorldSandboxScene(
   deps: WorldSandboxMountDeps = {},
 ): Promise<WorldSandboxSceneController> {
   const { canvas, sync } = options;
+  preloadHavokAsync(Boolean(deps.enablePhysics), loadHavokModule);
   const engine = deps.createEngine
     ? deps.createEngine(canvas, options)
     : await createWorldEngineAsync(canvas, options.tier, Engine, options.coarsePointer);
-  const scene = createWorldScene(engine);
+  const scene = createWorldScene(engine, Scene);
   const handles = createMountCleanupHandles(engine, scene);
 
   try {

@@ -7,7 +7,11 @@ import {
   readChunkReadinessInView,
 } from './world-chunk-readiness';
 import { cancelPrefetch, createChunkPrefetch } from './world-chunk-prefetch';
-import { primeSpawnChunk, syncChunksAround } from './world-chunk-streaming.step';
+import {
+  enqueueWantedChunks,
+  primeSpawnChunk,
+  syncChunksAround,
+} from './world-chunk-streaming.step';
 import {
   type StreamerState,
   WORLD_STREAMING,
@@ -33,11 +37,34 @@ import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terra
 export type { WorldStreamerPerfStats } from './world-perf-probe';
 export type { WorldChunkStreamer, WorldChunkStreamerOptions } from './world-chunk-streamer.model';
 
+function prewarmAround(state: StreamerState, x: number, z: number): void {
+  if (state.pool?.isActive()) {
+    enqueueWantedChunks(state, chunkKeyAt(state.context.layout, x, z), state.pool, true);
+  }
+}
+
+function disposeStreamer(state: StreamerState): void {
+  const { loaded, pending, readyQueue, batcher, far, context } = state;
+  for (const cancel of pending.values()) cancel();
+  pending.clear();
+  cancelPrefetch(state.prefetch);
+  state.failedRetryAt.clear();
+  readyQueue.length = 0;
+  state.readyHead.value = 0;
+  for (const [id, chunk] of loaded) releaseChunk(batcher, id, chunk, context.physicsClient);
+  loaded.clear();
+  batcher.dispose();
+  far.dispose();
+  disposeSceneryTemplates(context.templates);
+  context.material.dispose(false, true);
+}
+
 function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
-  const { loaded, pending, readyQueue, batcher, far, perf, context } = state;
+  const { loaded, batcher, far, perf, context } = state;
   let trunkFootprints = footprintLookupFor(context.nature);
   return {
     prime: (x, z) => primeSpawnChunk(state, x, z),
+    prewarm: (x, z) => prewarmAround(state, x, z),
     update: (x, z, skipSceneryColliders, motion) =>
       syncChunksAround(state, x, z, skipSceneryColliders, motion),
     readiness: (x, z, view) =>
@@ -81,20 +108,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       return chunk ? sampleChunkHeightField(chunk.heightField, x, z) : null;
     },
     terrainMaterial: context.material,
-    dispose: () => {
-      for (const cancel of pending.values()) cancel();
-      pending.clear();
-      cancelPrefetch(state.prefetch);
-      state.failedRetryAt.clear();
-      readyQueue.length = 0;
-      state.readyHead.value = 0;
-      for (const [id, chunk] of loaded) releaseChunk(batcher, id, chunk, context.physicsClient);
-      loaded.clear();
-      batcher.dispose();
-      far.dispose();
-      disposeSceneryTemplates(context.templates);
-      context.material.dispose(false, true);
-    },
+    dispose: () => disposeStreamer(state),
   };
 }
 

@@ -82,6 +82,7 @@ export function createWorldSkyMoon(
   });
   material.alphaMode = Constants.ALPHA_ADD;
   material.forceDepthWrite = true;
+  material.freeze();
   const diameter = 2 * radiusM * Math.tan(((SKY_MOON.ANGULAR_DIAMETER_DEG / 2) * Math.PI) / 180);
   const mesh = CreateSphere('world-sky-moon', { diameter, segments: SKY_MOON.SEGMENTS }, scene);
   mesh.material = material;

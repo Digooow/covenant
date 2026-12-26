@@ -7,3 +7,24 @@
   Cross-Origin-Embedder-Policy: credentialless
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: https://cloudflareinsights.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com
+
+/assets/draco/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/assets/havok/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/assets/ktx2/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/assets/babylon-webgpu/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/assets/game/models/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/game/textures/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/game/audio/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

@@ -142,10 +142,10 @@ describe('World far terrain', () => {
     far.follow({ cx: 32, cz: 1 }, false);
     const outerUnsettledCount = () =>
       far.unsettledTiles().filter((tile) => tile.tileChunks === 16).length;
-    const outerHasMissing = () =>
-      far.unsettledTiles().some((tile) => tile.tileChunks === 16 && !tile.hasMesh);
+    // Andando, os tiles novos contam como cobertos (o anel de fora segue desenhando a área),
+    // então o que se mede é o anel de fora andando mesmo com o tile de dentro sujo na fila.
     const unsettledBefore = outerUnsettledCount();
-    expect(outerHasMissing()).toBe(true);
+    expect(unsettledBefore).toBeGreaterThan(0);
     for (let frame = 0; frame < smallProfile.levels.length; frame += 1) {
       far.follow({ cx: 32, cz: 1 });
     }

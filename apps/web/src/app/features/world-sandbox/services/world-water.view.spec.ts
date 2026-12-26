@@ -1,11 +1,15 @@
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { getWorldMapLayout } from '@covenant/shared';
 import { describe, expect, it } from 'vitest';
 import { createAtmosphereLuts } from './world-atmosphere-luts.view';
 import { curvatureDropAt } from './world-curvature.model';
 import { WATER_SUBDIVISIONS } from './world-view-profile.model';
+import { UNDERWATER_LOOK } from './world-water-underwater.view';
 import {
   connectWaterSky,
   createFollowingWater,
@@ -79,6 +83,51 @@ describe('água do mar (MEL-72 / MEL-76)', () => {
     water.dispose();
     expect(mesh?.isDisposed()).toBe(true);
     expect(scene.getMaterialByName('world-water-mat')).toBeNull();
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('conecta visão subaquática: troca e restaura atmosfera e limpa no dispose', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const layout = getWorldMapLayout('atlas');
+    const clearColor = new Color4(0.5, 0.7, 0.9, 1);
+    const fogColor = new Color3(0.6, 0.75, 0.9);
+    scene.clearColor = clearColor.clone();
+    scene.fogMode = Scene.FOGMODE_LINEAR;
+    scene.fogDensity = 0.003;
+    scene.fogColor = fogColor.clone();
+    const camera = new FreeCamera('eye', new Vector3(0, layout.waterLevelM + 4, 0), scene);
+    scene.activeCamera = camera;
+    const step = (y: number): void => {
+      camera.position.y = y;
+      camera.getWorldMatrix();
+      camera.computeWorldMatrix();
+      scene.onBeforeRenderObservable.notifyObservers(scene);
+    };
+    const water = createFollowingWater(scene, layout, 2_000, 48);
+    expect(water.isSubmerged?.()).toBe(false);
+
+    step(layout.waterLevelM - 2);
+    expect(water.isSubmerged?.()).toBe(true);
+    expect(scene.clearColor.equals(UNDERWATER_LOOK.CLEAR_COLOR)).toBe(true);
+    expect(scene.fogMode).toBe(UNDERWATER_LOOK.FOG_MODE);
+
+    step(layout.waterLevelM + 1);
+    expect(water.isSubmerged?.()).toBe(false);
+    expect(scene.clearColor.equals(clearColor)).toBe(true);
+    expect(scene.fogMode).toBe(Scene.FOGMODE_LINEAR);
+    expect(scene.fogColor.equals(fogColor)).toBe(true);
+
+    step(layout.waterLevelM - 5);
+    expect(water.isSubmerged?.()).toBe(true);
+    water.dispose();
+    expect(water.isSubmerged?.()).toBe(false);
+    expect(scene.clearColor.equals(clearColor)).toBe(true);
+    expect(scene.fogMode).toBe(Scene.FOGMODE_LINEAR);
+    step(layout.waterLevelM - 10);
+    expect(water.isSubmerged?.()).toBe(false);
+    expect(scene.fogMode).toBe(Scene.FOGMODE_LINEAR);
     scene.dispose();
     engine.dispose();
   });

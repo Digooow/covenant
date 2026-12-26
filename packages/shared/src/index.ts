@@ -110,6 +110,20 @@ export {
   type LakeSample,
   type RiverSample,
 } from './domain/world-hydrology';
+export {
+  HYDROLOGY_CODEC,
+  computeHydrologyChecksum,
+  decodeHydrologyBinary,
+  encodeHydrologyBinary,
+} from './domain/world-hydrology-codec';
+export {
+  WORLD_STRATA_LAYER_ORDER,
+  generateChunkFloraStrata,
+  type ChunkFloraStrataInput,
+  type ChunkFloraStrataResult,
+  type FloraStrataInstance,
+  type FloraStrataRejections,
+} from './domain/world-strata-ecology';
 export * from './domain/world-generation';
 export * from './domain/sky-ephemeris';
 export * from './domain/world-season';

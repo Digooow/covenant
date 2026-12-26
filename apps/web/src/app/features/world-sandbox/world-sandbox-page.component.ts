@@ -19,6 +19,7 @@ import {
   type HardwareTier,
   getWorldMapLayout,
 } from '@covenant/shared';
+import { hasGraphicsSupport } from '../../core/engine-ports/babylon-backend.util';
 import {
   WORLD_SANDBOX_MOUNTER,
   type WorldSandboxSceneController,
@@ -87,8 +88,8 @@ export class WorldSandboxPageComponent implements OnDestroy {
   private disposed = false;
 
   readonly sceneState = signal<'loading' | 'ready' | 'failed'>('loading');
-  private readonly webgl2Ready = () => !this.isBrowser || this.quality.profile().webgl2Supported;
-  /** Tela de carregamento com o progresso real; sem WebGL2 mostra o motivo em vez de 0% para sempre. */
+  private readonly webgl2Ready = () =>
+    !this.isBrowser || hasGraphicsSupport(this.quality.profile().webgl2Supported);
   readonly loading = createWorldLoadingState(this.sceneState, this.webgl2Ready);
   readonly lastActivatedSlot = signal<number | null>(null);
   readonly canUseWebGl = computed(
@@ -117,10 +118,13 @@ export class WorldSandboxPageComponent implements OnDestroy {
     }),
   );
 
-  private readonly suspension = effect(() => this.applySuspension(), {
-    injector: inject(EnvironmentInjector),
-    manualCleanup: true,
-  });
+  private readonly suspension = effect(
+    () => {
+      if (this.sceneState() === 'ready')
+        this.controllerSignal()?.setSuspended(this.session.phase() !== 'playing');
+    },
+    { injector: inject(EnvironmentInjector), manualCleanup: true },
+  );
 
   constructor() {
     effect(() => {
@@ -161,21 +165,12 @@ export class WorldSandboxPageComponent implements OnDestroy {
     this.controllerSignal()?.setLook(this.look());
     if (charSync) this.sync.syncAppearance(charSync.id, charSync.lookKey);
   }
-  private applySuspension(): void {
-    if (this.sceneState() === 'ready')
-      this.controllerSignal()?.setSuspended(this.session.phase() !== 'playing');
-  }
 
   private resetSceneController(): void {
     this.perf.detachWorld();
     untracked(this.controllerSignal)?.dispose();
     this.controllerSignal.set(null);
     this.mountedTier = null;
-  }
-
-  private handleContextLost(): void {
-    this.resetSceneController();
-    this.loading.fail('context');
   }
 
   private readonly onMounted = (controller: WorldSandboxSceneController, tier: HardwareTier) => {
@@ -202,7 +197,10 @@ export class WorldSandboxPageComponent implements OnDestroy {
         sync: this.sync,
         perf: this.perf,
         isDisposed: () => this.disposed,
-        onContextLost: () => this.handleContextLost(),
+        onContextLost: () => {
+          this.resetSceneController();
+          this.loading.fail('context');
+        },
         onAutoDowngrade: () => this.quality.downgradeAutoTier(),
         onStaminaChange: (current, max) => this.liveStamina.set({ current, max }),
         onMounted: this.onMounted,

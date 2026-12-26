@@ -88,7 +88,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       state.failedRetryAt.clear();
       readyQueue.length = 0;
       state.readyHead.value = 0;
-      for (const [id, chunk] of loaded) releaseChunk(batcher, id, chunk);
+      for (const [id, chunk] of loaded) releaseChunk(batcher, id, chunk, context.physicsClient);
       loaded.clear();
       batcher.dispose();
       far.dispose();
@@ -123,6 +123,7 @@ export function createWorldChunkStreamer(
     templates: createSceneryTemplates(scene),
     cast,
     removeShadow: options.removeShadow,
+    physicsClient: options.physicsClient,
     nature: null,
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
@@ -132,7 +133,7 @@ export function createWorldChunkStreamer(
     context,
     pool,
     viewRadiusChunks: radius,
-    batcher: createWorldSceneryBatcher(context),
+    batcher: createWorldSceneryBatcher(context, options.batchPool ?? null),
     loaded: new Map(),
     pending: new Map(),
     failedRetryAt: new Map(),

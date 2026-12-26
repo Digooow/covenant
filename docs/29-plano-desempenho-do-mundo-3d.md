@@ -278,7 +278,7 @@ Comparação real no Chromium (Intel Arc B580, `2026-12-25T15:00:00Z`, `1440×90
 | Erros JS / WGSL / rede / overflow | `0 / n/a / 0 / false` | **`0 / 0 / 0 / false`** | Idêntico pixel a pixel |
 
 - **Mobile (`375×812`, `?motor=webgpu`, pré-medida):** `WebGPU · xe-2hpg` ativo, `40,5 FPS`, **`4,96 ms` GPU**, `259` draws, `13,17 M` tris, `0` erros JS/WGSL e `overflowX: false`.
-- **Decisão sobre `WEBGPU_BY_DEFAULT`:** mantido em **`false`** neste PR porque o `p99` acumulado do arranque (`201,3 ms` vs `64,7 ms`) e o `pior 5s` (`1175,9 ms` vs `820,1 ms`) ainda sofrem com a conversão inicial `glslang`→`twgsl` dos shaders GLSL remanescentes, e falta revalidar no Opera do responsável (onde o `ForceGLSL` global causava tela preta). `?motor=webgpu` já está 100% funcional, visualmente indistinguível do WebGL2 e `2,6×` mais rápido na GPU.
+- **Decisão sobre `WEBGPU_BY_DEFAULT`:** inicialmente mantido em `false` no primeiro PR porque o `p99` acumulado do arranque (`201,3 ms` vs `64,7 ms`) e o `pior 5s` (`1175,9 ms` vs `820,1 ms`) sofriam com a conversão inicial `glslang`→`twgsl`; em seguida ativado como **`true` por padrão** (`babylon-backend.util.ts`), com **fallback automático e timeouts** para WebGL2 tanto em `/mundo/explorar` quanto no Estúdio `/personagem`, cache singleton dos conversores GLSL→WGSL por aba, `?motor=webgl2` para testes A/B e navegadores automatizados (`webdriver`) mantidos em WebGL2 para estabilidade do CI/SwiftShader.
 - **Próximo passo (`MEL-28` Parte 2):** converter as camadas de terreno (`~555,6 MB` est. de texturas no `ultra`) e texturas de `.glb` para `.ktx2` (`UASTC`/`ETC1S`) usando o transcoder já auto-hospedado em `/assets/ktx2/`.
 
 ---

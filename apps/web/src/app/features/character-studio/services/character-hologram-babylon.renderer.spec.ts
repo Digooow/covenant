@@ -1,5 +1,4 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import type { Engine } from '@babylonjs/core/Engines/engine';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
@@ -58,13 +57,13 @@ describe('mountCharacterHologramScene', () => {
     engine.dispose();
   });
 
-  it('mounts pavilion with contact shadow, updates look/origin/clip, and disposes idempotently', () => {
+  it('mounts pavilion with contact shadow, updates look/origin/clip, and disposes idempotently', async () => {
     const showLook = vi.fn().mockResolvedValue(undefined);
     const engineDisposeSpy = vi.spyOn(engine, 'dispose');
     const sceneDisposeSpy = vi.spyOn(scene, 'dispose');
 
-    const controller = mountCharacterHologramScene(makeOptions('pavilion'), {
-      createStage: () => ({ engine: engine as unknown as Engine, scene, camera }),
+    const controller = await mountCharacterHologramScene(makeOptions('pavilion'), {
+      createStage: () => ({ engine, scene, camera }),
       showLook,
     });
 
@@ -80,18 +79,33 @@ describe('mountCharacterHologramScene', () => {
     expect(engineDisposeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('disposes scene and engine if stage setup throws before returning the controller', () => {
+  it('forwards engine context/device loss observable to onContextLost and cleans up on dispose', async () => {
+    const options = makeOptions('hologram');
+    const controller = await mountCharacterHologramScene(options, {
+      createStage: () => ({ engine, scene, camera }),
+      showLook: vi.fn().mockResolvedValue(undefined),
+    });
+
+    engine.onContextLostObservable.notifyObservers(engine);
+    expect(options.onContextLost).toHaveBeenCalledTimes(1);
+
+    controller.dispose();
+    engine.onContextLostObservable.notifyObservers(engine);
+    expect(options.onContextLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('disposes scene and engine if stage setup throws before returning the controller', async () => {
     const engineDisposeSpy = vi.spyOn(engine, 'dispose');
     const sceneDisposeSpy = vi.spyOn(scene, 'dispose');
 
-    expect(() =>
+    await expect(
       mountCharacterHologramScene(makeOptions('hologram'), {
-        createStage: () => ({ engine: engine as unknown as Engine, scene, camera }),
+        createStage: () => ({ engine, scene, camera }),
         addLights: () => {
           throw new Error('shader-compile-failed');
         },
       }),
-    ).toThrow('shader-compile-failed');
+    ).rejects.toThrow('shader-compile-failed');
 
     expect(sceneDisposeSpy).toHaveBeenCalledTimes(1);
     expect(engineDisposeSpy).toHaveBeenCalledTimes(1);

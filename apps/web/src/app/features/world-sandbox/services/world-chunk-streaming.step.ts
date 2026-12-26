@@ -204,6 +204,7 @@ function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
     state.readyHead.value >= state.readyQueue.length &&
     state.pending.size === 0 &&
     state.batcher.pendingCount() === 0 &&
+    !(state.batcher.hasAsyncWork?.() ?? false) &&
     state.far.isSettled()
   );
 }
@@ -270,6 +271,7 @@ export function syncChunksAround(
     pending: state.pending,
     batcher: state.batcher,
     onFarChanged: (key) => state.far.markChunkChanged(key),
+    physicsClient: state.context.physicsClient,
     center,
     limitChunks: state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS,
     maxUnloads: state.pool?.isActive() ? budget.maxUnloads : Number.POSITIVE_INFINITY,
@@ -307,7 +309,8 @@ export function primeSpawnChunk(state: StreamerState, x: number, z: number): voi
     recordChunkBuild(state.perf, res.totalMs, res.colliderMs);
     state.far.markChunkChanged(center);
   }
-  state.batcher.flush(1);
+  const flushInitial = state.batcher.flushSync ?? state.batcher.flush;
+  flushInitial(1);
   syncRealCoverage(state, center);
   if (state.pool?.isActive()) enqueueWantedChunks(state, center, state.pool, true);
   state.far.follow(center);

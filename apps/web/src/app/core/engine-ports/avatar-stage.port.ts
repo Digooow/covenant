@@ -43,7 +43,7 @@ export interface CharacterHologramSceneController {
 
 export type CharacterHologramMounter = (
   options: CharacterHologramSceneOptions,
-) => CharacterHologramSceneController;
+) => CharacterHologramSceneController | Promise<CharacterHologramSceneController>;
 
 export const CHARACTER_HOLOGRAM_MOUNTER = new InjectionToken<
   () => Promise<CharacterHologramMounter>

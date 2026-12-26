@@ -1,99 +1,160 @@
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { type ChunkKey, chunkId } from './world-hex-chunk.model';
-import { disposeBatchPool } from './world-scenery-batch-mesh';
+import { chunkId } from './world-hex-chunk.model';
+import { buildRegionBatchBuffers } from './world-scenery-batch.model';
+import type { SceneryBatchPool } from './world-scenery-batch.pool';
 import {
-  type FocusPoint,
-  type RegionBounds,
-  boundsOfBuckets,
-  movedEnough,
-  regionNeedsRefocus,
-} from './world-scenery-focus';
+  type BatcherState,
+  applyRawRegionResult,
+  collectRegionChunkMembers,
+  countStructuralPending,
+  createInitialBatcherState,
+  disposeBatcherState,
+  ensureCatalog,
+  invalidateCatalog,
+  nextRegionVersion,
+} from './world-scenery-batcher.apply';
+import { type FocusPoint, movedEnough, regionNeedsRefocus } from './world-scenery-focus';
+import { type PackedScenery, isPackedScenery, packScenery } from './world-scenery-pack.model';
 import {
-  type StoredChunkScenery,
   dropStoredChunk,
-  isCulledMicroProp,
   isNearRegionKey,
   moveStoredChunkRegion,
   pickClosestRegionKey,
   regionKeyFor,
-  removeFromRegionIndex,
   setStoredChunk,
   trunksOfPacked,
 } from './world-scenery-region-index.util';
-import {
-  type PackedScenery,
-  createScratchPlacement,
-  forEachPackedPlacement,
-} from './world-scenery-pack.model';
 import type { SceneryPlacement } from './world-scenery.model';
-import {
-  type VisualRegionEntry,
-  accumulateShadowProxy,
-  canUseShadowProxy,
-  disposeRegionShadowProxies,
-  shouldCastShadowProxy,
-  syncRegionShadowProxies,
-  syncVisualRegionBuckets,
-} from './world-scenery-shadow.util';
-import {
-  type PlacementContext,
-  type TemplateAccumulator,
-  accumulatePlacement,
-  placementDetailFor,
-} from './world-scenery.view';
-
-interface RegionMeshes {
-  readonly meshes: Map<Mesh, VisualRegionEntry>;
-  readonly shadowMeshes: Map<Mesh, Mesh>;
-  bounds?: RegionBounds;
-}
+import type { PlacementContext } from './world-scenery.view';
 
 export interface WorldSceneryBatcher {
   readonly setChunk: (
     id: string,
-    key: ChunkKey,
+    key: { readonly cx: number; readonly cz: number },
     placements: readonly SceneryPlacement[] | PackedScenery,
     near: boolean,
   ) => void;
   readonly setChunkNear: (id: string, near: boolean) => void;
-  /** Posição do herói; devolve `true` quando alguma região precisa ser remontada. */
   readonly setFocus: (x: number, z: number, skipRefocus?: boolean, y?: number) => boolean;
   readonly pendingCount: () => number;
+  readonly hasAsyncWork?: () => boolean;
   readonly removeChunk: (id: string) => void;
   readonly markAllDirty: () => void;
   readonly flush: (maxRegions: number, budgetMs?: number) => number;
+  readonly flushSync?: (maxRegions: number) => number;
   readonly objectCount: () => number;
-  /** Muda quando algum pedaço entra ou sai da tela (para atualizar os cartazes do horizonte). */
   readonly drawnVersion: () => number;
-  readonly drawnChunks: () => Iterable<ChunkKey>;
-  /** Natureza do pedaço já na tela (pedaço sem nada guardado conta como pronto). */
+  readonly drawnChunks: () => Iterable<{ readonly cx: number; readonly cz: number }>;
   readonly isChunkDrawn: (id: string) => boolean;
-  /** Objetos guardados de um pedaço (os troncos servem de obstáculo para a câmera). */
-  readonly chunkPlacements: (key: ChunkKey) => readonly SceneryPlacement[] | undefined;
+  readonly chunkPlacements: (key: {
+    readonly cx: number;
+    readonly cz: number;
+  }) => readonly SceneryPlacement[] | undefined;
   readonly dispose: () => void;
 }
 
-interface BatcherState {
-  readonly context: PlacementContext;
-  readonly chunks: Map<string, StoredChunkScenery>;
-  readonly regionChunks: Map<string, Set<StoredChunkScenery>>;
-  readonly regions: Map<string, RegionMeshes>;
-  readonly recycled: Map<Mesh, Mesh[]>;
-  readonly dirty: Set<string>;
-  readonly refocusDirty: Set<string>;
-  focus: FocusPoint | null;
-  lastRefocusedFocus: FocusPoint | null;
-  deferredRefocus: boolean;
-  totalObjects: number;
-  drawnVersion: number;
+function resolveRegionPriority(regionKey: string, structural: boolean): number {
+  if (isNearRegionKey(regionKey)) return 0;
+  return structural ? 10 : 50;
 }
 
-function meioMaxRingOf(state: BatcherState): number {
-  return state.context.nature?.meioMaxRing ?? 1;
+function rebuildRegionSync(state: BatcherState, regionKey: string): void {
+  const catalog = ensureCatalog(state);
+  const members = collectRegionChunkMembers(state, regionKey);
+  const version = nextRegionVersion(state, regionKey);
+  state.inFlight.delete(regionKey);
+  state.batchPool?.cancelRegion(regionKey);
+  const result = buildRegionBatchBuffers({
+    regionKey,
+    version,
+    near: isNearRegionKey(regionKey),
+    focus: state.focus,
+    catalog: catalog.snapshot,
+    chunks: members.packed,
+  });
+  applyRawRegionResult(state, result, catalog);
 }
 
-function fullDetailOf(state: BatcherState): boolean {
-  return state.context.nature?.fullDetail ?? false;
+function dispatchRegionAsync(state: BatcherState, regionKey: string, structural: boolean): void {
+  const pool = state.batchPool;
+  if (!pool?.isActive()) {
+    rebuildRegionSync(state, regionKey);
+    return;
+  }
+  const catalog = ensureCatalog(state);
+  const catVersion = catalog.snapshot.version;
+  const members = collectRegionChunkMembers(state, regionKey);
+  if (members.ids.length === 0) {
+    rebuildRegionSync(state, regionKey);
+    return;
+  }
+  const version = nextRegionVersion(state, regionKey);
+  state.inFlight.set(regionKey, { version, structural });
+  pool.requestRegion(
+    {
+      regionKey,
+      version,
+      near: isNearRegionKey(regionKey),
+      focus: state.focus,
+      chunkIds: members.ids,
+    },
+    resolveRegionPriority(regionKey, structural),
+    (result) => {
+      const flight = state.inFlight.get(regionKey);
+      if (flight?.version !== result.version) return;
+      state.inFlight.delete(regionKey);
+      state.completed.push({ result, structural: flight.structural, catalogVersion: catVersion });
+    },
+    () => {
+      const flight = state.inFlight.get(regionKey);
+      if (flight?.version !== version) return;
+      state.inFlight.delete(regionKey);
+      (flight.structural ? state.dirty : state.refocusDirty).add(regionKey);
+    },
+  );
+}
+
+function applyCompletedAsync(
+  state: BatcherState,
+  maxRegions: number,
+  budgetMs: number,
+  startedAt: number,
+): number {
+  let applied = 0;
+  while (applied < maxRegions && state.completed.length > 0) {
+    if (applied > 0 && Number.isFinite(budgetMs) && performance.now() - startedAt >= budgetMs) {
+      break;
+    }
+    const item = state.completed.shift();
+    if (!item || item.catalogVersion !== state.catalog?.snapshot.version) continue;
+    if (state.regionVersions.get(item.result.regionKey) !== item.result.version) continue;
+    applyRawRegionResult(state, item.result, state.catalog);
+    applied += 1;
+  }
+  return applied;
+}
+
+function markRefocusRegions(
+  state: BatcherState,
+  before: FocusPoint | null,
+  next: FocusPoint,
+  markAll: boolean,
+): boolean {
+  if (markAll || !before) {
+    for (const regionKey of state.regions.keys()) {
+      if (!state.dirty.has(regionKey)) state.refocusDirty.add(regionKey);
+    }
+    return state.refocusDirty.size > 0;
+  }
+  const meioMaxRing = state.context.nature?.meioMaxRing ?? 1;
+  const full = state.context.nature?.fullDetail ?? false;
+  let dirtied = false;
+  for (const [regionKey, region] of state.regions) {
+    if (state.dirty.has(regionKey)) continue;
+    if (!regionNeedsRefocus(region.bounds, before, next, meioMaxRing, full)) continue;
+    state.refocusDirty.add(regionKey);
+    dirtied = true;
+  }
+  return dirtied;
 }
 
 function refocus(
@@ -110,143 +171,42 @@ function refocus(
     return false;
   }
   const before = state.lastRefocusedFocus;
-  const full = fullDetailOf(state);
   const wasDeferred = state.deferredRefocus;
-  if (!wasDeferred && !movedEnough(before, next, full)) return false;
+  if (!wasDeferred && !movedEnough(before, next, state.context.nature?.fullDetail ?? false)) {
+    return false;
+  }
   state.focus = next;
   state.lastRefocusedFocus = next;
   state.deferredRefocus = false;
-  if (!before || wasDeferred) {
-    for (const regionKey of state.regions.keys()) {
-      if (!state.dirty.has(regionKey)) state.refocusDirty.add(regionKey);
-    }
-    return state.refocusDirty.size > 0;
-  }
-  let dirtied = false;
-  for (const [regionKey, region] of state.regions) {
-    if (state.dirty.has(regionKey)) continue;
-    if (!regionNeedsRefocus(region.bounds, before, next, meioMaxRingOf(state), full)) continue;
-    state.refocusDirty.add(regionKey);
-    dirtied = true;
-  }
-  return dirtied;
-}
-
-function moveChunkRegion(state: BatcherState, chunk: StoredChunkScenery): void {
-  moveStoredChunkRegion(
-    state.regionChunks,
-    state.dirty,
-    chunk,
-    regionKeyFor(chunk.key, chunk.near),
-  );
-}
-
-function collectRegionBuckets(
-  state: BatcherState,
-  regionKey: string,
-  shadowBuckets: Map<Mesh, TemplateAccumulator> | null,
-): Map<Mesh, TemplateAccumulator> {
-  const buckets = new Map<Mesh, TemplateAccumulator>();
-  const members = state.regionChunks.get(regionKey);
-  if (!members) return buckets;
-  const near = isNearRegionKey(regionKey);
-  const scratch = createScratchPlacement();
-  for (const chunk of members) {
-    if (chunk.regionKey === regionKey && chunk.leftRegion) {
-      const oldRegion = chunk.leftRegion;
-      chunk.leftRegion = undefined;
-      removeFromRegionIndex(state.regionChunks, oldRegion, chunk);
-      state.dirty.add(oldRegion);
-    }
-    forEachPackedPlacement(chunk.packed, scratch, (placement) => {
-      if (isCulledMicroProp(state.focus, placement)) return;
-      const detail = placementDetailFor(state.context, state.focus, placement, near);
-      accumulatePlacement(buckets, state.context, placement, { detail, near });
-      if (shadowBuckets && shouldCastShadowProxy(state.focus, placement)) {
-        accumulateShadowProxy(shadowBuckets, state.context, placement);
-      }
-    });
-  }
-  return buckets;
-}
-
-function rebuildRegion(state: BatcherState, regionKey: string): void {
-  const isNear = isNearRegionKey(regionKey);
-  const useProxy = isNear && canUseShadowProxy(state.context);
-  const shadowBuckets = useProxy ? new Map<Mesh, TemplateAccumulator>() : null;
-  const buckets = collectRegionBuckets(state, regionKey, shadowBuckets);
-  const existing: RegionMeshes = state.regions.get(regionKey) ?? {
-    meshes: new Map(),
-    shadowMeshes: new Map(),
-  };
-  existing.bounds = boundsOfBuckets(buckets.values());
-  syncVisualRegionBuckets(
-    state.context,
-    state.recycled,
-    regionKey,
-    isNear && !useProxy,
-    existing.meshes,
-    buckets,
-  );
-  syncRegionShadowProxies(
-    state.context,
-    state.recycled,
-    regionKey,
-    existing.shadowMeshes,
-    shadowBuckets,
-  );
-  for (const chunk of state.regionChunks.get(regionKey) ?? []) {
-    if (chunk.regionKey !== regionKey || chunk.drawn) continue;
-    chunk.drawn = true;
-    state.drawnVersion += 1;
-  }
-  if (existing.meshes.size === 0 && existing.shadowMeshes.size === 0) {
-    state.regions.delete(regionKey);
-  } else {
-    state.regions.set(regionKey, existing);
-  }
-}
-
-function* drawnKeys(state: BatcherState): Iterable<ChunkKey> {
-  for (const chunk of state.chunks.values()) if (chunk.drawn) yield chunk.key;
-}
-
-function disposeBatcher(state: BatcherState): void {
-  for (const region of state.regions.values()) {
-    for (const entry of region.meshes.values()) {
-      if (entry.castsShadow) state.context.removeShadow?.(entry.mesh);
-      entry.mesh.dispose(false, false);
-    }
-    disposeRegionShadowProxies(state.context, region.shadowMeshes);
-    region.meshes.clear();
-  }
-  disposeBatchPool(state.recycled);
-  state.regions.clear();
-  state.regionChunks.clear();
-  state.chunks.clear();
-  state.dirty.clear();
-  state.refocusDirty.clear();
-  state.totalObjects = 0;
+  return markRefocusRegions(state, before, next, wasDeferred);
 }
 
 function flushSet(
   state: BatcherState,
   source: Set<string>,
-  limit: number,
-  flushedStart: number,
-  budgetMs: number,
-  startedAt: number,
-  filter?: (key: string) => boolean,
+  opts: {
+    readonly limit: number;
+    readonly flushedStart: number;
+    readonly budgetMs: number;
+    readonly startedAt: number;
+    readonly syncOnly: boolean;
+    readonly structural: boolean;
+    readonly filter?: (key: string) => boolean;
+  },
 ): number {
-  let flushed = flushedStart;
-  const overBudget = () =>
-    flushed > 0 && Number.isFinite(budgetMs) && performance.now() - startedAt >= budgetMs;
-  while (flushed < limit && !overBudget()) {
-    const regionKey = pickClosestRegionKey(source, state.focus, filter);
+  let flushed = opts.flushedStart;
+  while (flushed < opts.limit) {
+    const overBudget =
+      flushed > 0 &&
+      Number.isFinite(opts.budgetMs) &&
+      performance.now() - opts.startedAt >= opts.budgetMs;
+    if (overBudget) break;
+    const regionKey = pickClosestRegionKey(source, state.focus, opts.filter);
     if (!regionKey) break;
     source.delete(regionKey);
     state.refocusDirty.delete(regionKey);
-    rebuildRegion(state, regionKey);
+    if (opts.syncOnly || !state.batchPool?.isActive()) rebuildRegionSync(state, regionKey);
+    else dispatchRegionAsync(state, regionKey, opts.structural);
     flushed += 1;
   }
   return flushed;
@@ -256,60 +216,83 @@ function flushDirtyRegions(
   state: BatcherState,
   maxRegions: number,
   budgetMs = Number.POSITIVE_INFINITY,
+  syncOnly = false,
 ): number {
   const startedAt = Number.isFinite(budgetMs) ? performance.now() : 0;
-  let flushed = flushSet(state, state.dirty, maxRegions, 0, budgetMs, startedAt, isNearRegionKey);
-  flushed = flushSet(state, state.dirty, maxRegions, flushed, budgetMs, startedAt);
+  let flushed = syncOnly ? 0 : applyCompletedAsync(state, maxRegions, budgetMs, startedAt);
+  const base = { budgetMs, startedAt, syncOnly };
+  flushed = flushSet(state, state.dirty, {
+    ...base,
+    limit: maxRegions,
+    flushedStart: flushed,
+    structural: true,
+    filter: isNearRegionKey,
+  });
+  flushed = flushSet(state, state.dirty, {
+    ...base,
+    limit: maxRegions,
+    flushedStart: flushed,
+    structural: true,
+  });
   if (state.dirty.size === 0 && flushed < maxRegions) {
-    // Troca cosmética de LOD só roda sem pendência estrutural e no máximo 1 região por quadro.
-    flushed = flushSet(state, state.refocusDirty, flushed + 1, flushed, budgetMs, startedAt);
+    flushed = flushSet(state, state.refocusDirty, {
+      ...base,
+      limit: flushed + 1,
+      flushedStart: flushed,
+      structural: false,
+    });
   }
   return flushed;
 }
 
-export function createWorldSceneryBatcher(context: PlacementContext): WorldSceneryBatcher {
-  const state: BatcherState = {
-    context,
-    chunks: new Map(),
-    regionChunks: new Map(),
-    regions: new Map(),
-    recycled: new Map(),
-    dirty: new Set(),
-    refocusDirty: new Set(),
-    focus: null,
-    lastRefocusedFocus: null,
-    deferredRefocus: false,
-    totalObjects: 0,
-    drawnVersion: 0,
-  };
+export function createWorldSceneryBatcher(
+  context: PlacementContext,
+  batchPool: SceneryBatchPool | null = null,
+): WorldSceneryBatcher {
+  const state = createInitialBatcherState(context, batchPool);
   return {
-    setChunk: (id, key, placements, near) => setStoredChunk(state, id, key, placements, near),
+    setChunk: (id, key, placements, near) => {
+      const packed = isPackedScenery(placements) ? placements : packScenery(placements);
+      setStoredChunk(state, id, key, packed, near);
+      state.batchPool?.upsertChunk(id, packed);
+    },
     setChunkNear: (id, near) => {
       const entry = state.chunks.get(id);
       if (!entry) return;
       entry.near = near;
-      moveChunkRegion(state, entry);
+      moveStoredChunkRegion(
+        state.regionChunks,
+        state.dirty,
+        entry,
+        regionKeyFor(entry.key, entry.near),
+      );
     },
     setFocus: (x, z, skipRefocus, y) => refocus(state, x, z, skipRefocus, y),
-    pendingCount: () => state.dirty.size,
+    pendingCount: () => countStructuralPending(state),
+    hasAsyncWork: () => state.inFlight.size > 0 || state.completed.length > 0,
     removeChunk: (id) => {
       if (state.chunks.get(id)?.drawn) state.drawnVersion += 1;
       dropStoredChunk(state, id);
+      state.batchPool?.removeChunk(id);
     },
     markAllDirty: () => {
+      invalidateCatalog(state);
       state.refocusDirty.clear();
       for (const regionKey of state.regions.keys()) state.dirty.add(regionKey);
       for (const chunk of state.chunks.values()) state.dirty.add(chunk.regionKey);
     },
-    flush: (maxRegions, budgetMs) => flushDirtyRegions(state, maxRegions, budgetMs),
+    flush: (maxRegions, budgetMs) => flushDirtyRegions(state, maxRegions, budgetMs, false),
+    flushSync: (maxRegions) => flushDirtyRegions(state, maxRegions, Number.POSITIVE_INFINITY, true),
     objectCount: () => Math.max(0, state.totalObjects),
     drawnVersion: () => state.drawnVersion,
-    drawnChunks: () => drawnKeys(state),
+    drawnChunks: function* drawnChunks() {
+      for (const chunk of state.chunks.values()) if (chunk.drawn) yield chunk.key;
+    },
     isChunkDrawn: (id) => state.chunks.get(id)?.drawn ?? true,
     chunkPlacements: (key) => {
       const entry = state.chunks.get(chunkId(key));
       return entry ? trunksOfPacked(entry.packed) : undefined;
     },
-    dispose: () => disposeBatcher(state),
+    dispose: () => disposeBatcherState(state),
   };
 }

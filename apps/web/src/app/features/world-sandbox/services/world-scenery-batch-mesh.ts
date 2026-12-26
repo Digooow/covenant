@@ -7,7 +7,19 @@ import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { curvatureDropAt } from './world-curvature.model';
-import type { ShadowCaster, TemplateAccumulator } from './world-scenery.view';
+import type { ShadowCaster } from './world-scenery.view';
+
+export interface BucketUploadData {
+  readonly castsShadow: boolean;
+  readonly matrices: Float32Array;
+  readonly count?: number;
+  readonly minX: number;
+  readonly minY: number;
+  readonly minZ: number;
+  readonly maxX: number;
+  readonly maxY: number;
+  readonly maxZ: number;
+}
 
 const MATRIX_STRIDE = 16;
 const BATCH_BUFFER_HEADROOM = 1.25;
@@ -117,7 +129,7 @@ export function disposeBatchPool(recycled: Map<Mesh, Mesh[]>): void {
 
 export function applyBucketToBatchMesh(
   mesh: Mesh,
-  bucket: TemplateAccumulator,
+  bucket: BucketUploadData,
   castShadows: boolean,
   cast: ShadowCaster,
 ): void {
@@ -127,22 +139,23 @@ export function applyBucketToBatchMesh(
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
   // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
   mesh.doNotSyncBoundingInfo = true;
-  const src = bucket.matrices.subarray();
+  const src = bucket.matrices;
+  const count = bucket.count ?? Math.floor(src.length / MATRIX_STRIDE);
   const existing = BATCH_MATRIX_BUFFERS.get(mesh);
   if (existing !== undefined && existing.length >= src.length) {
     existing.set(src, 0);
-    mesh.thinInstanceCount = bucket.count;
+    mesh.thinInstanceCount = count;
     mesh.thinInstanceBufferUpdated('matrix');
   } else {
     const capacityInstances = Math.max(
       MIN_BATCH_INSTANCES,
-      Math.ceil(bucket.count * BATCH_BUFFER_HEADROOM),
+      Math.ceil(count * BATCH_BUFFER_HEADROOM),
     );
     const backing = new Float32Array(capacityInstances * MATRIX_STRIDE);
     backing.set(src, 0);
     BATCH_MATRIX_BUFFERS.set(mesh, backing);
     mesh.thinInstanceSetBuffer('matrix', backing, MATRIX_STRIDE, false);
-    mesh.thinInstanceCount = bucket.count;
+    mesh.thinInstanceCount = count;
   }
   mesh.setBoundingInfo(
     new BoundingInfo(

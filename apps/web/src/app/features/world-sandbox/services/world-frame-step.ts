@@ -66,6 +66,8 @@ export interface WorldGround {
     motion?: WorldFollowMotion,
   ) => void;
   readonly terrainMaterial?: StandardMaterial;
+  /** Atualiza o foco do jogador no canal `SharedArrayBuffer` do worker de simulação (`sim-1`). */
+  readonly syncSimulation?: (x: number, y: number, z: number, nowMs: number) => void;
   /** O que falta em volta do ponto: chão, colisores, horizonte, natureza e grama (com `view`, só o visível). */
   readonly readiness?: (x: number, z: number, view?: WorldViewWedge) => WorldGroundReadiness;
   /** Pedaço do ponto e o anel em volta já montados. */
@@ -272,6 +274,7 @@ export function bindWorldFrameStep(
     const view = followCamera.camera;
     parts.heroXray?.update(avatar.root, view.radius * Math.cos(view.beta));
     const { groundMs, altitudeAboveGroundM } = followGroundForFrame(ground, frame, flight);
+    ground.syncSimulation?.(frame.position.x, frame.position.y, frame.position.z, logicStart);
     shadows.follow(frame.position.x, frame.position.y, frame.position.z, altitudeAboveGroundM);
     const nearby = exchangeWithPeers(
       sync,

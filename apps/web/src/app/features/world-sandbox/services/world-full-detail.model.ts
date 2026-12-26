@@ -1,14 +1,12 @@
 import type { HardwareTier } from '@covenant/shared';
+import { isAutomatedBrowser } from '../../../core/engine-ports/babylon-backend.util';
 import {
   type SceneryDetail,
   TREE_FILE_TIER_BY_DETAIL,
   type TreeFileTier,
 } from './world-scenery-detail.model';
 
-/** Navegador controlado por teste (Playwright no CI, sem placa de vídeo). */
-export function isAutomatedBrowser(nav: { readonly webdriver?: boolean } | undefined): boolean {
-  return nav?.webdriver === true;
-}
+export { isAutomatedBrowser } from '../../../core/engine-ports/babylon-backend.util';
 
 /**
  * Chave única do detalhe máximo (pedido do Rodrigo, 2026-12-22): ligada, nada

@@ -12,6 +12,7 @@ import {
   createPaintedFoliageMaterial,
   setFoliageFadeRange,
 } from './world-foliage.material';
+import foliageData from './world-foliage-shaders.data.json';
 import { PAINTED_TREE_LOOK } from './world-foliage.shader';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
@@ -108,5 +109,14 @@ describe('Foliage material', () => {
     expect(near.options.defines).not.toContain(OPAQUE_FAR_DEFINE);
     expect(far.options.defines).toContain(OPAQUE_FAR_DEFINE);
     dispose();
+  });
+
+  it('uses squared focus distance and pow-free backlight terms in foliage shaders', () => {
+    const vertex = foliageData.vertex.join('\n');
+    const fragment = foliageData.fragment.join('\n');
+    expect(vertex).not.toContain('distance(seed, focusPos.xz)');
+    expect(vertex).toContain('dot(dFocus, dFocus) > fadeRange.y * fadeRange.y');
+    expect(fragment).not.toContain('pow(backLit, 6.0)');
+    expect(fragment).not.toContain('pow(shellBack, 5.0)');
   });
 });

@@ -7,7 +7,7 @@ import {
   sampleSurfaceHeight,
 } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
-import { TERRAIN_SPLAT_ATTRIBUTES, type TerrainSplatWeights } from './world-terrain-layers';
+import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 import {
   type ChunkHeightField,
   type SampledTerrainGridSpec,
@@ -15,7 +15,7 @@ import {
   type TerrainSurface,
   type TerrainSurfaceBounds,
   chunkOrigin,
-  splatWeightsAt,
+  writeSplatWeightsAt,
 } from './world-terrain-surface.model';
 
 export interface SampledTerrainVertices {
@@ -26,101 +26,176 @@ export interface SampledTerrainVertices {
   readonly bounds: TerrainSurfaceBounds;
 }
 
+export interface SampledGridMasks {
+  readonly activeVerts: Uint8Array | null;
+  readonly neededPad: Uint8Array | null;
+  readonly skipCoveredHeights?: boolean;
+}
+
+function samplePaddedCell(
+  ctx: {
+    readonly layout: WorldMapLayout;
+    readonly padded: Float32Array;
+    readonly biomes: (BiomeWeights | undefined)[];
+    readonly activeVerts: Uint8Array | null;
+    readonly interiorSpan: number;
+    readonly point: { x: number; z: number };
+  },
+  padIdx: number,
+  interiorIdx: number,
+): void {
+  const needsBiome = interiorIdx >= 0 && (!ctx.activeVerts || ctx.activeVerts[interiorIdx] === 1);
+  if (!needsBiome) {
+    ctx.padded[padIdx] = sampleSurfaceHeight(ctx.layout, ctx.point);
+    return;
+  }
+  const b = sampleBiomeWeights(ctx.layout, ctx.point);
+  ctx.biomes[interiorIdx] = b;
+  ctx.padded[padIdx] = sampleSurfaceHeight(ctx.layout, ctx.point, b);
+}
+
 export function samplePaddedHeights(
   layout: WorldMapLayout,
   spec: SampledTerrainGridSpec,
-): { readonly padded: Float32Array; readonly biomes: readonly BiomeWeights[] } {
+  masks?: SampledGridMasks,
+): { readonly padded: Float32Array; readonly biomes: readonly (BiomeWeights | undefined)[] } {
   const { originX, originZ, cellsX, cellsZ, stepX, stepZ } = spec;
   const padSpan = cellsX + 3;
   const padded = new Float32Array(padSpan * (cellsZ + 3));
-  const interiorCount = (cellsX + 1) * (cellsZ + 1);
-  const biomes = Array.from<BiomeWeights>({ length: interiorCount });
   const interiorSpan = cellsX + 1;
+  const biomes = Array.from<BiomeWeights | undefined>({ length: interiorSpan * (cellsZ + 1) });
+  const neededPad = masks?.neededPad ?? null;
+  const point = { x: 0, z: 0 };
+  const ctx = {
+    layout,
+    padded,
+    biomes,
+    activeVerts: masks?.activeVerts ?? null,
+    interiorSpan,
+    point,
+  };
   for (let row = -1; row <= cellsZ + 1; row += 1) {
-    const z = originZ + row * stepZ;
+    point.z = originZ + row * stepZ;
     const padRow = (row + 1) * padSpan;
     const insideRow = row >= 0 && row <= cellsZ;
     for (let col = -1; col <= cellsX + 1; col += 1) {
-      const point = { x: originX + col * stepX, z };
-      if (insideRow && col >= 0 && col <= cellsX) {
-        const b = sampleBiomeWeights(layout, point);
-        biomes[row * interiorSpan + col] = b;
-        padded[padRow + col + 1] = sampleSurfaceHeight(layout, point, b);
-      } else {
-        padded[padRow + col + 1] = sampleSurfaceHeight(layout, point);
-      }
+      const padIdx = padRow + col + 1;
+      if (neededPad && neededPad[padIdx] !== 1) continue;
+      point.x = originX + col * stepX;
+      const interiorIdx = insideRow && col >= 0 && col <= cellsX ? row * interiorSpan + col : -1;
+      samplePaddedCell(ctx, padIdx, interiorIdx);
     }
   }
   return { padded, biomes };
 }
 
-function writeSplatVertex(
-  splat: readonly Float32Array[],
-  vertexIndex: number,
-  weights: TerrainSplatWeights,
-): void {
-  const base4 = vertexIndex * 4;
-  for (let group = 0; group < TERRAIN_SPLAT_ATTRIBUTES.length; group += 1) {
-    const layers = TERRAIN_SPLAT_ATTRIBUTES[group]?.layers;
-    const target = splat[group];
-    if (!layers || !target) continue;
-    target[base4] = weights[layers[0]];
-    target[base4 + 1] = weights[layers[1]];
-    target[base4 + 2] = weights[layers[2]];
-    target[base4 + 3] = weights[layers[3]];
+interface GridWriteState {
+  readonly layout: WorldMapLayout;
+  readonly padded: Float32Array;
+  readonly biomes: readonly (BiomeWeights | undefined)[];
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly heights: Float32Array;
+  readonly splat: readonly Float32Array[];
+  readonly activeVerts: Uint8Array | null;
+  readonly skipCoveredHeights: boolean;
+  readonly padSpan: number;
+  readonly inv2X: number;
+  readonly inv2Z: number;
+  readonly point: { x: number; z: number };
+  minY: number;
+  maxY: number;
+}
+
+function writeGridVertex(state: GridWriteState, index: number, padIdx: number): void {
+  const base3 = index * 3;
+  const height = state.padded[padIdx] ?? 0;
+  if (state.activeVerts && state.activeVerts[index] !== 1) {
+    if (!state.skipCoveredHeights) {
+      state.positions[base3] = state.point.x;
+      state.positions[base3 + 1] = height;
+      state.positions[base3 + 2] = state.point.z;
+    }
+    return;
+  }
+  if (height < state.minY) state.minY = height;
+  if (height > state.maxY) state.maxY = height;
+  const dx =
+    ((state.padded[padIdx + 1] ?? height) - (state.padded[padIdx - 1] ?? height)) * state.inv2X;
+  const dz =
+    ((state.padded[padIdx + state.padSpan] ?? height) -
+      (state.padded[padIdx - state.padSpan] ?? height)) *
+    state.inv2Z;
+  const invLen = 1 / Math.hypot(dx, 1, dz);
+  state.positions[base3] = state.point.x;
+  state.positions[base3 + 1] = height;
+  state.positions[base3 + 2] = state.point.z;
+  state.heights[index] = height;
+  state.normals[base3] = -dx * invLen;
+  state.normals[base3 + 1] = invLen;
+  state.normals[base3 + 2] = -dz * invLen;
+  const vertexBiomes = state.biomes[index];
+  if (vertexBiomes) {
+    writeSplatWeightsAt(
+      state.layout,
+      state.point,
+      height,
+      Math.hypot(dx, dz),
+      vertexBiomes,
+      state.splat,
+      index,
+    );
   }
 }
 
 export function sampleTerrainGridVertices(
   layout: WorldMapLayout,
   spec: SampledTerrainGridSpec,
+  masks?: SampledGridMasks,
 ): SampledTerrainVertices {
   const { originX, originZ, cellsX, cellsZ, stepX, stepZ } = spec;
-  const { padded, biomes } = samplePaddedHeights(layout, spec);
+  const activeVerts = masks?.activeVerts ?? null;
+  const skipCoveredHeights = Boolean(activeVerts && masks?.skipCoveredHeights);
+  const { padded, biomes } = samplePaddedHeights(layout, spec, masks);
   const span = cellsX + 1;
   const padSpan = cellsX + 3;
   const vertexCount = span * (cellsZ + 1);
-  const positions = new Float32Array(vertexCount * 3);
-  const normals = new Float32Array(vertexCount * 3);
-  const heights = new Float32Array(vertexCount);
-  const splat = TERRAIN_SPLAT_ATTRIBUTES.map(() => new Float32Array(vertexCount * 4));
-  const inv2X = 1 / (2 * stepX);
-  const inv2Z = 1 / (2 * stepZ);
-  let minY = Number.POSITIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-
+  const state: GridWriteState = {
+    layout,
+    padded,
+    biomes,
+    positions: new Float32Array(vertexCount * 3),
+    normals: new Float32Array(vertexCount * 3),
+    heights: new Float32Array(vertexCount),
+    splat: TERRAIN_SPLAT_ATTRIBUTES.map(() => new Float32Array(vertexCount * 4)),
+    activeVerts,
+    skipCoveredHeights,
+    padSpan,
+    inv2X: 1 / (2 * stepX),
+    inv2Z: 1 / (2 * stepZ),
+    point: { x: 0, z: 0 },
+    minY: Number.POSITIVE_INFINITY,
+    maxY: Number.NEGATIVE_INFINITY,
+  };
   for (let row = 0; row <= cellsZ; row += 1) {
-    const z = originZ + row * stepZ;
+    state.point.z = originZ + row * stepZ;
     const padRow = (row + 1) * padSpan;
     for (let col = 0; col <= cellsX; col += 1) {
-      const index = row * span + col;
-      const x = originX + col * stepX;
-      const height = padded[padRow + col + 1] ?? 0;
-      if (height < minY) minY = height;
-      if (height > maxY) maxY = height;
-      const dx = ((padded[padRow + col + 2] ?? height) - (padded[padRow + col] ?? height)) * inv2X;
-      const dz =
-        ((padded[padRow + padSpan + col + 1] ?? height) -
-          (padded[padRow - padSpan + col + 1] ?? height)) *
-        inv2Z;
-      const invLen = 1 / Math.hypot(dx, 1, dz);
-      const base3 = index * 3;
-      positions[base3] = x;
-      positions[base3 + 1] = height;
-      positions[base3 + 2] = z;
-      heights[index] = height;
-      normals[base3] = -dx * invLen;
-      normals[base3 + 1] = invLen;
-      normals[base3 + 2] = -dz * invLen;
-      const weights = splatWeightsAt(layout, { x, z }, height, { dx, dz }, biomes[index]);
-      writeSplatVertex(splat, index, weights);
+      state.point.x = originX + col * stepX;
+      writeGridVertex(state, row * span + col, padRow + col + 1);
     }
   }
   const bounds: TerrainSurfaceBounds = {
-    min: [originX, minY, originZ],
-    max: [originX + cellsX * stepX, maxY, originZ + cellsZ * stepZ],
+    min: [originX, state.minY, originZ],
+    max: [originX + cellsX * stepX, state.maxY, originZ + cellsZ * stepZ],
   };
-  return { positions, normals, splat, heights, bounds };
+  return {
+    positions: state.positions,
+    normals: state.normals,
+    splat: state.splat,
+    heights: state.heights,
+    bounds,
+  };
 }
 
 function packChunkHeightField(

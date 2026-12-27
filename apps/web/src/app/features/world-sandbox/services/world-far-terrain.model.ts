@@ -1,7 +1,10 @@
 import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
 import { type TerrainSurface, chunkOrigin } from './world-terrain-surface.model';
-import { sampleTerrainGridVertices } from './world-terrain-heightfield.model';
+import {
+  type SampledGridMasks,
+  sampleTerrainGridVertices,
+} from './world-terrain-heightfield.model';
 import {
   FAR_TERRAIN_RULES,
   type FarTerrainLevel,
@@ -192,6 +195,42 @@ function buildFarCellIndices(
   return { indices: state.indices, skirts: state.skirts };
 }
 
+function buildSparseMasks(
+  cells: number,
+  openMask: Uint8Array,
+  skipCoveredHeights: boolean,
+): SampledGridMasks {
+  const span = cells + 1;
+  const activeVerts = new Uint8Array(span * span);
+  for (let row = 0; row < cells; row += 1) {
+    const rowOff = row * cells;
+    const vRow = row * span;
+    for (let col = 0; col < cells; col += 1) {
+      if (openMask[rowOff + col] !== 1) continue;
+      activeVerts[vRow + col] = 1;
+      activeVerts[vRow + col + 1] = 1;
+      activeVerts[vRow + span + col] = 1;
+      activeVerts[vRow + span + col + 1] = 1;
+    }
+  }
+  if (!skipCoveredHeights) return { activeVerts, neededPad: null, skipCoveredHeights: false };
+  const padSpan = cells + 3;
+  const neededPad = new Uint8Array(padSpan * padSpan);
+  for (let row = 0; row <= cells; row += 1) {
+    const vRow = row * span;
+    const pRow = (row + 1) * padSpan;
+    for (let col = 0; col <= cells; col += 1) {
+      if (activeVerts[vRow + col] !== 1) continue;
+      neededPad[pRow + col + 1] = 1;
+      neededPad[pRow + col] = 1;
+      neededPad[pRow + col + 2] = 1;
+      neededPad[pRow - padSpan + col + 1] = 1;
+      neededPad[pRow + padSpan + col + 1] = 1;
+    }
+  }
+  return { activeVerts, neededPad, skipCoveredHeights: true };
+}
+
 export function buildFarTerrainTileFromMask(
   layout: WorldMapLayout,
   level: FarTerrainLevel,
@@ -206,14 +245,20 @@ export function buildFarTerrainTileFromMask(
     cz: tile.cz * tileChunks,
   });
   const size = worldChunkSize(layout);
-  const vertices = sampleTerrainGridVertices(layout, {
-    originX: origin.x,
-    originZ: origin.z,
-    cellsX: cells,
-    cellsZ: cells,
-    stepX: (tileChunks * size.x) / cells,
-    stepZ: (tileChunks * size.z) / cells,
-  });
+  const masks =
+    openCount < cells * cells ? buildSparseMasks(cells, openMask, tileChunks > 4) : undefined;
+  const vertices = sampleTerrainGridVertices(
+    layout,
+    {
+      originX: origin.x,
+      originZ: origin.z,
+      cellsX: cells,
+      cellsZ: cells,
+      stepX: (tileChunks * size.x) / cells,
+      stepZ: (tileChunks * size.z) / cells,
+    },
+    masks,
+  );
   const { indices, skirts } = buildFarCellIndices(cells, openMask, openCount);
   return appendSkirts({ ...vertices, indices }, skirts);
 }

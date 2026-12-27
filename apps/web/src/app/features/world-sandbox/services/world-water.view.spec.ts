@@ -10,6 +10,7 @@ import { createAtmosphereLuts } from './world-atmosphere-luts.view';
 import { curvatureDropAt } from './world-curvature.model';
 import { WATER_SUBDIVISIONS } from './world-view-profile.model';
 import { UNDERWATER_LOOK } from './world-water-underwater.view';
+import waterShaders from './world-water-shaders.data.json';
 import {
   connectWaterSky,
   createFollowingWater,
@@ -130,5 +131,14 @@ describe('água do mar (MEL-72 / MEL-76)', () => {
     expect(scene.fogMode).toBe(Scene.FOGMODE_LINEAR);
     scene.dispose();
     engine.dispose();
+  });
+
+  it('uses lossless math optimizations in the water fragment shader', () => {
+    const fragment = waterShaders.fragment.join('\n');
+    expect(fragment).not.toContain('pow(0.62');
+    expect(fragment).not.toContain('pow(0.6,');
+    expect(fragment).not.toContain('5.0)');
+    expect(fragment).toContain('if (ice > 0.0)');
+    expect(fragment).toContain('if (fade <= 0.0)');
   });
 });

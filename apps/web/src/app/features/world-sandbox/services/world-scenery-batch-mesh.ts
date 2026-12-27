@@ -27,6 +27,8 @@ const MIN_BATCH_INSTANCES = 4;
 const SCENERY_CURVATURE_PAD_M = curvatureDropAt(420);
 const VISUAL_LAYER_MASK = 0x0fffffff;
 const BATCH_MATRIX_BUFFERS = new WeakMap<Mesh, Float32Array>();
+const MIN_SCRATCH = new Vector3();
+const MAX_SCRATCH = new Vector3();
 
 /**
  * Geometria própria que reaproveita os buffers da GPU do modelo. Com a mesma `Geometry`,
@@ -157,12 +159,13 @@ export function applyBucketToBatchMesh(
     mesh.thinInstanceSetBuffer('matrix', backing, MATRIX_STRIDE, false);
     mesh.thinInstanceCount = count;
   }
-  mesh.setBoundingInfo(
-    new BoundingInfo(
-      new Vector3(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ),
-      new Vector3(bucket.maxX, bucket.maxY, bucket.maxZ),
-    ),
-  );
-  mesh.freezeWorldMatrix();
+  MIN_SCRATCH.set(bucket.minX, bucket.minY - SCENERY_CURVATURE_PAD_M, bucket.minZ);
+  MAX_SCRATCH.set(bucket.maxX, bucket.maxY, bucket.maxZ);
+  if (existing !== undefined) {
+    mesh.getBoundingInfo().reConstruct(MIN_SCRATCH, MAX_SCRATCH);
+  } else {
+    mesh.setBoundingInfo(new BoundingInfo(MIN_SCRATCH.clone(), MAX_SCRATCH.clone()));
+  }
+  if (!mesh.isWorldMatrixFrozen) mesh.freezeWorldMatrix();
   if (castShadows && bucket.castsShadow) cast(mesh);
 }

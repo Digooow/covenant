@@ -195,6 +195,11 @@ describe('Terrain splat material', () => {
     const diffuse = plugin?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_UPDATE_DIFFUSE'] ?? '';
     expect(defs).toContain('if (position.y <= 720.0) return 0.0;');
     expect(defs).toContain('dot(w, vec4(1.0) - w) <= 0.0001');
+    expect(defs).toContain('if (treeMask > 0.0)');
+    expect(defs).toContain('if (mossAlt > 0.0)');
+    expect(defs).toContain('if (grassAlt > 0.0)');
+    expect(defs).toContain('if (veinFade > 0.0)');
+    expect(defs).toContain('if (crackNearFade > 0.0)');
     const distCalls = diffuse.match(/distance\(vTerrainFlatPos, vEyePosition\.xyz\)/g) ?? [];
     expect(distCalls).toHaveLength(1);
     expect(diffuse).not.toContain('terrainNormal');

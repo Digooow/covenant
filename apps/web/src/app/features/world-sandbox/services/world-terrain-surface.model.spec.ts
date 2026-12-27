@@ -10,7 +10,12 @@ import {
   worldSpawnPosition,
 } from '@covenant/shared';
 import { chunkKeyAt } from './world-hex-chunk.model';
-import { TERRAIN_GRID, chunkOrigin, splatWeightsAt } from './world-terrain-surface.model';
+import {
+  TERRAIN_GRID,
+  chunkOrigin,
+  splatWeightsAt,
+  writeSplatWeightsAt,
+} from './world-terrain-surface.model';
 import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
 import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 
@@ -135,5 +140,45 @@ describe('World terrain surface', () => {
     expect(surface.splat).toHaveLength(TERRAIN_SPLAT_ATTRIBUTES.length);
     surface.splat.forEach((values) => expect(values).toHaveLength(vertices * 4));
     expect(Math.max(...(surface.splat[0] ?? []))).toBeGreaterThan(0);
+  });
+
+  it('matches splatWeightsAt numerically in zero-alloc writeSplatWeightsAt across biomes', () => {
+    const coast = coastPoint();
+    const inland = landPoint((landness) => landness > 0.3);
+    const far = { x: spawn.x + 400, z: spawn.z + 400 };
+    const samples = [
+      { point: coast, height: 0.1, gradient: FLAT, biomes: onlyBiome('campo') },
+      { point: inland, height: 12, gradient: FLAT, biomes: onlyBiome('campo') },
+      { point: spawn, height: spawn.y, gradient: FLAT, biomes: onlyBiome('campo') },
+      { point: far, height: 0.1, gradient: FLAT, biomes: onlyBiome('pantano') },
+      { point: far, height: 3, gradient: { dx: 1.6, dz: 0.2 }, biomes: onlyBiome('pedreira') },
+      { point: far, height: 4, gradient: FLAT, biomes: onlyBiome('deserto') },
+    ];
+    const splat = TERRAIN_SPLAT_ATTRIBUTES.map(() => new Float32Array(samples.length * 4));
+    samples.forEach((sample, index) => {
+      writeSplatWeightsAt(
+        layout,
+        sample.point,
+        sample.height,
+        Math.hypot(sample.gradient.dx, sample.gradient.dz),
+        sample.biomes,
+        splat,
+        index,
+      );
+      const expected = splatWeightsAt(
+        layout,
+        sample.point,
+        sample.height,
+        sample.gradient,
+        sample.biomes,
+      );
+      TERRAIN_SPLAT_ATTRIBUTES.forEach((attribute, group) => {
+        const target = splat[group];
+        const base4 = index * 4;
+        attribute.layers.forEach((layer, lane) => {
+          expect(target?.[base4 + lane]).toBeCloseTo(expected[layer], 6);
+        });
+      });
+    });
   });
 });

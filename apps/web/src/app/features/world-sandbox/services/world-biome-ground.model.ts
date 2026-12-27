@@ -2,7 +2,11 @@ import { type BiomeWeights, type WorldBiome, WORLD_BIOMES, blendBiomes } from '@
 import { BIOME_ECOLOGY } from './world-biome-catalog.model';
 import groundData from './world-biome-ground.data.json';
 import { toUnionKeyed } from './world-data-tuple.util';
-import { type TerrainBlendLayer, toTerrainBlendLayer } from './world-terrain-layers';
+import {
+  TERRAIN_BLEND_LAYER_NAMES,
+  type TerrainBlendLayer,
+  toTerrainBlendLayer,
+} from './world-terrain-layers';
 
 export type BiomeFloor = readonly (readonly [TerrainBlendLayer, number])[];
 
@@ -21,6 +25,49 @@ export const BIOME_FLOOR: Readonly<Record<WorldBiome, BiomeFloor>> = toUnionKeye
     return shares;
   },
 );
+
+const BLEND_LAYER_INDEX: ReadonlyMap<TerrainBlendLayer, number> = new Map(
+  TERRAIN_BLEND_LAYER_NAMES.map((layer, index) => [layer, index]),
+);
+
+const BIOME_FLOOR_INDEXED: readonly (readonly (readonly [layerIndex: number, share: number])[])[] =
+  WORLD_BIOMES.map((biome) =>
+    BIOME_FLOOR[biome].map(([layer, share]) => [BLEND_LAYER_INDEX.get(layer) ?? 0, share] as const),
+  );
+
+const BIOME_BARE_INDEX = new Int8Array(
+  WORLD_BIOMES.map((biome) => {
+    const layer = BIOME_ECOLOGY[biome].bareGround;
+    return layer ? (BLEND_LAYER_INDEX.get(layer) ?? -1) : -1;
+  }),
+);
+
+export function accumulateBiomeFloorIndexed(sharpened: Float64Array, out: Float64Array): void {
+  out.fill(0);
+  for (let b = 0; b < WORLD_BIOMES.length; b += 1) {
+    const weight = sharpened[b] ?? 0;
+    if (weight <= 0) continue;
+    const entries = BIOME_FLOOR_INDEXED[b];
+    if (!entries) continue;
+    for (let e = 0; e < entries.length; e += 1) {
+      const entry = entries[e];
+      if (!entry) continue;
+      const idx = entry[0];
+      out[idx] = (out[idx] ?? 0) + weight * entry[1];
+    }
+  }
+}
+
+export function accumulateBareGroundIndexed(sharpened: Float64Array, out: Float64Array): void {
+  out.fill(0);
+  for (let b = 0; b < WORLD_BIOMES.length; b += 1) {
+    const weight = sharpened[b] ?? 0;
+    if (weight <= 0) continue;
+    const bareIdx = BIOME_BARE_INDEX[b] ?? -1;
+    if (bareIdx < 0) continue;
+    out[bareIdx] = (out[bareIdx] ?? 0) + weight;
+  }
+}
 
 export function blendBiomeFloor(weights: BiomeWeights): BiomeFloor {
   const shares = new Map<TerrainBlendLayer, number>();
@@ -45,6 +92,18 @@ export function blendBareGround(weights: BiomeWeights): BiomeFloor {
 }
 
 const BIOME_ROCK_LINE_M: BiomeWeights = groundData.rockLineM;
+
+const BIOME_ROCK_LINE_TABLE = new Float64Array(
+  WORLD_BIOMES.map((biome) => BIOME_ROCK_LINE_M[biome]),
+);
+
+export function rockLineFromIndexed(sharpened: Float64Array): number {
+  let sum = 0;
+  for (let b = 0; b < WORLD_BIOMES.length; b += 1) {
+    sum += (sharpened[b] ?? 0) * (BIOME_ROCK_LINE_TABLE[b] ?? 0);
+  }
+  return sum;
+}
 
 export function rockLineAt(weights: BiomeWeights): number {
   return blendBiomes(weights, BIOME_ROCK_LINE_M);

@@ -199,19 +199,22 @@ export function syncNearSpeciesFlowers(
   for (const [quadKey, tiles] of groupTilesByFlowerQuadrant(nearTiles, onlyQuadrants)) {
     syncFlowerQuadrant(scene, quadKey, tiles, kits, flowerMeshes, activeKeys);
   }
-  disposeStaleFlowerMeshes(flowerMeshes, activeKeys, onlyQuadrants);
+  disposeStaleFlowerMeshes(flowerMeshes, activeKeys, onlyQuadrants, kits);
 }
 
-/** Descarta as malhas de flores que sumiram; com `onlyQuadrants`, só dentro desses quadrantes. */
+/** Descarta (devolve ao pool) as malhas de flores que sumiram; com `onlyQuadrants`, só dentro desses quadrantes. */
 function disposeStaleFlowerMeshes(
   flowerMeshes: Map<string, Mesh>,
   activeKeys: ReadonlySet<string>,
   onlyQuadrants: ReadonlySet<string> | null,
+  kits: readonly LayerKit[],
 ): void {
   for (const [meshKey, prev] of flowerMeshes) {
     if (activeKeys.has(meshKey)) continue;
-    if (onlyQuadrants && !onlyQuadrants.has(meshKey.slice(0, meshKey.lastIndexOf(':')))) continue;
-    prev.dispose();
+    const colon = meshKey.lastIndexOf(':');
+    if (onlyQuadrants && !onlyQuadrants.has(meshKey.slice(0, colon))) continue;
+    const speciesId = Number(meshKey.slice(colon + 1));
+    releaseSectorMesh(prev, Number.isInteger(speciesId) ? kits[speciesId] : undefined);
     flowerMeshes.delete(meshKey);
   }
 }

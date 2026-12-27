@@ -27,21 +27,40 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 }
 
 const RAISED_SCRATCH = new Float64Array(WORLD_BIOMES.length);
+const BIOME_CARPET_FLOWER_TABLE = new Float64Array(
+  WORLD_BIOMES.map((biome) => BIOME_ECOLOGY[biome].carpet[2] ?? 0),
+);
 
-/** Laço simples, sem listas temporárias: roda milhões de vezes ao gerar o mundo. */
-export function sharpenBiomeWeights(weights: BiomeWeights): BiomeWeights {
+/** Preenche `out` com os pesos elevados e normalizados sem alocar objeto. */
+export function sharpenBiomeWeightsInto(weights: BiomeWeights, out: Float64Array): void {
   const { SHARPEN_POWER, SHARPEN_CUTOFF } = ECOLOGY_RULES;
   let total = 0;
   for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
     const value = weights[WORLD_BIOMES[i] as WorldBiome] ** SHARPEN_POWER;
     const kept = value < SHARPEN_CUTOFF ? 0 : value;
-    RAISED_SCRATCH[i] = kept;
+    out[i] = kept;
     total += kept;
   }
   const divisor = total || 1;
+  for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
+    out[i] = (out[i] ?? 0) / divisor;
+  }
+}
+
+export function carpetFlowerShareIndexed(sharpened: Float64Array): number {
+  let sum = 0;
+  for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
+    sum += (sharpened[i] ?? 0) * (BIOME_CARPET_FLOWER_TABLE[i] ?? 0);
+  }
+  return sum;
+}
+
+/** Laço simples, sem listas temporárias: roda milhões de vezes ao gerar o mundo. */
+export function sharpenBiomeWeights(weights: BiomeWeights): BiomeWeights {
+  sharpenBiomeWeightsInto(weights, RAISED_SCRATCH);
   const sharpened = {} as Record<WorldBiome, number>;
   for (let i = 0; i < WORLD_BIOMES.length; i += 1) {
-    sharpened[WORLD_BIOMES[i] as WorldBiome] = (RAISED_SCRATCH[i] ?? 0) / divisor;
+    sharpened[WORLD_BIOMES[i] as WorldBiome] = RAISED_SCRATCH[i] ?? 0;
   }
   return sharpened;
 }

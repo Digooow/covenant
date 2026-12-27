@@ -114,8 +114,12 @@ describe('camadas grossas de nuvem e véu de dentro', () => {
     expect(solid).toContain('#define DECK_OPAQUE');
     expect(solid).toContain('float deckHash');
     expect(solid).toContain('vec3 deckColumn');
+    expect(solid).toContain('vec3 ambient = deckAmbient();');
+    expect(solid).toContain('deckVolumeLightFast(');
     expect(solid).not.toContain('__DECK_NOISE__');
     expect(solid).not.toContain('__DECK_LIGHT__');
+    const veil = deckShaderSource(deckShaders.veilFragment, false, 'ultra');
+    expect(veil).toContain('vec3 ambient = deckAmbient();');
     expect(deckShaderSource(deckShaders.deckFragment, false, 'ultra')).not.toContain(
       '#define DECK_OPAQUE',
     );

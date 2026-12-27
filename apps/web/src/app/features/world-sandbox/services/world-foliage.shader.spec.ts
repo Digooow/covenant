@@ -41,7 +41,7 @@ describe('Foliage shader', () => {
 
     const vertex = Effect.ShadersStore[VERTEX_KEY];
     const fragment = Effect.ShadersStore[FRAGMENT_KEY];
-    expect(vertex).toContain('if (distance(seed, focusPos.xz) > fadeRange.y)');
+    expect(vertex).toContain('if (dot(dFocus, dFocus) > fadeRange.y * fadeRange.y)');
     expect(vertex).not.toContain('instRoll');
     expect(vertex).toContain('gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
     expect(fragment).not.toContain('vDistFade');

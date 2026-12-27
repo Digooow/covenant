@@ -1,6 +1,8 @@
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
+import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { DataBuffer } from '@babylonjs/core/Buffers/dataBuffer';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
@@ -10,6 +12,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
@@ -79,7 +82,53 @@ function buildCrossedQuad(): VertexData {
   return vd;
 }
 
-function applyBatch(mesh: Mesh, batch: FarImpostorBatch, curvaturePadM = 0): void {
+const MIN_SCRATCH = new Vector3();
+const MAX_SCRATCH = new Vector3();
+
+interface SharedQuadGeometry {
+  readonly posBuffer: Buffer;
+  readonly uvBuffer: Buffer;
+  readonly indexBuffer: DataBuffer;
+  readonly ownerGeometry: Geometry;
+  readonly vertices: number;
+  readonly indexCount: number;
+  readonly is32Bits: boolean;
+}
+
+function createSharedQuadGeometry(scene: Scene, vd: VertexData): SharedQuadGeometry {
+  const engine = scene.getEngine();
+  const positions =
+    vd.positions instanceof Float32Array ? vd.positions : Float32Array.from(vd.positions ?? []);
+  const uvs = vd.uvs instanceof Float32Array ? vd.uvs : Float32Array.from(vd.uvs ?? []);
+  const indices = vd.indices ?? [];
+  const vertices = positions.length / 3;
+  const indexCount = indices.length;
+  const is32Bits =
+    indices instanceof Uint32Array || indices instanceof Int32Array || vertices > 65_535;
+  const posBuffer = new Buffer(engine, positions, false, 3);
+  const uvBuffer = new Buffer(engine, uvs, false, 2);
+  const indexBuffer = engine.createIndexBuffer(indices);
+  const ownerGeometry = new Geometry(Geometry.RandomId(), scene);
+  ownerGeometry.setIndexBuffer(indexBuffer, vertices, indexCount, is32Bits);
+  return { posBuffer, uvBuffer, indexBuffer, ownerGeometry, vertices, indexCount, is32Bits };
+}
+
+function attachSharedQuad(mesh: Mesh, scene: Scene, shared: SharedQuadGeometry): void {
+  const geometry = new Geometry(Geometry.RandomId(), scene);
+  geometry.setVerticesBuffer(
+    shared.posBuffer.createVertexBuffer(VertexBuffer.PositionKind, 0, 3),
+    shared.vertices,
+  );
+  geometry.setVerticesBuffer(
+    shared.uvBuffer.createVertexBuffer(VertexBuffer.UVKind, 0, 2),
+    shared.vertices,
+  );
+  shared.indexBuffer.references += 1;
+  geometry.setIndexBuffer(shared.indexBuffer, shared.vertices, shared.indexCount, shared.is32Bits);
+  geometry.applyToMesh(mesh);
+}
+
+function applyBatch(mesh: Mesh, batch: FarImpostorBatch, curvaturePadM = 0, isNew = true): void {
   mesh.isVisible = true;
   mesh.isPickable = false;
   mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
@@ -87,13 +136,14 @@ function applyBatch(mesh: Mesh, batch: FarImpostorBatch, curvaturePadM = 0): voi
   mesh.thinInstanceSetBuffer('matrix', batch.matrices, 16, true);
   mesh.thinInstanceSetBuffer('impostorMeta', batch.meta, 4, true);
   mesh.thinInstanceSetBuffer('impostorChunk', batch.chunks, 4, true);
-  mesh.setBoundingInfo(
-    new BoundingInfo(
-      new Vector3(batch.min[0], batch.min[1] - curvaturePadM, batch.min[2]),
-      new Vector3(batch.max[0], batch.max[1], batch.max[2]),
-    ),
-  );
-  mesh.freezeWorldMatrix();
+  MIN_SCRATCH.set(batch.min[0], batch.min[1] - curvaturePadM, batch.min[2]);
+  MAX_SCRATCH.set(batch.max[0], batch.max[1], batch.max[2]);
+  if (isNew) {
+    mesh.setBoundingInfo(new BoundingInfo(MIN_SCRATCH.clone(), MAX_SCRATCH.clone()));
+  } else {
+    mesh.getBoundingInfo().reConstruct(MIN_SCRATCH, MAX_SCRATCH);
+  }
+  if (!mesh.isWorldMatrixFrozen) mesh.freezeWorldMatrix();
 }
 
 interface RealMask {
@@ -167,7 +217,7 @@ export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem
   updateShaderPlanetCurve(scene, mat, curveScratch);
   mat.backFaceCulling = false;
   mat.freeze();
-  const quad = buildCrossedQuad();
+  const sharedQuad = createSharedQuadGeometry(scene, buildCrossedQuad());
   const fog = createSceneFogCache();
   const camCache = createCameraUniformCache();
   const obs = scene.onBeforeRenderObservable.add(() => {
@@ -192,15 +242,18 @@ export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem
       }
       const mesh = prev ?? new Mesh(`world-impostors-${id}`, scene);
       if (!prev) {
-        quad.applyToMesh(mesh);
+        attachSharedQuad(mesh, scene, sharedQuad);
         mesh.material = mat;
       }
-      applyBatch(mesh, batch, curvaturePadM);
+      applyBatch(mesh, batch, curvaturePadM, !prev);
       return mesh;
     },
     setRealCoverage: mask.update,
     dispose: () => {
       scene.onBeforeRenderObservable.remove(obs);
+      sharedQuad.posBuffer.dispose();
+      sharedQuad.uvBuffer.dispose();
+      sharedQuad.ownerGeometry.dispose();
       mat.dispose(false, false);
       atlas.dispose();
       mask.texture.dispose();

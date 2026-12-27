@@ -65,4 +65,41 @@ describe('World far terrain model', () => {
     expect(lowY).toBeCloseTo((base.positions[4] ?? 0) - FAR_TERRAIN_RULES.SKIRT_DEPTH_M, 4);
     expect(skirted.splat[0]).toHaveLength((skirted.positions.length / 3) * 4);
   });
+
+  it('keeps positions, normals and splat identical on active vertices with sparse sampling', () => {
+    const assertVertexMatches = (
+      sparse: NonNullable<ReturnType<typeof buildFarTerrainTile>>,
+      full: NonNullable<ReturnType<typeof buildFarTerrainTile>>,
+      index: number,
+    ): void => {
+      for (let axis = 0; axis < 3; axis += 1) {
+        expect(sparse.positions[index * 3 + axis]).toBe(full.positions[index * 3 + axis]);
+        expect(sparse.normals[index * 3 + axis]).toBe(full.normals[index * 3 + axis]);
+      }
+      sparse.splat.forEach((groupData, group) => {
+        for (let lane = 0; lane < 4; lane += 1) {
+          expect(groupData[index * 4 + lane]).toBe(full.splat[group]?.[index * 4 + lane]);
+        }
+      });
+    };
+    const levels: readonly FarTerrainLevel[] = [
+      { tileChunks: 4, cells: 8, radiusTiles: 2 },
+      { tileChunks: 16, cells: 8, radiusTiles: 2 },
+    ];
+    for (const level of levels) {
+      const covered = (cx: number, cz: number) =>
+        cx < level.tileChunks / 2 && cz < level.tileChunks / 2;
+      const full = buildFarTerrainTile(layout, level, { cx: 0, cz: 0 }, NOTHING_COVERED);
+      const sparse = buildFarTerrainTile(layout, level, { cx: 0, cz: 0 }, covered);
+      if (!full || !sparse) throw new Error('expected non-null far terrain tiles');
+      const baseVerts = (level.cells + 1) ** 2;
+      const checked = new Set<number>();
+      for (const index of sparse.indices) {
+        if (index >= baseVerts || checked.has(index)) continue;
+        checked.add(index);
+        assertVertexMatches(sparse, full, index);
+      }
+      expect(checked.size).toBeGreaterThan(0);
+    }
+  });
 });

@@ -74,6 +74,7 @@ export class NatureRevealPlugin extends MaterialPluginBase {
   private readonly hostScene: Scene;
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
+  private lastRenderId = -1;
   private lastStartM = Number.NaN;
   private lastEndM = Number.NaN;
   private lastFocusX = Number.NaN;
@@ -119,25 +120,43 @@ export class NatureRevealPlugin extends MaterialPluginBase {
       : { ubo, fragment: `uniform vec4 ${REVEAL_UNIFORM};` };
   }
 
-  override bindForSubMesh(uniformBuffer: UniformBuffer): void {
+  private readFocusXZ(): { readonly x: number; readonly z: number } {
     const cam = this.hostScene.activeCamera;
     const focus = cam instanceof TargetCamera ? cam.getTarget() : cam?.globalPosition;
-    const fx = focus?.x ?? 0;
-    const fz = focus?.z ?? 0;
-    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    return { x: focus?.x ?? 0, z: focus?.z ?? 0 };
+  }
+
+  private matchesCached(
+    uniformBuffer: UniformBuffer,
+    currentBuffer: unknown,
+    fx: number,
+    fz: number,
+  ): boolean {
     const sameUbo =
       uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
-    if (
+    return (
       sameUbo &&
       this.lastStartM === this.startM &&
       this.lastEndM === this.endM &&
       this.lastFocusX === fx &&
       this.lastFocusZ === fz
-    ) {
+    );
+  }
+
+  override bindForSubMesh(uniformBuffer: UniformBuffer): void {
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    const renderId = this.hostScene.getRenderId();
+    if (sameUbo && this.lastRenderId === renderId) return;
+    const { x: fx, z: fz } = this.readFocusXZ();
+    if (this.matchesCached(uniformBuffer, currentBuffer, fx, fz)) {
+      this.lastRenderId = renderId;
       return;
     }
     this.lastUbo = uniformBuffer;
     this.lastBuffer = currentBuffer;
+    this.lastRenderId = renderId;
     this.lastStartM = this.startM;
     this.lastEndM = this.endM;
     this.lastFocusX = fx;
@@ -171,6 +190,18 @@ export function attachNatureReveal(material: PBRMaterial): NatureRevealPlugin {
   );
 }
 
+const PENDING_MATERIAL_REFREEZE = new WeakSet<Material>();
+
+/** Recongelamento único após o próximo bind (evita acumular observers ou travar antes de recompilar). */
+export function scheduleMaterialRefreeze(material: Material): void {
+  if (PENDING_MATERIAL_REFREEZE.has(material)) return;
+  PENDING_MATERIAL_REFREEZE.add(material);
+  material.onBindObservable.addOnce(() => {
+    PENDING_MATERIAL_REFREEZE.delete(material);
+    if (!material.getScene().isDisposed) material.freeze();
+  });
+}
+
 /** Aplica a faixa de dissolução a folhagem (shader) e a modelos PBR com o plugin. */
 export function setNatureRevealRange(
   material: Material | null | undefined,
@@ -182,11 +213,16 @@ export function setNatureRevealRange(
     return;
   }
   const plugin = material?.pluginManager?.getPlugin<NatureRevealPlugin>(REVEAL_PLUGIN_NAME);
-  if (plugin) {
+  if (plugin && material) {
     const wasRevealing = plugin.revealing;
     plugin.startM = startM;
     plugin.endM = Math.max(startM + 1, endM);
-    if (plugin.revealing !== wasRevealing) plugin.markAllDefinesAsDirty();
+    if (plugin.revealing !== wasRevealing) {
+      const wasFrozen = material.isFrozen;
+      if (wasFrozen) material.unfreeze();
+      plugin.markAllDefinesAsDirty();
+      if (wasFrozen) scheduleMaterialRefreeze(material);
+    }
     return;
   }
   setFoliageFadeRange(material, startM, endM);

@@ -132,7 +132,7 @@ function attachSharedQuad(mesh: Mesh, scene: Scene, shared: SharedQuadGeometry):
 function applyBatch(mesh: Mesh, batch: FarImpostorBatch, curvaturePadM = 0, isNew = true): void {
   mesh.isVisible = true;
   mesh.isPickable = false;
-  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
   mesh.doNotSyncBoundingInfo = true;
   mesh.thinInstanceSetBuffer('matrix', batch.matrices, 16, true);
   mesh.thinInstanceSetBuffer('impostorMeta', batch.meta, 4, true);

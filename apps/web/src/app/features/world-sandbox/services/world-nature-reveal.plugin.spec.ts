@@ -42,6 +42,12 @@ describe('world-nature-reveal.plugin', () => {
     setNatureRevealRange(material, 1_000_000, 1_000_010);
     plugin.prepareDefines(defines);
     expect(defines).toMatchObject({ NATURE_REVEAL: false });
+
+    material.freeze();
+    setNatureRevealRange(material, 250, 280);
+    expect(material.isFrozen).toBe(false);
+    plugin.prepareDefines(defines);
+    expect(defines).toMatchObject({ NATURE_REVEAL: true });
     scene.dispose();
     engine.dispose();
   });

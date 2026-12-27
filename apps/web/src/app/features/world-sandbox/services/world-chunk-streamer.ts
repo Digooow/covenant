@@ -152,6 +152,7 @@ export function createWorldChunkStreamer(
     context,
     pool,
     viewRadiusChunks: radius,
+    readCpuPressure: options.readCpuPressure,
     batcher: createWorldSceneryBatcher(context, options.batchPool ?? null),
     loaded: new Map(),
     pending: new Map(),

@@ -72,3 +72,33 @@ export function releaseDueRetries(
   }
   return released;
 }
+
+const WORKER_LIMITS = {
+  ECONOMY: 3,
+  PREFETCH: 4,
+  BURST: 8,
+  URGENT_BURST_PENDING: 6,
+  PRESSURE_SERIOUS: 3,
+  PRESSURE_CRITICAL: 2,
+} as const;
+
+/** Calcula o teto dinâmico de workers considerando warmup, voo rápido, backlog e pressão de CPU. */
+export function resolveWorkerConcurrencyLimit(params: {
+  readonly isWarmup: boolean;
+  readonly fastFlight: boolean;
+  readonly pendingUrgent: number;
+  readonly hasBacklog: boolean;
+  readonly pressure: string;
+}): number {
+  const burst =
+    params.isWarmup ||
+    params.fastFlight ||
+    params.pendingUrgent > WORKER_LIMITS.URGENT_BURST_PENDING;
+  let raw: number = WORKER_LIMITS.ECONOMY;
+  if (burst) raw = WORKER_LIMITS.BURST;
+  else if (params.hasBacklog) raw = WORKER_LIMITS.PREFETCH;
+  if (params.isWarmup) return raw;
+  if (params.pressure === 'critical') return Math.min(raw, WORKER_LIMITS.PRESSURE_CRITICAL);
+  if (params.pressure === 'serious') return Math.min(raw, WORKER_LIMITS.PRESSURE_SERIOUS);
+  return raw;
+}

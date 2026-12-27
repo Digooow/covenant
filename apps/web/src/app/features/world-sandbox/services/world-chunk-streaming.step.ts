@@ -9,7 +9,7 @@ import {
   unloadDistantChunks,
   updateHeading,
 } from './world-chunk-assembly';
-import { releaseDueRetries } from './world-chunk-schedule.model';
+import { releaseDueRetries, resolveWorkerConcurrencyLimit } from './world-chunk-schedule.model';
 import { WORLD_PREFETCH, prefetchAhead, takePrefetched } from './world-chunk-prefetch';
 import { syncRegion } from './world-chunk-region';
 import {
@@ -21,24 +21,16 @@ import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 
 const MS_PER_SECOND = 1_000;
-const WORKER_ECONOMY_LIMIT = 4;
-const WORKER_PREFETCH_LIMIT = 6;
-const WORKER_BURST_LIMIT = 12;
-const WORKER_BURST_QUEUE_THRESHOLD = 8;
 
-function syncWorkerConcurrency(state: StreamerState, pool: WorldGenPool, flying: boolean): void {
-  const queued = pool.queuedJobs();
-  const burst =
-    state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS ||
-    flying ||
-    queued > WORKER_BURST_QUEUE_THRESHOLD;
-  if (burst) {
-    pool.setMaxActiveWorkers?.(WORKER_BURST_LIMIT);
-    return;
-  }
-  pool.setMaxActiveWorkers?.(
-    state.prefetch.pending.size > 0 || queued > 0 ? WORKER_PREFETCH_LIMIT : WORKER_ECONOMY_LIMIT,
-  );
+function syncWorkerConcurrency(state: StreamerState, pool: WorldGenPool, fast: boolean): void {
+  const limit = resolveWorkerConcurrencyLimit({
+    isWarmup: state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS,
+    fastFlight: fast,
+    pendingUrgent: state.pending.size,
+    hasBacklog: state.prefetch.pending.size > 0 || pool.queuedJobs() > 0,
+    pressure: state.readCpuPressure?.() ?? 'unavailable',
+  });
+  pool.setMaxActiveWorkers?.(limit);
 }
 
 /** Tira o pedaço de `pending` e agenda nova tentativa depois da espera de falha. */
@@ -151,7 +143,7 @@ function applyChunkStep(
   },
 ): boolean {
   if (state.pool?.isActive()) {
-    syncWorkerConcurrency(state, state.pool, flags.flying);
+    syncWorkerConcurrency(state, state.pool, flags.fastFlight);
     enqueueWantedChunks(state, center, state.pool, flags.retryDue);
     if (flags.prefetch) prefetchAhead(state, center, state.pool, flags.speedMps, flags.flying);
     return applyPooledChunks(state, center, startedAt, flags.fastFlight);

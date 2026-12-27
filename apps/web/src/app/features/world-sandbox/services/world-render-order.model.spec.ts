@@ -3,39 +3,45 @@ import { Scene } from '@babylonjs/core/scene';
 import {
   applyWorldRenderOrder,
   distanceBand,
+  markWorldOccluder,
   worldNearFirstCompare,
 } from './world-render-order.model';
 
 function sub(distance: number, materialId: number, infiniteDistance = false) {
+  const mesh = {
+    uniqueId: materialId * 100,
+    infiniteDistance,
+    material: { uniqueId: materialId },
+  };
   return {
     _distanceToCamera: distance,
-    getMesh: () => ({
-      uniqueId: materialId * 100,
-      infiniteDistance,
-      material: { uniqueId: materialId },
-    }),
+    getMesh: () => mesh,
   };
 }
 
 describe('World render order', () => {
-  it('doubles each distance band from 8 m and caps the far ones', () => {
+  it('groups distances into four coarse bands without log2', () => {
     expect(distanceBand(0)).toBe(0);
-    expect(distanceBand(8)).toBe(0);
-    expect(distanceBand(9)).toBe(1);
-    expect(distanceBand(16)).toBe(1);
-    expect(distanceBand(17)).toBe(2);
-    expect(distanceBand(1e9)).toBe(16);
+    expect(distanceBand(24)).toBe(0);
+    expect(distanceBand(25)).toBe(1);
+    expect(distanceBand(96)).toBe(1);
+    expect(distanceBand(97)).toBe(2);
+    expect(distanceBand(320)).toBe(2);
+    expect(distanceBand(321)).toBe(3);
+    expect(distanceBand(1e9)).toBe(3);
     expect(distanceBand(Number.NaN)).toBe(0);
   });
 
-  it('draws near bands first, groups materials inside a band and leaves the sky for last', () => {
+  it('draws near bands first, groups materials inside a band, occluders first, and sky last', () => {
+    const occluder = sub(500, 9);
+    markWorldOccluder(occluder.getMesh());
     const sky = sub(0, 1, true);
     const farA = sub(900, 2);
-    const nearB = sub(5, 3);
-    const nearA = sub(6, 2);
+    const nearB = sub(18, 3);
+    const nearA = sub(20, 2);
     const midA = sub(40, 2);
-    const sorted = [sky, farA, nearB, midA, nearA].sort(worldNearFirstCompare);
-    expect(sorted).toEqual([nearA, nearB, midA, farA, sky]);
+    const sorted = [sky, farA, nearB, midA, nearA, occluder].sort(worldNearFirstCompare);
+    expect(sorted).toEqual([occluder, nearA, nearB, midA, farA, sky]);
   });
 
   it('installs the order on the opaque and cutout queues of the world group', () => {

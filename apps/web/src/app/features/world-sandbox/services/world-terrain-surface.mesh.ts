@@ -58,7 +58,7 @@ export function createTerrainMesh(
   mesh.material = material;
   mesh.receiveShadows = false;
   mesh.isPickable = false;
-  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
   mesh.freezeWorldMatrix();
   // A placa de vídeo já recebeu tudo e ninguém lê os vértices do chão de volta (física usa o
   // campo de alturas, perda de contexto remonta a cena): solta a cópia na memória do navegador.

@@ -24,6 +24,7 @@ describe('createTerrainMeshPool', () => {
 
     const first = pool.acquire('world-chunk-0:0', makeQuad(2));
     expect(first.receiveShadows).toBe(true);
+    expect(first.getTotalIndices()).toBe(6);
     pool.release(first);
     expect(pool.pooledCount()).toBe(1);
     expect(first.isEnabled()).toBe(false);
@@ -32,6 +33,7 @@ describe('createTerrainMeshPool', () => {
     expect(second).toBe(first);
     expect(second.name).toBe('world-chunk-1:0');
     expect(second.isEnabled()).toBe(true);
+    expect(second.getTotalIndices()).toBe(6);
     expect(second.getBoundingInfo().minimum.y).toBe(12);
     expect(pool.pooledCount()).toBe(0);
 

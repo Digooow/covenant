@@ -54,15 +54,15 @@ class CrashingWorker extends FakeWorker {
 }
 
 describe('World generation worker pool', () => {
-  it('scales worker count up to 12 on large PCs while keeping headroom for main thread and GPU', () => {
+  it('scales worker count up to 8 SMT-friendly workers on large PCs', () => {
     expect(resolveWorldGenWorkerCount(1)).toBe(1);
     expect(resolveWorldGenWorkerCount(2)).toBe(1);
     expect(resolveWorldGenWorkerCount(4)).toBe(3);
     expect(resolveWorldGenWorkerCount(8)).toBe(6);
     expect(resolveWorldGenWorkerCount(10)).toBe(6);
-    expect(resolveWorldGenWorkerCount(12)).toBe(8);
-    expect(resolveWorldGenWorkerCount(16)).toBe(12);
-    expect(resolveWorldGenWorkerCount(32)).toBe(12);
+    expect(resolveWorldGenWorkerCount(12)).toBe(6);
+    expect(resolveWorldGenWorkerCount(16)).toBe(8);
+    expect(resolveWorldGenWorkerCount(32)).toBe(8);
   });
 
   it('produces transferable typed buffers for chunk, farTile and grassTile jobs', () => {

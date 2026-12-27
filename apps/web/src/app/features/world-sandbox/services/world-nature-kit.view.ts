@@ -133,6 +133,7 @@ function brighten(material: Material | null, model: NatureModel): void {
   attachNatureReveal(material);
   if (model.bends) attachPlantBend(material, model.heightM);
   attachPlanetCurvature(material);
+  material.freeze();
 }
 
 function bakedPrimitives(container: AssetContainer): Mesh[] {
@@ -244,6 +245,7 @@ function plantCardPlan(byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>):
       const templates = createPlantCardTemplates(scene, models, (material) => {
         dressNatureLook(material);
         attachPlanetCurvature(material);
+        material.freeze();
       });
       for (const [model, card] of templates) loaded.get(cardTier)?.set(model, card);
     },

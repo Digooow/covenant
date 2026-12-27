@@ -91,7 +91,8 @@ export function createBatchMesh(template: Mesh, name: string): Mesh | null {
   return mesh;
 }
 
-const MAX_RECYCLED_PER_TEMPLATE = 8;
+const MAX_RECYCLED_PER_TEMPLATE = 4;
+const MAX_POOLED_BUFFER_FLOATS = 256 * MATRIX_STRIDE;
 
 /** Reaproveita malhas de região para evitar alocar buffers GPU a cada troca de chunk. */
 export function acquirePooledBatchMesh(
@@ -110,7 +111,10 @@ export function acquirePooledBatchMesh(
 
 export function recycleBatchMesh(recycled: Map<Mesh, Mesh[]>, template: Mesh, mesh: Mesh): void {
   const pool = recycled.get(template);
-  if ((pool?.length ?? 0) >= MAX_RECYCLED_PER_TEMPLATE || template.isDisposed()) {
+  const backing = BATCH_MATRIX_BUFFERS.get(mesh);
+  const oversized = backing !== undefined && backing.length > MAX_POOLED_BUFFER_FLOATS;
+  if (oversized || (pool?.length ?? 0) >= MAX_RECYCLED_PER_TEMPLATE || template.isDisposed()) {
+    BATCH_MATRIX_BUFFERS.delete(mesh);
     mesh.dispose(false, false);
     return;
   }
@@ -138,7 +142,7 @@ export function applyBucketToBatchMesh(
   mesh.isVisible = true;
   mesh.isPickable = false;
   mesh.layerMask = VISUAL_LAYER_MASK;
-  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
   // Antes do buffer: evita o Babylon varrer todas as instâncias para uma caixa que trocamos logo abaixo.
   mesh.doNotSyncBoundingInfo = true;
   const src = bucket.matrices;

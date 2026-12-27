@@ -20,6 +20,8 @@ import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldViewWedge } from './world-view-wedge.model';
 import type { TrunkLookup } from './world-scenery-trunks.util';
 
+export type CpuPressureLevel = 'nominal' | 'fair' | 'serious' | 'critical' | 'unavailable';
+
 /** Contexto de movimento para adaptar prefetch, pausa de grama e orçamento durante o voo. */
 export interface WorldFollowMotion {
   readonly flying?: boolean;
@@ -83,12 +85,14 @@ export interface WorldChunkStreamerOptions {
   readonly batchPool?: SceneryBatchPool;
   readonly physicsClient?: WorldPhysicsClient;
   readonly removeShadow?: ShadowRemover;
+  readonly readCpuPressure?: () => CpuPressureLevel;
 }
 
 export interface StreamerState {
   readonly context: StreamerContext;
   readonly pool: WorldGenPool | null;
   readonly viewRadiusChunks: number;
+  readonly readCpuPressure?: () => CpuPressureLevel;
   readonly batcher: WorldSceneryBatcher;
   readonly loaded: Map<string, LoadedChunk>;
   readonly pending: Map<string, () => void>;

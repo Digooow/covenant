@@ -148,6 +148,7 @@ export interface TerrainTextureArrayOptions {
     anisotropy: number,
   ) => BaseTexture;
   readonly decodeKtx2?: TerrainKtx2Decoder;
+  readonly onLoaded?: () => void;
 }
 
 function buildGreyFallback(
@@ -232,6 +233,7 @@ export function createTerrainTextureArray(
         tracker.swap(buildPacked(scene, packed, effectiveAniso));
       }
       loaded = true;
+      options.onLoaded?.();
     })
     .catch((error: unknown) => {
       if (tracker.isDisposed() || scene.isDisposed || abortController.signal.aborted) return;
@@ -240,6 +242,7 @@ export function createTerrainTextureArray(
       const next = buildGreyFallback(scene, size, effectiveAniso, customFactory, activeRef.texture);
       if (next) tracker.swap(next);
       loaded = true;
+      options.onLoaded?.();
     });
 
   return {

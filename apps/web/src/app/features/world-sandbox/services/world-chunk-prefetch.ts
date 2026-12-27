@@ -87,10 +87,17 @@ export function memoryRadiusOf(state: Pick<StreamerState, 'viewRadiusChunks'>): 
   );
 }
 
-/** Quantos resultados cabem: a faixa na memória inteira e uma folga. */
-export function prefetchCacheLimit(memoryRadiusChunks: number): number {
-  const side = memoryRadiusChunks * 2 + 1;
-  return side * side + WORLD_PREFETCH.CACHE_SLACK;
+/** Quantos resultados cabem: apenas o anel externo na memória e uma folga (não o disco inteiro). */
+export function prefetchCacheLimit(
+  memoryRadiusChunks: number,
+  viewRadiusChunks: number = Math.max(0, memoryRadiusChunks - WORLD_PREFETCH.MEMORY_EXTRA_CHUNKS),
+): number {
+  const outerSide = memoryRadiusChunks * 2 + 1;
+  const innerSide = Math.max(0, viewRadiusChunks * 2 + 1);
+  return Math.max(
+    WORLD_PREFETCH.CACHE_SLACK * 2,
+    outerSide * outerSide - innerSide * innerSide + WORLD_PREFETCH.CACHE_SLACK,
+  );
 }
 
 /** Guarda o resultado (o mais antigo sai quando passa do limite). */
@@ -168,7 +175,11 @@ export function receivePrefetched(
     state.prefetch.onDisk.set(id, key);
     return;
   }
-  stashPayload(state.prefetch, payload, prefetchCacheLimit(memoryRadiusOf(state)));
+  stashPayload(
+    state.prefetch,
+    payload,
+    prefetchCacheLimit(memoryRadiusOf(state), state.viewRadiusChunks),
+  );
 }
 
 /** Raio da região guardada em volta do herói, em pedaços. */

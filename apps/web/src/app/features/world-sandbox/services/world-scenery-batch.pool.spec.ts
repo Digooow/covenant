@@ -10,6 +10,7 @@ import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 
 class FakeBatchWorker {
   terminated = false;
+  readonly messages: SceneryBatchWorkerMessage[] = [];
   private catalog: SceneryCatalogSnapshot | null = null;
   private readonly chunks = new Map<string, ReturnType<typeof packScenery>>();
   private readonly listeners = new Map<string, Set<(event: unknown) => void>>();
@@ -21,6 +22,7 @@ class FakeBatchWorker {
   }
 
   postMessage(msg: SceneryBatchWorkerMessage): void {
+    this.messages.push(msg);
     if (msg.kind === 'setCatalog') {
       this.catalog = msg.catalog;
       return;
@@ -82,15 +84,15 @@ function simpleCatalog(): SceneryCatalogSnapshot {
 }
 
 describe('world-scenery-batch.pool', () => {
-  it('scales worker count from 1 on smaller machines up to 4 on >=16 cores', () => {
+  it('scales worker count to 1 on smaller machines and 2 sharded workers on >=8 cores', () => {
     expect(resolveSceneryBatchWorkerCount(4)).toBe(1);
     expect(resolveSceneryBatchWorkerCount(7)).toBe(1);
     expect(resolveSceneryBatchWorkerCount(8)).toBe(2);
-    expect(resolveSceneryBatchWorkerCount(12)).toBe(3);
-    expect(resolveSceneryBatchWorkerCount(16)).toBe(4);
+    expect(resolveSceneryBatchWorkerCount(12)).toBe(2);
+    expect(resolveSceneryBatchWorkerCount(16)).toBe(2);
   });
 
-  it('builds a region asynchronously and terminates all workers on dispose', async () => {
+  it('shards upsertChunk and routes matching near/far regions to the same owner worker', async () => {
     const spawned: FakeBatchWorker[] = [];
     const pool = createSceneryBatchPool(() => {
       const worker = new FakeBatchWorker();
@@ -105,8 +107,13 @@ describe('world-scenery-batch.pool', () => {
       '0:0',
       packScenery([{ kind: 'tree', x: 5, y: 0, z: 5, scale: 1, yawRad: 0, variant: 0 }]),
     );
+    const upsertedTo = spawned.filter((worker) =>
+      worker.messages.some((msg) => msg.kind === 'upsertChunk'),
+    );
+    expect(upsertedTo).toHaveLength(1);
+
     const onFailure = vi.fn();
-    const result = await new Promise<number>((resolve) => {
+    const nearResult = await new Promise<number>((resolve) => {
       pool.requestRegion(
         { regionKey: 'n:0:0', version: 1, near: true, focus: { x: 0, z: 0 }, chunkIds: ['0:0'] },
         0,
@@ -114,7 +121,16 @@ describe('world-scenery-batch.pool', () => {
         onFailure,
       );
     });
-    expect(result).toBe(1);
+    const farResult = await new Promise<number>((resolve) => {
+      pool.requestRegion(
+        { regionKey: 'f:0:0', version: 1, near: false, focus: { x: 0, z: 0 }, chunkIds: ['0:0'] },
+        10,
+        (res) => resolve(res.visual[0]?.count ?? 0),
+        onFailure,
+      );
+    });
+    expect(nearResult).toBe(1);
+    expect(farResult).toBe(1);
     expect(onFailure).not.toHaveBeenCalled();
 
     pool.dispose();

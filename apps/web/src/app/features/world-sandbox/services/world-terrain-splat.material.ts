@@ -5,6 +5,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import {
   PLANET_CURVE_GLSL_DROP,
   PLANET_CURVE_GLSL_UNIFORM,
@@ -140,6 +141,9 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly lastCloudShadow = new Vector4(Number.NaN, Number.NaN, Number.NaN, Number.NaN);
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
+  private lastRenderId = -1;
+  private lastBoundEffect: unknown = null;
+  private lastBoundTexture: unknown = null;
   private lastCarpetReachM = Number.NaN;
   private lastCurveX = Number.NaN;
   private lastCurveZ = Number.NaN;
@@ -149,16 +153,10 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     super(material, 'TerrainSplat', TERRAIN_PLUGIN_PRIORITY, { TERRAIN_SPLAT: false });
     this.hostScene = material.getScene();
     this.layers = layers;
-    const tiles = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
-    this.tileGroups = TILE_UNIFORMS.map((name, group) => {
-      const base = group * FLOATS_PER_VEC4;
-      return [
-        name,
-        tiles[base] ?? 1,
-        tiles[base + 1] ?? 1,
-        tiles[base + 2] ?? 1,
-        tiles[base + 3] ?? 1,
-      ] as const;
+    const t = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
+    this.tileGroups = TILE_UNIFORMS.map((name, g) => {
+      const b = g * FLOATS_PER_VEC4;
+      return [name, t[b] ?? 1, t[b + 1] ?? 1, t[b + 2] ?? 1, t[b + 3] ?? 1] as const;
     });
     this._enable(true);
   }
@@ -198,21 +196,28 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       ),
       vertex: PLANET_CURVE_GLSL_UNIFORM,
       fragment: [...TILE_UNIFORMS, CARPET_UNIFORM, CLOUD_SHADOW_UNIFORM]
-        .map((name) => `uniform vec4 ${name};`)
+        .map((n) => `uniform vec4 ${n};`)
         .join('\n'),
     };
   }
 
-  override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
-    const sameUbo =
-      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+  private syncTerrainSampler(
+    uniformBuffer: UniformBuffer,
+    subMesh: SubMesh,
+    sameUbo: boolean,
+  ): void {
+    const effect = subMesh?.effect ?? null;
+    const tex = this.layers.texture;
+    if (sameUbo && this.lastBoundTexture === tex && this.lastBoundEffect === effect) return;
+    uniformBuffer.setTexture(TERRAIN_SAMPLER, tex);
+    this.lastBoundTexture = tex;
+    this.lastBoundEffect = effect;
+  }
+
+  private syncTerrainUniforms(uniformBuffer: UniformBuffer, sameUbo: boolean): void {
     if (!sameUbo) {
-      for (const [name, x, y, z, w] of this.tileGroups) {
+      for (const [name, x, y, z, w] of this.tileGroups)
         uniformBuffer.updateFloat4(name, x, y, z, w);
-      }
-      this.lastUbo = uniformBuffer;
-      this.lastBuffer = currentBuffer;
       this.lastCarpetReachM = this.lastCurveX = this.lastCurveZ = Number.NaN;
       this.lastCloudShadow.set(Number.NaN, Number.NaN, Number.NaN, Number.NaN);
     }
@@ -237,7 +242,27 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       uniformBuffer.updateFloat4(CLOUD_SHADOW_UNIFORM, cs.x, cs.y, cs.z, cs.w);
       this.lastCloudShadow.copyFrom(cs);
     }
-    uniformBuffer.setTexture(TERRAIN_SAMPLER, this.layers.texture);
+  }
+
+  override bindForSubMesh(
+    uniformBuffer: UniformBuffer,
+    _scene: Scene,
+    _engine: unknown,
+    subMesh: SubMesh,
+  ): void {
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    const renderId = this.hostScene.getRenderId();
+    if (sameUbo && this.lastRenderId === renderId) {
+      this.syncTerrainSampler(uniformBuffer, subMesh, sameUbo);
+      return;
+    }
+    this.lastUbo = uniformBuffer;
+    this.lastBuffer = currentBuffer;
+    this.lastRenderId = renderId;
+    this.syncTerrainUniforms(uniformBuffer, sameUbo);
+    this.syncTerrainSampler(uniformBuffer, subMesh, sameUbo);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -255,7 +280,9 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override isReadyForSubMesh(): boolean {
-    return this.layers.isLoaded();
+    const ready = this.layers.isLoaded();
+    if (ready && !this._material.isFrozen) this._material.freeze();
+    return ready;
   }
 
   override dispose(): void {
@@ -278,12 +305,16 @@ export function createTerrainSplatMaterial(
   return material;
 }
 
+const getPlugin = (material: StandardMaterial) =>
+  material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+
 export function setTerrainCarpetReach(material: StandardMaterial, reachM: number): void {
-  const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
+  const plugin = getPlugin(material);
   if (plugin) plugin.carpetReachM = reachM;
 }
 
-const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+const finite = (v: number): number => (Number.isFinite(v) ? v : 0);
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, finite(v)));
 
 export function setTerrainCloudShadow(
   material: StandardMaterial,
@@ -292,9 +323,10 @@ export function setTerrainCloudShadow(
   coverStrength: number,
   sunHeightFactor: number,
 ): void {
-  const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
-  if (!plugin) return;
-  const dx = Number.isFinite(driftX) ? driftX : 0;
-  const dz = Number.isFinite(driftZ) ? driftZ : 0;
-  plugin.cloudShadow.set(dx, dz, clamp01(coverStrength), clamp01(sunHeightFactor));
+  getPlugin(material)?.cloudShadow.set(
+    finite(driftX),
+    finite(driftZ),
+    clamp01(coverStrength),
+    clamp01(sunHeightFactor),
+  );
 }

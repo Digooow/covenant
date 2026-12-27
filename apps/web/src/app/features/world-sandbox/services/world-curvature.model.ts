@@ -162,6 +162,7 @@ export class PlanetCurvaturePlugin extends SingleVec4VertexPlugin {
   private readonly scratch = new Vector4(0, 0, PLANET_CURVATURE.INV_TWO_RADIUS, 0);
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
+  private lastRenderId = -1;
   private lastCurveX = Number.NaN;
   private lastCurveZ = Number.NaN;
 
@@ -178,13 +179,19 @@ export class PlanetCurvaturePlugin extends SingleVec4VertexPlugin {
   }
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const curve = readSceneCurveVector(this.hostScene, this.scratch);
     const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
     const sameUbo =
       uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
-    if (sameUbo && this.lastCurveX === curve.x && this.lastCurveZ === curve.y) return;
+    const renderId = this.hostScene.getRenderId();
+    if (sameUbo && this.lastRenderId === renderId) return;
+    const curve = readSceneCurveVector(this.hostScene, this.scratch);
+    if (sameUbo && this.lastCurveX === curve.x && this.lastCurveZ === curve.y) {
+      this.lastRenderId = renderId;
+      return;
+    }
     this.lastUbo = uniformBuffer;
     this.lastBuffer = currentBuffer;
+    this.lastRenderId = renderId;
     this.lastCurveX = curve.x;
     this.lastCurveZ = curve.y;
     uniformBuffer.updateFloat4(PLANET_CURVE_UNIFORM, curve.x, curve.y, curve.z, curve.w);

@@ -299,9 +299,10 @@ export function applyReadyChunk(opts: {
     if (!next || opts.loaded.has(next.id) || isFarFrom(opts.center, next.key, opts.unloadLimit))
       continue;
     const near = isNearActive(opts.center, next.key, opts.activeRadiusChunks);
+    const isCenter = next.key.cx === opts.center.cx && next.key.cz === opts.center.cz;
     const built = assembleChunkOnMainThread(opts.context, opts.batcher, next, {
       near,
-      attachNow: false,
+      attachNow: isCenter,
     });
     opts.loaded.set(next.id, built.chunk);
     recordChunkBuild(opts.perf, built.totalMs, built.colliderMs);

@@ -45,6 +45,7 @@ describe('world-plant-bend.plugin', () => {
     updateFloat4.mockClear();
     plugin?.bindForSubMesh(ubo);
     expect(updateFloat4).not.toHaveBeenCalled();
+    scene.incrementRenderId();
     camera.target.set(3, 0, 4);
     plugin?.bindForSubMesh(ubo);
     expect(updateFloat4).toHaveBeenCalledTimes(1);

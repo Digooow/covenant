@@ -49,6 +49,7 @@ export class PlantBendPlugin extends SingleVec4VertexPlugin {
   heightM = 0.5;
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
+  private lastRenderId = -1;
   private lastX = Number.NaN;
   private lastY = Number.NaN;
   private lastZ = Number.NaN;
@@ -86,15 +87,23 @@ export class PlantBendPlugin extends SingleVec4VertexPlugin {
 
   /** O herói é o alvo da câmera (o mesmo foco que a folhagem usa). */
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
+    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
+    const sameUbo =
+      uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
+    const renderId = this.hostScene.getRenderId();
+    if (sameUbo && this.lastRenderId === renderId) return;
     const cam = this.hostScene.activeCamera;
     const hero = cam instanceof TargetCamera ? cam.getTarget() : cam?.globalPosition;
     const hx = hero?.x ?? 0;
     const hy = hero?.y ?? -1e6;
     const hz = hero?.z ?? 0;
-    const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
-    if (this.isCached(uniformBuffer, currentBuffer, hx, hy, hz)) return;
+    if (this.isCached(uniformBuffer, currentBuffer, hx, hy, hz)) {
+      this.lastRenderId = renderId;
+      return;
+    }
     this.lastUbo = uniformBuffer;
     this.lastBuffer = currentBuffer;
+    this.lastRenderId = renderId;
     this.lastX = hx;
     this.lastY = hy;
     this.lastZ = hz;

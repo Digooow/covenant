@@ -2,6 +2,7 @@ import { type HardwareTier, type WorldMapLayout } from '@covenant/shared';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { createWorldChunkStreamer } from './world-chunk-streamer';
+import type { CpuPressureLevel } from './world-chunk-streamer.model';
 import {
   WATER_SUBDIVISIONS,
   worldViewProfileFor,
@@ -46,6 +47,46 @@ function bindNatureKit(
     });
 }
 
+const VALID_CPU_PRESSURES = new Set<CpuPressureLevel>(['nominal', 'fair', 'serious', 'critical']);
+
+type CpuPressureObserverCtor = new (
+  cb: (records: readonly { readonly state: string }[]) => void,
+) => {
+  observe: (source: 'cpu', options?: { sampleInterval?: number }) => Promise<void>;
+  disconnect: () => void;
+};
+
+function createCpuPressureReader(): {
+  readonly read: () => CpuPressureLevel;
+  readonly dispose: () => void;
+} {
+  let level: CpuPressureLevel = 'unavailable';
+  const ctor = Object.getOwnPropertyDescriptor(globalThis, 'PressureObserver')?.value as
+    CpuPressureObserverCtor | undefined;
+  let observer: { disconnect: () => void } | null = null;
+  if (typeof ctor === 'function') {
+    try {
+      const created = new ctor((records) => {
+        const next = records.at(-1)?.state as CpuPressureLevel | undefined;
+        level = next && VALID_CPU_PRESSURES.has(next) ? next : 'unavailable';
+      });
+      observer = created;
+      void created.observe('cpu', { sampleInterval: 2_000 }).catch(() => {
+        level = 'unavailable';
+      });
+    } catch {
+      observer = null;
+    }
+  }
+  return {
+    read: () => level,
+    dispose: () => {
+      observer?.disconnect();
+      observer = null;
+    },
+  };
+}
+
 interface GroundHandleDeps {
   readonly scene: Scene;
   readonly spawn: Vector3;
@@ -57,6 +98,7 @@ interface GroundHandleDeps {
   readonly streamer: ReturnType<typeof createWorldChunkStreamer>;
   readonly water: ReturnType<typeof createFollowingWater>;
   readonly grass: ReturnType<typeof createGrassField>;
+  readonly pressure: ReturnType<typeof createCpuPressureReader>;
   readonly natureReady: Promise<void>;
   readonly state: { disposed: boolean; kit: NatureKit | null };
 }
@@ -83,6 +125,7 @@ function disposeGroundDeps(deps: GroundHandleDeps): void {
   deps.simClient.dispose();
   deps.physicsClient.dispose();
   deps.pool.dispose();
+  deps.pressure.dispose();
   deps.shadows.dispose();
 }
 
@@ -140,6 +183,7 @@ export function createWorldGround(
   const batchPool = createSceneryBatchPool();
   const simClient = createWorldSimClient(layout.mapId);
   const physicsClient = createWorldPhysicsClient();
+  const pressure = createCpuPressureReader();
   const streamer = createWorldChunkStreamer(scene, layout, shadows.cast, terrainTextureSize, view, {
     terrainTextureSize,
     terrainAnisotropy: TERRAIN_ANISOTROPY[tier],
@@ -149,6 +193,7 @@ export function createWorldGround(
     batchPool,
     physicsClient,
     removeShadow: shadows.remove,
+    readCpuPressure: pressure.read,
   });
   setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
   const state: { disposed: boolean; kit: NatureKit | null } = { disposed: false, kit: null };
@@ -174,6 +219,7 @@ export function createWorldGround(
     streamer,
     water,
     grass,
+    pressure,
     natureReady,
     state,
   });

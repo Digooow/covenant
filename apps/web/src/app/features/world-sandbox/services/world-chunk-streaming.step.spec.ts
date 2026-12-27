@@ -262,4 +262,36 @@ describe('world chunk streaming step', () => {
     syncChunksAround(state, 10, 0, true, { flying: true, speedMps: 120, focusY: 210 });
     expect(batcher.setFocus).toHaveBeenCalledWith(10, 0, true, 210);
   });
+
+  it('throttles worker concurrency and pauses speculative region sync under CPU pressure', () => {
+    const pressure = { value: 'serious' as 'serious' | 'critical' };
+    const { state, queued, batcher } = setup({ region: true });
+    const setMaxActiveWorkers = vi.fn();
+    const pressuredState: StreamerState = {
+      ...state,
+      readCpuPressure: () => pressure.value,
+      batcher: { ...batcher, removeChunk: vi.fn() } as unknown as WorldSceneryBatcher,
+      pool: { ...state.pool, setMaxActiveWorkers } as unknown as WorldGenPool,
+    };
+    const center = chunkKeyAt(layout, 0, 0);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        const key = { cx: center.cx + dx, cz: center.cz + dz };
+        pressuredState.loaded.set(chunkId(key), loadedAt(key));
+      }
+    }
+
+    syncChunksAround(pressuredState, 0, 0, false, { flying: true, speedMps: 80 });
+    expect(setMaxActiveWorkers).toHaveBeenLastCalledWith(3);
+
+    const beforeRegion = queued.length;
+    pressuredState.regionCenter = null;
+    syncChunksAround(pressuredState, 0, 0, false, { flying: false, speedMps: 0 });
+    expect(queued).toHaveLength(beforeRegion);
+
+    pressure.value = 'critical';
+    pressuredState.enqueuedCenter = null;
+    syncChunksAround(pressuredState, 0, 0, false, { flying: true, speedMps: 80 });
+    expect(setMaxActiveWorkers).toHaveBeenLastCalledWith(2);
+  });
 });

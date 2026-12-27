@@ -8,7 +8,7 @@ import { applyTerrainSurfaceBounds } from './world-terrain-surface.mesh';
 import type { TerrainSurface } from './world-terrain-surface.model';
 
 const SPLAT_STRIDE = 4;
-export const MAX_POOLED_TERRAIN_MESHES = 32;
+export const MAX_POOLED_TERRAIN_MESHES = 16;
 
 interface PooledTerrainMeta {
   readonly vertexLength: number;
@@ -44,9 +44,17 @@ function createPooledTerrainMesh(
   mesh.material = material;
   mesh.receiveShadows = true;
   mesh.isPickable = false;
-  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
+  mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
   mesh.freezeWorldMatrix();
+  // Libera cópias CPU de vértices/índices uma única vez (preserva _totalIndices no Babylon 9).
+  mesh.geometry?.clearCachedData();
   return mesh;
+}
+
+function updateVertexBufferDirect(mesh: Mesh, kind: string, data: Float32Array): void {
+  const vb = mesh.geometry?.getVertexBuffer(kind);
+  if (vb) vb.updateDirectly(data, 0);
+  else mesh.updateVerticesData(kind, data, false, false);
 }
 
 function updatePooledTerrainMesh(
@@ -56,12 +64,12 @@ function updatePooledTerrainMesh(
   curvaturePadM: number,
 ): void {
   mesh.name = name;
-  mesh.updateVerticesData(VertexBuffer.PositionKind, surface.positions, false, false);
-  mesh.updateVerticesData(VertexBuffer.NormalKind, surface.normals, false, false);
+  updateVertexBufferDirect(mesh, VertexBuffer.PositionKind, surface.positions);
+  updateVertexBufferDirect(mesh, VertexBuffer.NormalKind, surface.normals);
   for (let group = 0; group < TERRAIN_SPLAT_ATTRIBUTES.length; group += 1) {
     const attribute = TERRAIN_SPLAT_ATTRIBUTES[group];
     const data = surface.splat[group];
-    if (attribute && data) mesh.updateVerticesData(attribute.name, data, false, false);
+    if (attribute && data) updateVertexBufferDirect(mesh, attribute.name, data);
   }
   applyTerrainSurfaceBounds(mesh, surface, curvaturePadM, true);
   mesh.receiveShadows = true;

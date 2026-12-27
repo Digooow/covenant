@@ -33,6 +33,8 @@ const IDLE_QUEUE_THRESHOLD = 4;
 const MIN_WORKERS_FOR_PARALLEL_REGION = 3;
 
 function resolveRegionInFlightLimit(state: StreamerState, pool: WorldGenPool): number {
+  const pressure = state.readCpuPressure?.() ?? 'unavailable';
+  if (pressure === 'serious' || pressure === 'critical') return 0;
   if (
     state.pending.size > 0 ||
     state.far?.isSettled?.() === false ||

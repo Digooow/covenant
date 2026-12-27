@@ -1,6 +1,6 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Engine } from '@babylonjs/core/Engines/engine';
-import type { Scene } from '@babylonjs/core/scene';
+import { type Scene, ScenePerformancePriority } from '@babylonjs/core/scene';
 import {
   type CharacterKitLook,
   type WorldMapLayout,
@@ -129,6 +129,7 @@ export async function createWorldEngineAsync(
 
 /** Desativa subsistemas não usados no mundo aberto para reduzir custo por quadro na CPU. */
 export function configureWorldScene(scene: Scene): void {
+  scene.performancePriority = ScenePerformancePriority.Intermediate;
   scene.skipPointerMovePicking = true;
   // O domo do céu cobre 100% do fundo; mantém o clear apenas de depth/stencil (MEL-91).
   // O modo debug `hideSky` restaura `scene.autoClear = true`.
@@ -138,6 +139,7 @@ export function configureWorldScene(scene: Scene): void {
   scene.spritesEnabled = false;
   scene.lensFlaresEnabled = false;
   scene.probesEnabled = false;
+  scene.proceduralTexturesEnabled = false;
   scene.pointerDownPredicate = () => false;
   scene.pointerUpPredicate = () => false;
 }

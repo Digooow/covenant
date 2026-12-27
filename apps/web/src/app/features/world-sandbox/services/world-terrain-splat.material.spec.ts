@@ -136,13 +136,21 @@ describe('Terrain splat material', () => {
     dispose();
   });
 
-  it('waits for the texture array before drawing', () => {
+  it('waits for the texture array before drawing and freezes once ready', () => {
     const { scene, dispose } = createTestScene();
     let loaded = false;
-    const plugin = pluginOf(scene, () => loaded);
+    const material = createTerrainSplatMaterial(
+      scene,
+      TERRAIN_TEXTURE_SIZES.LITE,
+      PAINTED_TERRAIN_LOOK,
+      (target) => fakeLayers(target, () => loaded),
+    );
+    const plugin = material.pluginManager?.getPlugin<TerrainSplatPlugin>('TerrainSplat');
     expect(plugin?.isReadyForSubMesh()).toBe(false);
+    expect(material.isFrozen).toBe(false);
     loaded = true;
     expect(plugin?.isReadyForSubMesh()).toBe(true);
+    expect(material.isFrozen).toBe(true);
     dispose();
   });
 
@@ -200,6 +208,9 @@ describe('Terrain splat material', () => {
     expect(defs).toContain('if (grassAlt > 0.0)');
     expect(defs).toContain('if (veinFade > 0.0)');
     expect(defs).toContain('if (crackNearFade > 0.0)');
+    expect(defs).toContain('scrubA > 0.0');
+    expect(defs).toContain('dirtA > 0.0');
+    expect(defs).toContain('if (dirt > 0.001)');
     const distCalls = diffuse.match(/distance\(vTerrainFlatPos, vEyePosition\.xyz\)/g) ?? [];
     expect(distCalls).toHaveLength(1);
     expect(diffuse).not.toContain('terrainNormal');

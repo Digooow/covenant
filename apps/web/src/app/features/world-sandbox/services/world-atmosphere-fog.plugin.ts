@@ -96,6 +96,7 @@ export class AtmosphereFogPlugin extends MaterialPluginBase {
   private readonly pbr: boolean;
   private lastUbo: UniformBuffer | null = null;
   private lastBuffer: unknown = null;
+  private lastRenderId = -1;
   private lastVersion = -1;
 
   constructor(
@@ -133,9 +134,17 @@ export class AtmosphereFogPlugin extends MaterialPluginBase {
     const currentBuffer = uniformBuffer.useUbo ? uniformBuffer.getBuffer() : null;
     const sameUbo =
       uniformBuffer.useUbo && uniformBuffer === this.lastUbo && currentBuffer === this.lastBuffer;
-    if (sameUbo && this.lastVersion === this.state.version) return;
+    const renderId = this._material.getScene().getRenderId();
+    if (sameUbo && this.lastVersion === this.state.version && this.lastRenderId === renderId) {
+      return;
+    }
+    if (sameUbo && this.lastVersion === this.state.version) {
+      this.lastRenderId = renderId;
+      return;
+    }
     this.lastUbo = uniformBuffer;
     this.lastBuffer = currentBuffer;
+    this.lastRenderId = renderId;
     this.lastVersion = this.state.version;
     for (const [name, v] of this.state.values) uniformBuffer.updateFloat4(name, v.x, v.y, v.z, v.w);
   }

@@ -19,6 +19,13 @@ describe('Night glow model', () => {
     expect(other.emissiveColor.r).toBe(0.5);
     dimNatureGlow(plant, new Color3(1, 1, 1));
     expect(plant.emissiveColor.g).toBeCloseTo(0.35);
+
+    plant.freeze();
+    dimNatureGlow(plant, new Color3(1, 1, 1));
+    expect(plant.isFrozen).toBe(true);
+    dimNatureGlow(plant, new Color3(0.2, 0.2, 0.2));
+    expect(plant.isFrozen).toBe(false);
+    expect(plant.emissiveColor.r).toBeCloseTo(0.07);
     scene.dispose();
     engine.dispose();
   });

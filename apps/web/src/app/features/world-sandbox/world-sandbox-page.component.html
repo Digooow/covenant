@@ -46,6 +46,9 @@
   @if (sceneState() === 'ready' && !loading.visible()) {
     <cov-world-touch-controls />
     <cov-world-compass [read]="scene.heading" />
+    @if (scene.fixedObjects(); as objects) {
+      <cov-world-tree-cut [objects]="objects" [channel]="sync.objects" />
+    }
   }
 
   <cov-world-perf-hud />

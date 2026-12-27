@@ -21,6 +21,7 @@ import { createTerrainMesh } from './world-terrain-surface.mesh';
 import { withBorderSkirts } from './world-far-terrain.model';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
 import type { NatureKit } from './world-nature-kit.view';
+import { type FixedRegionHost, chunkSceneryOf } from './world-region-scenery';
 import { buildSpawnPlaza } from './world-plaza.view';
 import {
   buildSceneryColliders,
@@ -34,11 +35,7 @@ import {
   type SceneryPlacement,
   generateChunkScenery,
 } from './world-scenery.model';
-import {
-  type PackedScenery,
-  extractPackedPlacements,
-  packScenery,
-} from './world-scenery-pack.model';
+import { type PackedScenery, extractPackedPlacements } from './world-scenery-pack.model';
 import type { SceneryTemplates, ShadowCaster, ShadowRemover } from './world-scenery.view';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
 import { buildTerrainSurfaceWithHeightField } from './world-terrain-heightfield.model';
@@ -48,7 +45,7 @@ import {
   type TerrainSurface,
 } from './world-terrain-surface.model';
 
-export interface StreamerContext {
+export interface StreamerContext extends FixedRegionHost {
   readonly scene: Scene;
   readonly layout: WorldMapLayout;
   readonly material: StandardMaterial;
@@ -67,7 +64,7 @@ export interface LoadedChunk {
   readonly ground: readonly IDisposable[];
   readonly terrainMesh?: Mesh;
   readonly heightField: ChunkHeightField;
-  readonly packed: PackedScenery;
+  packed: PackedScenery;
   solidPlacements?: readonly SceneryPlacement[];
   colliders: readonly IDisposable[];
   nearActive: boolean;
@@ -140,7 +137,7 @@ export function assembleChunkOnMainThread(
     const plaza = plazaOrigin
       ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast, context.removeShadow)
       : [];
-    const packed = payload.packedScenery ?? packScenery(payload.scenery);
+    const packed = chunkSceneryOf(context, payload);
     batcher.setChunk(payload.id, payload.key, packed, options.near);
     const attach = options.near && options.attachNow;
     const solids = attach ? extractPackedPlacements(packed, isSolidSceneryKind) : undefined;

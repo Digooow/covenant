@@ -93,6 +93,7 @@ COPY --chown=node:node --from=builder /app/apps/mcp/package.json ./apps/mcp/pack
 COPY --chown=node:node --from=builder /app/apps/mcp/dist ./apps/mcp/dist
 COPY --chown=node:node --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --chown=node:node --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --chown=node:node --from=builder /app/apps/api/assets ./apps/api/assets
 COPY --chown=node:node --from=devkit-assets /devkit-assets/ ./
 
 USER node

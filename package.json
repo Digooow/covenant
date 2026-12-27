@@ -67,6 +67,7 @@
     "assets:verify-palette": "node scripts/game-assets-gate.mjs verify-palette",
     "world:biome-map": "npm run build:shared && node scripts/world-biome-map.mjs",
     "world:atlas-map": "npm run build:shared && node scripts/bake-world-atlas-map.mjs",
+    "world:bake-region": "npm run build:shared && node scripts/world-region/bake-region.mjs",
     "perf:world": "node scripts/perf-world-lab.mjs",
     "assets:gate": "node scripts/game-assets-gate.mjs verify-manifest",
     "verify:commit": "node scripts/verify-commit-fast.mjs",

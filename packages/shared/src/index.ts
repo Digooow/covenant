@@ -43,6 +43,9 @@ export * from './domain/world-flight-ceiling';
 export * from './domain/world-cloud-field';
 export * from './domain/gather-rules';
 export * from './schemas/gather.schemas';
+export * from './domain/world-region-objects';
+export * from './domain/world-object-state';
+export * from './schemas/world-objects.schemas';
 export {
   CHARACTER_KIT_BASE_URL,
   CHARACTER_KIT_CLIPS,

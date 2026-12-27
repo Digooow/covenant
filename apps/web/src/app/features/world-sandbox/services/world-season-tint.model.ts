@@ -36,6 +36,7 @@ const SHADER_GROUPS: Readonly<Record<string, SeasonGroup | 'foliage'>> = {
   covenantGrass: 'grass',
   covenantHorizonTree: 'mixed',
   covenantFoliage: 'foliage',
+  covenantRegionTree: 'foliage',
 };
 
 /**

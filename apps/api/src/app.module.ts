@@ -21,6 +21,7 @@ import { CraftingModule } from './modules/crafting/crafting.module';
 import { GatheringModule } from './modules/gathering/gathering.module';
 import { WorldCombatModule } from './modules/world-combat/world-combat.module';
 import { WorldBuildingModule } from './modules/world-building/world-building.module';
+import { WorldObjectsModule } from './modules/world-objects/world-objects.module';
 import { CombatModule } from './modules/combat/combat.module';
 import { DevkitAgentModule } from './modules/devkit-agent/devkit-agent.module';
 import { EventsModule } from './modules/events/events.module';
@@ -66,6 +67,7 @@ import { WorldModule } from './modules/world/world.module';
     GatheringModule,
     WorldCombatModule,
     WorldBuildingModule,
+    WorldObjectsModule,
     BooksModule,
     ConditionalModule.registerWhen(DevkitAgentModule, isDevkitAgentEnabled),
     WorldModule,

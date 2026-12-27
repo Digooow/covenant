@@ -8,6 +8,7 @@ export function worldSceneReaders(controller: () => WorldSandboxSceneController 
   return {
     locate: () => controller()?.localFeet?.() ?? null,
     heading: () => controller()?.localHeading?.() ?? null,
+    fixedObjects: () => controller()?.fixedObjects ?? null,
     resetCamera: (): void => controller()?.resetCamera(),
   } as const;
 }

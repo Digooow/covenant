@@ -33,6 +33,7 @@ erDiagram
   8. [`20261222000000_account_username_trgm_index/migration.sql`](../apps/api/prisma/migrations/20261222000000_account_username_trgm_index/migration.sql) (`pg_trgm` + `Account_username_trgm_idx` para busca por substring — `MEL-53`).
   9. [`20261222000100_langgraph_checkpointer_tables/migration.sql`](../apps/api/prisma/migrations/20261222000100_langgraph_checkpointer_tables/migration.sql) (tabelas explícitas do `PostgresSaver` — `MEL-54`).
   10. [`20261223000000_server_owned_books_and_moderation/migration.sql`](../apps/api/prisma/migrations/20261223000000_server_owned_books_and_moderation/migration.sql) (`BookModerationStatus`, `authorAccountId` nullable + `ON DELETE SET NULL` e moderação de livros do servidor — `MEL-54`).
+  11. [`20261227230000_world_object_changes/migration.sql`](../apps/api/prisma/migrations/20261227230000_world_object_changes/migration.sql) (tabela `WorldObjectChange` dos objetos fixos do mundo).
 
 ### 2.1. Tabelas Principais
 
@@ -48,6 +49,7 @@ erDiagram
 | **`Character` & `CharacterAttribute`** | Até 5 personagens por conta, vitais e 7 atributos base | `normalizedName` único; `@@index([accountId, createdAt(sort: Desc), id])`; alocação atômica `availableAttributePoints >= totalPoints` |
 | **`CharacterSkill` & `InventoryItem`** | Posto/XP de skills salvas e itens em `BACKPACK`/`PLAZA_CHEST` (`MEL-46`/`MEL-54`) | `UNIQUE(characterId, skillId)`, `UNIQUE(characterId, container, slotIndex)`, `UNIQUE(characterId, equippedSlot)` e 4 `CHECK` constraints (`quantity`, `quality`, `durability`, `slotIndex`) |
 | **`Book`** | Livros/crônicas do servidor (metadados; o texto vive no MinIO/S3 em `contentKey` com `contentSha256`) | `authorAccountId` nullable (`ON DELETE SET NULL` preserva livros `PUBLISHED` na exclusão LGPD), `BookModerationStatus`, `@@index([authorAccountId, updatedAt(sort: Desc), id])`, `@@index([authorCharacterId])`, `@@index([status, moderationStatus, publishedAt(sort: Desc), id])`, `CHECK` de assinatura obrigatória fora de `DRAFT` e `publishedAt` obrigatório em `PUBLISHED` |
+| **`WorldObjectChange`** | Objetos fixos do mundo que mudaram (árvore cortada e quando volta), uma linha por objeto; a lista dos objetos fica em `apps/api/assets/world-regions` | PK `(mapId, objectId)`, índice `(mapId, regionId, objectId)`; sem dado de conta |
 | **`DevkitAgentThread`** | Histórico persistido + estado HITL (`pendingApproval`) do `/devkit` | `@@index([accountId, updatedAt(sort: Desc), id])` + tabelas de checkpoint `PostgresSaver` |
 | **`DevkitKnowledgeChunk`** | Chunks de docs/tokens/MCP Resources para RAG híbrido | `@@unique([sourcePath, chunkIndex])`, índice GIN FTS (`tsvector`) e suporte `pgvector` |
 

@@ -28,6 +28,7 @@ import {
   disposeSceneryTemplates,
 } from './world-scenery.view';
 import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
+import { followFixedRegion } from './world-region-chunks';
 import { refitSceneryColliders } from './world-scenery-collider-refit';
 import { footprintLookupFor } from './world-scenery-footprint.view';
 import { forEachTrunkNear } from './world-scenery-trunks.util';
@@ -143,6 +144,7 @@ export function createWorldChunkStreamer(
     cast,
     removeShadow: options.removeShadow,
     physicsClient: options.physicsClient,
+    fixedRegion: options.fixedRegion,
     nature: null,
     spawn,
     spawnKey: chunkKeyAt(layout, spawn.x, spawn.z),
@@ -177,5 +179,6 @@ export function createWorldChunkStreamer(
     prefetch: createChunkPrefetch(),
     realCoverage: { version: -1, cx: Number.NaN, cz: Number.NaN },
   };
+  followFixedRegion(state);
   return buildStreamerHandle(state);
 }

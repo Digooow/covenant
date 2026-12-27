@@ -20,6 +20,8 @@ import {
   natureWarmTargets,
 } from './world-nature-kit.view';
 import { type WorldPhysicsClient, createWorldPhysicsClient } from './world-physics.client';
+import { type FixedRegion, createFixedRegion } from './world-region-scenery';
+import { withFixedRegionPool } from './world-region-pool';
 import { type SceneryBatchPool, createSceneryBatchPool } from './world-scenery-batch.pool';
 import { type WorldSimClient, createWorldSimClient } from './world-sim.client';
 import type { WorldShadows } from './world-shadows.view';
@@ -100,6 +102,7 @@ interface GroundHandleDeps {
   readonly grass: ReturnType<typeof createGrassField>;
   readonly pressure: ReturnType<typeof createCpuPressureReader>;
   readonly natureReady: Promise<void>;
+  readonly fixedRegion: FixedRegion | null;
   readonly state: { disposed: boolean; kit: NatureKit | null };
 }
 
@@ -118,6 +121,7 @@ function disposeGroundDeps(deps: GroundHandleDeps): void {
     disposeNatureKit(deps.state.kit);
     deps.state.kit = null;
   }
+  deps.fixedRegion?.dispose();
   deps.water.dispose();
   deps.grass.dispose();
   deps.streamer.dispose();
@@ -163,6 +167,7 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
     resetPerf: streamer.resetPerf,
     workerStats: () => collectWorkerStats(deps),
     trunksNear: streamer.trunksNear,
+    fixedRegion: deps.fixedRegion,
     sampleHeight: streamer.sampleHeight,
     dispose: () => disposeGroundDeps(deps),
   };
@@ -179,7 +184,9 @@ export function createWorldGround(
   const terrainTextureSize =
     tier === 'ultra' ? TERRAIN_TEXTURE_SIZES.FULL : TERRAIN_TEXTURE_SIZES.BALANCED;
   const view = worldViewProfileFor(tier);
-  const pool = createWorldGenPool();
+  const fixedRegion = createFixedRegion(scene, layout);
+  const genPool = createWorldGenPool();
+  const pool = fixedRegion ? withFixedRegionPool(genPool, fixedRegion.contains) : genPool;
   const batchPool = createSceneryBatchPool();
   const simClient = createWorldSimClient(layout.mapId);
   const physicsClient = createWorldPhysicsClient();
@@ -193,6 +200,7 @@ export function createWorldGround(
     batchPool,
     physicsClient,
     removeShadow: shadows.remove,
+    fixedRegion,
     readCpuPressure: pressure.read,
   });
   setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
@@ -220,7 +228,8 @@ export function createWorldGround(
     water,
     grass,
     pressure,
-    natureReady,
+    natureReady: Promise.all([natureReady, fixedRegion?.ready]).then(() => undefined),
+    fixedRegion,
     state,
   });
 }

@@ -150,4 +150,5 @@ covenant/
 - [Árvores Procedurais: Tronco em Malha e Folhas em Cards](docs/36-arvores-procedurais.md)
 - [Vista de Longe e Relevo do Planeta](docs/37-vista-de-longe-e-relevo.md)
 - [Céu Realista, Atmosfera Redonda, Nuvens e Água do Planeta](docs/38-ceu-atmosfera-nuvens-e-agua.md)
+- [Região Fixa do Servidor e Horizonte em 3D Leve](docs/40-regiao-fixa-e-horizonte-3d.md) (teste: `/mundo/explorar?regiao=fixa`)
 - [Plano de Otimização de CPU, Memória e Streaming do Mundo (`MEL-81` a `MEL-85`)](docs/39-plano-otimizacao-cpu-memoria-e-streaming-mundo.md)

@@ -45,6 +45,7 @@ import type { WorldPerfProbe } from './world-perf-probe';
 import type { WorldShadows } from './world-shadows.view';
 import { restingFrame } from './world-session-suspension';
 import { setGrassActors } from './world-wind.model';
+import type { FixedRegion } from './world-region-scenery';
 import type { TrunkLookup } from './world-scenery-trunks.util';
 import type { HeroXray } from './world-hero-xray.view';
 import type { ShaderWarmTarget } from './world-shader-warmup';
@@ -79,6 +80,8 @@ export interface WorldGround {
   readonly trunksNear?: TrunkLookup;
   /** Altura rápida via `heightField` do chunk carregado (null fora da área). */
   readonly sampleHeight?: (x: number, z: number) => number | null;
+  /** Região com objetos fixos do servidor (`?regiao=fixa`). */
+  readonly fixedRegion?: FixedRegion | null;
   readonly dispose: () => void;
 }
 

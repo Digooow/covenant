@@ -8,6 +8,7 @@ import {
   wrapPosition,
 } from '@covenant/shared';
 import type {
+  FixedWorldObjects,
   LocalAvatarFrame,
   WorldSandboxSceneController,
 } from '../../../core/engine-ports/world-sandbox.port';
@@ -228,6 +229,22 @@ function wrappedPlanarOf(
   return { x: wrapped.x, z: wrapped.z };
 }
 
+function fixedObjectsOf(
+  world: Pick<WorldFrameParts, 'ground' | 'layout'>,
+  lastFrame: () => LocalAvatarFrame | null,
+): FixedWorldObjects | undefined {
+  const region = world.ground.fixedRegion;
+  if (!region) return undefined;
+  return {
+    nearestTree: () => {
+      const feet = wrappedPlanarOf(world.layout, lastFrame());
+      return feet && region.nearestTree(feet.x, feet.z);
+    },
+    applyChange: region.applyChange,
+    resync: region.resync,
+  };
+}
+
 export function buildWorldSceneController(
   handles: WorldMountCleanupHandles,
   world: WorldFrameParts,
@@ -264,6 +281,7 @@ export function buildWorldSceneController(
     },
     setPerfCapture: (active) => handles.perfProbe?.setCapturing(active),
     measureGpuBreakdown: () => handles.perfProbe?.measureGpuBreakdown() ?? Promise.resolve(null),
+    fixedObjects: fixedObjectsOf(world, actions.lastFrame),
     dispose: () => disposeWorldMountResources(handles),
   };
 }

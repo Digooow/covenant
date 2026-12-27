@@ -13,6 +13,7 @@ import type { ChunkKey } from './world-hex-chunk.model';
 import type { NatureKit } from './world-nature-kit.view';
 import type { WorldStreamerPerfStats } from './world-perf-probe';
 import type { WorldPhysicsClient } from './world-physics.client';
+import type { FixedRegion } from './world-region-scenery';
 import type { SceneryBatchPool } from './world-scenery-batch.pool';
 import type { ShadowRemover } from './world-scenery.view';
 import type { WorldSceneryBatcher } from './world-scenery-batcher.view';
@@ -85,6 +86,7 @@ export interface WorldChunkStreamerOptions {
   readonly batchPool?: SceneryBatchPool;
   readonly physicsClient?: WorldPhysicsClient;
   readonly removeShadow?: ShadowRemover;
+  readonly fixedRegion?: FixedRegion | null;
   readonly readCpuPressure?: () => CpuPressureLevel;
 }
 

@@ -48,7 +48,7 @@ import { WORLD_LOADING_COMPONENTS } from './loading-screen/world-load-failure.co
 import { WorldSyncStore } from './services/world-sync.store';
 import { WorldTouchInputStore } from './services/world-touch-input.store';
 import { WorldSessionControlsComponent } from './session-controls/world-session-controls.component';
-import { WorldTouchControlsComponent } from './touch-controls/world-touch-controls.component';
+import { WORLD_ACTION_COMPONENTS } from './tree-cut/world-tree-cut.component';
 
 @Component({
   selector: 'cov-world-sandbox-page',
@@ -59,7 +59,7 @@ import { WorldTouchControlsComponent } from './touch-controls/world-touch-contro
     ...WORLD_LOADING_COMPONENTS,
     WorldPerfHudComponent,
     WorldSessionControlsComponent,
-    WorldTouchControlsComponent,
+    ...WORLD_ACTION_COMPONENTS,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [WorldSyncStore, WorldTouchInputStore],

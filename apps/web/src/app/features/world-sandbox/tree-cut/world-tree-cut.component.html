@@ -1,0 +1,6 @@
+@if (targetId()) {
+  <button type="button" class="cov-btn" aria-keyshortcuts="G" (click)="cut()">
+    Cortar árvore · <kbd>G</kbd>
+  </button>
+}
+<output class="world-tree-cut__message" [class.is-empty]="!message()">{{ message() }}</output>

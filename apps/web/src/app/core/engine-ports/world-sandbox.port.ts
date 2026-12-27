@@ -5,6 +5,7 @@ import type {
   CharacterKitLook,
   HardwareTier,
   WorldMapId,
+  WorldObjectChange,
   WorldPlanarPoint,
   WorldVector3,
 } from '@covenant/shared';
@@ -129,6 +130,14 @@ export interface WorldSandboxSceneOptions {
   readonly onLoadProgress?: (progress: WorldLoadProgress) => void;
 }
 
+/** Objetos fixos do servidor (`?regiao=fixa`): a árvore ao alcance e a mudança que chegou. */
+export interface FixedWorldObjects {
+  readonly nearestTree: () => { readonly objectId: string } | null;
+  readonly applyChange: (change: WorldObjectChange, serverNowMs: number) => void;
+  /** Lê as mudanças de novo (a conexão caiu e voltou). */
+  readonly resync: () => Promise<void>;
+}
+
 export interface WorldSandboxSceneController {
   readonly setReducedMotion: (reduced: boolean) => void;
   readonly setLook: (look: CharacterKitLook) => void;
@@ -144,6 +153,8 @@ export interface WorldSandboxSceneController {
   readonly resetPerfSession?: () => void;
   readonly setPerfCapture?: (active: boolean) => void;
   readonly measureGpuBreakdown?: () => Promise<WorldGpuBreakdown | null>;
+  /** Só com a região de objetos fixos ligada. */
+  readonly fixedObjects?: FixedWorldObjects;
   readonly dispose: () => void;
 }
 

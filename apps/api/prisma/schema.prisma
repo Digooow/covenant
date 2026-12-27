@@ -320,3 +320,16 @@ model Book {
   @@index([status, moderationStatus, publishedAt(sort: Desc), id])
   @@index([authorCharacterId])
 }
+
+/// O que mudou num objeto fixo do mundo (árvore cortada). A lista dos objetos fica no arquivo da
+/// região (`apps/api/assets/world-regions`); aqui só entram as mudanças, uma linha por objeto.
+model WorldObjectChange {
+  mapId    String   @db.VarChar(16)
+  objectId String   @db.VarChar(24)
+  regionId String   @db.VarChar(32)
+  cutAt    DateTime @db.Timestamptz(3)
+  regrowAt DateTime @db.Timestamptz(3)
+
+  @@id([mapId, objectId])
+  @@index([mapId, regionId, objectId])
+}

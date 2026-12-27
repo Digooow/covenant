@@ -31,6 +31,7 @@ import {
   sampleRemoteAvatarsInto,
   upsertRemoteAvatarEntry,
 } from './world-sync-socket.util';
+import { WorldObjectChannel } from './world-object-channel';
 import {
   WorldSyncRecoveryController,
   type WorldSyncFailureStatus,
@@ -71,6 +72,9 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
   private readonly remoteViews: RemoteAvatarView[] = [];
   private readonly messageWindow = new NetworkMessageRateWindow();
   private readonly ping = new WorldSyncPingLoop();
+
+  /** Objetos fixos do mundo (cortar árvore) no mesmo socket. */
+  readonly objects = new WorldObjectChannel();
 
   private readonly statusSignal = signal<WorldSyncStatus>('idle');
   private readonly remoteCountSignal = signal(0);
@@ -295,6 +299,7 @@ export class WorldSyncStore implements WorldSyncPort, OnDestroy {
         onTeleported: (raw) => this.handleTeleported(raw),
         onPong: (raw) => this.handlePong(raw),
       });
+      this.objects.attach(socket, mapId);
       this.socket = socket;
     } catch (error) {
       const reason = error instanceof Error ? error.name : 'UnknownError';

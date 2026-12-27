@@ -173,6 +173,7 @@ function syncRealCoverage(state: StreamerState, center: ChunkKey): void {
   const last = state.realCoverage;
   if (last.version === version && last.cx === center.cx && last.cz === center.cz) return;
   state.far.setRealCoverage(center, state.batcher.drawnChunks());
+  state.context.fixedRegion?.setDrawn(state.batcher.drawnChunks());
   last.version = version;
   last.cx = center.cx;
   last.cz = center.cz;

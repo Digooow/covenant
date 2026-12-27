@@ -187,4 +187,63 @@ describe('FarTerrainRing', () => {
       dispose();
     }
   });
+
+  it('applies prefetched open tiles immediately without re-enqueuing to workers', () => {
+    const { ring, queued, answer, dispose } = setup(true);
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(0);
+    const beforePrefetch = queued.length;
+
+    ring.prefetchAhead({ headingX: 1, headingZ: 0 });
+    const prefetchedTile = queued.find((entry) => entry.tile.cx === 2 && entry.tile.cz === 0);
+    expect(prefetchedTile).toBeDefined();
+    if (!prefetchedTile) throw new Error('expected prefetched tile');
+    answer(prefetchedTile);
+    for (const entry of queued.slice(beforePrefetch)) {
+      if (entry !== prefetchedTile) answer(entry);
+    }
+    const askedBeforeMove = queued.length;
+
+    ring.follow({ cx: 4, cz: 0 });
+    ring.step(Number.POSITIVE_INFINITY);
+    // O tile 2:0 entrou e já aplicou usando o prefetch, sem novo pedido para ele.
+    const reasked = queued
+      .slice(askedBeforeMove)
+      .filter((entry) => entry.tile.cx === 2 && entry.tile.cz === 0);
+    expect(reasked).toHaveLength(0);
+    dispose();
+  });
+
+  it('discards a prefetched open tile and regenerates when the inner ring covers part of it', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const material = new StandardMaterial('terrain', scene);
+    const queued: QueuedTile[] = [];
+    const ring = new FarTerrainRing(
+      { scene, layout, material, pool: fakePool(queued) },
+      LEVEL,
+      (cx, cz) => cx === 8 && cz === 0,
+      () => undefined,
+      0,
+    );
+    ring.follow({ cx: 0, cz: 0 });
+    ring.step(0);
+    ring.prefetchAhead({ headingX: 1, headingZ: 0 });
+    const prefetchedTile = queued.find((entry) => entry.tile.cx === 2 && entry.tile.cz === 0);
+    if (!prefetchedTile) throw new Error('expected prefetched tile');
+    prefetchedTile.onDone({
+      surface: buildFarTerrainTile(layout, LEVEL, prefetchedTile.tile, nothingCovered),
+    } as WorldGenFarTileResult);
+    const askedBeforeMove = queued.length;
+
+    ring.follow({ cx: 4, cz: 0 });
+    ring.step(0);
+    const reasked = queued
+      .slice(askedBeforeMove)
+      .filter((entry) => entry.tile.cx === 2 && entry.tile.cz === 0);
+    expect(reasked).toHaveLength(1);
+    ring.dispose();
+    scene.dispose();
+    engine.dispose();
+  });
 });

@@ -32,6 +32,7 @@ import { refitSceneryColliders } from './world-scenery-collider-refit';
 import { footprintLookupFor } from './world-scenery-footprint.view';
 import { forEachTrunkNear } from './world-scenery-trunks.util';
 import { sampleChunkHeightField } from './world-terrain-heightfield.model';
+import { createTerrainMeshPool } from './world-terrain-mesh.pool';
 import { TERRAIN_TEXTURE_SIZES, createTerrainSplatMaterial } from './world-terrain-splat.material';
 
 export type { WorldStreamerPerfStats } from './world-perf-probe';
@@ -51,10 +52,13 @@ function disposeStreamer(state: StreamerState): void {
   state.failedRetryAt.clear();
   readyQueue.length = 0;
   state.readyHead.value = 0;
-  for (const [id, chunk] of loaded) releaseChunk(batcher, id, chunk, context.physicsClient);
+  for (const [id, chunk] of loaded) {
+    releaseChunk(batcher, id, chunk, context.physicsClient, context.terrainPool);
+  }
   loaded.clear();
   batcher.dispose();
   far.dispose();
+  context.terrainPool?.dispose();
   disposeSceneryTemplates(context.templates);
   context.material.dispose(false, true);
 }
@@ -91,7 +95,7 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
       refitSceneryColliders(state, kit);
       batcher.markAllDirty();
       state.idleCenter = null;
-      state.nearSyncKey = undefined;
+      state.nearSync = undefined;
     },
     trunksNear: (x, z, reachM, visit) =>
       forEachTrunkNear(
@@ -134,6 +138,7 @@ export function createWorldChunkStreamer(
     scene,
     layout,
     material,
+    terrainPool: createTerrainMeshPool(scene, material),
     templates: createSceneryTemplates(scene),
     cast,
     removeShadow: options.removeShadow,

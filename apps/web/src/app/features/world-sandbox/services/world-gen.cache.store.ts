@@ -69,6 +69,13 @@ async function trim(db: IDBDatabase, version: string): Promise<void> {
   }
 }
 
+const TOUCH_FLUSH_EVERY = 32;
+
+function flushPendingTouches(store: IDBObjectStore, pending: Map<string, CacheUsage>): void {
+  for (const entry of pending.values()) store.put(entry);
+  pending.clear();
+}
+
 /** Abre o cache no disco do navegador; null quando não há IndexedDB ou ele não abre. */
 export async function openWorldGenCacheStore(
   version: string | null,
@@ -79,11 +86,12 @@ export async function openWorldGenCacheStore(
   if (!db) return null;
   await trim(db, version).catch(() => undefined);
   let writes = 0;
-  const touch = (key: string, bytes: number) =>
-    db
-      .transaction(USAGE, 'readwrite')
-      .objectStore(USAGE)
-      .put({ key, version, bytes, at: Date.now() } satisfies CacheUsage);
+  const pendingTouches = new Map<string, CacheUsage>();
+  const queueTouch = (key: string, bytes: number) => {
+    pendingTouches.set(key, { key, version, bytes, at: Date.now() } satisfies CacheUsage);
+    if (pendingTouches.size < TOUCH_FLUSH_EVERY) return;
+    flushPendingTouches(db.transaction(USAGE, 'readwrite').objectStore(USAGE), pendingTouches);
+  };
   return {
     async read(key) {
       const id = `${version}|${key}`;
@@ -92,14 +100,17 @@ export async function openWorldGenCacheStore(
           { readonly value: WorldGenResponse; readonly bytes: number } | undefined
         >,
       );
-      if (stored) touch(id, stored.bytes);
+      if (stored) queueTouch(id, stored.bytes);
       return stored?.value;
     },
     write(key, value, bytes) {
       const id = `${version}|${key}`;
       const tx = db.transaction([PAYLOADS, USAGE], 'readwrite');
       tx.objectStore(PAYLOADS).put({ value, bytes }, id);
-      tx.objectStore(USAGE).put({ key: id, version, bytes, at: Date.now() } satisfies CacheUsage);
+      const usageStore = tx.objectStore(USAGE);
+      pendingTouches.delete(id);
+      if (pendingTouches.size > 0) flushPendingTouches(usageStore, pendingTouches);
+      usageStore.put({ key: id, version, bytes, at: Date.now() } satisfies CacheUsage);
       writes += 1;
       if (writes % WORLD_GEN_CACHE.TRIM_EVERY_WRITES === 0)
         void trim(db, version).catch(() => undefined);

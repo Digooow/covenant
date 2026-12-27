@@ -8,8 +8,10 @@ import type { FocusPoint } from './world-scenery-focus';
 import type { PackedScenery } from './world-scenery-pack.model';
 import { WorkerBusyWindow } from './world-worker-metrics.util';
 
-const LARGE_PC_MIN_CORES = 8;
-const MAX_BATCH_WORKERS = 2;
+const MAX_BATCH_WORKERS = 4;
+const MEDIUM_BATCH_CORES = 8;
+const LARGE_BATCH_CORES = 12;
+const XLARGE_BATCH_CORES = 16;
 
 export interface SceneryBatchJobRequest {
   readonly regionKey: string;
@@ -64,8 +66,10 @@ interface BatchPoolState {
 
 export function resolveSceneryBatchWorkerCount(cores?: number | null): number {
   const available = cores ?? globalThis.navigator?.hardwareConcurrency ?? 2;
-  if (!Number.isFinite(available) || available < LARGE_PC_MIN_CORES) return 1;
-  return MAX_BATCH_WORKERS;
+  if (!Number.isFinite(available) || available < MEDIUM_BATCH_CORES) return 1;
+  if (available >= XLARGE_BATCH_CORES) return MAX_BATCH_WORKERS;
+  if (available >= LARGE_BATCH_CORES) return 3;
+  return 2;
 }
 
 const defaultBatchWorkerFactory: SceneryBatchWorkerFactory = () =>

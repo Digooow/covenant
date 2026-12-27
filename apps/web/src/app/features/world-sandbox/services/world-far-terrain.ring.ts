@@ -1,6 +1,5 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { WorldMapLayout } from '@covenant/shared';
 import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
@@ -19,13 +18,17 @@ import { type FarTerrainLevel, worldChunkSize } from './world-view-profile.model
 import type { WorldGenPool } from './world-gen.pool';
 import type { TerrainSurface } from './world-terrain-surface.model';
 import { createTerrainMesh } from './world-terrain-surface.mesh';
+import { type FarPrefetchHeading, FarTilePrefetchCache } from './world-far-terrain.prefetch';
 import {
   DirtyFarQueue,
+  type FarTileEntry,
+  type ReadyFarTile,
   RetiredFarTiles,
   type UnsettledFarTile,
-  unsettledFarTiles,
   diagnoseFarTiles,
   disposeFarTileMeshes,
+  hasMissingFarTile,
+  unsettledFarTiles,
 } from './world-far-terrain.retired';
 
 const FAR_PRIORITY_BASE = 200;
@@ -46,25 +49,11 @@ export interface FarRingDiagnostics {
   readonly error: string | null;
 }
 
-interface FarTileEntry {
-  readonly key: ChunkKey;
-  mesh: Mesh | null;
-  impostorMesh: Mesh | null;
-  cancelPending: (() => void) | null;
-  revision: number;
-}
-
-interface ReadyFarTile {
-  readonly id: string;
-  readonly revision: number;
-  readonly surface: TerrainSurface | null;
-  readonly impostors?: FarImpostorBatch | null;
-}
-
 export class FarTerrainRing {
   private readonly tiles = new Map<string, FarTileEntry>();
   private readonly dirty = new DirtyFarQueue();
   private readonly ready: ReadyFarTile[] = [];
+  private readonly prefetch = new FarTilePrefetchCache();
   /** Saíram do anel e seguem na tela até o anel de fora cobrir a área (world-far-terrain.release). */
   readonly retired = new RetiredFarTiles();
   /** Tiles que ganharam malha desde a última leitura: liberam os aposentados do anel de dentro. */
@@ -113,6 +102,24 @@ export class FarTerrainRing {
     return true;
   }
 
+  /** Checa sem alocar se existe algum ladrilho realmente sem malha (buraco visível). */
+  hasMissingMesh(): boolean {
+    return hasMissingFarTile(this.tiles, this.notCovering, this.dirty, this.ready);
+  }
+
+  prefetchAhead(heading: FarPrefetchHeading): void {
+    if (!this.center) return;
+    this.prefetch.prefetchAhead({
+      pool: this.context.pool,
+      layout: this.context.layout,
+      level: this.level,
+      center: this.center,
+      heading,
+      ringOrder: this.ringOrder,
+      isInRing: (id) => this.tiles.has(id),
+    });
+  }
+
   /** Tiles com malha velha ou faltando: sujos, no worker ou prontos para aplicar. */
   unsettledTiles(): readonly UnsettledFarTile[] {
     const waiting = new Set<string>(this.dirty.entries());
@@ -158,19 +165,26 @@ export class FarTerrainRing {
     }
     for (const [id, key] of wanted) {
       if (this.tiles.has(id)) continue;
-      this.nextRevision += 1;
-      this.tiles.set(id, {
-        key,
-        mesh: null,
-        impostorMesh: null,
-        cancelPending: null,
-        revision: this.nextRevision,
-      });
-      this.dirty.mark(id, false);
-      // Andando, o anel de fora só recorta a área quando a malha nova existir (swapTileMesh).
-      if (moving) this.notCovering.add(id);
-      else this.notify(key);
+      this.registerWantedTile(id, key, moving);
     }
+  }
+
+  private registerWantedTile(id: string, key: ChunkKey, moving: boolean): void {
+    const rev = (this.nextRevision += 1);
+    this.tiles.set(id, { key, mesh: null, impostorMesh: null, cancelPending: null, revision: rev });
+    const total = this.level.cells * this.level.cells;
+    const hit = this.prefetch.takeIfOpen(
+      id,
+      () => collectFarTileOpenCells(this.level, key, this.covered).openCount === total,
+    );
+    if (hit) {
+      this.ready.push({ id, revision: rev, surface: hit.surface, impostors: hit.impostors });
+    } else {
+      this.dirty.mark(id, false);
+    }
+    // Andando, o anel de fora só recorta a área quando a malha nova existir (swapTileMesh).
+    if (moving) this.notCovering.add(id);
+    else this.notify(key);
   }
 
   step(budget: number): { readonly applied: number; readonly durationMs: number } {
@@ -182,6 +196,7 @@ export class FarTerrainRing {
   }
 
   dispose(): void {
+    this.prefetch.dispose();
     this.retired.release();
     for (const tile of this.tiles.values()) {
       tile.cancelPending?.();
@@ -266,27 +281,17 @@ export class FarTerrainRing {
   } {
     if (this.dirty.size === 0 || budget <= 0) return { applied: 0, durationMs: 0 };
     let applied = 0;
+    const { context, level, covered } = this;
     const { durationMs } = measureWorldPerfSpan('world:far-tile-build', () => {
       for (const id of this.dirty.entries()) {
         if (applied >= budget) break;
         this.dirty.delete(id);
         const tile = this.tiles.get(id);
         if (!tile) continue;
-        const mask = collectFarTileOpenCells(this.level, tile.key, this.covered);
-        const surface = buildFarTerrainTile(
-          this.context.layout,
-          this.level,
-          tile.key,
-          this.covered,
-        );
+        const mask = collectFarTileOpenCells(level, tile.key, covered);
+        const surface = buildFarTerrainTile(context.layout, level, tile.key, covered);
         const impostors = surface
-          ? buildFarImpostors(
-              this.context.layout,
-              this.level,
-              tile.key,
-              mask.openMask,
-              surface.positions,
-            )
+          ? buildFarImpostors(context.layout, level, tile.key, mask.openMask, surface.positions)
           : null;
         this.swapTileMesh(tile, id, surface, impostors);
         applied += 1;
@@ -302,14 +307,10 @@ export class FarTerrainRing {
     impostors?: FarImpostorBatch | null,
   ): void {
     const previous = tile.mesh;
+    const { scene, material } = this.context;
+    const name = `world-far-${this.level.tileChunks}-${id}`;
     tile.mesh = surface
-      ? createTerrainMesh(
-          this.context.scene,
-          `world-far-${this.level.tileChunks}-${id}`,
-          surface,
-          this.context.material,
-          this.curvaturePadM,
-        )
+      ? createTerrainMesh(scene, name, surface, material, this.curvaturePadM)
       : null;
     previous?.dispose();
     if (tile.mesh) this.appliedKeys.push(tile.key);

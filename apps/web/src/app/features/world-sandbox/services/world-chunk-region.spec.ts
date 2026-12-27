@@ -124,4 +124,29 @@ describe('world chunk region', () => {
     expect(again.map(chunkId)).toContain(chunkId(entry.key));
     expect(state.prefetch.pending.size).toBe(WORLD_REGION.MAX_IN_FLIGHT);
   });
+
+  it('scales parallel region requests when idle with many workers and throttles back under urgent load', () => {
+    const { state, pool, queued } = setup();
+    const idlePool = {
+      ...pool,
+      workerCount: () => 10,
+      queuedJobs: () => 0,
+    } as unknown as WorldGenPool;
+    (state as { far?: { isSettled: () => boolean } }).far = { isSettled: () => true };
+
+    syncRegion(state, { cx: 0, cz: 0 }, idlePool);
+    expect(queued).toHaveLength(WORLD_REGION.MAX_IDLE_IN_FLIGHT);
+
+    // Trabalho urgente ativo: recua imediatamente para MAX_IN_FLIGHT ao repor a fila.
+    state.pending.set('0:0', () => undefined);
+    queued[0]?.onDone(RESULT);
+    expect(state.prefetch.pending.size).toBe(WORLD_REGION.MAX_IDLE_IN_FLIGHT - 1);
+    expect(queued).toHaveLength(WORLD_REGION.MAX_IDLE_IN_FLIGHT);
+
+    // Terreno distante não assentado também mantém o teto em 1.
+    state.pending.clear();
+    (state as { far?: { isSettled: () => boolean } }).far = { isSettled: () => false };
+    queued[1]?.onDone(RESULT);
+    expect(queued).toHaveLength(WORLD_REGION.MAX_IDLE_IN_FLIGHT);
+  });
 });

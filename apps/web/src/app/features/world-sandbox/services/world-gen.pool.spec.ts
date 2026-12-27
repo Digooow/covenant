@@ -54,14 +54,15 @@ class CrashingWorker extends FakeWorker {
 }
 
 describe('World generation worker pool', () => {
-  it('scales worker count up to 10 on large PCs while keeping headroom for main thread and GPU', () => {
+  it('scales worker count up to 12 on large PCs while keeping headroom for main thread and GPU', () => {
     expect(resolveWorldGenWorkerCount(1)).toBe(1);
     expect(resolveWorldGenWorkerCount(2)).toBe(1);
     expect(resolveWorldGenWorkerCount(4)).toBe(3);
-    expect(resolveWorldGenWorkerCount(8)).toBe(4);
+    expect(resolveWorldGenWorkerCount(8)).toBe(6);
+    expect(resolveWorldGenWorkerCount(10)).toBe(6);
     expect(resolveWorldGenWorkerCount(12)).toBe(8);
-    expect(resolveWorldGenWorkerCount(16)).toBe(10);
-    expect(resolveWorldGenWorkerCount(32)).toBe(10);
+    expect(resolveWorldGenWorkerCount(16)).toBe(12);
+    expect(resolveWorldGenWorkerCount(32)).toBe(12);
   });
 
   it('produces transferable typed buffers for chunk, farTile and grassTile jobs', () => {
@@ -99,6 +100,7 @@ describe('World generation worker pool', () => {
     }, 2);
 
     expect(pool.isActive()).toBe(true);
+    expect(pool.workerCount?.()).toBe(2);
     expect(workers).toHaveLength(2);
 
     const received: number[] = [];

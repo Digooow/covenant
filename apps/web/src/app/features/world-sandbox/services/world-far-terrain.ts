@@ -5,6 +5,7 @@ import type { WorldMapLayout } from '@covenant/shared';
 import type { ChunkKey } from './world-hex-chunk.model';
 import type { ChunkCoverage } from './world-far-terrain.model';
 import { type FarTerrainContext, FarTerrainRing } from './world-far-terrain.ring';
+import type { FarPrefetchHeading } from './world-far-terrain.prefetch';
 import { releaseRetiredFarTiles } from './world-far-terrain.release';
 import {
   createFarDebugMaterial,
@@ -16,9 +17,10 @@ import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
 
 const FAR_TILE_APPLIES_PER_FRAME = 1;
+const FAST_FLIGHT_FAR_TILE_APPLIES = 3;
 
 export interface WorldFarTerrain {
-  readonly follow: (center: ChunkKey, allowApply?: boolean) => void;
+  readonly follow: (center: ChunkKey, allowApply?: boolean, motion?: FarPrefetchHeading) => void;
   readonly markChunkChanged: (chunk: ChunkKey) => void;
   readonly tileCount: () => number;
   readonly lastRebuildMs: () => number;
@@ -68,10 +70,6 @@ function describeFarRings(scene: Scene, rings: readonly FarTerrainRing[]): strin
   return error ? `${parts.join(' ')} erro: ${error.slice(0, FAR_ERROR_CHARS)}` : parts.join(' ');
 }
 
-function hasMissingMesh(ring: FarTerrainRing): boolean {
-  return ring.unsettledTiles().some((tile) => !tile.hasMesh);
-}
-
 function stepFarRings(
   rings: readonly FarTerrainRing[],
   budget: number,
@@ -83,30 +81,26 @@ function stepFarRings(
     for (const ring of rings) ring.step(0);
     return { durationMs: 0, nextIndex: startIndex };
   }
-  const priority: number[] = [];
-  const deferred: number[] = [];
-  for (let offset = 0; offset < count; offset += 1) {
-    const index = (startIndex + offset) % count;
-    const ring = rings[index];
-    if (!ring) continue;
-    if (!ring.isSettled() && hasMissingMesh(ring)) priority.push(index);
-    else deferred.push(index);
-  }
   let remaining = budget;
   let durationMs = 0;
   let lastAppliedIndex = -1;
-  const runRing = (index: number): void => {
-    const ring = rings[index];
-    if (!ring) return;
-    const res = ring.step(remaining);
-    if (res.applied > 0) {
-      lastAppliedIndex = index;
-      remaining = Math.max(0, remaining - res.applied);
+  const runPass = (missingOnly: boolean): void => {
+    for (let offset = 0; offset < count; offset += 1) {
+      const index = (startIndex + offset) % count;
+      const ring = rings[index];
+      if (!ring) continue;
+      const missing = !ring.isSettled() && ring.hasMissingMesh();
+      if (missing !== missingOnly) continue;
+      const res = ring.step(remaining);
+      if (res.applied > 0) {
+        lastAppliedIndex = index;
+        remaining = Math.max(0, remaining - res.applied);
+      }
+      durationMs += res.durationMs;
     }
-    durationMs += res.durationMs;
   };
-  for (const index of priority) runRing(index);
-  for (const index of deferred) runRing(index);
+  runPass(true);
+  runPass(false);
   const nextIndex =
     lastAppliedIndex >= 0 ? (lastAppliedIndex + 1) % count : (startIndex + 1) % count;
   return { durationMs, nextIndex };
@@ -144,13 +138,19 @@ export function createWorldFarTerrain(
   let lastRebuildDurationMs = 0;
   let nextRingIndex = 0;
   return {
-    follow: (center, allowApply = true) => {
+    follow: (center, allowApply = true, motion) => {
       for (const ring of rings) ring.follow(center);
-      const budget = allowApply ? maxAppliesPerFrame : 0;
+      const flightApplies = motion?.fastFlight
+        ? Math.max(maxAppliesPerFrame, FAST_FLIGHT_FAR_TILE_APPLIES)
+        : maxAppliesPerFrame;
+      const budget = allowApply ? flightApplies : 0;
       const { durationMs, nextIndex } = stepFarRings(rings, budget, nextRingIndex);
       nextRingIndex = nextIndex;
       if (durationMs > 0) lastRebuildDurationMs = durationMs;
       releaseRetiredFarTiles(rings);
+      if (motion && pool?.isActive()) {
+        for (const ring of rings) ring.prefetchAhead(motion);
+      }
     },
     markChunkChanged: (chunk) => rings[0]?.markChunkChanged(chunk),
     tileCount: () => rings.reduce((total, ring) => total + ring.count(), 0),

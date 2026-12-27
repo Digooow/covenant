@@ -1,4 +1,5 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { IDisposable, Scene } from '@babylonjs/core/scene';
 import { type WorldMapLayout, type WorldVector3, worldPeriod, wrapIndex } from '@covenant/shared';
 import { measureWorldPerfSpan } from '../../../core/engine-ports/world-perf.port';
@@ -15,6 +16,7 @@ export {
   recordChunkBuild,
   updateHeading,
 } from './world-chunk-schedule.model';
+import type { TerrainMeshPool } from './world-terrain-mesh.pool';
 import { createTerrainMesh } from './world-terrain-surface.mesh';
 import { withBorderSkirts } from './world-far-terrain.model';
 import { type ChunkKey, chunkId } from './world-hex-chunk.model';
@@ -50,6 +52,7 @@ export interface StreamerContext {
   readonly scene: Scene;
   readonly layout: WorldMapLayout;
   readonly material: StandardMaterial;
+  readonly terrainPool?: TerrainMeshPool;
   readonly templates: SceneryTemplates;
   readonly cast: ShadowCaster;
   readonly removeShadow?: ShadowRemover;
@@ -62,6 +65,7 @@ export interface StreamerContext {
 export interface LoadedChunk {
   readonly key: ChunkKey;
   readonly ground: readonly IDisposable[];
+  readonly terrainMesh?: Mesh;
   readonly heightField: ChunkHeightField;
   readonly packed: PackedScenery;
   solidPlacements?: readonly SceneryPlacement[];
@@ -127,12 +131,10 @@ export function assembleChunkOnMainThread(
 ): { readonly chunk: LoadedChunk; readonly totalMs: number; readonly colliderMs: number } {
   let colliderMs = 0;
   const { result: chunk, durationMs: totalMs } = measureWorldPerfSpan('world:chunk-build', () => {
-    const mesh = createTerrainMesh(
-      context.scene,
-      `world-chunk-${payload.id}`,
-      payload.surface,
-      context.material,
-    );
+    const meshName = `world-chunk-${payload.id}`;
+    const mesh = context.terrainPool
+      ? context.terrainPool.acquire(meshName, payload.surface)
+      : createTerrainMesh(context.scene, meshName, payload.surface, context.material);
     mesh.receiveShadows = true;
     const plazaOrigin = plazaOriginFor(context, payload.key);
     const plaza = plazaOrigin
@@ -148,7 +150,8 @@ export function assembleChunkOnMainThread(
     if (attached) colliderMs = attached.colliderMs;
     return {
       key: payload.key,
-      ground: [...plaza, mesh],
+      ground: context.terrainPool ? plaza : [...plaza, mesh],
+      ...(context.terrainPool ? { terrainMesh: mesh } : {}),
       heightField: payload.heightField,
       packed,
       solidPlacements: solids,
@@ -172,10 +175,15 @@ export function releaseChunk(
   id: string,
   chunk: LoadedChunk,
   physicsClient?: WorldPhysicsClient,
+  terrainPool?: TerrainMeshPool,
 ): void {
   physicsClient?.removeChunk(id);
   for (const part of chunk.colliders) part.dispose();
   batcher.removeChunk(id);
+  if (chunk.terrainMesh) {
+    if (terrainPool) terrainPool.release(chunk.terrainMesh);
+    else chunk.terrainMesh.dispose();
+  }
   for (const part of chunk.ground) part.dispose();
 }
 
@@ -193,17 +201,14 @@ function updateChunkNear(
   if (shouldBeNear !== chunk.nearActive) opts.batcher.setChunkNear(id, shouldBeNear);
   for (const part of chunk.colliders) part.dispose();
   if (!shouldBeNear) {
-    chunk.colliders = [];
-    chunk.nearActive = false;
-    chunk.hasSceneryColliders = false;
+    Object.assign(chunk, { colliders: [], nearActive: false, hasSceneryColliders: false });
     return;
   }
-  const solids = solidPlacementsOf(chunk);
   const attached = attachChunkColliders(
     opts.context,
     chunk.key,
     chunk.heightField,
-    solids,
+    solidPlacementsOf(chunk),
     opts.skipSceneryColliders,
   );
   chunk.colliders = attached.colliders;
@@ -237,6 +242,7 @@ export function unloadDistantChunks(opts: {
   readonly batcher: WorldSceneryBatcher;
   readonly onFarChanged: (key: ChunkKey) => void;
   readonly physicsClient?: WorldPhysicsClient;
+  readonly terrainPool?: TerrainMeshPool;
   readonly center: ChunkKey;
   readonly limitChunks: number;
   readonly maxUnloads?: number;
@@ -246,7 +252,7 @@ export function unloadDistantChunks(opts: {
   for (const [id, chunk] of opts.loaded) {
     if (unloaded >= maxUnloads) break;
     if (!isFarFrom(opts.center, chunk.key, opts.limitChunks)) continue;
-    releaseChunk(opts.batcher, id, chunk, opts.physicsClient);
+    releaseChunk(opts.batcher, id, chunk, opts.physicsClient, opts.terrainPool);
     opts.loaded.delete(id);
     opts.onFarChanged(chunk.key);
     unloaded += 1;

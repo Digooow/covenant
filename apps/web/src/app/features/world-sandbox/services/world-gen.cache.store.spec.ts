@@ -119,4 +119,53 @@ describe('world gen cache store', () => {
     expect(transaction).toHaveBeenCalledWith(['payloads', 'usage'], 'readwrite');
     expect(put).toHaveBeenCalledTimes(2);
   });
+
+  it('batches read hit usage touches and flushes them inside the next write transaction', async () => {
+    const put = vi.fn();
+    const get = vi.fn(() => {
+      const req: Partial<IDBRequest> = {
+        result: { value: { id: 1, kind: 'error', durationMs: 0, message: 'ok' }, bytes: 24 },
+      };
+      queueMicrotask(() => req.onsuccess?.call(req as IDBRequest, new Event('success')));
+      return req;
+    });
+    const transaction = vi.fn<
+      (
+        storeNames: string | string[],
+        mode?: IDBTransactionMode,
+      ) => {
+        objectStore: () => { put: typeof put; get: typeof get; getAll: ReturnType<typeof vi.fn> };
+      }
+    >(() => ({
+      objectStore: () => ({ put, get, getAll: vi.fn() }),
+    }));
+    const fakeDb = {
+      transaction,
+      objectStoreNames: { contains: () => true },
+    } as unknown as IDBDatabase;
+    const factory = {
+      open: () => {
+        const req: Partial<IDBOpenDBRequest> & { result?: IDBDatabase } = { result: fakeDb };
+        queueMicrotask(() => req.onsuccess?.call(req as IDBOpenDBRequest, new Event('success')));
+        return req as IDBOpenDBRequest;
+      },
+    } as unknown as IDBFactory;
+
+    const store = await openWorldGenCacheStore('v1', factory);
+    transaction.mockClear();
+
+    await store?.read('chunk|test|0,0');
+    await store?.read('chunk|test|1,0');
+    // Apenas transações readonly para leitura; nenhuma readwrite de touch aberta ainda.
+    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(transaction.mock.calls.every((call) => call[1] === 'readonly')).toBe(true);
+    expect(put).not.toHaveBeenCalled();
+
+    transaction.mockClear();
+    store?.write('chunk|test|2,0', { id: 2, kind: 'error', durationMs: 0, message: 'x' }, 12);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(transaction).toHaveBeenCalledWith(['payloads', 'usage'], 'readwrite');
+    // 2 touches pendentes + payload + usage da própria escrita.
+    expect(put).toHaveBeenCalledTimes(4);
+  });
 });

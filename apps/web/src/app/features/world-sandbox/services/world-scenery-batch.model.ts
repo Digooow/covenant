@@ -19,6 +19,7 @@ import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 const { treeShape: TREE_SHAPE, rockShape: ROCK_SHAPE } = shapesData;
 
 export const SHADOW_CASTER_RADIUS_M = 60;
+const SHADOW_CASTER_RADIUS_SQ = SHADOW_CASTER_RADIUS_M * SHADOW_CASTER_RADIUS_M;
 export const SHADOW_ALTITUDE_MAX_M = 70;
 
 export const NATURE_SHADOW_KINDS: ReadonlySet<SceneryKind> = new Set([
@@ -36,7 +37,9 @@ export function shouldCastShadowProxy(
 ): boolean {
   if (!NATURE_SHADOW_KINDS.has(placement.kind)) return false;
   if (!focus) return true;
-  if (Math.hypot(placement.x - focus.x, placement.z - focus.z) > SHADOW_CASTER_RADIUS_M) {
+  const dx = placement.x - focus.x;
+  const dz = placement.z - focus.z;
+  if (dx * dx + dz * dz > SHADOW_CASTER_RADIUS_SQ) {
     return false;
   }
   return focus.y === undefined || Math.abs(focus.y - placement.y) <= SHADOW_ALTITUDE_MAX_M;

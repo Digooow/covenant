@@ -116,8 +116,8 @@ export interface StreamerState {
   readonly wantedAround: (center: ChunkKey) => readonly ChunkKey[];
   /** Última cobertura enviada aos cartazes do horizonte (versão do lote e pedaço do herói). */
   readonly realCoverage: { version: number; cx: number; cz: number };
-  /** Chave do último `syncOneChunkNearState` concluído (evita varrer `loaded` todo quadro). */
-  nearSyncKey?: string;
+  /** Estado do último `syncOneChunkNearState` concluído (evita alocar string e varrer `loaded`). */
+  nearSync?: { cx: number; cz: number; skip: boolean; loaded: number };
   /** Pedaços gerados antes da hora no voo rápido (pedidos e resultados guardados). */
   readonly prefetch: ChunkPrefetch;
 }

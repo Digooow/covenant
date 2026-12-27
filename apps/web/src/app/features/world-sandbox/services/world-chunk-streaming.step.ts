@@ -9,7 +9,8 @@ import {
   unloadDistantChunks,
   updateHeading,
 } from './world-chunk-assembly';
-import { prefetchAhead, takePrefetched } from './world-chunk-prefetch';
+import { releaseDueRetries } from './world-chunk-schedule.model';
+import { WORLD_PREFETCH, prefetchAhead, takePrefetched } from './world-chunk-prefetch';
 import { syncRegion } from './world-chunk-region';
 import {
   type StreamerState,
@@ -21,19 +22,23 @@ import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
 
 const MS_PER_SECOND = 1_000;
 const WORKER_ECONOMY_LIMIT = 4;
-const WORKER_BURST_LIMIT = 10;
-const WORKER_BURST_QUEUE_THRESHOLD = 16;
+const WORKER_PREFETCH_LIMIT = 6;
+const WORKER_BURST_LIMIT = 12;
+const WORKER_BURST_QUEUE_THRESHOLD = 8;
 
-function syncWorkerConcurrency(
-  state: StreamerState,
-  pool: WorldGenPool,
-  fastFlight: boolean,
-): void {
-  const needsBurst =
+function syncWorkerConcurrency(state: StreamerState, pool: WorldGenPool, flying: boolean): void {
+  const queued = pool.queuedJobs();
+  const burst =
     state.loaded.size < WORLD_STREAMING.WARMUP_CHUNKS ||
-    fastFlight ||
-    pool.queuedJobs() > WORKER_BURST_QUEUE_THRESHOLD;
-  pool.setMaxActiveWorkers?.(needsBurst ? WORKER_BURST_LIMIT : WORKER_ECONOMY_LIMIT);
+    flying ||
+    queued > WORKER_BURST_QUEUE_THRESHOLD;
+  if (burst) {
+    pool.setMaxActiveWorkers?.(WORKER_BURST_LIMIT);
+    return;
+  }
+  pool.setMaxActiveWorkers?.(
+    state.prefetch.pending.size > 0 || queued > 0 ? WORKER_PREFETCH_LIMIT : WORKER_ECONOMY_LIMIT,
+  );
 }
 
 /** Tira o pedaço de `pending` e agenda nova tentativa depois da espera de falha. */
@@ -44,19 +49,6 @@ function markChunkFailed(state: StreamerState, id: string, reason: string): void
   console.warn(
     `[WorldChunkStreamer] Falha ao gerar o pedaço ${id} (${reason}); nova tentativa em ${retrySeconds} s.`,
   );
-}
-
-/** Libera para novo pedido os pedaços cuja espera após falha acabou; diz se liberou algum. */
-function releaseDueChunkRetries(state: StreamerState): boolean {
-  if (state.failedRetryAt.size === 0) return false;
-  const now = performance.now();
-  let released = false;
-  for (const [id, retryAt] of state.failedRetryAt) {
-    if (now < retryAt) continue;
-    state.failedRetryAt.delete(id);
-    released = true;
-  }
-  return released;
 }
 
 export function enqueueWantedChunks(
@@ -153,14 +145,15 @@ function applyChunkStep(
   flags: {
     readonly retryDue: boolean;
     readonly prefetch: boolean;
+    readonly flying: boolean;
     readonly fastFlight: boolean;
     readonly speedMps: number;
   },
 ): boolean {
   if (state.pool?.isActive()) {
-    syncWorkerConcurrency(state, state.pool, flags.fastFlight);
+    syncWorkerConcurrency(state, state.pool, flags.flying);
     enqueueWantedChunks(state, center, state.pool, flags.retryDue);
-    if (flags.prefetch) prefetchAhead(state, center, state.pool, flags.speedMps);
+    if (flags.prefetch) prefetchAhead(state, center, state.pool, flags.speedMps, flags.flying);
     return applyPooledChunks(state, center, startedAt, flags.fastFlight);
   }
   for (const key of state.wantedAround(center)) {
@@ -209,18 +202,28 @@ function canSkipFrame(state: StreamerState, center: ChunkKey): boolean {
   );
 }
 
+function isSameNearSync(
+  prev: StreamerState['nearSync'],
+  center: ChunkKey,
+  skip: boolean,
+  loaded: number,
+): boolean {
+  return (
+    prev?.cx === center.cx && prev.cz === center.cz && prev.skip === skip && prev.loaded === loaded
+  );
+}
+
 function syncNearStateIfNeeded(
   state: StreamerState,
   center: ChunkKey,
   didHeavyWork: boolean,
-  skipSceneryColliders: boolean,
+  skip: boolean,
 ): boolean {
   if (didHeavyWork) {
-    state.nearSyncKey = undefined;
+    state.nearSync = undefined;
     return true;
   }
-  const nearKey = `${center.cx}:${center.cz}:${skipSceneryColliders ? 1 : 0}:${state.loaded.size}`;
-  if (state.nearSyncKey === nearKey) return false;
+  if (isSameNearSync(state.nearSync, center, skip, state.loaded.size)) return false;
   const changed = syncOneChunkNearState({
     context: state.context,
     batcher: state.batcher,
@@ -228,9 +231,9 @@ function syncNearStateIfNeeded(
     perf: state.perf,
     center,
     activeRadiusChunks: WORLD_STREAMING.ACTIVE_PHYSICS_RADIUS_CHUNKS,
-    skipSceneryColliders,
+    skipSceneryColliders: skip,
   });
-  if (!changed) state.nearSyncKey = nearKey;
+  if (!changed) state.nearSync = { cx: center.cx, cz: center.cz, skip, loaded: state.loaded.size };
   return changed;
 }
 
@@ -240,8 +243,9 @@ function resolveStreamingBudget(motion: WorldFollowMotion | undefined, skipColli
   const fastFlight = isFlying && speedMps >= WORLD_STREAMING.FAST_FLIGHT_SPEED_MPS;
   return {
     speedMps,
+    flying: isFlying,
     fastFlight,
-    prefetch: isFlying || skipColliders,
+    prefetch: isFlying || skipColliders || speedMps >= WORLD_PREFETCH.GROUND_FAST_SPEED_MPS,
     frameBudgetMs: fastFlight
       ? WORLD_STREAMING.FAST_FLIGHT_FRAME_BUDGET_MS
       : WORLD_STREAMING.FRAME_BUDGET_MS,
@@ -262,7 +266,7 @@ export function syncChunksAround(
   const center = chunkKeyAt(state.context.layout, x, z);
   const budget = resolveStreamingBudget(motion, skipSceneryColliders);
   state.batcher.setFocus(x, z, budget.fastFlight, motion?.focusY);
-  const retryDue = releaseDueChunkRetries(state);
+  const retryDue = releaseDueRetries(state.failedRetryAt);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();
   let didHeavyWork = applyChunkStep(state, center, startedAt, { retryDue, ...budget });
@@ -272,6 +276,7 @@ export function syncChunksAround(
     batcher: state.batcher,
     onFarChanged: (key) => state.far.markChunkChanged(key),
     physicsClient: state.context.physicsClient,
+    terrainPool: state.context.terrainPool,
     center,
     limitChunks: state.viewRadiusChunks + WORLD_STREAMING.UNLOAD_MARGIN_CHUNKS,
     maxUnloads: state.pool?.isActive() ? budget.maxUnloads : Number.POSITIVE_INFINITY,
@@ -286,7 +291,11 @@ export function syncChunksAround(
       : 0;
   syncRealCoverage(state, center);
   const quiet = !didHeavyWork && flushed === 0;
-  state.far.follow(center, quiet || hasBudget());
+  state.far.follow(center, quiet || hasBudget(), {
+    headingX: state.headingX,
+    headingZ: state.headingZ,
+    fastFlight: budget.fastFlight,
+  });
   state.idleCenter = quiet ? center : null;
   // Depois do trabalho do quadro: só pede (na troca de pedaço) o que falta da região guardada.
   if (state.pool?.isActive()) syncRegion(state, center, state.pool);

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -8,6 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PLATFORM_MODULES, type PlatformModuleMeta } from '@covenant/shared';
+import { WorldIdlePreloaderService } from '../../core/services/world-idle-preloader.service';
 import { ActiveCharacterStore } from '../../core/stores/active-character.store';
 import { AuthStore } from '../../core/stores/auth.store';
 import { SystemStatusStore } from '../../core/stores/system-status.store';
@@ -36,6 +38,8 @@ export class HomeHubComponent {
   readonly roster = inject(ActiveCharacterStore);
   readonly systemStatus = inject(SystemStatusStore);
   readonly ticker = inject(WorldTickerStore);
+  private readonly worldPreloader = inject(WorldIdlePreloaderService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly modules = PLATFORM_MODULES;
 
   readonly recentEvents = computed(() => this.ticker.events().slice(0, MAX_HUB_EVENTS));
@@ -62,6 +66,8 @@ export class HomeHubComponent {
         untracked(() => this.roster.ensureLoaded());
       }
     });
+    this.worldPreloader.schedule();
+    this.destroyRef.onDestroy(() => this.worldPreloader.cancel());
   }
 
   moduleIconSrc(id: PlatformModuleMeta['id']): string {

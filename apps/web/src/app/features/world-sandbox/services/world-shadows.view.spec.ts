@@ -6,6 +6,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  FAST_FLIGHT_SHADOW_REFRESH_FRAMES,
+  FAST_FLIGHT_SHADOW_SPEED_MPS,
   SHADOW_HIGH_ALTITUDE_SKIP_M,
   WORLD_SHADOW_RULES,
   createWorldShadows,
@@ -92,5 +94,26 @@ describe('createWorldShadows', () => {
 
     shadows.follow(20, 10, 20, 10);
     expect(resetSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('throttles low-altitude shadow refreshes during fast flight while keeping walk speed immediate', () => {
+    const { sun, shadows } = setup('ultra');
+    const shadowMap = sun.getShadowGenerator()?.getShadowMap();
+    if (!shadowMap) throw new Error('Shadow map missing');
+    const resetSpy = vi.spyOn(shadowMap, 'resetRefreshCounter');
+
+    shadows.follow(0, 10, 0, 10, FAST_FLIGHT_SHADOW_SPEED_MPS + 38);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+
+    for (let i = 1; i < FAST_FLIGHT_SHADOW_REFRESH_FRAMES; i += 1) {
+      shadows.follow(i * 10, 10, 0, 10, FAST_FLIGHT_SHADOW_SPEED_MPS + 38);
+      expect(resetSpy).toHaveBeenCalledTimes(1);
+    }
+    shadows.follow(50, 10, 0, 10, FAST_FLIGHT_SHADOW_SPEED_MPS + 38);
+    expect(resetSpy).toHaveBeenCalledTimes(2);
+
+    // Caminhada normal: snap novo continua atualizando imediatamente.
+    shadows.follow(70, 10, 0, 10, 6);
+    expect(resetSpy).toHaveBeenCalledTimes(3);
   });
 });

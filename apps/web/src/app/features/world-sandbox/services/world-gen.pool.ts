@@ -25,11 +25,14 @@ export type {
 } from './world-gen.protocol';
 
 /**
- * Teto de workers em modo burst (MEL-92): em PCs grandes libera até 10 núcleos no
- * carregamento/voo rápido e reduz para econômico (4 ativos) na caminhada calma.
+ * Teto de workers em modo burst (MEL-107): em PCs grandes libera até 12 núcleos no
+ * carregamento/voo rápido e reduz para econômico (4) ou prefetch (6) na caminhada.
  */
-const MAX_WORKERS = 10;
-/** Até 11 núcleos, o teto antigo: a thread principal e a GPU do navegador seguem com folga. */
+const MAX_WORKERS = 12;
+/** PCs intermediários (8–11 núcleos): até 6 workers mantendo margem para main/GPU. */
+const MEDIUM_PC_CORES = 8;
+const MAX_WORKERS_MEDIUM_PC = 6;
+/** Até 7 núcleos: teto conservador para manter a thread principal e a GPU com folga. */
 const MAX_WORKERS_SMALL_PC = 4;
 const LARGE_PC_CORES = 12;
 /** Núcleos deixados livres num PC grande (thread principal, GPU, áudio e sistema). */
@@ -50,6 +53,7 @@ export function resolveWorldGenWorkerCount(cores?: number | null): number {
   if (!Number.isFinite(available) || available <= 1) return 1;
   const whole = Math.floor(available);
   if (whole >= LARGE_PC_CORES) return Math.min(whole - LARGE_PC_RESERVED_CORES, MAX_WORKERS);
+  if (whole >= MEDIUM_PC_CORES) return Math.min(whole - 2, MAX_WORKERS_MEDIUM_PC);
   return Math.max(1, Math.min(whole - 1, MAX_WORKERS_SMALL_PC));
 }
 
@@ -202,6 +206,7 @@ function buildPoolHandle(state: PoolHandleState): WorldGenPool {
   };
   return {
     isActive: () => !state.disposed && state.slots.length > 0,
+    workerCount: () => state.slots.length,
     workerStats: () => {
       const now = performance.now();
       return state.slots.map((slot) => ({ id: slot.id, busyMs: slot.busy.busyMs(now) }));

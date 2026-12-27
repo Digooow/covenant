@@ -1,6 +1,8 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { ChunkKey } from './world-hex-chunk.model';
+import type { FarImpostorBatch } from './world-far-terrain.model';
+import type { TerrainSurface } from './world-terrain-surface.model';
 
 /**
  * Tiles que saíram do anel e ainda ficam na tela, no máximo (os mais antigos saem primeiro). Eram 96
@@ -15,6 +17,21 @@ const RETIRED_MAX_AGE_MS = 3000;
 export interface FarTileMeshes {
   readonly mesh: Mesh | null;
   readonly impostorMesh: Mesh | null;
+}
+
+export interface FarTileEntry {
+  readonly key: ChunkKey;
+  mesh: Mesh | null;
+  impostorMesh: Mesh | null;
+  cancelPending: (() => void) | null;
+  revision: number;
+}
+
+export interface ReadyFarTile {
+  readonly id: string;
+  readonly revision: number;
+  readonly surface: TerrainSurface | null;
+  readonly impostors?: FarImpostorBatch | null;
 }
 
 export interface RetiredFarTile extends FarTileMeshes {
@@ -168,6 +185,10 @@ export class DirtyFarQueue {
     this.readyAt.delete(id);
   }
 
+  has(id: string): boolean {
+    return this.dirty.has(id);
+  }
+
   clear(): void {
     this.dirty.clear();
     this.readyAt.clear();
@@ -180,4 +201,18 @@ export class DirtyFarQueue {
   isDue(id: string, hasMesh: boolean, nowMs: number): boolean {
     return !hasMesh || (this.readyAt.get(id) ?? 0) <= nowMs;
   }
+}
+
+/** Checa sem alocar se algum ladrilho visível está realmente sem malha (buraco no chão). */
+export function hasMissingFarTile(
+  tiles: ReadonlyMap<string, FarTileEntry>,
+  notCovering: ReadonlySet<string>,
+  dirty: DirtyFarQueue,
+  ready: readonly ReadyFarTile[],
+): boolean {
+  for (const [id, tile] of tiles) {
+    if (tile.mesh || notCovering.has(id)) continue;
+    if (dirty.has(id) || tile.cancelPending || ready.some((item) => item.id === id)) return true;
+  }
+  return false;
 }

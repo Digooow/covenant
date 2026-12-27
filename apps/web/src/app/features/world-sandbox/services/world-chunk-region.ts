@@ -18,12 +18,35 @@ export const WORLD_REGION = {
   /** Resultados guardados além da região mais esta margem saem da memória. */
   KEEP_MARGIN_CHUNKS: 2,
   /**
-   * Pedidos da região nos workers ao mesmo tempo. Com todos ocupados pela região,
-   * o pedaço que entrava na vista esperava um worker livre e a tela de carregamento
-   * abria a cada poucos segundos andando; assim sobram workers para o que é urgente.
+   * Pedidos da região nos workers ao mesmo tempo sob carga. Com todos ocupados pela região,
+   * o pedaço que entrava na vista esperava um worker livre; assim sobram workers para o urgente.
    */
   MAX_IN_FLIGHT: 1,
+  /**
+   * Pedidos paralelos quando não há trabalho urgente (sem chunks pendentes, terreno distante
+   * assentado e fila rasa) e o pool tem workers ociosos disponíveis.
+   */
+  MAX_IDLE_IN_FLIGHT: 4,
 } as const;
+
+const IDLE_QUEUE_THRESHOLD = 4;
+const MIN_WORKERS_FOR_PARALLEL_REGION = 3;
+
+function resolveRegionInFlightLimit(state: StreamerState, pool: WorldGenPool): number {
+  if (
+    state.pending.size > 0 ||
+    state.far?.isSettled?.() === false ||
+    (pool.queuedJobs?.() ?? 0) > IDLE_QUEUE_THRESHOLD
+  ) {
+    return WORLD_REGION.MAX_IN_FLIGHT;
+  }
+  const workers = pool.workerCount?.() ?? 0;
+  if (workers < MIN_WORKERS_FOR_PARALLEL_REGION) return WORLD_REGION.MAX_IN_FLIGHT;
+  return Math.min(
+    WORLD_REGION.MAX_IDLE_IN_FLIGHT,
+    Math.max(WORLD_REGION.MAX_IN_FLIGHT, Math.floor(workers / 2)),
+  );
+}
 
 function sameKey(a: ChunkKey | null, b: ChunkKey): boolean {
   return a !== null && a.cx === b.cx && a.cz === b.cz;
@@ -54,11 +77,12 @@ function regionInFlight(state: StreamerState): number {
   return count;
 }
 
-/** Manda para os workers o próximo da fila da região, sem passar do limite ao mesmo tempo. */
+/** Manda para os workers o próximo da fila da região, respeitando o limite dinâmico. */
 function pumpRegion(state: StreamerState, pool: WorldGenPool): void {
   const backlog = state.regionBacklog ?? [];
+  const limit = resolveRegionInFlightLimit(state, pool);
   let inFlight = regionInFlight(state);
-  while (inFlight < WORLD_REGION.MAX_IN_FLIGHT && backlog.length > 0) {
+  while (inFlight < limit && backlog.length > 0) {
     const key = backlog.shift();
     if (!key) break;
     const id = chunkId(key);

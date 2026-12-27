@@ -275,7 +275,14 @@ export function bindWorldFrameStep(
     parts.heroXray?.update(avatar.root, view.radius * Math.cos(view.beta));
     const { groundMs, altitudeAboveGroundM } = followGroundForFrame(ground, frame, flight);
     ground.syncSimulation?.(frame.position.x, frame.position.y, frame.position.z, logicStart);
-    shadows.follow(frame.position.x, frame.position.y, frame.position.z, altitudeAboveGroundM);
+    const speedMps = Math.hypot(frame.velocity.x, frame.velocity.z);
+    shadows.follow(
+      frame.position.x,
+      frame.position.y,
+      frame.position.z,
+      altitudeAboveGroundM,
+      speedMps,
+    );
     const nearby = exchangeWithPeers(
       sync,
       layout,

@@ -11,14 +11,22 @@ import { type ChunkKey, chunkId } from './world-hex-chunk.model';
  * de carregamento. Nada sai da tela: só muda quando o trabalho começa.
  */
 export const WORLD_PREFETCH = {
-  /** Quantos pedaços à frente fica o centro previsto. */
+  /** Quantos pedaços à frente fica o centro previsto em voo normal. */
   AHEAD_CHUNKS: 4,
   /** Alcance máximo do centro previsto em voo de alta velocidade. */
-  MAX_AHEAD_CHUNKS: 12,
+  MAX_AHEAD_CHUNKS: 14,
   /** Velocidade (m/s) para cada pedaço extra de antecipação à frente. */
   SPEED_PER_EXTRA_CHUNK_MPS: 40,
+  /** Velocidade no chão (m/s) a partir da qual ativa prefetch leve. */
+  GROUND_FAST_SPEED_MPS: 8,
+  /** Alcance base de antecipação em movimento rápido no chão. */
+  GROUND_AHEAD_CHUNKS: 3,
   /** Pedidos antecipados no worker ao mesmo tempo (o raio normal sempre vem antes na fila). */
   MAX_PENDING: 32,
+  /** Teto de pedidos antecipados em voo de alta velocidade. */
+  MAX_PENDING_FAST_FLIGHT: 48,
+  /** Produto escalar mínimo antes de replanejar o corredor no mesmo chunk (curva brusca). */
+  HEADING_REPLAN_DOT: 0.82,
   /** Folga de resultados guardados além da faixa na memória (os mais antigos saem primeiro). */
   CACHE_SLACK: 16,
   /** Prioridade bem atrás do raio normal, do terreno distante e da grama. */
@@ -47,10 +55,21 @@ export interface ChunkPrefetch {
   /** Gerados e guardados só no disco do navegador (longe demais para ficar na memória). */
   readonly onDisk: Map<string, ChunkKey>;
   lastCenter: ChunkKey | null;
+  lastHeadingX: number;
+  lastHeadingZ: number;
+  lastAheadChunks: number;
 }
 
 export function createChunkPrefetch(): ChunkPrefetch {
-  return { pending: new Map(), cached: new Map(), onDisk: new Map(), lastCenter: null };
+  return {
+    pending: new Map(),
+    cached: new Map(),
+    onDisk: new Map(),
+    lastCenter: null,
+    lastHeadingX: 0,
+    lastHeadingZ: 0,
+    lastAheadChunks: 0,
+  };
 }
 
 /** Tira o resultado guardado do pedaço, se houver (montado, ele sai da memória). */
@@ -94,6 +113,9 @@ export function cancelPrefetch(prefetch: ChunkPrefetch): void {
   prefetch.cached.clear();
   prefetch.onDisk.clear();
   prefetch.lastCenter = null;
+  prefetch.lastHeadingX = 0;
+  prefetch.lastHeadingZ = 0;
+  prefetch.lastAheadChunks = 0;
 }
 
 export function isKnown(state: StreamerState, id: string): boolean {
@@ -155,39 +177,101 @@ export function regionRadiusOf(state: Pick<StreamerState, 'viewRadiusChunks'>): 
   return state.viewRadiusChunks + extra;
 }
 
-/** Na troca de pedaço durante o voo, pede ao worker a faixa que vai entrar na frente. */
+const FAST_FLIGHT_PREFETCH_SPEED_MPS = 42;
+
+function resolveAheadChunks(speedMps: number, flying: boolean): number {
+  const extra = speedMps / WORLD_PREFETCH.SPEED_PER_EXTRA_CHUNK_MPS;
+  if (flying) {
+    return Math.min(
+      WORLD_PREFETCH.MAX_AHEAD_CHUNKS,
+      Math.max(WORLD_PREFETCH.AHEAD_CHUNKS, Math.round(WORLD_PREFETCH.AHEAD_CHUNKS + extra)),
+    );
+  }
+  return Math.min(
+    WORLD_PREFETCH.AHEAD_CHUNKS,
+    Math.max(2, Math.round(WORLD_PREFETCH.GROUND_AHEAD_CHUNKS + extra)),
+  );
+}
+
+/**
+ * Coleta um corredor contínuo do raio atual até `ahead` (sem deixar buraco intermediário
+ * em voo rápido ou em perfis com raio menor), além do entorno de `ahead`.
+ */
+function collectCorridorKeys(
+  state: StreamerState,
+  center: ChunkKey,
+  heading: { readonly x: number; readonly z: number },
+  aheadChunks: number,
+): ChunkKey[] {
+  const halfWidth = Math.min(state.viewRadiusChunks, 2);
+  const perpX = -heading.z;
+  const perpZ = heading.x;
+  const seen = new Set<string>();
+  const collected: ChunkKey[] = [];
+  const pushIfEntering = (key: ChunkKey): void => {
+    if (!isFarFrom(center, key, state.viewRadiusChunks)) return;
+    const id = chunkId(key);
+    if (seen.has(id) || isKnown(state, id)) return;
+    seen.add(id);
+    collected.push(key);
+  };
+  for (let step = 1; step <= aheadChunks; step += 1) {
+    const baseCx = center.cx + heading.x * step;
+    const baseCz = center.cz + heading.z * step;
+    for (let lateral = -halfWidth; lateral <= halfWidth; lateral += 1) {
+      pushIfEntering({
+        cx: Math.round(baseCx + perpX * lateral),
+        cz: Math.round(baseCz + perpZ * lateral),
+      });
+    }
+  }
+  const ahead = {
+    cx: center.cx + Math.round(heading.x * aheadChunks),
+    cz: center.cz + Math.round(heading.z * aheadChunks),
+  };
+  for (const key of state.wantedAround(ahead)) pushIfEntering(key);
+  return collected;
+}
+
+/** Na troca de pedaço, curva brusca ou aceleração, pede ao worker o corredor que vai entrar. */
 export function prefetchAhead(
   state: StreamerState,
   center: ChunkKey,
   pool: WorldGenPool,
   speedMps = 0,
+  flying = true,
 ): void {
   const { prefetch } = state;
-  if (prefetch.lastCenter?.cx === center.cx && prefetch.lastCenter.cz === center.cz) return;
-  prefetch.lastCenter = center;
-  const aheadChunks = Math.min(
-    WORLD_PREFETCH.MAX_AHEAD_CHUNKS,
-    Math.max(
-      WORLD_PREFETCH.AHEAD_CHUNKS,
-      Math.round(WORLD_PREFETCH.AHEAD_CHUNKS + speedMps / WORLD_PREFETCH.SPEED_PER_EXTRA_CHUNK_MPS),
-    ),
-  );
   const heading = { x: state.headingX, z: state.headingZ };
+  const aheadChunks = resolveAheadChunks(speedMps, flying);
+  const sameCenter = prefetch.lastCenter?.cx === center.cx && prefetch.lastCenter.cz === center.cz;
+  const headingDot = heading.x * prefetch.lastHeadingX + heading.z * prefetch.lastHeadingZ;
+  if (
+    sameCenter &&
+    headingDot >= WORLD_PREFETCH.HEADING_REPLAN_DOT &&
+    aheadChunks <= prefetch.lastAheadChunks
+  ) {
+    return;
+  }
+  prefetch.lastCenter = center;
+  prefetch.lastHeadingX = heading.x;
+  prefetch.lastHeadingZ = heading.z;
+  prefetch.lastAheadChunks = aheadChunks;
   const ahead = {
     cx: center.cx + Math.round(heading.x * aheadChunks),
     cz: center.cz + Math.round(heading.z * aheadChunks),
   };
   if (ahead.cx === center.cx && ahead.cz === center.cz) return;
   dropStalePrefetches(state, ahead, aheadChunks);
-  const entering = state
-    .wantedAround(ahead)
-    .filter(
-      (key) => isFarFrom(center, key, state.viewRadiusChunks) && !isKnown(state, chunkId(key)),
-    )
+  const maxPending =
+    flying && speedMps >= FAST_FLIGHT_PREFETCH_SPEED_MPS
+      ? WORLD_PREFETCH.MAX_PENDING_FAST_FLIGHT
+      : WORLD_PREFETCH.MAX_PENDING;
+  const entering = collectCorridorKeys(state, center, heading, aheadChunks)
     .map((key) => ({ key, priority: chunkPriority(center, key, heading) }))
     .sort((a, b) => a.priority - b.priority);
   for (const { key, priority } of entering) {
-    if (prefetch.pending.size >= WORLD_PREFETCH.MAX_PENDING) return;
+    if (prefetch.pending.size >= maxPending) return;
     const id = chunkId(key);
     const cancel = pool.enqueueChunk(
       state.context.layout.mapId,

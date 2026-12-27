@@ -9,6 +9,28 @@ import { TERRAIN_SPLAT_ATTRIBUTES } from './world-terrain-layers';
 import type { TerrainSurface } from './world-terrain-surface.model';
 
 const SPLAT_STRIDE = 4;
+const MIN_SCRATCH = new Vector3();
+const MAX_SCRATCH = new Vector3();
+
+export function applyTerrainSurfaceBounds(
+  mesh: Mesh,
+  surface: TerrainSurface,
+  curvaturePadM = 0,
+  reuseExisting = false,
+): void {
+  if (!surface.bounds) {
+    mesh.refreshBoundingInfo();
+    return;
+  }
+  const { min, max } = surface.bounds;
+  MIN_SCRATCH.set(min[0], min[1] - curvaturePadM, min[2]);
+  MAX_SCRATCH.set(max[0], max[1], max[2]);
+  if (reuseExisting) {
+    mesh.getBoundingInfo().reConstruct(MIN_SCRATCH, MAX_SCRATCH);
+    return;
+  }
+  mesh.setBoundingInfo(new BoundingInfo(MIN_SCRATCH.clone(), MAX_SCRATCH.clone()));
+}
 
 /** Monta a malha estática de um pedaço de terreno (perto ou longe) a partir da superfície gerada. */
 export function createTerrainMesh(
@@ -32,17 +54,7 @@ export function createTerrainMesh(
     const data = surface.splat[group];
     if (attribute && data) mesh.setVerticesData(attribute.name, data, false, SPLAT_STRIDE);
   }
-  if (surface.bounds) {
-    const { min, max } = surface.bounds;
-    mesh.setBoundingInfo(
-      new BoundingInfo(
-        new Vector3(min[0], min[1] - curvaturePadM, min[2]),
-        new Vector3(max[0], max[1], max[2]),
-      ),
-    );
-  } else {
-    mesh.refreshBoundingInfo();
-  }
+  applyTerrainSurfaceBounds(mesh, surface, curvaturePadM, false);
   mesh.material = material;
   mesh.receiveShadows = false;
   mesh.isPickable = false;

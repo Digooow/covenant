@@ -57,7 +57,7 @@ function setup(options: { readonly flushed?: number; readonly region?: boolean }
   };
   const state = {
     context: { layout } as StreamerContext,
-    pool: { isActive: () => true, enqueueChunk } as unknown as WorldGenPool,
+    pool: { isActive: () => true, queuedJobs: () => 0, enqueueChunk } as unknown as WorldGenPool,
     viewRadiusChunks: 1,
     batcher: batcher as unknown as WorldSceneryBatcher,
     loaded: new Map<string, LoadedChunk>(),
@@ -175,12 +175,20 @@ describe('world chunk streaming step', () => {
       const center = chunkKeyAt(layout, 0, 0);
       quiet.state.loaded.set(chunkId(center), loadedAt(center));
       syncChunksAround(quiet.state, 0, 0);
-      expect(quiet.far.follow).toHaveBeenCalledWith(center, true);
+      expect(quiet.far.follow).toHaveBeenCalledWith(center, true, {
+        headingX: 0,
+        headingZ: 1,
+        fastFlight: false,
+      });
 
       const busy = setup({ flushed: 1 });
       busy.state.loaded.set(chunkId(center), loadedAt(center));
       syncChunksAround(busy.state, 0, 0);
-      expect(busy.far.follow).toHaveBeenCalledWith(center, true);
+      expect(busy.far.follow).toHaveBeenCalledWith(center, true, {
+        headingX: 0,
+        headingZ: 1,
+        fastFlight: false,
+      });
     } finally {
       now.mockRestore();
     }

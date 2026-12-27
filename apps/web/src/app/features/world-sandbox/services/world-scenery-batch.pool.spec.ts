@@ -82,11 +82,12 @@ function simpleCatalog(): SceneryCatalogSnapshot {
 }
 
 describe('world-scenery-batch.pool', () => {
-  it('scales worker count from 1 on smaller machines to 2 on >=8 cores', () => {
+  it('scales worker count from 1 on smaller machines up to 4 on >=16 cores', () => {
     expect(resolveSceneryBatchWorkerCount(4)).toBe(1);
     expect(resolveSceneryBatchWorkerCount(7)).toBe(1);
     expect(resolveSceneryBatchWorkerCount(8)).toBe(2);
-    expect(resolveSceneryBatchWorkerCount(16)).toBe(2);
+    expect(resolveSceneryBatchWorkerCount(12)).toBe(3);
+    expect(resolveSceneryBatchWorkerCount(16)).toBe(4);
   });
 
   it('builds a region asynchronously and terminates all workers on dispose', async () => {

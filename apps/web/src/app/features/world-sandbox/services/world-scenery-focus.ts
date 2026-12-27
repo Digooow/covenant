@@ -121,18 +121,23 @@ export function expandTransformBucket(
 }
 
 export function boundsOfBuckets(buckets: Iterable<BucketBoundsLike>): RegionBounds | undefined {
-  let bounds: RegionBounds | undefined;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let found = false;
   for (const bucket of buckets) {
-    bounds = {
-      minX: Math.min(bounds?.minX ?? Infinity, bucket.minX),
-      maxX: Math.max(bounds?.maxX ?? -Infinity, bucket.maxX),
-      minY: Math.min(bounds?.minY ?? Infinity, bucket.minY),
-      maxY: Math.max(bounds?.maxY ?? -Infinity, bucket.maxY),
-      minZ: Math.min(bounds?.minZ ?? Infinity, bucket.minZ),
-      maxZ: Math.max(bounds?.maxZ ?? -Infinity, bucket.maxZ),
-    };
+    found = true;
+    if (bucket.minX < minX) minX = bucket.minX;
+    if (bucket.maxX > maxX) maxX = bucket.maxX;
+    if (bucket.minY < minY) minY = bucket.minY;
+    if (bucket.maxY > maxY) maxY = bucket.maxY;
+    if (bucket.minZ < minZ) minZ = bucket.minZ;
+    if (bucket.maxZ > maxZ) maxZ = bucket.maxZ;
   }
-  return bounds;
+  return found ? { minX, maxX, minY, maxY, minZ, maxZ } : undefined;
 }
 
 function distanceToBounds(bounds: RegionBounds, point: FocusPoint): number {
@@ -154,6 +159,26 @@ const EXTRA_SWAP_RANGES: readonly (readonly [number, number])[] = [
   [200, 216],
 ];
 
+const FULL_DETAIL_SWAP_RANGES: readonly (readonly [number, number])[] = [
+  [
+    FULL_DETAIL_TREE_DISTANCE_M.perto,
+    FULL_DETAIL_TREE_DISTANCE_M.perto + FULL_DETAIL_TREE_DISTANCE_M.band,
+  ],
+  [
+    FULL_DETAIL_TREE_DISTANCE_M.meio,
+    FULL_DETAIL_TREE_DISTANCE_M.meio + FULL_DETAIL_TREE_DISTANCE_M.band,
+  ],
+  [
+    FULL_DETAIL_SMALL_DISTANCE_M.perto,
+    FULL_DETAIL_SMALL_DISTANCE_M.perto + FULL_DETAIL_SMALL_DISTANCE_M.band,
+  ],
+  [
+    FULL_DETAIL_SMALL_DISTANCE_M.meio - FULL_DETAIL_SMALL_DISTANCE_M.cardBand / 2,
+    FULL_DETAIL_SMALL_DISTANCE_M.meio + FULL_DETAIL_SMALL_DISTANCE_M.cardBand / 2,
+  ],
+  ...EXTRA_SWAP_RANGES,
+];
+
 /**
  * Detalhe máximo: só a região que cruza uma faixa de troca de LOD, culling de
  * sub-bosque ou raio de sombra precisa ser remontada; as outras ficam iguais.
@@ -162,17 +187,9 @@ function straddlesFullDetailSwap(bounds: RegionBounds, point: FocusPoint): boole
   const { refocus } = FULL_DETAIL_TREE_DISTANCE_M;
   const nearest = distanceToBounds(bounds, point);
   const farthest = farthestInBounds(bounds, point);
-  const small = FULL_DETAIL_SMALL_DISTANCE_M;
-  const tree = FULL_DETAIL_TREE_DISTANCE_M;
-  // Cada troca vale de onde começa até onde termina (as plantas trocam espalhadas nessa faixa).
-  const swaps: readonly (readonly [number, number])[] = [
-    [tree.perto, tree.perto + tree.band],
-    [tree.meio, tree.meio + tree.band],
-    [small.perto, small.perto + small.band],
-    [small.meio - small.cardBand / 2, small.meio + small.cardBand / 2],
-    ...EXTRA_SWAP_RANGES,
-  ];
-  return swaps.some(([from, to]) => nearest <= to + refocus && farthest >= from - refocus);
+  return FULL_DETAIL_SWAP_RANGES.some(
+    ([from, to]) => nearest <= to + refocus && farthest >= from - refocus,
+  );
 }
 
 /** A região tem árvore que pode trocar de versão entre o foco antigo e o novo. */

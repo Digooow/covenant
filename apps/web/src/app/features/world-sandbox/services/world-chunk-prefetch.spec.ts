@@ -110,5 +110,31 @@ describe('world chunk prefetch', () => {
     const maxCz = Math.max(...queued.map((entry) => entry.key.cz));
     expect(maxCz).toBeGreaterThan(WORLD_PREFETCH.AHEAD_CHUNKS + 1);
     expect(maxCz).toBeLessThanOrEqual(WORLD_PREFETCH.MAX_AHEAD_CHUNKS + 1);
+    // Corredor contínuo sem buracos entre o raio atual (1) e o alvo distante.
+    const centerColumn = new Set(
+      queued.filter((entry) => entry.key.cx === 0).map((entry) => entry.key.cz),
+    );
+    expect(centerColumn.has(2)).toBe(true);
+    expect(centerColumn.has(3)).toBe(true);
+    expect(centerColumn.has(4)).toBe(true);
+  });
+
+  it('replans inside the same chunk on sharp heading turns and supports fast ground prefetch', () => {
+    const { state, pool, queued } = setup();
+    prefetchAhead(state, center, pool, 14, false);
+    expect(queued.length).toBeGreaterThan(0);
+    const initialCount = queued.length;
+    expect(queued.every((entry) => entry.key.cz > 1 && entry.key.cz <= 5)).toBe(true);
+    // Vira 90 graus no mesmo chunk: deve replanejar imediatamente para o novo rumo (+X).
+    state.headingX = 1;
+    state.headingZ = 0;
+    prefetchAhead(state, center, pool, 14, false);
+    expect(queued.length).toBeGreaterThan(initialCount);
+    expect(queued.some((entry) => entry.key.cx > 1)).toBe(true);
+    // Inverte para -Z: pedidos antigos ao norte (+Z) saem da fila.
+    state.headingX = 0;
+    state.headingZ = -1;
+    prefetchAhead(state, center, pool, 14, false);
+    expect(queued.some((entry) => entry.cancel.mock.calls.length > 0)).toBe(true);
   });
 });

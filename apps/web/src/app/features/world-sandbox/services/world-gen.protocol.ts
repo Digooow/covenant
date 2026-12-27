@@ -96,6 +96,7 @@ export type WorldGenWorkerFactory = () => Worker | null;
 
 export interface WorldGenPool {
   readonly isActive: () => boolean;
+  readonly workerCount?: () => number;
   readonly workerStats: () => readonly WorldGenWorkerStat[];
   /** Jobs esperando um worker livre (os cancelados saem da fila na hora). */
   readonly queuedJobs: () => number;

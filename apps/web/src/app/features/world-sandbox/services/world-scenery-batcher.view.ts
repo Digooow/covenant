@@ -254,7 +254,8 @@ export function createWorldSceneryBatcher(
     setChunk: (id, key, placements, near) => {
       const packed = isPackedScenery(placements) ? placements : packScenery(placements);
       setStoredChunk(state, id, key, packed, near);
-      state.batchPool?.upsertChunk(id, packed);
+      if (packed.count === 0) state.batchPool?.removeChunk(id);
+      else state.batchPool?.upsertChunk(id, packed);
     },
     setChunkNear: (id, near) => {
       const entry = state.chunks.get(id);

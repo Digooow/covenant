@@ -57,3 +57,18 @@ export function updateHeading(state: StreamerHeading, x: number, z: number): voi
     state.lastZ = z;
   }
 }
+
+/** Libera para novo pedido os pedaços cuja espera após falha acabou; diz se liberou algum. */
+export function releaseDueRetries(
+  failedRetryAt: Map<string, number>,
+  now = performance.now(),
+): boolean {
+  if (failedRetryAt.size === 0) return false;
+  let released = false;
+  for (const [id, retryAt] of failedRetryAt) {
+    if (now < retryAt) continue;
+    failedRetryAt.delete(id);
+    released = true;
+  }
+  return released;
+}

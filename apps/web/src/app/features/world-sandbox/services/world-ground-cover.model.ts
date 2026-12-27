@@ -71,7 +71,7 @@ export const GROUND_COVER_RULES = {
   SHORE_MARGIN_M: 0.2,
   FAR_WIDEN: 1,
   HORIZON_WIDEN: 1,
-  CROSSFADE_M: 14,
+  CROSSFADE_M: 28,
   FLOWERS_PER_M2: 2.8,
   SHAFT_FOREST_MIN: 0.8,
 } as const;
@@ -118,17 +118,17 @@ export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> 
 const FAR_REACH = { radiusM: 260, flowerShare: 0.32, horizonRadiusM: 560 } as const;
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.radiusM, 4.5, 12, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
-  balanced: farProfile([FAR_REACH.radiusM, 2.8, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
-  lite: farProfile([FAR_REACH.radiusM, 1.6, 8, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  ultra: farProfile([FAR_REACH.radiusM, 6.5, 12, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  balanced: farProfile([FAR_REACH.radiusM, 4.0, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  lite: farProfile([FAR_REACH.radiusM, 2.2, 8, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.horizonRadiusM, 1.2, 8, 0], 0, horizon),
-  balanced: farProfile([FAR_REACH.horizonRadiusM, 0.7, 6, 0], 0, horizon),
-  lite: farProfile([FAR_REACH.horizonRadiusM, 0.4, 5, 0], 0, horizon),
+  ultra: farProfile([FAR_REACH.horizonRadiusM, 2.6, 8, 0], 0, horizon),
+  balanced: farProfile([FAR_REACH.horizonRadiusM, 1.5, 6, 0], 0, horizon),
+  lite: farProfile([FAR_REACH.horizonRadiusM, 0.8, 5, 0], 0, horizon),
 };
 
 export interface GroundCover {

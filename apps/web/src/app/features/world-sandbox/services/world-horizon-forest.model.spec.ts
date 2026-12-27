@@ -120,25 +120,28 @@ describe('world-horizon-forest.model', () => {
     expect(forestData.fragmentShader.join('\n')).toContain('tex.a *= 1.0 + mip * 0.28;');
   }, 60_000);
 
-  it('does not spam yellow dot billboards on open grass or tall grass biomes', () => {
+  it('uses shaped grass fans, wheat fans and bush domes instead of yellow dot billboards on open biomes', () => {
     const macro = { tileChunks: 48, cells: 12, radiusTiles: 2 };
     const openMask = new Uint8Array(macro.cells * macro.cells).fill(1);
     const land = makePositions(macro.cells, 15);
-    const tallSite = findBiomeSite(layout, 'capimAlto', { minShare: 0.6 }) ?? { x: -400, z: 30 };
+    const tallSite = findBiomeSite(layout, 'capimAlto', { minShare: 0.6 }) ?? { x: -812, z: -909 };
     const chunk = chunkKeyAt(layout, tallSite.x, tallSite.z);
     const tile = {
       cx: Math.floor(chunk.cx / macro.tileChunks),
       cz: Math.floor(chunk.cz / macro.tileChunks),
     };
     const batch = buildFarImpostors(layout, macro, tile, openMask, land);
-    const picks: number[] = [];
+    const flowerPicks: number[] = [];
+    let wheatCount = 0;
     for (let i = 0; i < (batch?.count ?? 0); i += 1) {
-      if ((batch?.meta[i * 4 + 2] ?? 0) === -1) picks.push(batch?.meta[i * 4] ?? 0);
+      const code = batch?.meta[i * 4 + 2] ?? 0;
+      if (code === -1) flowerPicks.push(batch?.meta[i * 4] ?? 0);
+      if (code === -3) wheatCount += 1;
     }
-    expect(picks.every((pick) => pick < 1.0)).toBe(true);
-    expect(forestData.vertexShader.join('\n')).toContain(
-      'distance(worldPos.xyz, cameraPos) > 460.0',
-    );
+    expect(flowerPicks.every((pick) => pick < 1.0)).toBe(true);
+    expect(wheatCount).toBeGreaterThan(0);
+    expect(forestData.fragmentShader.join('\n')).toContain('grassFanMask(vUv)');
+    expect(forestData.fragmentShader.join('\n')).toContain('bushDomeMask(vUv)');
   }, 60_000);
 
   it('hides an impostor only where its chunk already shows real trees, with no fade or stipple', () => {

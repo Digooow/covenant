@@ -218,6 +218,7 @@ describe('Terrain splat material', () => {
     expect(diffuse).toContain('vSplatEdge.w *= 1.0 - smoothstep(160.0, 420.0, terrainCamDist);');
     expect(defs).toContain('float scrubFade = 1.0 - smoothstep(3.5, 14.0, px);');
     expect(defs).toContain('float dirtFade = 1.0 - smoothstep(5.0, 20.0, px);');
+    expect(defs).toContain('vec3 goldenWheat = vec3(0.76, 0.66, 0.25)');
     expect(defs).toContain('float mossFine = (1.0 - smoothstep(2.0, 8.0, px))');
     expect(defs).toContain('float clumpFine = (1.0 - smoothstep(2.2, 8.5, px))');
     dispose();

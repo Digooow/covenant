@@ -152,53 +152,33 @@ function pushTree(acc: BuildAcc, spec: CellSpec, col: number, row: number, idx: 
   growBounds(acc, x, y, z, w, h);
 }
 
-interface HorizonCover {
-  readonly chance: number;
-  readonly kind: 'flowers' | 'tallGrass' | 'grass';
-  readonly pick: number;
-}
+const FLOWER_MEADOW_MIN_CHANCE = 0.6;
+const FLOWER_MAX_TILE_CHUNKS = 48;
 
-const HORIZON_COVER_PICK = {
-  tallGrass: 1.1,
-  grass: 1.6,
-} as const;
-
-/** Chance de touceira de flores, capim alto ou prado do bioma no ponto distante. */
-function horizonCoverAt(layout: WorldMapLayout, x: number, z: number): HorizonCover | null {
+/** Chance de touceira de flores apenas em campos floridos densos (sem pontilhar campo/capim alto). */
+function flowerChanceAt(layout: WorldMapLayout, x: number, z: number): number {
   const bw = sharpenBiomeWeights(sampleBiomeWeights(layout, { x, z }));
   const biome = territoryBiome(layout, { x, z }, bw);
   const eco = BIOME_ECOLOGY[biome];
   let flowers = 0;
-  let tallGrass = 0;
-  let grass = 0;
   for (const [kind, odds] of eco.cover) {
     if (kind === 'flowers') flowers += odds;
-    else if (kind === 'tallGrass') tallGrass += odds;
-    else if (kind === 'grass') grass += odds;
   }
-  const flowerChance = Math.min(1, flowers * eco.coverRolls * bw[biome]);
-  if (flowerChance > 0) return { chance: flowerChance, kind: 'flowers', pick: -1 };
-  const tallChance = Math.min(0.65, tallGrass * eco.coverRolls * bw[biome] * 0.22);
-  if (tallChance > 0) {
-    return { chance: tallChance, kind: 'tallGrass', pick: HORIZON_COVER_PICK.tallGrass };
-  }
-  const grassChance = Math.min(0.45, grass * eco.coverRolls * bw[biome] * 0.16);
-  if (grassChance > 0)
-    return { chance: grassChance, kind: 'grass', pick: HORIZON_COVER_PICK.grass };
-  return null;
+  const chance = Math.min(1, flowers * eco.coverRolls * bw[biome]);
+  return chance >= FLOWER_MEADOW_MIN_CHANCE ? chance : 0;
 }
 
 /**
- * Touceira leve para além do limite das plantas de verdade: flores, capim alto dourado ou prado,
- * dando leitura viva até o horizonte sem novos samplers nem draw calls.
+ * Touceira leve de flores para além do limite das plantas reais, restrita a campos floridos
+ * densos (sem espalhar pontinhos amarelos em campo comum, planície ou capim alto).
  */
 function pushFlowers(
   acc: BuildAcc,
   spec: CellSpec,
-  cell: { readonly col: number; readonly row: number; readonly cover: HorizonCover },
+  cell: { readonly col: number; readonly row: number; readonly chance: number },
   idx: number,
 ): void {
-  const { col, row, cover } = cell;
+  const { col, row, chance } = cell;
   const r = data.rules;
   const sx = spec.baseSx + col;
   const sz = spec.baseSz + row;
@@ -207,11 +187,11 @@ function pushFlowers(
   const v = tileHash(sx, sz, 11 + salt);
   const x = spec.originX + (col + u) * spec.stepX;
   const z = spec.originZ + (row + v) * spec.stepZ;
-  if (tileHash(sx, sz, 13 + salt) >= cover.chance) return;
+  if (tileHash(sx, sz, 13 + salt) >= chance) return;
   const y = heightAt(spec.positions, spec.cells, col, row, u, v);
   if (y <= spec.layout.waterLevelM + r.SHORE_MARGIN_M) return;
   if (
-    !groundFitsKind(spec.layout, { x, z }, cover.kind, sampleBiomeWeights(spec.layout, { x, z }))
+    !groundFitsKind(spec.layout, { x, z }, 'flowers', sampleBiomeWeights(spec.layout, { x, z }))
   ) {
     return;
   }
@@ -219,26 +199,32 @@ function pushFlowers(
   const w = r.FLOWER_WIDTH_M * scale;
   const h = r.FLOWER_HEIGHT_M * scale;
   const yaw = tileHash(sx, sz, 19 + salt) * Math.PI;
-  const pick = cover.pick < 0 ? tileHash(sx, sz, 29 + salt) : cover.pick;
   acc.matrices.pushTransformY(x, y, z, Math.cos(yaw), Math.sin(yaw), w, h);
-  acc.meta.push4(pick, 0, -1, 0.9 + 0.2 * tileHash(sx, sz, 31 + salt));
+  acc.meta.push4(tileHash(sx, sz, 29 + salt), 0, -1, 0.9 + 0.2 * tileHash(sx, sz, 31 + salt));
   pushOwner(acc, chunkKeyAt(spec.layout, x, z));
   growBounds(acc, x, y, z, w, h);
 }
 
-function fillCell(acc: BuildAcc, spec: CellSpec, col: number, row: number): void {
+function fillCell(
+  acc: BuildAcc,
+  spec: CellSpec,
+  col: number,
+  row: number,
+  allowFlowers: boolean,
+): void {
   if (spec.band.skipCovered) {
     // Árvores de verdade com copa que encosta na vizinha ficam bem mais espaçadas (2026-12-26):
     // o cartaz de longe segue a mesma densidade, para a floresta não mudar ao chegar perto.
     const trees = Math.max(1, Math.round(spec.band.samples * data.rules.TREE_SAMPLE_SHARE));
     for (let i = 0; i < trees; i += 1) pushTree(acc, spec, col, row, i);
   }
+  if (!allowFlowers) return;
   const cx = spec.originX + (col + 0.5) * spec.stepX;
   const cz = spec.originZ + (row + 0.5) * spec.stepZ;
-  const cover = horizonCoverAt(spec.layout, cx, cz);
-  if (!cover) return;
-  const tufts = spec.band.samples * data.rules.FLOWER_SAMPLES_SCALE;
-  for (let i = 0; i < tufts; i += 1) pushFlowers(acc, spec, { col, row, cover }, i);
+  const chance = flowerChanceAt(spec.layout, cx, cz);
+  if (chance <= 0) return;
+  const flowers = Math.max(1, Math.round(spec.band.samples * data.rules.FLOWER_SAMPLES_SCALE));
+  for (let i = 0; i < flowers; i += 1) pushFlowers(acc, spec, { col, row, chance }, i);
 }
 
 export function buildFarImpostors(
@@ -276,10 +262,11 @@ export function buildFarImpostors(
     maxZ: -Infinity,
   };
   if (!band.skipCovered) pushRealTiles(acc, layout, tile, tileChunks);
+  const allowFlowers = tileChunks <= FLOWER_MAX_TILE_CHUNKS;
   for (let row = 0; row < cells; row += 1) {
     for (let col = 0; col < cells; col += 1) {
       if (band.skipCovered && openMask[row * cells + col] !== 1) continue;
-      fillCell(acc, spec, col, row);
+      fillCell(acc, spec, col, row, allowFlowers);
     }
   }
   const count = acc.meta.length / 4;

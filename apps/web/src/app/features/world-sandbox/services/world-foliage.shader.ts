@@ -10,10 +10,10 @@ import { GRASS_WIND } from './world-wind.model';
 
 export const PAINTED_TREE_LOOK = {
   WIND_SHARE: 0.35,
-  SHADE_FLOOR: 0.56,
-  SUN_GAIN: 0.58,
-  SHADOW_LIFT_GAMMA: 0.92,
-  TINT_SPREAD: 0.14,
+  SHADE_FLOOR: 0.8,
+  SUN_GAIN: 0.4,
+  SHADOW_LIFT_GAMMA: 0.64,
+  TINT_SPREAD: 0.1,
 } as const;
 
 function glslFloat(value: number): string {

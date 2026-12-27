@@ -28,9 +28,9 @@ import {
 import grassShaders from './world-grass-shaders.data.json';
 
 export const GRASS_LOOK = {
-  BASE: '#2a5f1f',
-  TIP: '#8ec047',
-  GROUND: '#5c8d38',
+  BASE: '#467a2d',
+  TIP: '#86b446',
+  GROUND: '#689b3b',
   SHAFT: '#ffedad',
 } as const;
 

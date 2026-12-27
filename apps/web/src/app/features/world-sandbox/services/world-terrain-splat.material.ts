@@ -50,8 +50,8 @@ export const TERRAIN_CARPET = {
   /** Grama no chão é só cor e ruído: a textura pintada (flores e trevos desenhados) não aparece. */
   NEAR_SHARE: 1,
   FAR_SHARE: 1,
-  /** Perto da câmera o chão sob a grama escurece suavemente sem criar buracos escuros. */
-  NEAR_SHADE: 0.74,
+  /** Perto da câmera o chão sob a grama escurece suavemente sem criar buracos escuros nem granulado. */
+  NEAR_SHADE: 0.88,
   /** Manchas de terra, mato e capim seco valem em qualquer distância (sem faixa). */
   GRASS_TEXTURE_START_M: 0,
   GRASS_TEXTURE_END_M: 0.5,

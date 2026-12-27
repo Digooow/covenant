@@ -163,21 +163,21 @@ export function checkNumberNanGlobal(rel, sourceFile, node, findings) {
   }
 }
 
-/** `typescript:S7767`: prefere `Math.trunc` a `| 0` (em `Math.imul` a conversão já é implícita). */
+/** `typescript:S7767`: prefere `Math.trunc` a `| 0` ou `<< 0` (em `Math.imul` a conversão já é implícita). */
 function checkBitwiseTruncation(rel, sourceFile, node, findings) {
-  if (
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind === ts.SyntaxKind.BarToken &&
-    ts.isNumericLiteral(node.right) &&
-    node.right.text === '0'
-  ) {
+  if (!ts.isBinaryExpression(node) || !ts.isNumericLiteral(node.right) || node.right.text !== '0') {
+    return;
+  }
+  const op = node.operatorToken.kind;
+  if (op === ts.SyntaxKind.BarToken || op === ts.SyntaxKind.LessThanLessThanToken) {
+    const operatorLabel = op === ts.SyntaxKind.BarToken ? '| 0' : '<< 0';
     addFinding(
       findings,
       'typescript:S7767',
       rel,
       sourceFile,
       node,
-      'Use `Math.trunc` instead of `| 0`.',
+      `Use \`Math.trunc\` instead of \`${operatorLabel}\`.`,
     );
   }
 }

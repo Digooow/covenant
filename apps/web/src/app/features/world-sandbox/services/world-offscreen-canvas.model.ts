@@ -42,7 +42,7 @@ export interface BridgeInputState {
   readonly vertical: number;
 }
 
-const BIT_FORWARD_POS = 1 << 0;
+const BIT_FORWARD_POS = 1;
 const BIT_FORWARD_NEG = 1 << 1;
 const BIT_RIGHT_POS = 1 << 2;
 const BIT_RIGHT_NEG = 1 << 3;

@@ -124,7 +124,7 @@ describe('Grass field view', () => {
     expect(cancel).toHaveBeenCalledTimes(firstAsk);
     expect(enqueueGrassTile).toHaveBeenCalledTimes(firstAsk);
 
-    field.update(-100, 20, { flying: true, speedMps: 5, altitudeAboveGroundM: 80 });
+    field.update(-100, 20, { flying: true, speedMps: 5, altitudeAboveGroundM: 180 });
     expect(enqueueGrassTile).toHaveBeenCalledTimes(firstAsk);
 
     field.update(-100, 20, { flying: true, speedMps: 10, altitudeAboveGroundM: 10 });

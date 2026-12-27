@@ -139,7 +139,9 @@ export function configureWorldScene(scene: Scene): void {
   scene.spritesEnabled = false;
   scene.lensFlaresEnabled = false;
   scene.probesEnabled = false;
-  scene.proceduralTexturesEnabled = false;
+  // As LUTs físicas da atmosfera (world-atmo-transmittance e world-atmo-sky-view, refreshRate = 0)
+  // são geradas via ProceduralTexture; desligar isso deixa o céu preto e sem transmitância solar.
+  scene.proceduralTexturesEnabled = true;
   scene.pointerDownPredicate = () => false;
   scene.pointerUpPredicate = () => false;
 }

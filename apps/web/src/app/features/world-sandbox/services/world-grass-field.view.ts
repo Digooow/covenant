@@ -40,7 +40,7 @@ export const GRASS_STREAMING = {
   MIN_MOVE_RECOMPUTE_M: 0.75,
   GRASS_PRIORITY_BASE: 50,
   FAST_FLIGHT_SPEED_MPS: 42,
-  HIGH_ALTITUDE_M: 65,
+  HIGH_ALTITUDE_M: 160,
 } as const;
 
 export interface GrassField {

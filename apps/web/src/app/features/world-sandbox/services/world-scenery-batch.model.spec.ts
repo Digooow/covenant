@@ -37,9 +37,9 @@ describe('world-scenery-batch.model', () => {
   it('builds LOD visual buckets, shadow proxy buckets, and transferable buffers', () => {
     const packed = packScenery([
       { kind: 'tree', x: 10, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
-      { kind: 'tree', x: 75, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
-      { kind: 'tree', x: 200, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
-      { kind: 'pebbles', x: 200, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
+      { kind: 'tree', x: 90, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
+      { kind: 'tree', x: 240, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
+      { kind: 'pebbles', x: 240, y: 0, z: 0, scale: 1, yawRad: 0, variant: 0 },
     ]);
     const result = buildRegionBatchBuffers({
       regionKey: 'n:0:0',
@@ -59,7 +59,7 @@ describe('world-scenery-batch.model', () => {
     expect(result.shadow.map((b) => [b.templateId, b.count])).toEqual([[2, 1]]);
     expect(collectRawBatchTransferables(result)).toHaveLength(4);
     expect(result.bounds?.minX).toBeLessThanOrEqual(9);
-    expect(result.bounds?.maxX).toBeGreaterThanOrEqual(201);
+    expect(result.bounds?.maxX).toBeGreaterThanOrEqual(241);
   });
 
   it('filters shadow proxies by radius and altitude', () => {

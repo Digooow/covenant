@@ -34,8 +34,8 @@ export function worldFullDetailFor(
   return enabled && tier === 'ultra';
 }
 
-/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (MEL-83: 8 → 6). */
-export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
+/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (ultra: ~455 m). */
+export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 7;
 
 /**
  * Malha de cada árvore pelo tamanho dela na tela (detalhe máximo, 2026-12-22): nenhuma árvore
@@ -53,10 +53,10 @@ export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
  * troca fica em 40 / 140 m, medida no chão.
  */
 export const FULL_DETAIL_TREE_DISTANCE_M = {
-  perto: 40,
-  meio: 140,
-  band: 12,
-  refocus: 16,
+  perto: 60,
+  meio: 200,
+  band: 16,
+  refocus: 8,
 } as const;
 
 /**
@@ -69,15 +69,15 @@ export const FULL_DETAIL_TREE_DISTANCE_M = {
  */
 export const FULL_DETAIL_SMALL_DISTANCE_M = {
   maxHeightM: 2.5,
-  perto: 12,
-  meio: 45,
-  band: 3,
+  perto: 28,
+  meio: 80,
+  band: 6,
   /**
    * A troca de tufo para cartaz se espalha de `meio - cardBand / 2` a `meio + cardBand / 2`, cada
    * planta na sua distância (média igual, mesmo custo): com 3 m de faixa a troca formava um anel
    * nítido em volta do herói (relato do Rodrigo, 2026-12-26, voando a 145 m).
    */
-  cardBand: 16,
+  cardBand: 18,
 } as const;
 
 /**
@@ -93,6 +93,6 @@ export function treeFilesByDetail(
 
 const FULL_TREE_FILES: Readonly<Record<SceneryDetail, TreeFileTier>> = {
   perto: 'ultra',
-  meio: 'lite',
+  meio: 'balanced',
   longe: 'far',
 };

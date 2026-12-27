@@ -43,7 +43,6 @@ import {
 import { buildProceduralTreeTemplate } from './world-tree-procedural.view';
 import {
   type NatureKit,
-  deduplicateNatureLodTextures,
   disposeReplacedMaterials,
   disposeUniqueMeshes,
   firstRejection,
@@ -252,6 +251,22 @@ function plantCardPlan(byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>):
   };
 }
 
+/** Os arbustos `-far` têm 114–210 tris ocos; longe continua usando a malha de `meio`. */
+const BUSH_MODELS = new Set<NatureModel>(NATURE_KIT_CATALOG.bush);
+
+function skipFarBush(
+  fileTier: TreeFileTier,
+  model: NatureModel,
+  byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>,
+): boolean {
+  return (
+    fileTier === 'far' &&
+    byDetail.longe === 'far' &&
+    byDetail.meio !== 'far' &&
+    (BUSH_MODELS.has(model) || model.file.includes('arbusto'))
+  );
+}
+
 /** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */
 export async function loadNatureKit(
   scene: Scene,
@@ -272,6 +287,7 @@ export async function loadNatureKit(
     models
       .filter((model) => fileTier === tier || model.painted || model.tiered)
       .filter((model) => !cards.replaces(fileTier, model))
+      .filter((model) => !skipFarBush(fileTier, model, byDetail))
       .map(async (model) =>
         meshes.set(
           model,
@@ -288,23 +304,24 @@ export async function loadNatureKit(
     for (const meshes of loaded.values()) disposeUniqueMeshes(meshes.values());
     throw failure.reason;
   }
-  if (byDetail.perto !== byDetail.meio) {
-    deduplicateNatureLodTextures(loaded.get(byDetail.perto), loaded.get(byDetail.meio));
-  }
   cards.addTo(scene, loaded);
   const treeTiers = [...new Set([byDetail.perto, byDetail.meio, byDetail.longe])];
   const trees = procedural ? proceduralTreeLists(scene, treeTiers, procedural.look) : null;
   const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;
-  const groupFor = (fileTier: TreeFileTier) => {
+  const groupFor = (fileTier: TreeFileTier, fallback?: ReadonlyMap<NatureModel, Mesh>) => {
     const meshes = loaded.get(fileTier);
-    const group = catalogFrom((model) => (meshes?.get(model) ?? tierBase.get(model)) as Mesh);
+    const group = catalogFrom(
+      (model) => (meshes?.get(model) ?? fallback?.get(model) ?? tierBase.get(model)) as Mesh,
+    );
     const swappedTrees = trees?.get(fileTier);
     return swappedTrees ? { ...group, tree: swappedTrees } : group;
   };
+  const meioGroup = groupFor(byDetail.meio);
+  const meioMeshes = loaded.get(byDetail.meio);
   const kit: NatureKit = {
-    ...groupFor(byDetail.meio),
+    ...meioGroup,
     close: byDetail.perto === byDetail.meio ? undefined : groupFor(byDetail.perto),
-    lod: byDetail.longe === byDetail.meio ? undefined : groupFor(byDetail.longe),
+    lod: byDetail.longe === byDetail.meio ? undefined : groupFor(byDetail.longe, meioMeshes),
     meioMaxRing: MEIO_MAX_RING[tier],
     fullDetail: full,
   };

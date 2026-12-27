@@ -44,10 +44,8 @@ describe('Texture shrink for the Lite close-up models', () => {
     expect(closeTextureScaleFor('ultra', 'ultra')).toBe(1);
   });
 
-  it('shrinks micro-prop textures (<= 2 m) even on balanced and ultra tiers', () => {
-    expect(textureScaleForModel('ultra', 'ultra', MICRO_PROP_MAX_HEIGHT_M)).toBe(
-      LITE_CLOSE_TEXTURE_SCALE,
-    );
+  it('shrinks micro-prop textures (<= 2 m) on balanced/lite while keeping full resolution on ultra', () => {
+    expect(textureScaleForModel('ultra', 'ultra', MICRO_PROP_MAX_HEIGHT_M)).toBe(1);
     expect(textureScaleForModel('balanced', 'lite', 0.8)).toBe(LITE_CLOSE_TEXTURE_SCALE);
     expect(textureScaleForModel('ultra', 'ultra', 12)).toBe(1);
     expect(textureScaleForModel('lite', 'ultra', 12)).toBe(LITE_CLOSE_TEXTURE_SCALE);

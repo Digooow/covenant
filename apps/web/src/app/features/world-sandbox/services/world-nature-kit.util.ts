@@ -1,8 +1,4 @@
-import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { Material } from '@babylonjs/core/Materials/material';
-import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { createBatchMesh } from './world-scenery-batch-mesh';
 import type { SceneryDetail } from './world-scenery-detail.model';
@@ -104,85 +100,4 @@ export function natureWarmTargets(kit: NatureKit): ShaderWarmTarget[] {
     targets.push({ mesh, release: () => mesh.dispose() });
   }
   return targets;
-}
-
-function subMaterialsOf(material: Material | null): (Material | null)[] {
-  if (!material) return [];
-  return material instanceof MultiMaterial ? material.subMaterials : [material];
-}
-
-/** `leafTexture` = textura do modelo; nos cachos de folhas a dele vem em `tintTexture`. */
-const MODEL_TEXTURE_SLOTS = ['leafTexture', 'tintTexture'] as const;
-type ModelTextureSlot = (typeof MODEL_TEXTURE_SLOTS)[number];
-
-function readShaderTexture(material: ShaderMaterial, slot: ModelTextureSlot): BaseTexture | null {
-  const textures = Reflect.get(material, '_textures') as
-    Record<string, BaseTexture | undefined> | undefined;
-  return textures?.[slot] ?? null;
-}
-
-function replaceDuplicatePairTexture(
-  pertoMat: Material | null,
-  meioMat: Material | null,
-  doomed: Set<BaseTexture>,
-  inUse: Set<BaseTexture>,
-): void {
-  if (!pertoMat || !meioMat) return;
-  if (pertoMat instanceof PBRMaterial && meioMat instanceof PBRMaterial) {
-    const shared = pertoMat.albedoTexture;
-    const dup = meioMat.albedoTexture;
-    if (!shared) return;
-    inUse.add(shared);
-    if (!dup || dup === shared) return;
-    meioMat.albedoTexture = shared;
-    if (meioMat.emissiveTexture === dup) meioMat.emissiveTexture = shared;
-    doomed.add(dup);
-    return;
-  }
-  if (pertoMat instanceof ShaderMaterial && meioMat instanceof ShaderMaterial) {
-    for (const slot of MODEL_TEXTURE_SLOTS) {
-      replaceDuplicateShaderTexture([pertoMat, meioMat], slot, doomed, inUse);
-    }
-  }
-}
-
-function replaceDuplicateShaderTexture(
-  [pertoMat, meioMat]: readonly [ShaderMaterial, ShaderMaterial],
-  slot: ModelTextureSlot,
-  doomed: Set<BaseTexture>,
-  inUse: Set<BaseTexture>,
-): void {
-  const shared = readShaderTexture(pertoMat, slot);
-  const dup = readShaderTexture(meioMat, slot);
-  if (!shared) return;
-  inUse.add(shared);
-  if (!dup || dup === shared) return;
-  meioMat.setTexture(slot, shared);
-  doomed.add(dup);
-}
-
-/**
- * Compartilha as texturas do tier `perto` (`-ultra`) com os materiais do tier `meio` (`-lite`)
- * do mesmo modelo, descartando as cópias redundantes em VRAM (MEL-85).
- */
-export function deduplicateNatureLodTextures(
-  pertoMeshes: ReadonlyMap<unknown, Mesh> | undefined,
-  meioMeshes: ReadonlyMap<unknown, Mesh> | undefined,
-): void {
-  if (!pertoMeshes || !meioMeshes || pertoMeshes === meioMeshes) return;
-  const doomed = new Set<BaseTexture>();
-  const inUse = new Set<BaseTexture>();
-  for (const [model, meioMesh] of meioMeshes) {
-    const pertoMesh = pertoMeshes.get(model);
-    if (!pertoMesh || pertoMesh === meioMesh) continue;
-    const pertoSubs = subMaterialsOf(pertoMesh.material);
-    const meioSubs = subMaterialsOf(meioMesh.material);
-    const count = Math.min(pertoSubs.length, meioSubs.length);
-    for (let i = 0; i < count; i += 1) {
-      replaceDuplicatePairTexture(pertoSubs[i] ?? null, meioSubs[i] ?? null, doomed, inUse);
-    }
-  }
-  for (const tex of doomed) {
-    if (!inUse.has(tex)) tex.dispose();
-  }
 }

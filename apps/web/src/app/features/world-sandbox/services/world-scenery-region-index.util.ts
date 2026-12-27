@@ -17,10 +17,10 @@ import { TRUNK_OBSTACLE } from './world-scenery-trunks.util';
  */
 const UNDERSTORY_CULL_BAND_M = 16;
 const UNDERSTORY_CULL_M: Readonly<Partial<Record<SceneryKind, number>>> = {
-  pebbles: 140,
-  litter: 140,
-  grass: 200,
-  flowers: 200,
+  pebbles: 180,
+  litter: 180,
+  grass: 300,
+  flowers: 300,
 };
 const TRUNK_CACHE = new WeakMap<PackedScenery, readonly SceneryPlacement[]>();
 

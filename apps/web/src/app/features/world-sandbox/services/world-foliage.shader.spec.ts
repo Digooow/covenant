@@ -122,4 +122,13 @@ describe('Foliage shader', () => {
     expect(PAINTED_TREE_LOOK.SHADE_FLOOR).toBeGreaterThan(0);
     expect(PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA).toBeLessThanOrEqual(1);
   });
+
+  it('preserves foliage alpha coverage across mipmaps on both WebGPU and WebGL2', () => {
+    ensureFoliageShaderRegistered();
+
+    const fragment = Effect.ShadersStore[FRAGMENT_KEY] ?? '';
+    expect(fragment).toContain('#if defined(CARDS) || defined(SHELL)');
+    expect(fragment).not.toContain('defined(WEBGL2)');
+    expect(fragment).toContain('leaf.a *= 1.0 + mip * 0.36;');
+  });
 });

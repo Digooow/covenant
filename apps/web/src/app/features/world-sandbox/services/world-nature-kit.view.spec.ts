@@ -8,7 +8,6 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import {
   NATURE_KIT_CATALOG,
-  disposeNatureKit,
   loadNatureKit,
   natureModelUrl,
   natureWarmTargets,
@@ -189,7 +188,7 @@ describe('Nature kit', () => {
       true,
     );
     expect(urls).toContain(tree('ultra'));
-    expect(urls).toContain(tree('lite'));
+    expect(urls).toContain(tree('balanced'));
     expect(urls).toContain(tree('far'));
     expect(kit.close).toBeDefined();
     expect(kit.lod).toBeDefined();
@@ -271,13 +270,15 @@ describe('Nature kit', () => {
     dispose();
   });
 
-  it('deduplicates perto/meio LOD textures and disposes shared textures safely', async () => {
+  it('keeps distinct textures per re-baked LOD and skips -far meshes for bushes', async () => {
     const { scene, dispose } = createTestScene();
+    const urls: string[] = [];
     const createdTex: Texture[] = [];
     const kit = await loadNatureKit(
       scene,
       'ultra',
       (url) => {
+        urls.push(url);
         const container = fakeContainer(scene, 'arvore_pintada');
         const crown = container.meshes[1];
         if (crown?.material instanceof PBRMaterial) {
@@ -296,11 +297,11 @@ describe('Nature kit', () => {
     const pertoTex = Reflect.get(pertoMat, '_textures')?.['leafTexture'];
     const meioTex = Reflect.get(meioMat, '_textures')?.['leafTexture'];
     expect(pertoTex).toBeDefined();
-    expect(meioTex).toBe(pertoTex);
-    disposeNatureKit(kit);
-    expect(
-      createdTex.every((tex) => tex.getInternalTexture() === null || tex.isReady() === false),
-    ).toBe(true);
+    expect(meioTex).toBeDefined();
+    expect(meioTex).not.toBe(pertoTex);
+    expect(urls.some((url) => url.includes('arbusto') && url.endsWith('-far.glb'))).toBe(false);
+    expect(kit.lod?.bush[0]).toBe(kit.bush[0]);
+    expect(createdTex.length).toBeGreaterThan(0);
     dispose();
   });
 });

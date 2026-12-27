@@ -117,6 +117,25 @@ describe('world-horizon-forest.model', () => {
       .flatMap((meta) => Array.from(meta).filter((value, i) => i % 4 === 2 && value === -1));
     expect(flowers.length).toBeGreaterThan(0);
     expect(forestData.fragmentShader.join('\n')).toContain('flowerDots(vUv) > 0.1');
+    expect(forestData.fragmentShader.join('\n')).toContain('tex.a *= 1.0 + mip * 0.28;');
+  }, 60_000);
+
+  it('adds golden grass and meadow tufts on open distant terrain biomes', () => {
+    const macro = { tileChunks: 48, cells: 12, radiusTiles: 2 };
+    const openMask = new Uint8Array(macro.cells * macro.cells).fill(1);
+    const land = makePositions(macro.cells, 15);
+    const tallSite = findBiomeSite(layout, 'capimAlto', { minShare: 0.5 }) ?? { x: -400, z: 30 };
+    const chunk = chunkKeyAt(layout, tallSite.x, tallSite.z);
+    const tile = {
+      cx: Math.floor(chunk.cx / macro.tileChunks),
+      cz: Math.floor(chunk.cz / macro.tileChunks),
+    };
+    const batch = buildFarImpostors(layout, macro, tile, openMask, land);
+    const picks: number[] = [];
+    for (let i = 0; i < (batch?.count ?? 0); i += 1) {
+      if ((batch?.meta[i * 4 + 2] ?? 0) === -1) picks.push(batch?.meta[i * 4] ?? 0);
+    }
+    expect(picks.some((pick) => pick >= 1.0)).toBe(true);
   }, 60_000);
 
   it('hides an impostor only where its chunk already shows real trees, with no fade or stipple', () => {

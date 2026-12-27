@@ -128,18 +128,18 @@ describe('world-scenery-batcher.view', () => {
       { cx: 0, cz: 0 },
       [
         { ...tree, x: 10, z: 0 },
-        { ...tree, kind: 'grass', scale: 0.1, x: 30, z: 0 },
-        { ...tree, x: 75, z: 0 },
-        { ...tree, x: 200, z: 0 },
+        { ...tree, kind: 'grass', scale: 0.1, x: 40, z: 0 },
+        { ...tree, x: 90, z: 0 },
+        { ...tree, x: 240, z: 0 },
       ],
       true,
     );
     batcher.setFocus(0, 0);
     batcher.flush(8);
     expect(treeXsOf(scene, close)).toEqual([10]);
-    // O capim de 1 m a 30 m já usa a versão do meio; a árvore de 10 m só a partir de 32 m.
-    expect(treeXsOf(scene, meio)).toEqual([30, 75]);
-    expect(treeXsOf(scene, far)).toEqual([200]);
+    // O capim de 1 m a 40 m já usa a versão do meio; a árvore de 10 m em 90 m também; 240 m usa far.
+    expect(treeXsOf(scene, meio)).toEqual([40, 90]);
+    expect(treeXsOf(scene, far)).toEqual([240]);
     scene.dispose();
     engine.dispose();
   });
@@ -217,14 +217,14 @@ describe('world-scenery-batcher.view', () => {
       '4:0',
       { cx: 4, cz: 0 },
       [
-        { ...ROCK, kind: 'pebbles', x: 200, z: 0 },
-        { ...ROCK, kind: 'flowers', x: 260, z: 10 },
-        { ...ROCK, kind: 'tree', x: 260, z: 20 },
+        { ...ROCK, kind: 'pebbles', x: 210, z: 0 },
+        { ...ROCK, kind: 'flowers', x: 340, z: 10 },
+        { ...ROCK, kind: 'tree', x: 340, z: 20 },
       ],
       false,
     );
     batcher.flush(8);
-    // Pedrinhas saem além de ~140 m e flores além de ~200 m; a árvore (tronco + copa) fica.
+    // Pedrinhas saem além de ~180 m e flores além de ~300 m; a árvore (tronco + copa) fica.
     expect(drawnRocks(scene)).toBe(2);
     scene.dispose();
     engine.dispose();

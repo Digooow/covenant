@@ -7,6 +7,7 @@ import type { WorldFrameParts } from './world-frame-step';
 import {
   type WorldMountCleanupHandles,
   buildWorldSceneController,
+  configureWorldScene,
   createMountCleanupHandles,
   createWorldEngine,
   disposeWorldMountResources,
@@ -72,6 +73,23 @@ function frameAt(x: number, z: number): LocalAvatarFrame {
     locomotion: 'idle',
   };
 }
+
+describe('configureWorldScene', () => {
+  it('keeps proceduralTexturesEnabled true so atmosphere LUTs render while disabling unused subsystems', () => {
+    const { engine, scene } = realEngineAndScene();
+    try {
+      configureWorldScene(scene);
+      expect(scene.proceduralTexturesEnabled).toBe(true);
+      expect(scene.particlesEnabled).toBe(false);
+      expect(scene.spritesEnabled).toBe(false);
+      expect(scene.lensFlaresEnabled).toBe(false);
+      expect(scene.probesEnabled).toBe(false);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+});
 
 describe('watchWebGlContextLost', () => {
   it('tells the page when the WebGL context is lost and stops listening once the engine goes', () => {

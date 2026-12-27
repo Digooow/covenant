@@ -27,6 +27,7 @@ export function textureScaleForModel(
   fileTier: TreeFileTier,
   modelHeightM: number,
 ): number {
+  if (deviceTier === 'ultra') return 1;
   if (closeTextureScaleFor(deviceTier, fileTier) < 1) return LITE_CLOSE_TEXTURE_SCALE;
   return modelHeightM <= MICRO_PROP_MAX_HEIGHT_M ? LITE_CLOSE_TEXTURE_SCALE : 1;
 }

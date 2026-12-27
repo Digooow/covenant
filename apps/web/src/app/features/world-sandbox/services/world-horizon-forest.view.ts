@@ -17,6 +17,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
 import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
+import { ensureSelfHostedKtx2 } from '../../../core/engine-ports/babylon-stage.util';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import type { FarImpostorBatch } from './world-far-terrain.model';
 import type { ChunkKey } from './world-hex-chunk.model';
@@ -197,6 +198,7 @@ function registerHorizonShaders(): void {
 }
 
 export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem {
+  ensureSelfHostedKtx2();
   registerHorizonShaders();
   const atlas = new Texture(data.atlas, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
   atlas.hasAlpha = true;

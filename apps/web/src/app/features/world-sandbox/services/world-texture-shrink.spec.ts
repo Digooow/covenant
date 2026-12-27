@@ -74,4 +74,21 @@ describe('Texture shrink for the Lite close-up models', () => {
     expect(small.url).toBe('data:arvore#image0');
     scene.getEngine().dispose();
   });
+
+  it('skips ktx2 textures by mimeType, extension, or magic header', async () => {
+    const scene = sceneWithTextures();
+    const byMime = new Texture(null, scene, { invertY: false, mimeType: 'image/ktx2' });
+    byMime.updateURL('data:arvore#image0', new Uint8Array([1, 2, 3, 4]));
+    const byMagic = new Texture(null, scene, { invertY: false, mimeType: 'image/webp' });
+    byMagic.updateURL(
+      'data:arvore#image1',
+      new Uint8Array([0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+    const byUrl = new Texture(null, scene, { invertY: false });
+    byUrl.updateURL('https://cdn.example/tex.ktx2', new Uint8Array([1, 2, 3, 4]));
+    const sizes: [number, number][] = [];
+    await shrinkTextures([byMime, byMagic, byUrl], 0.5, recordingDecoder(sizes));
+    expect(sizes).toEqual([]);
+    scene.getEngine().dispose();
+  });
 });

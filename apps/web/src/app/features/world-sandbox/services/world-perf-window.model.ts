@@ -2,6 +2,38 @@ import type { Scene } from '@babylonjs/core/scene';
 import { type WorldPerfSnapshot, roundPerf } from '../../../core/engine-ports/world-perf.port';
 
 const BYTES_PER_MIB = 1024 * 1024;
+const MIPMAP_FACTOR = 1.33;
+
+const FORMATS_8_BPP = new Set([
+  36492, // BC7_RGBA_UNORM
+  36493, // BC7_RGBA_SRGB
+  37808, // ASTC_4x4_RGBA
+  37840, // ASTC_4x4_SRGB8_ALPHA8
+  37496, // ETC2_RGBA8
+  37497, // ETC2_SRGB8_ALPHA8
+  33779, // BC3_RGBA
+  35919, // SRGB BC3_RGBA
+  33778, // BC2_RGBA
+  35918, // SRGB BC2_RGBA
+]);
+
+const FORMATS_4_BPP = new Set([
+  33776, // BC1_RGB
+  33777, // BC1_RGBA
+  35916, // SRGB BC1_RGB
+  35917, // SRGB BC1_RGBA
+  37492, // ETC2_RGB8
+  37493, // ETC2_SRGB8
+  36196, // ETC1_RGB
+]);
+
+export function bytesPerTexelForFormat(format: number | undefined, hasMipmaps: boolean): number {
+  const mip = hasMipmaps ? MIPMAP_FACTOR : 1;
+  if (format !== undefined && FORMATS_8_BPP.has(format)) return 1 * mip;
+  if (format !== undefined && FORMATS_4_BPP.has(format)) return 0.5 * mip;
+  if (format === 6 || format === 1) return 1 * mip; // RED / LUMINANCE
+  return 4 * mip;
+}
 
 function bufferKey(buffer: unknown): object | null {
   return buffer && typeof buffer === 'object' ? buffer : null;
@@ -46,7 +78,18 @@ export function readPerfMemorySnapshot(scene: Scene): WorldPerfSnapshot['memory'
   let texBytes = 0;
   for (const tex of scene.textures) {
     const { width, height } = tex.getSize();
-    texBytes += width * height * Math.max(1, tex.getInternalTexture()?.depth ?? 1) * 5.32;
+    const internal = tex.getInternalTexture() as
+      | (ReturnType<typeof tex.getInternalTexture> & {
+          readonly mipLevelCount?: number;
+          readonly _extension?: string;
+        })
+      | null;
+    const hasMipmaps =
+      internal?.generateMipMaps !== false ||
+      (internal?.mipLevelCount ?? 1) > 1 ||
+      internal?._extension === '.ktx2';
+    const bpt = bytesPerTexelForFormat(internal?.format, hasMipmaps);
+    texBytes += width * height * Math.max(1, internal?.depth ?? 1) * bpt;
   }
   const geoBytes = estimateMeshGeometryBytes(scene);
   const mem = (

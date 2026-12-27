@@ -5,10 +5,10 @@ import {
   PAINTED_TERRAIN_LOOK,
   TERRAIN_LAYERS,
 } from '../../features/world-sandbox/services/world-terrain-layers';
+import { terrainTextureUrl } from '../../features/world-sandbox/services/world-terrain-texture-array';
 
 const IDLE_CALLBACK_TIMEOUT_MS = 2_000;
 const FALLBACK_DELAY_MS = 1_200;
-const TERRAIN_TEXTURE_FORMAT = 'webp';
 
 interface NetworkConnectionLike {
   readonly saveData?: boolean;
@@ -36,10 +36,7 @@ function shouldSkipPreload(nav: Navigator | undefined): boolean {
 }
 
 function defaultTerrainTextureUrls(): readonly string[] {
-  return TERRAIN_LAYERS.map(
-    (layer) =>
-      `/${PAINTED_TERRAIN_LOOK.textureRoot}/tex_terreno_${PAINTED_TERRAIN_LOOK.textureFor[layer]}.${TERRAIN_TEXTURE_FORMAT}`,
-  );
+  return TERRAIN_LAYERS.map((layer) => `/${terrainTextureUrl(PAINTED_TERRAIN_LOOK, layer)}`);
 }
 
 function debugPreloadError(step: string, error: unknown): void {

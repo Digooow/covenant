@@ -3,6 +3,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { ensureSelfHostedKtx2 } from '../../../core/engine-ports/babylon-stage.util';
 import { NATURE_KIT_CATALOG, type NatureModel, PLANT_MODELS_DIR } from './world-nature-kit.catalog';
 import type { SceneryKind } from './world-scenery.model';
 import cardsData from './world-plant-cards.data.json';
@@ -18,7 +19,7 @@ import { attachPlantCardAlpha } from './world-plant-card-alpha.plugin';
  */
 export const PLANT_CARD_KINDS: readonly SceneryKind[] = ['grass', 'tallGrass', 'reed', 'flowers'];
 
-const PLANT_CARD_ATLAS_URL = `${PLANT_MODELS_DIR}/cartazes-plantas.webp`;
+const PLANT_CARD_ATLAS_URL = `${PLANT_MODELS_DIR}/cartazes-plantas.ktx2`;
 
 interface PlantCard {
   readonly cells: readonly number[];
@@ -133,6 +134,7 @@ export function createPlantCardTemplates(
   models: Iterable<NatureModel>,
   dress: (material: PBRMaterial) => void,
 ): Map<NatureModel, Mesh> {
+  ensureSelfHostedKtx2();
   const atlas = new Texture(PLANT_CARD_ATLAS_URL, scene);
   const material = new PBRMaterial('world-plant-cards', scene);
   material.albedoTexture = atlas;

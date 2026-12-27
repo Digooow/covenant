@@ -1,6 +1,7 @@
 import type { HardwareTier } from '@covenant/shared';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { KhronosTextureContainer2 } from '@babylonjs/core/Misc/khronosTextureContainer2';
 import type { TreeFileTier } from './world-scenery-detail.model';
 
 /**
@@ -52,9 +53,11 @@ function sourceBytes(texture: Texture): Uint8Array | null {
 
 async function shrinkTexture(texture: BaseTexture, scale: number, decode: ShrinkDecoder) {
   if (!(texture instanceof Texture) || !texture.url) return;
+  if (texture.mimeType === 'image/ktx2' || texture.url.toLowerCase().endsWith('.ktx2')) return;
   const bytes = sourceBytes(texture);
   const { width, height } = texture.getSize();
-  if (!bytes || Math.min(width, height) < SHRINK_MIN_SIZE_PX) return;
+  if (!bytes || KhronosTextureContainer2.IsValid(bytes)) return;
+  if (Math.min(width, height) < SHRINK_MIN_SIZE_PX) return;
   const image = new Blob([bytes.slice()], { type: texture.mimeType ?? 'image/webp' });
   const bitmap = await decode(image, Math.round(width * scale), Math.round(height * scale));
   if (texture.getScene()?.isDisposed !== false) {

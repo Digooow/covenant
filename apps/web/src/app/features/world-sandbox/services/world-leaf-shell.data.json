@@ -1,5 +1,5 @@
 {
-  "atlas": "/assets/game/textures/env/tex_env_folhagem_atlas.webp",
+  "atlas": "/assets/game/textures/env/tex_env_folhagem_atlas.ktx2",
   "cells": {
     "folhaLarga": [0, 1],
     "carvalho": [2, 3],

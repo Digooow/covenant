@@ -136,6 +136,8 @@ test('Suite 9 — Game Assets Pipeline Gate (ATLAS-82 Palette, PNG Quantizer & M
   );
   assert.equal(uiGateSource.includes("'.mp3': 'audio/mpeg'"), true);
   assert.equal(e2eFixtureSource.includes("'.mp3': 'audio/mpeg'"), true);
+  assert.equal(uiGateSource.includes("'.ktx2': 'image/ktx2'"), true);
+  assert.equal(e2eFixtureSource.includes("'.ktx2': 'image/ktx2'"), true);
 });
 
 function rotateByQuat(q, v) {

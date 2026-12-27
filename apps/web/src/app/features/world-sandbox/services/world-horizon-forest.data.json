@@ -1,6 +1,6 @@
 {
   "grid": 4,
-  "atlas": "/assets/game/textures/env/tex_env_arvores_impostor.webp",
+  "atlas": "/assets/game/textures/env/tex_env_arvores_impostor.ktx2",
   "species": [
     {
       "key": "carvalhoAnciao",

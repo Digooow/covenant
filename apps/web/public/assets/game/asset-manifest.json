@@ -585,21 +585,21 @@
       "temporary": true,
       "author": "Covenant (gerado com fal-ai/z-image/turbo/tiling, curado e ajustado)",
       "license": "proprietario",
-      "description": "Texturas sem emenda do chão do mundo, pintadas à mão (1024², WebP): grama, terra, rocha, areia, caminho, chão de pedras, cascalho, folhas, musgo, grama seca, terra rachada, lama e grama com flores, misturadas no terreno por pesos por vértice num Texture2DArray",
+      "description": "Texturas sem emenda do chão do mundo, pintadas à mão (1024², KTX2 UASTC/BasisU): grama, terra, rocha, areia, caminho, chão de pedras, cascalho, folhas, musgo, grama seca, terra rachada, lama e grama com flores, misturadas no terreno por pesos por vértice num Texture2DArray",
       "files": [
-        "textures/terrain/tex_terreno_grama.webp",
-        "textures/terrain/tex_terreno_terra.webp",
-        "textures/terrain/tex_terreno_rocha.webp",
-        "textures/terrain/tex_terreno_areia.webp",
-        "textures/terrain/tex_terreno_caminho.webp",
-        "textures/terrain/tex_terreno_chao-pedras.webp",
-        "textures/terrain/tex_terreno_cascalho.webp",
-        "textures/terrain/tex_terreno_folhas.webp",
-        "textures/terrain/tex_terreno_musgo.webp",
-        "textures/terrain/tex_terreno_grama-seca.webp",
-        "textures/terrain/tex_terreno_terra-rachada.webp",
-        "textures/terrain/tex_terreno_lama.webp",
-        "textures/terrain/tex_terreno_grama-flores.webp"
+        "textures/terrain/tex_terreno_grama.ktx2",
+        "textures/terrain/tex_terreno_terra.ktx2",
+        "textures/terrain/tex_terreno_rocha.ktx2",
+        "textures/terrain/tex_terreno_areia.ktx2",
+        "textures/terrain/tex_terreno_caminho.ktx2",
+        "textures/terrain/tex_terreno_chao-pedras.ktx2",
+        "textures/terrain/tex_terreno_cascalho.ktx2",
+        "textures/terrain/tex_terreno_folhas.ktx2",
+        "textures/terrain/tex_terreno_musgo.ktx2",
+        "textures/terrain/tex_terreno_grama-seca.ktx2",
+        "textures/terrain/tex_terreno_terra-rachada.ktx2",
+        "textures/terrain/tex_terreno_lama.ktx2",
+        "textures/terrain/tex_terreno_grama-flores.ktx2"
       ],
       "createdAt": "2026-12-07"
     },
@@ -696,7 +696,7 @@
         "models/env/arvores/env_arvore_salgueiro-far.glb",
         "models/env/arvores/env_arvore_salgueiro-lite.glb",
         "models/env/arvores/env_arvore_salgueiro-ultra.glb",
-        "textures/env/tex_env_arvores_impostor.webp"
+        "textures/env/tex_env_arvores_impostor.ktx2"
       ],
       "createdAt": "2026-12-12"
     },
@@ -763,11 +763,11 @@
       "temporary": false,
       "author": "Covenant (desenhadas por scripts/arvores/gerar_texturas_arvore_procedural.py, sem foto nem banco de imagens)",
       "license": "proprietario",
-      "description": "Texturas das árvores procedurais (doc 36): atlas 2048² com 4×4 células (raminhos de carvalho e de ipê, cachos de ipê-amarelo e de ipê-rosa, folhas soltas e flor caída, manchas de folhas no chão), fundo transparente com a cor espalhada nas bordas para os mipmaps, e duas cascas 512² que repetem nos dois eixos (carvalho e ipê). WebP.",
+      "description": "Texturas das árvores procedurais (doc 36): atlas 2048² com 4×4 células (raminhos de carvalho e de ipê, cachos de ipê-amarelo e de ipê-rosa, folhas soltas e flor caída, manchas de folhas no chão), fundo transparente com a cor espalhada nas bordas para os mipmaps, e duas cascas 512² que repetem nos dois eixos (carvalho e ipê). KTX2 UASTC/BasisU.",
       "files": [
-        "textures/env/tex_env_arvore-casca_carvalho.webp",
-        "textures/env/tex_env_arvore-casca_ipe.webp",
-        "textures/env/tex_env_arvore-folhas_atlas.webp"
+        "textures/env/tex_env_arvore-casca_carvalho.ktx2",
+        "textures/env/tex_env_arvore-casca_ipe.ktx2",
+        "textures/env/tex_env_arvore-folhas_atlas.ktx2"
       ],
       "createdAt": "2026-12-22"
     },
@@ -778,8 +778,8 @@
       "temporary": false,
       "author": "Covenant (desenhado por scripts/arvores/gerar_atlas_folhagem.py, sem foto nem banco de imagens)",
       "license": "proprietario",
-      "description": "Atlas de folhagem das copas (doc 36 §9): 2048² com 4×4 cachos de 512 (folha larga, carvalho, folha miúda composta, agulhas, flor de cinco pétalas, trombeta, cacho pendente e flor de flamboyant), sem cor (R = sombreado, G = sorteio por peça, B = folha ou raminho, A = recorte); a cor vem da textura do modelo. WebP.",
-      "files": ["textures/env/tex_env_folhagem_atlas.webp"],
+      "description": "Atlas de folhagem das copas (doc 36 §9): 2048² com 4×4 cachos de 512 (folha larga, carvalho, folha miúda composta, agulhas, flor de cinco pétalas, trombeta, cacho pendente e flor de flamboyant), sem cor (R = sombreado, G = sorteio por peça, B = folha ou raminho, A = recorte); a cor vem da textura do modelo. KTX2 UASTC/BasisU.",
+      "files": ["textures/env/tex_env_folhagem_atlas.ktx2"],
       "createdAt": "2026-12-26"
     }
   ]

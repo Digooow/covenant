@@ -161,7 +161,7 @@ describe('Terrain splat material', () => {
   it('points every layer at its own painted texture', () => {
     for (const layer of TERRAIN_LAYERS) {
       expect(terrainTextureUrl(PAINTED_TERRAIN_LOOK, layer)).toBe(
-        `assets/game/textures/terrain/tex_terreno_${layer}.webp`,
+        `assets/game/textures/terrain/tex_terreno_${layer}.ktx2`,
       );
     }
   });

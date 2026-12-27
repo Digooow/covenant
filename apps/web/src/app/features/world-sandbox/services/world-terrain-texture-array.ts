@@ -1,22 +1,22 @@
-import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { Constants } from '@babylonjs/core/Engines/constants';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture2DArray';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { KhronosTextureContainer2 } from '@babylonjs/core/Misc/khronosTextureContainer2';
 import type { Scene } from '@babylonjs/core/scene';
+import { ensureSelfHostedKtx2 } from '../../../core/engine-ports/babylon-stage.util';
 import { TERRAIN_LAYERS, type TerrainLook } from './world-terrain-layers';
 import {
-  TERRAIN_TEXTURE_RGBA_CHANNELS,
-  decodeTerrainBlobsIntoPacked,
-  fetchTerrainLayerBlob,
-} from './world-terrain-texture-decode.util';
-import type {
-  TerrainTextureWorkerRequest,
-  TerrainTextureWorkerResponse,
-} from './world-terrain-texture.worker';
+  type DecodedKtx2Layer,
+  type PackedTerrainKtx2,
+  TERRAIN_TEXTURE_FORMAT,
+  createTerrainArrayTextureFromPacked,
+  packKtx2MipLevels,
+} from './world-terrain-ktx2.util';
 
-const TERRAIN_TEXTURE_FORMAT = 'webp';
 export const DEFAULT_TERRAIN_ANISOTROPY = 4;
 const FALLBACK_GREY = 150;
+const RGBA_CHANNELS = 4;
 
 export function terrainTextureUrl(
   look: TerrainLook,
@@ -47,96 +47,60 @@ export type TerrainTextureArrayFactory = (
   anisotropy?: number,
 ) => TerrainTextureArray;
 
-export type TerrainTextureWorkerFactory = () => Worker | null;
-
-const defaultWorkerFactory: TerrainTextureWorkerFactory = () =>
-  typeof Worker === 'function' &&
-  typeof OffscreenCanvas === 'function' &&
-  Boolean(globalThis.location?.href)
-    ? new Worker(new URL('./world-terrain-texture.worker', import.meta.url), { type: 'module' })
-    : null;
+export type TerrainKtx2Decoder = (
+  scene: Scene,
+  data: Uint8Array,
+  signal: AbortSignal,
+) => Promise<DecodedKtx2Layer>;
 
 function resolveAbsoluteUrl(url: string): string {
   const origin = globalThis.location?.origin;
   if (/^https?:\/\//i.test(url) || url.startsWith('/')) {
     return origin ? new URL(url, origin).href : url;
   }
-  // App usa `<base href="/">`: URLs relativas (`assets/...`) devem resolver na raiz, não em `/mundo/...`.
+  // App usa `<base href="/">`: URLs relativas (`assets/...`) devem resolver na raiz.
   return origin ? new URL(`/${url}`, origin).href : url;
 }
 
-function resolveAbsoluteUrls(urls: readonly string[]): string[] {
-  return urls.map((url) => resolveAbsoluteUrl(url));
+async function fetchKtx2Bytes(url: string, signal: AbortSignal): Promise<Uint8Array> {
+  const response = await fetch(resolveAbsoluteUrl(url), { signal });
+  if (!response.ok) throw new Error(`Textura de terreno indisponivel: ${url}`);
+  return new Uint8Array(await response.arrayBuffer());
 }
 
-function decodeViaWorker(
-  worker: Worker,
-  urls: readonly string[],
-  size: number,
-  signal: AbortSignal,
-): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const finish = (cb: () => void): void => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', onAbort);
-      worker.terminate();
-      cb();
-    };
-    const onAbort = (): void => finish(() => reject(new DOMException('Aborted', 'AbortError')));
-    signal.addEventListener('abort', onAbort, { once: true });
-    worker.addEventListener('message', (event: MessageEvent<TerrainTextureWorkerResponse>) => {
-      const data = event.data;
-      if (data.ok) finish(() => resolve(data.packed));
-      else finish(() => reject(new Error(data.reason)));
-    });
-    worker.addEventListener('error', (event) => {
-      finish(() => reject(new Error(event.message || 'TerrainTextureWorkerError')));
-    });
-    const request: TerrainTextureWorkerRequest = { urls: resolveAbsoluteUrls(urls), size };
-    worker.postMessage(request);
-  });
-}
-
-async function decodeOnMainThread(
-  urls: readonly string[],
-  size: number,
-  signal: AbortSignal,
-): Promise<Uint8Array> {
-  const blobs = await Promise.all(urls.map((url) => fetchTerrainLayerBlob(url, signal)));
+const defaultKtx2Decoder: TerrainKtx2Decoder = async (scene, data, signal) => {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  return decodeTerrainBlobsIntoPacked(blobs, size);
+  ensureSelfHostedKtx2();
+  const container = new KhronosTextureContainer2(scene.getEngine());
+  const decoded = await container._decodeAsync(data, undefined, true);
+  if (decoded.errors) {
+    throw new Error(`Falha ao transcodificar KTX2 do terreno: ${decoded.errors}`);
+  }
+  return decoded;
+};
+
+function createPlaceholderTexture(scene: Scene, anisotropy: number): TerrainArrayTexture {
+  const texture = new RawTexture2DArray(
+    null,
+    1,
+    1,
+    TERRAIN_LAYERS.length,
+    Constants.TEXTUREFORMAT_RGBA,
+    scene,
+    false,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.WRAP_ADDRESSMODE;
+  texture.anisotropicFilteringLevel = anisotropy;
+  return texture;
 }
 
-async function loadPackedTerrainLayers(
-  urls: readonly string[],
-  size: number,
-  signal: AbortSignal,
-  createWorker: TerrainTextureWorkerFactory,
-): Promise<Uint8Array> {
-  let worker: Worker | null = null;
-  try {
-    worker = createWorker();
-  } catch (error) {
-    const reason = error instanceof Error ? error.name : 'UnknownError';
-    console.debug(`[TerrainTextureArray] Worker indisponível, decodificando na main (${reason}).`);
-  }
-  if (!worker) return decodeOnMainThread(urls, size, signal);
-  try {
-    return await decodeViaWorker(worker, urls, size, signal);
-  } catch (error) {
-    if (signal.aborted) throw error;
-    const reason = error instanceof Error ? error.message : 'UnknownError';
-    console.warn(`[TerrainTextureArray] Fallback para decodificação principal (${reason}).`);
-    return decodeOnMainThread(urls, size, signal);
-  }
-}
-
-function createBabylonTextureArray(
+function createFallbackTexture(
   scene: Scene,
   size: number,
-  anisotropy: number = DEFAULT_TERRAIN_ANISOTROPY,
+  anisotropy: number,
 ): TerrainArrayTexture {
   const texture = new RawTexture2DArray(
     null,
@@ -155,37 +119,133 @@ function createBabylonTextureArray(
   return texture;
 }
 
+async function loadPackedTerrainKtx2(
+  scene: Scene,
+  urls: readonly string[],
+  maxSize: number,
+  signal: AbortSignal,
+  decodeKtx2: TerrainKtx2Decoder,
+): Promise<PackedTerrainKtx2> {
+  const layers = await Promise.all(
+    urls.map(async (url) => {
+      const bytes = await fetchKtx2Bytes(url, signal);
+      if (!KhronosTextureContainer2.IsValid(bytes)) {
+        throw new Error(`Arquivo KTX2 invalido: ${url}`);
+      }
+      return decodeKtx2(scene, bytes, signal);
+    }),
+  );
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  return packKtx2MipLevels(layers, maxSize);
+}
+
+export interface TerrainTextureArrayOptions {
+  readonly anisotropy?: number;
+  readonly createTexture?: TerrainArrayTextureFactory;
+  readonly createPackedTexture?: (
+    scene: Scene,
+    packed: PackedTerrainKtx2,
+    anisotropy: number,
+  ) => BaseTexture;
+  readonly decodeKtx2?: TerrainKtx2Decoder;
+}
+
+function buildGreyFallback(
+  scene: Scene,
+  size: number,
+  anisotropy: number,
+  customFactory: TerrainArrayTextureFactory | undefined,
+  activeTexture: BaseTexture,
+): BaseTexture | null {
+  const grey = new Uint8Array(size * size * RGBA_CHANNELS * TERRAIN_LAYERS.length).fill(
+    FALLBACK_GREY,
+  );
+  if (customFactory) {
+    (activeTexture as TerrainArrayTexture).update(grey);
+    return null;
+  }
+  const fallback = createFallbackTexture(scene, size, anisotropy);
+  fallback.update(grey);
+  return fallback;
+}
+
+function createDisposeTracker(
+  activeRef: { texture: BaseTexture },
+  abortController: AbortController,
+) {
+  let disposed = false;
+  const placeholderDispose = activeRef.texture.dispose.bind(activeRef.texture);
+  const attach = (tex: BaseTexture): void => {
+    const originalDispose = tex.dispose.bind(tex);
+    tex.dispose = () => {
+      disposed = true;
+      abortController.abort();
+      originalDispose();
+    };
+  };
+  attach(activeRef.texture);
+  return {
+    isDisposed: () => disposed,
+    dispose: () => {
+      disposed = true;
+      abortController.abort();
+    },
+    swap: (next: BaseTexture) => {
+      activeRef.texture = next;
+      attach(next);
+      placeholderDispose();
+    },
+  };
+}
+
 export function createTerrainTextureArray(
   scene: Scene,
   look: TerrainLook,
   size: number,
-  createTexture: TerrainArrayTextureFactory = createBabylonTextureArray,
+  createTexture?: TerrainArrayTextureFactory,
   anisotropy: number = DEFAULT_TERRAIN_ANISOTROPY,
-  createWorker: TerrainTextureWorkerFactory = defaultWorkerFactory,
+  options: TerrainTextureArrayOptions = {},
 ): TerrainTextureArray {
   let loaded = false;
-  const layerBytes = size * size * TERRAIN_TEXTURE_RGBA_CHANNELS;
-  const texture = createTexture(scene, size, anisotropy);
+  const effectiveAniso = options.anisotropy ?? anisotropy;
+  const customFactory = options.createTexture ?? createTexture;
+  const buildPacked = options.createPackedTexture ?? createTerrainArrayTextureFromPacked;
+  const decodeKtx2 = options.decodeKtx2 ?? defaultKtx2Decoder;
   const abortController = new AbortController();
-  const originalDispose = texture.dispose.bind(texture);
-  texture.dispose = () => {
-    abortController.abort();
-    originalDispose();
+  const activeRef = {
+    texture: customFactory
+      ? customFactory(scene, size, effectiveAniso)
+      : createPlaceholderTexture(scene, effectiveAniso),
   };
-  scene.onDisposeObservable.addOnce(() => abortController.abort());
+  const tracker = createDisposeTracker(activeRef, abortController);
+  scene.onDisposeObservable.addOnce(() => tracker.dispose());
+
   const urls = TERRAIN_LAYERS.map((layer) => terrainTextureUrl(look, layer));
-  void loadPackedTerrainLayers(urls, size, abortController.signal, createWorker)
+  void loadPackedTerrainKtx2(scene, urls, size, abortController.signal, decodeKtx2)
     .then((packed) => {
-      if (scene.isDisposed || abortController.signal.aborted) return;
-      texture.update(packed);
+      if (tracker.isDisposed() || scene.isDisposed || abortController.signal.aborted) return;
+      if (customFactory) {
+        const baseMip = packed.mipmaps[0];
+        if (!baseMip) throw new Error('Mipmap base KTX2 ausente.');
+        (activeRef.texture as TerrainArrayTexture).update(baseMip.data);
+      } else {
+        tracker.swap(buildPacked(scene, packed, effectiveAniso));
+      }
       loaded = true;
     })
     .catch((error: unknown) => {
-      if (scene.isDisposed || abortController.signal.aborted) return;
+      if (tracker.isDisposed() || scene.isDisposed || abortController.signal.aborted) return;
       const reason = error instanceof Error ? error.name : 'UnknownError';
       console.warn(`[TerrainTextureArray] Usando textura fallback (${reason}).`);
-      texture.update(new Uint8Array(layerBytes * TERRAIN_LAYERS.length).fill(FALLBACK_GREY));
+      const next = buildGreyFallback(scene, size, effectiveAniso, customFactory, activeRef.texture);
+      if (next) tracker.swap(next);
       loaded = true;
     });
-  return { texture, isLoaded: () => loaded };
+
+  return {
+    get texture() {
+      return activeRef.texture;
+    },
+    isLoaded: () => loaded,
+  };
 }

@@ -4,6 +4,7 @@ import { Observable } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorldPerfProbe } from './world-perf-probe';
+import { bytesPerTexelForFormat } from './world-perf-window.model';
 
 function createProbeWithMockedTimer(timerQuery: unknown) {
   const engine = new NullEngine();
@@ -232,5 +233,14 @@ describe('world-perf-probe', () => {
     probe.dispose();
     scene.dispose();
     engine.dispose();
+  });
+
+  it('estimates VRAM bytes per texel accurately for compressed KTX2 formats', () => {
+    expect(bytesPerTexelForFormat(undefined, true)).toBeCloseTo(5.32); // RGBA8 + mips
+    expect(bytesPerTexelForFormat(36492, true)).toBeCloseTo(1.33); // BC7 + mips
+    expect(bytesPerTexelForFormat(37808, true)).toBeCloseTo(1.33); // ASTC 4x4 + mips
+    expect(bytesPerTexelForFormat(33776, true)).toBeCloseTo(0.665); // BC1 + mips
+    expect(bytesPerTexelForFormat(36492, false)).toBeCloseTo(1);
+    expect(bytesPerTexelForFormat(6, false)).toBeCloseTo(1); // RED single channel
   });
 });

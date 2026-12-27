@@ -6,6 +6,7 @@ import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { ensureSelfHostedKtx2 } from '../../../core/engine-ports/babylon-stage.util';
 import { createPaintedFoliageMaterial } from './world-foliage.material';
 import type { TreeFileTier } from './world-scenery-detail.model';
 import { type AgeClass, treeProfile } from './world-tree-age.model';
@@ -36,14 +37,16 @@ import {
 /** Árvore procedural pronta para o kit da natureza (doc 36): mesmo papel de um `.glb`. */
 const TEXTURE_DIR = '/assets/game/textures/env';
 export const PROCEDURAL_TREE_TEXTURES = {
-  cards: `${TEXTURE_DIR}/tex_env_arvore-folhas_atlas.webp`,
-  bark: (bark: string) => `${TEXTURE_DIR}/tex_env_arvore-casca_${bark}.webp`,
+  cards: `${TEXTURE_DIR}/tex_env_arvore-folhas_atlas.ktx2`,
+  bark: (bark: string) => `${TEXTURE_DIR}/tex_env_arvore-casca_${bark}.ktx2`,
 } as const;
 
 export type TreeTextureLoader = (url: string, scene: Scene) => Texture | null;
 
-const loadTreeTexture: TreeTextureLoader = (url, scene) =>
-  new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+const loadTreeTexture: TreeTextureLoader = (url, scene) => {
+  ensureSelfHostedKtx2();
+  return new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+};
 
 export interface ProceduralTreeSpec {
   readonly key: TreeSpeciesKey;

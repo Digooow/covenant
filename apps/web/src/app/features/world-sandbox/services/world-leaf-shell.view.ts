@@ -9,6 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { ensureSelfHostedKtx2 } from '../../../core/engine-ports/babylon-stage.util';
 import { createPaintedFoliageMaterial } from './world-foliage.material';
 import {
   LEAF_SHELL_ATLAS_URL,
@@ -27,8 +28,10 @@ import type { TreeFileTier } from './world-scenery-detail.model';
 
 export type LeafAtlasLoader = (url: string, scene: Scene) => Texture;
 
-const loadLeafAtlas: LeafAtlasLoader = (url, scene) =>
-  new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+const loadLeafAtlas: LeafAtlasLoader = (url, scene) => {
+  ensureSelfHostedKtx2();
+  return new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+};
 
 const ATLAS_CACHE = new WeakMap<Scene, Texture>();
 

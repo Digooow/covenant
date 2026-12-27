@@ -68,6 +68,7 @@ describe('WorldIdlePreloaderService', () => {
     expect(fetchAsset).toHaveBeenCalled();
     const firstUrl = fetchAsset.mock.calls[0]?.[0];
     expect(firstUrl?.startsWith('/assets/game/textures/terrain/tex_terreno_')).toBe(true);
+    expect(firstUrl?.endsWith('.ktx2')).toBe(true);
 
     // Após concluir, não reagenda.
     service.schedule({ isBrowser: true, navigator: nav, loadWorldPage, loadHavok, fetchAsset });

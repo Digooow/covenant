@@ -1,6 +1,6 @@
 import type { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { PLANET_CURVATURE } from '../services/world-curvature.model';
-import { GPU_CULL, PARAM_AT } from './gpu-cull.wgsl';
+import { GPU_CULL, PARAM_AT } from './gpu-visibility.wgsl';
 import type { GpuViewpoint } from './gpu-visible-slots.util';
 
 export interface GpuFrameParams {
@@ -12,6 +12,8 @@ export interface GpuFrameParams {
   readonly objects: number;
   readonly slots: number;
   readonly draws: number;
+  /** Quantas cópias cabem no buffer de saída. */
+  readonly room: number;
   /** Visão e tamanho do quadro que está na pirâmide, ou nada quando ela ainda não vale. */
   readonly previous: {
     readonly view: Matrix;
@@ -35,7 +37,7 @@ export function writeFrameParams(out: ArrayBuffer, frame: GpuFrameParams): void 
     PARAM_AT.FOCUS,
   );
   ints.set([frame.objects, frame.slots, frame.draws, previous ? 1 : 0], PARAM_AT.SIZES);
-  if (!previous) return;
-  previous.view.copyToArray(floats, PARAM_AT.PREVIOUS_VIEW);
-  floats.set([previous.width, previous.height, previous.levels, 0], PARAM_AT.PYRAMID);
+  previous?.view.copyToArray(floats, PARAM_AT.PREVIOUS_VIEW);
+  const { width = 0, height = 0, levels = 0 } = previous ?? {};
+  floats.set([width, height, levels, frame.room], PARAM_AT.PYRAMID);
 }

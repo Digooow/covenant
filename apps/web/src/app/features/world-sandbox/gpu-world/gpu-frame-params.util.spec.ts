@@ -1,7 +1,7 @@
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { describe, expect, it } from 'vitest';
-import { GPU_CULL, PARAM_AT } from './gpu-cull.wgsl';
+import { GPU_CULL, PARAM_AT } from './gpu-visibility.wgsl';
 import { type GpuFrameParams, writeFrameParams } from './gpu-frame-params.util';
 
 const FRAME: GpuFrameParams = {
@@ -18,6 +18,7 @@ const FRAME: GpuFrameParams = {
   objects: 100,
   slots: 30,
   draws: 40,
+  room: 1000,
   previous: null,
 };
 
@@ -40,6 +41,8 @@ describe('writeFrameParams', () => {
     const floats = new Float32Array(out);
     expect(new Uint32Array(out)[PARAM_AT.SIZES + 3]).toBe(1);
     expect([...floats.subarray(PARAM_AT.PREVIOUS_VIEW, PARAM_AT.EYE)]).toEqual([...view.asArray()]);
-    expect([...floats.subarray(PARAM_AT.PYRAMID, PARAM_AT.PYRAMID + 3)]).toEqual([640, 360, 9]);
+    expect([...floats.subarray(PARAM_AT.PYRAMID, PARAM_AT.PYRAMID + 4)]).toEqual([
+      640, 360, 9, 1000,
+    ]);
   });
 });

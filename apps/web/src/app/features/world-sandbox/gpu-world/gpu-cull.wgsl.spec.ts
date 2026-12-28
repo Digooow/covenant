@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ARRANGE_WGSL,
-  CULL_WGSL,
-  EMIT_WGSL,
-  GPU_CULL,
-  PARAM_AT,
-  pyramidFirstWgsl,
-} from './gpu-cull.wgsl';
+import { CULL_WGSL, EMIT_WGSL } from './gpu-cull.wgsl';
 import { GPU_LEVEL_RULES } from './gpu-level.model';
 import { GPU_OBJECT } from './gpu-object.model';
+import { ARRANGE_WGSL, GPU_CULL, PARAM_AT, pyramidFirstWgsl } from './gpu-visibility.wgsl';
 
 describe('contas da placa', () => {
   it('os campos dos parâmetros cabem no bloco e seguem a ordem do shader', () => {

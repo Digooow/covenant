@@ -4,6 +4,7 @@ import { type NatureKit, natureCatalogFor } from '../services/world-nature-kit.u
 import { NATURE_SHADOW_KINDS } from '../services/world-scenery-batch.model';
 import { understoryReachM } from '../services/world-scenery-region-index.util';
 import { SCENERY_KINDS, type SceneryKind } from '../services/world-scenery.model';
+import { isBushShell } from './gpu-bush-shell.util';
 import type { GpuDrawSource } from './gpu-scene-pack.util';
 import type { GpuSceneTables } from './gpu-cull.pass';
 import {
@@ -33,6 +34,8 @@ const CARD_TRIANGLES = 6;
 const BOUNDS = { GROW: 1.08, PLANT_PAD_M: 0.3, LEAFY_PAD_M: 1.8 } as const;
 const STONES: ReadonlySet<SceneryKind> = new Set(['rock', 'boulder', 'pebbles', 'litter']);
 const LAST_BAND = 3;
+/** Pela placa o miúdo do chão custa menos: vai uma vez e meia mais longe que nos lotes de sempre. */
+const UNDERSTORY_REACH_GAIN = 1.5;
 
 function trianglesOf(mesh: Mesh): number {
   return mesh.subMeshes.reduce((sum, part) => sum + part.indexCount / 3, 0);
@@ -70,6 +73,9 @@ function withoutTwins(sorted: readonly Mesh[]): Mesh[] {
 function maxPxOf(mesh: Mesh, light: ReadonlySet<Mesh>): number | undefined {
   if (light.has(mesh)) return GPU_LEVEL_RULES.SHELL_MAX_PX;
   const triangles = trianglesOf(mesh);
+  if (isBushShell(mesh) && triangles > GPU_LEVEL_RULES.THIN_TRIANGLES) {
+    return GPU_LEVEL_RULES.BUSH_SHELL_MAX_PX;
+  }
   if (triangles <= CARD_TRIANGLES) return GPU_LEVEL_RULES.CARD_MAX_PX;
   return triangles <= GPU_LEVEL_RULES.THIN_TRIANGLES ? GPU_LEVEL_RULES.THIN_MAX_PX : undefined;
 }
@@ -130,7 +136,7 @@ class CatalogBuilder {
       shadowSlot: shadow ? this.slotFor(shadow, true, 0) : null,
       heightM: maximum.y - minimum.y,
       ...boundsOf(meshes, leafy ? BOUNDS.LEAFY_PAD_M : BOUNDS.PLANT_PAD_M),
-      maxDistanceM: understoryReachM(kind),
+      maxDistanceM: understoryReachM(kind) * UNDERSTORY_REACH_GAIN,
       minPx: STONES.has(kind) ? GPU_LEVEL_RULES.STONE_MIN_PX : 0,
     };
   }

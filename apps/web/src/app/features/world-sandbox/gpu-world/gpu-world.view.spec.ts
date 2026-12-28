@@ -11,6 +11,7 @@ import { NATURE_KIT_CATALOG } from '../services/world-nature-kit.catalog';
 import type { NatureKit } from '../services/world-nature-kit.util';
 import { SCENERY_KINDS } from '../services/world-scenery.model';
 import { fakeGpu } from './gpu-fake.testing';
+import { GpuSceneryView } from './gpu-scenery.view';
 import { GpuWorldView } from './gpu-world.view';
 
 const TREE_HEIGHT_M = 10;
@@ -51,25 +52,29 @@ describe('GpuWorldView', () => {
   }
 
   it('desenha só depois dos modelos, e só as malhas que têm o que mostrar', () => {
-    const world = new GpuWorldView({
+    const scenery = new GpuSceneryView({
       scene,
       engine: engine as unknown as WebGPUEngine,
       cast: vi.fn(),
       removeShadow: vi.fn(),
     });
+    const world = new GpuWorldView(scene, engine as unknown as WebGPUEngine, [scenery]);
     scene.render();
     expect(gpu.dispatches).toHaveLength(0);
-    world.useNature(kit());
-    const model = world.catalog?.modelOf('tree', 0) ?? -1;
-    world.pages.put('a', [{ x: 0, y: 0, z: 30, scale: 1, yawRad: 0, model }]);
+    scenery.useNature(kit());
+    const model = scenery.catalog?.modelOf('tree', 0) ?? -1;
+    scenery.pages.put('a', [{ x: 0, y: 0, z: 30, scale: 1, yawRad: 0, model }]);
     world.setFocus(0, 0);
+    gpu.dispatches.length = 0;
     scene.render();
-    expect(gpu.dispatches).toHaveLength(3);
+    expect(gpu.dispatches.slice(-3)).toEqual([
+      [1, 1, 1],
+      [1, 1, 1],
+      [1, 1, 1],
+    ]);
     const drawn = scene.meshes.filter((mesh) => mesh.name.includes('gpu-tela') && mesh.isVisible);
     expect(drawn.length).toBeGreaterThan(0);
-    scene.render();
-    expect(gpu.dispatches.length).toBeGreaterThan(6);
-    expect(world.totals.triangles).toBe(0);
+    expect(scenery.totals.triangles).toBe(0);
     world.dispose();
     expect(scene.meshes.some((mesh) => mesh.name.includes('gpu-tela'))).toBe(false);
   });

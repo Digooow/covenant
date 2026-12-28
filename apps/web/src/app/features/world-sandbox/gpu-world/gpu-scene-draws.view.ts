@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { setWorldRenderBand } from '../services/world-render-order.model';
 import { createBatchMesh } from '../services/world-scenery-batch-mesh';
 import { SHADOW_ONLY_LAYER_MASK } from '../services/world-scenery-shadow.util';
-import { GPU_CULL } from './gpu-cull.wgsl';
+import { GPU_CULL } from './gpu-visibility.wgsl';
 import type { GpuSlot } from './gpu-scene-catalog';
 
 const MATRIX = { ROWS: 4, ROW_BYTES: 16, BYTES: 64 } as const;
@@ -18,21 +18,72 @@ export interface GpuDrawHost {
   readonly removeShadow?: (mesh: AbstractMesh) => void;
 }
 
-function readMatricesFrom(mesh: Mesh, matrices: StorageBuffer): void {
-  for (let row = 0; row < MATRIX.ROWS; row += 1) {
+/** Um atributo por cópia dentro do registro que as contas escreveram. */
+export interface InstanceAttribute {
+  readonly kind: string;
+  readonly offset: number;
+  readonly size: number;
+  readonly type?: number;
+}
+
+/** Como a malha lê as cópias: o tamanho do registro e o que há nele. */
+export interface InstanceLayout {
+  readonly bytes: number;
+  readonly attributes: readonly InstanceAttribute[];
+}
+
+/** Uma malha com os números de desenho escritos pela placa. */
+export interface IndirectSlot {
+  /** Quantas partes (materiais) a malha tem: cada uma é um desenho. */
+  readonly parts: number;
+  readonly shadowOnly: boolean;
+  /** Ordem de desenho: as versões mais cheias estão mais perto. */
+  readonly band: number;
+  readonly create: (index: number) => Mesh | null;
+}
+
+const MATRIX_LAYOUT: InstanceLayout = {
+  bytes: MATRIX.BYTES,
+  attributes: Array.from({ length: MATRIX.ROWS }, (_, row) => ({
+    kind: `world${row}`,
+    offset: row * MATRIX.ROW_BYTES,
+    size: MATRIX.ROWS,
+  })),
+};
+
+function readInstancesFrom(mesh: Mesh, instances: StorageBuffer, layout: InstanceLayout): void {
+  for (const { kind, offset, size, type = VertexBuffer.FLOAT } of layout.attributes) {
     mesh.setVerticesBuffer(
-      new VertexBuffer(mesh.getEngine(), matrices.getBuffer(), `world${row}`, {
-        stride: MATRIX.BYTES,
-        offset: row * MATRIX.ROW_BYTES,
-        size: MATRIX.ROWS,
+      new VertexBuffer(mesh.getEngine(), instances.getBuffer(), kind, {
+        stride: layout.bytes,
+        offset,
+        size,
         instanced: true,
         divisor: 1,
-        type: VertexBuffer.FLOAT,
+        type,
+        normalized: type !== VertexBuffer.FLOAT,
         useBytes: true,
         takeBufferOwnership: false,
       }),
     );
   }
+}
+
+/** Malhas das árvores, plantas e pedras: as cópias são matrizes, como nos lotes de sempre. */
+export function sceneryDrawSlots(slots: readonly GpuSlot[]): IndirectSlot[] {
+  return slots.map(({ template, shadowOnly, band }) => ({
+    parts: template.subMeshes.length,
+    shadowOnly,
+    band,
+    create: (index) => {
+      const mesh = createBatchMesh(
+        template,
+        `world-scenery-gpu-${shadowOnly ? 'sombra' : 'tela'}-${index}`,
+      );
+      if (mesh) mesh.forcedInstanceCount = 1;
+      return mesh;
+    },
+  }));
 }
 
 /** Passes de sombra da cena: cada mapa tem o número próprio e precisa da ligação dele. */
@@ -53,16 +104,17 @@ export class GpuSceneDraws {
 
   constructor(
     private readonly host: GpuDrawHost,
-    private readonly slots: readonly GpuSlot[],
+    private readonly slots: readonly IndirectSlot[],
     private readonly args: StorageBuffer,
-    matrices: StorageBuffer,
+    instances: StorageBuffer,
+    private readonly layout: InstanceLayout = MATRIX_LAYOUT,
   ) {
     this.meshes = slots.map((slot, index) => this.createSlotMesh(slot, index));
-    this.useMatrices(matrices);
+    this.useInstances(instances);
   }
 
-  useMatrices(matrices: StorageBuffer): void {
-    for (const mesh of this.meshes) if (mesh) readMatricesFrom(mesh, matrices);
+  useInstances(instances: StorageBuffer): void {
+    for (const mesh of this.meshes) if (mesh) readInstancesFrom(mesh, instances, this.layout);
   }
 
   /** Liga cada malha aos números dela no passe da câmera e nos das sombras. */
@@ -74,7 +126,7 @@ export class GpuSceneDraws {
     let draw = 0;
     for (const [index, slot] of this.slots.entries()) {
       const passes = slot.shadowOnly ? shadowIds : [cameraPassId];
-      for (const part of slot.template.subMeshes.keys()) {
+      for (let part = 0; part < slot.parts; part += 1) {
         const target = this.meshes[index]?.subMeshes[part];
         const offset = draw * ARG_BYTES;
         for (const pass of passes)
@@ -99,16 +151,14 @@ export class GpuSceneDraws {
     }
   }
 
-  private createSlotMesh(slot: GpuSlot, index: number): Mesh | null {
-    const name = `world-scenery-gpu-${slot.shadowOnly ? 'sombra' : 'tela'}-${index}`;
-    const mesh = createBatchMesh(slot.template, name);
+  private createSlotMesh(slot: IndirectSlot, index: number): Mesh | null {
+    const mesh = slot.create(index);
     if (!mesh) return null;
     mesh.isPickable = false;
     mesh.isVisible = false;
     mesh.doNotSyncBoundingInfo = true;
     // A placa já escolheu: para o Babylon a malha está sempre na tela.
     mesh.alwaysSelectAsActiveMesh = true;
-    mesh.forcedInstanceCount = 1;
     mesh.freezeWorldMatrix();
     setWorldRenderBand(mesh, slot.band);
     if (slot.shadowOnly) {

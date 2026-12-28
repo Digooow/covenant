@@ -4,6 +4,7 @@ import type { WorldFollowMotion } from './world-chunk-streamer.model';
 import type { WorldGenPool } from './world-gen.pool';
 import {
   type GrassFieldState,
+  type GrassTileSink,
   dropGrassTile,
   flushDirtySectors,
   pauseGrassStreaming,
@@ -281,12 +282,16 @@ export function createGrassField(
   layout: WorldMapLayout,
   tier: HardwareTier,
   pool?: WorldGenPool,
+  sink?: GrassTileSink,
 ): GrassField {
+  const rings = createGrassRings(scene, tier);
+  sink?.useRings(rings);
   const state: GrassFieldState = {
+    sink,
     scene,
     layout,
     tier,
-    rings: createGrassRings(scene, tier),
+    rings,
     tiles: new Map(),
     sectorTiles: new Map(),
     nearTiles: new Set(),

@@ -1,6 +1,6 @@
 import type { StorageBuffer } from '@babylonjs/core/Buffers/storageBuffer';
 import { gpuBufferOf } from './gpu-buffers.util';
-import { GPU_CULL } from './gpu-cull.wgsl';
+import { GPU_CULL } from './gpu-visibility.wgsl';
 import { GPU_BUFFER_USE, GPU_MAP_READ } from './gpu-flags.model';
 
 export interface GpuDrawTotals {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GPU_CULL } from './gpu-cull.wgsl';
+import { GPU_CULL } from './gpu-visibility.wgsl';
 import type { GpuModelSpec } from './gpu-level.model';
 import { packDraws, packLevels, packModels } from './gpu-scene-pack.util';
 

@@ -1,4 +1,4 @@
-import { GPU_CULL } from './gpu-cull.wgsl';
+import { GPU_CULL } from './gpu-visibility.wgsl';
 import { type GpuModelSpec, isLowPlant } from './gpu-level.model';
 
 /** Uma malha a desenhar: a versão de onde vêm as cópias e o trecho de índices dela. */

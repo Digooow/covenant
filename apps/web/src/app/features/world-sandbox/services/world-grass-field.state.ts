@@ -31,7 +31,18 @@ export interface ReadyGrassTile {
   readonly scatter: TileScatter;
 }
 
+/**
+ * Outro desenhista da grama (doc 41): leva as camadas do ladrilho que ele sabe desenhar e devolve o
+ * que sobra para os setores de sempre.
+ */
+export interface GrassTileSink {
+  readonly useRings: (rings: readonly GrassRing[]) => void;
+  readonly take: (key: string, ring: GrassRing, scatter: TileScatter) => TileScatter;
+  readonly remove: (key: string) => void;
+}
+
 export interface GrassFieldState {
+  readonly sink?: GrassTileSink;
   readonly scene: Scene;
   readonly layout: WorldMapLayout;
   readonly tier: HardwareTier;
@@ -98,8 +109,9 @@ export function storeGrassTile(
   ring: GrassRing,
   key: string,
   tile: TileKey,
-  scatter: TileScatter,
+  built: TileScatter,
 ): void {
+  const scatter = state.sink?.take(key, ring, built) ?? built;
   const prev = state.tiles.get(key);
   if (prev) {
     state.sectorTiles.get(prev.sectorKey)?.delete(prev);
@@ -130,6 +142,7 @@ export function storeGrassTile(
 export function dropGrassTile(state: GrassFieldState, key: string): void {
   const existing = state.tiles.get(key);
   if (!existing) return;
+  state.sink?.remove(key);
   state.tiles.delete(key);
   const members = state.sectorTiles.get(existing.sectorKey);
   members?.delete(existing);

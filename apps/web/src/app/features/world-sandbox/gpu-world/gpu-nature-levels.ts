@@ -10,6 +10,7 @@ import {
 import { loadNatureKit, loadTemplate } from '../services/world-nature-kit.view';
 import type { TreeFileTier } from '../services/world-scenery-detail.model';
 import { textureScaleForModel } from '../services/world-texture-shrink';
+import { bushShells } from './gpu-bush-shell.util';
 
 /** Uma versão a mais: o arquivo e quantos cachos de folha a copa leva. */
 interface ExtraLevel {
@@ -30,14 +31,16 @@ const PLANT_EXTRAS: readonly ExtraLevel[] = [
   { file: 'lite', foliage: 'lite' },
   { file: 'far', foliage: 'far' },
 ];
-/** O `-far` de alguns arbustos é oco: param no `-lite`. */
+/** O `-far` de alguns arbustos é oco: depois do `-lite` vem uma casca feita das folhas dele. */
 const BUSH_EXTRAS: readonly ExtraLevel[] = [{ file: 'lite', foliage: 'lite' }];
 const BUSHES = new Set<NatureModel>(NATURE_KIT_CATALOG.bush);
+
+const isBush = (model: NatureModel): boolean => BUSHES.has(model) || model.file.includes('arbusto');
 
 function extrasOf(model: NatureModel): readonly ExtraLevel[] {
   if (model.painted) return TREE_EXTRAS;
   if (!model.tiered) return [];
-  return BUSHES.has(model) || model.file.includes('arbusto') ? BUSH_EXTRAS : PLANT_EXTRAS;
+  return isBush(model) ? BUSH_EXTRAS : PLANT_EXTRAS;
 }
 
 export interface NatureLoaders {
@@ -58,7 +61,8 @@ async function loadExtras(
       const scale = textureScaleForModel(tier, file, model.heightM);
       const mesh = await load(scene, model, [file, undefined, scale, foliage]);
       const siblings = loaded.get(model) ?? [];
-      loaded.set(model, [...siblings, mesh]);
+      const shells = isBush(model) ? bushShells(mesh) : [];
+      loaded.set(model, [...siblings, mesh, ...shells]);
     }),
   );
   const failure = firstRejection(await Promise.allSettled(jobs));

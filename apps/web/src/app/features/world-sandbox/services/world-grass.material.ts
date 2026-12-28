@@ -9,11 +9,7 @@ import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
-import {
-  ATMOSPHERE_FOG_GLSL,
-  ATMOSPHERE_FOG_TOKEN,
-  ATMOSPHERE_FOG_UNIFORMS,
-} from './world-atmosphere.shaders';
+import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import { NOISE_SAMPLER, groundNoiseOf, withGroundTone } from './world-ground-tone';
 import {
@@ -27,6 +23,11 @@ import {
   stepGrassWind,
 } from './world-wind.model';
 import grassShaders from './world-grass-shaders.data.json';
+import {
+  GRASS_UNIFORMS,
+  type GrassShaderVariant,
+  rememberGrassOptions,
+} from './world-grass-variant.util';
 
 export const GRASS_LOOK = {
   BASE: '#467a2d',
@@ -56,7 +57,7 @@ export interface GrassMaterialOptions {
  * A névoa da grama é calculada por vértice: uma lâmina mede menos de um metro e a névoa muda em
  * centenas de metros, então a cor é a mesma e cada pixel de grama deixa de refazer a conta.
  */
-const GRASS_VERTEX = grassShaders.grassVertex
+export const GRASS_VERTEX = grassShaders.grassVertex
   .join('\n')
   .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL)
   .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
@@ -229,7 +230,11 @@ function trackFrame(scene: Scene, material: ShaderMaterial, opts: TrackOptions):
   });
 }
 
-const GRASS_SHADER_NAME = 'covenantGrass';
+const USUAL_GRASS_SHADER: GrassShaderVariant = {
+  name: 'covenantGrass',
+  vertex: GRASS_VERTEX,
+  instanceAttributes: ['tint'],
+};
 const SHAFT_SHADER_NAME = 'covenantLightShaft';
 
 function ensureShaderRegistered(name: string, vertex: string, fragment: string): void {
@@ -249,15 +254,19 @@ export function setGrassWindBend(material: ShaderMaterial, x: number, z: number)
   material.setVector2('windBend', new Vector2(x, z));
 }
 
-export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions): ShaderMaterial {
-  ensureShaderRegistered(GRASS_SHADER_NAME, GRASS_VERTEX, GRASS_FRAGMENT);
+export function createGrassMaterial(
+  scene: Scene,
+  options: GrassMaterialOptions,
+  shader: GrassShaderVariant = USUAL_GRASS_SHADER,
+): ShaderMaterial {
+  ensureShaderRegistered(shader.name, shader.vertex, GRASS_FRAGMENT);
   const bladePivot = options.bladeWidthM !== undefined;
-  const material = new ShaderMaterial(options.name, scene, GRASS_SHADER_NAME, {
+  const material = new ShaderMaterial(options.name, scene, shader.name, {
     attributes: [
       'position',
       'normal',
       'uv',
-      'tint',
+      ...shader.instanceAttributes,
       ...(options.flowerKit || bladePivot ? ['uv2'] : []),
     ],
     defines: [
@@ -267,31 +276,11 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       ...(options.fadeByCamera ? ['#define CAMERA_FADE'] : []),
       ...(options.withActors === false ? [] : ['#define WITH_ACTORS']),
     ],
-    uniforms: [
-      'world',
-      'viewProjection',
-      'time',
-      'cameraPos',
-      'focusPos',
-      'fade',
-      'edgeBlend',
-      'windBend',
-      'windGust',
-      'grassActors',
-      'baseColor',
-      'tipColor',
-      'sunDirection',
-      'fogColor',
-      'skyTint',
-      'fogDensity',
-      'planetCurve',
-      'pixelSpan',
-      'bladeWidth',
-      ...ATMOSPHERE_FOG_UNIFORMS,
-    ],
+    uniforms: GRASS_UNIFORMS,
     samplers: [NOISE_SAMPLER],
   });
   material.setTexture(NOISE_SAMPLER, groundNoiseOf(scene));
+  rememberGrassOptions(material, options);
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   material.setVector3('sunDirection', new Vector3(x, y, z).normalize());
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));

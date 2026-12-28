@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GpuCullPass, type GpuSceneTables } from './gpu-cull.pass';
-import { ARRANGE_WGSL, CULL_WGSL, EMIT_WGSL, GPU_CULL } from './gpu-cull.wgsl';
+import { CULL_WGSL, EMIT_WGSL } from './gpu-cull.wgsl';
 import { fakeGpu } from './gpu-fake.testing';
 import { GPU_OBJECT } from './gpu-object.model';
+import { ARRANGE_WGSL, GPU_CULL } from './gpu-visibility.wgsl';
 
 const TABLES: GpuSceneTables = {
   slotCount: 2,
@@ -32,10 +33,10 @@ describe('GpuCullPass', () => {
   it('três contas por quadro, em grupos de 64 objetos', () => {
     const gpu = fakeGpu();
     const pass = new GpuCullPass(gpu.engine, 1024);
-    pass.run(gpu.encoder, PARAMS, 100, VIEW);
+    pass.run(gpu.encoder, PARAMS, { records: 100 }, VIEW);
     expect(gpu.dispatches).toHaveLength(0);
     pass.setTables(TABLES);
-    pass.run(gpu.encoder, PARAMS, 100, VIEW);
+    pass.run(gpu.encoder, PARAMS, { records: 100 }, VIEW);
     expect(gpu.dispatches).toEqual([
       [2, 1, 1],
       [1, 1, 1],
@@ -59,10 +60,10 @@ describe('GpuCullPass', () => {
   it('crescer copia a lista e solta a antiga; sair solta tudo', () => {
     const gpu = fakeGpu();
     const pass = new GpuCullPass(gpu.engine, 1024);
-    const before = pass.matrices;
+    const before = pass.instances;
     pass.grow(2048);
     expect(gpu.copies).toEqual(['mundo-objetos']);
-    expect(pass.matrices).not.toBe(before);
+    expect(pass.instances).not.toBe(before);
     pass.setTables(TABLES);
     pass.setTables(TABLES);
     pass.dispose();

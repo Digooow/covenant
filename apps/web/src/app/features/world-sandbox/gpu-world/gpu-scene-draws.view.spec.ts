@@ -6,7 +6,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GpuSceneDraws } from './gpu-scene-draws.view';
+import { GpuSceneDraws, sceneryDrawSlots } from './gpu-scene-draws.view';
 import type { GpuSlot } from './gpu-scene-catalog';
 
 const CAMERA_PASS = 7;
@@ -32,7 +32,7 @@ describe('GpuSceneDraws', () => {
     ];
     const buffer = { getBuffer: () => ({ references: 1 }) } as unknown as StorageBuffer;
     const host = { scene, cast: vi.fn(), removeShadow: vi.fn() };
-    const draws = new GpuSceneDraws(host, slots, buffer, buffer);
+    const draws = new GpuSceneDraws(host, sceneryDrawSlots(slots), buffer, buffer);
     const mesh = (name: string) => {
       const found = scene.meshes.find((candidate) => candidate.name.includes(`gpu-${name}`));
       if (!found) throw new Error(`sem malha ${name}`);

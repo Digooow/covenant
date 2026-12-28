@@ -10,19 +10,23 @@ export const GPU_LEVEL_RULES = {
   /** Cada objeto troca num tamanho próprio (±8%), para a troca não formar um anel. */
   SPREAD: 0.16,
   /** Altura em pixels abaixo da qual um tufo vira o cartaz dele (as folhas já são menores que um pixel). */
-  CARD_MAX_PX: 14,
+  CARD_MAX_PX: 8,
   /** Altura em pixels abaixo da qual a árvore vira a casca leve: acima disso ainda se veem as folhas. */
-  SHELL_MAX_PX: 20,
+  SHELL_MAX_PX: 10,
   /** O `-far` das plantas (~120 triângulos) perde folhas: só entra quando elas já não se separam. */
-  THIN_MAX_PX: 18,
+  THIN_MAX_PX: 12,
   THIN_TRIANGLES: 200,
+  /** A casca do arbusto (320 triângulos) entra quando as folhas dele já têm uns 2 pixels. */
+  BUSH_SHELL_MAX_PX: 22,
   /** Versão com quase os mesmos triângulos da anterior não ganha malha própria. */
   SAME_LEVEL_SHARE: 0.85,
   /** Planta baixa vista de cima conta só esta parte da altura: o tufo 3D cobre menos chão que o cartaz. */
-  FROM_ABOVE_SHARE: 0.4,
+  FROM_ABOVE_SHARE: 0.6,
   LOW_PLANT_MAX_M: 2.5,
+  /** O miúdo do chão acaba espalhado (±25% do alcance), sem formar um círculo. */
+  REACH_SPREAD: 0.25,
   /** Pedra menor que isto não chega a pintar um pixel. */
-  STONE_MIN_PX: 0.6,
+  STONE_MIN_PX: 0.25,
 } as const;
 
 export interface GpuLevelInput {
@@ -45,7 +49,7 @@ export interface GpuModelSpec {
   /** Esfera que contém o modelo no tamanho 1, com o centro a `centerY` do pé. */
   readonly centerY: number;
   readonly radius: number;
-  /** Além disto (m, no chão) o miúdo não é desenhado; infinito para o resto. */
+  /** Além disto (m, no chão, contado da câmera) o miúdo não é desenhado; infinito para o resto. */
   readonly maxDistanceM: number;
   readonly minPx: number;
 }

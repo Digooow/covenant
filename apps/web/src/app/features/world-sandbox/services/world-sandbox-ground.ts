@@ -216,7 +216,7 @@ export function createWorldGround(
   streamer.prewarm?.(spawn.x, spawn.z);
   const waterSizeM = worldViewDistances(layout, view).reachM * 2 * 1.35;
   const water = createFollowingWater(scene, layout, waterSizeM, WATER_SUBDIVISIONS[tier]);
-  const grass = createGrassField(scene, layout, tier, pool);
+  const grass = createGrassField(scene, layout, tier, pool, drawing.grass);
   return buildGroundHandle({
     scene,
     spawn,

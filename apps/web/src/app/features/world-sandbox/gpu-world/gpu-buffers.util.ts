@@ -34,16 +34,25 @@ export function createComputeBuffer(
   });
 }
 
+const PIPELINES = new WeakMap<GPUDevice, Map<string, GPUComputePipeline>>();
+
+/** A mesma conta compila uma vez só por placa (a pirâmide é refeita quando a tela muda de tamanho). */
 export function createComputePipeline(
   device: GPUDevice,
   label: string,
   code: string,
 ): GPUComputePipeline {
-  return device.createComputePipeline({
+  const known = PIPELINES.get(device) ?? new Map<string, GPUComputePipeline>();
+  PIPELINES.set(device, known);
+  const cached = known.get(code);
+  if (cached) return cached;
+  const pipeline = device.createComputePipeline({
     label,
     layout: 'auto',
     compute: { module: device.createShaderModule({ label, code }), entryPoint: 'main' },
   });
+  known.set(code, pipeline);
+  return pipeline;
 }
 
 export function bindBuffers(

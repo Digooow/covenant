@@ -17,7 +17,7 @@ function setup(template: (model: NatureModel, file: string) => Mesh) {
 }
 
 const mesh = (name: string) =>
-  ({ name, isDisposed: () => false, dispose: vi.fn() }) as unknown as Mesh;
+  ({ name, subMeshes: [], isDisposed: () => false, dispose: vi.fn() }) as unknown as Mesh;
 
 describe('loadGpuNatureKit', () => {
   it('árvore ganha a leve e a de longe; pedra não muda', async () => {

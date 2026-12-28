@@ -1,5 +1,5 @@
 import { bindBuffers, createComputePipeline } from './gpu-buffers.util';
-import { PYRAMID_NEXT_WGSL, pyramidFirstWgsl } from './gpu-cull.wgsl';
+import { PYRAMID_NEXT_WGSL, pyramidFirstWgsl } from './gpu-visibility.wgsl';
 import { GPU_TEXTURE_USE } from './gpu-flags.model';
 
 const TILE = 8;

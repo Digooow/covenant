@@ -224,7 +224,7 @@ function steerOrHold(
 }
 
 function followGroundForFrame(
-  ground: WorldGround,
+  { ground, followCamera }: WorldFrameParts,
   frame: LocalAvatarFrame,
   flight: ReturnType<NonNullable<WorldFrameParts['freeFlight']>['read']> | undefined,
 ): { readonly groundMs: number; readonly altitudeAboveGroundM: number } {
@@ -244,6 +244,7 @@ function followGroundForFrame(
     speedMps: Math.hypot(frame.velocity.x, frame.velocity.z),
     altitudeAboveGroundM,
     focusY: frame.position.y,
+    eyeY: followCamera.camera.globalPosition.y,
   });
   return { groundMs: performance.now() - start, altitudeAboveGroundM };
 }
@@ -278,7 +279,7 @@ export function bindWorldFrameStep(
     followCamera.follow(avatar.root.position, dtSec);
     const view = followCamera.camera;
     parts.heroXray?.update(avatar.root, view.radius * Math.cos(view.beta));
-    const { groundMs, altitudeAboveGroundM } = followGroundForFrame(ground, frame, flight);
+    const { groundMs, altitudeAboveGroundM } = followGroundForFrame(parts, frame, flight);
     ground.syncSimulation?.(frame.position.x, frame.position.y, frame.position.z, logicStart);
     const speedMps = Math.hypot(frame.velocity.x, frame.velocity.z);
     shadows.follow(

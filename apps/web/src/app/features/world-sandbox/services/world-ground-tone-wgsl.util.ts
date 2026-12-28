@@ -21,7 +21,7 @@ function signatureToWgsl(line: string): string | null {
   return `fn ${name}(${head}) -> ${wgslType(type)} {\n${copies}`;
 }
 
-function lineToWgsl(line: string, sampler: string): string {
+function lineToWgsl(line: string): string {
   return (
     signatureToWgsl(line) ??
     line
@@ -31,17 +31,18 @@ function lineToWgsl(line: string, sampler: string): string {
         [pad, 'var ', name, ': ', wgslType(type), ' ='].join(''),
       )
       .replace(/\bvec([234])\(/g, 'vec$1f(')
-      .replace(`textureLod(${sampler}, `, `textureSampleLevel(${sampler}, ${sampler}Sampler, `)
+      .replace(/\btextureLod\((\w+), /g, 'textureSampleLevel($1, $1Sampler, ')
   );
 }
 
-export function groundToneToWgsl(glsl: string, sampler: string): string {
+export function groundToneToWgsl(glsl: string, samplers: readonly string[]): string {
   return glsl
     .split('\n')
-    .flatMap((line) =>
-      line === `uniform sampler2D ${sampler};`
+    .flatMap((line) => {
+      const sampler = samplers.find((name) => line === `uniform sampler2D ${name};`);
+      return sampler
         ? [`var ${sampler}Sampler: sampler;`, `var ${sampler}: texture_2d<f32>;`]
-        : [lineToWgsl(line, sampler)],
-    )
+        : [lineToWgsl(line)];
+    })
     .join('\n');
 }

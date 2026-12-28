@@ -5,6 +5,7 @@ import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { GRASS_LOOK } from './world-grass.material';
 import { groundLightOf } from './world-ground-light';
+import { BLADE_MEADOW_GLSL, MEADOW_SAMPLER, meadowTextureOf } from './world-meadow-top';
 import { NOISE_SAMPLER, groundNoiseOf, groundToneGlsl } from './world-ground-tone';
 import { groundToneToWgsl } from './world-ground-tone-wgsl.util';
 
@@ -25,24 +26,32 @@ export interface PlantGroundLook {
 /** Distância da câmera (m) em que a planta começa a tomar a cor do chão e em que termina. */
 export const PLANT_GROUND_MERGE = { START_M: 10, END_M: 70 } as const;
 
-const GROUND_GLSL = groundToneGlsl(GRASS_LOOK.BASE, GRASS_LOOK.TIP);
+const GROUND_GLSL = `${groundToneGlsl(GRASS_LOOK.BASE, GRASS_LOOK.TIP)}\n${BLADE_MEADOW_GLSL}`;
 const { START_M, END_M } = PLANT_GROUND_MERGE;
 const MERGE = `smoothstep(${START_M.toFixed(1)}, ${END_M.toFixed(1)}, plantDist)`;
+
+/** De perto a planta segue com a luz dela, mas nunca mais clara que isto: à noite ela brilhava. */
+const GLOW_LIMIT = '1.3';
 
 const FRAGMENT_GLSL = `
 #ifdef PLANT_GROUND_TONE
   float plantDist = distance(vPositionW, vEyePosition.xyz);
   float plantMerge = ${MERGE};
+  vec3 plantOwn = toGammaSpace(max(surfaceAlbedo, vec3(0.0)));
+  float plantCloud = ${CLOUD_UNIFORM}.z * ${CLOUD_UNIFORM}.w > 0.001 ? terrainCloudShadow(vPlantRoot, ${CLOUD_UNIFORM}) : 1.0;
+  vec3 plantSky = ${SKY_UNIFORM}.rgb * plantCloud;
+  vec3 plantGlow = plantOwn * plantSky * ${GLOW_LIMIT};
+  vec3 plantFar = plantOwn;
   if (plantMerge > 0.0) {
-    vec3 plantOwn = toGammaSpace(max(surfaceAlbedo, vec3(0.0)));
-    vec3 plantGround = groundToneAt(vPlantRoot, ${LOOK_UNIFORM}.x, plantDist);
-    float plantCloud = ${CLOUD_UNIFORM}.z * ${CLOUD_UNIFORM}.w > 0.001 ? terrainCloudShadow(vPlantRoot, ${CLOUD_UNIFORM}) : 1.0;
-    vec3 plantFar = mix(plantOwn, plantGround, ${LOOK_UNIFORM}.y) * ${SKY_UNIFORM}.rgb * plantCloud;
-#ifdef IMAGEPROCESSING
-    plantFar = applyImageProcessing(vec4(toLinearSpace(plantFar), 1.0)).rgb;
-#endif
-    finalColor.rgb = mix(finalColor.rgb, plantFar, plantMerge);
+    plantFar = mix(plantOwn, groundToneAt(vPlantRoot, ${LOOK_UNIFORM}.x, plantDist), ${LOOK_UNIFORM}.y);
+    plantFar *= meadowLight(vPositionW.xz, ${LOOK_UNIFORM}.x, plantDist, ${LOOK_UNIFORM}.zw);
   }
+  plantFar *= plantSky;
+#ifdef IMAGEPROCESSING
+  plantGlow = applyImageProcessing(vec4(toLinearSpace(plantGlow), 1.0)).rgb;
+  plantFar = applyImageProcessing(vec4(toLinearSpace(plantFar), 1.0)).rgb;
+#endif
+  finalColor.rgb = mix(min(finalColor.rgb, plantGlow), plantFar, plantMerge);
 #endif
 `;
 
@@ -50,17 +59,23 @@ const FRAGMENT_WGSL = `
 #ifdef PLANT_GROUND_TONE
   let plantDist = distance(fragmentInputs.vPositionW, scene.vEyePosition.xyz);
   let plantMerge = ${MERGE};
+  let plantOwn = toGammaSpaceVec3(max(surfaceAlbedo, vec3f(0.0)));
+  let plantShade = uniforms.${CLOUD_UNIFORM};
+  let plantCloud = select(1.0, terrainCloudShadow(fragmentInputs.vPlantRoot, plantShade), plantShade.z * plantShade.w > 0.001);
+  let plantSky = uniforms.${SKY_UNIFORM}.rgb * plantCloud;
+  var plantGlow = plantOwn * plantSky * ${GLOW_LIMIT};
+  var plantFar = plantOwn;
   if (plantMerge > 0.0) {
-    let plantOwn = toGammaSpaceVec3(max(surfaceAlbedo, vec3f(0.0)));
-    let plantGround = groundToneAt(fragmentInputs.vPlantRoot, uniforms.${LOOK_UNIFORM}.x, plantDist);
-    let plantShade = uniforms.${CLOUD_UNIFORM};
-    let plantCloud = select(1.0, terrainCloudShadow(fragmentInputs.vPlantRoot, plantShade), plantShade.z * plantShade.w > 0.001);
-    var plantFar = mix(plantOwn, plantGround, uniforms.${LOOK_UNIFORM}.y) * uniforms.${SKY_UNIFORM}.rgb * plantCloud;
-#ifdef IMAGEPROCESSING
-    plantFar = applyImageProcessing(vec4f(toLinearSpaceVec3(plantFar), 1.0)).rgb;
-#endif
-    finalColor = vec4f(mix(finalColor.rgb, plantFar, plantMerge), finalColor.a);
+    let plantLook = uniforms.${LOOK_UNIFORM};
+    plantFar = mix(plantOwn, groundToneAt(fragmentInputs.vPlantRoot, plantLook.x, plantDist), plantLook.y);
+    plantFar *= meadowLight(fragmentInputs.vPositionW.xz, plantLook.x, plantDist, plantLook.zw);
   }
+  plantFar *= plantSky;
+#ifdef IMAGEPROCESSING
+  plantGlow = applyImageProcessing(vec4f(toLinearSpaceVec3(plantGlow), 1.0)).rgb;
+  plantFar = applyImageProcessing(vec4f(toLinearSpaceVec3(plantFar), 1.0)).rgb;
+#endif
+  finalColor = vec4f(mix(min(finalColor.rgb, plantGlow), plantFar, plantMerge), finalColor.a);
 #endif
 `;
 
@@ -84,7 +99,7 @@ const CODE_WGSL: Readonly<Record<string, Record<string, string>>> = {
   },
   fragment: {
     CUSTOM_FRAGMENT_DEFINITIONS: guarded(
-      `varying vPlantRoot: vec2f;\n${groundToneToWgsl(GROUND_GLSL, NOISE_SAMPLER)}`,
+      `varying vPlantRoot: vec2f;\n${groundToneToWgsl(GROUND_GLSL, [NOISE_SAMPLER, MEADOW_SAMPLER])}`,
     ),
     CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: FRAGMENT_WGSL,
   },
@@ -117,7 +132,7 @@ export class PlantGroundTonePlugin extends MaterialPluginBase {
   }
 
   override getSamplers(samplers: string[]): void {
-    samplers.push(NOISE_SAMPLER);
+    samplers.push(NOISE_SAMPLER, MEADOW_SAMPLER);
   }
 
   override getUniforms(language?: ShaderLanguage): {
@@ -136,11 +151,12 @@ export class PlantGroundTonePlugin extends MaterialPluginBase {
 
   /** O buffer do Babylon só reenvia o que mudou, então a luz parada não custa envio. */
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const { flat, cloud } = groundLightOf(this.host.getScene());
+    const { flat, cloud, sun } = groundLightOf(this.host.getScene());
     uniformBuffer.updateFloat4(SKY_UNIFORM, flat.r, flat.g, flat.b, 1);
     uniformBuffer.updateFloat4(CLOUD_UNIFORM, cloud.x, cloud.y, cloud.z, cloud.w);
-    uniformBuffer.updateFloat4(LOOK_UNIFORM, this.look.dry, this.look.blend, 0, 0);
+    uniformBuffer.updateFloat4(LOOK_UNIFORM, this.look.dry, this.look.blend, sun.x, sun.y);
     uniformBuffer.setTexture(NOISE_SAMPLER, groundNoiseOf(this.host.getScene()));
+    uniformBuffer.setTexture(MEADOW_SAMPLER, meadowTextureOf(this.host.getScene()));
   }
 
   override getCustomCode(

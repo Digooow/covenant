@@ -76,7 +76,7 @@ describe('Terrain splat material', () => {
     plugin?.getAttributes(attributes);
     plugin?.getSamplers(samplers);
     expect(attributes).toEqual(TERRAIN_SPLAT_ATTRIBUTES.map((attribute) => attribute.name));
-    expect(samplers).toEqual(['terrainLayers', 'terrainNoiseLut']);
+    expect(samplers).toEqual(['terrainLayers', 'terrainNoiseLut', 'meadowTop']);
     expect(plugin?.getUniforms().ubo.map((uniform) => uniform.name)).toEqual([
       'terrainTilesA',
       'terrainTilesB',
@@ -85,6 +85,7 @@ describe('Terrain splat material', () => {
       'terrainCarpet',
       'planetCurve',
       'cloudShadow',
+      'meadowSun',
     ]);
     expect(plugin?.getUniforms().vertex).toContain('planetCurve');
     dispose();

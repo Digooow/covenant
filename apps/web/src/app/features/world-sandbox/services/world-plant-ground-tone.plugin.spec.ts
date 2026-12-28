@@ -23,7 +23,7 @@ describe('plants in the ground tone', () => {
   });
 
   it('writes the same ground tone for WebGL2 and WebGPU', () => {
-    const wgsl = groundToneToWgsl(groundToneGlsl('#467a2d', '#86b446'), NOISE_SAMPLER);
+    const wgsl = groundToneToWgsl(groundToneGlsl('#467a2d', '#86b446'), [NOISE_SAMPLER]);
     expect(wgsl).toContain('fn groundToneAt(pIn: vec2f, dryIn: f32, distIn: f32) -> vec3f {');
     expect(wgsl).toContain(`textureSampleLevel(${NOISE_SAMPLER}, ${NOISE_SAMPLER}Sampler, `);
     expect(wgsl).not.toMatch(/\b(float|vec[234])[ (]|\?|uniform sampler2D|__/);
@@ -45,6 +45,9 @@ describe('plants in the ground tone', () => {
       expect(plugin?.isCompatible(language)).toBe(true);
       const code = plugin?.getCustomCode('fragment', language) ?? {};
       expect(code['CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR']).toContain('groundToneAt(');
+      expect(code['CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR']).toContain('meadowLight(');
+      // De perto, à noite, o trigo não passa da luz do céu.
+      expect(code['CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR']).toContain('min(finalColor.rgb, plantGlow)');
     }
     scene.dispose();
     engine.dispose();

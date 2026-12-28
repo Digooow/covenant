@@ -44,6 +44,17 @@ describe('luz do chão para grama e plantas', () => {
     expect(syncGroundLight(scene).version).toBe(version + 2);
   });
 
+  it('acende um lado do campo mesmo com o sol quase a pino, sempre o lado de onde vem a luz', () => {
+    const other = new Scene(engine);
+    const sun = addWorldSandboxLights(other);
+    sun.direction.set(0.1, -0.99, 0);
+    expect(syncGroundLight(other).sun.x).toBeCloseTo(-0.7);
+    expect(syncGroundLight(other).sun.y).toBeCloseTo(0);
+    sun.direction.set(0, -0.6, -0.8);
+    expect(syncGroundLight(other).sun.y).toBeCloseTo(0.8);
+    other.dispose();
+  });
+
   it('declara tudo o que a conta da tela usa', () => {
     for (const name of ['screenArea', 'screenTone', 'screenNeutral', 'groundCloud']) {
       expect(SCREEN_LOOK_GLSL).toContain(`uniform vec4 ${name};`);

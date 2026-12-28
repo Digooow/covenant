@@ -30,8 +30,8 @@ export interface NatureModel {
   readonly ground?: PlantGroundLook;
 }
 
-const GREEN_GROUND: PlantGroundLook = { dry: 0, blend: 0.93 };
-const GOLDEN_GROUND: PlantGroundLook = { dry: 0.84, blend: 0.93 };
+const GREEN_GROUND: PlantGroundLook = { dry: 0, blend: 0.8 };
+const GOLDEN_GROUND: PlantGroundLook = { dry: 0.84, blend: 0.75 };
 const FLOWER_GROUND: PlantGroundLook = { dry: 0, blend: 0.45 };
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({

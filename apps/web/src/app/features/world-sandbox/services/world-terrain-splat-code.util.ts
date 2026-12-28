@@ -6,6 +6,7 @@ import {
   TERRAIN_SPLAT_ATTRIBUTES,
   type TerrainLayer,
 } from './world-terrain-layers';
+import { MEADOW_SAMPLER, TERRAIN_MEADOW_GLSL } from './world-meadow-top';
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 
 export const TERRAIN_SAMPLER = 'terrainLayers';
@@ -18,6 +19,7 @@ export const TILE_UNIFORMS = [
 export const FLOATS_PER_VEC4 = 4;
 export const CARPET_UNIFORM = 'terrainCarpet';
 export const CLOUD_SHADOW_UNIFORM = 'cloudShadow';
+export const MEADOW_SUN_UNIFORM = 'meadowSun';
 
 const TERRAIN_CALM = {
   START_M: '22.0',
@@ -81,6 +83,8 @@ export const TERRAIN_FRAGMENT_CODE: Record<string, string> = {
   CUSTOM_FRAGMENT_DEFINITIONS: fillTokens(
     [
       `uniform sampler2D ${NOISE_SAMPLER};`,
+      `uniform sampler2D ${MEADOW_SAMPLER};`,
+      TERRAIN_MEADOW_GLSL,
       withNoiseLut(terrainShaders.fragmentDefinitions.join('\n')),
     ],
     {
@@ -119,5 +123,6 @@ export const TERRAIN_FRAGMENT_CODE: Record<string, string> = {
     __CALM_END__: TERRAIN_CALM.END_M,
     __CALM_MAX__: TERRAIN_CALM.MAX_SHARE,
     __CLOUD_SHADOW_UNIFORM__: CLOUD_SHADOW_UNIFORM,
+    __MEADOW_SUN__: MEADOW_SUN_UNIFORM,
   }),
 };

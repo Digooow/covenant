@@ -3,6 +3,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
 import { SCREEN_LOOK_GLSL } from './world-ground-light';
+import { BLADE_MEADOW_GLSL } from './world-meadow-top';
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 
 /**
@@ -119,6 +120,7 @@ export function withGroundTone(fragment: string, baseHex: string, tipHex: string
   return fragment
     .replace('__GROUND_TONE_GLSL__', groundToneGlsl(baseHex, tipHex))
     .replace('__SCREEN_LOOK_GLSL__', SCREEN_LOOK_GLSL)
+    .replace('__MEADOW_GLSL__', BLADE_MEADOW_GLSL)
     .replace('__ANCHOR_START__', GRASS_GROUND_MERGE.ANCHOR_START_M.toFixed(1))
     .replace('__ANCHOR_END__', GRASS_GROUND_MERGE.ANCHOR_END_M.toFixed(1))
     .replace('__MERGE_START__', GRASS_GROUND_MERGE.MERGE_START_M.toFixed(1))

@@ -37,7 +37,12 @@ function createParts(flight: FreeFlightState | null) {
     sync,
     layout: getWorldMapLayout(DEFAULT_WORLD_MAP_ID),
     character,
-    followCamera: { heading: () => 0, follow: vi.fn(), snapTo: vi.fn() },
+    followCamera: {
+      heading: () => 0,
+      follow: vi.fn(),
+      snapTo: vi.fn(),
+      camera: { globalPosition: { y: 12 } },
+    },
     local: { current: () => avatar },
     ground: { follow: vi.fn(), dispose: vi.fn() },
     shadows: { follow: vi.fn() },

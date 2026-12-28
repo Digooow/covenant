@@ -12,6 +12,7 @@ import { WORLD_LIGHTING } from './world-sandbox-terrain';
 import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import { followGroundLight, syncGroundLight } from './world-ground-light';
+import { MEADOW_SAMPLER, meadowTextureOf } from './world-meadow-top';
 import { NOISE_SAMPLER, groundNoiseOf, withGroundTone } from './world-ground-tone';
 import {
   GRASS_WIND_GLSL,
@@ -282,9 +283,10 @@ export function createGrassMaterial(
       ...(options.withActors === false ? [] : ['#define WITH_ACTORS']),
     ],
     uniforms: GRASS_UNIFORMS,
-    samplers: [NOISE_SAMPLER],
+    samplers: [NOISE_SAMPLER, MEADOW_SAMPLER],
   });
   material.setTexture(NOISE_SAMPLER, groundNoiseOf(scene));
+  material.setTexture(MEADOW_SAMPLER, meadowTextureOf(scene));
   rememberGrassOptions(material, options);
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   material.setVector3('sunDirection', new Vector3(x, y, z).normalize());

@@ -1,5 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector4 } from '@babylonjs/core/Maths/math.vector';
+import { type Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { Light } from '@babylonjs/core/Lights/light';
 import type { Effect } from '@babylonjs/core/Materials/effect';
@@ -19,6 +19,8 @@ export interface GroundLight {
   readonly flat: Color3;
   /** O `cloudShadow` do terreno. */
   readonly cloud: Vector4;
+  /** Lado da planta que o sol acende, no plano do chão. */
+  readonly sun: Vector4;
   readonly screen: Vector4;
   readonly tone: Vector4;
   readonly neutral: Vector4;
@@ -39,6 +41,7 @@ export function groundLightOf(scene: Scene): GroundLight {
     key: Color3.White(),
     flat: Color3.White(),
     cloud: new Vector4(0, 0, 0, 0),
+    sun: new Vector4(0.6, 0.6, 0, 0),
     screen: new Vector4(0, 0, 0, 0),
     tone: new Vector4(1, 0, 0, 0),
     neutral: new Vector4(1, 1, 1, 1),
@@ -88,7 +91,32 @@ function readScreenLook(scene: Scene, out: GroundLight): void {
   out.negative.copyFrom(read('vCameraColorCurveNegative'));
 }
 
+/** Com o sol a pino a sombra quase some, mas o lado segue o mesmo: o campo nunca fica chapado. */
+const MIN_SIDE_LIGHT = 0.7;
+
+function aimAtSun({ x, z }: Vector3, out: Vector4): void {
+  const flat = Math.hypot(x, z);
+  if (flat < 1e-4) return;
+  const side = Math.max(MIN_SIDE_LIGHT, Math.min(1, flat)) / flat;
+  out.set(-x * side, -z * side, 0, 0);
+}
+
 const isSun = (light: Light): light is DirectionalLight => light.name === 'world-sun';
+
+function readLights(
+  hemi: Light | undefined,
+  sun: DirectionalLight | undefined,
+  out: GroundLight,
+): void {
+  if (hemi) hemi.diffuse.scaleToRef(hemi.intensity, out.fill);
+  if (sun) {
+    sun.diffuse.scaleToRef(sun.intensity, out.key);
+    aimAtSun(sun.direction, out.sun);
+  }
+  const up = sun ? Math.max(0, -sun.direction.y) : 1;
+  const lit = (sky: number, key: number) => Math.min(1, sky + key * up);
+  out.flat.set(lit(out.fill.r, out.key.r), lit(out.fill.g, out.key.g), lit(out.fill.b, out.key.b));
+}
 
 /** Lê as luzes e a tela uma vez por quadro; sem mudança, só compara e sai. */
 export function syncGroundLight(scene: Scene): GroundLight {
@@ -101,7 +129,9 @@ export function syncGroundLight(scene: Scene): GroundLight {
     hemi?.intensity,
     hemi?.diffuse.toHexString(),
     sun?.intensity,
+    sun?.direction.x,
     sun?.direction.y,
+    sun?.direction.z,
     out.cloud.x,
     out.cloud.y,
     out.cloud.z,
@@ -116,11 +146,7 @@ export function syncGroundLight(scene: Scene): GroundLight {
   if (signature === out.signature) return out;
   out.signature = signature;
   out.version += 1;
-  if (hemi) hemi.diffuse.scaleToRef(hemi.intensity, out.fill);
-  if (sun) sun.diffuse.scaleToRef(sun.intensity, out.key);
-  const up = sun ? Math.max(0, -sun.direction.y) : 1;
-  const lit = (sky: number, key: number) => Math.min(1, sky + key * up);
-  out.flat.set(lit(out.fill.r, out.key.r), lit(out.fill.g, out.key.g), lit(out.fill.b, out.key.b));
+  readLights(hemi, sun, out);
   if (look) readScreenLook(scene, out);
   return out;
 }
@@ -129,6 +155,7 @@ export const GROUND_LIGHT_UNIFORMS = [
   'groundFill',
   'groundKey',
   'groundCloud',
+  'groundSun',
   'screenArea',
   'screenTone',
   'screenNeutral',
@@ -151,6 +178,7 @@ function applyGroundLight(material: ShaderMaterial, light: GroundLight): void {
   material.setColor3('groundFill', light.fill);
   material.setColor3('groundKey', light.key);
   material.setVector4('groundCloud', light.cloud);
+  material.setVector4('groundSun', light.sun);
   material.setVector4('screenArea', light.screen);
   material.setVector4('screenTone', light.tone);
   material.setVector4('screenNeutral', light.neutral);
@@ -160,6 +188,7 @@ function applyGroundLight(material: ShaderMaterial, light: GroundLight): void {
 
 /** O `applyImageProcessing` do Babylon para uma cor já em gama, com as cinco parcelas do jogo. */
 export const SCREEN_LOOK_GLSL = `uniform vec4 groundCloud;
+uniform vec4 groundSun;
 uniform vec4 screenArea;
 uniform vec4 screenTone;
 uniform vec4 screenNeutral;

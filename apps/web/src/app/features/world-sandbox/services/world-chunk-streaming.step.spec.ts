@@ -270,13 +270,13 @@ describe('world chunk streaming step', () => {
     const { state, queued, batcher } = setup({ region: true });
     const center = chunkKeyAt(layout, 0, 0);
     state.loaded.set(chunkId(center), loadedAt(center));
-    syncChunksAround(state, 0, 0, false, { flying: true, speedMps: 14, focusY: 12 });
-    expect(batcher.setFocus).toHaveBeenCalledWith(0, 0, false, 12);
+    syncChunksAround(state, 0, 0, false, { flying: true, speedMps: 14, focusY: 12, eyeY: 30 });
+    expect(batcher.setFocus).toHaveBeenCalledWith(0, 0, false, 12, 30);
     expect(queued.some((entry) => entry.key.cz - center.cz > 1)).toBe(true);
 
     batcher.setFocus.mockClear();
     syncChunksAround(state, 10, 0, true, { flying: true, speedMps: 120, focusY: 210 });
-    expect(batcher.setFocus).toHaveBeenCalledWith(10, 0, true, 210);
+    expect(batcher.setFocus).toHaveBeenCalledWith(10, 0, true, 210, undefined);
   });
 
   it('throttles worker concurrency and pauses speculative region sync under CPU pressure', () => {

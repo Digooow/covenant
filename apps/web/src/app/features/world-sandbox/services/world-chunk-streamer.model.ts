@@ -29,6 +29,8 @@ export interface WorldFollowMotion {
   readonly speedMps?: number;
   readonly altitudeAboveGroundM?: number;
   readonly focusY?: number;
+  /** Altura da câmera, que passa da do herói quando o zoom se afasta. */
+  readonly eyeY?: number;
 }
 
 /** Orçamentos e raios do streaming de pedaços do mundo (constantes, tipos e estado). */

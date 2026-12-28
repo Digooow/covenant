@@ -61,6 +61,22 @@ describe('world-scenery-focus', () => {
     expect(regionNeedsRefocus(field, { x: 0, z: 0 }, { x: 0, y: 279, z: 0 }, 1, true)).toBe(true);
   });
 
+  it('with the camera zoomed out, the tufts around a standing hero match the far ones', () => {
+    const tuft: SceneryPlacement = { ...TREE, kind: 'tallGrass', x: 0, y: 70, z: 0 };
+    const seenFrom = (eyeY: number) =>
+      placementDetail({ x: 0, y: 70, z: 0, eyeY }, tuft, true, 1, true, 1.4);
+    expect(seenFrom(74)).toBe('perto');
+    expect(seenFrom(100)).toBe('longe');
+    // A câmera abaixo do herói (encosta) não conta, e as árvores não mudam com o zoom.
+    expect(seenFrom(60)).toBe('perto');
+    const zoomed = { x: 0, y: 0, z: 0, eyeY: 100 };
+    expect(placementDetail(zoomed, TREE, true, 1, true, 18)).toBe('perto');
+    const field = { minX: -20, maxX: 20, minY: 70, maxY: 72, minZ: -20, maxZ: 20 };
+    const [near, far] = [74, 100].map((eyeY) => ({ x: 0, y: 70, z: 0, eyeY }));
+    expect(movedEnough(near!, far!, true)).toBe(true);
+    expect(regionNeedsRefocus(field, near!, far!, 1, true)).toBe(true);
+  });
+
   it('measures on the ground, so flying high keeps the trees below as detailed as walking', () => {
     const groundTree: SceneryPlacement = { ...TREE, x: 0, y: 0, z: 0 };
     expect(placementDetail({ x: 0, y: 210, z: 0 }, groundTree, true, 1, true, 18)).toBe('perto');

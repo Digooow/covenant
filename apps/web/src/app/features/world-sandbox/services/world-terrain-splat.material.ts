@@ -13,10 +13,12 @@ import {
 } from './world-curvature.model';
 import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
 import { groundLightOf } from './world-ground-light';
+import { MEADOW_SAMPLER, meadowTextureOf } from './world-meadow-top';
 import { NOISE_SAMPLER } from './world-ground-tone';
 import {
   CARPET_UNIFORM,
   CLOUD_SHADOW_UNIFORM,
+  MEADOW_SUN_UNIFORM,
   FLOATS_PER_VEC4,
   TERRAIN_CARPET,
   TERRAIN_FRAGMENT_CODE,
@@ -96,7 +98,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override getSamplers(samplers: string[]): void {
-    samplers.push(TERRAIN_SAMPLER, NOISE_SAMPLER);
+    samplers.push(TERRAIN_SAMPLER, NOISE_SAMPLER, MEADOW_SAMPLER);
   }
 
   override getUniforms(): {
@@ -105,11 +107,15 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     fragment: string;
   } {
     return {
-      ubo: [...TILE_UNIFORMS, CARPET_UNIFORM, PLANET_CURVE_UNIFORM, CLOUD_SHADOW_UNIFORM].map(
-        (name) => ({ name, size: FLOATS_PER_VEC4, type: 'vec4' }),
-      ),
+      ubo: [
+        ...TILE_UNIFORMS,
+        CARPET_UNIFORM,
+        PLANET_CURVE_UNIFORM,
+        CLOUD_SHADOW_UNIFORM,
+        MEADOW_SUN_UNIFORM,
+      ].map((name) => ({ name, size: FLOATS_PER_VEC4, type: 'vec4' })),
       vertex: PLANET_CURVE_GLSL_UNIFORM,
-      fragment: [...TILE_UNIFORMS, CARPET_UNIFORM, CLOUD_SHADOW_UNIFORM]
+      fragment: [...TILE_UNIFORMS, CARPET_UNIFORM, CLOUD_SHADOW_UNIFORM, MEADOW_SUN_UNIFORM]
         .map((n) => `uniform vec4 ${n};`)
         .join('\n'),
     };
@@ -125,6 +131,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     if (sameUbo && this.lastBoundTexture === tex && this.lastBoundEffect === effect) return;
     uniformBuffer.setTexture(TERRAIN_SAMPLER, tex);
     uniformBuffer.setTexture(NOISE_SAMPLER, this.noiseLut);
+    uniformBuffer.setTexture(MEADOW_SAMPLER, meadowTextureOf(this.hostScene));
     this.lastBoundTexture = tex;
     this.lastBoundEffect = effect;
   }
@@ -152,6 +159,8 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
       this.lastCurveX = curve.x;
       this.lastCurveZ = curve.y;
     }
+    const { sun } = groundLightOf(this.hostScene);
+    uniformBuffer.updateFloat4(MEADOW_SUN_UNIFORM, sun.x, sun.y, 0, 0);
     const cs = this.cloudShadow;
     if (!sameUbo || !this.lastCloudShadow.equals(cs)) {
       uniformBuffer.updateFloat4(CLOUD_SHADOW_UNIFORM, cs.x, cs.y, cs.z, cs.w);

@@ -237,6 +237,7 @@ function resolveStreamingBudget(motion: WorldFollowMotion | undefined, skipColli
   const fastFlight = isFlying && speedMps >= WORLD_STREAMING.FAST_FLIGHT_SPEED_MPS;
   return {
     speedMps,
+    eyeY: motion?.eyeY,
     flying: isFlying,
     fastFlight,
     prefetch: isFlying || skipColliders || speedMps >= WORLD_PREFETCH.GROUND_FAST_SPEED_MPS,
@@ -250,8 +251,8 @@ function resolveStreamingBudget(motion: WorldFollowMotion | undefined, skipColli
 }
 
 /** Subir parado no mesmo ponto também troca a versão das plantas: o quadro não pode ser pulado. */
-function followFocus(state: StreamerState, hero: FocusPoint, fastFlight: boolean): void {
-  if (state.batcher.setFocus(hero.x, hero.z, fastFlight, hero.y)) state.idleCenter = null;
+function followFocus(state: StreamerState, hero: FocusPoint, fast: boolean, eyeY?: number): void {
+  if (state.batcher.setFocus(hero.x, hero.z, fast, hero.y, eyeY)) state.idleCenter = null;
 }
 
 export function syncChunksAround(
@@ -265,7 +266,7 @@ export function syncChunksAround(
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
   const budget = resolveStreamingBudget(motion, skipColliders);
-  followFocus(state, { x, y: motion?.focusY, z }, budget.fastFlight);
+  followFocus(state, { x, y: motion?.focusY, z }, budget.fastFlight, budget.eyeY);
   const retryDue = releaseDueRetries(state.failedRetryAt);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();

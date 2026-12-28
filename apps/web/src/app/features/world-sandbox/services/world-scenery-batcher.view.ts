@@ -35,7 +35,13 @@ export interface WorldSceneryBatcher {
     near: boolean,
   ) => void;
   readonly setChunkNear: (id: string, near: boolean) => void;
-  readonly setFocus: (x: number, z: number, skipRefocus?: boolean, y?: number) => boolean;
+  readonly setFocus: (
+    x: number,
+    z: number,
+    skipRefocus?: boolean,
+    y?: number,
+    eyeY?: number,
+  ) => boolean;
   readonly pendingCount: () => number;
   readonly hasAsyncWork?: () => boolean;
   readonly removeChunk: (id: string) => void;
@@ -161,14 +167,7 @@ function markRefocusRegions(
   return dirtied;
 }
 
-function refocus(
-  state: BatcherState,
-  x: number,
-  z: number,
-  skipRefocus?: boolean,
-  y?: number,
-): boolean {
-  const next: FocusPoint = y === undefined ? { x, z } : { x, y, z };
+function refocus(state: BatcherState, next: FocusPoint, skipRefocus?: boolean): boolean {
   if (skipRefocus ?? false) {
     state.focus = next;
     state.deferredRefocus = true;
@@ -272,7 +271,12 @@ export function createWorldSceneryBatcher(
         regionKeyFor(entry.key, entry.near),
       );
     },
-    setFocus: (x, z, skipRefocus, y) => refocus(state, x, z, skipRefocus, y),
+    setFocus: (x, z, skipRefocus, y, eyeY) =>
+      refocus(
+        state,
+        { x, z, ...(y === undefined ? {} : { y }), ...(eyeY === undefined ? {} : { eyeY }) },
+        skipRefocus,
+      ),
     pendingCount: () => countStructuralPending(state),
     hasAsyncWork: () => state.inFlight.size > 0 || state.completed.length > 0,
     removeChunk: (id) => {

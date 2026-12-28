@@ -16,6 +16,13 @@ export interface FocusPoint {
   readonly x: number;
   readonly y?: number;
   readonly z: number;
+  /** Altura da câmera: com o zoom longe, o que é baixinho troca de versão como em voo. */
+  readonly eyeY?: number;
+}
+
+/** De que altura se olha para o que é baixinho: a do herói ou a da câmera, a que for maior. */
+function lookY(point: FocusPoint): number | undefined {
+  return point.eyeY === undefined ? point.y : Math.max(point.y ?? point.eyeY, point.eyeY);
 }
 
 export interface RegionBounds {
@@ -52,7 +59,7 @@ export function placementDetail(
   const distanceM = placementDistanceM(focus, placement);
   const roll = treeRoll(placement.x, placement.z);
   // Só quem olha de cima conta: do vale, o capim da encosta segue como no plano.
-  const climbM = focus.y === undefined ? 0 : Math.max(0, focus.y - placement.y);
+  const climbM = Math.max(0, (lookY(focus) ?? placement.y) - placement.y);
   return full
     ? fullDetailAt(distanceM, climbM, roll, heightM)
     : sceneryDetailAt(distanceM, roll, meioMaxRing);
@@ -215,9 +222,10 @@ function swapSide(range: readonly [number, number], nearest: number, farthest: n
 function swapSides(bounds: RegionBounds, point: FocusPoint): SwapSide[] {
   const nearest = distanceToBounds(bounds, point);
   const farthest = farthestInBounds(bounds, point);
-  const y = point.y ?? 0;
-  const low = point.y === undefined ? 0 : (bounds.minY ?? 0);
-  const high = point.y === undefined ? 0 : (bounds.maxY ?? 0);
+  const look = lookY(point);
+  const y = look ?? 0;
+  const low = look === undefined ? 0 : (bounds.minY ?? 0);
+  const high = look === undefined ? 0 : (bounds.maxY ?? 0);
   const climbMin = Math.max(0, y - high);
   const climbMax = Math.max(0, y - low);
   return [
@@ -272,8 +280,10 @@ export function movedEnough(
   const stepM = full ? FULL_DETAIL_TREE_DISTANCE_M.refocus : SCENERY_DISTANCE_M.refocus;
   const dx = after.x - before.x;
   const dz = after.z - before.z;
-  if (after.y === undefined) return Math.hypot(dx, dz) >= stepM;
+  const afterY = lookY(after);
+  const beforeY = lookY(before);
+  if (afterY === undefined) return Math.hypot(dx, dz) >= stepM;
   // O nascimento e o teleporte não trazem a altura: a primeira que chega vale uma reavaliação.
-  if (before.y === undefined) return true;
-  return Math.hypot(dx, after.y - before.y, dz) >= stepM;
+  if (beforeY === undefined) return true;
+  return Math.hypot(dx, afterY - beforeY, dz) >= stepM;
 }

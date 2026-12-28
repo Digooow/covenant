@@ -134,7 +134,7 @@ describe('Terrain splat material', () => {
     );
     expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('sampler2DArray');
     expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('uniform sampler2D terrainNoiseLut;');
-    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('texture(terrainNoiseLut,');
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('textureLod(terrainNoiseLut,');
     dispose();
   });
 

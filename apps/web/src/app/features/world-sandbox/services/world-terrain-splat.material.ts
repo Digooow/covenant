@@ -12,11 +12,11 @@ import {
   readSceneCurveVector,
 } from './world-curvature.model';
 import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
+import { NOISE_SAMPLER } from './world-ground-tone';
 import {
   CARPET_UNIFORM,
   CLOUD_SHADOW_UNIFORM,
   FLOATS_PER_VEC4,
-  NOISE_SAMPLER,
   TERRAIN_CARPET,
   TERRAIN_FRAGMENT_CODE,
   TERRAIN_SAMPLER,

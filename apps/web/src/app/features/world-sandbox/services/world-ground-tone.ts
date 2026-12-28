@@ -1,4 +1,8 @@
+import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { Scene } from '@babylonjs/core/scene';
+import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 
 /**
@@ -7,6 +11,33 @@ import terrainShaders from './world-terrain-splat-shaders.data.json';
  * e as faixas de grama (densa perto do herói, rala depois) não desenham um círculo em volta dele.
  */
 export const CARPET_GAIN = 0.94;
+
+/** Textura de ruído que sorteia as manchas do chão: terreno e grama precisam ler a mesma. */
+export const NOISE_SAMPLER = 'terrainNoiseLut';
+
+const NOISE_LUT_VALUE = [
+  'float terrainValue(vec2 q) {',
+  '  vec2 i = floor(q);',
+  '  vec2 f = q - i;',
+  '  f = f * f * (3.0 - 2.0 * f);',
+  `  return textureLod(${NOISE_SAMPLER}, (i + f + 0.5) * (1.0 / 256.0), 0.0).r;`,
+  '}',
+].join('\n');
+
+/** Troca a conta de `terrainValue` por uma leitura da textura de ruído. */
+export function withNoiseLut(glsl: string): string {
+  const source = functionSource(glsl.split('\n'), 'float terrainValue(');
+  return glsl.replace(source, NOISE_LUT_VALUE);
+}
+
+const SCENE_NOISE = new WeakMap<Scene, Texture>();
+
+/** Entrega à grama a textura de ruído do chão, uma só por cena (a cena a descarta no fim). */
+export function bindGroundTone(scene: Scene, material: ShaderMaterial): void {
+  const noise = SCENE_NOISE.get(scene) ?? createPeriodicNoise2DLut(scene);
+  SCENE_NOISE.set(scene, noise);
+  material.setTexture(NOISE_SAMPLER, noise);
+}
 
 /**
  * Funções do shader do chão que a grama reaproveita, na ordem em que uma usa a outra. Só as manchas
@@ -35,10 +66,10 @@ function functionSource(lines: readonly string[], signature: string): string {
 }
 
 export function groundToneGlsl(baseHex: string, tipHex: string): string {
-  return GROUND_TONE_FUNCTIONS.map((signature) =>
+  const functions = GROUND_TONE_FUNCTIONS.map((signature) =>
     functionSource(terrainShaders.fragmentDefinitions, signature),
-  )
-    .join('\n')
+  ).join('\n');
+  return `uniform sampler2D ${NOISE_SAMPLER};\n${withNoiseLut(functions)}`
     .replaceAll('__GRASS_BASE__', glslVec3(baseHex))
     .replaceAll('__GRASS_TIP__', glslVec3(tipHex))
     .replaceAll('__CARPET_UNIFORM__.z', CARPET_GAIN.toFixed(2));

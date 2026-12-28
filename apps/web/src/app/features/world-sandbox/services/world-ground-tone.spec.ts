@@ -1,5 +1,5 @@
 import { CARPET_GAIN, glslVec3, groundToneGlsl } from './world-ground-tone';
-import { TERRAIN_CARPET } from './world-terrain-splat.material';
+import { TERRAIN_CARPET, TERRAIN_FRAGMENT_CODE } from './world-terrain-splat-code.util';
 
 describe('groundToneGlsl', () => {
   const glsl = groundToneGlsl('#467a2d', '#86b446');
@@ -12,6 +12,12 @@ describe('groundToneGlsl', () => {
     expect(glsl).not.toContain('terrainGrassFar(');
     expect(glsl).toContain(glslVec3('#467a2d'));
     expect(TERRAIN_CARPET.GAIN).toBe(CARPET_GAIN);
+  });
+
+  it('draws the patches from the very same noise as the ground', () => {
+    const noise = /float terrainValue\([^]*?\n\}/.exec(glsl)?.[0] ?? 'missing';
+    expect(noise).toContain('textureLod(terrainNoiseLut,');
+    expect(TERRAIN_FRAGMENT_CODE['CUSTOM_FRAGMENT_DEFINITIONS']).toContain(noise);
   });
 
   it('leaves no token behind and closes every function it opens', () => {

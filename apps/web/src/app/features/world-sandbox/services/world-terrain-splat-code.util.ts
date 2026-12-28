@@ -1,6 +1,6 @@
 import { PLANET_CURVE_GLSL_DROP } from './world-curvature.model';
 import { GRASS_LOOK } from './world-grass.material';
-import { CARPET_GAIN, glslVec3 } from './world-ground-tone';
+import { CARPET_GAIN, NOISE_SAMPLER, glslVec3, withNoiseLut } from './world-ground-tone';
 import {
   TERRAIN_LAYERS,
   TERRAIN_SPLAT_ATTRIBUTES,
@@ -9,7 +9,6 @@ import {
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 
 export const TERRAIN_SAMPLER = 'terrainLayers';
-export const NOISE_SAMPLER = 'terrainNoiseLut';
 export const TILE_UNIFORMS = [
   'terrainTilesA',
   'terrainTilesB',
@@ -78,51 +77,17 @@ export const TERRAIN_VERTEX_CODE: Record<string, string> = {
   ).join('\n'),
 };
 
-const ALU_TERRAIN_VALUE = [
-  'float terrainValue(vec2 q) {',
-  '  vec2 i = floor(q);',
-  '  vec2 f = fract(q);',
-  '  f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(terrainHash(i), terrainHash(i + vec2(1.0, 0.0)), f.x),',
-  '    mix(terrainHash(i + vec2(0.0, 1.0)), terrainHash(i + vec2(1.0, 1.0)), f.x), f.y);',
-  '}',
-].join('\n');
-
-const LUT_TERRAIN_VALUE = [
-  'float terrainValue(vec2 q) {',
-  '  vec2 i = floor(q);',
-  '  vec2 f = q - i;',
-  '  f = f * f * (3.0 - 2.0 * f);',
-  '  return texture(__NOISE_SAMPLER__, (i + f + 0.5) * (1.0 / 256.0)).r;',
-  '}',
-].join('\n');
-
-/**
- * Troca `terrainValue` por lookup C1 na LUT 2D apenas no terreno (`world-ground-tone.ts` segue
- * extraindo a versão ALU de `world-terrain-splat-shaders.data.json` para a grama sem sampler extra).
- */
-function withTerrainNoiseLut(rawDefs: string): string {
-  const withSampler = rawDefs.replace(
-    'uniform highp sampler2DArray __SAMPLER__;',
-    'uniform highp sampler2DArray __SAMPLER__;\nuniform sampler2D __NOISE_SAMPLER__;',
-  );
-  if (!withSampler.includes(ALU_TERRAIN_VALUE)) {
-    throw new Error(
-      'Função terrainValue(vec2 q) ausente em world-terrain-splat-shaders.data.json.',
-    );
-  }
-  return withSampler.replace(ALU_TERRAIN_VALUE, LUT_TERRAIN_VALUE);
-}
-
 export const TERRAIN_FRAGMENT_CODE: Record<string, string> = {
   CUSTOM_FRAGMENT_DEFINITIONS: fillTokens(
-    [withTerrainNoiseLut(terrainShaders.fragmentDefinitions.join('\n'))],
+    [
+      `uniform sampler2D ${NOISE_SAMPLER};`,
+      withNoiseLut(terrainShaders.fragmentDefinitions.join('\n')),
+    ],
     {
       __VARYINGS__: TERRAIN_SPLAT_ATTRIBUTES.map(({ varying }) => `varying vec4 ${varying};`).join(
         '\n',
       ),
       __SAMPLER__: TERRAIN_SAMPLER,
-      __NOISE_SAMPLER__: NOISE_SAMPLER,
       __CALM_MIP__: TERRAIN_CALM.MIP_BIAS,
       __GRASS_BASE__: glslVec3(GRASS_LOOK.BASE),
       __GRASS_TIP__: glslVec3(GRASS_LOOK.TIP),

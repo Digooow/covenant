@@ -4,10 +4,12 @@ import {
   type WorldWeatherCondition,
   type WorldWindState,
 } from '@covenant/shared';
+import type { SkyLabWeather } from '../../../core/engine-ports/world-sky-lab.port';
 
 /**
  * Estado do clima que o céu desenha (MEL-62, ceu-e-clima-real.md §5): segue o clima real
- * misturado com uma transição de ~20 s, ou uma condição forçada por `?clima=` na URL.
+ * misturado com uma transição de ~20 s, ou o clima de teste (painel do criador ou `?clima=`),
+ * que entra e sai em ~2 s.
  * Os relâmpagos saem de um sorteio determinístico pelo relógio (sem `Math.random`).
  */
 export interface SkyWeatherTarget {
@@ -35,20 +37,6 @@ interface WeatherNumbers {
   windZ: number;
 }
 
-type PresetRow = readonly [WorldWeatherCondition, number, number, number, number, number];
-
-/** Condição forçada: nuvens baixa, média, alta, chuva (mm/h) e neve (cm/h). */
-const PRESET_ROWS: readonly PresetRow[] = [
-  ['clear', 0, 0, 0.05, 0, 0],
-  ['partly', 0.3, 0.2, 0.3, 0, 0],
-  ['overcast', 0.9, 0.7, 0.4, 0, 0],
-  ['fog', 1, 0.4, 0.2, 0, 0],
-  ['drizzle', 0.85, 0.6, 0.3, 0.3, 0],
-  ['rain', 0.95, 0.8, 0.4, 4, 0],
-  ['snow', 0.9, 0.7, 0.3, 0, 1.2],
-  ['thunderstorm', 1, 0.95, 0.6, 12, 0],
-];
-
 const DEFAULT_SKY: WeatherNumbers = {
   cloudLow: 0.25,
   cloudMid: 0.15,
@@ -64,21 +52,22 @@ const LIGHTNING = {
   SLOT_SEC: 1,
   CHANCE_PER_SLOT: 0.12,
   DECAY_PER_SEC: 6,
-  FORCED_WIND_MPS: 6,
 } as const;
 
-function presetFor(condition: WorldWeatherCondition): WeatherNumbers {
-  const row = PRESET_ROWS.find(([name]) => name === condition) ?? PRESET_ROWS[1];
-  const [, low, mid, high, rain, snow] = row ?? ['partly', 0.3, 0.2, 0.3, 0, 0];
+/** Troca pelo painel: quanto dura a transição rápida e o ritmo dela. */
+const QUICK = { WINDOW_SEC: 3, TIME_CONSTANT_SEC: 0.5 } as const;
+const DEG = Math.PI / 180;
+
+function fromLab(lab: SkyLabWeather): WeatherNumbers {
   return {
-    cloudLow: low,
-    cloudMid: mid,
-    cloudHigh: high,
-    precipitationMmH: rain,
-    snowfallCmH: snow,
-    visibilityM: condition === 'fog' ? 400 : DEFAULT_SKY.visibilityM,
-    windX: LIGHTNING.FORCED_WIND_MPS,
-    windZ: 0,
+    cloudLow: lab.cloudLow,
+    cloudMid: lab.cloudMid,
+    cloudHigh: lab.cloudHigh,
+    precipitationMmH: lab.precipitationMmH,
+    snowfallCmH: lab.snowfallCmH,
+    visibilityM: lab.visibilityM,
+    windX: Math.sin(lab.windToDeg * DEG) * lab.windSpeedMps,
+    windZ: Math.cos(lab.windToDeg * DEG) * lab.windSpeedMps,
   };
 }
 
@@ -101,42 +90,44 @@ export function lightningStrikes(slot: number): boolean {
   return x - Math.floor(x) < LIGHTNING.CHANCE_PER_SLOT;
 }
 
-function targetFor(
-  forced: WorldWeatherCondition | null,
-  blend: BlendedWeather | null,
-): WeatherNumbers | null {
-  if (forced) return presetFor(forced);
-  return blend ? fromBlend(blend) : null;
-}
-
 function windState(value: WeatherNumbers, speed: number): WorldWindState {
   if (speed <= 0) return { dirX: 1, dirZ: 0, speedMps: 0 };
   return { dirX: value.windX / speed, dirZ: value.windZ / speed, speedMps: speed };
 }
 
 export interface SkyWeatherState {
+  /** Põe o clima de teste no lugar do real; nulo volta ao real. A troca é rápida. */
+  readonly force: (weather: SkyLabWeather | null) => void;
   readonly step: (blend: BlendedWeather | null, dtSec: number, nowMs?: number) => SkyWeatherTarget;
 }
 
-export function createSkyWeatherState(forced: WorldWeatherCondition | null): SkyWeatherState {
+export function createSkyWeatherState(): SkyWeatherState {
   const value: WeatherNumbers = { ...DEFAULT_SKY };
-  let condition: WorldWeatherCondition = forced ?? 'partly';
+  let forced: SkyLabWeather | null = null;
+  let forcedNumbers: WeatherNumbers | null = null;
+  let quickSec = 0;
   let flash = 0;
   let lastSlot = Number.NaN;
-  let hasReal = forced !== null;
+
+  const approach = (target: WeatherNumbers, dtSec: number): void => {
+    const constant = quickSec > 0 ? QUICK.TIME_CONSTANT_SEC : WORLD_WEATHER.TRANSITION_SEC / 3;
+    const k = 1 - Math.exp(-dtSec / constant);
+    quickSec = Math.max(0, quickSec - dtSec);
+    for (const key of Object.keys(value) as (keyof WeatherNumbers)[]) {
+      value[key] += (target[key] - value[key]) * k;
+    }
+  };
+
   return {
+    force: (weather) => {
+      if (weather === forced) return;
+      forced = weather;
+      forcedNumbers = weather ? fromLab(weather) : null;
+      quickSec = QUICK.WINDOW_SEC;
+    },
     step: (blend, dtSec, nowMs = Date.now()) => {
-      const target = targetFor(forced, blend);
-      if (blend && !forced) {
-        condition = blend.condition;
-        hasReal = true;
-      }
-      const k = 1 - Math.exp(-dtSec / (WORLD_WEATHER.TRANSITION_SEC / 3));
-      if (target) {
-        for (const key of Object.keys(value) as (keyof WeatherNumbers)[]) {
-          value[key] += (target[key] - value[key]) * k;
-        }
-      }
+      const condition = forced?.condition ?? blend?.condition ?? 'partly';
+      approach(forcedNumbers ?? (blend ? fromBlend(blend) : DEFAULT_SKY), dtSec);
       const slot = Math.floor(nowMs / 1000 / LIGHTNING.SLOT_SEC);
       flash = Math.max(0, flash - LIGHTNING.DECAY_PER_SEC * dtSec);
       if (condition === 'thunderstorm' && slot !== lastSlot && lightningStrikes(slot)) flash = 1;
@@ -150,7 +141,7 @@ export function createSkyWeatherState(forced: WorldWeatherCondition | null): Sky
         precipitationMmH: value.precipitationMmH,
         snowfallCmH: value.snowfallCmH,
         visibilityM: value.visibilityM,
-        wind: hasReal ? windState(value, speed) : null,
+        wind: forced || blend ? windState(value, speed) : null,
         flash,
       };
     },

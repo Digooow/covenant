@@ -9,6 +9,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout } from '@covenant/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SkyLabState } from '../../../core/engine-ports/world-sky-lab.port';
+import { REAL_SKY, skyLabPreset } from './world-sky-lab.model';
 import { applyShaderLight, attachWorldSky, prepareWorldBackdrop } from './world-sky.controller';
 import { skyLightState } from './world-sky-light.model';
 import { PAINTED_TERRAIN_LOOK } from './world-terrain-layers';
@@ -18,7 +20,7 @@ import {
   createTerrainSplatMaterial,
 } from './world-terrain-splat.material';
 
-function setup(clockIso: string) {
+function setup(clockIso: string, readLab?: () => SkyLabState) {
   vi.stubGlobal(
     'fetch',
     vi.fn(() => Promise.reject(new Error('sem rede no teste'))),
@@ -29,6 +31,7 @@ function setup(clockIso: string) {
   const sun = new DirectionalLight('world-sun', new Vector3(0, -1, 0), scene);
   const hemi = new HemisphericLight('world-hemi', new Vector3(0, 1, 0), scene);
   const refresh = vi.fn();
+  const time = { nowMs: Date.parse(clockIso) };
   const legacyDome = prepareWorldBackdrop(
     scene,
     { fogStartM: 100, fogEndM: 200, skyDomeDiameterM: 1000 },
@@ -48,9 +51,16 @@ function setup(clockIso: string) {
       dispose: vi.fn(),
     },
     legacyDome,
-    clock: () => Date.parse(clockIso),
+    clock: () => time.nowMs,
+    skyLab: readLab && { read: readLab },
   });
-  return { engine, scene, sun, hemi, refresh, legacyDome, sky };
+  const run = (frames: number) => {
+    for (let i = 0; i < frames; i += 1) {
+      time.nowMs += 250;
+      scene.onBeforeRenderObservable.notifyObservers(scene);
+    }
+  };
+  return { engine, scene, sun, hemi, refresh, legacyDome, sky, run };
 }
 
 describe('attachWorldSky', () => {
@@ -74,6 +84,50 @@ describe('attachWorldSky', () => {
     expect(sun.intensity).toBeLessThan(0.5);
     expect(hemi.intensity).toBeLessThan(0.8);
     expect(scene.clearColor.r).toBeLessThan(0.1);
+    scene.dispose();
+    engine.dispose();
+  });
+
+  it('troca hora e clima no quadro seguinte ao do painel e volta ao real', () => {
+    let lab: SkyLabState = REAL_SKY;
+    const { engine, scene, sun, hemi, run } = setup('2026-12-28T01:11:00Z', () => lab);
+    const visible = (name: string) => scene.getMeshByName(name)?.isVisible;
+    run(4);
+    const night = { sun: sun.intensity, hemi: hemi.intensity };
+    expect(night.sun).toBeLessThan(0.5);
+
+    lab = { ...REAL_SKY, clockOffsetMs: 14 * 3_600_000, weather: skyLabPreset('clear') };
+    run(1);
+    expect(sun.direction.y).toBeLessThan(-0.95);
+    run(12);
+    expect(sun.intensity).toBeGreaterThan(0.95);
+    expect(hemi.intensity).toBeGreaterThan(night.hemi);
+    expect(visible('world-rain')).toBe(false);
+
+    for (const [condition, mesh] of [
+      ['rain', 'world-rain'],
+      ['thunderstorm', 'world-rain'],
+      ['snow', 'world-snow'],
+    ] as const) {
+      lab = { ...lab, weather: skyLabPreset(condition) };
+      run(12);
+      expect(visible(mesh), condition).toBe(true);
+      expect(sun.intensity, condition).toBeLessThan(0.4);
+    }
+
+    lab = { ...lab, tornadoAt: { x: 1_500, z: 0 } };
+    run(16);
+    const funnel = scene.getMeshByName('world-tornado-0');
+    expect(funnel?.isVisible).toBe(true);
+    expect(funnel?.position.x).toBeCloseTo(1_500, 0);
+    expect(funnel?.position.z).toBeCloseTo(0, 0);
+
+    lab = REAL_SKY;
+    run(16);
+    expect(visible('world-tornado-0')).toBe(false);
+    expect(visible('world-snow')).toBe(false);
+    expect(sun.intensity).toBeCloseTo(night.sun, 2);
+    expect(hemi.intensity).toBeCloseTo(night.hemi, 2);
     scene.dispose();
     engine.dispose();
   });

@@ -4,7 +4,12 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cloudDecksFor } from '@covenant/shared';
-import { CLOUD_DECK_VIEW, createWorldCloudDecks, deckSide } from './world-cloud-deck.view';
+import {
+  CLOUD_DECK_VIEW,
+  createWorldCloudDecks,
+  deckRainAbove,
+  deckSide,
+} from './world-cloud-deck.view';
 import { CLOUD_DECK_SHADER, deckShaderSource } from './world-cloud-deck.shader';
 import { CLOUD_VEIL, veilDistance } from './world-cloud-veil.view';
 import { puffCover } from './world-cloud-puffs.model';
@@ -145,5 +150,12 @@ describe('camadas grossas de nuvem e véu de dentro', () => {
     expect(puffCover({ low: 0.5, mid: 0.4, high: 0.8 })).toEqual({ low: 0.5, mid: 0.4, high: 0 });
     expect(puffCover({ low: 1, mid: 1, high: 1 })).toEqual({ low: 0, mid: 0, high: 0 });
     expect(puffCover({ low: 0.9, mid: 0, high: 0 }).low).toBeLessThan(0.9);
+  });
+
+  it('chove embaixo da camada fechada, que toma o lugar das nuvens soltas, e não acima dela', () => {
+    const storm = cloudDecksFor({ low: 1, mid: 0.95, high: 0.6 }, 1);
+    expect(deckRainAbove(storm, 20)).toBeGreaterThan(0.9);
+    expect(deckRainAbove(storm, 11_000)).toBe(0);
+    expect(deckRainAbove(cloudDecksFor({ low: 0, mid: 0, high: 1 }), 20)).toBe(0);
   });
 });

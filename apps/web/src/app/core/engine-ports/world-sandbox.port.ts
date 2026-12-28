@@ -14,6 +14,7 @@ import type {
   WorldPerfNetworkMetrics,
   WorldPerfSnapshot,
 } from './world-perf.port';
+import type { SkyLabSource } from './world-sky-lab.port';
 
 export interface LocalAvatarFrame {
   readonly position: WorldVector3;
@@ -126,6 +127,8 @@ export interface WorldSandboxSceneOptions {
   readonly staminaMax: number;
   readonly onStaminaChange: (current: number, max: number) => void;
   readonly freeFlight?: FreeFlightSource;
+  /** Hora e clima de teste do criador, só na tela dele. */
+  readonly skyLab?: SkyLabSource;
   /** Progresso real da tela de carregamento (entrada e viagens longas). */
   readonly onLoadProgress?: (progress: WorldLoadProgress) => void;
 }

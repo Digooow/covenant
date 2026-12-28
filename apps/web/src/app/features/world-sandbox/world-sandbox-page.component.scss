@@ -79,6 +79,13 @@
   }
 }
 
+/* Os botões quebram a linha antes de encostar na bússola, no centro do alto da tela. */
+@media (min-width: 48rem) {
+  .world-sandbox__controls {
+    max-inline-size: calc(50vw - 4.5rem);
+  }
+}
+
 @media (max-width: 47.99rem) {
   .world-sandbox__chrome {
     inset-block-start: 9.25rem;

@@ -143,6 +143,8 @@ export interface WorldCloudDecks {
   readonly update: (frame: CloudDecksFrame) => void;
   /** Quanto as camadas acima da câmera tapam o céu (0 a 1), para o sol, a lua e as estrelas. */
   readonly coverAbove: () => number;
+  /** Quanto as camadas que chovem (baixa e média) tapam o céu acima da câmera (0 a 1). */
+  readonly rainAbove: () => number;
   /** Quanto a câmera está mergulhada numa camada (0 a 1). */
   readonly inside: () => number;
   readonly dispose: () => void;
@@ -182,6 +184,17 @@ function coverOver(decks: readonly CloudDeck[], eyeY: number): number {
   return 1 - open;
 }
 
+/**
+ * No céu fechado a camada contínua toma o lugar das nuvens soltas (`puffCover`): a chuva sai
+ * dela. O cirro alto não chove, e acima da base da camada não chove em volta de quem voa.
+ */
+export function deckRainAbove(decks: readonly CloudDeck[], eyeY: number): number {
+  return coverOver(
+    decks.filter((deck) => deck.layer !== 'high'),
+    eyeY,
+  );
+}
+
 export function createWorldCloudDecks(
   scene: Scene,
   tier: HardwareTier,
@@ -198,6 +211,7 @@ export function createWorldCloudDecks(
   ].filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);
   let decks: CloudDeck[] = [];
   let above = 0;
+  let rain = 0;
   let inside = 0;
   return {
     update: ({ eye, nowMs, cover, storm, flash }) => {
@@ -217,11 +231,13 @@ export function createWorldCloudDecks(
         );
       }
       above = coverOver(decks, eye.y);
+      rain = deckRainAbove(decks, eye.y);
       inside = deckViewAt(decks, eye.x - offset.x, eye.z - offset.z, eye.y).inside;
       const deck = decks.find((item) => eye.y > item.baseM && eye.y < item.topM);
       veil.update({ eye, deck });
     },
     coverAbove: () => above,
+    rainAbove: () => rain,
     inside: () => inside,
     dispose: () => {
       for (const meshes of layers.values()) {

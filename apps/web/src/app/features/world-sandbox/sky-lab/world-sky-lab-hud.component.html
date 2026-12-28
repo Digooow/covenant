@@ -1,0 +1,174 @@
+@if (available()) {
+  <button
+    type="button"
+    class="cov-btn sky-lab__toggle"
+    aria-keyshortcuts="T"
+    title="Mudar a hora e o clima só na sua tela (T)"
+    [class.is-testing]="lab.testing()"
+    [attr.aria-label]="lab.testing() ? 'Céu e clima (teste ligado)' : 'Céu e clima'"
+    [attr.aria-expanded]="open()"
+    (click)="toggle()"
+  >
+    Céu
+  </button>
+
+  @if (open()) {
+    <section
+      class="cov-glass-card sky-lab"
+      [class.sky-lab--beside-flight]="flight.active()"
+      aria-label="Céu e clima de teste"
+    >
+      <header class="sky-lab__header">
+        <h2 class="sky-lab__title">Céu e clima</h2>
+        <button type="button" class="cov-chip" (click)="toggle()">Fechar</button>
+      </header>
+
+      <div class="sky-lab__body">
+        <label class="sky-lab__field">
+          <span class="sky-lab__label">
+            Hora <output class="sky-lab__value">{{ clockText() }}</output>
+          </span>
+          <input
+            type="range"
+            class="sky-lab__range"
+            min="0"
+            max="1439"
+            step="1"
+            [value]="clock().minutes"
+            [attr.aria-valuetext]="clockText()"
+            (input)="onTimeInput($event)"
+            (pointerup)="releaseFocus($event)"
+          />
+        </label>
+        <fieldset class="sky-lab__choices" aria-label="Hora pronta">
+          @for (choice of sunMoments; track choice[0]) {
+            <button type="button" class="cov-chip" (click)="goToSun(choice[0])">
+              {{ choice[1] }}
+            </button>
+          }
+          <button
+            type="button"
+            class="cov-chip"
+            [attr.aria-pressed]="lab.state().clockOffsetMs === 0"
+            (click)="useRealClock()"
+          >
+            Agora
+          </button>
+        </fieldset>
+
+        <fieldset class="sky-lab__choices">
+          <legend class="sky-lab__heading">Clima</legend>
+          @for (choice of weathers; track choice[0]) {
+            <button
+              type="button"
+              class="cov-chip"
+              [attr.aria-pressed]="lab.state().weather?.condition === choice[0]"
+              (click)="lab.chooseWeather(choice[0])"
+            >
+              {{ choice[1] }}
+            </button>
+          }
+          <button
+            type="button"
+            class="cov-chip"
+            [attr.aria-pressed]="lab.state().weather === null"
+            (click)="lab.chooseWeather(null)"
+          >
+            Clima real
+          </button>
+        </fieldset>
+
+        @if (sliders().length > 0) {
+          <details class="sky-lab__details">
+            <summary>Ajustar nuvens, chuva, neve, vento e neblina</summary>
+            @for (row of sliders(); track row.slider.id) {
+              <label class="sky-lab__field">
+                <span class="sky-lab__label">
+                  {{ row.slider.label }}
+                  <output class="sky-lab__value">{{ row.text }}</output>
+                </span>
+                <input
+                  type="range"
+                  class="sky-lab__range"
+                  min="0"
+                  [max]="row.slider.max"
+                  [step]="row.slider.step"
+                  [value]="row.value"
+                  [attr.aria-valuetext]="row.text"
+                  (input)="tune(row.slider, $event)"
+                  (pointerup)="releaseFocus($event)"
+                />
+              </label>
+            }
+          </details>
+        }
+
+        <details class="sky-lab__details">
+          <summary>Data, estação, lua e eventos</summary>
+          <label class="sky-lab__field">
+            <span class="sky-lab__label">Data</span>
+            <input
+              type="date"
+              min="1950-01-01"
+              max="2100-12-31"
+              [value]="clock().date"
+              (change)="onDateChange($event)"
+            />
+          </label>
+          <fieldset class="sky-lab__choices">
+            <legend class="sky-lab__heading">Estação</legend>
+            @for (choice of seasons; track choice[0]) {
+              <button
+                type="button"
+                class="cov-chip"
+                [attr.aria-pressed]="season() === choice[0]"
+                (click)="goToSeason(choice[0])"
+              >
+                {{ choice[1] }}
+              </button>
+            }
+          </fieldset>
+          <fieldset class="sky-lab__choices">
+            <legend class="sky-lab__heading">Lua</legend>
+            @for (choice of moons; track choice[0]) {
+              <button
+                type="button"
+                class="cov-chip"
+                [attr.aria-pressed]="moonPhase() === choice[0]"
+                (click)="goToMoon(choice[0])"
+              >
+                {{ choice[1] }}
+              </button>
+            }
+          </fieldset>
+          <fieldset class="sky-lab__choices">
+            <legend class="sky-lab__heading">Eventos</legend>
+            <button
+              type="button"
+              class="cov-chip"
+              [attr.aria-pressed]="lab.state().tornadoAt !== null"
+              (click)="toggleTornado()"
+            >
+              Tornado à frente
+            </button>
+            <button
+              type="button"
+              class="cov-chip"
+              [attr.aria-pressed]="lab.state().frozenWater"
+              (click)="lab.toggleFrozenWater()"
+            >
+              Água congelada
+            </button>
+          </fieldset>
+        </details>
+      </div>
+
+      <footer class="sky-lab__footer">
+        <button type="button" class="cov-btn" [disabled]="!lab.testing()" (click)="backToReal()">
+          Voltar ao real
+        </button>
+        <p class="sky-lab__note">Só muda a sua tela.</p>
+      </footer>
+    </section>
+  }
+}

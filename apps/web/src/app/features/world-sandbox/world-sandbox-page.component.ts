@@ -186,7 +186,7 @@ export class WorldSandboxPageComponent implements OnDestroy {
         loadMounter: this.loadMounter,
         mapId: this.mapLayout.mapId,
         touchInput: this.touchInput,
-        freeFlight: this.creatorTools()?.flight,
+        creator: this.creatorTools(),
         tier: this.quality.tier(),
         coarsePointer: this.quality.coarsePointer(),
         readReducedMotion: this.quality.reducedMotion,

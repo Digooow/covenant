@@ -260,3 +260,23 @@ Pedidos do responsável: "as nuvens são finas, elas possuem largura e comprimen
 - **Como ficou:** `DISTANCE_SCALE = 1` (a 3 km passa ~75% do azul) e um véu que segue a curva do planeta: o ponto só some na cor do ar perto do limite em que a curva o esconderia (soma das distâncias do horizonte da câmera e do ponto; começa em 55% desse limite). Então de perto e voando o cenário fica limpo, o horizonte não ganha faixa dura e serras altas aparecem de longe. A mesma conta está no GLSL, no WGSL e na CPU (`ATMOSPHERE_FOG.HORIZON_*`, com teste que confere os números do shader).
 - **Neblina e névoa úmida:** pela visibilidade real, em [`world-weather-fog.model.ts`](../apps/web/src/app/features/world-sandbox/services/world-weather-fog.model.ts): neblina densa e rente ao chão abaixo de ~800 m, névoa úmida leve de 2 a 10 km. A altura de cada uma vai para a névoa da atmosfera (`weatherScaleM`).
 - **Custo:** as camadas fazem de 12 (Lite) a 28 (Ultra) passos por pixel, cada um com ruído 2D (4 oitavas da mancha e 3 dos rolos); fora da mancha a coluna sai cedo, e dentro da nuvem o raio para quando a luz quase acaba. O miolo cheio continua opaco e desenhado antes do chão, então o chão escondido não é pintado. Conferir no `PerfHUD` voando sobre `?clima=overcast`.
+
+## 15. Painel "Céu e clima" para testar (2026-12-27)
+
+> **Pedido do responsável (2026-12-27):** "tá difícil de enxergar de noite. Coloque no jogo a opção para poder mudar as horas no jogo, também se tiver mais variáveis, como nuvens, chuva, tempestade, céu aberto, etc."
+
+Abre com `T` ou pelo botão `Céu`, andando ou voando. Vale só na tela de quem mexe: nada vai ao servidor, e o céu dos outros jogadores não muda. Aparece para ADMIN e em `dev:web`, a mesma regra do mapa e do voo livre; mostrar ou não ao jogador comum é decisão do responsável.
+
+| Controle | O que muda |
+| :--- | :--- |
+| Hora, `Amanhecer`, `Meio-dia`, `Pôr do sol`, `Noite`, `Agora` | sol, lua, estrelas, luz e sombras, na hora do lugar onde o jogador está |
+| Clima (as 8 condições de `WORLD_WEATHER_CONDITIONS`) e `Clima real` | nuvens, chuva, neve, neblina, relâmpagos e vento de uma vez |
+| Ajustes: nuvens baixas, médias e altas, chuva, neve, vento (força e direção), neblina | os números do clima escolhido |
+| Data, estação e lua | altura do sol, duração do dia, cor das plantas e fase da lua (a data anda até o dia certo) |
+| `Tornado à frente`, `Água congelada` | funil a 1,5 km na direção da câmera; gelo na água rasa |
+
+- **Como funciona:** [`WorldSkyLabStore`](../apps/web/src/app/features/world-sandbox/sky-lab/world-sky-lab.store.ts) guarda um `SkyLabState` imutável; [`world-sky.controller.ts`](../apps/web/src/app/features/world-sandbox/services/world-sky.controller.ts) compara a referência a cada quadro (`followSkyLab`) e, quando muda, refaz sol, luz e cores no mesmo quadro. O clima entra em ~2 s (o real leva ~20 s).
+- **Dois relógios:** o do céu (astros e estação) pode ser deslocado; o de verdade continua movendo nuvens, chuva e a busca do clima, então voltar no tempo não congela as nuvens.
+- **Custo fechado:** só o botão e uma comparação por quadro; o relógio do painel e os elementos existem só com ele aberto.
+- **Fica de fora:** raio num ponto certo, chuva de meteoros e temperatura, que hoje não mudam nada sozinhos na tela.
+- **Correção junto:** com o céu fechado, a chuva e a neve passam a sair também da camada contínua de nuvens (`deckRainAbove`); antes, só das soltas, que somem nesse céu (§14).

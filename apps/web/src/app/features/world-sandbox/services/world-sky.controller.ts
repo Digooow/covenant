@@ -14,6 +14,7 @@ import {
   equatorialToLocalMatrix,
   skySnapshotAt,
 } from '@covenant/shared';
+import type { SkyLabSource } from '../../../core/engine-ports/world-sky-lab.port';
 import { enableAtmosphereFog } from './world-atmosphere-fog.plugin';
 import { writeCloudShadowUniform } from './world-cloud-shadow.model';
 import { applyWorldHaze } from './world-look.view';
@@ -21,7 +22,9 @@ import { dimNatureGlow } from './world-night-glow.model';
 import { createSeasonTracker, seasonGroupFor, seasonTint } from './world-season-tint.model';
 import { syncCardSeason } from './world-tree-procedural.view';
 import { readSkyDebugOverrides, showSkyBackdropProbe } from './world-sky-debug';
+import { followSkyLab, skyLabFromDebug } from './world-sky-lab.model';
 import {
+  type SkyAstroFrame,
   type SkyFrameScratch,
   type SkyLightRefs,
   createFrameScratch,
@@ -59,6 +62,8 @@ export interface WorldSkyOptions {
   /** Material do terreno para projetar sombras móveis de nuvens (MEL-71). */
   readonly terrainMaterial?: StandardMaterial;
   readonly clock?: () => number;
+  /** Hora e clima de teste do criador; sem ele valem os atalhos da URL. */
+  readonly skyLab?: SkyLabSource;
 }
 
 export interface WorldSkyController {
@@ -194,16 +199,17 @@ function createSkyRuntime(options: WorldSkyOptions) {
   const { scene, layout } = options;
   const clock = options.clock ?? (() => Date.now());
   const debug = readSkyDebugOverrides(clock());
-  const now = (): number => clock() + debug.clockOffsetMs;
-  const s = createFrameScratch(now());
+  const urlSky = skyLabFromDebug(debug);
+  const s = createFrameScratch(clock());
   syncLightRefs(scene, s.lights);
   return {
     options,
     layers: createSkyLayers(options),
     feed: startWorldWeatherFeed(layout),
-    weather: createSkyWeatherState(debug.condition),
+    weather: createSkyWeatherState(),
+    lab: followSkyLab(layout, options.skyLab ?? { read: () => urlSky }),
     seasons: createSeasonTracker(),
-    now,
+    clock,
     hideSky: debug.hideSky,
     s,
     cloudShadowScratch: new Vector4(0, 0, 0, 0),
@@ -237,41 +243,70 @@ function updateTerrainCloudShadow(
   setTerrainCloudShadow(mat, cs.x, cs.y, cs.z, cs.w);
 }
 
+/** O painel mudou algo: troca o clima e refaz sol, luz e cores já neste quadro. */
+function applySkyLab(rt: ReturnType<typeof createSkyRuntime>): void {
+  if (!rt.lab.changed()) return;
+  rt.weather.force(rt.lab.state().weather);
+  rt.s.lastAstroMs = rt.s.lastTintMs = Number.NEGATIVE_INFINITY;
+}
+
+/** Tom das plantas pela estação, ar no horizonte e gelo na água, no ritmo do tom do céu. */
+function refreshTints(
+  rt: ReturnType<typeof createSkyRuntime>,
+  astro: SkyAstroFrame,
+  eye: Vector3,
+  skyMs: number,
+): void {
+  const { options, layers, feed, lab, s } = rt;
+  const climate = lab.climate(feed.climate());
+  applyShaderLight(options.scene, astro.light, rt.seasons.update(astro.latDeg, skyMs, climate));
+  layers.atmosphere.refreshAir(eye, fillLightDirs(astro, s), layers.effects.weather());
+  const ice = waterIceShare(climate, feed.current()?.temperatureC ?? null);
+  setWaterIce(options.scene, lab.state().frozenWater ? 1 : ice);
+}
+
+/**
+ * Dois relógios: `nowMs` é o de verdade (quadro, vento das nuvens, chuva, busca do clima) e
+ * `skyMs` é o do céu (sol, lua, estrelas e estação), que o painel de teste pode adiantar ou
+ * atrasar sem dar um salto nas nuvens nem parar a atualização do clima.
+ */
 function stepSkyFrame(rt: ReturnType<typeof createSkyRuntime>): void {
-  const { options, layers, feed, weather, seasons, now, s } = rt;
+  const { options, layers, feed, weather, lab, s } = rt;
   const eye = options.scene.activeCamera?.globalPosition;
   if (!eye) return;
-  const nowMs = now();
+  const nowMs = rt.clock();
   const dtSec = Math.min(SKY_CONTROLLER.MAX_FRAME_SEC, Math.max(0, (nowMs - s.lastFrameMs) / 1000));
   s.lastFrameMs = nowMs;
+  applySkyLab(rt);
+  const skyMs = nowMs + lab.state().clockOffsetMs;
   feed.tick(eye, nowMs);
   const target = weather.step(feed.current(), dtSec, nowMs);
   setRealWind(options.scene, target.wind);
   setWaterWind(options.scene, target.wind);
   if (nowMs - s.lastAstroMs >= SKY_CONTROLLER.ASTRO_REFRESH_MS) {
     s.lastAstroMs = nowMs;
-    s.astro = computeAstro(options.layout, eye, nowMs, target);
+    s.astro = computeAstro(options.layout, eye, skyMs, target);
     if (applyLights(options.scene, s.astro.light, s)) options.shadows.refresh();
   }
   const astro = s.astro;
   if (!astro) return;
   if (nowMs - s.lastTintMs >= SKY_CONTROLLER.TINT_REFRESH_MS) {
     s.lastTintMs = nowMs;
-    const season = seasons.update(astro.latDeg, nowMs, feed.climate());
-    applyShaderLight(options.scene, astro.light, season);
-    layers.atmosphere.refreshAir(eye, fillLightDirs(astro, s), layers.effects.weather());
-    setWaterIce(options.scene, waterIceShare(feed.climate(), feed.current()?.temperatureC ?? null));
+    refreshTints(rt, astro, eye, skyMs);
   }
   drawSky(layers, astro, target, eye, nowMs, s);
   updateTerrainCloudShadow(rt, target, astro.snapshot.sun.altitudeDeg, dtSec);
-  const precipitationShare = layers.clouds.precipitationShare(eye, nowMs);
+  const precipitationShare = Math.max(
+    layers.clouds.precipitationShare(eye, nowMs),
+    layers.decks.rainAbove(),
+  );
   layers.effects.update({
     target,
-    alerts: feed.alerts(),
+    alerts: lab.alerts(feed.alerts()),
     light: astro.light,
     eye,
     nowMs,
-    dtSec,
+    dtSec: lab.eventDtSec(dtSec),
     precipitationShare,
   });
   if (rt.hideSky) {

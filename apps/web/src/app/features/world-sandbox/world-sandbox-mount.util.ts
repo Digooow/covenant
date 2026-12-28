@@ -5,6 +5,7 @@ import type {
   WorldSandboxMounter,
   WorldSandboxSceneController,
 } from '../../core/engine-ports/world-sandbox.port';
+import type { SkyLabSource } from '../../core/engine-ports/world-sky-lab.port';
 import type { WorldPerfStore } from '../../core/stores/world-perf.store';
 import type { WorldSyncStore } from './services/world-sync.store';
 import type { WorldLoadingState } from './loading-screen/world-loading.state';
@@ -17,7 +18,9 @@ export interface MountWorldSandboxParams {
   readonly loadMounter: () => Promise<WorldSandboxMounter>;
   readonly mapId: WorldMapId;
   readonly touchInput: WorldMoveInputSource;
-  readonly freeFlight: FreeFlightSource | undefined;
+  /** Voo livre e céu de teste do criador, lidos pelo renderer a cada quadro. */
+  readonly creator:
+    { readonly flight: FreeFlightSource; readonly skyLab: SkyLabSource } | undefined;
   readonly tier: HardwareTier;
   readonly coarsePointer: boolean;
   /**
@@ -87,7 +90,8 @@ export async function mountWorldSandboxController(params: MountWorldSandboxParam
       canvas: params.canvas,
       mapId: params.mapId,
       touchInput: params.touchInput,
-      freeFlight: params.freeFlight,
+      freeFlight: params.creator?.flight,
+      skyLab: params.creator?.skyLab,
       tier: params.tier,
       coarsePointer: params.coarsePointer,
       reducedMotion: params.readReducedMotion(),

@@ -263,8 +263,8 @@ export async function mountWorldSandboxScene(
     handles.world = world;
     handles.look = world.look;
     handles.sky = attachWorldSky({
+      ...options,
       ...world,
-      tier: options.tier,
       domeDiameterM: distances.skyDomeDiameterM,
       terrainMaterial: world.ground.terrainMaterial,
       legacyDome,

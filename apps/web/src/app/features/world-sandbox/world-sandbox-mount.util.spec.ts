@@ -62,7 +62,7 @@ describe('mountWorldSandboxController', () => {
       loadMounter: () => Promise.resolve(mount),
       mapId: DEFAULT_WORLD_MAP_ID,
       touchInput: {} as MountWorldSandboxParams['touchInput'],
-      freeFlight: undefined,
+      creator: undefined,
       tier: 'balanced',
       coarsePointer: false,
       readReducedMotion: () => state.reducedMotion,

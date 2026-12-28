@@ -1,0 +1,117 @@
+:host {
+  display: contents;
+}
+
+.sky-lab__toggle.is-testing {
+  background: var(--game-filter-chip-active-bg);
+  border-color: var(--game-filter-chip-active-border);
+  color: var(--game-filter-chip-active-ink);
+}
+
+/* Embaixo da vida e do fôlego, na esquerda; com o voo ligado, ao lado do painel "Voo livre". */
+.sky-lab {
+  position: fixed;
+  inset-block-start: 9rem;
+  inset-inline-start: var(--game-space-3);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--game-space-2);
+  inline-size: min(20rem, calc(100vw - 1.5rem));
+  max-block-size: calc(100dvh - 15.5rem);
+  padding: var(--game-space-3);
+}
+
+.sky-lab__header,
+.sky-lab__footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--game-space-2);
+}
+
+.sky-lab__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sky-lab__heading {
+  margin-block-end: var(--game-space-1);
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--game-ink-muted);
+}
+
+.sky-lab__body,
+.sky-lab__details[open] {
+  display: grid;
+  gap: var(--game-space-2);
+}
+
+.sky-lab__body {
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.sky-lab__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--game-space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sky-lab__field {
+  display: grid;
+  gap: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+.sky-lab__label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--game-ink-muted);
+}
+
+.sky-lab__value {
+  color: var(--game-ink-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.sky-lab__range {
+  inline-size: 100%;
+  margin: 0;
+  accent-color: var(--game-gold);
+  cursor: pointer;
+}
+
+.sky-lab__details summary {
+  padding-block: var(--game-space-1);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.sky-lab__note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--game-ink-muted);
+}
+
+@media (min-width: 48rem) {
+  .sky-lab--beside-flight {
+    inset-inline-start: calc(22rem + 2 * var(--game-space-3));
+  }
+}
+
+/* Tela pequena: uma folha no alto, acima da barra de atalhos e dos controles de toque. */
+@media (max-width: 47.99rem) {
+  .sky-lab {
+    inset-block-start: var(--game-space-3);
+    inline-size: calc(100vw - 2 * var(--game-space-3));
+    max-block-size: min(60dvh, calc(100dvh - 21rem));
+  }
+}

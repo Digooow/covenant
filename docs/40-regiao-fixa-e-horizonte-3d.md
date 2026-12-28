@@ -35,9 +35,29 @@ O capim, o trigo e as flores de longe viram um tapete: altura, cor e quanto cobr
 
 A estimativa vem de 313 pedaços sorteados no mundo inteiro (38% têm objeto, 66 objetos por pedaço em média), com erro de uns 10%.
 
-## 4. Achado no jogo de hoje: capim e flores somem de longe
+## 4. Corrigido no caminho: capim e flores sumiam de longe
 
-Os cartazes das plantas pequenas soltam a memória ao nascer (`world-plant-cards.view.ts`) e soltam de novo em `releaseNatureKitCpuGeometry`. Na segunda vez o Babylon zera a conta de triângulos (`Geometry.clearCachedData`), e todo lote feito depois desenha zero. Desde `39cda30` (25/12) o trigo, o capim e as flores não aparecem além de ~100 m. A correção é não soltar duas vezes; **por ora vale só com `?regiao=fixa`** (`keepsReleasedCard`), à espera da decisão do responsável de ligar para todos.
+Os cartazes das plantas pequenas soltam a memória ao nascer (`world-plant-cards.view.ts`) e soltam de novo em `releaseNatureKitCpuGeometry`. Na segunda vez o Babylon zera a conta de triângulos (`Geometry.clearCachedData`), e todo lote feito depois desenha zero. De `39cda30` (25/12) até a correção, o trigo, o capim e as flores não apareciam além de ~100 m. **Corrigido no jogo todo em 28/12**, por decisão do responsável: `releaseNatureKitCpuGeometry` pula o modelo que já soltou a memória (`isAlreadyReleased`), com teste em `world-nature-kit.util.spec.ts`.
+
+Medido no mesmo ponto (`x -5233, z 3783`, 209 m): 512 envios sem a correção e 518 com ela. Os lotes já eram enviados, só que vazios.
+
+### 4.1 O mundo inteiro era desenhado a cada quadro
+
+O PerfHUD do responsável em 28/12 marcou 20 FPS, 1.170 envios e 24,9 ms de envio à placa (417 envios e 5,94 ms antes). Desde `3bfb40e` (MEL-112, 27/12) `configureWorldScene` usava `ScenePerformancePriority.Intermediate`, e nesse modo o Babylon cria toda malha com `alwaysSelectAsActiveMesh`: o que está atrás da câmera também é enviado. Sem ele, com o resto ligado à mão, os envios contados na nuvem (WebGL2, sem placa) caem assim, sem diferença na imagem além do ruído entre dois quadros iguais:
+
+| Lugar                                  | Antes | Depois (varia com a direção da câmera) |
+| -------------------------------------- | ----- | -------------------------------------- |
+| Praça                                  | 845   | 156 a 439                              |
+| Mata da região fixa                    | 1.175 | 320 a 745                              |
+| Capim alto a 209 m, olhando para baixo | 530   | 150                                    |
+
+### 4.2 Círculo falhado em volta do herói, voando
+
+De cima, o tufo 3D cobre menos o chão que o cartaz, e a troca era medida só no chão: a 209 m sobrava um círculo de tufos ralos que seguia o herói. Nas plantas baixas a troca para cartaz agora conta também a altura do voo (`FULL_DETAIL_SMALL_DISTANCE_M.cardClimb`): de ~35 m para cima são todos cartazes. Árvores e o corte das plantas miúdas seguem medidos no chão, então nada some ao subir. No mesmo ponto os triângulos caem de 14,4 para 4,3 milhões.
+
+### 4.3 O endereço perdia o `?regiao=fixa`
+
+Entrar na conta ou voltar pelo menu abre `/mundo/explorar` sem o parâmetro. A aba agora lembra da escolha (`fixed-region-switch.util.ts`), a tela diz se o jogador está dentro da região, e `?regiao=normal` desliga.
 
 ## 5. O que falta para o mundo todo
 

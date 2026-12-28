@@ -17,6 +17,11 @@ export const TREE_CUT_CODE = 'KeyG';
 const LOOK_INTERVAL_MS = 200;
 const MESSAGE_MS = 4_000;
 const TREE_FELL = 'Árvore cortada. Ela volta em 2 minutos, para todo mundo.';
+/** Meio da mata da região, para achar o teste pelo mapa. */
+const REGION_PLACE = {
+  INSIDE: 'Você está na região de teste',
+  OUTSIDE: 'Região de teste ligada: vá para x 4700, z 3600',
+} as const;
 const NO_CONNECTION = 'Sem conexão com o mundo: entre na sua conta para cortar.';
 
 /** Botão de cortar a árvore ao alcance, na região de teste com objetos fixos (`?regiao=fixa`). */
@@ -32,15 +37,17 @@ export class WorldTreeCutComponent {
   readonly channel = input.required<WorldObjectChannel>();
 
   readonly targetId = signal<string | null>(null);
+  readonly place = signal<string>(REGION_PLACE.OUTSIDE);
   readonly message = signal<string | null>(null);
   private readonly asked = new Set<string>();
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    const looking = setInterval(
-      () => this.targetId.set(this.objects().nearestTree()?.objectId ?? null),
-      LOOK_INTERVAL_MS,
-    );
+    const looking = setInterval(() => {
+      const objects = this.objects();
+      this.targetId.set(objects.nearestTree()?.objectId ?? null);
+      this.place.set(objects.insideRegion() ? REGION_PLACE.INSIDE : REGION_PLACE.OUTSIDE);
+    }, LOOK_INTERVAL_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(looking);
       clearTimeout(this.messageTimer);

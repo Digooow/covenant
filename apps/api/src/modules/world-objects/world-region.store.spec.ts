@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { FIXED_REGION } from '@covenant/shared';
 import { WorldRegionStore } from './world-region.store';
 
@@ -22,12 +23,11 @@ describe('WorldRegionStore', () => {
     expect(region.byId(object?.id ?? '')).toEqual(object);
   });
 
-  it('tenta de novo depois de uma leitura que falhou', async () => {
-    await expect(store.file('regiao-que-nao-existe', 'carpet')).rejects.toThrow(
-      /ENOENT/,
-    );
-    await expect(store.file('regiao-que-nao-existe', 'carpet')).rejects.toThrow(
-      /ENOENT/,
-    );
+  it('só abre as regiões da tabela, sem montar caminho com o que chega no pedido', async () => {
+    for (const regionId of ['regiao-que-nao-existe', '../../package']) {
+      await expect(store.file(regionId, 'carpet')).rejects.toThrow(
+        NotFoundException,
+      );
+    }
   });
 });

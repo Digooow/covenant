@@ -250,6 +250,22 @@ describe('world chunk streaming step', () => {
     expect(queued.slice(asked).some((entry) => chunkId(entry.key) === chunkId(far.key))).toBe(true);
   });
 
+  it('rebuilds the plants when the hero climbs in place, even with nothing else to do', () => {
+    const { state, far, batcher } = setup();
+    const center = chunkKeyAt(layout, 0, 0);
+    for (const key of state.wantedAround(center)) state.loaded.set(chunkId(key), loadedAt(key));
+    far.isSettled.mockReturnValue(true);
+    const climbTo = (focusY: number) =>
+      syncChunksAround(state, 0, 0, false, { flying: true, speedMps: 0, focusY });
+    climbTo(1);
+    batcher.flush.mockClear();
+    climbTo(1);
+    expect(batcher.flush).not.toHaveBeenCalled();
+    batcher.setFocus.mockReturnValue(true);
+    climbTo(209);
+    expect(batcher.flush).toHaveBeenCalled();
+  });
+
   it('prefetches ahead in slow flight and skips cosmetic refocus in fast flight', () => {
     const { state, queued, batcher } = setup({ region: true });
     const center = chunkKeyAt(layout, 0, 0);

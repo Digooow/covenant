@@ -1,6 +1,5 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { isFixedRegionEnabled } from './world-region.client';
 import { createBatchMesh } from './world-scenery-batch-mesh';
 import type { SceneryDetail } from './world-scenery-detail.model';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
@@ -72,10 +71,10 @@ export function disposeNatureKit(kit: NatureKit): void {
 
 /**
  * O cartaz das plantas já soltou a memória ao nascer. Soltar de novo zera a conta de triângulos e
- * o capim e as flores somem além de uns 100 m; por ora a correção vale só na região de teste.
+ * o trigo, o capim e as flores somem além de uns 100 m.
  */
-function keepsReleasedCard(mesh: Mesh): boolean {
-  return isFixedRegionEnabled(globalThis.location?.search) && mesh.getIndices()?.length === 0;
+function isAlreadyReleased(mesh: Mesh): boolean {
+  return mesh.getIndices()?.length === 0;
 }
 
 /**
@@ -88,7 +87,7 @@ export function releaseNatureKitCpuGeometry(kit: NatureKit): void {
     for (const kind of SCENERY_KINDS) for (const mesh of group[kind]) unique.add(mesh);
   }
   for (const mesh of unique) {
-    if (mesh.isDisposed() || keepsReleasedCard(mesh)) continue;
+    if (mesh.isDisposed() || isAlreadyReleased(mesh)) continue;
     mesh.geometry?.clearCachedData();
   }
 }

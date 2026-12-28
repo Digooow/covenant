@@ -39,6 +39,28 @@ describe('world-scenery-focus', () => {
     expect(regionNeedsRefocus(underFoot, { x: 0, z: 0 }, { x: 8, z: 0 }, 1, true)).toBe(true);
   });
 
+  it('flying over tall grass turns the tufts below into the same cards as around them', () => {
+    const { meio, cardBand, cardClimb } = FULL_DETAIL_SMALL_DISTANCE_M;
+    const swapM = meio / cardClimb;
+    const tuft: SceneryPlacement = { ...TREE, kind: 'tallGrass', x: 0, y: 70, z: 0 };
+    const seenFrom = (climbM: number) =>
+      placementDetail({ x: 0, y: 70 + climbM, z: 0 }, tuft, true, 1, true, 1.4);
+    expect(seenFrom(0)).toBe('perto');
+    // A pé e em voo baixo segue o tufo 3D; de ~35 m para cima, o cartaz visto de cima.
+    expect(seenFrom(12)).toBe('perto');
+    expect(seenFrom(swapM + cardBand / 2 / cardClimb + 1)).toBe('longe');
+    expect(seenFrom(209)).toBe('longe');
+    // A região debaixo do herói refaz as plantas ao passar pela altura da troca, e só aí.
+    const field = { minX: -20, maxX: 20, minY: 70, maxY: 72, minZ: -20, maxZ: 20 };
+    const fly = (from: number, to: number) =>
+      regionNeedsRefocus(field, { x: 0, y: from, z: 0 }, { x: 0, y: to, z: 0 }, 1, true);
+    expect(fly(70 + swapM - 4, 70 + swapM + 4)).toBe(true);
+    expect(fly(70, 70 + 209)).toBe(true);
+    // Depois de um teleporte já no alto, a primeira altura que chega troca os tufos.
+    expect(movedEnough({ x: 0, z: 0 }, { x: 0, y: 279, z: 0 }, true)).toBe(true);
+    expect(regionNeedsRefocus(field, { x: 0, z: 0 }, { x: 0, y: 279, z: 0 }, 1, true)).toBe(true);
+  });
+
   it('measures on the ground, so flying high keeps the trees below as detailed as walking', () => {
     const groundTree: SceneryPlacement = { ...TREE, x: 0, y: 0, z: 0 };
     expect(placementDetail({ x: 0, y: 210, z: 0 }, groundTree, true, 1, true, 18)).toBe('perto');

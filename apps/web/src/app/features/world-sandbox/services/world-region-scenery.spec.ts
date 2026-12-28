@@ -64,6 +64,7 @@ describe('região fixa', () => {
     vi.restoreAllMocks();
     scene.dispose();
     engine.dispose();
+    sessionStorage.clear();
   });
 
   const open = async (fetchFn: ReturnType<typeof serve>): Promise<FixedRegion> => {
@@ -128,6 +129,8 @@ describe('região fixa', () => {
     const reach = WORLD_OBJECT_RULES.CUT_REACH_M;
     expect(region.nearestTree(TREE.x + reach - 0.5, TREE.z)).not.toBeNull();
     expect(region.nearestTree(TREE.x + reach + 0.5, TREE.z)).toBeNull();
+    expect(region.covers(TREE.x, TREE.z)).toBe(true);
+    expect(region.covers(0, 0)).toBe(false);
     region.dispose();
   });
 

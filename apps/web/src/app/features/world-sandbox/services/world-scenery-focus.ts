@@ -51,22 +51,33 @@ export function placementDetail(
   if (!focus) return full || near ? 'meio' : 'longe';
   const distanceM = placementDistanceM(focus, placement);
   const roll = treeRoll(placement.x, placement.z);
+  // Só quem olha de cima conta: do vale, o capim da encosta segue como no plano.
+  const climbM = focus.y === undefined ? 0 : Math.max(0, focus.y - placement.y);
   return full
-    ? fullDetailAt(distanceM, roll, heightM)
+    ? fullDetailAt(distanceM, climbM, roll, heightM)
     : sceneryDetailAt(distanceM, roll, meioMaxRing);
 }
 
 /**
  * Detalhe máximo: malha pelo tamanho na tela (ver `FULL_DETAIL_TREE_DISTANCE_M` e, para o que
- * é baixinho, `FULL_DETAIL_SMALL_DISTANCE_M`).
+ * é baixinho, `FULL_DETAIL_SMALL_DISTANCE_M`). As árvores contam só a distância no chão. O que é
+ * baixinho conta também a altura do voo (`climbM`): o tufo 3D cobre menos o chão visto de cima que
+ * o cartaz, e voando sobre o capim alto ele formava um círculo falhado que seguia o herói (relato
+ * do Rodrigo, 2026-12-27, a 209 m). Só a versão muda com a altura; nenhuma planta some.
  */
-function fullDetailAt(distanceM: number, roll: number, heightM: number): SceneryDetail {
+function fullDetailAt(
+  groundM: number,
+  climbM: number,
+  roll: number,
+  heightM: number,
+): SceneryDetail {
   const small = heightM <= FULL_DETAIL_SMALL_DISTANCE_M.maxHeightM;
   const { perto, meio, band } = small ? FULL_DETAIL_SMALL_DISTANCE_M : FULL_DETAIL_TREE_DISTANCE_M;
+  const smallAt = (weight: number) => (small ? Math.hypot(groundM, climbM * weight) : groundM);
   const shift = roll * band;
-  if (distanceM < perto + shift) return 'perto';
+  if (smallAt(1) < perto + shift) return 'perto';
   const farShift = small ? (roll - 0.5) * FULL_DETAIL_SMALL_DISTANCE_M.cardBand : shift;
-  return distanceM < meio + farShift ? 'meio' : 'longe';
+  return smallAt(FULL_DETAIL_SMALL_DISTANCE_M.cardClimb) < meio + farShift ? 'meio' : 'longe';
 }
 
 export interface BucketBoundsLike {
@@ -168,27 +179,71 @@ const FULL_DETAIL_SWAP_RANGES: readonly (readonly [number, number])[] = [
     FULL_DETAIL_TREE_DISTANCE_M.meio,
     FULL_DETAIL_TREE_DISTANCE_M.meio + FULL_DETAIL_TREE_DISTANCE_M.band,
   ],
-  [
-    FULL_DETAIL_SMALL_DISTANCE_M.perto,
-    FULL_DETAIL_SMALL_DISTANCE_M.perto + FULL_DETAIL_SMALL_DISTANCE_M.band,
-  ],
-  [
-    FULL_DETAIL_SMALL_DISTANCE_M.meio - FULL_DETAIL_SMALL_DISTANCE_M.cardBand / 2,
-    FULL_DETAIL_SMALL_DISTANCE_M.meio + FULL_DETAIL_SMALL_DISTANCE_M.cardBand / 2,
-  ],
   ...EXTRA_SWAP_RANGES,
 ];
 
-/**
- * Detalhe máximo: só a região que cruza uma faixa de troca de LOD, culling de
- * sub-bosque ou raio de sombra precisa ser remontada; as outras ficam iguais.
- */
-function straddlesFullDetailSwap(bounds: RegionBounds, point: FocusPoint): boolean {
+/** Trocas das plantas baixinhas, que contam também a altura do voo, cada uma com o seu peso. */
+const SMALL_SWAPS: readonly {
+  readonly range: readonly [number, number];
+  readonly climb: number;
+}[] = [
+  {
+    range: [
+      FULL_DETAIL_SMALL_DISTANCE_M.perto,
+      FULL_DETAIL_SMALL_DISTANCE_M.perto + FULL_DETAIL_SMALL_DISTANCE_M.band,
+    ],
+    climb: 1,
+  },
+  {
+    range: [
+      FULL_DETAIL_SMALL_DISTANCE_M.meio - FULL_DETAIL_SMALL_DISTANCE_M.cardBand / 2,
+      FULL_DETAIL_SMALL_DISTANCE_M.meio + FULL_DETAIL_SMALL_DISTANCE_M.cardBand / 2,
+    ],
+    climb: FULL_DETAIL_SMALL_DISTANCE_M.cardClimb,
+  },
+];
+
+type SwapSide = 'before' | 'crossing' | 'after';
+
+/** De que lado de uma troca a região inteira está, com a folga do passo de reavaliação. */
+function swapSide(range: readonly [number, number], nearest: number, farthest: number): SwapSide {
   const { refocus } = FULL_DETAIL_TREE_DISTANCE_M;
+  if (farthest < range[0] - refocus) return 'before';
+  return nearest > range[1] + refocus ? 'after' : 'crossing';
+}
+
+function swapSides(bounds: RegionBounds, point: FocusPoint): SwapSide[] {
   const nearest = distanceToBounds(bounds, point);
   const farthest = farthestInBounds(bounds, point);
-  return FULL_DETAIL_SWAP_RANGES.some(
-    ([from, to]) => nearest <= to + refocus && farthest >= from - refocus,
+  const y = point.y ?? 0;
+  const low = point.y === undefined ? 0 : (bounds.minY ?? 0);
+  const high = point.y === undefined ? 0 : (bounds.maxY ?? 0);
+  const climbMin = Math.max(0, y - high);
+  const climbMax = Math.max(0, y - low);
+  return [
+    ...FULL_DETAIL_SWAP_RANGES.map((range) => swapSide(range, nearest, farthest)),
+    ...SMALL_SWAPS.map(({ range, climb }) =>
+      swapSide(
+        range,
+        Math.hypot(nearest, climbMin * climb),
+        Math.hypot(farthest, climbMax * climb),
+      ),
+    ),
+  ];
+}
+
+/**
+ * Detalhe máximo: só a região que cruza uma faixa de troca de LOD, culling de sub-bosque ou raio
+ * de sombra (antes, depois ou no meio do caminho) precisa ser remontada; as outras ficam iguais.
+ */
+function crossesFullDetailSwap(
+  bounds: RegionBounds,
+  before: FocusPoint,
+  after: FocusPoint,
+): boolean {
+  const next = swapSides(bounds, after);
+  return swapSides(bounds, before).some(
+    (side, index) => side === 'crossing' || side !== next[index],
   );
 }
 
@@ -202,7 +257,7 @@ export function regionNeedsRefocus(
 ): boolean {
   if (!bounds) return false;
   if (full) {
-    return straddlesFullDetailSwap(bounds, before) || straddlesFullDetailSwap(bounds, after);
+    return crossesFullDetailSwap(bounds, before, after);
   }
   const reach = sceneryReachM(meioMaxRing) + SCENERY_DISTANCE_M.refocus;
   return distanceToBounds(bounds, before) < reach || distanceToBounds(bounds, after) < reach;
@@ -217,6 +272,8 @@ export function movedEnough(
   const stepM = full ? FULL_DETAIL_TREE_DISTANCE_M.refocus : SCENERY_DISTANCE_M.refocus;
   const dx = after.x - before.x;
   const dz = after.z - before.z;
-  if (before.y === undefined || after.y === undefined) return Math.hypot(dx, dz) >= stepM;
+  if (after.y === undefined) return Math.hypot(dx, dz) >= stepM;
+  // O nascimento e o teleporte não trazem a altura: a primeira que chega vale uma reavaliação.
+  if (before.y === undefined) return true;
   return Math.hypot(dx, after.y - before.y, dz) >= stepM;
 }

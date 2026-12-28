@@ -1,6 +1,6 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Engine } from '@babylonjs/core/Engines/engine';
-import { type Scene, ScenePerformancePriority } from '@babylonjs/core/scene';
+import type { Scene } from '@babylonjs/core/scene';
 import {
   type CharacterKitLook,
   type WorldMapLayout,
@@ -128,9 +128,15 @@ export async function createWorldEngineAsync(
   return createWorldEngine(canvas, tier, engineCtor, coarsePointer);
 }
 
-/** Desativa subsistemas não usados no mundo aberto para reduzir custo por quadro na CPU. */
+/**
+ * Desativa subsistemas não usados no mundo aberto para reduzir custo por quadro na CPU.
+ *
+ * Não usar `ScenePerformancePriority.Intermediate` aqui: nesse modo toda malha nasce com
+ * `alwaysSelectAsActiveMesh`, e o jogo manda desenhar o mundo inteiro em volta, até o que está
+ * atrás da câmera. O que ele tem de útil (sem procurar malha sob o mouse e sem limpar a cor da
+ * tela) está ligado à mão abaixo.
+ */
 export function configureWorldScene(scene: Scene): void {
-  scene.performancePriority = ScenePerformancePriority.Intermediate;
   scene.skipPointerMovePicking = true;
   // O domo do céu cobre 100% do fundo; mantém o clear apenas de depth/stencil (MEL-91).
   // O modo debug `hideSky` restaura `scene.autoClear = true`.
@@ -236,6 +242,10 @@ function fixedObjectsOf(
   const region = world.ground.fixedRegion;
   if (!region) return undefined;
   return {
+    insideRegion: () => {
+      const feet = wrappedPlanarOf(world.layout, lastFrame());
+      return feet !== null && region.covers(feet.x, feet.z);
+    },
     nearestTree: () => {
       const feet = wrappedPlanarOf(world.layout, lastFrame());
       return feet && region.nearestTree(feet.x, feet.z);

@@ -1,5 +1,8 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { DEFAULT_WORLD_MAP_ID, getWorldMapLayout, worldPeriod } from '@covenant/shared';
 import type { LocalAvatarFrame } from '../../../core/engine-ports/world-sandbox.port';
@@ -88,6 +91,23 @@ describe('configureWorldScene', () => {
       scene.dispose();
       engine.dispose();
     }
+  });
+});
+
+describe('configureWorldScene and what is out of the screen', () => {
+  it('leaves new meshes to the frustum test, so the world behind the camera is not drawn', () => {
+    const { engine, scene } = realEngineAndScene();
+    configureWorldScene(scene);
+    const camera = new FreeCamera('camera', Vector3.Zero(), scene);
+    camera.setTarget(new Vector3(0, 0, 10));
+    MeshBuilder.CreateBox('na-frente', {}, scene).position.set(0, 0, 10);
+    MeshBuilder.CreateBox('atras', {}, scene).position.set(0, 0, -10);
+    scene.render();
+    const drawn = scene.getActiveMeshes();
+    const names = drawn.data.slice(0, drawn.length).map((mesh) => mesh.name);
+    expect(names).toEqual(['na-frente']);
+    scene.dispose();
+    engine.dispose();
   });
 });
 

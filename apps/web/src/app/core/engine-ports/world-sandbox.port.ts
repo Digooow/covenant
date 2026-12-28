@@ -135,6 +135,7 @@ export interface WorldSandboxSceneOptions {
 
 /** Objetos fixos do servidor (`?regiao=fixa`): a árvore ao alcance e a mudança que chegou. */
 export interface FixedWorldObjects {
+  readonly insideRegion: () => boolean;
   readonly nearestTree: () => { readonly objectId: string } | null;
   readonly applyChange: (change: WorldObjectChange, serverNowMs: number) => void;
   /** Lê as mudanças de novo (a conexão caiu e voltou). */

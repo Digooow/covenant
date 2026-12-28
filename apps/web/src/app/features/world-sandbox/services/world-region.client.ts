@@ -8,8 +8,6 @@ import {
   decodeRegionObjects,
 } from '@covenant/shared';
 
-/** Região fixa ligada na barra de endereço: `?regiao=fixa` (desligada, o jogo segue como sempre). */
-const REGION_PARAM = { NAME: 'regiao', VALUE: 'fixa' } as const;
 const REGION_ENDPOINT = '/api/v1/world/regions';
 /** Teto de páginas de mudanças lidas na entrada; o resto chega pelos avisos do servidor. */
 const MAX_CHANGE_PAGES = 100;
@@ -25,10 +23,6 @@ export interface RegionChanges {
   readonly changes: readonly WorldObjectChange[];
   /** Relógio do servidor menos o do navegador. */
   readonly clockOffsetMs: number;
-}
-
-export function isFixedRegionEnabled(search: string | undefined): boolean {
-  return new URLSearchParams(search ?? '').get(REGION_PARAM.NAME) === REGION_PARAM.VALUE;
 }
 
 async function fetchOk(fetchFn: RegionFetch, url: string, signal: AbortSignal): Promise<Response> {

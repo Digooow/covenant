@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   DEFAULT_WORLD_MAP_ID,
+  FIXED_REGION,
   type RegionObjects,
   decodeRegionObjects,
   getWorldMapLayout,
@@ -14,6 +15,29 @@ const REGIONS_DIR = resolve(__dirname, '../../../assets/world-regions');
 const ETAG_LENGTH = 24;
 
 export type RegionFileKind = 'objects' | 'carpet';
+
+/**
+ * Caminhos escritos aqui, nunca montados com o que chega no pedido: o número da região só escolhe
+ * uma linha desta tabela.
+ */
+const REGION_FILES: ReadonlyMap<
+  string,
+  Readonly<Record<RegionFileKind, string>>
+> = new Map([
+  [
+    FIXED_REGION.id,
+    {
+      objects: resolve(REGIONS_DIR, `${FIXED_REGION.id}.objects.bin`),
+      carpet: resolve(REGIONS_DIR, `${FIXED_REGION.id}.carpet.bin`),
+    },
+  ],
+]);
+
+function regionFilePath(regionId: string, kind: RegionFileKind): string {
+  const path = REGION_FILES.get(regionId)?.[kind];
+  if (!path) throw new NotFoundException('Região do mundo não encontrada.');
+  return path;
+}
 
 export interface RegionFile {
   readonly bytes: Buffer;
@@ -30,8 +54,8 @@ export class WorldRegionStore {
   private readonly regions = new Map<string, Promise<RegionObjects>>();
 
   file(regionId: string, kind: RegionFileKind): Promise<RegionFile> {
-    return this.once(this.files, `${regionId}.${kind}`, async (name) => {
-      const bytes = await readFile(resolve(REGIONS_DIR, `${name}.bin`));
+    return this.once(this.files, `${regionId}.${kind}`, async () => {
+      const bytes = await readFile(regionFilePath(regionId, kind));
       const digest = createHash('sha256').update(bytes).digest('hex');
       return { bytes, etag: `"${digest.slice(0, ETAG_LENGTH)}"` };
     });
@@ -51,11 +75,11 @@ export class WorldRegionStore {
   private once<T>(
     cache: Map<string, Promise<T>>,
     key: string,
-    load: (key: string) => Promise<T>,
+    load: () => Promise<T>,
   ): Promise<T> {
     const cached = cache.get(key);
     if (cached) return cached;
-    const pending = load(key).catch((error: unknown) => {
+    const pending = load().catch((error: unknown) => {
       cache.delete(key);
       throw error;
     });

@@ -78,6 +78,12 @@ export const FULL_DETAIL_SMALL_DISTANCE_M = {
    * nítido em volta do herói (relato do Rodrigo, 2026-12-26, voando a 145 m).
    */
   cardBand: 18,
+  /**
+   * Quanto cada metro de voo conta na troca de tufo para cartaz: visto de cima, o cartaz é a foto
+   * da própria planta e cobre o chão como as de longe. Acima de ~35 m são todos cartazes, sem o
+   * círculo falhado em volta do herói (relato do Rodrigo, 2026-12-27, a 209 m sobre o capim alto).
+   */
+  cardClimb: 2.5,
 } as const;
 
 /**

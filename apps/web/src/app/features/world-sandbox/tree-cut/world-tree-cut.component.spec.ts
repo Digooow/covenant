@@ -21,6 +21,7 @@ function setup() {
     }),
   };
   const objects = {
+    insideRegion: vi.fn(() => false),
     nearestTree: vi.fn((): { objectId: string } | null => ({ objectId: OBJECT_ID })),
     applyChange: vi.fn(),
     resync: vi.fn(() => Promise.resolve()),
@@ -52,6 +53,17 @@ describe('WorldTreeCutComponent', () => {
     settle();
     expect(host.querySelector('button')).toBeNull();
     press();
+    fixture.destroy();
+  });
+
+  it('diz se o jogador está dentro da região de teste', () => {
+    const { fixture, host, objects, settle } = setup();
+    const place = () => host.querySelector('.world-tree-cut__place')?.textContent;
+    settle();
+    expect(place()).toContain('vá para x 4700, z 3600');
+    objects.insideRegion.mockReturnValue(true);
+    settle();
+    expect(place()).toContain('Você está na região de teste');
     fixture.destroy();
   });
 

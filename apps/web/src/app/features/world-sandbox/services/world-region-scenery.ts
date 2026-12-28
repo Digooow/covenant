@@ -12,15 +12,11 @@ import {
   isInsideRegion,
   worldObjectStageAt,
 } from '@covenant/shared';
+import { readFixedRegionSwitch } from '../../../core/engine-ports/fixed-region-switch.util';
 import { type ChunkKey, chunkKeyAt, chunksAround } from './world-hex-chunk.model';
 import { decodeRegionCarpet, planRegionFar } from './world-region-far.model';
 import { type RegionFarView, createRegionFarView } from './world-region-far.view';
-import {
-  type RegionFetch,
-  fetchRegionChanges,
-  fetchRegionFiles,
-  isFixedRegionEnabled,
-} from './world-region.client';
+import { type RegionFetch, fetchRegionChanges, fetchRegionFiles } from './world-region.client';
 import { type PackedScenery, packScenery, unpackScenery } from './world-scenery-pack.model';
 import type { SceneryKind, SceneryPlacement } from './world-scenery.model';
 
@@ -45,6 +41,8 @@ export interface FixedRegion {
   readonly contains: (chunk: ChunkKey) => boolean;
   readonly edit: (chunk: ChunkKey, packed: PackedScenery) => PackedScenery;
   readonly setDrawn: (chunks: Iterable<ChunkKey>) => void;
+  /** O ponto está dentro da região (para o jogador saber se está no teste). */
+  readonly covers: (x: number, z: number) => boolean;
   readonly nearestTree: (x: number, z: number) => CuttableTree | null;
   readonly applyChange: (change: WorldObjectChange, serverNowMs: number) => void;
   /** Lê as mudanças de novo, para não perder o que aconteceu com a conexão caída. */
@@ -102,6 +100,8 @@ class FixedRegionScenery implements FixedRegion {
   };
 
   setDrawn = (chunks: Iterable<ChunkKey>): void => this.far?.setDrawn(chunks);
+
+  covers = (x: number, z: number): boolean => this.contains(chunkKeyAt(this.layout, x, z));
 
   nearestTree = (x: number, z: number): CuttableTree | null => {
     const { objects } = this;
@@ -222,7 +222,7 @@ export function createFixedRegion(
   search: string | undefined = globalThis.location?.search,
   fetchFn: RegionFetch = (url, init) => fetch(url, init),
 ): FixedRegion | null {
-  return isFixedRegionEnabled(search)
+  return readFixedRegionSwitch(search)
     ? new FixedRegionScenery(scene, layout, fetchFn).start()
     : null;
 }

@@ -9,7 +9,9 @@
   transform: translateX(-50%);
 }
 
+.world-tree-cut__place,
 .world-tree-cut__message {
+  margin: 0;
   padding: var(--game-space-2) var(--game-space-3);
   border: 1px solid var(--game-border-subtle);
   border-radius: var(--game-radius-pill);

@@ -5,24 +5,13 @@ import {
   getWorldMapLayout,
 } from '@covenant/shared';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  type RegionFetch,
-  fetchRegionChanges,
-  fetchRegionFiles,
-  isFixedRegionEnabled,
-} from './world-region.client';
+import { type RegionFetch, fetchRegionChanges, fetchRegionFiles } from './world-region.client';
 
 const LAYOUT = getWorldMapLayout('atlas');
 const signal = new AbortController().signal;
 const change = (objectId: string): WorldObjectChange => ({ objectId, cutAtMs: 1, regrowAtMs: 2 });
 
 describe('world-region.client', () => {
-  it('só liga com ?regiao=fixa', () => {
-    expect(isFixedRegionEnabled('?regiao=fixa&motor=webgpu')).toBe(true);
-    expect(isFixedRegionEnabled('?regiao=outra')).toBe(false);
-    expect(isFixedRegionEnabled(undefined)).toBe(false);
-  });
-
   it('baixa a lista e o tapete da região', async () => {
     const objects = encodeRegionObjects(LAYOUT, FIXED_REGION, () => []);
     const fetchFn = vi.fn<RegionFetch>(async (url) =>

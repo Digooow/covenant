@@ -19,6 +19,7 @@ import {
 } from './world-chunk-streamer.model';
 import type { WorldGenChunkResult, WorldGenPool } from './world-gen.pool';
 import { type ChunkKey, chunkId, chunkKeyAt } from './world-hex-chunk.model';
+import type { FocusPoint } from './world-scenery-focus';
 
 const MS_PER_SECOND = 1_000;
 
@@ -248,6 +249,11 @@ function resolveStreamingBudget(motion: WorldFollowMotion | undefined, skipColli
   };
 }
 
+/** Subir parado no mesmo ponto também troca a versão das plantas: o quadro não pode ser pulado. */
+function followFocus(state: StreamerState, hero: FocusPoint, fastFlight: boolean): void {
+  if (state.batcher.setFocus(hero.x, hero.z, fastFlight, hero.y)) state.idleCenter = null;
+}
+
 export function syncChunksAround(
   state: StreamerState,
   x: number,
@@ -258,7 +264,7 @@ export function syncChunksAround(
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
   const budget = resolveStreamingBudget(motion, skipSceneryColliders);
-  state.batcher.setFocus(x, z, budget.fastFlight, motion?.focusY);
+  followFocus(state, { x, y: motion?.focusY, z }, budget.fastFlight);
   const retryDue = releaseDueRetries(state.failedRetryAt);
   if (!retryDue && canSkipFrame(state, center)) return;
   const startedAt = performance.now();

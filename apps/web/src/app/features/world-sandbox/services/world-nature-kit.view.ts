@@ -13,11 +13,7 @@ import {
   ensureSelfHostedDraco,
   ensureSelfHostedKtx2,
 } from '../../../core/engine-ports/babylon-stage.util';
-import {
-  type FoliagePalette,
-  createFoliageMaterial,
-  createPaintedFoliageMaterial,
-} from './world-foliage.material';
+import { createFoliageMaterial, createPaintedFoliageMaterial } from './world-foliage.material';
 import { attachPlanetCurvature } from './world-curvature.model';
 import { WORLD_FULL_DETAIL, treeFilesByDetail } from './world-full-detail.model';
 import { attachLeafShell } from './world-leaf-shell.view';
@@ -27,10 +23,9 @@ import { attachPlantBend } from './world-plant-bend.plugin';
 import { attachPlantGroundTone } from './world-plant-ground-tone.plugin';
 import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
 import {
-  FOLIAGE_BY_MATERIAL,
   NATURE_KIT_CATALOG,
   type NatureModel,
-  TREE_LEAF_SUFFIX,
+  foliagePaletteFor,
   natureModelUrl,
 } from './world-nature-kit.catalog';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
@@ -72,13 +67,6 @@ const loadNatureContainer: NatureContainerLoader = (url, scene) => {
   return LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' });
 };
 
-function foliagePaletteFor(model: NatureModel, material: Material): FoliagePalette | null {
-  if (material.name.endsWith(TREE_LEAF_SUFFIX)) return model.foliage ?? null;
-  const match = FOLIAGE_BY_MATERIAL.find(([prefix]) => material.name.startsWith(prefix));
-  if (!match) return null;
-  return model.foliage ?? match[1];
-}
-
 function dressPrimitive(
   scene: Scene,
   model: NatureModel,
@@ -98,7 +86,7 @@ function dressPrimitive(
     );
     return;
   }
-  const palette = foliagePaletteFor(model, material);
+  const palette = foliagePaletteFor(model, material.name);
   if (!palette || !(material instanceof PBRMaterial)) {
     brighten(material, model);
     return;
@@ -159,10 +147,16 @@ function standUpright(mesh: Mesh, heightM: number, slim = 1): void {
   mesh.bakeCurrentTransformIntoVertices();
 }
 
-async function loadTemplate(
+/** `foliageTier`: quantos cachos de folha a copa leva, quando não é o do próprio arquivo. */
+export async function loadTemplate(
   scene: Scene,
   model: NatureModel,
-  [tier, loadContainer, textureScale = 1]: readonly [TreeFileTier, NatureContainerLoader, number?],
+  [tier, loadContainer = loadNatureContainer, textureScale = 1, foliageTier = tier]: readonly [
+    TreeFileTier,
+    NatureContainerLoader?,
+    number?,
+    TreeFileTier?,
+  ],
 ): Promise<Mesh> {
   if (scene.isDisposed) throw new Error(`Cena descartada ao carregar ${model.file}.`);
   const container = await loadContainer(natureModelUrl(model, tier), scene);
@@ -188,7 +182,7 @@ async function loadTemplate(
     throw new Error(`Modelo de natureza vazio: ${model.file}.`);
   }
   standUpright(merged, model.heightM, model.slim);
-  const leafy = attachLeafShell(scene, merged, [model.file, tier, model.heightM]);
+  const leafy = attachLeafShell(scene, merged, [model.file, foliageTier, model.heightM]);
   leafy.name = model.file;
   leafy.isVisible = false;
   leafy.setEnabled(false);

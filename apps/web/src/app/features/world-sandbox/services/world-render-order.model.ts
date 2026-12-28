@@ -32,6 +32,17 @@ interface SortableSubMesh {
   };
 }
 
+const FIXED_BANDS = new WeakMap<object, number>();
+
+/** Malha que junta objetos do mundo inteiro (doc 41): a faixa dela vem da versão, não da distância. */
+export function setWorldRenderBand(mesh: object, band: number): void {
+  FIXED_BANDS.set(mesh, band);
+}
+
+function bandOf(mesh: object, distanceM: number): number {
+  return FIXED_BANDS.get(mesh) ?? distanceBand(distanceM);
+}
+
 const WORLD_OCCLUDERS = new WeakSet<object>();
 let occluderCount = 0;
 
@@ -58,7 +69,7 @@ export function worldNearFirstCompare(a: SortableSubMesh, b: SortableSubMesh): n
   const skyA = meshA.infiniteDistance === true ? 1 : 0;
   const skyB = meshB.infiniteDistance === true ? 1 : 0;
   if (skyA !== skyB) return skyA - skyB;
-  const bandDelta = distanceBand(a._distanceToCamera) - distanceBand(b._distanceToCamera);
+  const bandDelta = bandOf(meshA, a._distanceToCamera) - bandOf(meshB, b._distanceToCamera);
   if (bandDelta !== 0) return bandDelta;
   const materialDelta = (meshA.material?.uniqueId ?? -1) - (meshB.material?.uniqueId ?? -1);
   if (materialDelta !== 0) return materialDelta;

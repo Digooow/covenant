@@ -22,6 +22,12 @@ const UNDERSTORY_CULL_M: Readonly<Partial<Record<SceneryKind, number>>> = {
   grass: 200,
   flowers: 200,
 };
+
+/** Até onde (m, no chão) um tipo é desenhado; infinito para o que nunca some. */
+export function understoryReachM(kind: SceneryKind): number {
+  return UNDERSTORY_CULL_M[kind] ?? Number.POSITIVE_INFINITY;
+}
+
 const TRUNK_CACHE = new WeakMap<PackedScenery, readonly SceneryPlacement[]>();
 
 export function isCulledMicroProp(focus: FocusPoint | null, placement: SceneryPlacement): boolean {

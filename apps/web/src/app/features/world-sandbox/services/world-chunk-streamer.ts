@@ -27,7 +27,7 @@ import {
   createSceneryTemplates,
   disposeSceneryTemplates,
 } from './world-scenery.view';
-import { createWorldSceneryBatcher } from './world-scenery-batcher.view';
+import { type WorldSceneryBatcher, createWorldSceneryBatcher } from './world-scenery-batcher.view';
 import { followFixedRegion } from './world-region-chunks';
 import { refitSceneryColliders } from './world-scenery-collider-refit';
 import { footprintLookupFor } from './world-scenery-footprint.view';
@@ -117,6 +117,17 @@ function buildStreamerHandle(state: StreamerState): WorldChunkStreamer {
   };
 }
 
+/** Quem desenha as plantas: a placa (doc 41), se foi pedida, ou os lotes de sempre. */
+function createBatcher(
+  context: StreamerContext,
+  options: WorldChunkStreamerOptions,
+): WorldSceneryBatcher {
+  return (
+    options.createBatcher?.(() => context.nature) ??
+    createWorldSceneryBatcher(context, options.batchPool ?? null)
+  );
+}
+
 export function createWorldChunkStreamer(
   scene: Scene,
   layout: WorldMapLayout,
@@ -155,7 +166,7 @@ export function createWorldChunkStreamer(
     pool,
     viewRadiusChunks: radius,
     readCpuPressure: options.readCpuPressure,
-    batcher: createWorldSceneryBatcher(context, options.batchPool ?? null),
+    batcher: createBatcher(context, options),
     loaded: new Map(),
     pending: new Map(),
     failedRetryAt: new Map(),

@@ -227,3 +227,11 @@ export function natureModelUrl(model: NatureModel, tier: TreeFileTier): string {
   const suffix = model.painted || model.tiered ? `-${tier}` : '';
   return `${model.dir}/${model.file}${suffix}.glb`;
 }
+
+/** Cores de folha de um material do arquivo, ou nada quando ele não é folhagem. */
+export function foliagePaletteFor(model: NatureModel, materialName: string): FoliagePalette | null {
+  if (materialName.endsWith(TREE_LEAF_SUFFIX)) return model.foliage ?? null;
+  const match = FOLIAGE_BY_MATERIAL.find(([prefix]) => materialName.startsWith(prefix));
+  if (!match) return null;
+  return model.foliage ?? match[1];
+}

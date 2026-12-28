@@ -30,6 +30,12 @@ export interface CuttableTree {
   readonly z: number;
 }
 
+/** Quem desenha as árvores e pedras da região no lugar da vista de longe (doc 41). */
+export interface RegionObjectSink {
+  readonly setObjects: (objects: RegionObjects, isStanding: (objectId: string) => boolean) => void;
+  readonly setStanding: (objectId: string, standing: boolean) => void;
+}
+
 /**
  * Região fixa do mundo: a lista de árvores, pedras e arbustos vem do servidor e entra no lugar da
  * que o cliente calculava, de perto (`edit`, na montagem do pedaço) e de longe (versões 3D leves).
@@ -48,6 +54,8 @@ export interface FixedRegion {
   /** Lê as mudanças de novo, para não perder o que aconteceu com a conexão caída. */
   readonly resync: () => Promise<void>;
   readonly onChunkChanged: (listener: (chunk: ChunkKey) => void) => void;
+  /** Passa as árvores e pedras para outro desenhista; vale chamar antes de `ready`. */
+  readonly drawWith: (sink: RegionObjectSink) => void;
   readonly dispose: () => void;
 }
 
@@ -74,6 +82,7 @@ class FixedRegionScenery implements FixedRegion {
   private readonly cuts = new Map<string, WorldObjectChange>();
   private objects: RegionObjects | null = null;
   private far: RegionFarView | null = null;
+  private sink: RegionObjectSink | null = null;
   private clockOffsetMs = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private notifyChunk: (chunk: ChunkKey) => void = () => undefined;
@@ -143,6 +152,10 @@ class FixedRegionScenery implements FixedRegion {
     this.notifyChunk = listener;
   };
 
+  drawWith = (sink: RegionObjectSink): void => {
+    this.sink = sink;
+  };
+
   dispose = (): void => {
     this.abort.abort();
     clearTimeout(this.timer);
@@ -176,7 +189,9 @@ class FixedRegionScenery implements FixedRegion {
         FIXED_REGION,
         planRegionFar(files.objects),
         decodeRegionCarpet(this.layout, FIXED_REGION, files.carpet),
+        this.sink === null,
       );
+      this.sink?.setObjects(files.objects, (objectId) => this.isStanding(objectId));
       for (const objectId of this.cuts.keys()) this.refresh(objectId);
       this.scheduleRegrowth();
       console.info(
@@ -193,7 +208,9 @@ class FixedRegionScenery implements FixedRegion {
 
   /** Uma árvore mudou: a versão leve e o pedaço de perto acompanham. */
   private refresh(objectId: string): void {
-    this.far?.setStanding(objectId, this.isStanding(objectId));
+    const standing = this.isStanding(objectId);
+    this.far?.setStanding(objectId, standing);
+    this.sink?.setStanding(objectId, standing);
     const chunk = chunkOfObjectId(objectId);
     if (chunk) this.notifyChunk(chunk);
   }

@@ -8,17 +8,13 @@ import {
   worldViewProfileFor,
   worldViewDistances,
 } from './world-view-profile.model';
+import { type WorldNatureDrawing, createNatureDrawing } from '../gpu-world/gpu-world.setup';
 import { worldNatureRadiusChunks } from './world-atmosphere.model';
 import type { WorldFrameParts } from './world-frame-step';
 import { createWorldGenPool } from './world-gen.pool';
 import { createGrassField } from './world-grass-field.view';
 import { HORIZON_GRASS_PROFILES } from './world-ground-cover.model';
-import {
-  type NatureKit,
-  disposeNatureKit,
-  loadNatureKit,
-  natureWarmTargets,
-} from './world-nature-kit.view';
+import { type NatureKit, disposeNatureKit, natureWarmTargets } from './world-nature-kit.view';
 import { type WorldPhysicsClient, createWorldPhysicsClient } from './world-physics.client';
 import { type FixedRegion, createFixedRegion } from './world-region-scenery';
 import { withFixedRegionPool } from './world-region-pool';
@@ -37,9 +33,10 @@ export type WorldGround = WorldFrameParts['ground'];
 function bindNatureKit(
   scene: Scene,
   tier: HardwareTier,
+  loadKit: WorldNatureDrawing['loadKit'],
   onReady: (kit: NatureKit) => boolean,
 ): Promise<void> {
-  return loadNatureKit(scene, tier)
+  return loadKit(scene, tier)
     .then((kit) => {
       if (scene.isDisposed || !onReady(kit)) disposeNatureKit(kit);
     })
@@ -103,6 +100,7 @@ interface GroundHandleDeps {
   readonly pressure: ReturnType<typeof createCpuPressureReader>;
   readonly natureReady: Promise<void>;
   readonly fixedRegion: FixedRegion | null;
+  readonly drawing: WorldNatureDrawing;
   readonly state: { disposed: boolean; kit: NatureKit | null };
 }
 
@@ -125,6 +123,7 @@ function disposeGroundDeps(deps: GroundHandleDeps): void {
   deps.water.dispose();
   deps.grass.dispose();
   deps.streamer.dispose();
+  deps.drawing.dispose();
   deps.batchPool.dispose();
   deps.simClient.dispose();
   deps.physicsClient.dispose();
@@ -185,6 +184,7 @@ export function createWorldGround(
     tier === 'ultra' ? TERRAIN_TEXTURE_SIZES.FULL : TERRAIN_TEXTURE_SIZES.BALANCED;
   const view = worldViewProfileFor(tier);
   const fixedRegion = createFixedRegion(scene, layout);
+  const drawing = createNatureDrawing(scene, shadows, fixedRegion);
   const genPool = createWorldGenPool();
   const pool = fixedRegion ? withFixedRegionPool(genPool, fixedRegion.contains) : genPool;
   const batchPool = createSceneryBatchPool();
@@ -201,11 +201,12 @@ export function createWorldGround(
     physicsClient,
     removeShadow: shadows.remove,
     fixedRegion,
+    createBatcher: drawing.createBatcher,
     readCpuPressure: pressure.read,
   });
   setTerrainCarpetReach(streamer.terrainMaterial, HORIZON_GRASS_PROFILES[tier].radiusM);
   const state: { disposed: boolean; kit: NatureKit | null } = { disposed: false, kit: null };
-  const natureReady = bindNatureKit(scene, tier, (kit) => {
+  const natureReady = bindNatureKit(scene, tier, drawing.loadKit, (kit) => {
     if (state.disposed) return false;
     state.kit = kit;
     streamer.useNatureKit(kit);
@@ -230,6 +231,7 @@ export function createWorldGround(
     pressure,
     natureReady: Promise.all([natureReady, fixedRegion?.ready]).then(() => undefined),
     fixedRegion,
+    drawing,
     state,
   });
 }

@@ -66,3 +66,5 @@ Entrar na conta ou voltar pelo menu abre `/mundo/explorar` sem o parâmetro. A a
 - Juntar as árvores muito longe em grupos: a 20 km nem 20 triângulos por árvore cabem.
 - Conferir FPS e WebGPU num computador com placa de vídeo: aqui só houve imagem sem placa, em WebGL2.
 - Cacto ainda não tem versão leve (não há nenhum nesta região).
+
+Com `?desenho=placa` ([doc 41](41-mundo-desenhado-pela-placa.md)) as árvores e pedras da região deixam de usar a vista de longe daqui: a placa usa as mesmas cascas leves e escolhe a versão pelo tamanho na tela. O tapete dos arbustos continua igual.

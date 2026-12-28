@@ -77,6 +77,8 @@ export interface WorldChunkStreamer {
   readonly dispose: () => void;
 }
 
+export type SceneryBatcherFactory = (nature: () => NatureKit | null) => WorldSceneryBatcher;
+
 export interface WorldChunkStreamerOptions {
   readonly terrainTextureSize?: number;
   readonly terrainAnisotropy?: number;
@@ -87,6 +89,8 @@ export interface WorldChunkStreamerOptions {
   readonly physicsClient?: WorldPhysicsClient;
   readonly removeShadow?: ShadowRemover;
   readonly fixedRegion?: FixedRegion | null;
+  /** Outro jeito de desenhar as plantas (doc 41); sem ele, os lotes de sempre. */
+  readonly createBatcher?: SceneryBatcherFactory;
   readonly readCpuPressure?: () => CpuPressureLevel;
 }
 

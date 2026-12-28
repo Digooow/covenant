@@ -91,6 +91,24 @@ describe('região fixa', () => {
     region.dispose();
   });
 
+  it('entrega árvores e pedras para quem desenha no lugar da vista de longe', async () => {
+    const region = createFixedRegion(scene, LAYOUT, '?regiao=fixa', serve());
+    if (!region) throw new Error('região desligada');
+    const sink = { setObjects: vi.fn(), setStanding: vi.fn() };
+    region.drawWith(sink);
+    await region.ready;
+    expect(sink.setObjects).toHaveBeenCalledTimes(1);
+    const names = scene.meshes
+      .map((mesh) => mesh.name)
+      .filter((name) => name.startsWith('world-region-'));
+    expect(names).toEqual(['world-region-tapete']);
+    const objectId = treeIdOf(region);
+    const nowMs = Date.now();
+    region.applyChange({ objectId, cutAtMs: nowMs, regrowAtMs: nowMs + 60_000 }, nowMs);
+    expect(sink.setStanding).toHaveBeenLastCalledWith(objectId, false);
+    region.dispose();
+  });
+
   it('some com a árvore cortada, avisa o pedaço e traz de volta na hora marcada', async () => {
     const region = await open(serve());
     const chunkChanged = vi.fn();

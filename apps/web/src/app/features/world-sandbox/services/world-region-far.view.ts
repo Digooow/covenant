@@ -24,6 +24,7 @@ import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.sh
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import { PAINTED_TREE_LOOK } from './world-foliage.shader';
 import { leafShellSpecFor } from './world-leaf-shell.model';
+import type { NatureModel } from './world-nature-kit.catalog';
 import {
   type LightLevel,
   type RegionBatch,
@@ -58,7 +59,10 @@ export interface RegionFarView {
   readonly dispose: () => void;
 }
 
-function registerShader(name: string, source: { vertex: string[]; fragment: string[] }): void {
+export function registerRegionShader(
+  name: string,
+  source: { vertex: string[]; fragment: string[] },
+): void {
   Effect.ShadersStore[`${name}VertexShader`] ??= source.vertex
     .join('\n')
     .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
@@ -66,16 +70,20 @@ function registerShader(name: string, source: { vertex: string[]; fragment: stri
   Effect.ShadersStore[`${name}FragmentShader`] ??= source.fragment.join('\n');
 }
 
-interface FarContext {
+export interface RegionMaterialContext {
   readonly scene: Scene;
   readonly mask: RawTexture;
-  readonly region: WorldRegionSpec;
+  readonly region: Pick<WorldRegionSpec, 'chunksX' | 'chunksZ'>;
   readonly materials: ShaderMaterial[];
+}
+
+interface FarContext extends RegionMaterialContext {
+  readonly region: WorldRegionSpec;
   readonly meshes: Mesh[];
 }
 
-function createMaterial(
-  ctx: FarContext,
+export function createRegionMaterial(
+  ctx: RegionMaterialContext,
   shader: string,
   source: { attributes: string[]; uniforms: string[] },
   name: string,
@@ -97,7 +105,7 @@ function createMaterial(
   return material;
 }
 
-function levelGeometry(level: LightLevel, heightM: number): VertexData {
+export function levelGeometry(level: LightLevel, heightM: number): VertexData {
   const data = new VertexData();
   data.positions = level.positions.map((value) => value * heightM);
   data.normals = [...level.normals];
@@ -110,24 +118,43 @@ function boundsOf(batch: Pick<RegionBatch, 'min' | 'max'>): BoundingInfo {
   return new BoundingInfo(Vector3.FromArray([...batch.min]), Vector3.FromArray([...batch.max]));
 }
 
+/** Shader e luz da casca leve, medidos contra o modelo de perto. */
+export function lightShellLook(
+  model: NatureModel,
+  leafy: boolean,
+): { readonly shader: string; readonly light: readonly [number, number] } {
+  // As folhas de perto (cachos) não levam o ganho do modelo.
+  const gain = leafShellSpecFor(model.file) ? 1 : (model.albedoGain ?? 1);
+  if (!leafy) return { shader: REGION_SHADER.STONE, light: [STONE_LIGHT.AMBIENT, STONE_LIGHT.SUN] };
+  return {
+    shader: REGION_SHADER.TREE,
+    light: [PAINTED_TREE_LOOK.SHADE_FLOOR * gain, PAINTED_TREE_LOOK.SUN_GAIN * gain],
+  };
+}
+
+/** Faixa de distância (m), tom e altura de uma casca leve. */
+export function dressLightShell(
+  material: ShaderMaterial,
+  model: NatureModel,
+  leafy: boolean,
+  band: readonly [number, number],
+): void {
+  material.setVector2('band', new Vector2(band[0], band[1]));
+  const tone = leafy ? LEAF_TONE : STONE_TONE;
+  material.setVector2('tone', new Vector2(tone.GAMMA, tone.LIFT));
+  material.setFloat('modelHeight', model.heightM);
+  material.backFaceCulling = false;
+}
+
 function levelMaterial(ctx: FarContext, batch: RegionBatch, level: number): ShaderMaterial {
   const { model, entry } = batch;
   const name = `${model.file}-leve-${level}`;
   const existing = ctx.materials.find((material) => material.name === name);
   if (existing) return existing;
-  // As folhas de perto (cachos) não levam o ganho do modelo.
-  const gain = leafShellSpecFor(model.file) ? 1 : (model.albedoGain ?? 1);
-  const light: readonly [number, number] = entry.leafy
-    ? [PAINTED_TREE_LOOK.SHADE_FLOOR * gain, PAINTED_TREE_LOOK.SUN_GAIN * gain]
-    : [STONE_LIGHT.AMBIENT, STONE_LIGHT.SUN];
-  const shader = entry.leafy ? REGION_SHADER.TREE : REGION_SHADER.STONE;
-  const material = createMaterial(ctx, shader, shaders.tree, name, light);
+  const { shader, light } = lightShellLook(model, entry.leafy);
+  const material = createRegionMaterial(ctx, shader, shaders.tree, name, light);
   const bands = entry.leafy ? REGION_FAR_BANDS.tree : REGION_FAR_BANDS.stone;
-  material.setVector2('band', new Vector2(bands[level] ?? 0, bands[level + 1] ?? 0));
-  const tone = entry.leafy ? LEAF_TONE : STONE_TONE;
-  material.setVector2('tone', new Vector2(tone.GAMMA, tone.LIFT));
-  material.setFloat('modelHeight', model.heightM);
-  material.backFaceCulling = false;
+  dressLightShell(material, model, entry.leafy, [bands[level] ?? 0, bands[level + 1] ?? 0]);
   return material;
 }
 
@@ -159,10 +186,13 @@ function createCarpetMesh(ctx: FarContext, layout: WorldMapLayout, carpet: Regio
   mesh.setVerticesBuffer(
     new VertexBuffer(ctx.scene.getEngine(), carpet.plants, 'plants', false, false, 4),
   );
-  const material = createMaterial(ctx, REGION_SHADER.CARPET, shaders.carpet, 'regiao-tapete', [
-    LOW_PLANT_LIGHT.AMBIENT,
-    LOW_PLANT_LIGHT.SUN,
-  ]);
+  const material = createRegionMaterial(
+    ctx,
+    REGION_SHADER.CARPET,
+    shaders.carpet,
+    'regiao-tapete',
+    [LOW_PLANT_LIGHT.AMBIENT, LOW_PLANT_LIGHT.SUN],
+  );
   const { sizeX, sizeZ } = regionChunkFrame(layout);
   const { originCx, originCz } = ctx.region;
   material.setVector4('regionFrame', new Vector4(originCx * sizeX, originCz * sizeZ, sizeX, sizeZ));
@@ -192,6 +222,20 @@ function createMaskTexture(scene: Scene, region: WorldRegionSpec, mask: RegionMa
   return texture;
 }
 
+/** Leva a câmera e a curva do planeta aos materiais das versões leves. */
+export function syncRegionCamera(
+  scene: Scene,
+  materials: Iterable<ShaderMaterial>,
+  scratch: Vector4,
+): void {
+  const eye = scene.activeCamera?.globalPosition;
+  if (!eye) return;
+  for (const material of materials) {
+    material.setVector3('cameraPos', eye);
+    updateShaderPlanetCurve(scene, material, scratch);
+  }
+}
+
 /** Liga a câmera, a curva do planeta e a troca dos pedaços a cada quadro. */
 function startTicker(ctx: FarContext, mask: RegionMask): () => void {
   const curve = new Vector4();
@@ -200,12 +244,7 @@ function startTicker(ctx: FarContext, mask: RegionMask): () => void {
     const now = performance.now();
     if (mask.step(now - last)) ctx.mask.update(mask.data);
     last = now;
-    const eye = ctx.scene.activeCamera?.globalPosition;
-    if (!eye) return;
-    for (const material of ctx.materials) {
-      material.setVector3('cameraPos', eye);
-      updateShaderPlanetCurve(ctx.scene, material, curve);
-    }
+    syncRegionCamera(ctx.scene, ctx.materials, curve);
   });
   return () => ctx.scene.onBeforeRenderObservable.remove(observer);
 }
@@ -216,10 +255,12 @@ export function createRegionFarView(
   region: WorldRegionSpec,
   plan: RegionFarPlan,
   carpet: RegionCarpet,
+  /** Falso quando a placa desenha as árvores e pedras da região (doc 41): aqui fica só o tapete. */
+  drawsObjects = true,
 ): RegionFarView {
-  registerShader(REGION_SHADER.TREE, shaders.tree);
-  registerShader(REGION_SHADER.STONE, shaders.tree);
-  registerShader(REGION_SHADER.CARPET, shaders.carpet);
+  registerRegionShader(REGION_SHADER.TREE, shaders.tree);
+  registerRegionShader(REGION_SHADER.STONE, shaders.tree);
+  registerRegionShader(REGION_SHADER.CARPET, shaders.carpet);
   const mask = new RegionMask(region);
   const ctx: FarContext = {
     scene,
@@ -229,7 +270,9 @@ export function createRegionFarView(
     meshes: [],
   };
   const meshesOf = new Map(
-    plan.batches.map((batch) => [batch, createBatchMeshes(ctx, batch)] as const),
+    (drawsObjects ? plan.batches : []).map(
+      (batch) => [batch, createBatchMeshes(ctx, batch)] as const,
+    ),
   );
   createCarpetMesh(ctx, layout, carpet);
   const stopTicker = startTicker(ctx, mask);

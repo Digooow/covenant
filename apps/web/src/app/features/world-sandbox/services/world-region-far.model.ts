@@ -22,12 +22,17 @@ export interface LightLevel {
   readonly indices: readonly number[];
 }
 
-interface LightModelEntry {
+export interface LightModelEntry {
   readonly leafy: boolean;
   readonly levels: readonly LightLevel[];
 }
 
 const LIGHT_MODELS = new Map<string, LightModelEntry>(Object.entries(modelsData));
+
+/** Versões leves de um modelo, da mais cheia para a mais vazia. */
+export function lightModelOf(model: NatureModel): LightModelEntry | undefined {
+  return LIGHT_MODELS.get(model.file);
+}
 
 /**
  * Faixas de distância (m) de cada nível leve. A última vai até o horizonte; pedra só até onde ela

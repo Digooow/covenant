@@ -18,6 +18,8 @@ export interface NatureKit extends NatureKitTemplates {
    * usam os mesmos modelos do Ultra; o que eles cortam é o alcance da natureza e a câmera.
    */
   readonly fullDetail?: boolean;
+  /** Versões a mais de cada modelo, usadas quando a placa escolhe a versão (doc 41). */
+  readonly extraLevels?: ReadonlyMap<NatureModel, readonly Mesh[]>;
 }
 
 export function natureKitGroups(kit: NatureKit): NatureKitTemplates[] {
@@ -67,6 +69,7 @@ export function disposeNatureKit(kit: NatureKit): void {
   for (const group of natureKitGroups(kit)) {
     for (const kind of SCENERY_KINDS) all.push(...group[kind]);
   }
+  for (const meshes of kit.extraLevels?.values() ?? []) all.push(...meshes);
   disposeUniqueMeshes(all);
 }
 
@@ -99,6 +102,8 @@ export function natureWarmTargets(kit: NatureKit): ShaderWarmTarget[] {
   for (const group of natureKitGroups(kit)) {
     for (const kind of SCENERY_KINDS) for (const mesh of group[kind]) templates.add(mesh);
   }
+  for (const meshes of kit.extraLevels?.values() ?? [])
+    for (const mesh of meshes) templates.add(mesh);
   const targets: ShaderWarmTarget[] = [];
   for (const template of templates) {
     if (template.isDisposed() || !template.material) continue;

@@ -1,5 +1,6 @@
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -58,9 +59,10 @@ interface VeilMeshOptions {
   readonly tier: HardwareTier;
   readonly shape: Vector4;
   readonly band: Vector4;
+  readonly noiseLut?: RawTexture;
 }
 
-function veilMesh(scene: Scene, { opaque, tier, shape, band }: VeilMeshOptions): Mesh {
+function veilMesh(scene: Scene, { opaque, tier, shape, band, noiseLut }: VeilMeshOptions): Mesh {
   const material = new ShaderMaterial(
     `world-cloud-veil-${opaque ? 'solid' : 'soft'}`,
     scene,
@@ -68,6 +70,7 @@ function veilMesh(scene: Scene, { opaque, tier, shape, band }: VeilMeshOptions):
     {
       attributes: ['position'],
       uniforms: ['world', 'viewProjection', ...DECK_LIGHT_UNIFORMS],
+      samplers: ['deckNoiseTex'],
       needAlphaBlending: !opaque,
     },
   );
@@ -77,6 +80,7 @@ function veilMesh(scene: Scene, { opaque, tier, shape, band }: VeilMeshOptions):
   prepareDeckLight(material);
   material.setVector4('deckShape', shape);
   material.setVector4('deckBand', band);
+  if (noiseLut) material.setTexture('deckNoiseTex', noiseLut);
   material.freeze();
   const mesh = CreatePlane(`world-cloud-veil-${opaque ? 'solid' : 'soft'}`, { size: 1 }, scene);
   mesh.material = material;
@@ -94,10 +98,16 @@ export function veilDistance(minZ: number, orbitRadius: number | null): number {
   return Math.max(CLOUD_VEIL.MIN_DISTANCE_M, minZ * 1.5, pastHero);
 }
 
-export function createCloudVeil(scene: Scene, tier: HardwareTier): CloudVeil {
+export function createCloudVeil(
+  scene: Scene,
+  tier: HardwareTier,
+  noiseLut?: RawTexture,
+): CloudVeil {
   const shape = new Vector4(1, 1, 1, 0);
   const band = new Vector4(0, 0, 0, 0);
-  const meshes = [true, false].map((opaque) => veilMesh(scene, { opaque, tier, shape, band }));
+  const meshes = [true, false].map((opaque) =>
+    veilMesh(scene, { opaque, tier, shape, band, noiseLut }),
+  );
   const materials = meshes
     .map((mesh) => mesh.material)
     .filter((material): material is ShaderMaterial => material instanceof ShaderMaterial);

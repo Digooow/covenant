@@ -7,14 +7,22 @@ import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import {
-  PLANET_CURVE_GLSL_DROP,
   PLANET_CURVE_GLSL_UNIFORM,
   PLANET_CURVE_UNIFORM,
   readSceneCurveVector,
 } from './world-curvature.model';
-import { GRASS_LOOK } from './world-grass.material';
-import { CARPET_GAIN, glslVec3 } from './world-ground-tone';
-import terrainShaders from './world-terrain-splat-shaders.data.json';
+import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
+import {
+  CARPET_UNIFORM,
+  CLOUD_SHADOW_UNIFORM,
+  FLOATS_PER_VEC4,
+  NOISE_SAMPLER,
+  TERRAIN_CARPET,
+  TERRAIN_FRAGMENT_CODE,
+  TERRAIN_SAMPLER,
+  TERRAIN_VERTEX_CODE,
+  TILE_UNIFORMS,
+} from './world-terrain-splat-code.util';
 import {
   PAINTED_TERRAIN_LOOK,
   TERRAIN_LAYERS,
@@ -28,109 +36,17 @@ import {
   createTerrainTextureArray,
 } from './world-terrain-texture-array';
 
+export { TERRAIN_CARPET } from './world-terrain-splat-code.util';
+
 export const TERRAIN_TEXTURE_SIZES = { FULL: 1024, BALANCED: 512, LITE: 512 } as const;
 export const TERRAIN_ANISOTROPY = { ultra: 16, balanced: 8, lite: 4 } as const;
 
 const TERRAIN_PLUGIN_PRIORITY = 200;
-const TERRAIN_SAMPLER = 'terrainLayers';
-const TILE_UNIFORMS = ['terrainTilesA', 'terrainTilesB', 'terrainTilesC', 'terrainTilesD'] as const;
-const FLOATS_PER_VEC4 = 4;
-const TERRAIN_CALM = {
-  START_M: '22.0',
-  END_M: '130.0',
-  MAX_SHARE: '0.0',
-  MIP_BIAS: '1.5',
-} as const;
-const ROCK_LAYER_INDEX = TERRAIN_LAYERS.indexOf('rocha');
-const CARPET_UNIFORM = 'terrainCarpet';
-const CLOUD_SHADOW_UNIFORM = 'cloudShadow';
-
-export const TERRAIN_CARPET = {
-  LAYERS: ['grama', 'folhas', 'musgo', 'grama-seca', 'grama-flores', 'terra'],
-  DRY_LAYER: 'grama-seca',
-  /** Grama no chão é só cor e ruído: a textura pintada (flores e trevos desenhados) não aparece. */
-  NEAR_SHARE: 1,
-  FAR_SHARE: 1,
-  /** Perto da câmera o chão sob a grama escurece suavemente sem criar buracos escuros nem granulado. */
-  NEAR_SHADE: 0.88,
-  /** Manchas de terra, mato e capim seco valem em qualquer distância (sem faixa). */
-  GRASS_TEXTURE_START_M: 0,
-  GRASS_TEXTURE_END_M: 0.5,
-  SHADE_START_M: 8,
-  SHADE_END_M: 36,
-  GAIN: CARPET_GAIN,
-  DEFAULT_REACH_M: 160,
-  REACH_START_SHARE: 0.35,
-} as const;
-
-const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
-const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);
-
-const VERTEX_DEFINITIONS = [
-  ...TERRAIN_SPLAT_ATTRIBUTES.map(
-    ({ name, varying }) => `attribute vec4 ${name};\nvarying vec4 ${varying};`,
-  ),
-  'varying vec3 vTerrainFlatPos;',
-].join('\n');
-
-const VERTEX_UPDATE_WORLDPOS = `vTerrainFlatPos = worldPos.xyz;\n${PLANET_CURVE_GLSL_DROP}`;
-
-const VERTEX_MAIN_END = TERRAIN_SPLAT_ATTRIBUTES.map(
-  ({ name, varying }) => `${varying} = ${name};`,
-).join('\n');
-
-function fillTokens(lines: readonly string[], tokens: Readonly<Record<string, string>>): string {
-  let glsl = lines.join('\n');
-  for (const [token, value] of Object.entries(tokens)) glsl = glsl.replaceAll(token, value);
-  return glsl;
-}
-
-const FRAGMENT_DEFINITIONS = fillTokens(terrainShaders.fragmentDefinitions, {
-  __VARYINGS__: TERRAIN_SPLAT_ATTRIBUTES.map(({ varying }) => `varying vec4 ${varying};`).join(
-    '\n',
-  ),
-  __SAMPLER__: TERRAIN_SAMPLER,
-  __CALM_MIP__: TERRAIN_CALM.MIP_BIAS,
-  __GRASS_BASE__: glslVec3(GRASS_LOOK.BASE),
-  __GRASS_TIP__: glslVec3(GRASS_LOOK.TIP),
-  __CARPET_UNIFORM__: CARPET_UNIFORM,
-  __ROCK_LAYER__: String(ROCK_LAYER_INDEX),
-  __PEDRAS_LAYER__: String(TERRAIN_LAYERS.indexOf('chao-pedras')),
-  __CASCALHO_LAYER__: String(TERRAIN_LAYERS.indexOf('cascalho')),
-  __TERRA_LAYER__: String(TERRAIN_LAYERS.indexOf('terra')),
-  __RACHADA_LAYER__: String(TERRAIN_LAYERS.indexOf('terra-rachada')),
-  __LAMA_LAYER__: String(TERRAIN_LAYERS.indexOf('lama')),
-  __CAMINHO_LAYER__: String(TERRAIN_LAYERS.indexOf('caminho')),
-  __AREIA_LAYER__: String(TERRAIN_LAYERS.indexOf('areia')),
-});
-
-const FRAGMENT_DIFFUSE = fillTokens(terrainShaders.fragmentDiffuse, {
-  __LAYER_COUNT__: String(TERRAIN_LAYERS.length),
-  __ROCK_LAYER__: String(ROCK_LAYER_INDEX),
-  __WEIGHT_ASSIGN__: TERRAIN_SPLAT_ATTRIBUTES.flatMap(({ varying }, group) =>
-    ['x', 'y', 'z', 'w'].map(
-      (lane, index) =>
-        `terrainWeights[${1 + group * FLOATS_PER_VEC4 + index}] = ${varying}Edge.${lane};`,
-    ),
-  ).join('\n'),
-  __CARPET_SUM__: CARPET_LAYER_INDICES.map((index) => `terrainWeights[${index}]`).join(' + '),
-  __DRY_LAYER__: String(DRY_LAYER_INDEX),
-  __CARPET_UNIFORM__: CARPET_UNIFORM,
-  __REACH_START__: TERRAIN_CARPET.REACH_START_SHARE.toFixed(2),
-  __SHADE_START__: TERRAIN_CARPET.SHADE_START_M.toFixed(1),
-  __SHADE_END__: TERRAIN_CARPET.SHADE_END_M.toFixed(1),
-  __NEAR_SHADE__: TERRAIN_CARPET.NEAR_SHADE.toFixed(2),
-  __GRASS_TEXTURE_START__: TERRAIN_CARPET.GRASS_TEXTURE_START_M.toFixed(1),
-  __GRASS_TEXTURE_END__: TERRAIN_CARPET.GRASS_TEXTURE_END_M.toFixed(1),
-  __CALM_START__: TERRAIN_CALM.START_M,
-  __CALM_END__: TERRAIN_CALM.END_M,
-  __CALM_MAX__: TERRAIN_CALM.MAX_SHARE,
-  __CLOUD_SHADOW_UNIFORM__: CLOUD_SHADOW_UNIFORM,
-});
 
 export class TerrainSplatPlugin extends MaterialPluginBase {
   private readonly hostScene: Scene;
   private readonly layers: TerrainTextureArray;
+  private readonly noiseLut: ReturnType<typeof createPeriodicNoise2DLut>;
   private readonly tileGroups: readonly (readonly [string, number, number, number, number])[];
   private readonly curveScratch = new Vector4();
   readonly cloudShadow = new Vector4(0, 0, 0, 0);
@@ -149,6 +65,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     super(material, 'TerrainSplat', TERRAIN_PLUGIN_PRIORITY, { TERRAIN_SPLAT: false });
     this.hostScene = material.getScene();
     this.layers = layers;
+    this.noiseLut = createPeriodicNoise2DLut(this.hostScene);
     const t = TERRAIN_LAYERS.map((layer) => look.tileMetres[layer]);
     this.tileGroups = TILE_UNIFORMS.map((name, g) => {
       const b = g * FLOATS_PER_VEC4;
@@ -178,7 +95,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override getSamplers(samplers: string[]): void {
-    samplers.push(TERRAIN_SAMPLER);
+    samplers.push(TERRAIN_SAMPLER, NOISE_SAMPLER);
   }
 
   override getUniforms(): {
@@ -206,6 +123,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
     const tex = this.layers.texture;
     if (sameUbo && this.lastBoundTexture === tex && this.lastBoundEffect === effect) return;
     uniformBuffer.setTexture(TERRAIN_SAMPLER, tex);
+    uniformBuffer.setTexture(NOISE_SAMPLER, this.noiseLut);
     this.lastBoundTexture = tex;
     this.lastBoundEffect = effect;
   }
@@ -262,17 +180,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
-    if (shaderType === 'vertex') {
-      return {
-        CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFINITIONS,
-        CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_UPDATE_WORLDPOS,
-        CUSTOM_VERTEX_MAIN_END: VERTEX_MAIN_END,
-      };
-    }
-    return {
-      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFINITIONS,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: FRAGMENT_DIFFUSE,
-    };
+    return shaderType === 'vertex' ? TERRAIN_VERTEX_CODE : TERRAIN_FRAGMENT_CODE;
   }
 
   override isReadyForSubMesh(): boolean {
@@ -283,6 +191,7 @@ export class TerrainSplatPlugin extends MaterialPluginBase {
 
   override dispose(): void {
     this.layers.texture.dispose();
+    this.noiseLut.dispose();
   }
 }
 
@@ -309,9 +218,6 @@ export function setTerrainCarpetReach(material: StandardMaterial, reachM: number
   if (plugin) plugin.carpetReachM = reachM;
 }
 
-const finite = (v: number): number => (Number.isFinite(v) ? v : 0);
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, finite(v)));
-
 export function setTerrainCloudShadow(
   material: StandardMaterial,
   driftX: number,
@@ -319,10 +225,7 @@ export function setTerrainCloudShadow(
   coverStrength: number,
   sunHeightFactor: number,
 ): void {
-  getPlugin(material)?.cloudShadow.set(
-    finite(driftX),
-    finite(driftZ),
-    clamp01(coverStrength),
-    clamp01(sunHeightFactor),
-  );
+  const f = (v: number): number => (Number.isFinite(v) ? v : 0);
+  const c = (v: number): number => Math.min(1, Math.max(0, f(v)));
+  getPlugin(material)?.cloudShadow.set(f(driftX), f(driftZ), c(coverStrength), c(sunHeightFactor));
 }

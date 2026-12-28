@@ -77,6 +77,8 @@ describe('nuvens como elementos do mundo (MEL-71)', () => {
     expect(material.options.uniforms).toContain('atmoCam');
     const shader = Effect.ShadersStore['covenantClouds_balancedFragmentShader'] ?? '';
     expect(shader).toContain('struct CloudParams');
+    expect(shader).toContain('sampleCloudLut(');
+    expect(shader).not.toContain('float fbm3(');
     expect(shader).not.toContain('pow(max(mu, 0.0), 8.0)');
     clouds.dispose();
     expect(clouds.mesh.isDisposed()).toBe(true);

@@ -76,7 +76,7 @@ describe('Terrain splat material', () => {
     plugin?.getAttributes(attributes);
     plugin?.getSamplers(samplers);
     expect(attributes).toEqual(TERRAIN_SPLAT_ATTRIBUTES.map((attribute) => attribute.name));
-    expect(samplers).toEqual(['terrainLayers']);
+    expect(samplers).toEqual(['terrainLayers', 'terrainNoiseLut']);
     expect(plugin?.getUniforms().ubo.map((uniform) => uniform.name)).toEqual([
       'terrainTilesA',
       'terrainTilesB',
@@ -133,6 +133,8 @@ describe('Terrain splat material', () => {
       `float terrainWeights[${TERRAIN_LAYERS.length}]`,
     );
     expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('sampler2DArray');
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('uniform sampler2D terrainNoiseLut;');
+    expect(fragment['CUSTOM_FRAGMENT_DEFINITIONS']).toContain('texture(terrainNoiseLut,');
     dispose();
   });
 

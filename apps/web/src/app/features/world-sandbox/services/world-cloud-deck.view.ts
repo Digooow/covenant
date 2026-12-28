@@ -14,6 +14,7 @@ import {
   deckViewAt,
 } from '@covenant/shared';
 import { updateShaderPlanetCurve } from './world-curvature.model';
+import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
 import deckShaders from './world-cloud-deck-shaders.data.json';
 import {
   DECK_LIGHT_UNIFORMS,
@@ -67,6 +68,7 @@ function deckMaterial(
   layer: CloudLayer,
   opaque: boolean,
   tier: HardwareTier,
+  noiseLut: ReturnType<typeof createPeriodicNoise2DLut>,
 ): ShaderMaterial {
   const material = new ShaderMaterial(
     `world-cloud-deck-${layer}-${opaque ? 'solid' : 'soft'}`,
@@ -75,12 +77,14 @@ function deckMaterial(
     {
       attributes: ['position'],
       uniforms: ['world', 'viewProjection', 'planetCurve', ...DECK_LIGHT_UNIFORMS],
+      samplers: ['deckNoiseTex'],
       needAlphaBlending: !opaque,
     },
   );
   material.backFaceCulling = false;
   material.fogEnabled = false;
   prepareDeckLight(material);
+  material.setTexture('deckNoiseTex', noiseLut);
   const curve = new Vector4();
   material.onBindObservable.add(() => updateShaderPlanetCurve(scene, material, curve));
   material.freeze();
@@ -101,6 +105,7 @@ function createLayerMeshes(
   layer: CloudLayer,
   radiusM: number,
   tier: HardwareTier,
+  noiseLut: ReturnType<typeof createPeriodicNoise2DLut>,
 ): DeckLayerMeshes {
   const solid = CreateGround(
     `world-cloud-deck-${layer}`,
@@ -114,7 +119,7 @@ function createLayerMeshes(
     [solid, true],
     [soft, false],
   ] as const) {
-    const material = deckMaterial(scene, layer, opaque, tier);
+    const material = deckMaterial(scene, layer, opaque, tier, noiseLut);
     material.setVector4('deckShape', shape);
     material.setVector4('deckBand', band);
     mesh.material = material;
@@ -200,10 +205,11 @@ export function createWorldCloudDecks(
   tier: HardwareTier,
   radiusM: number,
 ): WorldCloudDecks {
+  const deckNoiseLut = createPeriodicNoise2DLut(scene);
   const layers = new Map(
-    LAYERS.map((layer) => [layer, createLayerMeshes(scene, layer, radiusM, tier)]),
+    LAYERS.map((layer) => [layer, createLayerMeshes(scene, layer, radiusM, tier, deckNoiseLut)]),
   );
-  const veil: CloudVeil = createCloudVeil(scene, tier);
+  const veil: CloudVeil = createCloudVeil(scene, tier, deckNoiseLut);
   const drift = new Vector2();
   const deckMaterials: readonly ShaderMaterial[] = [
     ...[...layers.values()].flatMap((m) => [m.solid.material, m.soft.material]),
@@ -246,6 +252,7 @@ export function createWorldCloudDecks(
         meshes.solid.dispose(false, true);
       }
       veil.dispose();
+      deckNoiseLut.dispose();
     },
   };
 }

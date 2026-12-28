@@ -25,6 +25,7 @@ import {
 } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import cloudShaders from './world-clouds-shaders.data.json';
+import { CLOUD_VOLUME_LUT_GLSL, createCloudVolumeNoiseLut } from './world-cloud-noise-lut.view';
 import { CLOUD_DECK_SHADER, prepareDeckLight } from './world-cloud-deck.shader';
 import { puffCover } from './world-cloud-puffs.model';
 
@@ -60,6 +61,7 @@ function registerCloudShaders(tier: HardwareTier): string {
     `#define CLOUD_FOG_REACH ${CLOUD_DECK_SHADER.FOG_REACH}`,
     cloudShaders.fragment
       .join('\n')
+      .replace('__CLOUD_NOISE_LUT__', CLOUD_VOLUME_LUT_GLSL)
       .replace('__ATMO_HEADER__', atmosphereGlslHeader(tier))
       .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL),
   ].join('\n');
@@ -220,30 +222,18 @@ function createCloudMaterial(
   scene: Scene,
   tier: HardwareTier,
   luts: AtmosphereLuts,
+  noiseLut: ReturnType<typeof createCloudVolumeNoiseLut>,
 ): ShaderMaterial {
   const name = registerCloudShaders(tier);
   const material = new ShaderMaterial('world-clouds-mat', scene, name, {
     attributes: ['position', 'cloudData'],
-    uniforms: [
-      'world',
-      'viewProjection',
-      'planetCurve',
-      'cloudDrift',
-      'cameraPos',
-      'sunDirection',
-      'skyTint',
-      'keyLight',
-      'flash',
-      'deckShade',
-      'rainShade',
-      'skyReady',
-      ...ATMOSPHERE_FOG_UNIFORMS,
-    ],
-    samplers: ['transmittanceLut'],
+    uniforms: [...cloudShaders.uniforms, ...ATMOSPHERE_FOG_UNIFORMS],
+    samplers: ['transmittanceLut', 'cloudNoiseLut'],
     needAlphaBlending: true,
   });
   material.cullBackFaces = false;
   material.setTexture('transmittanceLut', luts.transmittance);
+  material.setTexture('cloudNoiseLut', noiseLut);
   material.setFloat('skyReady', 1);
   prepareDeckLight(material);
   material.freeze();
@@ -279,7 +269,8 @@ export function createWorldClouds(
   luts: AtmosphereLuts,
 ): WorldClouds {
   const mesh = CreateBox('world-clouds', { size: 1 }, scene);
-  const material = createCloudMaterial(scene, tier, luts);
+  const noiseLut = createCloudVolumeNoiseLut(scene);
+  const material = createCloudMaterial(scene, tier, luts, noiseLut);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
@@ -326,6 +317,7 @@ export function createWorldClouds(
     dispose: () => {
       mesh.dispose(false, true);
       material.dispose();
+      noiseLut.dispose();
     },
   };
 }

@@ -81,8 +81,8 @@ export const GROUND_COVER_RULES = {
  * "priorize deixar leve aproximando a tela ao invez de piorar a qualidade grafica"). O Lite e o
  * Equilibrado cortam só o raio, junto com a câmera mais perto (`WORLD_FOLLOW_MAX_RADIUS_BY_TIER`).
  */
-const NEAR_LOOK = { clumpsPerM2: 16, blades: 15, lowPerM2: 10, shaftChance: 0.6, weedsPerM2: 3.2 };
-const CLOSE_LOOK = { clumpsPerM2: 34, blades: 10, lowPerM2: 16 };
+const NEAR_LOOK = { clumpsPerM2: 16, blades: 11, lowPerM2: 10, shaftChance: 0.6, weedsPerM2: 3.2 };
+const CLOSE_LOOK = { clumpsPerM2: 34, blades: 8, lowPerM2: 16 };
 
 const nearRingOf = (radiusM: number): GrassProfile =>
   nearProfile([radiusM, NEAR_LOOK.clumpsPerM2, NEAR_LOOK.blades, NEAR_LOOK.lowPerM2], 0, 0, [
@@ -118,7 +118,7 @@ export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> 
 const FAR_REACH = { radiusM: 260, flowerShare: 0.32, horizonRadiusM: 560 } as const;
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.radiusM, 6.5, 12, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  ultra: farProfile([FAR_REACH.radiusM, 4.5, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
   balanced: farProfile([FAR_REACH.radiusM, 4.0, 10, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
   lite: farProfile([FAR_REACH.radiusM, 2.2, 8, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
 };
@@ -126,7 +126,7 @@ export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.horizonRadiusM, 2.6, 8, 0], 0, horizon),
+  ultra: farProfile([FAR_REACH.horizonRadiusM, 1.8, 6, 0], 0, horizon),
   balanced: farProfile([FAR_REACH.horizonRadiusM, 1.5, 6, 0], 0, horizon),
   lite: farProfile([FAR_REACH.horizonRadiusM, 0.8, 5, 0], 0, horizon),
 };

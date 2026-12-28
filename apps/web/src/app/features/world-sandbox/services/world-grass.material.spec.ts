@@ -161,6 +161,19 @@ describe('Grass material', () => {
     dispose();
   });
 
+  it('uses soft-toon warm/cool shading, deeper root AO and vertex backlight on near grass', () => {
+    const { scene, dispose } = createTestScene();
+    createGrassMaterial(scene, NEAR);
+    const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
+    const fragment = Effect.ShadersStore['covenantGrassFragmentShader'] ?? '';
+    expect(vertex).toContain('vBackLit = clamp(dot(toFrag / distLen, -sunDirection), 0.0, 1.0);');
+    expect(fragment).toContain('vec3(0.6, 0.74, 0.86)');
+    expect(fragment).toContain('mix(0.46, 1.04, smoothstep(0.0, 0.52, h))');
+    expect(fragment).toContain('b2 * b2 * tipH');
+    expect(fragment).not.toContain('pow(vBackLit');
+    dispose();
+  });
+
   it('stops ticking when disposed', async () => {
     const { scene, dispose } = createTestScene();
     const before = scene.onBeforeRenderObservable.observers.length;

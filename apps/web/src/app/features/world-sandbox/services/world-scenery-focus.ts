@@ -166,8 +166,8 @@ function farthestInBounds(bounds: RegionBounds, point: FocusPoint): number {
 /** Raio da sombra (até 68 m) e cortes do miúdo do chão (`world-scenery-region-index`). */
 const EXTRA_SWAP_RANGES: readonly (readonly [number, number])[] = [
   [0, 68],
-  [180, 196],
-  [300, 316],
+  [120, 136],
+  [200, 216],
 ];
 
 const FULL_DETAIL_SWAP_RANGES: readonly (readonly [number, number])[] = [

@@ -34,8 +34,8 @@ export function worldFullDetailFor(
   return enabled && tier === 'ultra';
 }
 
-/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (ultra: ~455 m). */
-export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 7;
+/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (ultra: ~390 m). */
+export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
 
 /**
  * Malha de cada árvore pelo tamanho dela na tela (detalhe máximo, 2026-12-22): nenhuma árvore
@@ -50,12 +50,13 @@ export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 7;
  * O MEL-89 (2026-12-26) baixou para 32 / 95 m e a versão de ~700 triângulos aparecia a poucos
  * metros, facetada e chata vista de cima (relato do Rodrigo no mesmo dia). Agora as copas de
  * todas as versões têm cachos de folhas (`world-leaf-shell`), que escondem as facetas, e a
- * troca fica em 40 / 140 m, medida no chão.
+ * troca fica em 38 / 120 m, medida no chão (com o `-lite.glb` no meio, reduzindo triângulos
+ * subpixel sem perder os tufos de folhas no estilo Zelda).
  */
 export const FULL_DETAIL_TREE_DISTANCE_M = {
-  perto: 60,
-  meio: 200,
-  band: 16,
+  perto: 38,
+  meio: 120,
+  band: 14,
   refocus: 8,
 } as const;
 
@@ -69,8 +70,8 @@ export const FULL_DETAIL_TREE_DISTANCE_M = {
  */
 export const FULL_DETAIL_SMALL_DISTANCE_M = {
   maxHeightM: 2.5,
-  perto: 28,
-  meio: 80,
+  perto: 18,
+  meio: 56,
   band: 6,
   /**
    * A troca de tufo para cartaz se espalha de `meio - cardBand / 2` a `meio + cardBand / 2`, cada
@@ -88,7 +89,7 @@ export const FULL_DETAIL_SMALL_DISTANCE_M = {
 
 /**
  * Arquivo de árvore por nível: com o detalhe máximo, perto usa o `-ultra.glb` (até 80 mil
- * triângulos), meio o `-lite.glb` (15 mil) e longe o `-far.glb` (~700), pelas distâncias acima.
+ * triângulos), meio o `-lite.glb` e longe o `-far.glb` (~700), pelas distâncias acima.
  */
 export function treeFilesByDetail(
   tier: HardwareTier,
@@ -99,6 +100,6 @@ export function treeFilesByDetail(
 
 const FULL_TREE_FILES: Readonly<Record<SceneryDetail, TreeFileTier>> = {
   perto: 'ultra',
-  meio: 'balanced',
+  meio: 'lite',
   longe: 'far',
 };

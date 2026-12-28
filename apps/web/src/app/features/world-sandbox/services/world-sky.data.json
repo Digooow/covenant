@@ -24,7 +24,7 @@
     "HALF_EXTENT_M": 36,
     "LIGHT_DISTANCE_M": 60,
     "DEPTH_RANGE_M": 140,
-    "DARKNESS": 0.35,
+    "DARKNESS": 0.44,
     "BIAS": 0.004,
     "NORMAL_BIAS": 0.02,
     "SNAP_STEP_M": 2,

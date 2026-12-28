@@ -20,8 +20,8 @@ export const WORLD_ATMOSPHERE = {
 } as const;
 
 /**
- * Raio do streaming de pedaços com natureza: com o detalhe máximo, 8 em qualquer
- * aparelho; sem ele, celular e lite 3, Equilibrado 4, ultra 4. Lite e Equilibrado
+ * Raio do streaming de pedaços com natureza: com o detalhe máximo, 6 (`FULL_DETAIL_NATURE_RADIUS_CHUNKS`)
+ * no Ultra; sem ele, celular e lite 3, Equilibrado 4, ultra 4. Lite e Equilibrado
  * ganharam um anel em 2026-12-26 para árvores, pedras e arbustos de verdade irem
  * mais longe (o jogador precisa enxergar o que está à distância); além do raio
  * ficam os cartazes do horizonte.

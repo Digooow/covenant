@@ -141,4 +141,14 @@ describe('Foliage shader', () => {
     expect(fragment).not.toContain('defined(WEBGL2)');
     expect(fragment).toContain('leaf.a *= 1.0 + mip * 0.36;');
   });
+
+  it('applies soft-toon shading, cool sky shadow tint, and pow-free Fresnel rim light', () => {
+    ensureFoliageShaderRegistered();
+
+    const fragment = Effect.ShadersStore[FRAGMENT_KEY] ?? '';
+    expect(fragment).toContain('float softToon = mix(wrapSun, toonSun, 0.58);');
+    expect(fragment).toContain('vec3(0.48, 0.62, 0.86)');
+    expect(fragment).toContain('ndv * ndv * ndv');
+    expect(fragment).not.toContain('pow(ndv');
+  });
 });

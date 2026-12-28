@@ -11,16 +11,16 @@ import {
 import { TRUNK_OBSTACLE } from './world-scenery-trunks.util';
 
 /**
- * Só o miúdo do chão sai longe, medido no chão: pedrinhas e folhas secas além de ~140 m, capim
+ * Só o miúdo do chão sai longe, medido no chão: pedrinhas e folhas secas além de ~120 m, capim
  * baixo e flores (já como cartaz) além de ~200 m. Samambaias e arbustos ficam sempre (regra do
  * Rodrigo, 2026-12-22: nada de corte por distância; voando ele via o cenário sumir a 172 m).
  */
 const UNDERSTORY_CULL_BAND_M = 16;
 const UNDERSTORY_CULL_M: Readonly<Partial<Record<SceneryKind, number>>> = {
-  pebbles: 180,
-  litter: 180,
-  grass: 300,
-  flowers: 300,
+  pebbles: 120,
+  litter: 120,
+  grass: 200,
+  flowers: 200,
 };
 const TRUNK_CACHE = new WeakMap<PackedScenery, readonly SceneryPlacement[]>();
 
@@ -43,7 +43,7 @@ export function trunksOfPacked(packed: PackedScenery): readonly SceneryPlacement
 }
 
 const NEAR_REGION_SPAN_CHUNKS = 2;
-const FAR_REGION_SPAN_CHUNKS = 4;
+const FAR_REGION_SPAN_CHUNKS = 2;
 
 export interface StoredChunkScenery {
   readonly key: ChunkKey;

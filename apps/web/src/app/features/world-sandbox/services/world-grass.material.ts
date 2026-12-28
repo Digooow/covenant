@@ -11,6 +11,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
+import { followGroundLight, syncGroundLight } from './world-ground-light';
 import { NOISE_SAMPLER, groundNoiseOf, withGroundTone } from './world-ground-tone';
 import {
   GRASS_WIND_GLSL,
@@ -79,6 +80,7 @@ interface GrassTickerEntry {
   needsSync: boolean;
   windVersion: number;
   actorsVersion: number;
+  readonly followGround: () => void;
 }
 
 interface GrassSceneTicker {
@@ -135,6 +137,7 @@ function syncGrassEntry(scene: Scene, entry: GrassTickerEntry, ctx: GrassTickerC
   if (entry.bladePivot && (force || ctx.pixelSpanChanged)) {
     entry.material.setFloat('pixelSpan', ctx.pixelSpan);
   }
+  if (entry.withFog) entry.followGround();
   if (entry.withFog) syncGrassFogAndWind(scene, entry, ctx, force);
   entry.needsSync = false;
 }
@@ -203,6 +206,7 @@ function trackFrame(scene: Scene, material: ShaderMaterial, opts: TrackOptions):
       ctx.fogDensity = fogDensity;
       ctx.windVersion = windVersion;
       ctx.actorsVersion = actorsVersion;
+      syncGroundLight(scene);
       for (const entry of entries) syncGrassEntry(scene, entry, ctx);
     });
     ticker = created;
@@ -217,6 +221,7 @@ function trackFrame(scene: Scene, material: ShaderMaterial, opts: TrackOptions):
     needsSync: true,
     windVersion: -1,
     actorsVersion: -1,
+    followGround: followGroundLight(scene, material),
   };
   ticker.entries.add(entry);
   material.onDisposeObservable.addOnce(() => {
@@ -286,6 +291,7 @@ export function createGrassMaterial(
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));
   material.setColor3('tipColor', Color3.FromHexString(GRASS_LOOK.TIP));
   material.setColor3('skyTint', Color3.White());
+  followGroundLight(scene, material)();
   material.setVector4('fade', new Vector4(...options.fade));
   material.setVector3('focusPos', Vector3.Zero());
   material.setFloat('edgeBlend', options.edgeBlend ? 1 : 0);

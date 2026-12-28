@@ -1,5 +1,6 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import { ATMOSPHERE_FOG_UNIFORMS } from './world-atmosphere.shaders';
+import { GROUND_LIGHT_UNIFORMS } from './world-ground-light';
 import type { GrassMaterialOptions } from './world-grass.material';
 
 /** Como o tufo chega ao shader: pela matriz do lote de sempre ou pelo registro da placa (doc 41). */
@@ -30,6 +31,7 @@ export const GRASS_UNIFORMS = [
   'planetCurve',
   'pixelSpan',
   'bladeWidth',
+  ...GROUND_LIGHT_UNIFORMS,
   ...ATMOSPHERE_FOG_UNIFORMS,
 ];
 

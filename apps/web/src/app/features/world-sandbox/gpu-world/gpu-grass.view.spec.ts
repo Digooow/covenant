@@ -17,7 +17,7 @@ const NONE: InstanceBatch = {
 };
 
 const tufts = (count: number, x = 0): InstanceBatch => ({
-  transforms: Float32Array.from(Array.from({ length: count }, () => [1, 0, 1, x, 0, 20]).flat()),
+  transforms: Float32Array.from(Array.from({ length: count }, () => [1, 0, 1, x, 0, 20, 0]).flat()),
   tints: new Float32Array(count * 4).fill(1),
   count,
 });

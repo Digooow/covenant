@@ -12,6 +12,7 @@ import {
   readSceneCurveVector,
 } from './world-curvature.model';
 import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
+import { groundLightOf } from './world-ground-light';
 import { NOISE_SAMPLER } from './world-ground-tone';
 import {
   CARPET_UNIFORM,
@@ -227,5 +228,8 @@ export function setTerrainCloudShadow(
 ): void {
   const f = (v: number): number => (Number.isFinite(v) ? v : 0);
   const c = (v: number): number => Math.min(1, Math.max(0, f(v)));
-  getPlugin(material)?.cloudShadow.set(f(driftX), f(driftZ), c(coverStrength), c(sunHeightFactor));
+  const shadow = getPlugin(material)?.cloudShadow;
+  if (!shadow) return;
+  shadow.set(f(driftX), f(driftZ), c(coverStrength), c(sunHeightFactor));
+  groundLightOf(material.getScene()).cloud.copyFrom(shadow);
 }

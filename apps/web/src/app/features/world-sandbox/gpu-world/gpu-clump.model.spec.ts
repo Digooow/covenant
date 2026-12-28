@@ -13,8 +13,8 @@ const signed = (value: number): number => (value << 16) >> 16;
 describe('packClumps', () => {
   const grass = batch(
     [
-      [1, -0.5, 2, 10, 5, 20],
-      [0.5, 0, 1, 14, 5, 23],
+      [1, -0.5, 2, 10, 5, 20, 0],
+      [0.5, 0, 1, 14, 5, 23, 0],
     ],
     [0.5, 1, 1.5, 1.25],
   );
@@ -35,7 +35,7 @@ describe('packClumps', () => {
   });
 
   it('a espécie da flor escolhe o tipo e vai inteira na cor', () => {
-    const flowers = batch([[1, 0, 1, 0, 0, 0]], [1, 1, 1, 4]);
+    const flowers = batch([[1, 0, 1, 0, 0, 0, 0]], [1, 1, 1, 4]);
     const { words, lifts } = packClumps([
       { batch: flowers, flower: true, kindOf: (species) => 10 + species },
     ]);

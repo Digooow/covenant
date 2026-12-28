@@ -225,15 +225,15 @@ export function scatterGrassTile(
   const { grid, covers } = buildTileSurfaceData(layout, tile, profile);
   const road = roadMask(layout, tile, profile);
   const writers: GrassBatchWriters = {
-    grass: new BatchWriter(),
-    turf: new BatchWriter(),
-    flowers: new BatchWriter(),
-    ferns: new BatchWriter(),
-    lawnMat: new BatchWriter(),
-    clover: new BatchWriter(),
-    weeds: new BatchWriter(),
-    seedGrass: new BatchWriter(),
-    broadleaf: new BatchWriter(),
+    grass: new BatchWriter(grid),
+    turf: new BatchWriter(grid),
+    flowers: new BatchWriter(grid),
+    ferns: new BatchWriter(grid),
+    lawnMat: new BatchWriter(grid),
+    clover: new BatchWriter(grid),
+    weeds: new BatchWriter(grid),
+    seedGrass: new BatchWriter(grid),
+    broadleaf: new BatchWriter(grid),
   };
   const steps = tileM / sampleM;
   const at = (ix: number, iz: number) => covers[iz * (steps + 1) + ix] ?? null;

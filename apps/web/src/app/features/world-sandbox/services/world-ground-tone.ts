@@ -2,6 +2,7 @@ import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
+import { SCREEN_LOOK_GLSL } from './world-ground-light';
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 
 /**
@@ -13,13 +14,14 @@ export const CARPET_GAIN = 0.94;
 
 /**
  * De `MERGE_START_M` a `MERGE_END_M` da câmera a lâmina vai da cor dela para a cor do chão embaixo.
- * O terreno passa pela correção de cor da cena e a grama não: a saturação traz a conta da grama
- * para a mesma cor na tela.
+ * A luz, a nuvem e o ajuste de cor da tela vêm depois, iguais aos do chão (`world-ground-light`).
  */
 export const GRASS_GROUND_MERGE = {
+  /** De 10 a 40 m a lâmina já toma o tom do chão, mas guarda o claro da ponta e o escuro do pé. */
+  ANCHOR_START_M: 10,
+  ANCHOR_END_M: 40,
   MERGE_START_M: 18,
   MERGE_END_M: 75,
-  SATURATION: 1.08,
 } as const;
 
 /** Textura de ruído que sorteia as manchas do chão: terreno e grama precisam ler a mesma. */
@@ -41,7 +43,7 @@ export function withNoiseLut(glsl: string): string {
 }
 
 /**
- * Cor do chão gramado em `p`, vista de `dist` metros, já como aparece na tela com luz cheia. `dry` é
+ * Tinta do chão gramado em `p`, vista de `dist` metros, antes da luz. `dry` é
  * o peso de `grama-seca` do terreno ali. De longe o terreno quebra a divisa entre os chãos com ruído
  * (`terrainEdge` do grupo C, sal 3.3), e a conta daqui quebra no mesmo lugar.
  */
@@ -60,8 +62,7 @@ const GROUND_TONE_AT = [
   '  float faded = smoothstep(160.0, 720.0, dist) * 0.07;',
   '  ground = mix(ground, vec3(dot(ground, vec3(0.3333))), faded);',
   '  ground *= terrainLandscape(at, 0.0, dist, vec4(0.0, gold, 0.0, 0.0));',
-  '  float luma = dot(ground, vec3(0.3, 0.59, 0.11));',
-  `  return max(mix(vec3(luma), ground, ${GRASS_GROUND_MERGE.SATURATION.toFixed(2)}), vec3(0.0));`,
+  '  return max(ground, vec3(0.0));',
   '}',
 ].join('\n');
 
@@ -88,6 +89,7 @@ const GROUND_TONE_FUNCTIONS = [
   'vec3 terrainLandscape(',
   'vec3 terrainCarpetField(',
   'vec3 terrainCarpetColor(',
+  'float terrainCloudShadow(',
 ] as const;
 
 export function glslVec3(hex: string): string {
@@ -116,6 +118,9 @@ export function groundToneGlsl(baseHex: string, tipHex: string): string {
 export function withGroundTone(fragment: string, baseHex: string, tipHex: string): string {
   return fragment
     .replace('__GROUND_TONE_GLSL__', groundToneGlsl(baseHex, tipHex))
+    .replace('__SCREEN_LOOK_GLSL__', SCREEN_LOOK_GLSL)
+    .replace('__ANCHOR_START__', GRASS_GROUND_MERGE.ANCHOR_START_M.toFixed(1))
+    .replace('__ANCHOR_END__', GRASS_GROUND_MERGE.ANCHOR_END_M.toFixed(1))
     .replace('__MERGE_START__', GRASS_GROUND_MERGE.MERGE_START_M.toFixed(1))
     .replace('__MERGE_END__', GRASS_GROUND_MERGE.MERGE_END_M.toFixed(1));
 }

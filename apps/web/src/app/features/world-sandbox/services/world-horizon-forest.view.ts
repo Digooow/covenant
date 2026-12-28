@@ -20,6 +20,9 @@ import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.sh
 import { ensureSelfHostedKtx2 } from '../../../core/engine-ports/babylon-stage.util';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import type { FarImpostorBatch } from './world-far-terrain.model';
+import { GRASS_LOOK } from './world-grass.material';
+import { GROUND_LIGHT_UNIFORMS, followGroundLight } from './world-ground-light';
+import { NOISE_SAMPLER, groundNoiseOf, withGroundTone } from './world-ground-tone';
 import type { ChunkKey } from './world-hex-chunk.model';
 import data from './world-horizon-forest.data.json';
 import {
@@ -193,8 +196,23 @@ function registerHorizonShaders(): void {
       .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
   }
   if (!Effect.ShadersStore[fs]) {
-    Effect.ShadersStore[fs] = data.fragmentShader.join('\n');
+    Effect.ShadersStore[fs] = withGroundTone(
+      data.fragmentShader.join('\n'),
+      GRASS_LOOK.BASE,
+      GRASS_LOOK.TIP,
+    );
   }
+}
+
+/** O capim do horizonte termina no tom do chão, com a mesma luz e o mesmo ajuste de tela. */
+function createHorizonMaterial(scene: Scene): ShaderMaterial {
+  const mat = new ShaderMaterial(SHADER_NAME, scene, SHADER_NAME, {
+    attributes: data.attributes,
+    uniforms: [...data.uniforms, ...GROUND_LIGHT_UNIFORMS],
+    samplers: ['atlasTex', 'realMask', NOISE_SAMPLER],
+  });
+  mat.setTexture(NOISE_SAMPLER, groundNoiseOf(scene));
+  return mat;
 }
 
 export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem {
@@ -202,14 +220,11 @@ export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem
   registerHorizonShaders();
   const atlas = new Texture(data.atlas, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
   atlas.hasAlpha = true;
-  const mat = new ShaderMaterial(SHADER_NAME, scene, SHADER_NAME, {
-    attributes: data.attributes,
-    uniforms: data.uniforms,
-    samplers: ['atlasTex', 'realMask'],
-  });
+  const mat = createHorizonMaterial(scene);
   const mask = createRealMask(scene, mat);
   const curveScratch = new Vector4();
   mat.setTexture('atlasTex', atlas);
+  const followGround = followGroundLight(scene, mat);
   mat.setFloat('alphaCutoff', data.rules.ALPHA_CUTOFF);
   mat.setColor3('fogColor', scene.fogColor);
   mat.setColor3('skyTint', Color3.White());
@@ -230,6 +245,7 @@ export function createHorizonImpostorSystem(scene: Scene): HorizonImpostorSystem
     if (eye && diff.eyeChanged) mat.setVector3('cameraPos', eye);
     if (target && diff.focusChanged) mat.setVector3('focusPos', target);
     if (diff.curveChanged) updateShaderPlanetCurve(scene, mat, curveScratch);
+    followGround();
     const fd = checkSceneFogChanged(scene, fog);
     if (fd !== null) {
       mat.setColor3('fogColor', scene.fogColor);

@@ -118,7 +118,7 @@ export async function openWorldGenCacheStore(
   };
 }
 
-const WORLD_GEN_CACHE_SCHEMA_VERSION = 'v1';
+const WORLD_GEN_CACHE_SCHEMA_VERSION = 'v2';
 const SAFE_WORKER_PATH = /^\/[A-Za-z0-9._/-]+$/;
 const FNV1A_OFFSET_BASIS = 0x811c9dc5;
 const FNV1A_PRIME = 0x01000193;

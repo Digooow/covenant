@@ -4,15 +4,16 @@ import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { GRASS_LOOK } from './world-grass.material';
+import { groundLightOf } from './world-ground-light';
 import { NOISE_SAMPLER, groundNoiseOf, groundToneGlsl } from './world-ground-tone';
 import { groundToneToWgsl } from './world-ground-tone-wgsl.util';
-import { natureGlowShare } from './world-night-glow.model';
 
 const PLUGIN_NAME = 'PlantGroundTone';
 /** Antes da névoa da atmosfera (220), no mesmo ponto do shader. */
 const PLUGIN_PRIORITY = 215;
 const SKY_UNIFORM = 'plantGroundSky';
 const LOOK_UNIFORM = 'plantGroundLook';
+const CLOUD_UNIFORM = 'plantGroundCloud';
 
 export interface PlantGroundLook {
   /** Peso de `grama-seca` do chão onde a planta nasce (0 verde; ~0,84 no meio do campo de trigo). */
@@ -35,7 +36,11 @@ const FRAGMENT_GLSL = `
   if (plantMerge > 0.0) {
     vec3 plantOwn = toGammaSpace(max(surfaceAlbedo, vec3(0.0)));
     vec3 plantGround = groundToneAt(vPlantRoot, ${LOOK_UNIFORM}.x, plantDist);
-    vec3 plantFar = mix(plantOwn, plantGround, ${LOOK_UNIFORM}.y) * ${SKY_UNIFORM}.rgb;
+    float plantCloud = ${CLOUD_UNIFORM}.z * ${CLOUD_UNIFORM}.w > 0.001 ? terrainCloudShadow(vPlantRoot, ${CLOUD_UNIFORM}) : 1.0;
+    vec3 plantFar = mix(plantOwn, plantGround, ${LOOK_UNIFORM}.y) * ${SKY_UNIFORM}.rgb * plantCloud;
+#ifdef IMAGEPROCESSING
+    plantFar = applyImageProcessing(vec4(toLinearSpace(plantFar), 1.0)).rgb;
+#endif
     finalColor.rgb = mix(finalColor.rgb, plantFar, plantMerge);
   }
 #endif
@@ -48,7 +53,12 @@ const FRAGMENT_WGSL = `
   if (plantMerge > 0.0) {
     let plantOwn = toGammaSpaceVec3(max(surfaceAlbedo, vec3f(0.0)));
     let plantGround = groundToneAt(fragmentInputs.vPlantRoot, uniforms.${LOOK_UNIFORM}.x, plantDist);
-    let plantFar = mix(plantOwn, plantGround, uniforms.${LOOK_UNIFORM}.y) * uniforms.${SKY_UNIFORM}.rgb;
+    let plantShade = uniforms.${CLOUD_UNIFORM};
+    let plantCloud = select(1.0, terrainCloudShadow(fragmentInputs.vPlantRoot, plantShade), plantShade.z * plantShade.w > 0.001);
+    var plantFar = mix(plantOwn, plantGround, uniforms.${LOOK_UNIFORM}.y) * uniforms.${SKY_UNIFORM}.rgb * plantCloud;
+#ifdef IMAGEPROCESSING
+    plantFar = applyImageProcessing(vec4f(toLinearSpaceVec3(plantFar), 1.0)).rgb;
+#endif
     finalColor = vec4f(mix(finalColor.rgb, plantFar, plantMerge), finalColor.a);
   }
 #endif
@@ -114,7 +124,11 @@ export class PlantGroundTonePlugin extends MaterialPluginBase {
     ubo: { name: string; size: number; type: string }[];
     fragment?: string;
   } {
-    const ubo = [SKY_UNIFORM, LOOK_UNIFORM].map((name) => ({ name, size: 4, type: 'vec4' }));
+    const ubo = [SKY_UNIFORM, LOOK_UNIFORM, CLOUD_UNIFORM].map((name) => ({
+      name,
+      size: 4,
+      type: 'vec4',
+    }));
     return language === ShaderLanguage.WGSL
       ? { ubo }
       : { ubo, fragment: ubo.map(({ name }) => `uniform vec4 ${name};`).join('\n') };
@@ -122,8 +136,9 @@ export class PlantGroundTonePlugin extends MaterialPluginBase {
 
   /** O buffer do Babylon só reenvia o que mudou, então a luz parada não custa envio. */
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
-    const { r, g, b } = natureGlowShare(this.host);
-    uniformBuffer.updateFloat4(SKY_UNIFORM, r, g, b, 1);
+    const { flat, cloud } = groundLightOf(this.host.getScene());
+    uniformBuffer.updateFloat4(SKY_UNIFORM, flat.r, flat.g, flat.b, 1);
+    uniformBuffer.updateFloat4(CLOUD_UNIFORM, cloud.x, cloud.y, cloud.z, cloud.w);
     uniformBuffer.updateFloat4(LOOK_UNIFORM, this.look.dry, this.look.blend, 0, 0);
     uniformBuffer.setTexture(NOISE_SAMPLER, groundNoiseOf(this.host.getScene()));
   }

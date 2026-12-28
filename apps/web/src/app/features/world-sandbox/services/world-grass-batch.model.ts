@@ -6,11 +6,18 @@ import {
   coverNoise,
   groundCoverFromSample,
 } from './world-ground-cover.model';
+import {
+  FLAT_SLOPE,
+  cornerBlend,
+  packSlope,
+  slopeReader,
+  unpackSlope,
+} from './world-grass-slope.model';
 import { samplePaddedHeights } from './world-terrain-heightfield.model';
 
 /**
  * Tufos de um tile, no formato compacto: por tufo, `scaleXZ·cos`, `scaleXZ·sin`, `scaleY`, x, y, z
- * (6 números em vez dos 16 da matriz). A matriz só é montada no buffer do setor, que vai à placa:
+ * e a inclinação do chão (7 números em vez dos 16 da matriz). A matriz só é montada no buffer do setor, que vai à placa:
  * os tiles guardados para remontar os setores ocupavam ~350 MB no Ultra só em matrizes.
  */
 export interface InstanceBatch {
@@ -25,6 +32,8 @@ export interface TileKey {
 }
 
 export interface HeightGrid {
+  /** Quanto o chão sobe por metro em x e em z, para a grama escurecer na ladeira junto com ele. */
+  readonly slope?: (x: number, z: number) => readonly [number, number];
   readonly at: (x: number, z: number) => number;
 }
 
@@ -33,10 +42,12 @@ export interface SampleGrid extends HeightGrid {
 }
 
 export const MATRIX_FLOATS = 16;
-export const TRANSFORM_FLOATS = 6;
+export const TRANSFORM_FLOATS = 7;
 export const TINT_FLOATS = 4;
 
-/** Monta a matriz do tufo `index` (giro em Y e escala) a partir do formato compacto. */
+/**
+ * Monta a matriz do tufo `index` (giro em Y e escala) a partir do formato compacto. A inclinação do
+ * chão ocupa duas casas da última linha, que na matriz de um tufo são sempre zero. */
 export function writeInstanceMatrix(
   transforms: Float32Array,
   index: number,
@@ -49,11 +60,12 @@ export function writeInstanceMatrix(
   out[at] = a;
   out[at + 1] = 0;
   out[at + 2] = -b;
-  out[at + 3] = 0;
+  const [slopeX, slopeZ] = unpackSlope(transforms[i + 6] ?? FLAT_SLOPE);
+  out[at + 3] = slopeX;
   out[at + 4] = 0;
   out[at + 5] = transforms[i + 2] ?? 0;
   out[at + 6] = 0;
-  out[at + 7] = 0;
+  out[at + 7] = slopeZ;
   out[at + 8] = b;
   out[at + 9] = 0;
   out[at + 10] = a;
@@ -68,9 +80,12 @@ export class BatchWriter {
   private readonly transforms = new GrowableFloat32(96);
   private readonly tints = new GrowableFloat32(64);
 
+  constructor(private readonly grid?: HeightGrid) {}
+
   add(x: number, y: number, z: number, yaw: number, spread: number, lift: number): void {
     this.transforms.push4(spread * Math.cos(yaw), spread * Math.sin(yaw), lift, x);
     this.transforms.push2(y, z);
+    this.transforms.push1(this.grid?.slope ? packSlope(this.grid.slope(x, z)) : FLAT_SLOPE);
   }
 
   tint(r: number, g: number, b: number, a: number): void {
@@ -106,17 +121,7 @@ export function tileSampleGrid(
   const read = (ix: number, iz: number) =>
     values[Math.min(iz, steps) * row + Math.min(ix, steps)] ?? 0;
   return {
-    at: (x, z) => {
-      const fx = Math.max(0, Math.min(steps, (x - originX) / stepM));
-      const fz = Math.max(0, Math.min(steps, (z - originZ) / stepM));
-      const ix = Math.floor(fx);
-      const iz = Math.floor(fz);
-      const u = fx - ix;
-      const v = fz - iz;
-      const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
-      const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
-      return top * (1 - v) + bottom * v;
-    },
+    at: cornerBlend({ originX, originZ, sampleM: stepM, steps }, read),
     peak: (x, z) => {
       const fx = Math.max(0, Math.min(steps, (x - originX) / stepM));
       const fz = Math.max(0, Math.min(steps, (z - originZ) / stepM));
@@ -215,6 +220,7 @@ interface MutableCover {
   bare: number;
   soil: number;
   goldenSum: number;
+  soilSum: number;
   heightSum: number;
   count: number;
 }
@@ -229,6 +235,7 @@ function mergeCornerCover(acc: MutableCover, corner: GroundCover | null): void {
   acc.bare = Math.max(acc.bare, corner.bare);
   acc.soil = Math.max(acc.soil, corner.soil);
   acc.goldenSum += corner.golden;
+  acc.soilSum += corner.soil;
   acc.heightSum += corner.height;
 }
 
@@ -248,6 +255,7 @@ export function cellCover(
     bare: Number.NEGATIVE_INFINITY,
     soil: Number.NEGATIVE_INFINITY,
     goldenSum: 0,
+    soilSum: 0,
     heightSum: 0,
     count: 0,
   };
@@ -262,7 +270,8 @@ export function cellCover(
       flowers: acc.flowers,
       bare: acc.bare,
       soil: acc.soil,
-      golden: acc.goldenSum / acc.count,
+      // Só entre os chãos gramados: na beira da trilha a terra diluía o dourado numa faixa verde.
+      golden: Math.min(1, acc.goldenSum / acc.soilSum),
     },
     soil: [
       corners[0]?.soil ?? 0,
@@ -294,6 +303,7 @@ export function buildTileSurfaceData(
   const interiorSpan = steps + 1;
   const covers = Array.from<GroundCover | null>({ length: interiorSpan * interiorSpan });
   const inv2 = 1 / (2 * sampleM);
+  const slopes = new Float32Array(interiorSpan * interiorSpan * 2);
   for (let iz = 0; iz <= steps; iz += 1) {
     const z = originZ + iz * sampleM;
     const padRow = (iz + 1) * padSpan;
@@ -305,6 +315,8 @@ export function buildTileSurfaceData(
         ((padded[padRow + padSpan + ix + 1] ?? height) -
           (padded[padRow - padSpan + ix + 1] ?? height)) *
         inv2;
+      slopes[idx * 2] = dx;
+      slopes[idx * 2 + 1] = dz;
       const b = biomes[idx];
       covers[idx] = b
         ? groundCoverFromSample(layout, { x: originX + ix * sampleM, z }, height, { dx, dz }, b)
@@ -313,20 +325,12 @@ export function buildTileSurfaceData(
   }
   const read = (ix: number, iz: number) =>
     padded[(Math.min(steps, iz) + 1) * padSpan + Math.min(steps, ix) + 1] ?? 0;
+  const frame = { originX, originZ, sampleM, steps };
   return {
     covers,
     grid: {
-      at: (x, z) => {
-        const fx = Math.max(0, Math.min(steps, (x - originX) / sampleM));
-        const fz = Math.max(0, Math.min(steps, (z - originZ) / sampleM));
-        const ix = Math.floor(fx);
-        const iz = Math.floor(fz);
-        const u = fx - ix;
-        const v = fz - iz;
-        const top = read(ix, iz) * (1 - u) + read(ix + 1, iz) * u;
-        const bottom = read(ix, iz + 1) * (1 - u) + read(ix + 1, iz + 1) * u;
-        return top * (1 - v) + bottom * v;
-      },
+      slope: slopeReader(slopes, frame),
+      at: cornerBlend(frame, read),
     },
   };
 }

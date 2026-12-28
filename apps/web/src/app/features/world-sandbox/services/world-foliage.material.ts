@@ -15,6 +15,7 @@ import {
   PAINTED_TREE_LOOK,
   ensureFoliageShaderRegistered,
 } from './world-foliage.shader';
+import { LEAF_COVERAGE_DEFINE, hasLeafCoverage } from './world-leaf-coverage.view';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 import {
   applyGrassWind,
@@ -83,6 +84,7 @@ export function createFoliageMaterial(
   if (cards) defines.push(CARDS_DEFINE);
   if (opaqueFar) defines.push(OPAQUE_FAR_DEFINE);
   if (shell) defines.push(SHELL_DEFINE);
+  if (hasLeafCoverage(scene)) defines.push(LEAF_COVERAGE_DEFINE);
   ensureFoliageShaderRegistered();
   const material = new ShaderMaterial(name, scene, FOLIAGE_SHADER_NAME, {
     attributes: foliageAttributes(cards, shell),

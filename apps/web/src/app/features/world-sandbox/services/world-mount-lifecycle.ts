@@ -72,6 +72,8 @@ export function createWorldEngine(
   const settings = worldEngineSettings(tier, coarsePointer);
   const engine = new engineCtor(canvas, settings.antialias, {
     preserveDrawingBuffer: false,
+    // Tela opaca: a borda das folhas usa o alfa como cobertura (ver `world-leaf-coverage.view.ts`).
+    alpha: false,
     stencil: false,
     audioEngine: false,
     powerPreference: settings.powerPreference,

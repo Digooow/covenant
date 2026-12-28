@@ -3,6 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
+import { worldEngineSettings } from './world-engine-backend';
 import { applyWorldHaze, applyWorldLook } from './world-look.view';
 
 function createTestScene(): { readonly scene: Scene; readonly dispose: () => void } {
@@ -47,8 +48,11 @@ describe('World look', () => {
     const defaults = pipeline as DefaultRenderingPipeline;
     expect(defaults.bloomEnabled).toBe(false);
     expect(defaults.fxaaEnabled).toBe(false);
-    expect(defaults.samples).toBe(2);
     expect(defaults.imageProcessing.toneMappingEnabled).toBe(false);
+    // Sem passe próprio, só a tela pode alisar as bordas: ela precisa pedir antisserrilhado.
+    expect(camera._postProcesses.filter(Boolean)).toHaveLength(0);
+    expect(worldEngineSettings('balanced', false).antialias).toBe(true);
+    expect(worldEngineSettings('ultra', false).antialias).toBe(true);
     look.dispose();
     expect(scene.postProcessRenderPipelineManager.supportedPipelines).toHaveLength(0);
     dispose();

@@ -45,6 +45,8 @@ export interface WebGpuEngineCoreOptions {
   readonly powerPreference: 'high-performance' | 'default';
   readonly disableUniformityAnalysis?: boolean;
   readonly doNotHandleContextLost?: boolean;
+  /** Ignora o alfa do quadro ao compor a página (o canvas nunca fica translúcido). */
+  readonly opaqueCanvas?: boolean;
   readonly timeoutMs?: number;
   readonly logTag?: string;
 }
@@ -182,6 +184,7 @@ function instantiateWebGpuEngine(
     antialias: options.antialias,
     stencil: false,
     audioEngine: false,
+    premultipliedAlpha: options.opaqueCanvas !== true,
     powerPreference:
       options.powerPreference === 'high-performance' ? 'high-performance' : undefined,
     enableAllFeatures: true,

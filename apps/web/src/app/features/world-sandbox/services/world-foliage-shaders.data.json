@@ -289,7 +289,11 @@
     "  vec3 shellAlbedo = mix(vec3(0.42, 0.32, 0.24), shellBase, leaf.b) * (0.76 + 0.34 * leaf.r);",
     "  leaf.rgb = shellAlbedo;",
     "  #endif",
-    "  #ifndef OPAQUE_FAR",
+    "  float cover = 1.0;",
+    "  #if defined(LEAF_COVERAGE) && !defined(OPAQUE_FAR)",
+    "  cover = clamp((leaf.a - alphaCutoff) / max(fwidth(leaf.a), 0.0001) + 0.5, 0.0, 1.0);",
+    "  if (cover <= 0.0) discard;",
+    "  #elif !defined(OPAQUE_FAR)",
     "  if (leaf.a < alphaCutoff) discard;",
     "  #endif",
     "  #if !defined(OPAQUE_FAR) || defined(CARDS) || defined(SHELL)",
@@ -337,7 +341,7 @@
     "    #endif",
     "    vec3 tintedLit = lit * skyTint;",
     "    vec3 outColor = tintedLit * vFogKeep + vFogAdd;",
-    "    gl_FragColor = vec4(clamp(outColor, 0.0, 1.0), 1.0);",
+    "    gl_FragColor = vec4(clamp(outColor, 0.0, 1.0), cover);",
     "    return;",
     "  }",
     "  float sun = ndl * 0.5 + 0.5;",
@@ -349,7 +353,7 @@
     "  color *= mix(1.0, 0.75 + luma * 0.9, detail);",
     "  vec3 tintedColor = color * skyTint;",
     "  vec3 finalColor = tintedColor * vFogKeep + vFogAdd;",
-    "  gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), 1.0);",
+    "  gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), cover);",
     "}"
   ]
 }

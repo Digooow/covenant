@@ -59,6 +59,16 @@ describe('Foliage shader', () => {
     expect(fragment).not.toContain('__SIGHT_');
   });
 
+  it('softens the leaf outline by coverage and keeps the hard cut without screen samples', () => {
+    ensureFoliageShaderRegistered();
+
+    const fragment = Effect.ShadersStore[FRAGMENT_KEY] ?? '';
+    expect(fragment).toContain('#if defined(LEAF_COVERAGE) && !defined(OPAQUE_FAR)');
+    expect(fragment).toContain('fwidth(leaf.a)');
+    expect(fragment).toContain('if (leaf.a < alphaCutoff) discard;');
+    expect(fragment.match(/clamp\(\w+, 0\.0, 1\.0\), cover\)/g)).toHaveLength(2);
+  });
+
   it('works out the fog per vertex for leaves and trunks', () => {
     ensureFoliageShaderRegistered();
 

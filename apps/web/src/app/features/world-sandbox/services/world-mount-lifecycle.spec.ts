@@ -130,12 +130,13 @@ describe('watchWebGlContextLost', () => {
 describe('createWorldEngine', () => {
   const canvas = {} as HTMLCanvasElement;
 
-  it('asks for a high performance GPU without duplicate swapchain antialias on desktop tiers', () => {
+  it('asks for a high performance GPU and an antialiased, opaque screen on desktop tiers', () => {
     const rec = recordingEngineCtor();
     try {
       createWorldEngine(canvas, 'ultra', rec.ctor);
-      expect(rec.calls[0]?.antialias).toBe(false);
+      expect(rec.calls[0]?.antialias).toBe(true);
       expect(rec.calls[0]?.options).toMatchObject({
+        alpha: false,
         powerPreference: 'high-performance',
         audioEngine: false,
         stencil: false,

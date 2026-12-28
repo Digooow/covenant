@@ -221,15 +221,22 @@ describe('createWebGpuEngineCore', () => {
     const engineProxy = Object.assign(nullEngine, {
       initAsync: vi.fn(() => Promise.reject(new Error('adapter-lost'))),
     });
+    const seenOptions: (Record<string, unknown> | undefined)[] = [];
     class FailingInitWebGpuEngine {
       static readonly IsSupportedAsync = Promise.resolve(true);
-      constructor() {
+      constructor(_canvas: HTMLCanvasElement, options?: Record<string, unknown>) {
+        seenOptions.push(options);
         return engineProxy;
       }
     }
     const result = await createWebGpuEngineCore(
       canvas,
-      { antialias: true, powerPreference: 'high-performance', logTag: 'InitTest' },
+      {
+        antialias: true,
+        powerPreference: 'high-performance',
+        opaqueCanvas: true,
+        logTag: 'InitTest',
+      },
       {
         loadWebGpuModule: () =>
           Promise.resolve({
@@ -241,5 +248,6 @@ describe('createWebGpuEngineCore', () => {
     expect(result).toBeNull();
     expect(disposeSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[InitTest]'));
+    expect(seenOptions[0]).toMatchObject({ antialias: true, premultipliedAlpha: false });
   });
 });

@@ -22,8 +22,9 @@ export function worldEngineSettings(
   coarsePointer: boolean,
 ): WorldEngineSettings {
   return {
-    // No balanced/ultra o DefaultRenderingPipeline já aplica MSAA 2x/4x no target próprio (MEL-91).
-    antialias: false,
+    // A tela é o único lugar com antisserrilhado: o `applyWorldLook` roda sem HDR e sem efeitos,
+    // então o DefaultRenderingPipeline não cria textura própria e o `samples` dele não age.
+    antialias: tier !== 'lite',
     powerPreference: !coarsePointer && tier !== 'lite' ? 'high-performance' : 'default',
   };
 }
@@ -40,6 +41,8 @@ export function createWebGpuWorldEngine(
     disableUniformityAnalysis: true,
     // Paridade com WebGL2: a página remonta o mundo inteiro em `onContextLostObservable`.
     doNotHandleContextLost: true,
+    // A borda das folhas usa o alfa como cobertura; com a tela opaca ele não mistura a página.
+    opaqueCanvas: true,
     logTag: 'WorldEngine',
   });
 }

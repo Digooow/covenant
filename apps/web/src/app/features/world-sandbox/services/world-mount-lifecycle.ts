@@ -12,6 +12,7 @@ import type {
   LocalAvatarFrame,
   WorldSandboxSceneController,
 } from '../../../core/engine-ports/world-sandbox.port';
+import { VISTA_ENABLED } from '../vista/vista-mode';
 import {
   type WorldBackendChoice,
   createWebGpuWorldEngine,
@@ -118,7 +119,7 @@ export async function createWorldEngineAsync(
   deps: WorldEngineFactoryDeps = {},
 ): Promise<AbstractEngine> {
   const choice = deps.choice ?? readWorldBackendChoice(globalThis.location?.search);
-  if (shouldTryWebGpu(choice, globalThis.navigator)) {
+  if (!VISTA_ENABLED && shouldTryWebGpu(choice, globalThis.navigator)) {
     const settings = worldEngineSettings(tier, coarsePointer);
     const gpu = await (deps.createWebGpu ?? createWebGpuWorldEngine)(canvas, settings);
     if (gpu) {

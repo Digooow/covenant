@@ -6,6 +6,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import { attachVistaGround } from '../vista/vista-ground.plugin';
 import {
   PLANET_CURVE_GLSL_UNIFORM,
   PLANET_CURVE_UNIFORM,
@@ -217,6 +218,7 @@ export function createTerrainSplatMaterial(
   material.diffuseColor = Color3.White();
   material.specularColor = Color3.Black();
   TerrainSplatPlugin.attach(material, look, createLayers(scene, look, textureSize, anisotropy));
+  attachVistaGround(material);
   return material;
 }
 

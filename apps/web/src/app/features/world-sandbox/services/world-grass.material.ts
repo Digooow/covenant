@@ -8,6 +8,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
+import { followTreeShade, VISTA_GRASS, vistaGrassInputs } from '../vista/vista-grass';
+import { vistaGrassFragment } from '../vista/vista-shaders';
 import { WORLD_LIGHTING } from './world-sandbox-terrain';
 import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
@@ -65,7 +67,7 @@ export const GRASS_VERTEX = grassShaders.grassVertex
   .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
   .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
 const GRASS_FRAGMENT = withGroundTone(
-  grassShaders.grassFragment.join('\n'),
+  vistaGrassFragment(grassShaders.grassFragment).join('\n'),
   GRASS_LOOK.BASE,
   GRASS_LOOK.TIP,
 );
@@ -282,16 +284,17 @@ export function createGrassMaterial(
       ...(options.fadeByCamera ? ['#define CAMERA_FADE'] : []),
       ...(options.withActors === false ? [] : ['#define WITH_ACTORS']),
     ],
-    uniforms: GRASS_UNIFORMS,
-    samplers: [NOISE_SAMPLER, MEADOW_SAMPLER],
+    uniforms: [...GRASS_UNIFORMS, ...vistaGrassInputs().uniforms],
+    samplers: [NOISE_SAMPLER, MEADOW_SAMPLER, ...vistaGrassInputs().samplers],
   });
   material.setTexture(NOISE_SAMPLER, groundNoiseOf(scene));
   material.setTexture(MEADOW_SAMPLER, meadowTextureOf(scene));
   rememberGrassOptions(material, options);
+  followTreeShade(scene, material);
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   material.setVector3('sunDirection', new Vector3(x, y, z).normalize());
-  material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));
-  material.setColor3('tipColor', Color3.FromHexString(GRASS_LOOK.TIP));
+  material.setColor3('baseColor', Color3.FromHexString(VISTA_GRASS?.BASE ?? GRASS_LOOK.BASE));
+  material.setColor3('tipColor', Color3.FromHexString(VISTA_GRASS?.TIP ?? GRASS_LOOK.TIP));
   material.setColor3('skyTint', Color3.White());
   followGroundLight(scene, material)();
   material.setVector4('fade', new Vector4(...options.fade));

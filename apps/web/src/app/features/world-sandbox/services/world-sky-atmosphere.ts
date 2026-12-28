@@ -1,6 +1,7 @@
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import type { HardwareTier } from '@covenant/shared';
+import type { HardwareTier, WorldMapLayout } from '@covenant/shared';
+import { createVistaAir } from '../vista/vista-valley-floor';
 import { atmosphereFogCamera, atmosphereFogUniforms } from './world-atmosphere-fog.model';
 import { enableAtmosphereFog, pushAtmosphereFog } from './world-atmosphere-fog.plugin';
 import { type AtmosphereLuts, createAtmosphereLuts } from './world-atmosphere-luts.view';
@@ -26,9 +27,14 @@ export interface SkyAtmosphere {
   readonly dispose: () => void;
 }
 
-export function createSkyAtmosphere(scene: Scene, tier: HardwareTier): SkyAtmosphere {
+export function createSkyAtmosphere(
+  scene: Scene,
+  tier: HardwareTier,
+  layout: WorldMapLayout,
+): SkyAtmosphere {
   const luts = createAtmosphereLuts(scene, tier);
   const fog = enableAtmosphereFog(scene);
+  const vistaAir = createVistaAir(layout);
   return {
     luts,
     follow: (eye, dirs) => {
@@ -50,7 +56,7 @@ export function createSkyAtmosphere(scene: Scene, tier: HardwareTier): SkyAtmosp
         weatherScaleM: weather.scaleM,
         weatherColor: weather.color,
       });
-      fog.setAir(uniforms);
+      fog.setAir(vistaAir(eye, uniforms));
       pushAtmosphereFog(scene, fog);
       connectWaterSky(scene, luts);
     },

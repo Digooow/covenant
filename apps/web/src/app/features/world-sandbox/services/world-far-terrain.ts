@@ -12,7 +12,12 @@ import {
   currentFarDebugMode,
   type FarDebugMode,
 } from './world-far-terrain.debug';
-import { createHorizonImpostorSystem } from './world-horizon-forest.view';
+import { VISTA_ENABLED } from '../vista/vista-mode';
+import { createVistaCanopies } from '../vista/vista-canopy.view';
+import {
+  createHorizonImpostorSystem,
+  type HorizonImpostorSystem,
+} from './world-horizon-forest.view';
 import type { WorldViewProfile } from './world-view-profile.model';
 import type { WorldGenPool } from './world-gen.pool';
 
@@ -106,6 +111,11 @@ function stepFarRings(
   return { durationMs, nextIndex };
 }
 
+function createHorizonForest(scene: Scene): HorizonImpostorSystem {
+  const forest = createHorizonImpostorSystem(scene);
+  return VISTA_ENABLED ? createVistaCanopies(scene, forest) : forest;
+}
+
 export function createWorldFarTerrain(
   scene: Scene,
   layout: WorldMapLayout,
@@ -115,8 +125,7 @@ export function createWorldFarTerrain(
   options: WorldFarTerrainOptions = {},
 ): WorldFarTerrain {
   const pool = options.pool ?? null;
-  const impostors =
-    options.impostorRevealM === undefined ? null : createHorizonImpostorSystem(scene);
+  const impostors = options.impostorRevealM === undefined ? null : createHorizonForest(scene);
   const context: FarTerrainContext = { scene, layout, material, pool, impostors };
   const maxAppliesPerFrame =
     options.maxAppliesPerFrame ?? (pool ? FAR_TILE_APPLIES_PER_FRAME : Number.POSITIVE_INFINITY);

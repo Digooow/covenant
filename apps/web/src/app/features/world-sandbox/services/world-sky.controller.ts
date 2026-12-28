@@ -32,7 +32,7 @@ import {
   drawSky,
   fillLightDirs,
 } from './world-sky-layers';
-import { type SkyLightState, skyLightState } from './world-sky-light.model';
+import { type SkyLightState, skyLightState } from '../vista/vista-light.model';
 import { type SkyWeatherTarget, createSkyWeatherState } from './world-sky-weather.state';
 import { applyWorldSky } from './world-sky.view';
 import type { WorldShadows } from './world-shadows.view';

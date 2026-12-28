@@ -1,3 +1,4 @@
+import { vistaTerrainShaders } from '../vista/vista-shaders';
 import { PLANET_CURVE_GLSL_DROP } from './world-curvature.model';
 import { GRASS_LOOK } from './world-grass.material';
 import { CARPET_GAIN, NOISE_SAMPLER, glslVec3, withNoiseLut } from './world-ground-tone';
@@ -7,7 +8,9 @@ import {
   type TerrainLayer,
 } from './world-terrain-layers';
 import { MEADOW_SAMPLER, TERRAIN_MEADOW_GLSL } from './world-meadow-top';
-import terrainShaders from './world-terrain-splat-shaders.data.json';
+import splatShaders from './world-terrain-splat-shaders.data.json';
+
+const terrainShaders = vistaTerrainShaders(splatShaders);
 
 export const TERRAIN_SAMPLER = 'terrainLayers';
 export const TILE_UNIFORMS = [

@@ -102,6 +102,7 @@ flowchart TB
 - [38 — Céu Realista, Atmosfera Redonda, Nuvens e Água do Planeta](38-ceu-atmosfera-nuvens-e-agua.md)
 - [40 — Região Fixa do Servidor e Horizonte em 3D Leve](40-regiao-fixa-e-horizonte-3d.md)
 - [41 — Mundo Desenhado pela Placa de Vídeo](41-mundo-desenhado-pela-placa.md)
+- [42 — Modo Vista: a Paisagem de Quem Voa](42-modo-vista.md)
 - [Design de Jogo — Índice de Sistemas](design-de-jogo/00-indice-de-sistemas.md)
 - [Design de Jogo — Catálogo de Relevo e Estruturas](design-de-jogo/catalogo-de-relevo-e-estruturas.md)
 - [Growth — SEO Técnico, Comunidades e Métricas](growth-e-marketing/README.md)

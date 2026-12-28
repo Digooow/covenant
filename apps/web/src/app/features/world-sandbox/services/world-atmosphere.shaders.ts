@@ -1,5 +1,6 @@
 import { Effect } from '@babylonjs/core/Materials/effect';
 import type { HardwareTier } from '@covenant/shared';
+import { vistaFogFunctions } from '../vista/vista-shaders';
 import { ATMOSPHERE_AIR } from './world-atmosphere-air.model';
 import atmosphereShaders from './world-atmosphere-shaders.data.json';
 
@@ -98,7 +99,9 @@ export const ATMOSPHERE_FOG_UNIFORMS = [
 ] as const;
 
 export const ATMOSPHERE_FOG_DECLARATIONS = atmosphereShaders.fogDeclarations.join('\n');
-export const ATMOSPHERE_FOG_FUNCTIONS = atmosphereShaders.fogFunctions.join('\n');
+export const ATMOSPHERE_FOG_FUNCTIONS = vistaFogFunctions(atmosphereShaders.fogFunctions).join(
+  '\n',
+);
 export const ATMOSPHERE_FOG_FUNCTIONS_WGSL = atmosphereShaders.fogFunctionsWgsl.join('\n');
 
 /** Declarações + funções da névoa, para os shaders próprios (grama, copas, horizonte). */

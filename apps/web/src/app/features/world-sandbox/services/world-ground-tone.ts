@@ -1,10 +1,13 @@
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
+import { vistaTerrainShaders } from '../vista/vista-shaders';
 import { createPeriodicNoise2DLut } from './world-cloud-noise-lut.view';
 import { SCREEN_LOOK_GLSL } from './world-ground-light';
 import { BLADE_MEADOW_GLSL } from './world-meadow-top';
-import terrainShaders from './world-terrain-splat-shaders.data.json';
+import splatShaders from './world-terrain-splat-shaders.data.json';
+
+const terrainShaders = vistaTerrainShaders(splatShaders);
 
 /**
  * Cor do chão gramado dividida entre o terreno e as lâminas: vista de longe, a lâmina termina com a
@@ -28,7 +31,7 @@ export const GRASS_GROUND_MERGE = {
 /** Textura de ruído que sorteia as manchas do chão: terreno e grama precisam ler a mesma. */
 export const NOISE_SAMPLER = 'terrainNoiseLut';
 
-const NOISE_LUT_VALUE = [
+export const NOISE_LUT_VALUE = [
   'float terrainValue(vec2 q) {',
   '  vec2 i = floor(q);',
   '  vec2 f = q - i;',

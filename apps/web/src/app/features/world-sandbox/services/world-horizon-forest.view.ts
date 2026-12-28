@@ -156,7 +156,7 @@ interface RealMask {
 }
 
 /** Textura de pedaços em volta do herói: 1 onde a natureza de verdade já está na tela. */
-function createRealMask(scene: Scene, mat: ShaderMaterial): RealMask {
+export function createRealMask(scene: Scene, mat: ShaderMaterial): RealMask {
   const maskData = new Uint8Array(REAL_MASK_SIZE * REAL_MASK_SIZE);
   const texture = createSingleChannelTexture(
     maskData,

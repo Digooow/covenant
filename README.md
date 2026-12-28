@@ -153,4 +153,5 @@ covenant/
 - [Painel "Céu e clima" para testar hora e clima no mundo](docs/38-ceu-atmosfera-nuvens-e-agua.md) (tecla `T` em `/mundo/explorar`, conta ADMIN ou `dev:web`)
 - [Região Fixa do Servidor e Horizonte em 3D Leve](docs/40-regiao-fixa-e-horizonte-3d.md) (teste: `/mundo/explorar?regiao=fixa`)
 - [Mundo Desenhado pela Placa de Vídeo](docs/41-mundo-desenhado-pela-placa.md) (teste: `/mundo/explorar?regiao=fixa&desenho=placa`)
+- [Modo Vista: a Paisagem de Quem Voa](docs/42-modo-vista.md) (teste: `/mundo/explorar?visual=vista`)
 - [Plano de Otimização de CPU, Memória e Streaming do Mundo (`MEL-81` a `MEL-85`)](docs/39-plano-otimizacao-cpu-memoria-e-streaming-mundo.md)

@@ -9,6 +9,11 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
+import { vistaTreePalette } from '../vista/vista-palette';
+import { vistaLeafFragment, withVistaCloudShadow } from '../vista/vista-shaders';
+import { VISTA_ENABLED } from '../vista/vista-mode';
+import { followGroundLight } from './world-ground-light';
+import { NOISE_LUT_VALUE, NOISE_SAMPLER, groundNoiseOf } from './world-ground-tone';
 import { ATMOSPHERE_FOG_GLSL, ATMOSPHERE_FOG_TOKEN } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
 import foliageData from './world-foliage-shaders.data.json';
@@ -52,8 +57,10 @@ function ensureStylizedTreeShader(): void {
       .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
   }
   if (!Effect.ShadersStore[fs]) {
-    Effect.ShadersStore[fs] = shaderData.fragment
-      .join('\n')
+    Effect.ShadersStore[fs] = withVistaCloudShadow(
+      vistaLeafFragment(shaderData.fragment).join('\n'),
+      `uniform sampler2D ${NOISE_SAMPLER};\n${NOISE_LUT_VALUE}`,
+    )
       .replace('__OVERHEAD_START__', SIGHT.OVERHEAD_START_M.toFixed(1))
       .replace('__OVERHEAD_END__', SIGHT.OVERHEAD_END_M.toFixed(1))
       .replace('__SEE_THROUGH_KEEP__', SIGHT.SEE_THROUGH_KEEP.toFixed(2));
@@ -148,6 +155,13 @@ function registerStylizedTicker(scene: Scene, material: ShaderMaterial): void {
   });
 }
 
+/** Na vista a copa de perto escurece junto com o chão quando uma nuvem passa. */
+function followVistaClouds(scene: Scene, material: ShaderMaterial): void {
+  material.setTexture(NOISE_SAMPLER, groundNoiseOf(scene));
+  const observer = scene.onBeforeRenderObservable.add(followGroundLight(scene, material));
+  material.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer));
+}
+
 function createStylizedTreeMaterial(
   scene: Scene,
   name: string,
@@ -155,12 +169,13 @@ function createStylizedTreeMaterial(
   heightM: number,
 ): ShaderMaterial {
   ensureStylizedTreeShader();
-  const palette = STYLIZED_TREE_PALETTES[paletteKey];
+  const palette = vistaTreePalette(paletteKey, STYLIZED_TREE_PALETTES[paletteKey]);
   const material = new ShaderMaterial(name, scene, STYLIZED_TREE_SHADER_NAME, {
     attributes: ['position', 'normal', 'color'],
-    uniforms: shaderData.uniforms,
-    samplers: [],
+    uniforms: VISTA_ENABLED ? [...shaderData.uniforms, 'groundCloud'] : shaderData.uniforms,
+    samplers: VISTA_ENABLED ? [NOISE_SAMPLER] : [],
   });
+  if (VISTA_ENABLED) followVistaClouds(scene, material);
   const [dx, dy, dz] = WORLD_LIGHTING.KEY_DIRECTION;
   material.setColor3('shadowColor', new Color3(...palette.shadow));
   material.setColor3('midColor', new Color3(...palette.mid));

@@ -57,7 +57,7 @@ export interface SkyAstroFrame {
 
 export function createSkyLayers(options: SkyLayersOptions) {
   const { scene, domeDiameterM: d, tier, layout } = options;
-  const atmosphere = createSkyAtmosphere(scene, tier);
+  const atmosphere = createSkyAtmosphere(scene, tier, layout);
   const glow = (name: string, look: typeof SKY_SUN_LOOK) =>
     createSkyGlow(scene, {
       name,

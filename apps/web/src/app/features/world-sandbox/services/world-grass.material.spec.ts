@@ -6,6 +6,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { HORIZON_GRASS_PROFILES } from './world-ground-cover.model';
+import { GRASS_GROUND_MERGE } from './world-ground-tone';
 import {
   createGrassMaterial,
   createLightShaftMaterial,
@@ -39,14 +40,7 @@ describe('Grass material', () => {
     expect(material.backFaceCulling).toBe(false);
     expect(material.options.attributes).toContain('tint');
     expect(material.options.uniforms).toEqual(
-      expect.arrayContaining([
-        'time',
-        'fade',
-        'focusPos',
-        'edgeBlend',
-        'fogDensity',
-        'groundColor',
-      ]),
+      expect.arrayContaining(['time', 'fade', 'focusPos', 'edgeBlend', 'fogDensity']),
     );
     expect(material.options.attributes).not.toContain('uv2');
     dispose();
@@ -88,6 +82,19 @@ describe('Grass material', () => {
     expect(vertex).toContain('atmoFogTerms(worldPos.xyz, vFogKeep, vFogAdd)');
     expect(fragment).toContain('color * vFogKeep + vFogAdd');
     expect(fragment).not.toContain('atmoFogFlat');
+    dispose();
+  });
+
+  it('ends far blades in the same colour as the ground below them, dry share included', () => {
+    const { scene, dispose } = createTestScene();
+    createGrassMaterial(scene, NEAR);
+    const fragment = Effect.ShadersStore['covenantGrassFragmentShader'] ?? '';
+    expect(fragment).toContain('terrainCarpetField(vRoot, dryShare, 0.0)');
+    expect(fragment).toContain('dryShare = clamp(vTint.a - 1.0, 0.0, 1.0)');
+    expect(fragment).toContain(
+      `smoothstep(${GRASS_GROUND_MERGE.MERGE_START_M.toFixed(1)}, ${GRASS_GROUND_MERGE.MERGE_END_M.toFixed(1)}, vDist)`,
+    );
+    expect(fragment).not.toMatch(/__[A-Z]/);
     dispose();
   });
 

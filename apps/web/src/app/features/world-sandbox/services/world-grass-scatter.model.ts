@@ -21,6 +21,7 @@ import {
   type GrassProfile,
   NEAR_GRID,
   coverNoise,
+  dryShareOf,
   shaftForestAt,
 } from './world-ground-cover.model';
 
@@ -68,7 +69,7 @@ export { meadowHeightAt as grassHeightAt } from './world-grass-variety.model';
 function scatterGrass(cell: CellContext, out: BatchWriter): void {
   const { cover } = cell;
   const count = cellCount(cell, cell.profile.clumpsPerM2, cover.lush + cover.dry);
-  const dryMix = Math.min(1, cover.dry / Math.max(0.01, cover.lush + cover.dry));
+  const dryMix = dryShareOf(cover);
   const forest = Math.min(1, cover.forest);
   for (let i = 0; i < count; i += 1) {
     const spot = jitter(cell, i, 0, count);
@@ -85,7 +86,7 @@ function scatterGrass(cell: CellContext, out: BatchWriter): void {
       scale * height,
     );
     const [r, g, b] = meadowTint(x, z, dryMix);
-    out.tint(r, g, b, 1);
+    out.tint(r, g, b, 1 + dryMix);
   }
 }
 
@@ -119,7 +120,7 @@ function scatterShortLayer(
       height,
     );
     const [r, g, b] = meadowTint(x, z, spec.dryMix);
-    out.tint(r * spec.tone[0], g * spec.tone[1], b * spec.tone[2], 1);
+    out.tint(r * spec.tone[0], g * spec.tone[1], b * spec.tone[2], 1 + spec.dryMix);
   }
 }
 
@@ -136,7 +137,7 @@ function scatterLowGrass(cell: CellContext, out: BatchWriter): void {
 
 function scatterTurf(cell: CellContext, out: BatchWriter): void {
   const { cover } = cell;
-  const dryMix = Math.min(1, cover.dry / Math.max(0.01, cover.lush + cover.dry));
+  const dryMix = dryShareOf(cover);
   scatterShortLayer(cell, out, {
     share: Math.min(1, cover.lush + cover.dry + cover.bare * 0.85),
     salt: 45,

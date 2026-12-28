@@ -15,6 +15,7 @@ import {
   ATMOSPHERE_FOG_UNIFORMS,
 } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
+import { withGroundTone } from './world-ground-tone';
 import {
   GRASS_WIND_GLSL,
   applyGrassWind,
@@ -30,7 +31,6 @@ import grassShaders from './world-grass-shaders.data.json';
 export const GRASS_LOOK = {
   BASE: '#467a2d',
   TIP: '#86b446',
-  GROUND: '#689b3b',
   SHAFT: '#ffedad',
 } as const;
 
@@ -61,7 +61,11 @@ const GRASS_VERTEX = grassShaders.grassVertex
   .replace('__GRASS_WIND_GLSL__', GRASS_WIND_GLSL)
   .replace(ATMOSPHERE_FOG_TOKEN, ATMOSPHERE_FOG_GLSL)
   .replace('__PLANET_CURVE_GLSL__', PLANET_CURVE_GLSL_DROP);
-const GRASS_FRAGMENT = grassShaders.grassFragment.join('\n');
+const GRASS_FRAGMENT = withGroundTone(
+  grassShaders.grassFragment.join('\n'),
+  GRASS_LOOK.BASE,
+  GRASS_LOOK.TIP,
+);
 const SHAFT_VERTEX = grassShaders.shaftVertex.join('\n');
 const SHAFT_FRAGMENT = grassShaders.shaftFragment.join('\n');
 
@@ -280,7 +284,6 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
       'fogColor',
       'skyTint',
       'fogDensity',
-      'groundColor',
       'planetCurve',
       'pixelSpan',
       'bladeWidth',
@@ -291,7 +294,6 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
   material.setVector3('sunDirection', new Vector3(x, y, z).normalize());
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));
   material.setColor3('tipColor', Color3.FromHexString(GRASS_LOOK.TIP));
-  material.setColor3('groundColor', Color3.FromHexString(GRASS_LOOK.GROUND));
   material.setColor3('skyTint', Color3.White());
   material.setVector4('fade', new Vector4(...options.fade));
   material.setVector3('focusPos', Vector3.Zero());

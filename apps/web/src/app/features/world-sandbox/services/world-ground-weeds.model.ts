@@ -10,7 +10,7 @@ import {
 } from './world-botanical-primitives.model';
 import { toNum4 } from './world-data-tuple.util';
 import { type BatchWriter, type CellContext, cellCount, jitter } from './world-grass-batch.model';
-import { coverNoise } from './world-ground-cover.model';
+import { coverNoise, dryShareOf } from './world-ground-cover.model';
 import { PLANT_PAINT } from './world-flower-species.model';
 import plantData from './world-ground-plants.data.json';
 import { GRASS_PALETTES, type Rgb, clumpHeightFactor, herbTint } from './world-grass-variety.model';
@@ -103,7 +103,7 @@ function scatterWeedLayer(
       scale * clumpHeightFactor(x, z, salt),
     );
     const [r, g, b] = herbTint(x, z, tints, salt + 3);
-    out.tint(r, g, b, 1);
+    out.tint(r, g, b, 1 + dryShareOf(cell.cover));
   }
 }
 

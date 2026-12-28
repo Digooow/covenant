@@ -141,6 +141,11 @@ export interface GroundCover {
   readonly soil: number;
 }
 
+/** Quanto da grama daqui é capim seco (0 verde, 1 seco): vai com a lâmina para a cor dela de longe. */
+export function dryShareOf({ lush, dry }: Pick<GroundCover, 'lush' | 'dry'>): number {
+  return Math.min(1, dry / Math.max(0.01, lush + dry));
+}
+
 export function coverNoise(x: number, z: number, salt: number): number {
   const value = Math.sin(x * 157.31 + z * 311.7 + salt * 74.7) * 43758.5453;
   return value - Math.floor(value);

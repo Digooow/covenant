@@ -13,6 +13,7 @@ import {
   readSceneCurveVector,
 } from './world-curvature.model';
 import { GRASS_LOOK } from './world-grass.material';
+import { CARPET_GAIN, glslVec3 } from './world-ground-tone';
 import terrainShaders from './world-terrain-splat-shaders.data.json';
 import {
   PAINTED_TERRAIN_LOOK,
@@ -57,15 +58,10 @@ export const TERRAIN_CARPET = {
   GRASS_TEXTURE_END_M: 0.5,
   SHADE_START_M: 8,
   SHADE_END_M: 36,
-  GAIN: 0.94,
+  GAIN: CARPET_GAIN,
   DEFAULT_REACH_M: 160,
   REACH_START_SHARE: 0.35,
 } as const;
-
-const glslVec3 = (hex: string): string => {
-  const { r, g, b } = Color3.FromHexString(hex);
-  return `vec3(${r.toFixed(4)}, ${g.toFixed(4)}, ${b.toFixed(4)})`;
-};
 
 const CARPET_LAYER_INDICES = TERRAIN_CARPET.LAYERS.map((layer) => TERRAIN_LAYERS.indexOf(layer));
 const DRY_LAYER_INDEX = TERRAIN_LAYERS.indexOf(TERRAIN_CARPET.DRY_LAYER);

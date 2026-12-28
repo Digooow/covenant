@@ -258,12 +258,13 @@ export function syncChunksAround(
   state: StreamerState,
   x: number,
   z: number,
-  skipSceneryColliders = false,
+  skipSceneryColliders?: boolean,
   motion?: WorldFollowMotion,
 ): void {
+  const skipColliders = skipSceneryColliders ?? false;
   updateHeading(state, x, z);
   const center = chunkKeyAt(state.context.layout, x, z);
-  const budget = resolveStreamingBudget(motion, skipSceneryColliders);
+  const budget = resolveStreamingBudget(motion, skipColliders);
   followFocus(state, { x, y: motion?.focusY, z }, budget.fastFlight);
   const retryDue = releaseDueRetries(state.failedRetryAt);
   if (!retryDue && canSkipFrame(state, center)) return;
@@ -281,7 +282,7 @@ export function syncChunksAround(
     maxUnloads: state.pool?.isActive() ? budget.maxUnloads : Number.POSITIVE_INFINITY,
   });
   if (didUnload) didHeavyWork = true;
-  didHeavyWork = syncNearStateIfNeeded(state, center, didHeavyWork, skipSceneryColliders);
+  didHeavyWork = syncNearStateIfNeeded(state, center, didHeavyWork, skipColliders);
   const hasBudget = () => performance.now() - startedAt < budget.frameBudgetMs;
   const remainingBudget = () => budget.frameBudgetMs - (performance.now() - startedAt);
   const flushed =

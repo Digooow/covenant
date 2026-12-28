@@ -1,5 +1,6 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
@@ -48,7 +49,10 @@ describe('World look', () => {
     const defaults = pipeline as DefaultRenderingPipeline;
     expect(defaults.bloomEnabled).toBe(false);
     expect(defaults.fxaaEnabled).toBe(false);
-    expect(defaults.imageProcessing.toneMappingEnabled).toBe(false);
+    expect(defaults.imageProcessing.toneMappingEnabled).toBe(true);
+    expect(defaults.imageProcessing.toneMappingType).toBe(
+      ImageProcessingConfiguration.TONEMAPPING_ACES,
+    );
     // Sem passe próprio, só a tela pode alisar as bordas: ela precisa pedir antisserrilhado.
     expect(camera._postProcesses.filter(Boolean)).toHaveLength(0);
     expect(worldEngineSettings('balanced', false).antialias).toBe(true);

@@ -48,14 +48,15 @@ function withWarmup(readiness: WorldSceneReadiness, warmup?: ShaderWarmup): Worl
 
 export function createSceneReadinessReader(
   scene: Scene,
-  measure: (target: Scene) => WorldSceneReadiness = measureSceneReadiness,
+  measure?: (target: Scene) => WorldSceneReadiness,
   warmup?: ShaderWarmup,
 ): () => WorldSceneReadiness {
+  const read = measure ?? measureSceneReadiness;
   let ticks = 0;
   let cached: WorldSceneReadiness | null = null;
   return () => {
     if (!cached || ticks % SCENE_READINESS_EVERY_TICKS === 0) {
-      cached = withWarmup(measure(scene), warmup);
+      cached = withWarmup(read(scene), warmup);
     }
     ticks += 1;
     return cached;

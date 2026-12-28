@@ -52,7 +52,7 @@ describe('createWorldShadows', () => {
     shadows.follow(0.3, 0, 0);
     expect(resetSpy).toHaveBeenCalledTimes(2);
     for (let frame = 1; frame < WORLD_SHADOW_RULES.REFRESH_RATE.ultra; frame += 1) {
-      shadows.follow(0.6 + frame * 0.3, 0, 0);
+      shadows.follow(0.3 + frame * 0.25, 0, 0);
       expect(resetSpy).toHaveBeenCalledTimes(2);
     }
     shadows.follow(2, 0, 0);

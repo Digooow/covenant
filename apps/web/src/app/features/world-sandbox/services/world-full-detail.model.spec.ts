@@ -23,7 +23,7 @@ describe('world-full-detail.model', () => {
 
   it('picks the tree file by its size on screen with full detail', () => {
     expect(treeFilesByDetail('lite', true)).toEqual({
-      perto: 'ultra',
+      perto: 'balanced',
       meio: 'lite',
       longe: 'far',
     });

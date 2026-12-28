@@ -5,6 +5,7 @@ import {
   checkDefaultObjectParams,
   checkTopLevelCatchMjs,
 } from './sonar-ts-call-parity.mjs';
+import { checkDefaultParamOrder, checkForOfCandidate } from './sonar-ts-flow-parity.mjs';
 import { checkModuleImportExportParity } from './sonar-ts-module-parity.mjs';
 import {
   checkLocalArraySetPreference,
@@ -259,9 +260,7 @@ function checkMinMaxTernary(rel, sourceFile, node, findings) {
 }
 
 function checkBrowserGlobalUsage(rel, sourceFile, node, findings) {
-  if (!ts.isIdentifier(node) || (node.text !== 'window' && node.text !== 'navigator')) {
-    return;
-  }
+  if (!ts.isIdentifier(node) || (node.text !== 'window' && node.text !== 'navigator')) return;
   const isProp = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node;
   if (isProp || ts.isTypeOfExpression(node.parent)) {
     addFinding(
@@ -278,7 +277,6 @@ function checkBrowserGlobalUsage(rel, sourceFile, node, findings) {
 function checkTernaryStringsAndGlobals(rel, sourceFile, node, findings) {
   checkOptionalChainIf(rel, sourceFile, node, findings);
   checkMinMaxTernary(rel, sourceFile, node, findings);
-
   if (shouldPreferStringRaw(sourceFile, node)) {
     addFinding(
       findings,
@@ -289,7 +287,6 @@ function checkTernaryStringsAndGlobals(rel, sourceFile, node, findings) {
       'Prefer String.raw to avoid escaping backslashes.',
     );
   }
-
   checkBrowserGlobalUsage(rel, sourceFile, node, findings);
   checkNumberNanGlobal(rel, sourceFile, node, findings);
   checkMathPreferences(rel, sourceFile, node, findings);
@@ -300,9 +297,7 @@ export function checkTypeScriptParity(rel, content) {
   const sourceFile = ts.createSourceFile(rel, content, ts.ScriptTarget.Latest, true, kind);
   const findings = [];
   checkModuleImportExportParity(rel, sourceFile, findings);
-  if (isSpecFile(rel)) {
-    return findings;
-  }
+  if (isSpecFile(rel)) return findings;
 
   checkTopLevelCatchMjs(rel, sourceFile, findings);
   const constArrayNames = collectConstArrayNames(sourceFile);
@@ -311,6 +306,8 @@ export function checkTypeScriptParity(rel, content) {
     checkCallExpressions(rel, sourceFile, node, constArrayNames, findings);
     checkTernaryStringsAndGlobals(rel, sourceFile, node, findings);
     checkDefaultObjectParams(rel, sourceFile, node, findings);
+    checkDefaultParamOrder(rel, sourceFile, node, findings);
+    checkForOfCandidate(rel, sourceFile, node, findings);
     checkConsecutiveArrayPush(rel, sourceFile, node, findings);
     checkLocalArraySetPreference(rel, sourceFile, node, findings);
     ts.forEachChild(node, visit);

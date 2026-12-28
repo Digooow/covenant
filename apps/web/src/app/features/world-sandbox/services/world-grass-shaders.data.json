@@ -143,6 +143,7 @@
     "  if (merge > 0.0) {",
     "    color = mix(color, groundToneAt(vRoot, dryShare, vDist), merge);",
     "  }",
+    "  color = color / (vec3(1.0) + color * 0.14) * 1.12;",
     "  color *= skyTint;",
     "  color = color * vFogKeep + vFogAdd;",
     "  gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);",

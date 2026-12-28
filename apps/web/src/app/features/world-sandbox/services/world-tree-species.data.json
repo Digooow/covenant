@@ -48,7 +48,7 @@
       "heightM": [15, 20],
       "rarity": "comum",
       "density": "aberta",
-      "biomes": { "floresta": 0.6, "bosque": 0.6, "campo": 0.3 }
+      "biomes": { "floresta": 0.6, "bosque": 0.6, "campo": 0.35 }
     },
     {
       "key": "jacaranda",
@@ -60,7 +60,7 @@
       "heightM": [12, 16],
       "rarity": "comum",
       "density": "aberta",
-      "biomes": { "floresta": 0.35, "bosque": 0.7, "campo": 0.5 }
+      "biomes": { "floresta": 0.35, "bosque": 0.7, "campo": 0.3 }
     },
     {
       "key": "jacarandaMimoso",
@@ -72,7 +72,7 @@
       "heightM": [11, 15],
       "rarity": "incomum",
       "density": "aberta",
-      "biomes": { "floresta": 0.3, "bosque": 0.6, "campo": 0.5 }
+      "biomes": { "floresta": 0.3, "bosque": 0.6, "campo": 0.25 }
     },
     {
       "key": "flamboyant",
@@ -84,7 +84,7 @@
       "heightM": [10, 13],
       "rarity": "comum",
       "density": "solitaria",
-      "biomes": { "campo": 1, "bosque": 0.3 }
+      "biomes": { "campo": 0.35, "bosque": 0.3 }
     },
     {
       "key": "flamboyantAmarelo",
@@ -96,7 +96,7 @@
       "heightM": [9, 12],
       "rarity": "incomum",
       "density": "solitaria",
-      "biomes": { "campo": 0.8, "bosque": 0.2 }
+      "biomes": { "campo": 0.3, "bosque": 0.2 }
     },
     {
       "key": "cerejeira",
@@ -108,7 +108,7 @@
       "heightM": [6, 9],
       "rarity": "incomum",
       "density": "aberta",
-      "biomes": { "bosque": 0.5, "campo": 0.4 }
+      "biomes": { "bosque": 0.5, "campo": 0.35 }
     },
     {
       "key": "glicinia",
@@ -120,7 +120,7 @@
       "heightM": [7, 10],
       "rarity": "incomum",
       "density": "aberta",
-      "biomes": { "bosque": 0.45, "campo": 0.35 }
+      "biomes": { "bosque": 0.45, "campo": 0.2 }
     },
     {
       "key": "carvalhoAnciao",
@@ -130,9 +130,9 @@
       "climate": "temperado",
       "size": "grande",
       "heightM": [20, 28],
-      "rarity": "raro",
+      "rarity": "comum",
       "density": "aberta",
-      "biomes": { "floresta": 1, "bosque": 0.6 }
+      "biomes": { "floresta": 1, "bosque": 1, "campo": 0.9 }
     }
   ]
 }

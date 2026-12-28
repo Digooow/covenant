@@ -30,8 +30,8 @@ import {
 } from './world-grass-variant.util';
 
 export const GRASS_LOOK = {
-  BASE: '#467a2d',
-  TIP: '#86b446',
+  BASE: '#386b2c',
+  TIP: '#8ec04d',
   SHAFT: '#ffedad',
 } as const;
 

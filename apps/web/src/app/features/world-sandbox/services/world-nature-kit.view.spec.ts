@@ -132,12 +132,12 @@ describe('Nature kit', () => {
     );
     expect(ultraUrls).toEqual(
       expect.arrayContaining([
-        tree('ultra'),
+        tree(TREE_FILE_TIER_BY_DETAIL.ultra.perto),
         tree(TREE_FILE_TIER_BY_DETAIL.ultra.meio),
         tree(TREE_FILE_TIER_BY_DETAIL.ultra.longe),
       ]),
     );
-    expect(ultraUrls).not.toContain(tree('balanced'));
+    expect(ultraUrls).not.toContain(tree('ultra'));
     // Plantas pequenas de longe são cartazes assados: o -far delas nem é baixado.
     const plant = (tier: string) =>
       `/assets/game/models/env/plantas/env_planta_capimAlto-tufo-capim-alto-${tier}.glb`;
@@ -162,7 +162,7 @@ describe('Nature kit', () => {
     );
     expect(balancedUrls).toEqual(
       expect.arrayContaining([
-        tree('ultra'),
+        tree(TREE_FILE_TIER_BY_DETAIL.balanced.perto),
         tree(TREE_FILE_TIER_BY_DETAIL.balanced.meio),
         tree(TREE_FILE_TIER_BY_DETAIL.balanced.longe),
       ]),
@@ -187,9 +187,10 @@ describe('Nature kit', () => {
       },
       true,
     );
-    expect(urls).toContain(tree('ultra'));
     expect(urls).toContain(tree('balanced'));
+    expect(urls).toContain(tree('lite'));
     expect(urls).toContain(tree('far'));
+    expect(urls).not.toContain(tree('ultra'));
     expect(kit.close).toBeDefined();
     expect(kit.lod).toBeDefined();
     dispose();

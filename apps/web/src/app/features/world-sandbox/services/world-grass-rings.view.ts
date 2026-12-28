@@ -137,7 +137,7 @@ const FAR_BLADE_THICK = 1;
 
 /** Lâminas ainda mais finas e mais baixas para a grama vista de perto. */
 const CLOSE_LOOK = {
-  WIDEN: 0.7,
+  WIDEN: 0.86,
   HEIGHT: 0.72,
   FADE_IN_M: 6,
   FADE_OUT_M: 2,
@@ -145,7 +145,7 @@ const CLOSE_LOOK = {
 
 /** Achata a malha no eixo vertical: a mesma touceira serve para grama mais baixa. */
 /** Forro bem baixinho (4 a 11 cm) e fino que tampa o chão entre as lâminas, só com o zoom perto. */
-const CLOSE_MAT = { BLADES: 8, WIDEN: 0.6, HEIGHT: 0.3 } as const;
+const CLOSE_MAT = { BLADES: 5, WIDEN: 0.6, HEIGHT: 0.3 } as const;
 
 function lowered<T extends PlantGeometry>(geometry: T, share: number): T {
   geometry.positions.forEach((value, index) => {
@@ -212,9 +212,9 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
     profile: near,
     innerM: 0,
     kits: {
-      grass: bladed(bladeClumpGeometry(near.blades, 1, 2), coarseGrass, 2),
+      grass: bladed(bladeClumpGeometry(near.blades, 1, 2, 1.24), coarseGrass, 2),
       turf: bladed(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
-      lawnMat: bladed(lowTurfGeometry(14, 1), groundWeeds),
+      lawnMat: bladed(lowTurfGeometry(8, 1), groundWeeds),
       seedGrass: tinted(seedGrassGeometry(), nearGrass),
       shafts: {
         data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),

@@ -151,23 +151,24 @@ const findSpawn = (
 export function generatePeriodicPoissonTile(
   seed: number,
   layer: WorldPoissonLayer,
-  tileSizeM: number = WORLD_POISSON_LAYERS.TILE_SIZE_M,
+  tileSizeM?: number,
   minDistM?: number,
 ): readonly PlanarPoint[] {
+  const sizeM = tileSizeM ?? WORLD_POISSON_LAYERS.TILE_SIZE_M;
   const dist = minDistM ?? WORLD_POISSON_LAYERS[layer];
-  if (!isPos(tileSizeM) || !isPos(dist)) return [];
-  const rng = createMulberry32(mixHash(seed, LAYER_SALTS[layer], tileSizeM * 100, dist * 100));
-  const gridCount = Math.max(1, Math.floor(tileSizeM / (dist / Math.SQRT2)));
+  if (!isPos(sizeM) || !isPos(dist)) return [];
+  const rng = createMulberry32(mixHash(seed, LAYER_SALTS[layer], sizeM * 100, dist * 100));
+  const gridCount = Math.max(1, Math.floor(sizeM / (dist / Math.SQRT2)));
   const state: TileGridState = {
-    tileSizeM,
+    tileSizeM: sizeM,
     minDistSq: dist * dist,
     gridCount,
-    cellSizeM: tileSizeM / gridCount,
+    cellSizeM: sizeM / gridCount,
     points: [],
     cells: new Int32Array(gridCount * gridCount).fill(-1),
   };
   const active: number[] = [];
-  insertPoint(state, active, { x: rng() * tileSizeM, z: rng() * tileSizeM });
+  insertPoint(state, active, { x: rng() * sizeM, z: rng() * sizeM });
   while (active.length > 0) {
     const pick = Math.floor(rng() * active.length);
     const origin = state.points[active[pick] ?? -1];

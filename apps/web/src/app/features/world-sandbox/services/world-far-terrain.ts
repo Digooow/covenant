@@ -138,12 +138,13 @@ export function createWorldFarTerrain(
   let lastRebuildDurationMs = 0;
   let nextRingIndex = 0;
   return {
-    follow: (center, allowApply = true, motion) => {
+    follow: (center, allowApply, motion) => {
+      const canApply = allowApply ?? true;
       for (const ring of rings) ring.follow(center);
       const flightApplies = motion?.fastFlight
         ? Math.max(maxAppliesPerFrame, FAST_FLIGHT_FAR_TILE_APPLIES)
         : maxAppliesPerFrame;
-      const budget = allowApply ? flightApplies : 0;
+      const budget = canApply ? flightApplies : 0;
       const { durationMs, nextIndex } = stepFarRings(rings, budget, nextRingIndex);
       nextRingIndex = nextIndex;
       if (durationMs > 0) lastRebuildDurationMs = durationMs;

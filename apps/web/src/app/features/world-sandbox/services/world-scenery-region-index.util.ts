@@ -17,10 +17,10 @@ import { TRUNK_OBSTACLE } from './world-scenery-trunks.util';
  */
 const UNDERSTORY_CULL_BAND_M = 16;
 const UNDERSTORY_CULL_M: Readonly<Partial<Record<SceneryKind, number>>> = {
-  pebbles: 120,
-  litter: 120,
-  grass: 200,
-  flowers: 200,
+  pebbles: 80,
+  litter: 80,
+  grass: 140,
+  flowers: 140,
 };
 
 /** Até onde (m, no chão) um tipo é desenhado; infinito para o que nunca some. */

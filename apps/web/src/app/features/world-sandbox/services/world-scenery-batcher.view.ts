@@ -165,11 +165,11 @@ function refocus(
   state: BatcherState,
   x: number,
   z: number,
-  skipRefocus = false,
+  skipRefocus?: boolean,
   y?: number,
 ): boolean {
   const next: FocusPoint = y === undefined ? { x, z } : { x, y, z };
-  if (skipRefocus) {
+  if (skipRefocus ?? false) {
     state.focus = next;
     state.deferredRefocus = true;
     return false;

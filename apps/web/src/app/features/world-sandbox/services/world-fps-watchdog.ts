@@ -1,12 +1,13 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Scene } from '@babylonjs/core/scene';
+import type { CpuPressureLevel } from './world-chunk-streamer.model';
 
 export const WORLD_WATCHDOG_RULES = {
   WARMUP_MS: 6_000,
   WINDOW_MS: 4_000,
-  LOW_FPS_SCALE_THRESHOLD: 26,
+  LOW_FPS_SCALE_THRESHOLD: 40,
   CRITICAL_FPS_DOWNGRADE_THRESHOLD: 20,
-  RECOVER_FPS_THRESHOLD: 52,
+  RECOVER_FPS_THRESHOLD: 56,
   SCALE_STEP: 0.15,
   MAX_SCALE_MULTIPLIER: 1.4,
   COOLDOWN_MS: 10_000,
@@ -16,6 +17,7 @@ export interface WorldFpsWatchdogOptions {
   readonly baseScalingLevel: number;
   readonly applyScalingLevel: (level: number) => void;
   readonly onDowngradeTier?: () => void;
+  readonly readCpuPressure?: () => CpuPressureLevel;
 }
 
 export interface WorldFpsWatchdog {
@@ -38,6 +40,7 @@ function evaluateWatchdogWindow(
   options: WorldFpsWatchdogOptions,
 ): void {
   if (nowMs - state.lastActionMs < WORLD_WATCHDOG_RULES.COOLDOWN_MS) return;
+  const pressure = options.readCpuPressure?.() ?? 'unavailable';
   const applyScale = (next: number) => {
     const clamped = Number(Math.min(limits.maxLevel, Math.max(limits.minLevel, next)).toFixed(3));
     if (clamped === state.currentLevel) return;
@@ -46,7 +49,7 @@ function evaluateWatchdogWindow(
     options.applyScalingLevel(clamped);
   };
   if (
-    avgFps < WORLD_WATCHDOG_RULES.LOW_FPS_SCALE_THRESHOLD &&
+    (avgFps < WORLD_WATCHDOG_RULES.LOW_FPS_SCALE_THRESHOLD || pressure === 'critical') &&
     state.currentLevel < limits.maxLevel
   ) {
     applyScale(state.currentLevel + WORLD_WATCHDOG_RULES.SCALE_STEP);
@@ -64,6 +67,8 @@ function evaluateWatchdogWindow(
   }
   if (
     avgFps >= WORLD_WATCHDOG_RULES.RECOVER_FPS_THRESHOLD &&
+    pressure !== 'serious' &&
+    pressure !== 'critical' &&
     state.currentLevel > limits.minLevel
   ) {
     applyScale(state.currentLevel - WORLD_WATCHDOG_RULES.SCALE_STEP);
@@ -126,11 +131,13 @@ export function attachWorldFpsWatchdog(
   scene: Scene,
   onAutoDowngrade?: () => void,
   load?: { readonly gate: { readonly holding: () => boolean } },
+  readCpuPressure?: () => CpuPressureLevel,
 ): void {
   const watchdog = createWorldFpsWatchdog({
     baseScalingLevel: engine.getHardwareScalingLevel(),
     applyScalingLevel: (level) => engine.setHardwareScalingLevel(level),
     onDowngradeTier: onAutoDowngrade,
+    readCpuPressure,
   });
   let lastTickMs = performance.now();
   let wasLoading = true;
@@ -148,4 +155,18 @@ export function attachWorldFpsWatchdog(
     lastTickMs = now;
   });
   scene.onDisposeObservable.addOnce(() => scene.onAfterRenderObservable.remove(observer));
+}
+
+/** Teto térmico suave (~74 Hz): em 60 Hz não pula quadro; em 120–240 Hz evita fritar a GPU. */
+export const MIN_THERMAL_FRAME_MS = 13.5;
+
+export function createThermalRenderFrame(scene: Scene): () => void {
+  let lastRenderedAtMs = Number.NEGATIVE_INFINITY;
+  return () => {
+    const now = performance.now();
+    const elapsed = now - lastRenderedAtMs;
+    if (elapsed > 0 && elapsed < MIN_THERMAL_FRAME_MS) return;
+    lastRenderedAtMs = now;
+    scene.render();
+  };
 }

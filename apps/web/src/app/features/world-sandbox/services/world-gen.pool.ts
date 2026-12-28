@@ -25,18 +25,18 @@ export type {
 } from './world-gen.protocol';
 
 /**
- * Teto de workers em modo burst (MEL-113): SMT-friendly em PCs grandes (8 workers em 16 threads,
- * preservando núcleos físicos livres para main thread, GPU, áudio, batching e Havok).
+ * Teto de workers em modo burst (térmico): mantém folga confortável em PCs grandes para evitar
+ * `Pressão (PC): Crítica` e preservar núcleos físicos para main thread, GPU, áudio, batching e Havok.
  */
-const MAX_WORKERS = 8;
-/** PCs intermediários (8–11 núcleos): até 6 workers mantendo margem para main/GPU. */
+const MAX_WORKERS = 4;
+/** PCs intermediários (8–11 núcleos): até 3 workers mantendo margem térmica para main/GPU. */
 const MEDIUM_PC_CORES = 8;
-const MAX_WORKERS_MEDIUM_PC = 6;
+const MAX_WORKERS_MEDIUM_PC = 3;
 /** Até 7 núcleos: teto conservador para manter a thread principal e a GPU com folga. */
-const MAX_WORKERS_SMALL_PC = 4;
+const MAX_WORKERS_SMALL_PC = 2;
 const LARGE_PC_CORES = 12;
 /** Núcleos deixados livres num PC grande (thread principal, GPU, áudio, batching e sistema). */
-const LARGE_PC_RESERVED_CORES = 6;
+const LARGE_PC_RESERVED_CORES = 8;
 const MAX_JOB_RETRIES = 2;
 const NO_WORKERS_REASON = 'nenhum worker de geração disponível';
 const noopFailure: WorldGenFailureHandler = () => undefined;

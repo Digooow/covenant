@@ -149,7 +149,7 @@ describe('Grass material', () => {
     expect(vertex).not.toContain('pick >= presence');
     expect(vertex).not.toContain('gl_Position = vec4(2.0');
     expect(vertex).toContain('ringEdge');
-    expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(300);
+    expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(200);
     dispose();
   });
 

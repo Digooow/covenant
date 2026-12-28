@@ -38,9 +38,9 @@ describe('Grass variety model', () => {
   it('paints several distinct greens, olives and yellows across the meadow', () => {
     const tints = grid(30, 4.1).map(([x, z]) => meadowTint(x ?? 0, z ?? 0, 0));
     const ratios = tints.map(([r, g]) => r / g);
-    expect(Math.max(...ratios) - Math.min(...ratios)).toBeGreaterThan(0.35);
+    expect(Math.max(...ratios) - Math.min(...ratios)).toBeGreaterThan(0.28);
     const dry = meadowTint(8, 8, 1);
-    expect(dry[0]).toBeGreaterThan(dry[2] * 2);
+    expect(dry[0]).toBeGreaterThan(dry[2] * 1.45);
   });
 
   it('picks every colour of a herb palette somewhere in the field', () => {

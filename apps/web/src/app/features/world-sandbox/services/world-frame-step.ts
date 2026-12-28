@@ -28,7 +28,7 @@ import {
 import type { LocalAvatarSlot } from './local-avatar.slot';
 import type { createRemoteAvatarsView } from './remote-avatars.view';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { WorldFollowMotion } from './world-chunk-streamer.model';
+import type { CpuPressureLevel, WorldFollowMotion } from './world-chunk-streamer.model';
 import type { WorldStreamerPerfStats } from './world-chunk-streamer';
 import type { WorldGenWorkerStat } from './world-gen.pool';
 import {
@@ -76,6 +76,8 @@ export interface WorldGround {
   readonly perfStats?: () => WorldStreamerPerfStats;
   readonly resetPerf?: () => void;
   readonly workerStats?: () => readonly WorldGenWorkerStat[];
+  /** Leitura de pressão térmica/CPU (`PressureObserver`), quando suportada pelo navegador. */
+  readonly cpuPressure?: () => CpuPressureLevel;
   /** Troncos em volta de um ponto: a câmera encosta neles em vez de atravessar. */
   readonly trunksNear?: TrunkLookup;
   /** Altura rápida via `heightField` do chunk carregado (null fora da área). */

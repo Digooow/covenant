@@ -54,13 +54,13 @@ export const WORLD_VIEW_PROFILES: Readonly<Record<HardwareTier, WorldViewProfile
   },
 };
 
-/** Detalhe máximo (MEL-84): células otimizadas mantendo cobertura contínua até ~23 km e planeta 69 km. */
+/** Perfil enxuto no detalhe máximo: mantém cobertura planetária (~69 km) cortando ~65% dos vértices e tiles. */
 export const WORLD_FULL_VIEW_PROFILE: WorldViewProfile = {
   levels: [
-    { tileChunks: 4, cells: 32, radiusTiles: 4 },
-    { tileChunks: 16, cells: 48, radiusTiles: 3 },
-    { tileChunks: 48, cells: 48, radiusTiles: 4 },
-    { ...PLANET_LEVEL, cells: 48 },
+    { tileChunks: 4, cells: 16, radiusTiles: 3 },
+    { tileChunks: 16, cells: 32, radiusTiles: 2 },
+    { tileChunks: 48, cells: 32, radiusTiles: 3 },
+    { ...PLANET_LEVEL, cells: 32 },
   ],
 };
 

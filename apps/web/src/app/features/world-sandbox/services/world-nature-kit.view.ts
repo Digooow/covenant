@@ -258,25 +258,28 @@ export async function loadNatureKit(
   procedural: ProceduralTreeMode | null = readProceduralTreeMode(globalThis.location?.search ?? ''),
 ): Promise<NatureKit> {
   const swapped = new Set(procedural ? NATURE_KIT_CATALOG.tree : []);
-  const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())].filter(
-    (model) => !swapped.has(model),
-  );
+  const all = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
+  const models = all.filter((model) => !swapped.has(model));
   const byDetail = treeFilesByDetail(tier, full);
-  const fileTiers = [...new Set([tier, byDetail.perto, byDetail.meio, byDetail.longe])];
-  const loaded = new Map(fileTiers.map((fileTier) => [fileTier, new Map<NatureModel, Mesh>()]));
+  const treeTierSet = new Set<TreeFileTier>([byDetail.perto, byDetail.meio, byDetail.longe]);
+  const loaded = new Map(
+    [...new Set([tier, ...treeTierSet])].map((t) => [t, new Map<NatureModel, Mesh>()]),
+  );
   const cards = plantCardPlan(byDetail);
-  const jobs = [...loaded].flatMap(([fileTier, meshes]) =>
+  const pick = (t: TreeFileTier, m: NatureModel) =>
+    (m.painted ? treeTierSet.has(t) : t === tier || m.tiered) &&
+    !cards.replaces(t, m) &&
+    !skipFarBush(t, m, byDetail);
+  const jobs = [...loaded].flatMap(([t, meshes]) =>
     models
-      .filter((model) => fileTier === tier || model.painted || model.tiered)
-      .filter((model) => !cards.replaces(fileTier, model))
-      .filter((model) => !skipFarBush(fileTier, model, byDetail))
-      .map(async (model) =>
+      .filter((m) => pick(t, m))
+      .map(async (m) =>
         meshes.set(
-          model,
-          await loadTemplate(scene, model, [
-            fileTier,
+          m,
+          await loadTemplate(scene, m, [
+            t,
             loadContainer,
-            textureScaleForModel(tier, fileTier, model.heightM),
+            textureScaleForModel(tier, t, m.heightM),
           ]),
         ),
       ),
@@ -287,8 +290,7 @@ export async function loadNatureKit(
     throw failure.reason;
   }
   cards.addTo(scene, loaded);
-  const treeTiers = [...new Set([byDetail.perto, byDetail.meio, byDetail.longe])];
-  const trees = procedural ? proceduralTreeLists(scene, treeTiers, procedural.look) : null;
+  const trees = procedural ? proceduralTreeLists(scene, [...treeTierSet], procedural.look) : null;
   const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;
   const groupFor = (fileTier: TreeFileTier, fallback?: ReadonlyMap<NatureModel, Mesh>) => {
     const meshes = loaded.get(fileTier);
@@ -298,14 +300,13 @@ export async function loadNatureKit(
     const swappedTrees = trees?.get(fileTier);
     return swappedTrees ? { ...group, tree: swappedTrees } : group;
   };
-  const meioGroup = groupFor(byDetail.meio);
-  const meioMeshes = loaded.get(byDetail.meio);
-  const kit: NatureKit = {
-    ...meioGroup,
-    close: byDetail.perto === byDetail.meio ? undefined : groupFor(byDetail.perto),
-    lod: byDetail.longe === byDetail.meio ? undefined : groupFor(byDetail.longe, meioMeshes),
+  const { perto, meio, longe } = byDetail;
+  const meioMeshes = loaded.get(meio);
+  return {
+    ...groupFor(meio),
+    close: perto === meio ? undefined : groupFor(perto),
+    lod: longe === meio ? undefined : groupFor(longe, meioMeshes),
     meioMaxRing: MEIO_MAX_RING[tier],
     fullDetail: full,
   };
-  return kit;
 }

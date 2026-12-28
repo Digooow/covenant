@@ -49,9 +49,7 @@ export function accumulateBiomeFloorIndexed(sharpened: Float64Array, out: Float6
     if (weight <= 0) continue;
     const entries = BIOME_FLOOR_INDEXED[b];
     if (!entries) continue;
-    for (let e = 0; e < entries.length; e += 1) {
-      const entry = entries[e];
-      if (!entry) continue;
+    for (const entry of entries) {
       const idx = entry[0];
       out[idx] = (out[idx] ?? 0) + weight * entry[1];
     }

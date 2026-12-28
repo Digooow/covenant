@@ -47,7 +47,7 @@ export const REGION_SHADER = {
 const LOW_PLANT_LIGHT = { AMBIENT: 0.62, SUN: 0.62 } as const;
 const STONE_LIGHT = { AMBIENT: 0.62, SUN: 0.5 } as const;
 /** Expoente da cor e clareada das sombras: a copa como na de perto, a pedra só volta da luz linear. */
-const LEAF_TONE = { GAMMA: PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA, LIFT: 0.44 } as const;
+const LEAF_TONE = { GAMMA: PAINTED_TREE_LOOK.SHADOW_LIFT_GAMMA, LIFT: 0.18 } as const;
 const STONE_TONE = { GAMMA: 0.4545, LIFT: 0 } as const;
 const BYTE = 255;
 

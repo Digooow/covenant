@@ -165,6 +165,7 @@ function buildGroundHandle(deps: GroundHandleDeps): WorldGround {
     perfStats: streamer.perfStats,
     resetPerf: streamer.resetPerf,
     workerStats: () => collectWorkerStats(deps),
+    cpuPressure: () => deps.pressure.read(),
     trunksNear: streamer.trunksNear,
     fixedRegion: deps.fixedRegion,
     sampleHeight: streamer.sampleHeight,

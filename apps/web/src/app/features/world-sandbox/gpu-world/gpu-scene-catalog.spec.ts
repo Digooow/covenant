@@ -56,7 +56,7 @@ describe('buildGpuCatalog', () => {
   it('só o miúdo tem alcance e só pedra tem tamanho mínimo', () => {
     const catalog = buildGpuCatalog(kit(), () => []);
     const specOf = (kind: 'pebbles' | 'tree' | 'grass') => catalog.models[catalog.modelOf(kind, 0)];
-    expect(specOf('grass')?.maxDistanceM).toBe(300);
+    expect(specOf('grass')?.maxDistanceM).toBe(210);
     expect(specOf('tree')?.maxDistanceM).toBe(Number.POSITIVE_INFINITY);
     expect(specOf('pebbles')?.minPx).toBeGreaterThan(0);
     expect(specOf('tree')?.minPx).toBe(0);

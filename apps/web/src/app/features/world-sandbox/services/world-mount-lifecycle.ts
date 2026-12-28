@@ -46,7 +46,7 @@ export interface WorldMountCleanupHandles {
 const MAX_HARDWARE_DPR: Readonly<Record<'lite' | 'balanced' | 'ultra', number>> = {
   lite: 1,
   balanced: 1.25,
-  ultra: 2,
+  ultra: 1.25,
 };
 
 type WorldTier = 'lite' | 'balanced' | 'ultra';

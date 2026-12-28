@@ -112,10 +112,11 @@ export function resolveAuthoritativeMove(
   anchor: AuthoritativeAnchor | null,
   intent: Pick<WorldMoveIntent, 'seq' | 'position'>,
   nowMs: number,
-  layout: WorldMapLayout | null = null,
+  layout?: WorldMapLayout | null,
   collision?: AuthoritativeCollisionContext,
 ): AuthoritativeMoveVerdict {
-  const requested = settle(layout, intent.position);
+  const resolvedLayout = layout ?? null;
+  const requested = settle(resolvedLayout, intent.position);
   if (!anchor) {
     const ground =
       typeof collision?.groundHeightM === 'number'
@@ -131,7 +132,7 @@ export function resolveAuthoritativeMove(
   }
 
   const allowed = computeAllowedTravel(nowMs - anchor.serverTimeMs);
-  const { x: dx, z: dz } = planarDelta(layout, anchor.position, requested);
+  const { x: dx, z: dz } = planarDelta(resolvedLayout, anchor.position, requested);
   const dy = requested.y - anchor.position.y;
   const horizontalDistance = Math.hypot(dx, dz);
   const withinHorizontal = horizontalDistance <= allowed.horizontal;
@@ -139,14 +140,14 @@ export function resolveAuthoritativeMove(
   const speedCorrected = !withinHorizontal || !withinVertical;
   const horizontalScale = withinHorizontal ? 1 : allowed.horizontal / horizontalDistance;
   const clamped = speedCorrected
-    ? settle(layout, {
+    ? settle(resolvedLayout, {
         x: anchor.position.x + dx * horizontalScale,
         y: anchor.position.y + clamp(dy, -allowed.vertical, allowed.vertical),
         z: anchor.position.z + dz * horizontalScale,
       })
     : requested;
-  const collided = applyCollisionChecks(layout, anchor.position, clamped, collision);
-  const finalPosition = collided.corrected ? settle(layout, collided.position) : clamped;
+  const collided = applyCollisionChecks(resolvedLayout, anchor.position, clamped, collision);
+  const finalPosition = collided.corrected ? settle(resolvedLayout, collided.position) : clamped;
   return {
     kind: speedCorrected || collided.corrected ? 'corrected' : 'accepted',
     position: finalPosition,

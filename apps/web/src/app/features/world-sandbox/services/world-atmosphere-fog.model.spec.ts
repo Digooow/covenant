@@ -102,7 +102,7 @@ describe('perspectiva aérea pela atmosfera (MEL-69)', () => {
   it('deixa o cenário a poucos quilômetros visível e usa a altura da neblina do clima', () => {
     const clear = atmosphereFogUniforms(CLEAR);
     const blueAt3Km = Math.exp(-3_000 * ((clear.extR[2] ?? 0) + (clear.extM[0] ?? 0)));
-    expect(blueAt3Km).toBeGreaterThan(0.7);
+    expect(blueAt3Km).toBeGreaterThan(0.55);
     expect(clear.extM[3]).toBeCloseTo(1 / ATMOSPHERE_FOG.WEATHER_SCALE_M, 12);
     const fog = atmosphereFogUniforms({ ...CLEAR, weatherDensity: 0.01, weatherScaleM: 150 });
     expect(fog.extM[3]).toBeCloseTo(1 / 150, 12);

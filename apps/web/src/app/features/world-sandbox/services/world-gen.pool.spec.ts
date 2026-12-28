@@ -54,15 +54,15 @@ class CrashingWorker extends FakeWorker {
 }
 
 describe('World generation worker pool', () => {
-  it('scales worker count up to 8 SMT-friendly workers on large PCs', () => {
+  it('scales worker count up to 4 thermally safe workers on large PCs', () => {
     expect(resolveWorldGenWorkerCount(1)).toBe(1);
     expect(resolveWorldGenWorkerCount(2)).toBe(1);
-    expect(resolveWorldGenWorkerCount(4)).toBe(3);
-    expect(resolveWorldGenWorkerCount(8)).toBe(6);
-    expect(resolveWorldGenWorkerCount(10)).toBe(6);
-    expect(resolveWorldGenWorkerCount(12)).toBe(6);
-    expect(resolveWorldGenWorkerCount(16)).toBe(8);
-    expect(resolveWorldGenWorkerCount(32)).toBe(8);
+    expect(resolveWorldGenWorkerCount(4)).toBe(2);
+    expect(resolveWorldGenWorkerCount(8)).toBe(3);
+    expect(resolveWorldGenWorkerCount(10)).toBe(3);
+    expect(resolveWorldGenWorkerCount(12)).toBe(4);
+    expect(resolveWorldGenWorkerCount(16)).toBe(4);
+    expect(resolveWorldGenWorkerCount(32)).toBe(4);
   });
 
   it('produces transferable typed buffers for chunk, farTile and grassTile jobs', () => {
@@ -324,17 +324,17 @@ describe('World generation worker pool', () => {
         });
       };
       return w as unknown as Worker;
-    }, 6);
+    }, 4);
 
     pool.setMaxActiveWorkers?.(2);
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       pool.enqueueChunk(DEFAULT_WORLD_MAP_ID, { cx: i, cz: 0 }, i, () => undefined);
     }
     expect(dispatched).toHaveLength(2);
-    expect(pool.queuedJobs()).toBe(4);
+    expect(pool.queuedJobs()).toBe(2);
 
-    pool.setMaxActiveWorkers?.(6);
-    expect(dispatched).toHaveLength(6);
+    pool.setMaxActiveWorkers?.(4);
+    expect(dispatched).toHaveLength(4);
     expect(pool.queuedJobs()).toBe(0);
     while (callbacks.length > 0) callbacks.shift()?.();
     pool.dispose();

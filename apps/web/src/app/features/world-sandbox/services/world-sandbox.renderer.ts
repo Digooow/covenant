@@ -45,10 +45,10 @@ import { createSceneReadinessReader, measureSceneReadiness } from './world-scene
 import { createShaderWarmup, hiddenEffectTargets } from './world-shader-warmup';
 import {
   type WorldFrameParts,
-  attachWorldFpsWatchdog,
   bindWorldFrameStep,
   publishRestingPresence,
 } from './world-frame-step';
+import { attachWorldFpsWatchdog, createThermalRenderFrame } from './world-fps-watchdog';
 import {
   attachWorldPerfProbe,
   buildWorldSceneController,
@@ -276,25 +276,21 @@ export async function mountWorldSandboxScene(
     handles.playerInput = playerInput;
     let reducedMotion = options.reducedMotion;
     const perfProbe = attachWorldPerfProbe(handles, world);
-    attachWorldFpsWatchdog(engine, scene, options.onAutoDowngrade, world.load);
+    const { load, ground } = world;
+    attachWorldFpsWatchdog(engine, scene, options.onAutoDowngrade, load, ground.cpuPressure);
     const lastFrame = bindWorldFrameStep(world, playerInput, () => reducedMotion, perfProbe);
-
     engine.onContextLostObservable.add(() => options.onContextLost());
     if (!engine.isWebGPU) watchWebGlContextLost(engine, canvas, options.onContextLost);
     resizeBabylonCanvas(canvas, engine);
-    const renderFrame = () => scene.render();
-    const startLoop = () => engine.runRenderLoop(renderFrame);
-    const stopLoop = () => engine.stopRenderLoop(renderFrame);
-    handles.suspension = bindWorldSceneSuspension(
-      { start: startLoop, stop: stopLoop },
-      playerInput,
-      () => resizeBabylonCanvas(canvas, engine),
-      () => publishRestingPresence(sync, world.layout, lastFrame()),
-    );
-
-    const resize = () => {
-      if (!handles.suspension?.suspended()) resizeBabylonCanvas(canvas, engine);
+    const renderFrame = createThermalRenderFrame(scene);
+    const loop = {
+      start: () => engine.runRenderLoop(renderFrame),
+      stop: () => engine.stopRenderLoop(renderFrame),
     };
+    const resizeCanvas = () => resizeBabylonCanvas(canvas, engine);
+    const rest = () => publishRestingPresence(sync, world.layout, lastFrame());
+    handles.suspension = bindWorldSceneSuspension(loop, playerInput, resizeCanvas, rest);
+    const resize = () => !handles.suspension?.suspended() && resizeCanvas();
     handles.resizeObserver = attachWorldResize(canvas, resize);
 
     return buildWorldSceneController(handles, world, {

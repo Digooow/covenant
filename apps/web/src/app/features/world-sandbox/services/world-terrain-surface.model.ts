@@ -275,7 +275,7 @@ export function splatWeightsAt(
   point: PlanarPoint,
   height: number,
   gradient: SurfaceGradient,
-  biomes: BiomeWeights = sampleBiomeWeights(layout, point),
+  biomes?: BiomeWeights,
   trailWeight?: number,
 ): TerrainSplatWeights {
   fillSplatWeightsScratch(
@@ -283,7 +283,7 @@ export function splatWeightsAt(
     point,
     height,
     Math.hypot(gradient.dx, gradient.dz),
-    biomes,
+    biomes ?? sampleBiomeWeights(layout, point),
     trailWeight,
   );
   const weights = {} as Record<TerrainBlendLayer, number>;

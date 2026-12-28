@@ -176,13 +176,13 @@ function crownOf(
  */
 export function growTreeSkeleton(
   key: TreeSpeciesKey,
-  variant = 0,
+  variant?: number,
   heightM?: number,
   profile?: TreeProfile,
 ): TreeSkeleton {
   const species: TreeProfile = profile ?? { ...TREE_SPECIES[key], key };
   const targetM = heightM ?? species.heightM;
-  const rand = seededRandom((species.seed * 2654435761 + variant * 40503) >>> 0);
+  const rand = seededRandom((species.seed * 2654435761 + (variant ?? 0) * 40503) >>> 0);
   const ctx: GrowCtx = { species, rand, branches: [] };
   const trunk = species.levels[0];
   const lean = normalize(add(UP, scale(randomUnit(rand), 0.06)));

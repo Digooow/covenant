@@ -34,8 +34,8 @@ export function worldFullDetailFor(
   return enabled && tier === 'ultra';
 }
 
-/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (ultra: ~390 m). */
-export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
+/** Raio (em pedaços de ~69 × 60 m) da natureza de verdade com o detalhe máximo (ultra: ~260 m). */
+export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 4;
 
 /**
  * Malha de cada árvore pelo tamanho dela na tela (detalhe máximo, 2026-12-22): nenhuma árvore
@@ -54,9 +54,9 @@ export const FULL_DETAIL_NATURE_RADIUS_CHUNKS = 6;
  * subpixel sem perder os tufos de folhas no estilo Zelda).
  */
 export const FULL_DETAIL_TREE_DISTANCE_M = {
-  perto: 38,
-  meio: 120,
-  band: 14,
+  perto: 28,
+  meio: 88,
+  band: 12,
   refocus: 8,
 } as const;
 
@@ -70,8 +70,8 @@ export const FULL_DETAIL_TREE_DISTANCE_M = {
  */
 export const FULL_DETAIL_SMALL_DISTANCE_M = {
   maxHeightM: 2.5,
-  perto: 18,
-  meio: 56,
+  perto: 14,
+  meio: 42,
   band: 6,
   /**
    * A troca de tufo para cartaz se espalha de `meio - cardBand / 2` a `meio + cardBand / 2`, cada
@@ -88,8 +88,9 @@ export const FULL_DETAIL_SMALL_DISTANCE_M = {
 } as const;
 
 /**
- * Arquivo de árvore por nível: com o detalhe máximo, perto usa o `-ultra.glb` (até 80 mil
- * triângulos), meio o `-lite.glb` e longe o `-far.glb` (~700), pelas distâncias acima.
+ * Arquivo de árvore por nível: com o detalhe máximo, perto usa o `-balanced.glb` (~1,3–1,5 MB,
+ * eliminando o peso extremo dos `-ultra.glb` de 4 MB / 80k tris no mundo aberto), meio o
+ * `-lite.glb` e longe o `-far.glb` (~700), pelas distâncias acima.
  */
 export function treeFilesByDetail(
   tier: HardwareTier,
@@ -99,7 +100,7 @@ export function treeFilesByDetail(
 }
 
 const FULL_TREE_FILES: Readonly<Record<SceneryDetail, TreeFileTier>> = {
-  perto: 'ultra',
+  perto: 'balanced',
   meio: 'lite',
   longe: 'far',
 };

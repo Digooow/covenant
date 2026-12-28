@@ -17,9 +17,9 @@ export const CARPET_GAIN = 0.94;
  * para a mesma cor na tela.
  */
 export const GRASS_GROUND_MERGE = {
-  MERGE_START_M: 16,
-  MERGE_END_M: 90,
-  SATURATION: 1.3,
+  MERGE_START_M: 18,
+  MERGE_END_M: 75,
+  SATURATION: 1.08,
 } as const;
 
 /** Textura de ruído que sorteia as manchas do chão: terreno e grama precisam ler a mesma. */

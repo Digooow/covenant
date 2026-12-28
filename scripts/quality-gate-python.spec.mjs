@@ -7,6 +7,7 @@ import {
   checkMarkdownParity,
   checkMergeConflictMarkers,
   checkPythonParity,
+  checkTypeScriptParity,
   scanFileParity,
   scanRepositoryParity,
   walkSourceFiles,
@@ -191,4 +192,46 @@ test('Regressao Pylance: scripts bpy nao herdam o typeCheckingMode strict do edi
   assert.equal(config.typeCheckingMode, 'off');
   assert.equal(config.reportUndefinedVariable, 'error');
   assert.equal(config.reportMissingImports, 'none');
+});
+
+test('Regressao TypeScript P0-CI: captura S1788 e S4138 sem falsos positivos', () => {
+  const s1788 = checkTypeScriptParity(
+    'apps/web/src/a.ts',
+    'const fn = (center: number, allowApply = true, motion?: number) => (allowApply ? center : motion);',
+  );
+  assert.ok(s1788.some((f) => f.rule === 'typescript:S1788'));
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/web/src/a.ts',
+      'const fn = (center: number, allowApply?: boolean, motion?: number) => ((allowApply ?? true) ? center : motion);',
+    ).length,
+    0,
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/web/src/a.ts',
+      'const fn = (center: number, motion?: number, allowApply = true) => (allowApply ? center : motion);',
+    ).length,
+    0,
+  );
+
+  const s4138 = checkTypeScriptParity(
+    'apps/web/src/a.ts',
+    'function sum(items: number[]) { let total = 0; for (let i = 0; i < items.length; i += 1) { total += items[i]; } return total; }',
+  );
+  assert.ok(s4138.some((f) => f.rule === 'typescript:S4138'));
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/web/src/a.ts',
+      'function write(items: number[]) { for (let i = 0; i < items.length; i += 1) { items[i] = i; } }',
+    ).length,
+    0,
+  );
+  assert.equal(
+    checkTypeScriptParity(
+      'apps/web/src/a.ts',
+      'function sum(items: number[]) { let total = 0; for (let i = 0; i < items.length; i += 1) { total += items[i] + i; } return total; }',
+    ).length,
+    0,
+  );
 });

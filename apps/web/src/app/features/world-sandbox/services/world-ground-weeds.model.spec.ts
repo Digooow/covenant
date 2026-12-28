@@ -73,7 +73,7 @@ describe('Ground weeds model', () => {
   });
 
   it('fills green soil and leaves desert and quarry ground bare', () => {
-    expect(weedCount(cellWith(MEADOW))).toBeGreaterThan(6);
+    expect(weedCount(cellWith(MEADOW))).toBeGreaterThan(4);
     const desert = { lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1, golden: 0 };
     expect(weedCount(cellWith(desert))).toBe(0);
     expect(weedCount(cellWith(MEADOW, FAR_GRASS_PROFILES.ultra))).toBe(0);

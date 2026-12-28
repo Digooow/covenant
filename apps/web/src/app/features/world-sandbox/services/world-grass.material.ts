@@ -31,9 +31,9 @@ import {
 } from './world-grass-variant.util';
 
 export const GRASS_LOOK = {
-  BASE: '#386b2c',
-  TIP: '#8ec04d',
-  SHAFT: '#ffedad',
+  BASE: '#3d7d34',
+  TIP: '#a6d953',
+  SHAFT: '#fff2be',
 } as const;
 
 export interface GrassMaterialOptions {
@@ -314,13 +314,14 @@ export function createLightShaftMaterial(scene: Scene): ShaderMaterial {
   ensureShaderRegistered(SHAFT_SHADER_NAME, SHAFT_VERTEX, SHAFT_FRAGMENT);
   const material = new ShaderMaterial('world-light-shaft', scene, SHAFT_SHADER_NAME, {
     attributes: ['position', 'uv'],
-    uniforms: ['world', 'viewProjection', 'cameraPos', 'time', 'shaftColor'],
+    uniforms: ['world', 'viewProjection', 'cameraPos', 'time', 'shaftColor', 'skyTint'],
     needAlphaBlending: true,
   });
   material.alphaMode = Constants.ALPHA_ADD;
   material.disableDepthWrite = true;
   material.backFaceCulling = false;
   material.setColor3('shaftColor', Color3.FromHexString(GRASS_LOOK.SHAFT));
+  material.setColor3('skyTint', Color3.White());
   material.freeze();
   trackFrame(scene, material, { withFog: false, withActors: false, usesTime: true });
   return material;

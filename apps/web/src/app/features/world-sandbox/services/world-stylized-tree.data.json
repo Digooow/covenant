@@ -1,0 +1,127 @@
+{
+  "palettes": {
+    "carvalhoAnciao": {
+      "shadow": [0.16, 0.42, 0.26],
+      "mid": [0.33, 0.67, 0.32],
+      "light": [0.68, 0.86, 0.36],
+      "barkDark": [0.27, 0.2, 0.14],
+      "barkLight": [0.49, 0.37, 0.26],
+      "skeletonKey": "carvalho"
+    },
+    "flamboyant": {
+      "shadow": [0.64, 0.2, 0.16],
+      "mid": [0.92, 0.38, 0.18],
+      "light": [1, 0.72, 0.28],
+      "barkDark": [0.22, 0.17, 0.14],
+      "barkLight": [0.41, 0.32, 0.24],
+      "skeletonKey": "ipe"
+    },
+    "flamboyantB": {
+      "shadow": [0.68, 0.32, 0.14],
+      "mid": [0.95, 0.56, 0.18],
+      "light": [1, 0.84, 0.34],
+      "barkDark": [0.22, 0.17, 0.14],
+      "barkLight": [0.41, 0.32, 0.24],
+      "skeletonKey": "ipe"
+    },
+    "jacarandaA": {
+      "shadow": [0.3, 0.24, 0.58],
+      "mid": [0.54, 0.42, 0.84],
+      "light": [0.8, 0.7, 0.98],
+      "barkDark": [0.27, 0.2, 0.14],
+      "barkLight": [0.49, 0.37, 0.26],
+      "skeletonKey": "ipe"
+    },
+    "jacarandaB": {
+      "shadow": [0.28, 0.26, 0.62],
+      "mid": [0.5, 0.44, 0.88],
+      "light": [0.76, 0.74, 1],
+      "barkDark": [0.27, 0.2, 0.14],
+      "barkLight": [0.49, 0.37, 0.26],
+      "skeletonKey": "carvalho"
+    },
+    "cerejeiraFlorida": {
+      "shadow": [0.68, 0.38, 0.5],
+      "mid": [0.95, 0.64, 0.74],
+      "light": [1, 0.88, 0.9],
+      "barkDark": [0.22, 0.17, 0.14],
+      "barkLight": [0.41, 0.32, 0.24],
+      "skeletonKey": "ipe"
+    },
+    "ipeAmareloB": {
+      "shadow": [0.64, 0.48, 0.14],
+      "mid": [0.96, 0.78, 0.22],
+      "light": [1, 0.94, 0.48],
+      "barkDark": [0.27, 0.2, 0.14],
+      "barkLight": [0.49, 0.37, 0.26],
+      "skeletonKey": "ipe"
+    },
+    "glicinia": {
+      "shadow": [0.36, 0.28, 0.56],
+      "mid": [0.66, 0.5, 0.88],
+      "light": [0.9, 0.78, 1],
+      "barkDark": [0.22, 0.17, 0.14],
+      "barkLight": [0.41, 0.32, 0.24],
+      "skeletonKey": "carvalho",
+      "droop": true
+    },
+    "pinheiro": {
+      "shadow": [0.11, 0.29, 0.24],
+      "mid": [0.2, 0.48, 0.3],
+      "light": [0.46, 0.7, 0.36],
+      "barkDark": [0.22, 0.17, 0.14],
+      "barkLight": [0.41, 0.32, 0.24],
+      "skeletonKey": "carvalho",
+      "conifer": true
+    }
+  },
+  "tiers": {
+    "ultra": {
+      "puffs": 26,
+      "segLon": 12,
+      "segLat": 8,
+      "barkMaxLevel": 1,
+      "radialScale": 0.85,
+      "sectionScale": 0.8,
+      "coniferTiers": 6
+    },
+    "balanced": {
+      "puffs": 20,
+      "segLon": 10,
+      "segLat": 7,
+      "barkMaxLevel": 1,
+      "radialScale": 0.72,
+      "sectionScale": 0.7,
+      "coniferTiers": 5
+    },
+    "lite": {
+      "puffs": 14,
+      "segLon": 8,
+      "segLat": 5,
+      "barkMaxLevel": 1,
+      "radialScale": 0.55,
+      "sectionScale": 0.55,
+      "coniferTiers": 4
+    },
+    "far": {
+      "puffs": 8,
+      "segLon": 6,
+      "segLat": 4,
+      "barkMaxLevel": 0,
+      "radialScale": 0.45,
+      "sectionScale": 0.45,
+      "coniferTiers": 3
+    }
+  },
+  "speciesMap": {
+    "carvalho-anciao": "carvalhoAnciao",
+    "flamboyant": "flamboyant",
+    "flamboyant-b": "flamboyantB",
+    "jacaranda-a": "jacarandaA",
+    "jacaranda-c": "jacarandaB",
+    "cerejeira-florida": "cerejeiraFlorida",
+    "ipe-amarelo-b": "ipeAmareloB",
+    "glicinia": "glicinia",
+    "pinheiro": "pinheiro"
+  }
+}

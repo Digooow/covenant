@@ -9,7 +9,7 @@ export const GPU_OBJECT = {
   BYTES: 32,
   MODEL_FIELD: 6,
   /** Modelo de um lugar vazio ou de um objeto cortado: a placa pula. */
-  NONE: 0xffff_ffff,
+  NONE: 0xffffffff,
 } as const;
 
 export interface GpuObjectInput {

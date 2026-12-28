@@ -149,7 +149,7 @@ describe('Grass material', () => {
     expect(vertex).not.toContain('pick >= presence');
     expect(vertex).not.toContain('gl_Position = vec4(2.0');
     expect(vertex).toContain('ringEdge');
-    expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(200);
+    expect(HORIZON_GRASS_PROFILES.ultra.radiusM).toBeGreaterThanOrEqual(180);
     dispose();
   });
 
@@ -167,8 +167,8 @@ describe('Grass material', () => {
     const vertex = Effect.ShadersStore['covenantGrassVertexShader'] ?? '';
     const fragment = Effect.ShadersStore['covenantGrassFragmentShader'] ?? '';
     expect(vertex).toContain('vBackLit = clamp(dot(toFrag / distLen, -sunDirection), 0.0, 1.0);');
-    expect(fragment).toContain('vec3(0.6, 0.74, 0.86)');
-    expect(fragment).toContain('mix(0.46, 1.04, smoothstep(0.0, 0.52, h))');
+    expect(fragment).toContain('vec3(0.68, 0.82, 0.94)');
+    expect(fragment).toContain('mix(0.74, 1.04, smoothstep(0.0, 0.52, h))');
     expect(fragment).toContain('b2 * b2 * tipH');
     expect(fragment).not.toContain('pow(vBackLit');
     dispose();

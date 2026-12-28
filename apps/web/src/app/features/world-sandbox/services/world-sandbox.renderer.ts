@@ -48,7 +48,7 @@ import {
   bindWorldFrameStep,
   publishRestingPresence,
 } from './world-frame-step';
-import { attachWorldFpsWatchdog, createThermalRenderFrame } from './world-fps-watchdog';
+import { attachWorldFpsWatchdog } from './world-fps-watchdog';
 import {
   attachWorldPerfProbe,
   buildWorldSceneController,
@@ -282,7 +282,7 @@ export async function mountWorldSandboxScene(
     engine.onContextLostObservable.add(() => options.onContextLost());
     if (!engine.isWebGPU) watchWebGlContextLost(engine, canvas, options.onContextLost);
     resizeBabylonCanvas(canvas, engine);
-    const renderFrame = createThermalRenderFrame(scene);
+    const renderFrame = () => scene.render();
     const loop = {
       start: () => engine.runRenderLoop(renderFrame),
       stop: () => engine.stopRenderLoop(renderFrame),

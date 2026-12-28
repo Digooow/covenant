@@ -21,7 +21,6 @@ import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { shrinkTextures, textureScaleForModel } from './world-texture-shrink';
 import { attachPlantBend } from './world-plant-bend.plugin';
 import { attachPlantGroundTone } from './world-plant-ground-tone.plugin';
-import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
 import {
   NATURE_KIT_CATALOG,
   type NatureModel,
@@ -37,6 +36,13 @@ import {
   readProceduralTreeMode,
 } from './world-tree-procedural.model';
 import { buildProceduralTreeTemplate } from './world-tree-procedural.view';
+import { shouldUseStylizedTrees } from './world-stylized-tree.model';
+import {
+  buildPlantCardPlan,
+  buildStyledIfNeeded,
+  resolveGroupTrees,
+  swappedModelsFor,
+} from './world-nature-kit-styled.util';
 import {
   type NatureKit,
   disposeReplacedMaterials,
@@ -182,7 +188,12 @@ export async function loadTemplate(
     throw new Error(`Modelo de natureza vazio: ${model.file}.`);
   }
   standUpright(merged, model.heightM, model.slim);
-  const leafy = attachLeafShell(scene, merged, [model.file, foliageTier, model.heightM]);
+  const leafy = attachLeafShell(scene, merged, [
+    model.file,
+    foliageTier,
+    model.heightM,
+    model.albedoGain,
+  ]);
   leafy.name = model.file;
   leafy.isVisible = false;
   leafy.setEnabled(false);
@@ -224,55 +235,52 @@ function proceduralTreeLists(
   );
 }
 
-/**
- * Plantas pequenas de longe viram cartazes assados (ver `world-plant-cards.view.ts`): o arquivo
- * `-far` delas nem é baixado, e o cartaz ocupa o lugar dele no grupo de longe.
- */
-function plantCardPlan(byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>): {
-  readonly replaces: (fileTier: TreeFileTier, model: NatureModel) => boolean;
-  readonly addTo: (scene: Scene, loaded: Map<TreeFileTier, Map<NatureModel, Mesh>>) => void;
-} {
-  const cardTier = byDetail.longe === byDetail.meio ? null : byDetail.longe;
-  const models = cardTier ? plantCardModels() : new Set<NatureModel>();
-  return {
-    replaces: (fileTier, model) => fileTier === cardTier && models.has(model),
-    addTo: (scene, loaded) => {
-      if (!cardTier) return;
-      const templates = createPlantCardTemplates(scene, models, (material, ground) => {
-        dressNatureLook(material);
-        if (ground) attachPlantGroundTone(material, ground);
-        attachPlanetCurvature(material);
-        material.freeze();
-      });
-      for (const [model, card] of templates) loaded.get(cardTier)?.set(model, card);
-    },
-  };
+function shouldLoadModel(
+  model: NatureModel,
+  fileTier: TreeFileTier,
+  deviceTier: HardwareTier,
+  treeTierSet: ReadonlySet<TreeFileTier>,
+  byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>,
+  replaces: (tier: TreeFileTier, model: NatureModel) => boolean,
+): boolean {
+  const tierMatch = model.painted
+    ? treeTierSet.has(fileTier)
+    : fileTier === deviceTier || model.tiered;
+  return (
+    Boolean(tierMatch) && !replaces(fileTier, model) && !skipFarBush(fileTier, model, byDetail)
+  );
 }
 
-/** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */
+function resolveRequestedModes(
+  procedural: ProceduralTreeMode | null,
+  stylized: boolean,
+): { readonly useStylized: boolean; readonly swapped: Set<NatureModel> } {
+  const useStylized = stylized && !procedural;
+  return { useStylized, swapped: swappedModelsFor(procedural, useStylized) };
+}
+
+/** Carrega o tier do aparelho para tudo; árvores usam tufos estilizados Ghibli/Zelda por padrão. */
 export async function loadNatureKit(
   scene: Scene,
   tier: HardwareTier,
   loadContainer: NatureContainerLoader = loadNatureContainer,
   full: boolean = WORLD_FULL_DETAIL,
   procedural: ProceduralTreeMode | null = readProceduralTreeMode(globalThis.location?.search ?? ''),
+  stylized: boolean = !procedural && shouldUseStylizedTrees(globalThis.location?.search ?? ''),
 ): Promise<NatureKit> {
-  const swapped = new Set(procedural ? NATURE_KIT_CATALOG.tree : []);
-  const all = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())];
-  const models = all.filter((model) => !swapped.has(model));
+  const { useStylized, swapped } = resolveRequestedModes(procedural, stylized);
+  const models = [...new Set(Object.values(NATURE_KIT_CATALOG).flat())].filter(
+    (m) => !swapped.has(m),
+  );
   const byDetail = treeFilesByDetail(tier, full);
   const treeTierSet = new Set<TreeFileTier>([byDetail.perto, byDetail.meio, byDetail.longe]);
   const loaded = new Map(
     [...new Set([tier, ...treeTierSet])].map((t) => [t, new Map<NatureModel, Mesh>()]),
   );
-  const cards = plantCardPlan(byDetail);
-  const pick = (t: TreeFileTier, m: NatureModel) =>
-    (m.painted ? treeTierSet.has(t) : t === tier || m.tiered) &&
-    !cards.replaces(t, m) &&
-    !skipFarBush(t, m, byDetail);
+  const cards = buildPlantCardPlan(byDetail, dressNatureLook);
   const jobs = [...loaded].flatMap(([t, meshes]) =>
     models
-      .filter((m) => pick(t, m))
+      .filter((m) => shouldLoadModel(m, t, tier, treeTierSet, byDetail, cards.replaces))
       .map(async (m) =>
         meshes.set(
           m,
@@ -291,14 +299,14 @@ export async function loadNatureKit(
   }
   cards.addTo(scene, loaded);
   const trees = procedural ? proceduralTreeLists(scene, [...treeTierSet], procedural.look) : null;
+  const styled = buildStyledIfNeeded(scene, [...treeTierSet], useStylized);
   const tierBase = loaded.get(tier) as Map<NatureModel, Mesh>;
   const groupFor = (fileTier: TreeFileTier, fallback?: ReadonlyMap<NatureModel, Mesh>) => {
     const meshes = loaded.get(fileTier);
     const group = catalogFrom(
       (model) => (meshes?.get(model) ?? fallback?.get(model) ?? tierBase.get(model)) as Mesh,
     );
-    const swappedTrees = trees?.get(fileTier);
-    return swappedTrees ? { ...group, tree: swappedTrees } : group;
+    return resolveGroupTrees(group, fileTier, styled, trees);
   };
   const { perto, meio, longe } = byDetail;
   const meioMeshes = loaded.get(meio);

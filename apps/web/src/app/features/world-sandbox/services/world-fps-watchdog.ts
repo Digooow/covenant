@@ -135,7 +135,10 @@ export function attachWorldFpsWatchdog(
 ): void {
   const watchdog = createWorldFpsWatchdog({
     baseScalingLevel: engine.getHardwareScalingLevel(),
-    applyScalingLevel: (level) => engine.setHardwareScalingLevel(level),
+    // Redimensionar o swapchain do WebGPU durante o quadro pode deixar a tela preta no Chromium.
+    applyScalingLevel: (level) => {
+      if (!engine.isWebGPU) engine.setHardwareScalingLevel(level);
+    },
     onDowngradeTier: onAutoDowngrade,
     readCpuPressure,
   });
@@ -155,18 +158,4 @@ export function attachWorldFpsWatchdog(
     lastTickMs = now;
   });
   scene.onDisposeObservable.addOnce(() => scene.onAfterRenderObservable.remove(observer));
-}
-
-/** Teto térmico suave (~74 Hz): em 60 Hz não pula quadro; em 120–240 Hz evita fritar a GPU. */
-export const MIN_THERMAL_FRAME_MS = 13.5;
-
-export function createThermalRenderFrame(scene: Scene): () => void {
-  let lastRenderedAtMs = Number.NEGATIVE_INFINITY;
-  return () => {
-    const now = performance.now();
-    const elapsed = now - lastRenderedAtMs;
-    if (elapsed > 0 && elapsed < MIN_THERMAL_FRAME_MS) return;
-    lastRenderedAtMs = now;
-    scene.render();
-  };
 }

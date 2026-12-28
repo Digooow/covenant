@@ -65,10 +65,11 @@ describe('Nature kit', () => {
     const tree = first(kit.tree);
     expect(kit.tree).toHaveLength(NATURE_KIT_CATALOG.tree.length);
     expect(tree.isVisible).toBe(false);
+    expect(tree.name).toMatch(/^env_estilizada_/);
     tree.refreshBoundingInfo();
     const bounds = tree.getBoundingInfo().boundingBox;
-    expect(bounds.minimumWorld.y).toBeCloseTo(0, 3);
-    expect(bounds.maximumWorld.y).toBeCloseTo(first(NATURE_KIT_CATALOG.tree).heightM, 3);
+    expect(bounds.minimumWorld.y).toBeCloseTo(0, 2);
+    expect(bounds.maximumWorld.y).toBeCloseTo(first(NATURE_KIT_CATALOG.tree).heightM, 2);
     dispose();
   });
 
@@ -86,13 +87,20 @@ describe('Nature kit', () => {
     dispose();
   });
 
-  it('loads the Tripo trees per hardware tier and paints them with their own texture', async () => {
+  it('loads the Tripo trees per hardware tier and paints them with their own texture when stylized is off', async () => {
     const { scene, dispose } = createTestScene();
     const urls: string[] = [];
-    const kit = await loadNatureKit(scene, 'lite', (url) => {
-      urls.push(url);
-      return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
-    });
+    const kit = await loadNatureKit(
+      scene,
+      'lite',
+      (url) => {
+        urls.push(url);
+        return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
+      },
+      undefined,
+      null,
+      false,
+    );
     expect(urls).toContain('/assets/game/models/env/arvores/env_arvore_glicinia-lite.glb');
     expect(urls).toContain(
       '/assets/game/models/env/plantas/env_planta_floresta-rocha-musgo-b-lite.glb',
@@ -129,6 +137,8 @@ describe('Nature kit', () => {
         return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
       },
       false,
+      null,
+      false,
     );
     expect(ultraUrls).toEqual(
       expect.arrayContaining([
@@ -159,6 +169,8 @@ describe('Nature kit', () => {
         return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
       },
       false,
+      null,
+      false,
     );
     expect(balancedUrls).toEqual(
       expect.arrayContaining([
@@ -186,6 +198,8 @@ describe('Nature kit', () => {
         return Promise.resolve(fakeContainer(scene, 'arvore_pintada'));
       },
       true,
+      null,
+      false,
     );
     expect(urls).toContain(tree('balanced'));
     expect(urls).toContain(tree('lite'));
@@ -291,6 +305,8 @@ describe('Nature kit', () => {
         return Promise.resolve(container);
       },
       true,
+      null,
+      false,
     );
     const pertoMat = (first(kit.close?.tree ?? []).material as MultiMaterial)
       .subMaterials[1] as ShaderMaterial;

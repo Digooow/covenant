@@ -73,7 +73,7 @@ export const GROUND_COVER_RULES = {
   HORIZON_WIDEN: 1,
   CROSSFADE_M: 28,
   FLOWERS_PER_M2: 2.8,
-  SHAFT_FOREST_MIN: 0.8,
+  SHAFT_FOREST_MIN: 0.45,
 } as const;
 
 /**
@@ -81,8 +81,8 @@ export const GROUND_COVER_RULES = {
  * "priorize deixar leve aproximando a tela ao invez de piorar a qualidade grafica"). O Lite e o
  * Equilibrado cortam só o raio, junto com a câmera mais perto (`WORLD_FOLLOW_MAX_RADIUS_BY_TIER`).
  */
-const NEAR_LOOK = { clumpsPerM2: 11, blades: 7, lowPerM2: 6, shaftChance: 0.55, weedsPerM2: 1.8 };
-const CLOSE_LOOK = { clumpsPerM2: 20, blades: 6, lowPerM2: 8 };
+const NEAR_LOOK = { clumpsPerM2: 8, blades: 6, lowPerM2: 4, shaftChance: 0.72, weedsPerM2: 1.2 };
+const CLOSE_LOOK = { clumpsPerM2: 14, blades: 5, lowPerM2: 5 };
 
 const nearRingOf = (radiusM: number): GrassProfile =>
   nearProfile([radiusM, NEAR_LOOK.clumpsPerM2, NEAR_LOOK.blades, NEAR_LOOK.lowPerM2], 0, 0, [
@@ -99,36 +99,36 @@ const closeRingOf = (radiusM: number): GrassProfile =>
   );
 
 export const GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: nearRingOf(52),
-  balanced: nearRingOf(38),
-  lite: nearRingOf(26),
+  ultra: nearRingOf(44),
+  balanced: nearRingOf(34),
+  lite: nearRingOf(24),
 };
 
 /** A grama fina e densa de perto do herói vai até `radiusM - 6` m do herói, voando ou não. */
 export const CLOSE_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: closeRingOf(24),
-  balanced: closeRingOf(18),
-  lite: closeRingOf(14),
+  ultra: closeRingOf(20),
+  balanced: closeRingOf(16),
+  lite: closeRingOf(12),
 };
 
 /**
- * Grama e flores de longe: alcance equilibrado até ~225 m (além disso o carpete procedural
+ * Grama e flores de longe: alcance equilibrado até ~190 m (além disso o carpete procedural
  * `TERRAIN_CARPET` assume sem costura, reduzindo milhões de triângulos subpixel e calor da GPU).
  */
-const FAR_REACH = { radiusM: 135, flowerShare: 0.28, horizonRadiusM: 225 } as const;
+const FAR_REACH = { radiusM: 115, flowerShare: 0.28, horizonRadiusM: 190 } as const;
 
 export const FAR_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.radiusM, 2.6, 6, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
-  balanced: farProfile([FAR_REACH.radiusM, 2.2, 6, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
-  lite: farProfile([FAR_REACH.radiusM, 1.4, 5, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  ultra: farProfile([FAR_REACH.radiusM, 1.8, 5, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  balanced: farProfile([FAR_REACH.radiusM, 1.5, 5, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
+  lite: farProfile([FAR_REACH.radiusM, 1.1, 4, 0], FAR_REACH.flowerShare, [FAR_GRID, 1]),
 };
 
 const horizon = [HORIZON_GRID, GROUND_COVER_RULES.HORIZON_WIDEN] as const;
 
 export const HORIZON_GRASS_PROFILES: Readonly<Record<HardwareTier, GrassProfile>> = {
-  ultra: farProfile([FAR_REACH.horizonRadiusM, 0.9, 4, 0], 0, horizon),
-  balanced: farProfile([FAR_REACH.horizonRadiusM, 0.75, 4, 0], 0, horizon),
-  lite: farProfile([FAR_REACH.horizonRadiusM, 0.5, 4, 0], 0, horizon),
+  ultra: farProfile([FAR_REACH.horizonRadiusM, 0.6, 4, 0], 0, horizon),
+  balanced: farProfile([FAR_REACH.horizonRadiusM, 0.5, 4, 0], 0, horizon),
+  lite: farProfile([FAR_REACH.horizonRadiusM, 0.35, 4, 0], 0, horizon),
 };
 
 export interface GroundCover {

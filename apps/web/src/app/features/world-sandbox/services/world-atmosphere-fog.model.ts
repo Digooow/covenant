@@ -17,17 +17,16 @@ export const ATMOSPHERE_FOG = {
   /** Névoa do clima, quando o clima não diz a altura: densidade que cai e^-1 a cada 400 m. */
   WEATHER_SCALE_M: 400,
   /** Quão estreita é a faixa quente do lado do sol (expoente). */
-  SUN_SHARPNESS: 3,
+  SUN_SHARPNESS: 3.5,
   /** A cor do ar é lida logo acima da curva do planeta (rad). */
   HORIZON_LIFT_RAD: 0.012,
   /**
    * Quanto o ar limpo pesa na névoa do chão. Era 3,2 (o ar já é 3,2 vezes mais denso que o da
    * Terra, então a névoa azul do chão ficava ~10 vezes a da Terra): a 3 km de distância só
    * passava ~40% da luz azul e o cenário sumia num azul lavado, de perto e voando (pedido do
-   * responsável, 26/12). Com 1 a mesma distância passa ~75%; o horizonte ainda fica azulado e
-   * sem faixa dura, porque o raio até ele (dezenas de km voando) junta ar suficiente.
+   * responsável, 26/12). Com 1,32 a perspectiva aérea separa montanhas e horizonte com nitidez.
    */
-  DISTANCE_SCALE: 1.55,
+  DISTANCE_SCALE: 1.32,
   /**
    * Véu da curva do planeta (os mesmos números estão no shader `atmoFogTerms`): o ponto some na
    * cor do ar só perto do limite em que a curva o esconderia (soma das distâncias do horizonte

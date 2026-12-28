@@ -108,7 +108,10 @@ export function checkLocalArraySetPreference(rel, sourceFile, node, findings) {
     if (ts.isIdentifier(current) && candidates.has(current.text)) {
       const decl = candidates.get(current.text);
       if (current !== decl.name && !isNonVariableIdentifier(current)) {
-        const entry = stats.get(current.text) ?? { includesNodes: [], valid: true };
+        const entry = stats.get(current.text) ?? {
+          includesNodes: [],
+          valid: true,
+        };
         const includesCall = current.pos >= decl.pos ? getIncludesCallNode(current) : null;
         if (includesCall) {
           entry.includesNodes.push(includesCall);
@@ -220,7 +223,44 @@ function checkHypotPreference(rel, sourceFile, node, findings) {
   }
 }
 
+function hasValidSeparatorGroups(digits, groupLength) {
+  const groups = digits.split('_');
+  if (groups.length <= 1) {
+    return true;
+  }
+  return groups[0].length <= groupLength && groups.slice(1).every((g) => g.length === groupLength);
+}
+
+/** `typescript:S7749`: agrupamento consistente de separadores numéricos (hex 2, decimal 3). */
+function checkNumericSeparatorGrouping(rel, sourceFile, node, findings) {
+  if (!ts.isNumericLiteral(node)) {
+    return;
+  }
+  const raw = node.getText(sourceFile);
+  if (!raw.includes('_')) {
+    return;
+  }
+  let valid = true;
+  if (/^0[xX]/.test(raw)) {
+    valid = hasValidSeparatorGroups(raw.slice(2), 2);
+  } else if (!/^0[bBoO]/.test(raw)) {
+    const intPart = raw.split(/[.eE]/)[0];
+    valid = hasValidSeparatorGroups(intPart, 3);
+  }
+  if (!valid) {
+    addFinding(
+      findings,
+      'typescript:S7749',
+      rel,
+      sourceFile,
+      node,
+      'Invalid group length in numeric value (use groups of 2 for hex or 3 for decimal, or omit separators).',
+    );
+  }
+}
+
 export function checkMathPreferences(rel, sourceFile, node, findings) {
   checkBitwiseTruncation(rel, sourceFile, node, findings);
   checkHypotPreference(rel, sourceFile, node, findings);
+  checkNumericSeparatorGrouping(rel, sourceFile, node, findings);
 }

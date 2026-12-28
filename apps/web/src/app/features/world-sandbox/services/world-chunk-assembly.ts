@@ -134,8 +134,9 @@ export function assembleChunkOnMainThread(
       : createTerrainMesh(context.scene, meshName, payload.surface, context.material);
     mesh.receiveShadows = true;
     const plazaOrigin = plazaOriginFor(context, payload.key);
+    const { scene, cast, removeShadow, layout } = context;
     const plaza = plazaOrigin
-      ? buildSpawnPlaza(context.scene, plazaOrigin, context.cast, context.removeShadow)
+      ? buildSpawnPlaza(scene, plazaOrigin, cast, removeShadow, layout)
       : [];
     const packed = chunkSceneryOf(context, payload);
     batcher.setChunk(payload.id, payload.key, packed, options.near);
@@ -265,15 +266,13 @@ export function unloadDistantChunks(opts: {
 }
 
 function resetQueueIfDrained(
-  queue: ReadyChunkPayload[],
+  q: ReadyChunkPayload[],
   head: { value: number } | undefined,
   force: boolean,
 ): void {
-  if (!head) return;
-  if (force ? head.value > 0 : head.value >= queue.length) {
-    queue.length = 0;
-    head.value = 0;
-  }
+  if (!head || !(force ? head.value > 0 : head.value >= q.length)) return;
+  q.length = 0;
+  head.value = 0;
 }
 
 export function applyReadyChunk(opts: {

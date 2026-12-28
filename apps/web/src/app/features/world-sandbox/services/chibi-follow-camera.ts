@@ -37,10 +37,10 @@ import {
 export type { GroundHeightSampler, OrbitPose } from './world-camera-clearance.model';
 
 export const WORLD_FOLLOW_CAMERA = {
-  TARGET_HEIGHT_M: 1.1,
-  DEFAULT_RADIUS_M: 9,
-  DEFAULT_BETA_RAD: 0.95,
-  FOV_DEG: 45,
+  TARGET_HEIGHT_M: 1.55,
+  DEFAULT_RADIUS_M: 7.4,
+  DEFAULT_BETA_RAD: 1.42,
+  FOV_DEG: 48,
   MIN_RADIUS_M: 2,
   MAX_RADIUS_M: 30,
   /** Quase de cima para baixo até quase de baixo para cima: a câmera gira solta na vertical. */

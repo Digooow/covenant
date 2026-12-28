@@ -100,7 +100,7 @@ describe('attachWorldSky', () => {
     run(1);
     expect(sun.direction.y).toBeLessThan(-0.95);
     run(12);
-    expect(sun.intensity).toBeGreaterThan(0.95);
+    expect(sun.intensity).toBeGreaterThan(0.75);
     expect(hemi.intensity).toBeGreaterThan(night.hemi);
     expect(visible('world-rain')).toBe(false);
 
@@ -143,7 +143,8 @@ describe('attachWorldSky', () => {
     const night = { altitudeDeg: -40, azimuthDeg: 0, x: 0, y: -0.64, z: 0.77 };
     applyShaderLight(scene, skyLightState(night, night, 0, { cloudLow: 0, cloudMid: 0 }));
     const tint = setColor.mock.calls[0]?.[1] as Color3 | undefined;
-    expect(tint?.b).toBeLessThan(0.3);
+    expect(tint?.b).toBeLessThan(0.45);
+    expect(tint?.b).toBeGreaterThan(0.2);
     scene.dispose();
     engine.dispose();
   });

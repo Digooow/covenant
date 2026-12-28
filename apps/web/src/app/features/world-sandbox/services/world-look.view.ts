@@ -1,6 +1,5 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
-import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
 import type { HardwareTier } from '@covenant/shared';
@@ -8,16 +7,16 @@ import { bindLeafCoverage } from './world-leaf-coverage.view';
 import { applyWorldRenderOrder } from './world-render-order.model';
 
 const WORLD_LOOK = {
-  EXPOSURE: 1.08,
-  CONTRAST: 1.12,
-  VIGNETTE_WEIGHT: 0.55,
-  SATURATION: 8,
-  SHADOW_HUE: 225,
-  SHADOW_DENSITY: 22,
-  SHADOW_SATURATION: 26,
-  HIGHLIGHT_HUE: 42,
-  HIGHLIGHT_DENSITY: 24,
-  HIGHLIGHT_SATURATION: 22,
+  EXPOSURE: 1.06,
+  CONTRAST: 1.07,
+  VIGNETTE_WEIGHT: 0.3,
+  SATURATION: 22,
+  SHADOW_HUE: 220,
+  SHADOW_DENSITY: 18,
+  SHADOW_SATURATION: 24,
+  HIGHLIGHT_HUE: 44,
+  HIGHLIGHT_DENSITY: 26,
+  HIGHLIGHT_SATURATION: 32,
 } as const;
 
 export interface WorldLook {
@@ -66,8 +65,8 @@ export function applyWorldLook(scene: Scene, camera: Camera, tier: HardwareTier)
   look.bloomEnabled = false;
   look.imageProcessingEnabled = true;
   const processing = look.imageProcessing;
-  processing.toneMappingEnabled = true;
-  processing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  // ACES sobre pipeline SDR (hdr = false) esmaga sombras para preto e descasa materiais.
+  processing.toneMappingEnabled = false;
   processing.exposure = WORLD_LOOK.EXPOSURE;
   processing.contrast = WORLD_LOOK.CONTRAST;
   processing.vignetteEnabled = true;

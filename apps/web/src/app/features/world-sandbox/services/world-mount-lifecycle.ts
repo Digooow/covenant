@@ -140,9 +140,8 @@ export async function createWorldEngineAsync(
  */
 export function configureWorldScene(scene: Scene): void {
   scene.skipPointerMovePicking = true;
-  // O domo do céu cobre 100% do fundo; mantém o clear apenas de depth/stencil (MEL-91).
-  // O modo debug `hideSky` restaura `scene.autoClear = true`.
-  scene.autoClear = false;
+  // Limpa cor e profundidade a cada quadro para evitar swapchain vazio/preto em WebGPU.
+  scene.autoClear = true;
   scene.constantlyUpdateMeshUnderPointer = false;
   scene.particlesEnabled = false;
   scene.spritesEnabled = false;

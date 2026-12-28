@@ -32,13 +32,13 @@ describe('skyLightState', () => {
     expect(light.starVisibility).toBe(1);
     expect(light.lightDir[2]).toBeGreaterThan(0);
     expect(light.keyIntensity).toBeGreaterThan(0);
-    expect(Math.max(...light.skyTint)).toBeLessThan(0.5);
+    expect(Math.max(...light.skyTint)).toBeLessThan(0.75);
   });
 
   it('sem lua, a noite fica no piso de luz e a luz direcional apaga', () => {
     const light = skyLightState(at(-40), at(-20), 0, CLEAR);
     expect(light.keyIntensity).toBe(0);
-    expect(light.skyTint[2]).toBeCloseTo(0.95 * SKY_LIGHT.NIGHT_FLOOR, 6);
+    expect(light.skyTint[2]).toBeCloseTo(SKY_LIGHT.NIGHT_FLOOR, 6);
   });
 
   it('nuvens apagam o sol e escondem as estrelas', () => {

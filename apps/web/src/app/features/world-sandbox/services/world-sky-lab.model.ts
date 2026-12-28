@@ -32,7 +32,7 @@ type PresetRow = readonly [WorldWeatherCondition, number, number, number, number
 
 /** Clima pronto: nuvens baixa, média, alta, chuva (mm/h) e neve (cm/h). */
 const PRESET_ROWS: readonly PresetRow[] = [
-  ['clear', 0, 0, 0.05, 0, 0],
+  ['clear', 0.18, 0.08, 0.15, 0, 0],
   ['partly', 0.3, 0.2, 0.3, 0, 0],
   ['overcast', 0.9, 0.7, 0.4, 0, 0],
   ['fog', 1, 0.4, 0.2, 0, 0],

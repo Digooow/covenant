@@ -80,7 +80,7 @@ describe('World camera ground clearance', () => {
 
     clearOrbitFromGround(camera, zoom, pose, FLAT);
     expect(camera.beta).toBeCloseTo(2.6);
-    expect(camera.radius).toBeLessThan(1);
+    expect(camera.radius).toBeLessThan(1.5);
     expect(eyeHeight(camera.beta, camera.radius)).toBeGreaterThanOrEqual(
       WORLD_FOLLOW_CAMERA.GROUND_CLEARANCE_M - 1e-6,
     );
@@ -105,7 +105,7 @@ describe('World camera ground clearance', () => {
   it('still rises above high ground behind it when looking from above', () => {
     const camera = orbitCamera(1.45, 9);
     const zoom: OrbitZoomState = { desiredRadius: 9, appliedRadius: 9 };
-    const hillBehind = (_x: number, z: number) => Math.max(0, -z - 3) * 0.3;
+    const hillBehind = (_x: number, z: number) => Math.max(0, -z - 3) * 0.4;
     clearOrbitFromGround(camera, zoom, freshPose(camera), hillBehind);
     expect(camera.beta).toBeLessThan(1.45);
     expect(camera.radius).toBeGreaterThan(8.5);

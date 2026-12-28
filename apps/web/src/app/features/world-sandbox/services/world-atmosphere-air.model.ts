@@ -41,15 +41,15 @@ export const ATMOSPHERE_AIR = {
   ],
   OZONE_CENTER_M: 25_000 / RAYLEIGH_SQUEEZE,
   OZONE_HALF_WIDTH_M: 15_000 / RAYLEIGH_SQUEEZE,
-  /** Força da luz do sol e exposição da imagem final (as mesmas do céu anterior). */
+  /** Força da luz do sol e exposição da imagem final. */
   SUN_POWER: 22,
-  EXPOSURE: 1.6,
+  EXPOSURE: 1.75,
   /** Luz que quica várias vezes no ar, aproximada por um termo isotrópico. */
   MULTI_SCATTER: 0.35,
   /** Chão do planeta além do terreno desenhado (verde-terra escuro). */
   GROUND_ALBEDO: [0.07, 0.09, 0.06],
-  /** Brilho fraco do céu noturno (luminescência do ar). */
-  AIRGLOW: [0.006, 0.009, 0.022],
+  /** Brilho do céu noturno (azul-índigo luminoso e legível, nunca breu). */
+  AIRGLOW: [0.025, 0.042, 0.095],
   /** Passos da conta na CPU (só para cores de névoa e testes, poucas vezes por segundo). */
   CPU_VIEW_STEPS: 32,
   CPU_LIGHT_STEPS: 40,

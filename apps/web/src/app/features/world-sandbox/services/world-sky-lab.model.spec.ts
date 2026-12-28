@@ -24,7 +24,7 @@ describe('céu de teste', () => {
     }
     expect(skyLabPreset('fog').visibilityM).toBeLessThan(800);
     expect(skyLabPreset('thunderstorm').precipitationMmH).toBeGreaterThan(8);
-    expect(skyLabPreset('clear').cloudLow).toBe(0);
+    expect(skyLabPreset('clear').cloudLow).toBeCloseTo(0.18, 4);
   });
 
   it('começa pelos atalhos da URL', () => {

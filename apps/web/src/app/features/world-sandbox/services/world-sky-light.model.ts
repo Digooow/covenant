@@ -12,19 +12,19 @@ export const SKY_LIGHT = {
   DAY_ALT: 8,
   /** Até esta altura o sol ainda tinge a luz de dourado (manhã e fim de tarde longos). */
   GOLDEN_ALT: 24,
-  /** Piso de luz à noite sem lua: a luz das estrelas e da Via Láctea (o jogador enxerga o chão). */
-  NIGHT_FLOOR: 0.14,
+  /** Piso de luz à noite sem lua: noite azul-índigo luminosa e legível (nunca breu). */
+  NIGHT_FLOOR: 0.34,
   /** Quanto o céu encoberto tira da luz das estrelas (o piso nunca some de todo). */
   STARLIGHT_CLOUD_DIM: 0.3,
-  MOON_GAIN: 0.26,
-  MOON_KEY: 0.36,
+  MOON_GAIN: 0.36,
+  MOON_KEY: 0.52,
   /** Brilho da lua refletido na água, perto da força do luar (o do sol fica inteiro). */
   MOON_GLINT: 0.7,
   CLOUD_SUN_DIM: 0.75,
   CLOUD_AMBIENT_DIM: 0.3,
-  /** Sol mais forte que o céu: encosta virada para o sol clara, a do outro lado azulada. */
-  KEY_INTENSITY: 1.0,
-  FILL_INTENSITY: 0.62,
+  /** Sol mais forte que o céu: contraste limpo sem estourar superfícies claras em branco. */
+  KEY_INTENSITY: 0.92,
+  FILL_INTENSITY: 0.58,
   /** Parte do céu que fica à noite (o céu mais fraco de dia não pode apagar a noite). */
   NIGHT_FILL_SHARE: 0.7,
 } as const;
@@ -32,16 +32,16 @@ export const SKY_LIGHT = {
 type Rgb = readonly [number, number, number];
 
 const COLORS = {
-  NOON_SUN: [1, 0.93, 0.8],
-  GOLDEN_SUN: [1, 0.66, 0.36],
+  NOON_SUN: [1, 0.95, 0.84],
+  GOLDEN_SUN: [1, 0.72, 0.38],
   MOON: [0.62, 0.72, 1],
   DAY_TINT: [1, 1, 1],
   GOLDEN_TINT: [1, 0.88, 0.74],
-  NIGHT_TINT: [0.5, 0.6, 0.95],
-  DAY_SKY_FILL: [0.8, 0.88, 1],
-  NIGHT_SKY_FILL: [0.42, 0.5, 0.78],
-  DAY_GROUND: [0.66, 0.62, 0.56],
-  NIGHT_GROUND: [0.18, 0.2, 0.28],
+  NIGHT_TINT: [0.58, 0.72, 1],
+  DAY_SKY_FILL: [0.78, 0.9, 1],
+  NIGHT_SKY_FILL: [0.5, 0.62, 0.94],
+  DAY_GROUND: [0.68, 0.66, 0.58],
+  NIGHT_GROUND: [0.28, 0.34, 0.46],
 } as const satisfies Record<string, Rgb>;
 
 export interface SkyCloudInput {

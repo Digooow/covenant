@@ -190,6 +190,11 @@ test('Suite 1 — SonarCloud Parity Engine: TypeScript rules (S6582, S7747, S776
     0,
   );
 
+  assertHasRule(checkTypeScriptParity('a.ts', 'const x = 0xffff_ffff;'), 'typescript:S7749');
+  assertHasRule(checkTypeScriptParity('a.ts', 'const y = 12_34_567;'), 'typescript:S7749');
+  assert.equal(checkTypeScriptParity('a.ts', 'const a = 0xffffffff, b = 0xff_ff;').length, 0);
+  assert.equal(checkTypeScriptParity('a.ts', 'const c = 1_234_567;').length, 0);
+
   assertHasRule(
     checkTypeScriptParity('apps/web/src/a.ts', 'const out = items.map(formatSkillLabel);'),
     'typescript:S7727',

@@ -58,6 +58,7 @@ interface ShellPlan {
   readonly spec: LeafShellSpec;
   readonly tier: TreeFileTier;
   readonly heightM: number;
+  readonly albedoGain: number;
   readonly name: string;
   readonly sideOrientation: number;
 }
@@ -86,7 +87,7 @@ function shellMaterial(
     `${plan.name}${LEAF_SHELL_SUFFIX}`,
     sharedAtlas(scene, loader),
     plan.heightM,
-    1,
+    plan.albedoGain,
     { shell: true },
   );
   const tierSize = leafShellTier(plan.tier).size;
@@ -118,7 +119,7 @@ function ensureUv2(mesh: Mesh): void {
 export function attachLeafShell(
   scene: Scene,
   template: Mesh,
-  [file, tier, heightM]: readonly [string, TreeFileTier, number],
+  [file, tier, heightM, albedoGain = 1]: readonly [string, TreeFileTier, number, number?],
   loader: LeafAtlasLoader = loadLeafAtlas,
 ): Mesh {
   const spec = leafShellSpecFor(file);
@@ -132,6 +133,7 @@ export function attachLeafShell(
     spec,
     tier,
     heightM,
+    albedoGain,
     name: template.name,
     sideOrientation: template.sideOrientation,
   };

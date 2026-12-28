@@ -10,6 +10,7 @@ import {
   sampleBiomeWeights,
   sampleSurfaceHeight,
   sampleTrailWeight,
+  worldSpawnPosition,
   wrapIndex,
 } from '@covenant/shared';
 import {
@@ -176,10 +177,18 @@ function clearsTrail(hex: HexContext, roll: PropRoll, point: PlanarPoint, owner:
   return firstRoll && bareBiome && hex.random(roll.salt + 1) < GROUND_STONES.bareChance;
 }
 
+function insideSpawnVista(layout: WorldMapLayout, point: PlanarPoint): boolean {
+  const spawn = worldSpawnPosition(layout);
+  const dx = point.x - spawn.x;
+  const dz = point.z - spawn.z;
+  return dz > 0 && dz < 42 && Math.abs(dx) < 12;
+}
+
 function placementAt(hex: HexContext, roll: PropRoll, owner: Ownership): SceneryPlacement | null {
   const { layout, random } = hex;
   const point = scatter(hex, roll.salt, roll.spreadM);
   if (isInsidePlaza(layout, point)) return null;
+  if (TALL_KINDS.has(roll.kind) && insideSpawnVista(layout, point)) return null;
   if (!clearsTrail(hex, roll, point, owner)) return null;
   const groundY = sampleSurfaceHeight(layout, point);
   if (!survivesEcology(hex, roll, point, groundY, owner)) return null;

@@ -1,3 +1,4 @@
+import type { PlantGroundLook } from './world-plant-ground-tone.plugin';
 import { type FoliagePalette, FOLIAGE_PALETTES } from './world-foliage.material';
 import natureData from './world-nature-kit.data.json';
 import type { TreeFileTier } from './world-scenery-detail.model';
@@ -25,7 +26,13 @@ export interface NatureModel {
   readonly tint?: readonly [number, number, number];
   /** Escala na largura (X e Z): menor que 1 afina folhas e touceira sem mudar a altura. */
   readonly slim?: number;
+  /** Cor do chão que a planta baixa toma de longe (ver `world-plant-ground-tone.plugin.ts`). */
+  readonly ground?: PlantGroundLook;
 }
+
+const GREEN_GROUND: PlantGroundLook = { dry: 0, blend: 0.93 };
+const GOLDEN_GROUND: PlantGroundLook = { dry: 0.84, blend: 0.93 };
+const FLOWER_GROUND: PlantGroundLook = { dry: 0, blend: 0.45 };
 
 const natureModel = (file: string, heightM: number, foliage?: FoliagePalette): NatureModel => ({
   file,
@@ -56,19 +63,32 @@ const tripoPlant = (name: string, heightM: number, bends = true): NatureModel =>
   detail: 0,
   tiered: true,
   bends,
+  ...(bends ? { ground: GREEN_GROUND } : {}),
+});
+
+const tripoFlower = (name: string, heightM: number): NatureModel => ({
+  ...tripoPlant(name, heightM),
+  ground: FLOWER_GROUND,
 });
 
 const TRIPO = {
-  margaridas: tripoPlant('campoFlorido-tufo-margaridas', 0.42),
-  tulipas: tripoPlant('campoFlorido-tufo-tulipas', 0.45),
-  campanulas: tripoPlant('campoFlorido-tufo-campanulas', 0.5),
-  lavanda: tripoPlant('campoFlorido-tufo-lavanda', 0.6),
+  margaridas: tripoFlower('campoFlorido-tufo-margaridas', 0.42),
+  tulipas: tripoFlower('campoFlorido-tufo-tulipas', 0.45),
+  campanulas: tripoFlower('campoFlorido-tufo-campanulas', 0.5),
+  lavanda: tripoFlower('campoFlorido-tufo-lavanda', 0.6),
   capim: tripoPlant('campo-tufo-capim', 0.42),
   capimFino: tripoPlant('bosque-tufo-capim-fino', 0.55),
   // Trigo maduro (pedido do Rodrigo, 2026-12-26: "está branco... as folhas são mais fininhas e
   // delicadas e também são bem amarelas"). Era 1,1 m × escala 1,8 a 2,8 (2 a 3 m de altura);
   // trigo de verdade fica entre 0,6 e 1,2 m. Com 0,5 m fica de ~0,9 a 1,4 m.
-  capimAlto: { ...tripoPlant('capimAlto-tufo-capim-alto', 0.5), tint: [1, 0.8, 0.4], slim: 0.55 },
+  capimAlto: {
+    ...tripoPlant('capimAlto-tufo-capim-alto', 0.5),
+    tint: [1, 0.8, 0.4],
+    slim: 0.55,
+    ground: GOLDEN_GROUND,
+  },
+  /** O capim dourado do campo de trigo: o mesmo modelo, em cima de chão dourado. */
+  capimDouradoTrigo: { ...tripoPlant('campo-capim-dourado', 0.6), ground: GOLDEN_GROUND },
   frutinhas: tripoPlant('bosque-arbusto-frutinhas', 0.8, false),
   azaleia: tripoPlant('bosque-azaleia', 1.2, false),
   hortensia: tripoPlant('bosque-hortensia', 1.1, false),
@@ -89,9 +109,9 @@ const TRIPO = {
   seixos: tripoPlant('floresta-seixos', 0.45, false),
   toco: tripoPlant('floresta-toco-musgo', 0.7, false),
   capimDourado: tripoPlant('campo-capim-dourado', 0.6),
-  dentesDeLeao: tripoPlant('campo-dentes-de-leao', 0.3),
-  floresAmarelas: tripoPlant('campo-flores-amarelas-vermelhas', 0.45),
-  floresAzuis: tripoPlant('campo-flores-azuis-roxas', 0.38),
+  dentesDeLeao: tripoFlower('campo-dentes-de-leao', 0.3),
+  floresAmarelas: tripoFlower('campo-flores-amarelas-vermelhas', 0.45),
+  floresAzuis: tripoFlower('campo-flores-azuis-roxas', 0.38),
   trevos: tripoPlant('campo-trevos', 0.1),
   folhasSecas: tripoPlant('chao-folhas-secas', 0.03, false),
   galhosSecos: tripoPlant('chao-galhos-secos', 0.3, false),
@@ -187,7 +207,7 @@ export const NATURE_KIT_CATALOG: Readonly<Record<SceneryKind, readonly NatureMod
     TRIPO.dentesDeLeao,
     TRIPO.capim,
   ],
-  tallGrass: [TRIPO.capimAlto, TRIPO.capimDourado],
+  tallGrass: [TRIPO.capimAlto, TRIPO.capimDouradoTrigo],
   reed: [TRIPO.juncos, TRIPO.taboa],
   deadTree: [natureModel('env_nature_twistedtree-1', 8, WITHERED_PALETTE)],
   flowers: [

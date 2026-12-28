@@ -15,7 +15,7 @@ import {
   ATMOSPHERE_FOG_UNIFORMS,
 } from './world-atmosphere.shaders';
 import { PLANET_CURVE_GLSL_DROP, updateShaderPlanetCurve } from './world-curvature.model';
-import { NOISE_SAMPLER, bindGroundTone, withGroundTone } from './world-ground-tone';
+import { NOISE_SAMPLER, groundNoiseOf, withGroundTone } from './world-ground-tone';
 import {
   GRASS_WIND_GLSL,
   applyGrassWind,
@@ -291,7 +291,7 @@ export function createGrassMaterial(scene: Scene, options: GrassMaterialOptions)
     ],
     samplers: [NOISE_SAMPLER],
   });
-  bindGroundTone(scene, material);
+  material.setTexture(NOISE_SAMPLER, groundNoiseOf(scene));
   const [x, y, z] = WORLD_LIGHTING.KEY_DIRECTION;
   material.setVector3('sunDirection', new Vector3(x, y, z).normalize());
   material.setColor3('baseColor', Color3.FromHexString(GRASS_LOOK.BASE));

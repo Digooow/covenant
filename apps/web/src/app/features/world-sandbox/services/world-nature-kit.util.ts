@@ -1,7 +1,8 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { NATURE_KIT_CATALOG, type NatureModel } from './world-nature-kit.catalog';
 import { createBatchMesh } from './world-scenery-batch-mesh';
-import type { SceneryDetail } from './world-scenery-detail.model';
+import type { SceneryDetail, TreeFileTier } from './world-scenery-detail.model';
 import { SCENERY_KINDS, type SceneryKind } from './world-scenery.model';
 import { type ShaderWarmTarget, WARMUP_IDENTITY_MATRIX } from './world-shader-warmup';
 
@@ -109,4 +110,20 @@ export function natureWarmTargets(kit: NatureKit): ShaderWarmTarget[] {
     targets.push({ mesh, release: () => mesh.dispose() });
   }
   return targets;
+}
+
+/** Os arbustos `-far` têm 114–210 tris ocos; longe continua usando a malha de `meio`. */
+const BUSH_MODELS = new Set<NatureModel>(NATURE_KIT_CATALOG.bush);
+
+export function skipFarBush(
+  fileTier: TreeFileTier,
+  model: NatureModel,
+  byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>,
+): boolean {
+  return (
+    fileTier === 'far' &&
+    byDetail.longe === 'far' &&
+    byDetail.meio !== 'far' &&
+    (BUSH_MODELS.has(model) || model.file.includes('arbusto'))
+  );
 }

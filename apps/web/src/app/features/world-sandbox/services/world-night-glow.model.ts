@@ -16,6 +16,21 @@ export function markNatureGlow(material: PBRMaterial, dayGlow: Color3): void {
   material.emissiveColor = dayGlow.clone();
 }
 
+const FULL_GLOW = new Color3(1, 1, 1);
+const SHARE_SCRATCH = new Color3(1, 1, 1);
+
+/** Quanto da luz do dia a planta recebe agora, por cor (o `skyTint` que `dimNatureGlow` aplicou). */
+export function natureGlowShare(material: PBRMaterial): Color3 {
+  const base: unknown = (material.metadata as Record<string, unknown> | null)?.[GLOW_KEY];
+  if (!(base instanceof Color3)) return FULL_GLOW;
+  const { r, g, b } = material.emissiveColor;
+  return SHARE_SCRATCH.set(
+    r / Math.max(base.r, GLOW_EPSILON),
+    g / Math.max(base.g, GLOW_EPSILON),
+    b / Math.max(base.b, GLOW_EPSILON),
+  );
+}
+
 export function dimNatureGlow(material: Material, skyTint: Color3): void {
   if (!(material instanceof PBRMaterial)) return;
   const base: unknown = (material.metadata as Record<string, unknown> | null)?.[GLOW_KEY];

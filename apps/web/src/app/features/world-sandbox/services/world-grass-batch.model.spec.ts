@@ -20,6 +20,7 @@ const cover = (soil: number, lush: number): GroundCover => ({
   flowers: 0,
   bare: Math.max(0, soil - lush),
   soil,
+  golden: 0,
 });
 
 const flatGrid = tileSampleGrid({ tx: 0, tz: 0 }, [8, 1], () => 0);

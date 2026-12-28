@@ -139,9 +139,11 @@ export interface GroundCover {
   readonly flowers: number;
   readonly bare: number;
   readonly soil: number;
+  /** Peso de `grama-seca` do chão aqui: a cor que a grama toma de longe. */
+  readonly golden: number;
 }
 
-/** Quanto da grama daqui é capim seco (0 verde, 1 seco): vai com a lâmina para a cor dela de longe. */
+/** Quanto da grama daqui é capim seco (0 verde, 1 seco), para a cor e a altura da lâmina de perto. */
 export function dryShareOf({ lush, dry }: Pick<GroundCover, 'lush' | 'dry'>): number {
   return Math.min(1, dry / Math.max(0.01, lush + dry));
 }
@@ -171,6 +173,7 @@ export function groundCoverFromSample(
     flowers: flowers * soil,
     bare: Math.max(0, soil - carpet),
     soil,
+    golden: weights['grama-seca'],
   };
 }
 

@@ -9,7 +9,7 @@ describe('groundToneGlsl', () => {
     expect(glsl).toContain('vec3 terrainGrassPatches(vec3 tone, vec2 p, float px) {');
     expect(glsl).toContain('vec3 terrainCarpetField(vec2 p, float dry, float ribbon) {');
     expect(glsl).toContain('float terrainGrassSweep(vec2 p, float px) {');
-    expect(glsl).not.toContain('terrainGrassFar(');
+    expect(glsl).toContain('vec3 terrainGrassFar(');
     expect(glsl).toContain(glslVec3('#467a2d'));
     expect(TERRAIN_CARPET.GAIN).toBe(CARPET_GAIN);
   });

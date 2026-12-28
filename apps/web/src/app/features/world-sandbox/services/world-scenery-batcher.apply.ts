@@ -4,7 +4,7 @@ import { type BucketUploadData, disposeBatchPool } from './world-scenery-batch-m
 import { type RawRegionBatchResult, type RawRegionBucket } from './world-scenery-batch.model';
 import type { SceneryBatchPool } from './world-scenery-batch.pool';
 import { type ExtractedSceneryCatalog, extractSceneryCatalog } from './world-scenery-catalog.util';
-import type { FocusPoint, RegionBounds } from './world-scenery-focus';
+import { type FocusPoint, type RegionBounds, regionNeedsRefocus } from './world-scenery-focus';
 import type { PackedScenery } from './world-scenery-pack.model';
 import {
   type StoredChunkScenery,
@@ -29,12 +29,15 @@ export interface RegionMeshes {
 export interface PendingAsyncRegion {
   readonly version: number;
   readonly structural: boolean;
+  /** Foco com que o pedido saiu. */
+  readonly focus: FocusPoint | null;
 }
 
 export interface CompletedAsyncRegion {
   readonly result: RawRegionBatchResult;
   readonly structural: boolean;
   readonly catalogVersion: number;
+  readonly focus: FocusPoint | null;
 }
 
 export interface BatcherState {
@@ -152,6 +155,21 @@ export function applyRawRegionResult(
     state.regions.delete(regionKey);
   } else {
     state.regions.set(regionKey, existing);
+  }
+}
+
+/**
+ * O herói andou (ou saltou) enquanto a região era montada: ela chega com a versão das plantas do
+ * lugar antigo. A troca de foco só marca as regiões já na tela, então sem isto um bloco de tufos 3D
+ * ficava no meio dos cartazes até o herói andar de novo.
+ */
+export function remountIfFocusMoved(state: BatcherState, item: CompletedAsyncRegion): void {
+  const now = state.lastRefocusedFocus;
+  const bounds = state.regions.get(item.result.regionKey)?.bounds;
+  if (state.deferredRefocus || !now || !item.focus || item.focus === now) return;
+  const { meioMaxRing = 1, fullDetail = false } = state.context.nature ?? {};
+  if (regionNeedsRefocus(bounds, item.focus, now, meioMaxRing, fullDetail)) {
+    state.refocusDirty.add(item.result.regionKey);
   }
 }
 

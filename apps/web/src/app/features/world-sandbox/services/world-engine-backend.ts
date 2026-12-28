@@ -17,14 +17,25 @@ export interface WorldEngineSettings {
   readonly powerPreference: 'high-performance' | 'default';
 }
 
+/**
+ * `?bordas=0` no endereço desliga o antisserrilhado e `?bordas=4` liga em qualquer nível: serve para
+ * medir na placa de vídeo quanto ele custa. O WebGPU só aceita 1 ou 4 amostras por pixel.
+ */
+export function readEdgeSmoothing(search: string | null | undefined): boolean | null {
+  const choice = new URLSearchParams(search ?? '').get('bordas');
+  if (choice === '0') return false;
+  return choice === '4' ? true : null;
+}
+
 export function worldEngineSettings(
   tier: HardwareTier,
   coarsePointer: boolean,
+  search: string | null | undefined = globalThis.location?.search,
 ): WorldEngineSettings {
   return {
     // A tela é o único lugar com antisserrilhado: o `applyWorldLook` roda sem HDR e sem efeitos,
     // então o DefaultRenderingPipeline não cria textura própria e o `samples` dele não age.
-    antialias: tier !== 'lite',
+    antialias: readEdgeSmoothing(search) ?? tier !== 'lite',
     powerPreference: !coarsePointer && tier !== 'lite' ? 'high-performance' : 'default',
   };
 }

@@ -26,9 +26,9 @@ function cellAt(
   };
 }
 
-const DRY = { lush: 0.3, dry: 0.7, forest: 0, flowers: 0, bare: 0, soil: 1 } as const;
-const WET = { lush: 1, dry: 0, forest: 0.8, flowers: 0, bare: 0, soil: 1 } as const;
-const DESERT = { lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1 } as const;
+const DRY = { lush: 0.3, dry: 0.7, forest: 0, flowers: 0, bare: 0, soil: 1, golden: 0 } as const;
+const WET = { lush: 1, dry: 0, forest: 0.8, flowers: 0, bare: 0, soil: 1, golden: 0 } as const;
+const DESERT = { lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1, golden: 0 } as const;
 
 function herbCounts(
   cover: Omit<GroundCover, 'height'>,

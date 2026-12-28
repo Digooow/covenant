@@ -148,3 +148,13 @@ describe('createWorldEngineAsync', () => {
     }
   });
 });
+
+describe('edge smoothing switch', () => {
+  it('follows the tier unless the address asks for the other mode', () => {
+    expect(worldEngineSettings('ultra', false, '').antialias).toBe(true);
+    expect(worldEngineSettings('ultra', false, '?bordas=0').antialias).toBe(false);
+    expect(worldEngineSettings('lite', false, '').antialias).toBe(false);
+    expect(worldEngineSettings('lite', false, '?bordas=4').antialias).toBe(true);
+    expect(worldEngineSettings('ultra', false, '?bordas=2').antialias).toBe(true);
+  });
+});

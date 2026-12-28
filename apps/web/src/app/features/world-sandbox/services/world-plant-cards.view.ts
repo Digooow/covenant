@@ -8,6 +8,7 @@ import { NATURE_KIT_CATALOG, type NatureModel, PLANT_MODELS_DIR } from './world-
 import type { SceneryKind } from './world-scenery.model';
 import cardsData from './world-plant-cards.data.json';
 import { attachPlantCardAlpha } from './world-plant-card-alpha.plugin';
+import type { PlantGroundLook } from './world-plant-ground-tone.plugin';
 
 /**
  * Cartazes assados das plantas pequenas de longe (escolha do Rodrigo, 2026-12-25). Com o detalhe
@@ -126,23 +127,30 @@ export function plantCardGeometry(card: PlantCard, heightM: number): VertexData 
 }
 
 /**
- * Um modelo de cartaz por planta, todos com o mesmo material e o mesmo atlas. `dress` recebe o
- * material para ganhar o mesmo acabamento das plantas de verdade (brilho, curvatura do planeta).
+ * Um modelo de cartaz por planta, todos com o mesmo atlas e um material por tom de chão (verde,
+ * dourado e flores). `dress` recebe o material para ganhar o mesmo acabamento das plantas de verdade (brilho, curvatura do planeta).
  */
 export function createPlantCardTemplates(
   scene: Scene,
   models: Iterable<NatureModel>,
-  dress: (material: PBRMaterial) => void,
+  dress: (material: PBRMaterial, ground?: PlantGroundLook) => void,
 ): Map<NatureModel, Mesh> {
   ensureSelfHostedKtx2();
   const atlas = new Texture(PLANT_CARD_ATLAS_URL, scene);
-  const material = new PBRMaterial('world-plant-cards', scene);
-  material.albedoTexture = atlas;
-  material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
-  attachPlantCardAlpha(material);
-  material.metallic = 0;
-  material.roughness = 1;
-  dress(material);
+  const materials = new Map<PlantGroundLook | undefined, PBRMaterial>();
+  const materialFor = (ground: PlantGroundLook | undefined): PBRMaterial => {
+    const shared = materials.get(ground);
+    if (shared) return shared;
+    const material = new PBRMaterial('world-plant-cards', scene);
+    materials.set(ground, material);
+    material.albedoTexture = atlas;
+    material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+    attachPlantCardAlpha(material);
+    material.metallic = 0;
+    material.roughness = 1;
+    dress(material, ground);
+    return material;
+  };
   const templates = new Map<NatureModel, Mesh>();
   for (const model of models) {
     const card = CARDS[model.file];
@@ -150,7 +158,7 @@ export function createPlantCardTemplates(
     const mesh = new Mesh(`${model.file}-cartaz`, scene);
     plantCardGeometry(card, model.heightM).applyToMesh(mesh);
     mesh.geometry?.clearCachedData();
-    mesh.material = material;
+    mesh.material = materialFor(model.ground);
     mesh.isVisible = false;
     mesh.isPickable = false;
     mesh.setEnabled(false);

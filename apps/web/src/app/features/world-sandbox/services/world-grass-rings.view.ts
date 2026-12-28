@@ -17,6 +17,7 @@ import {
   lightShaftGeometry,
   lowTurfGeometry,
 } from './world-grass-geometry.model';
+import { type BladeLodRanges, appendBladeLods } from './world-grass-blade-lod.model';
 import { type TileKey, type TileScatter } from './world-grass-scatter.model';
 import { seedGrassGeometry } from './world-ground-herbs.model';
 import {
@@ -42,6 +43,8 @@ export interface LayerKit {
   readonly material: Material;
   readonly tinted: boolean;
   readonly topPadM: number;
+  /** Versões de longe da touceira, no mesmo buffer de índices. */
+  readonly bladeLods?: BladeLodRanges;
 }
 
 export interface GrassRing {
@@ -86,6 +89,12 @@ const tinted = (geometry: PlantGeometry | SpeciesGeometry, material: Material): 
   topPadM: 1.8,
 });
 
+/** Camada de lâminas, que ganha as versões de longe. `segments` é o da touceira. */
+const bladed = (geometry: PlantGeometry, material: Material, segments = 1): LayerKit => {
+  const bladeLods = appendBladeLods(geometry, segments * 2 + 1);
+  return { ...tinted(geometry, material), bladeLods };
+};
+
 function outerRing(
   scene: Scene,
   [name, ringIndex, profile, inner]: readonly [GrassRingName, number, GrassProfile, GrassProfile],
@@ -112,7 +121,7 @@ function outerRing(
     profile,
     innerM: inner.radiusM - cross,
     kits: {
-      grass: tinted(
+      grass: bladed(
         bladeClumpGeometry(profile.blades, profile.widen, 1, FAR_BLADE_THICK),
         material('grass', false),
       ),
@@ -162,8 +171,8 @@ function closeRing(scene: Scene, close: GrassProfile): GrassRing {
     profile: close,
     innerM: 0,
     kits: {
-      grass: tinted(lowered(fine, CLOSE_LOOK.HEIGHT), material),
-      lawnMat: tinted(lowered(mat, CLOSE_MAT.HEIGHT), material),
+      grass: bladed(lowered(fine, CLOSE_LOOK.HEIGHT), material, 2),
+      lawnMat: bladed(lowered(mat, CLOSE_MAT.HEIGHT), material),
     },
   };
 }
@@ -203,9 +212,9 @@ function nearRing(scene: Scene, near: GrassProfile): GrassRing {
     profile: near,
     innerM: 0,
     kits: {
-      grass: tinted(bladeClumpGeometry(near.blades, 1, 2), coarseGrass),
-      turf: tinted(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
-      lawnMat: tinted(lowTurfGeometry(14, 1), groundWeeds),
+      grass: bladed(bladeClumpGeometry(near.blades, 1, 2), coarseGrass, 2),
+      turf: bladed(lowTurfGeometry(Math.max(6, Math.round(near.blades * 0.65)), 1), nearGrass),
+      lawnMat: bladed(lowTurfGeometry(14, 1), groundWeeds),
       seedGrass: tinted(seedGrassGeometry(), nearGrass),
       shafts: {
         data: toVertexData(lightShaftGeometry(WORLD_LIGHTING.KEY_DIRECTION)),

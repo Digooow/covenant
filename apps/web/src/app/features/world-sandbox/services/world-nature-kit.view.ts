@@ -24,6 +24,7 @@ import { attachLeafShell } from './world-leaf-shell.view';
 import { attachNatureReveal } from './world-nature-reveal.plugin';
 import { shrinkTextures, textureScaleForModel } from './world-texture-shrink';
 import { attachPlantBend } from './world-plant-bend.plugin';
+import { attachPlantGroundTone } from './world-plant-ground-tone.plugin';
 import { createPlantCardTemplates, plantCardModels } from './world-plant-cards.view';
 import {
   FOLIAGE_BY_MATERIAL,
@@ -46,6 +47,7 @@ import {
   disposeReplacedMaterials,
   disposeUniqueMeshes,
   firstRejection,
+  skipFarBush,
 } from './world-nature-kit.util';
 
 export {
@@ -131,6 +133,7 @@ function brighten(material: Material | null, model: NatureModel): void {
   dressNatureLook(material, model.tint);
   attachNatureReveal(material);
   if (model.bends) attachPlantBend(material, model.heightM);
+  if (model.ground) attachPlantGroundTone(material, model.ground);
   attachPlanetCurvature(material);
   material.freeze();
 }
@@ -241,30 +244,15 @@ function plantCardPlan(byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>):
     replaces: (fileTier, model) => fileTier === cardTier && models.has(model),
     addTo: (scene, loaded) => {
       if (!cardTier) return;
-      const templates = createPlantCardTemplates(scene, models, (material) => {
+      const templates = createPlantCardTemplates(scene, models, (material, ground) => {
         dressNatureLook(material);
+        if (ground) attachPlantGroundTone(material, ground);
         attachPlanetCurvature(material);
         material.freeze();
       });
       for (const [model, card] of templates) loaded.get(cardTier)?.set(model, card);
     },
   };
-}
-
-/** Os arbustos `-far` têm 114–210 tris ocos; longe continua usando a malha de `meio`. */
-const BUSH_MODELS = new Set<NatureModel>(NATURE_KIT_CATALOG.bush);
-
-function skipFarBush(
-  fileTier: TreeFileTier,
-  model: NatureModel,
-  byDetail: Readonly<Record<SceneryDetail, TreeFileTier>>,
-): boolean {
-  return (
-    fileTier === 'far' &&
-    byDetail.longe === 'far' &&
-    byDetail.meio !== 'far' &&
-    (BUSH_MODELS.has(model) || model.file.includes('arbusto'))
-  );
 }
 
 /** Carrega o tier do aparelho para tudo e, só para as árvores pintadas, os tiers de perto e longe. */

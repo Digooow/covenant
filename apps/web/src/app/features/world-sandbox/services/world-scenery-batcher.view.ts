@@ -11,6 +11,7 @@ import {
   ensureCatalog,
   invalidateCatalog,
   nextRegionVersion,
+  remountIfFocusMoved,
 } from './world-scenery-batcher.apply';
 import { type FocusPoint, movedEnough, regionNeedsRefocus } from './world-scenery-focus';
 import { type PackedScenery, isPackedScenery, packScenery } from './world-scenery-pack.model';
@@ -88,13 +89,14 @@ function dispatchRegionAsync(state: BatcherState, regionKey: string, structural:
     return;
   }
   const version = nextRegionVersion(state, regionKey);
-  state.inFlight.set(regionKey, { version, structural });
+  const focus = state.focus;
+  state.inFlight.set(regionKey, { version, structural, focus });
   pool.requestRegion(
     {
       regionKey,
       version,
       near: isNearRegionKey(regionKey),
-      focus: state.focus,
+      focus,
       chunkIds: members.ids,
     },
     resolveRegionPriority(regionKey, structural),
@@ -102,7 +104,8 @@ function dispatchRegionAsync(state: BatcherState, regionKey: string, structural:
       const flight = state.inFlight.get(regionKey);
       if (flight?.version !== result.version) return;
       state.inFlight.delete(regionKey);
-      state.completed.push({ result, structural: flight.structural, catalogVersion: catVersion });
+      const { structural: wanted } = flight;
+      state.completed.push({ result, structural: wanted, catalogVersion: catVersion, focus });
     },
     () => {
       const flight = state.inFlight.get(regionKey);
@@ -128,6 +131,7 @@ function applyCompletedAsync(
     if (!item || item.catalogVersion !== state.catalog?.snapshot.version) continue;
     if (state.regionVersions.get(item.result.regionKey) !== item.result.version) continue;
     applyRawRegionResult(state, item.result, state.catalog);
+    remountIfFocusMoved(state, item);
     applied += 1;
   }
   return applied;

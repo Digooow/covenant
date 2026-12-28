@@ -86,7 +86,7 @@ function scatterGrass(cell: CellContext, out: BatchWriter): void {
       scale * height,
     );
     const [r, g, b] = meadowTint(x, z, dryMix);
-    out.tint(r, g, b, 1 + dryMix);
+    out.tint(r, g, b, 1 + cover.golden);
   }
 }
 
@@ -120,7 +120,7 @@ function scatterShortLayer(
       height,
     );
     const [r, g, b] = meadowTint(x, z, spec.dryMix);
-    out.tint(r * spec.tone[0], g * spec.tone[1], b * spec.tone[2], 1 + spec.dryMix);
+    out.tint(r * spec.tone[0], g * spec.tone[1], b * spec.tone[2], 1 + cell.cover.golden);
   }
 }
 

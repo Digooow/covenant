@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { touchBladeLods, trackBladeLod } from './world-grass-blade-lod.view';
 import { attachKitGeometry, disposeKitGeometry } from './world-grass-kit-geometry';
 import type { LayerKit } from './world-grass-rings.view';
 import {
@@ -135,6 +136,7 @@ export function acquireSectorMesh(scene: Scene, name: string, kit: LayerKit): Me
   const mesh = new Mesh(name, scene);
   attachKitGeometry(mesh, scene, kit);
   mesh.material = kit.material;
+  if (kit.bladeLods) trackBladeLod(mesh, scene, kit.bladeLods);
   return mesh;
 }
 
@@ -207,6 +209,7 @@ export function fillSectorMesh(
   reserve = 0,
 ): void {
   const current = SECTOR_BUFFERS.get(mesh);
+  if (kit.bladeLods) touchBladeLods(mesh.getScene());
   if (
     current !== undefined &&
     current.capacity >= total &&

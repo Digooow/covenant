@@ -38,15 +38,17 @@ describe('world-plant-cards.view', () => {
     expect(Math.max(...us.slice(0, 4)) - Math.min(...us.slice(0, 4))).toBeCloseTo(inner);
   });
 
-  it('builds hidden templates that share one alpha-tested material', () => {
+  it('builds hidden templates that share one alpha-tested material per ground tone', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const dressed: PBRMaterial[] = [];
     const templates = createPlantCardTemplates(scene, plantCardModels(), (m) => dressed.push(m));
     const meshes = [...templates.values()];
     expect(meshes).toHaveLength(plantCardModels().size);
-    expect(dressed).toHaveLength(1);
-    expect(new Set(meshes.map((mesh) => mesh.material)).size).toBe(1);
+    const tones = new Set([...plantCardModels()].map((model) => model.ground)).size;
+    expect(tones).toBeLessThanOrEqual(3);
+    expect(dressed).toHaveLength(tones);
+    expect(new Set(meshes.map((mesh) => mesh.material)).size).toBe(tones);
     expect(meshes.every((mesh) => !mesh.isVisible && mesh.getTotalIndices() === 18)).toBe(true);
     const alpha = dressed[0]?.pluginManager?.getPlugin('PlantCardAlpha');
     const code = alpha?.getCustomCode('fragment')?.['CUSTOM_FRAGMENT_MAIN_BEGIN'] ?? '';

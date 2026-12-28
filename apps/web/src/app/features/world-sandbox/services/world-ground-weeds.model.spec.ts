@@ -23,7 +23,7 @@ function cellWith(cover: Omit<GroundCover, 'height'>, profile = GRASS_PROFILES.u
   };
 }
 
-const MEADOW = { lush: 1, dry: 0, forest: 0, flowers: 0, bare: 0, soil: 1 } as const;
+const MEADOW = { lush: 1, dry: 0, forest: 0, flowers: 0, bare: 0, soil: 1, golden: 0 } as const;
 
 function weedCount(cell: CellContext): number {
   const clover = new BatchWriter();
@@ -59,7 +59,9 @@ describe('Ground weeds model', () => {
       return out.build().count;
     };
     expect(mat(cellWith(MEADOW))).toBeGreaterThan(weedCount(cellWith(MEADOW)));
-    expect(mat(cellWith({ lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1 }))).toBe(0);
+    expect(
+      mat(cellWith({ lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1, golden: 0 })),
+    ).toBe(0);
     expect(mat(cellWith(MEADOW, GRASS_PROFILES.lite))).toBe(mat(cellWith(MEADOW)));
   });
 
@@ -72,7 +74,7 @@ describe('Ground weeds model', () => {
 
   it('fills green soil and leaves desert and quarry ground bare', () => {
     expect(weedCount(cellWith(MEADOW))).toBeGreaterThan(6);
-    const desert = { lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1 };
+    const desert = { lush: 0, dry: 0, forest: 0, flowers: 0, bare: 1, soil: 1, golden: 0 };
     expect(weedCount(cellWith(desert))).toBe(0);
     expect(weedCount(cellWith(MEADOW, FAR_GRASS_PROFILES.ultra))).toBe(0);
   });

@@ -214,6 +214,7 @@ interface MutableCover {
   flowers: number;
   bare: number;
   soil: number;
+  goldenSum: number;
   heightSum: number;
   count: number;
 }
@@ -227,6 +228,7 @@ function mergeCornerCover(acc: MutableCover, corner: GroundCover | null): void {
   acc.flowers = Math.max(acc.flowers, corner.flowers);
   acc.bare = Math.max(acc.bare, corner.bare);
   acc.soil = Math.max(acc.soil, corner.soil);
+  acc.goldenSum += corner.golden;
   acc.heightSum += corner.height;
 }
 
@@ -245,6 +247,7 @@ export function cellCover(
     flowers: Number.NEGATIVE_INFINITY,
     bare: Number.NEGATIVE_INFINITY,
     soil: Number.NEGATIVE_INFINITY,
+    goldenSum: 0,
     heightSum: 0,
     count: 0,
   };
@@ -259,6 +262,7 @@ export function cellCover(
       flowers: acc.flowers,
       bare: acc.bare,
       soil: acc.soil,
+      golden: acc.goldenSum / acc.count,
     },
     soil: [
       corners[0]?.soil ?? 0,

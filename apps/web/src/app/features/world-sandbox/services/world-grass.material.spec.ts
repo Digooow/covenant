@@ -89,7 +89,7 @@ describe('Grass material', () => {
     const { scene, dispose } = createTestScene();
     createGrassMaterial(scene, NEAR);
     const fragment = Effect.ShadersStore['covenantGrassFragmentShader'] ?? '';
-    expect(fragment).toContain('terrainCarpetField(vRoot, dryShare, 0.0)');
+    expect(fragment).toContain('groundToneAt(vRoot, dryShare, vDist)');
     expect(fragment).toContain('dryShare = clamp(vTint.a - 1.0, 0.0, 1.0)');
     expect(fragment).toContain(
       `smoothstep(${GRASS_GROUND_MERGE.MERGE_START_M.toFixed(1)}, ${GRASS_GROUND_MERGE.MERGE_END_M.toFixed(1)}, vDist)`,

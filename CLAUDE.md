@@ -4,16 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **[AGENTS.md](AGENTS.md) is the binding rulebook for this repo. Read it first.** It is backed by [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (the code-quality contract, with forbidden and approved examples) and [docs/21-qualidade-de-codigo-sonarqube-e-regras.md](docs/21-qualidade-de-codigo-sonarqube-e-regras.md) (the Sonar rule catalog). Docs, UI strings, exception messages and commit context are in Brazilian Portuguese; keep new user-facing text and docs in pt-BR.
 
+> **Plataforma Oficial (`ADR-0003`, 2026-12-28 — [docs/43-plano-migracao-unreal.md](docs/43-plano-migracao-unreal.md)):** o jogo 3D agora é **Desktop em Unreal Engine 5.9 (C++20, Slate, Chaos)** + **servidor do mundo em C# / .NET 10** (`C:\covenant-jogo`). A **versão Web 3D** (`world-sandbox/`, **Babylon.js 9**, **Havok WASM**, shaders GLSL/WGSL, `combat-arena/`) está **DESCONTINUADA e CONGELADA** — **não proponha nem implemente melhorias ou features nela**; mantenha o código apenas como referência para migração em C++/C#/Unreal Engine até a Etapa 6 do `doc 43`. Permanecem em TypeScript neste repo apenas a API NestJS (contas/inventário/criação/livros/admin/clima/futuro chat), o gerador offline do mundo (`packages/shared/src/domain/world-*.ts`), os GDDs e o futuro portal web de gerenciamento/chat sem 3D.
+
 ## Project
 
 Covenant Engine is a stylized RPG platform ("Atlas Vivo") in an npm-workspaces monorepo:
 
-| Workspace | Path | Stack | Tests |
-| :--- | :--- | :--- | :--- |
-| `@covenant/shared` | `packages/shared` | Zod v4 contracts + pure domain, built with tsup | Vitest |
-| `@covenant/mcp` | `apps/mcp` | MCP server (stdio + `./server` export for in-memory use) | Vitest |
-| `covenant-api` | `apps/api` | NestJS 11 stateless BFF, Prisma 6 (Postgres 16 + pgvector), Redis, Kafka/Redpanda, MinIO/S3 | Jest 30 |
-| `covenant-web` | `apps/web` | Angular 22 (standalone, signals, zoneless), Babylon.js 9 + Havok WASM | Vitest through `@angular/build:unit-test`, Playwright |
+| Workspace          | Path              | Stack                                                                                       | Tests                                                 |
+| :----------------- | :---------------- | :------------------------------------------------------------------------------------------ | :---------------------------------------------------- |
+| `@covenant/shared` | `packages/shared` | Zod v4 contracts + pure domain, built with tsup                                             | Vitest                                                |
+| `@covenant/mcp`    | `apps/mcp`        | MCP server (stdio + `./server` export for in-memory use)                                    | Vitest                                                |
+| `covenant-api`     | `apps/api`        | NestJS 11 stateless BFF, Prisma 6 (Postgres 16 + pgvector), Redis, Kafka/Redpanda, MinIO/S3 | Jest 30                                               |
+| `covenant-web`     | `apps/web`        | Angular 22 (standalone, signals, zoneless), Babylon.js 9 + Havok WASM                       | Vitest through `@angular/build:unit-test`, Playwright |
 
 `@covenant/shared` and `@covenant/mcp` are consumed from their **built `dist/`**. Run `npm run build:shared` (and `build:mcp` for the API or devkit work) before typechecking, testing or running `api`/`web`, and again after changing them.
 

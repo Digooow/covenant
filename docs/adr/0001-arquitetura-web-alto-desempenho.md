@@ -1,6 +1,6 @@
 # ADR-0001: Arquitetura Web GPU-First (WebGPU WGSL, Liberação de RAM CPU e KTX2 Auto-Hospedado)
 
-- Status: Aceito
+- Status: Substituído por ADR-0003 e doc 43 (Versão Web 3D / Babylon.js descontinuada — mantido apenas como referência para migração em Unreal Engine 5.9 / C++20)
 - Data: 2026-12-25
 - Sistemas afetados: `web`, `scripts`, `docs`
 
@@ -35,7 +35,7 @@ Manter a stack atual (**TypeScript + Angular 22 + Babylon.js 9 + Havok WASM + Ne
    - Configurar `ensureSelfHostedKtx2()` em `babylon-stage.util.ts` apontando `KhronosTextureContainer2.URLConfig` exclusivamente para `/assets/ktx2/...` e invocá-lo junto de `ensureSelfHostedDraco()` em `world-nature-kit.view.ts` e `character-kit.assets.ts`.
 4. **Próximas etapas (fora deste PR):**
    - Conversão real das camadas de terreno e texturas de `.glb` para `.ktx2` (`UASTC`/`ETC1S`) com fallback `.webp`.
-   - Avaliação de *compute culling* WebGPU e cliente desktop instalável (ex.: Electron) apenas após maturar a versão Web.
+   - Avaliação de _compute culling_ WebGPU e cliente desktop instalável (ex.: Electron) apenas após maturar a versão Web.
 
 ## Alternativas consideradas
 

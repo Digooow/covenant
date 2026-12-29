@@ -1,6 +1,6 @@
 # ADR-0002: Arquitetura Multi-Core do Mundo 3D (Batching em Workers, `SharedArrayBuffer`, Física Espacial, Compute Culling e Fundação `OffscreenCanvas`)
 
-- Status: Aceito
+- Status: Substituído por ADR-0003 e doc 43 (Versão Web 3D / Babylon.js descontinuada — mantido apenas como referência para migração em Unreal Engine 5.9 / C++20)
 - Data: 2026-12-26
 - Sistemas afetados: `web`, `docs`
 
